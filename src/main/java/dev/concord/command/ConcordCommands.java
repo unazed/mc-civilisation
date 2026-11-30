@@ -32,7 +32,7 @@ import java.util.Optional;
 
 /**
  * /concord ... for operators: research add / remove / list; timetable list / new / add / clear /
- * delete / assign (until the timetable screen exists); villager info and fatigue for testing.
+ * delete / assign; villager info and fatigue for testing; time set / query in clock time.
  */
 public final class ConcordCommands {
     private ConcordCommands() {
@@ -73,12 +73,41 @@ public final class ConcordCommands {
                                 .then(Commands.argument("timetable", StringArgumentType.word())
                                         .suggests((ctx, b) -> SharedSuggestionProvider.suggest(timetableNames(ctx.getSource(), true), b))
                                         .executes(ConcordCommands::assign)))))
+                .then(Commands.literal("time")
+                        .then(Commands.literal("query").executes(ConcordCommands::queryTime))
+                        .then(Commands.literal("set").then(Commands.argument("hour", IntegerArgumentType.integer(0, 23))
+                                .executes(ctx -> setTime(ctx, IntegerArgumentType.getInteger(ctx, "hour"), 0))
+                                .then(Commands.argument("minute", IntegerArgumentType.integer(0, 59))
+                                        .executes(ctx -> setTime(ctx, IntegerArgumentType.getInteger(ctx, "hour"),
+                                                IntegerArgumentType.getInteger(ctx, "minute")))))))
                 .then(Commands.literal("villager").then(villagerArg()
                         .executes(ConcordCommands::villagerInfo)
                         .then(Commands.literal("fatigue").then(Commands.argument("fatigue", DoubleArgumentType.doubleArg(0))
                                 .executes(ctx -> setFatigue(ctx, 0))
                                 .then(Commands.argument("strain", IntegerArgumentType.integer(0))
                                         .executes(ctx -> setFatigue(ctx, IntegerArgumentType.getInteger(ctx, "strain")))))))));
+    }
+
+    // ---- time ----
+
+    /** Sets every level to hh:mm of the current day (a day runs 06:00 to 06:00), so day counts don't jump. */
+    private static int setTime(CommandContext<CommandSourceStack> ctx, int hour, int minute) {
+        CommandSourceStack src = ctx.getSource();
+        long offset = Math.floorMod(hour - 6, 24) * 1000L + Math.round(minute * 1000 / 60.0);
+        for (net.minecraft.server.level.ServerLevel level : src.getServer().getAllLevels()) {
+            long day = Math.floorDiv(level.getDayTime(), 24000L);
+            level.setDayTime(day * 24000L + offset);
+        }
+        String clock = Timetables.clock(offset);
+        src.sendSuccess(() -> Component.translatable("concord.command.time.set", clock), true);
+        return (int) offset;
+    }
+
+    private static int queryTime(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack src = ctx.getSource();
+        long t = src.getLevel().getDayTime();
+        src.sendSuccess(() -> Component.translatable("concord.command.time.query", Timetables.clock(t), Math.floorDiv(t, 24000L) + 1), false);
+        return (int) Math.floorMod(t, 24000L);
     }
 
     // ---- timetables ----

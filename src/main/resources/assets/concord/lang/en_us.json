@@ -335,6 +335,8 @@
   "concord.command.villager.unknown": "No villager called %s in your colony",
   "concord.command.villager.info": "%1$s · %2$s: %3$s · worked %4$s h today · fatigue %5$s, strained %6$s days · productivity loyalty ×%7$s, fatigue ×%8$s · work factor %9$s",
   "concord.command.villager.fatigue": "%1$s: fatigue %2$s, strained %3$s days",
+  "concord.command.time.set": "Time set to %s",
+  "concord.command.time.query": "It's %1$s on day %2$s",
   "concord.timetable.kind.job": "job",
   "concord.timetable.kind.farm": "farm",
   "concord.timetable.kind.study": "study",
