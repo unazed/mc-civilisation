@@ -185,8 +185,34 @@ public final class Research {
         for (String b : tech.unlocks()) {
             names.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(b)).getDescription().getString());
         }
-        owner.sendSystemMessage(Component.translatable("concord.research.done", Component.translatable("concord.tech." + tech.id()),
-                names.isEmpty() ? "-" : String.join(", ", names)).withStyle(ChatFormatting.GREEN));
+        Component name = Component.translatable("concord.tech." + tech.id());
+        owner.sendSystemMessage((names.isEmpty() ? Component.translatable("concord.research.done_plain", name)
+                : Component.translatable("concord.research.done", name, String.join(", ", names))).withStyle(ChatFormatting.GREEN));
+    }
+
+    /** Marks a tech researched without points (the debug command). False if it already was. */
+    public static boolean grant(MinecraftServer server, Colony c, Techs.Tech tech) {
+        ConcordData data = ConcordData.get(server);
+        if (c.research().done().contains(tech.id())) return false;
+        data.finishResearch(c, tech.id());
+        announce(server, c, tech);
+        refresh(server, c);
+        return true;
+    }
+
+    /** Takes a tech back (the debug command). Techs needing it stay researched. False if it wasn't. */
+    public static boolean revoke(MinecraftServer server, Colony c, Techs.Tech tech) {
+        ConcordData data = ConcordData.get(server);
+        if (!c.research().done().contains(tech.id())) return false;
+        data.revokeResearch(c, tech.id());
+        DebugLog.log(server, "research", c.name() + " lost " + tech.id());
+        refresh(server, c);
+        return true;
+    }
+
+    private static void refresh(MinecraftServer server, Colony c) {
+        ServerPlayer owner = server.getPlayerList().getPlayer(c.owner());
+        if (owner != null) PacketDistributor.sendToPlayer(owner, AdminSnapshotPayload.forPlayer(owner));
     }
 
     // ---- the admin menu ----
@@ -227,6 +253,7 @@ public final class Research {
         Map<String, Double> daily = Techs.split(perDay, open, r.shares());
         List<AdminSnapshotPayload.TechView> techs = new ArrayList<>();
         for (Techs.Tech t : Techs.ALL) {
+            if (t.manual() && !done.contains(t.id())) continue;
             int state = done.contains(t.id()) ? 0 : done.containsAll(t.requires()) ? 1 : 2;
             List<String> parts = new ArrayList<>();
             boolean have = true;
@@ -246,7 +273,8 @@ public final class Research {
     public static void act(ServerPlayer player, String tech, String action) {
         ConcordData data = ConcordData.get(player.server);
         Optional<Colony> c = data.colonyOf(player.getUUID());
-        if (c.isEmpty() || Techs.get(tech).isEmpty() || c.get().research().done().contains(tech)) return;
+        if (c.isEmpty() || Techs.get(tech).isEmpty() || Techs.get(tech).get().manual()
+                || c.get().research().done().contains(tech)) return;
         ResearchState r = c.get().research();
         switch (action) {
             case "more" -> data.setResearchShare(c.get(), tech, Math.min(10, r.share(tech) + 1));

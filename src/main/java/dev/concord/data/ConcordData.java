@@ -243,6 +243,10 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    public void revokeResearch(Colony c, String tech) {
+        if (c.research().done.remove(tech)) setDirty();
+    }
+
     public void setResearchShare(Colony c, String tech, int share) {
         c.research().shares.put(tech, Math.max(0, share));
         setDirty();

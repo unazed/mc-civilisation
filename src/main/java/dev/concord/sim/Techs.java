@@ -18,7 +18,11 @@ public final class Techs {
     public record Sample(String item, int count) {
     }
 
-    public record Tech(String id, List<String> requires, double cost, List<Sample> samples, List<String> unlocks) {
+    /** manual: never researched with points, only granted (for now, by /concord research add). */
+    public record Tech(String id, List<String> requires, double cost, List<Sample> samples, List<String> unlocks, boolean manual) {
+        public Tech(String id, List<String> requires, double cost, List<Sample> samples, List<String> unlocks) {
+            this(id, requires, cost, samples, unlocks, false);
+        }
     }
 
     /** The root: everything else needs it. Unlocks the Workbench's menu, and Houses in it. */
@@ -30,7 +34,10 @@ public final class Techs {
             List.of(new Sample("minecraft:wheat_seeds", 8), new Sample("minecraft:wheat", 4)),
             List.of("concord:farm"));
 
-    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE);
+    /** Work timetables and overwork. On its own outside the web until it has a place in it. */
+    public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);
+
+    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, TIMEKEEPING);
 
     private Techs() {
     }
@@ -43,7 +50,7 @@ public final class Techs {
     public static List<Tech> available(Set<String> done) {
         List<Tech> out = new ArrayList<>();
         for (Tech t : ALL) {
-            if (!done.contains(t.id()) && done.containsAll(t.requires())) out.add(t);
+            if (!t.manual() && !done.contains(t.id()) && done.containsAll(t.requires())) out.add(t);
         }
         return out;
     }

@@ -18,6 +18,13 @@ class TechsTest {
     }
 
     @Test
+    void manualTechsAreNeverAvailable() {
+        assertTrue(Techs.TIMEKEEPING.manual());
+        assertTrue(!Techs.available(Set.of()).contains(Techs.TIMEKEEPING));
+        assertTrue(!Techs.available(Set.of("workbench", "agriculture")).contains(Techs.TIMEKEEPING));
+    }
+
+    @Test
     void everyPrerequisiteExists() {
         for (Techs.Tech t : Techs.ALL) {
             for (String r : t.requires()) assertTrue(Techs.get(r).isPresent(), t.id() + " needs " + r);
