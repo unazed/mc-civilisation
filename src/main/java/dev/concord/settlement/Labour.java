@@ -96,7 +96,7 @@ public final class Labour {
     }
 
     public static double capacity(VillagerRecord v) {
-        return ConcordConfig.FARM_PLOTS_PER_WORKER.get() * Techs.skill(v.worked(Jobs.FARMER)).multiplier;
+        return ConcordConfig.FARM_PLOTS_PER_WORKER.get() * Techs.skill(v.worked(Jobs.FARMER)).multiplier * Productivity.multiplier(v);
     }
 
     public static Plan plan(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {

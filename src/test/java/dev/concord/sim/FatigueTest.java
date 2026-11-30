@@ -1,0 +1,59 @@
+package dev.concord.sim;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class FatigueTest {
+    private static final Fatigue.Params P = new Fatigue.Params(8, 1, 4, 0.5, 8, 0.04, 0.4, 40);
+
+    @Test
+    void overtimeBuildsFatigue() {
+        assertEquals(4, Fatigue.afterDay(0, 12, P), 1e-9);
+        assertEquals(10, Fatigue.afterDay(6, 12, P), 1e-9);
+    }
+
+    @Test
+    void restNeverGoesBelowZero() {
+        assertEquals(0, Fatigue.afterDay(0, 8, P), 1e-9);
+        assertEquals(0, Fatigue.afterDay(0, 0, P), 1e-9);
+        assertEquals(6, Fatigue.afterDay(10, 8, P), 1e-9);
+        assertEquals(5, Fatigue.afterDay(10, 6, P), 1e-9);
+    }
+
+    @Test
+    void fatigueIsCapped() {
+        assertEquals(40, Fatigue.afterDay(39, 24, P), 1e-9);
+    }
+
+    @Test
+    void efficiencyHoldsThenFallsToTheFloor() {
+        assertEquals(1, Fatigue.efficiency(0, P), 1e-9);
+        assertEquals(1, Fatigue.efficiency(8, P), 1e-9);
+        assertEquals(0.8, Fatigue.efficiency(13, P), 1e-9);
+        assertEquals(0.4, Fatigue.efficiency(40, P), 1e-9);
+    }
+
+    @Test
+    void aSprintPaysOffAndARunOfLongDaysDoesNot() {
+        double f = 0, sprint = 0, sustained = 0;
+        for (int day = 0; day < 10; day++) {
+            double out = 12 * Fatigue.efficiency(f, P);
+            if (day < 3) sprint += out;
+            sustained += out;
+            f = Fatigue.afterDay(f, 12, P);
+        }
+        assertTrue(sprint > 3 * 8, "three long days beat three normal ones");
+        assertTrue(sustained < 10 * 8, "ten long days lose to ten normal ones");
+    }
+
+    @Test
+    void loyaltyBands() {
+        Loyalty.Effects e = new Loyalty.Effects(1.1, 0.01, 0.8);
+        assertEquals(1.15, Loyalty.productivity(105, e), 1e-9);
+        assertEquals(1.1, Loyalty.productivity(100, e), 1e-9);
+        assertEquals(1.0, Loyalty.productivity(70, e), 1e-9);
+        assertEquals(0.8, Loyalty.productivity(50, e), 1e-9);
+    }
+}

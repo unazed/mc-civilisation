@@ -190,6 +190,72 @@ public final class ConcordConfig {
         BUILDER.pop();
     }
 
+    static {
+        BUILDER.push("productivity");
+    }
+
+    public static final ModConfigSpec.DoubleValue LOYALTY_CONTENT = BUILDER
+            .comment("Output multiplier for a content villager (loyalty 80 to 100), and the base for a thriving one.")
+            .defineInRange("loyaltyContent", 1.1, 0.0, 10.0);
+
+    public static final ModConfigSpec.DoubleValue LOYALTY_PER_POINT = BUILDER
+            .comment("Extra output per loyalty point over 100, for a thriving villager.")
+            .defineInRange("loyaltyPerPointOver100", 0.01, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue LOYALTY_RESTLESS = BUILDER
+            .comment("Output multiplier for a restless villager (loyalty under 60). Unsettled villagers work at 1.")
+            .defineInRange("loyaltyRestless", 0.8, 0.0, 10.0);
+
+    static {
+        BUILDER.push("fatigue");
+    }
+
+    public static final ModConfigSpec.DoubleValue FATIGUE_BASELINE = BUILDER
+            .comment("Hours of work in a day before fatigue builds. Daylight work is about 13 hours.")
+            .defineInRange("baselineHours", 14.0, 0.0, 24.0);
+
+    public static final ModConfigSpec.DoubleValue FATIGUE_GAIN = BUILDER
+            .comment("Fatigue gained per hour worked over the baseline.")
+            .defineInRange("gainPerHour", 1.0, 0.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue FATIGUE_REST_DAY = BUILDER
+            .comment("Fatigue lost on a day at or under the baseline.")
+            .defineInRange("restPerDay", 4.0, 0.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue FATIGUE_REST_HOUR = BUILDER
+            .comment("Further fatigue lost per hour under the baseline.")
+            .defineInRange("restPerHour", 0.5, 0.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue FATIGUE_THRESHOLD = BUILDER
+            .comment("Fatigue a villager carries before their output drops.")
+            .defineInRange("threshold", 8.0, 0.0, 1000.0);
+
+    public static final ModConfigSpec.DoubleValue FATIGUE_SLOPE = BUILDER
+            .comment("Output lost per point of fatigue past the threshold (0.04 = 4%).")
+            .defineInRange("slope", 0.04, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue FATIGUE_FLOOR = BUILDER
+            .comment("The lowest output multiplier fatigue can bring a villager to.")
+            .defineInRange("floor", 0.4, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue FATIGUE_MAX = BUILDER
+            .comment("The most fatigue a villager can carry.")
+            .defineInRange("max", 40.0, 0.0, 1000.0);
+
+    static {
+        BUILDER.pop();
+        BUILDER.pop();
+    }
+
+    public static dev.concord.sim.Fatigue.Params fatigue() {
+        return new dev.concord.sim.Fatigue.Params(FATIGUE_BASELINE.get(), FATIGUE_GAIN.get(), FATIGUE_REST_DAY.get(),
+                FATIGUE_REST_HOUR.get(), FATIGUE_THRESHOLD.get(), FATIGUE_SLOPE.get(), FATIGUE_FLOOR.get(), FATIGUE_MAX.get());
+    }
+
+    public static dev.concord.sim.Loyalty.Effects loyaltyEffects() {
+        return new dev.concord.sim.Loyalty.Effects(LOYALTY_CONTENT.get(), LOYALTY_PER_POINT.get(), LOYALTY_RESTLESS.get());
+    }
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private ConcordConfig() {

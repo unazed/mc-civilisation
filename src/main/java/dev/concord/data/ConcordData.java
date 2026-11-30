@@ -167,6 +167,15 @@ public final class ConcordData extends SavedData {
 
     public void addWorked(VillagerRecord v, String profession, long ticks) {
         v.addWorked(profession, ticks);
+        v.addWorkToday(ticks);
+        setDirty();
+    }
+
+    /** Moves a villager's work day on to `day`, settling the last one's hours into fatigue. */
+    public void rollWorkDay(VillagerRecord v, long day, dev.concord.sim.Fatigue.Params p) {
+        if (v.workDay() == day) return;
+        double f = v.workDay() < 0 ? v.fatigue() : dev.concord.sim.Fatigue.afterDay(v.fatigue(), v.workToday() / 1000.0, p);
+        v.startWorkDay(day, f);
         setDirty();
     }
 

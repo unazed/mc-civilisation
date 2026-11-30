@@ -24,6 +24,10 @@ public final class VillagerRecord {
     private final java.util.Map<String, Long> worked = new java.util.HashMap<>();
     /** The entity acting as this villager's body, or null if it has none. */
     private UUID entity;
+    /** Overwork carried between days (see sim.Fatigue), work ticks in the current day, and which day that is (-1: none yet). */
+    private double fatigue;
+    private long workToday;
+    private long workDay = -1;
 
     public VillagerRecord(UUID id, UUID settlementId, String name, long arrivedGameTime) {
         this.id = id;
@@ -87,6 +91,29 @@ public final class VillagerRecord {
         worked.merge(profession, ticks, Long::sum);
     }
 
+    public double fatigue() {
+        return fatigue;
+    }
+
+    public long workToday() {
+        return workToday;
+    }
+
+    long workDay() {
+        return workDay;
+    }
+
+    void addWorkToday(long ticks) {
+        workToday += ticks;
+    }
+
+    /** Closes the current work day (if any) with this fatigue and opens `day`. */
+    void startWorkDay(long day, double fatigue) {
+        this.fatigue = fatigue;
+        this.workDay = day;
+        this.workToday = 0;
+    }
+
     public UUID entity() {
         return entity;
     }
@@ -114,6 +141,9 @@ public final class VillagerRecord {
         CompoundTag w = new CompoundTag();
         worked.forEach(w::putLong);
         t.put("worked", w);
+        if (fatigue > 0) t.putDouble("fatigue", fatigue);
+        if (workToday > 0) t.putLong("workToday", workToday);
+        if (workDay >= 0) t.putLong("workDay", workDay);
         return t;
     }
 
@@ -128,6 +158,9 @@ public final class VillagerRecord {
         v.pinned = t.getBoolean("pinned");
         CompoundTag w = t.getCompound("worked");
         for (String k : w.getAllKeys()) v.worked.put(k, w.getLong(k));
+        v.fatigue = t.getDouble("fatigue");
+        v.workToday = t.getLong("workToday");
+        v.workDay = t.contains("workDay") ? t.getLong("workDay") : -1;
         return v;
     }
 }

@@ -71,7 +71,7 @@ public final class Research {
 
     /** A scholar's points per day at a desk. */
     public static double deskRate(VillagerRecord v) {
-        return ConcordConfig.RESEARCH_DESK.get() * Techs.skill(v.worked(SCHOLAR)).multiplier;
+        return ConcordConfig.RESEARCH_DESK.get() * Techs.skill(v.worked(SCHOLAR)).multiplier * Productivity.multiplier(v);
     }
 
     /** Right-clicking a desk: who works it, their skill, and their rate. */

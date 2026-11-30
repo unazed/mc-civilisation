@@ -20,6 +20,20 @@ public final class Loyalty {
         return Math.min(CAP, FOOD * food + HOUSING * housing + WORK * work + PENDING);
     }
 
+    /** Output multipliers by band: content and up, each point over 100, restless. Unsettled is 1. */
+    public record Effects(double content, double perPointOver100, double restless) {
+    }
+
+    /** Loyalty's share of a villager's productivity. */
+    public static double productivity(double score, Effects e) {
+        return switch (band(score)) {
+            case THRIVING -> e.content() + e.perPointOver100() * (score - 100);
+            case CONTENT -> e.content();
+            case UNSETTLED -> 1;
+            case RESTLESS -> e.restless();
+        };
+    }
+
     public static Band band(double score) {
         if (score > 100) return Band.THRIVING;
         if (score >= 80) return Band.CONTENT;

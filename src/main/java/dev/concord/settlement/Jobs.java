@@ -184,15 +184,15 @@ public final class Jobs {
         int each = ConcordConfig.FARM_SIMULATED_HARVESTS.get();
         if (each <= 0) return;
         String dim = SettlementService.dimensionId(level);
-        Map<BlockPos, Integer> budget = new HashMap<>();
+        Map<BlockPos, Double> budget = new HashMap<>();
         for (VillagerRecord v : data.villagersOf(s)) {
-            if (v.workplace() != null && !inPerson(level, v)) budget.merge(v.workplace(), each, Integer::sum);
+            if (v.workplace() != null && !inPerson(level, v)) budget.merge(v.workplace(), each * Productivity.multiplier(v), Double::sum);
         }
-        for (Map.Entry<BlockPos, Integer> e : budget.entrySet()) {
+        for (Map.Entry<BlockPos, Double> e : budget.entrySet()) {
             BlockPos farm = e.getKey();
             if (!level.isLoaded(farm) || !Farms.isFarm(level, farm)) continue;
             Set<Long> bad = Farms.unreachable(level, data, farm);
-            int n = e.getValue();
+            int n = (int) Math.round(e.getValue());
             boolean seeds = Planting.canPlant(level, data, s, farm);
             for (long p : Farms.plots(level, data, dim, farm)) {
                 if (n <= 0) break;
