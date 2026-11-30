@@ -33,12 +33,44 @@ public final class VillagerRecord {
     /** The colony timetable they keep ("" for the standard day), and where each of its farm/study blocks goes. */
     private String timetable = "";
     private final java.util.Map<Integer, net.minecraft.core.BlockPos> shiftPlaces = new java.util.HashMap<>();
+    /** Traits (0..1): how far ahead they weigh the food trend, and how much of a falling one they ignore. */
+    private double foresight, optimism;
+    /** The game tick a child is due (-1: not expecting). */
+    private long due = -1;
 
     public VillagerRecord(UUID id, UUID settlementId, String name, long arrivedGameTime) {
         this.id = id;
         this.settlementId = settlementId;
         this.name = name;
         this.arrivedGameTime = arrivedGameTime;
+        double[] t = dev.concord.sim.econ.BirthModule.traitsOf(id);
+        this.foresight = t[0];
+        this.optimism = t[1];
+    }
+
+    public double foresight() {
+        return foresight;
+    }
+
+    public double optimism() {
+        return optimism;
+    }
+
+    void setTraits(double foresight, double optimism) {
+        this.foresight = foresight;
+        this.optimism = optimism;
+    }
+
+    public long due() {
+        return due;
+    }
+
+    public boolean expecting() {
+        return due >= 0;
+    }
+
+    void setDue(long due) {
+        this.due = due;
     }
 
     public UUID id() {
@@ -200,6 +232,9 @@ public final class VillagerRecord {
             shiftPlaces.forEach((i, p) -> sp.putLong(String.valueOf(i), p.asLong()));
             t.put("shifts", sp);
         }
+        t.putDouble("foresight", foresight);
+        t.putDouble("optimism", optimism);
+        if (due >= 0) t.putLong("due", due);
         return t;
     }
 
@@ -221,6 +256,8 @@ public final class VillagerRecord {
         v.timetable = t.getString("timetable");
         CompoundTag sp = t.getCompound("shifts");
         for (String k : sp.getAllKeys()) v.shiftPlaces.put(Integer.parseInt(k), net.minecraft.core.BlockPos.of(sp.getLong(k)));
+        if (t.contains("foresight")) v.setTraits(t.getDouble("foresight"), t.getDouble("optimism"));
+        v.due = t.contains("due") ? t.getLong("due") : -1;
         return v;
     }
 }

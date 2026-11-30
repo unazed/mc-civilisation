@@ -242,7 +242,7 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Stockpile</td><td>Real containers lining the working boundary, one item type each (sticky filters); capacity is slots × stack size; one merged, searchable view.</td></tr>
     <tr><td>Boundaries</td><td>Each structure has a structural boundary (the enclosed space, by flood fill) and a working boundary inside it (what it uses; defaults to all of it, can be shrunk). Accessories such as the Ledger must sit inside the working boundary.</td></tr>
     <tr><td>Research base rate</td><td>A small fixed rate that never stops but becomes negligible without research buildings.</td></tr>
-    <tr><td>Population</td><td>Capital starts at 2. Growth comes only from births (a food-and-loyalty growth meter, threshold 8 + 4(n − 1) + (n − 1)<sup>1.5</sup>, needs a free bed, newborns are adult novices) and from immigrants leaving restless settlements, who keep their skills. Physical villager mobs are capped (default 16 per settlement); the rest are simulated.</td></tr>
+    <tr><td>Population</td><td>Capital starts at 2. Growth comes only from births (once food has stayed in surplus, villagers weigh the trend by their own foresight and optimism and roll, scaled by loyalty; newborns are adult novices; beds are the chief's job) and from immigrants leaving restless settlements, who keep their skills. Physical villager mobs are capped (default 16 per settlement); the rest are simulated.</td></tr>
     <tr><td>Villager pay</td><td>Food and goods until coin exists, then coin wages.</td></tr>
     <tr><td>Settlements</td><td>Start as a 3 × 3 claim that may border but never overlap others. Claims grow toward appealing and resource-rich chunks, slower and pricier with distance (∝ 1.5<sup>k</sup>), capped by population. The capital has relaxed rules; later settlements start small and need investment.</td></tr>
     <tr><td>Site choice</td><td>No guaranteed resources; you settle on fresh water, nearby luxuries or enablers, and convertible terrain.</td></tr>
@@ -915,26 +915,22 @@ textarea.answer::placeholder{color:var(--muted)}
   <p>A settlement gains people in only two ways: births, driven by food and happiness, and immigrants leaving unhappy settlements elsewhere. Nobody spawns from nothing.</p>
   <ul>
     <li><strong>Starting point.</strong> The capital always starts with 2 villagers. Every other settlement is founded by moving at least 2 villagers out of an existing one.</li>
-    <li><strong>Births.</strong> Food surplus fills a growth meter. When it fills, a new adult novice villager appears (no children: they'd add nothing to play). A birth also needs a free bed.</li>
+    <li><strong>Births.</strong> Once food has stayed in surplus for a while, villagers decide for themselves whether to have a child, each by their own outlook. A birth is a new adult novice (no children: they'd add nothing to play). Births don't wait for a bed: housing is the chief's job, and the administration menu shows who's expecting in good time.</li>
     <li><strong>Immigration.</strong> Villagers only move when they're restless somewhere else, and they pick the settlement that would make them happiest (the Loyalty rule). They arrive with their skills, so attracting a master from a struggling rival is a real gain.</li>
   </ul>
-  <h3>The growth meter</h3>
-  <div class="eq">meter += max(0, food surplus) × m<sub>loyalty</sub> per day &nbsp;&nbsp; birth when meter ≥ T(n) = 8 + 4(n − 1) + (n − 1)<sup>1.5</sup></div>
-  <p>n is the current population and food is counted in meals (a villager eats 2 a day). Each birth costs more food than the last, so growth slows as a settlement gets bigger. The shape of the curve follows Civilization VI's city growth formula, scaled down.</p>
-  <div class="table"><table><thead><tr><th>Average loyalty</th><th>m<sub>loyalty</sub></th></tr></thead><tbody>
+  <h3>Deciding to have a child</h3>
+  <p>Each villager has two traits between 0 and 1: <strong>foresight</strong> (how far ahead they weigh the food trend) and <strong>optimism</strong> (how much of a falling trend they ignore). New villagers roll them; a child takes its parent's, each ± 0.15.</p>
+  <p>At each day close a settlement measures its <strong>cover</strong>: servings in store over servings eaten a day. Closes in a row with at least 3 days of cover make a streak. From the second, half the villagers (rounded down, picked at random among those not already expecting) each check, every day the streak lasts:</p>
+  <div class="eq">projected = cover + foresight × trend × gestation &nbsp;&nbsp; (a falling trend × (1 − optimism)) <br> if projected ≥ 3 days: chance = 25% × m<sub>loyalty</sub></div>
+  <p>The trend is the change in cover a day since the streak began. A hit starts a 3-day gestation, after which the child is born whatever the settlement's state, unless the parent has died or left. So a settlement grows while its food keeps ahead of its mouths; when the food starts to slip, the short-sighted and the optimistic are the last to stop.</p>
+  <div class="table"><table><thead><tr><th>Villager's loyalty</th><th>m<sub>loyalty</sub></th></tr></thead><tbody>
     <tr><td>Thriving</td><td class="num">1.25</td></tr>
     <tr><td>Content</td><td class="num">1.0</td></tr>
     <tr><td>Unsettled</td><td class="num">0.5</td></tr>
     <tr><td>Restless</td><td class="num">0 (no births)</td></tr>
   </tbody></table></div>
   <h3>Pacing</h3>
-  <p>Starting from the capital's 2 villagers, at content loyalty, with a steady food surplus per villager per day:</p>
-  <div class="table"><table><thead><tr><th>Surplus per villager</th><th>Reach 5</th><th>Reach 10</th><th>Reach 20</th></tr></thead><tbody>
-    <tr><td class="num">0.5 meals</td><td class="num">38 days (13 h)</td><td class="num">105 days (35 h)</td><td class="num">259 days (86 h)</td></tr>
-    <tr><td class="num">1 meal</td><td class="num">19 days (6 h)</td><td class="num">52 days (17 h)</td><td class="num">129 days (43 h)</td></tr>
-    <tr><td class="num">1.5 meals</td><td class="num">13 days (4 h)</td><td class="num">35 days (12 h)</td><td class="num">86 days (29 h)</td></tr>
-  </tbody></table></div>
-  <p>At a surplus of about 1 meal per villager, a solo capital reaches roughly 20 people around the 50-hour Bessemer target.</p>
+  <p>There's no fixed growth curve: growth follows the food supply, so a settlement settles where its farms can keep about 3 days ahead. How fast that is, and where it levels off, is for the forecasts to measure once they model births.</p>
   <h3>Physical villagers</h3>
   <p>Each settlement has a limit on how many villagers exist as actual mobs (default 16). Past that, the extra population is simulated: they still have beds, jobs, loyalty and wages, and work counts in production, but they aren't walking around as entities. Running structures still animate as if staffed.</p>
 </article>

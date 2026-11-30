@@ -150,16 +150,34 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
+    /** Who a villager is: name, traits (0..1), and ticks until their child is due (-1: not expecting). */
+    public record Who(String name, double foresight, double optimism, long dueIn) {
+        public static final StreamCodec<ByteBuf, Who> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Who::name,
+                ByteBufCodecs.DOUBLE, Who::foresight,
+                ByteBufCodecs.DOUBLE, Who::optimism,
+                ByteBufCodecs.VAR_LONG, Who::dueIn,
+                Who::new);
+
+        public boolean expecting() {
+            return dueIn >= 0;
+        }
+    }
+
     /** One villager as the menu shows it. */
-    public record VillagerView(UUID id, String name, Factors factors, Body body, List<Double> meals, Output output) {
+    public record VillagerView(UUID id, Who who, Factors factors, Body body, List<Double> meals, Output output) {
         public static final StreamCodec<ByteBuf, VillagerView> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, VillagerView::id,
-                ByteBufCodecs.STRING_UTF8, VillagerView::name,
+                Who.STREAM_CODEC, VillagerView::who,
                 Factors.STREAM_CODEC, VillagerView::factors,
                 Body.STREAM_CODEC, VillagerView::body,
                 ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), VillagerView::meals,
                 Output.STREAM_CODEC, VillagerView::output,
                 VillagerView::new);
+
+        public String name() {
+            return who.name();
+        }
 
         public double food() {
             return factors.food();
@@ -226,14 +244,26 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 WagesView::new);
     }
 
-    /** Beds, food in servings (stored food at its portions plus leftovers), working stockpiles, meals needed a day, and wages. */
-    public record Stats(Beds beds, double food, int stockpiles, double need, WagesView wages) {
+    /** Births: whether they're on, the streak of day closes with enough food, and the rules' cover and streak. */
+    public record BirthsView(boolean enabled, int streak, double coverDays, int streakDays) {
+        public static final BirthsView OFF = new BirthsView(false, 0, 0, 0);
+        public static final StreamCodec<ByteBuf, BirthsView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, BirthsView::enabled,
+                ByteBufCodecs.VAR_INT, BirthsView::streak,
+                ByteBufCodecs.DOUBLE, BirthsView::coverDays,
+                ByteBufCodecs.VAR_INT, BirthsView::streakDays,
+                BirthsView::new);
+    }
+
+    /** Beds, food in servings (stored food at its portions plus leftovers), working stockpiles, meals needed a day, wages, births. */
+    public record Stats(Beds beds, double food, int stockpiles, double need, WagesView wages, BirthsView births) {
         public static final StreamCodec<ByteBuf, Stats> STREAM_CODEC = StreamCodec.composite(
                 Beds.STREAM_CODEC, Stats::beds,
                 ByteBufCodecs.DOUBLE, Stats::food,
                 ByteBufCodecs.VAR_INT, Stats::stockpiles,
                 ByteBufCodecs.DOUBLE, Stats::need,
                 WagesView.STREAM_CODEC, Stats::wages,
+                BirthsView.STREAM_CODEC, Stats::births,
                 Stats::new);
     }
 
@@ -461,11 +491,13 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                         v.fatigue(), v.strainDays(), v.workToday() / 1000.0);
                 var slip = dev.concord.settlement.Economy.slip(player.server, v);
                 PayView pay = new PayView(dev.concord.settlement.Economy.payFactor(player.server, v), slip.going(), slip.meals(), slip.basket());
-                villagers.add(new VillagerView(v.id(), v.name(), new Factors(Loyalty.foodFactor(v.meals()),
+                Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now));
+                villagers.add(new VillagerView(v.id(), who, new Factors(Loyalty.foodFactor(v.meals()),
                         homes == null ? 0 : homes.housing(v.id()), Math.max(0, now - v.arrivedGameTime()), pay), body(level, data, v, now), meals, output));
             }
+            BirthsView births = dev.concord.settlement.Births.view(player.server, s);
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
-            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages), policies, villagers, jobs, buildings));
+            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages, births), policies, villagers, jobs, buildings));
         }
         return new AdminSnapshotPayload(true, colony.name(), list, perDay,
                 dev.concord.settlement.Research.view(player.server, data, colony), timetables(data, colony));

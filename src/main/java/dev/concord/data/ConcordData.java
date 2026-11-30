@@ -149,11 +149,23 @@ public final class ConcordData extends SavedData {
 
     // ---- changes ----
 
-    public VillagerRecord addVillager(Settlement s, String name, long gameTime) {
-        VillagerRecord v = new VillagerRecord(UUID.randomUUID(), s.id(), name, gameTime);
+    /** A new villager with the given traits (each 0..1). */
+    public VillagerRecord addVillager(Settlement s, String name, long gameTime, double foresight, double optimism) {
+        return addVillager(s, UUID.randomUUID(), name, gameTime, foresight, optimism);
+    }
+
+    public VillagerRecord addVillager(Settlement s, UUID id, String name, long gameTime, double foresight, double optimism) {
+        VillagerRecord v = new VillagerRecord(id, s.id(), name, gameTime);
+        v.setTraits(foresight, optimism);
         villagers.put(v.id(), v);
         setDirty();
         return v;
+    }
+
+    /** Starts (due >= 0) or ends (-1) a villager's wait for a child. */
+    public void setDue(VillagerRecord v, long due) {
+        v.setDue(due);
+        setDirty();
     }
 
     public void removeVillager(UUID id) {

@@ -693,13 +693,14 @@ public final class Economy {
         }
     }
 
-    /** A settlement's day closes: demand rolls on, then payday. */
+    /** A settlement's day closes: demand rolls on, then payday, then the birth check. */
     private static void closeDay(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se, boolean payday) {
         MarketModule.closeDemand(se.demand, se.today, ConcordConfig.DEMAND_WEIGHT.get(), Traces.probe(), level.getGameTime(),
                 s.id().toString(), se.day);
         if (payday) {
             record(level, data, eco, s, se);
             payday(level, data, eco, s, se);
+            Births.close(level, data, eco, s, se);
         }
         se.today.clear();
         se.mealValue = 0;

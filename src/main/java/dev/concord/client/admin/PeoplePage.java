@@ -163,6 +163,16 @@ public final class PeoplePage implements Page {
         y += ROW + 4;
         g.drawString(font, Component.translatable("concord.screen.admin.tenure", v.tenureTicks() / 24000), x, y, GREY);
         y += ROW;
+        Component traits = Component.translatable("concord.screen.admin.traits", Math.round(v.who().foresight() * 100),
+                Math.round(v.who().optimism() * 100));
+        g.drawString(font, traits, x, y, GREY);
+        ui.tooltipIf(new Rect(x, y - 1, font.width(traits), 10), List.of(Component.translatable("concord.screen.admin.tip.foresight"),
+                Component.translatable("concord.screen.admin.tip.optimism")));
+        y += ROW;
+        if (v.who().expecting()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.due", SummaryPage.dueDays(v)), x, y, GREEN);
+            y += ROW;
+        }
         g.drawString(font, Component.translatable(v.body().embodied() ? "concord.screen.admin.embodied" : "concord.screen.admin.simulated"), x, y, GREY);
         y += ROW;
         if (v.body().job().isEmpty()) {

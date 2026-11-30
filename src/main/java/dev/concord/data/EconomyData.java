@@ -168,6 +168,9 @@ public final class EconomyData extends SavedData {
         public long hourIndex = Long.MIN_VALUE, day = -1;
         /** Not saved: labour-hours and standard meals of today's meal draws, for the value of a meal. */
         public double mealValue, mealMeals;
+        /** Births: day closes in a row with enough food, and the cover at the first of them (NaN: none). */
+        public int birthStreak;
+        public double birthFirst = Double.NaN;
     }
 
     public static final class ColonyEcon {
@@ -305,6 +308,10 @@ public final class EconomyData extends SavedData {
             t.putDouble("carry", s.carryServings);
             t.putLong("hour", s.hourIndex);
             t.putLong("day", s.day);
+            if (s.birthStreak > 0) {
+                t.putInt("birthStreak", s.birthStreak);
+                t.putDouble("birthFirst", s.birthFirst);
+            }
             st.put(id.toString(), t);
         });
         tag.put("settlements", st);
@@ -416,6 +423,8 @@ public final class EconomyData extends SavedData {
             s.carryServings = t.contains("carry") ? t.getDouble("carry") : -1;
             s.hourIndex = t.contains("hour") ? t.getLong("hour") : Long.MIN_VALUE;
             s.day = t.contains("day") ? t.getLong("day") : -1;
+            s.birthStreak = t.getInt("birthStreak");
+            s.birthFirst = t.contains("birthFirst") ? t.getDouble("birthFirst") : Double.NaN;
             d.settlements.put(UUID.fromString(k), s);
         }
         CompoundTag ct = tag.getCompound("colonies");

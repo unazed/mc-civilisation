@@ -37,6 +37,8 @@ final class Replay {
             case Trace.ColonyClose c -> colony(c);
             case Trace.Payday p -> payday(p);
             case Trace.StockHour s -> stockHour(s);
+            case Trace.BirthCheck b -> birthCheck(b);
+            case Trace.Born b -> born(b);
             case Trace.Drew d -> {
             }
         }
@@ -262,6 +264,71 @@ final class Replay {
     }
 
     /** Keeps what a module emitted. */
+    // ---- births ----
+
+    private void birthCheck(Trace.BirthCheck b) {
+        Capture cap = new Capture();
+        int[] days = {b.streakBefore()};
+        double[] first = {b.firstBefore()};
+        BirthModule.Streak streak = new BirthModule.Streak() {
+            public int days() {
+                return days[0];
+            }
+
+            public double first() {
+                return first[0];
+            }
+
+            public void set(int d, double f) {
+                days[0] = d;
+                first[0] = f;
+            }
+        };
+        List<BirthModule.Adult> adults = new ArrayList<>();
+        for (Trace.Prospect p : b.prospects()) {
+            adults.add(new BirthModule.Adult() {
+                public String id() {
+                    return p.villager();
+                }
+
+                public double foresight() {
+                    return p.foresight();
+                }
+
+                public double optimism() {
+                    return p.optimism();
+                }
+
+                public double loyalty() {
+                    return p.loyalty();
+                }
+
+                public void expect(long due) {
+                }
+            });
+        }
+        BirthModule.close(streak, b.servings(), b.perDay(), b.population(), adults, b.rules(), dice(b, b.draws()), b.time(),
+                b.settlement(), b.day(), cap);
+        exact(b, cap.only());
+    }
+
+    private void born(Trace.Born b) {
+        Capture cap = new Capture();
+        BirthModule.born(b.parent(), b.parentForesight(), b.parentOptimism(), dice(b, b.draws()), b.noise(), b.time(),
+                b.settlement(), b.child(), cap);
+        exact(b, cap.only());
+    }
+
+    /** The recorded draws in order; asking for more than were recorded is a problem. */
+    private BirthModule.Dice dice(Trace t, double[] draws) {
+        int[] i = {0};
+        return () -> {
+            if (i[0] < draws.length) return draws[i[0]++];
+            problem(t, "drew more than the " + draws.length + " recorded draws");
+            return 0;
+        };
+    }
+
     static final class Capture implements Probe {
         final List<Trace> traces = new ArrayList<>();
 

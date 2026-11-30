@@ -49,7 +49,8 @@ public final class Villagers {
         BlockPos hall = s.townHall();
         Optional<Long> spot = StandSpot.nearest(room, hall.getX(), hall.getY(), hall.getZ());
         for (int i = 0; i < count; i++) {
-            VillagerRecord v = data.addVillager(s, randomName(level), level.getGameTime());
+            VillagerRecord v = data.addVillager(s, randomName(level), level.getGameTime(), level.random.nextDouble(),
+                    level.random.nextDouble());
             DebugLog.log(level.getServer(), "villager", v.name() + " joined " + s.name() + (spot.isPresent() ? "" : " (no spot to stand: simulated)"));
             if (spot.isPresent() && i < ConcordConfig.PHYSICAL_CAP.get()) {
                 long p = spot.get();

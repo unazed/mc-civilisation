@@ -377,6 +377,40 @@ public final class ConcordConfig {
     static {
         BUILDER.pop();
         BUILDER.pop();
+        BUILDER.push("births");
+    }
+
+    public static final ModConfigSpec.BooleanValue BIRTHS_ENABLED = BUILDER
+            .comment("Whether villagers have children.")
+            .define("enabled", true);
+
+    public static final ModConfigSpec.DoubleValue BIRTHS_COVER = BUILDER
+            .comment("Days of food in store (servings over servings eaten a day) a settlement needs at a day close.")
+            .defineInRange("coverDays", 3.0, 0.0, 100.0);
+
+    public static final ModConfigSpec.IntValue BIRTHS_STREAK = BUILDER
+            .comment("Day closes in a row with that much food before villagers start to check.")
+            .defineInRange("streakDays", 2, 1, 100);
+
+    public static final ModConfigSpec.DoubleValue BIRTHS_CHANCE = BUILDER
+            .comment("Chance a check succeeds for a content villager (thriving x1.25, unsettled x0.5, restless never).")
+            .defineInRange("chance", 0.25, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue BIRTHS_GESTATION = BUILDER
+            .comment("Days from a successful check to the birth.")
+            .defineInRange("gestationDays", 3.0, 0.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue BIRTHS_TRAIT_NOISE = BUILDER
+            .comment("How far a child's traits can stray from its parent's, either way.")
+            .defineInRange("traitNoise", 0.15, 0.0, 1.0);
+
+    static {
+        BUILDER.pop();
+    }
+
+    public static dev.concord.sim.econ.BirthModule.Rules births() {
+        return new dev.concord.sim.econ.BirthModule.Rules(BIRTHS_ENABLED.get(), BIRTHS_COVER.get(), BIRTHS_STREAK.get(),
+                BIRTHS_CHANCE.get(), BIRTHS_GESTATION.get(), BIRTHS_TRAIT_NOISE.get());
     }
 
     /** The hours a kind of workplace ("farm", "study") can be worked, as a mask. */
