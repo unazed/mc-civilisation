@@ -83,13 +83,32 @@ public record FarmViewPayload(BlockPos pos, String settlement, String problem, S
                 CropRow::new);
     }
 
-    /** One crop type in a field: plots, how many are ripe, average ticks until the rest are (-1: can't grow), yield per harvest, whether the stockpiles would take it. */
-    public record Crop(String name, int plots, int ripe, int ticksToRipe, String yield, boolean fits) {
+    /** How a crop is coming on: plots at each growth stage (the last is ripe), average ticks until the unripe ones are ripe (-1: can't grow). */
+    public record Growth(List<Integer> stages, int ticksToRipe) {
+        public static final StreamCodec<ByteBuf, Growth> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Growth::stages,
+                ByteBufCodecs.VAR_INT, Growth::ticksToRipe,
+                Growth::new);
+
+        public int ripe() {
+            return stages.isEmpty() ? 0 : stages.get(stages.size() - 1);
+        }
+    }
+
+    /** One crop type in a field: plots, its growth, yield per harvest, whether the stockpiles would take it. */
+    public record Crop(String name, int plots, Growth growth, String yield, boolean fits) {
+        public int ripe() {
+            return growth.ripe();
+        }
+
+        public int ticksToRipe() {
+            return growth.ticksToRipe();
+        }
+
         public static final StreamCodec<ByteBuf, Crop> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Crop::name,
                 ByteBufCodecs.VAR_INT, Crop::plots,
-                ByteBufCodecs.VAR_INT, Crop::ripe,
-                ByteBufCodecs.VAR_INT, Crop::ticksToRipe,
+                Growth.STREAM_CODEC, Crop::growth,
                 ByteBufCodecs.STRING_UTF8, Crop::yield,
                 ByteBufCodecs.BOOL, Crop::fits,
                 Crop::new);

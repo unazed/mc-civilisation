@@ -100,6 +100,7 @@ public final class FarmView {
             Map<Block, int[]> crops = new LinkedHashMap<>(); // plots, ripe, unripe that can grow, unripe that can't
             Map<Block, Long> ticks = new LinkedHashMap<>();
             Map<Block, Boolean> fits = new LinkedHashMap<>();
+            Map<Block, int[]> stages = new LinkedHashMap<>();
             for (long p : field) {
                 BlockPos plot = Farms.unpack(p);
                 all.add(plot);
@@ -111,6 +112,8 @@ public final class FarmView {
                 }
                 int[] n = crops.computeIfAbsent(c, k -> new int[4]);
                 n[0]++;
+                int[] byAge = stages.computeIfAbsent(c, k -> new int[c.getMaxAge() + 1]);
+                byAge[Math.min(c.getMaxAge(), c.getAge(st))]++;
                 if (c.isMaxAge(st)) {
                     n[1]++;
                 } else {
@@ -130,7 +133,10 @@ public final class FarmView {
             crops.forEach((c, n) -> {
                 int unripe = n[0] - n[1];
                 int t = unripe == 0 ? 0 : n[2] == 0 ? -1 : (int) Math.min(Integer.MAX_VALUE, ticks.getOrDefault(c, 0L) / n[2]);
-                cropRows.add(new FarmViewPayload.Crop(c.getName().getString(), n[0], n[1], t, yields.get(c), fits.get(c)));
+                List<Integer> byAge = new ArrayList<>();
+                for (int a : stages.get(c)) byAge.add(a);
+                cropRows.add(new FarmViewPayload.Crop(c.getName().getString(), n[0], new FarmViewPayload.Growth(byAge, t),
+                        yields.get(c), fits.get(c)));
             });
             fields.add(new FarmViewPayload.Field(all, unreachable, empty, empty > 0 && noSeeds, cropRows,
                     tenders.getOrDefault(fi, List.of())));

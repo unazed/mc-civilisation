@@ -4,9 +4,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * A tree of pages: group headings (click to fold), pages under them, and actions (which run
@@ -32,7 +30,7 @@ public final class Sidebar {
 
     private static final int ROW = 13;
     private List<Node> nodes = List.of();
-    private final Set<String> folded = new HashSet<>();
+    private final Folds folds = Folds.open();
     private int scroll;
 
     public void setNodes(List<Node> nodes) {
@@ -40,11 +38,11 @@ public final class Sidebar {
     }
 
     public void fold(String group) {
-        folded.add(group);
+        folds.set(group, false);
     }
 
     private List<Node> visible() {
-        return nodes.stream().filter(n -> n.group() == null || !folded.contains(n.group())).toList();
+        return nodes.stream().filter(n -> n.group() == null || folds.isOpen(n.group())).toList();
     }
 
     /** The first page in the tree, for when the current one has gone. */
@@ -68,7 +66,7 @@ public final class Sidebar {
             else if (hover) g.fill(r.x(), y, r.right(), y + ROW, 0x30FFFFFF);
             int indent = n.group() == null ? 2 : 12;
             String label = n.label().getString();
-            if (n.kind() == Kind.GROUP) label = (folded.contains(n.id()) ? "▸ " : "▾ ") + label;
+            if (n.kind() == Kind.GROUP) label = folds.label(n.id(), label);
             int colour = n.kind() == Kind.GROUP ? 0xFFFFD27F : n.kind() == Kind.ACTION ? 0xFFA0C8FF : 0xFFFFFFFF;
             Page.text(g, font, label, r.x() + indent, y + 3, r.w() - indent - 2, colour);
             y += ROW;
@@ -85,7 +83,7 @@ public final class Sidebar {
         Node n = v.get(i);
         switch (n.kind()) {
             case GROUP -> {
-                if (!folded.remove(n.id())) folded.add(n.id());
+                folds.toggle(n.id());
             }
             case ACTION -> n.action().run();
             case PAGE -> {

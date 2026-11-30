@@ -9,8 +9,8 @@ import java.util.function.IntConsumer;
 
 /**
  * What a Table cell shows and does. Text by default; a stepper ("-  value  +": click either half,
- * shift for a big step), a dropdown ("value ▾": a Popup under the cell), a toggle (yes / no) or a
- * link (text that does something). Kinds can differ row by row, so a table also works as a form.
+ * shift for a big step), a dropdown ("value ▾": a Popup under the cell), a toggle (yes / no), a
+ * link (text that does something) or an expander (folds a Tree group). Kinds can differ row by row, so a table also works as a form.
  */
 public interface Cell {
     int WHITE = 0xFFFFFFFF, LINK = 0xFFA0C8FF;
@@ -124,6 +124,11 @@ public interface Cell {
                 ui.popup(new Popup(r.x(), r.bottom(), options, current, pick));
             }
         };
+    }
+
+    /** "▾ label" / "▸ label": click to fold or unfold key in folds. */
+    static Cell expander(Folds folds, Object key, String label, int colour) {
+        return link(folds.label(key, label), colour, () -> folds.toggle(key));
     }
 
     static Cell toggle(boolean on, Runnable flip) {
