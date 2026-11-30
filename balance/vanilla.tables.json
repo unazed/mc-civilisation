@@ -1,0 +1,2934 @@
+{
+  "version": 1,
+  "name": "vanilla tables",
+  "gameTime": 2021016,
+  "dayTime": 1689032,
+  "daylight": true,
+  "randomTickSpeed": 3,
+  "economy": {
+    "hunger": {
+      "freeHours": 16.0,
+      "manualHours": 8.0,
+      "studyHours": 10.0,
+      "skillRelief": 0.4,
+      "cap": 3.0,
+      "floor": -0.5,
+      "maxServings": 1.5,
+      "midMealHours": 10
+    },
+    "market": {
+      "coverTarget": 3.0,
+      "exponent": 0.5,
+      "min": 0.5,
+      "max": 3.0
+    },
+    "mealPoints": 5.0,
+    "mealHistory": 6,
+    "dailyWeight": 0.3,
+    "wageShare": 0.3,
+    "unwantedFactor": 0.5,
+    "payCap": 1.25,
+    "payHistory": 3,
+    "baseMealHours": 0.5,
+    "baseItemHours": 0.1,
+    "dayStart": 6,
+    "fallbackTicks": 8000,
+    "midMealHours": 10,
+    "farmWindow": 262080,
+    "studyWindow": 4194240
+  },
+  "rules": {
+    "fatigue": {
+      "baselineHours": 8.0,
+      "gainPerHour": 1.0,
+      "restPerDay": 4.0,
+      "restPerHour": 0.5,
+      "threshold": 8.0,
+      "slope": 0.04,
+      "floor": 0.4,
+      "max": 40.0,
+      "strainGrace": 3,
+      "strainLoss": 0.25
+    },
+    "loyalty": {
+      "content": 1.1,
+      "perPointOver100": 0.01,
+      "restless": 0.8
+    },
+    "researchBase": 20.0,
+    "researchDesk": 100.0,
+    "tending": 1.5,
+    "plotsPerWorker": 32.0
+  },
+  "mainCrops": {
+    "minecraft:carrot": "minecraft:carrot",
+    "minecraft:wheat_seeds": "minecraft:wheat",
+    "minecraft:potato": "minecraft:potato",
+    "minecraft:beetroot_seeds": "minecraft:beetroot"
+  },
+  "items": {
+    "minecraft:potato": {
+      "points": 0.5,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:carrot": {
+      "points": 3.0,
+      "plainness": 1.2000000476837158,
+      "stack": 64,
+      "edible": true,
+      "base": 0.3,
+      "recipes": []
+    },
+    "minecraft:beetroot_seeds": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:wheat_seeds": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:poisonous_potato": {
+      "points": 0.0,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:beetroot": {
+      "points": 1.0,
+      "plainness": 1.2000000476837158,
+      "stack": 64,
+      "edible": true,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:wheat": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 9,
+          "ingredients": [
+            [
+              "minecraft:hay_block"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:apple": {
+      "points": 4.0,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.4,
+      "recipes": []
+    },
+    "minecraft:mushroom_stew": {
+      "points": 6.0,
+      "plainness": 1.2000000476837158,
+      "stack": 1,
+      "edible": true,
+      "base": 0.6,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:brown_mushroom"
+            ],
+            [
+              "minecraft:red_mushroom"
+            ],
+            [
+              "minecraft:bowl"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:bread": {
+      "points": 5.0,
+      "plainness": 1.2000000476837158,
+      "stack": 64,
+      "edible": true,
+      "base": 0.5,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:porkchop": {
+      "points": 1.5,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.3,
+      "recipes": []
+    },
+    "minecraft:cooked_porkchop": {
+      "points": 8.0,
+      "plainness": 1.600000023841858,
+      "stack": 64,
+      "edible": true,
+      "base": 0.8,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:porkchop"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:porkchop"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:porkchop"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_apple": {
+      "points": 4.0,
+      "plainness": 2.4000000953674316,
+      "stack": 64,
+      "edible": true,
+      "base": 0.4,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:apple"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:enchanted_golden_apple": {
+      "points": 4.0,
+      "plainness": 2.4000000953674316,
+      "stack": 64,
+      "edible": true,
+      "base": 0.4,
+      "recipes": []
+    },
+    "minecraft:cod": {
+      "points": 1.0,
+      "plainness": 0.20000000298023224,
+      "stack": 64,
+      "edible": true,
+      "base": 0.2,
+      "recipes": []
+    },
+    "minecraft:salmon": {
+      "points": 1.0,
+      "plainness": 0.20000000298023224,
+      "stack": 64,
+      "edible": true,
+      "base": 0.2,
+      "recipes": []
+    },
+    "minecraft:tropical_fish": {
+      "points": 1.0,
+      "plainness": 0.20000000298023224,
+      "stack": 64,
+      "edible": true,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:cooked_cod": {
+      "points": 5.0,
+      "plainness": 1.2000000476837158,
+      "stack": 64,
+      "edible": true,
+      "base": 0.5,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:cod"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:cod"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:cod"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:cooked_salmon": {
+      "points": 6.0,
+      "plainness": 1.600000023841858,
+      "stack": 64,
+      "edible": true,
+      "base": 0.6,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:salmon"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:salmon"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:salmon"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:cookie": {
+      "points": 2.0,
+      "plainness": 0.20000000298023224,
+      "stack": 64,
+      "edible": true,
+      "base": 0.2,
+      "recipes": [
+        {
+          "count": 8,
+          "ingredients": [
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:cocoa_beans"
+            ],
+            [
+              "minecraft:wheat"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:melon_slice": {
+      "points": 2.0,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.2,
+      "recipes": []
+    },
+    "minecraft:dried_kelp": {
+      "points": 1.0,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:kelp"
+            ]
+          ]
+        },
+        {
+          "count": 9,
+          "ingredients": [
+            [
+              "minecraft:dried_kelp_block"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:kelp"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:kelp"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:beef": {
+      "points": 1.5,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.3,
+      "recipes": []
+    },
+    "minecraft:cooked_beef": {
+      "points": 8.0,
+      "plainness": 1.600000023841858,
+      "stack": 64,
+      "edible": true,
+      "base": 0.8,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:beef"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:beef"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:beef"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:cooked_chicken": {
+      "points": 6.0,
+      "plainness": 1.2000000476837158,
+      "stack": 64,
+      "edible": true,
+      "base": 0.6,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:chicken"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:chicken"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:chicken"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:baked_potato": {
+      "points": 5.0,
+      "plainness": 1.2000000476837158,
+      "stack": 64,
+      "edible": true,
+      "base": 0.5,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:potato"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:potato"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:potato"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_carrot": {
+      "points": 6.0,
+      "plainness": 2.4000000953674316,
+      "stack": 64,
+      "edible": true,
+      "base": 0.6,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:carrot"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:pumpkin_pie": {
+      "points": 8.0,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.8,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:pumpkin"
+            ],
+            [
+              "minecraft:sugar"
+            ],
+            [
+              "minecraft:egg"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:rabbit": {
+      "points": 1.5,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.3,
+      "recipes": []
+    },
+    "minecraft:cooked_rabbit": {
+      "points": 5.0,
+      "plainness": 1.2000000476837158,
+      "stack": 64,
+      "edible": true,
+      "base": 0.5,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:rabbit"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:rabbit"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:rabbit"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:rabbit_stew": {
+      "points": 10.0,
+      "plainness": 1.2000000476837158,
+      "stack": 1,
+      "edible": true,
+      "base": 1.0,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:baked_potato"
+            ],
+            [
+              "minecraft:cooked_rabbit"
+            ],
+            [
+              "minecraft:bowl"
+            ],
+            [
+              "minecraft:carrot"
+            ],
+            [
+              "minecraft:brown_mushroom"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:baked_potato"
+            ],
+            [
+              "minecraft:cooked_rabbit"
+            ],
+            [
+              "minecraft:bowl"
+            ],
+            [
+              "minecraft:carrot"
+            ],
+            [
+              "minecraft:red_mushroom"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:mutton": {
+      "points": 1.0,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.2,
+      "recipes": []
+    },
+    "minecraft:cooked_mutton": {
+      "points": 6.0,
+      "plainness": 1.600000023841858,
+      "stack": 64,
+      "edible": true,
+      "base": 0.6,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:mutton"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:mutton"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:mutton"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:chorus_fruit": {
+      "points": 4.0,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": true,
+      "base": 0.4,
+      "recipes": []
+    },
+    "minecraft:beetroot_soup": {
+      "points": 6.0,
+      "plainness": 1.2000000476837158,
+      "stack": 1,
+      "edible": true,
+      "base": 0.6,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:bowl"
+            ],
+            [
+              "minecraft:beetroot"
+            ],
+            [
+              "minecraft:beetroot"
+            ],
+            [
+              "minecraft:beetroot"
+            ],
+            [
+              "minecraft:beetroot"
+            ],
+            [
+              "minecraft:beetroot"
+            ],
+            [
+              "minecraft:beetroot"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:suspicious_stew": {
+      "points": 6.0,
+      "plainness": 1.2000000476837158,
+      "stack": 1,
+      "edible": true,
+      "base": 0.6,
+      "recipes": []
+    },
+    "minecraft:sweet_berries": {
+      "points": 2.0,
+      "plainness": 0.20000000298023224,
+      "stack": 64,
+      "edible": true,
+      "base": 0.2,
+      "recipes": []
+    },
+    "minecraft:glow_berries": {
+      "points": 2.0,
+      "plainness": 0.20000000298023224,
+      "stack": 64,
+      "edible": true,
+      "base": 0.2,
+      "recipes": []
+    },
+    "minecraft:honey_bottle": {
+      "points": 6.0,
+      "plainness": 0.20000000298023224,
+      "stack": 16,
+      "edible": true,
+      "base": 0.6,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:honey_block"
+            ],
+            [
+              "minecraft:glass_bottle"
+            ],
+            [
+              "minecraft:glass_bottle"
+            ],
+            [
+              "minecraft:glass_bottle"
+            ],
+            [
+              "minecraft:glass_bottle"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:ominous_bottle": {
+      "points": 1.0,
+      "plainness": 0.20000000298023224,
+      "stack": 64,
+      "edible": true,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:hay_block": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ],
+            [
+              "minecraft:wheat"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:brown_mushroom": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:red_mushroom": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:bowl": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:oak_planks",
+              "minecraft:spruce_planks",
+              "minecraft:birch_planks",
+              "minecraft:jungle_planks",
+              "minecraft:acacia_planks",
+              "minecraft:dark_oak_planks",
+              "minecraft:crimson_planks",
+              "minecraft:warped_planks",
+              "minecraft:mangrove_planks",
+              "minecraft:bamboo_planks",
+              "minecraft:cherry_planks"
+            ],
+            [
+              "minecraft:oak_planks",
+              "minecraft:spruce_planks",
+              "minecraft:birch_planks",
+              "minecraft:jungle_planks",
+              "minecraft:acacia_planks",
+              "minecraft:dark_oak_planks",
+              "minecraft:crimson_planks",
+              "minecraft:warped_planks",
+              "minecraft:mangrove_planks",
+              "minecraft:bamboo_planks",
+              "minecraft:cherry_planks"
+            ],
+            [
+              "minecraft:oak_planks",
+              "minecraft:spruce_planks",
+              "minecraft:birch_planks",
+              "minecraft:jungle_planks",
+              "minecraft:acacia_planks",
+              "minecraft:dark_oak_planks",
+              "minecraft:crimson_planks",
+              "minecraft:warped_planks",
+              "minecraft:mangrove_planks",
+              "minecraft:bamboo_planks",
+              "minecraft:cherry_planks"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:gold_ingot": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:raw_gold"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ore"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:deepslate_gold_ore"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ],
+            [
+              "minecraft:gold_nugget"
+            ]
+          ]
+        },
+        {
+          "count": 9,
+          "ingredients": [
+            [
+              "minecraft:gold_block"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:nether_gold_ore"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:cocoa_beans": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:kelp": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:dried_kelp_block": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:dried_kelp"
+            ],
+            [
+              "minecraft:dried_kelp"
+            ],
+            [
+              "minecraft:dried_kelp"
+            ],
+            [
+              "minecraft:dried_kelp"
+            ],
+            [
+              "minecraft:dried_kelp"
+            ],
+            [
+              "minecraft:dried_kelp"
+            ],
+            [
+              "minecraft:dried_kelp"
+            ],
+            [
+              "minecraft:dried_kelp"
+            ],
+            [
+              "minecraft:dried_kelp"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:chicken": {
+      "points": 0.0,
+      "plainness": 0.6000000238418579,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:gold_nugget": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 9,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:golden_pickaxe",
+              "minecraft:golden_shovel",
+              "minecraft:golden_axe",
+              "minecraft:golden_hoe",
+              "minecraft:golden_sword",
+              "minecraft:golden_helmet",
+              "minecraft:golden_chestplate",
+              "minecraft:golden_leggings",
+              "minecraft:golden_boots",
+              "minecraft:golden_horse_armor"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:pumpkin": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:sugar": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:honey_bottle"
+            ]
+          ]
+        },
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:sugar_cane"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:egg": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 16,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:honey_block": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:honey_bottle"
+            ],
+            [
+              "minecraft:honey_bottle"
+            ],
+            [
+              "minecraft:honey_bottle"
+            ],
+            [
+              "minecraft:honey_bottle"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:glass_bottle": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:glass"
+            ],
+            [
+              "minecraft:glass"
+            ],
+            [
+              "minecraft:glass"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:oak_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:oak_log",
+              "minecraft:oak_wood",
+              "minecraft:stripped_oak_log",
+              "minecraft:stripped_oak_wood"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:spruce_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:spruce_log",
+              "minecraft:spruce_wood",
+              "minecraft:stripped_spruce_log",
+              "minecraft:stripped_spruce_wood"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:birch_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:birch_log",
+              "minecraft:birch_wood",
+              "minecraft:stripped_birch_log",
+              "minecraft:stripped_birch_wood"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:jungle_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:jungle_log",
+              "minecraft:jungle_wood",
+              "minecraft:stripped_jungle_log",
+              "minecraft:stripped_jungle_wood"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:acacia_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:acacia_log",
+              "minecraft:acacia_wood",
+              "minecraft:stripped_acacia_log",
+              "minecraft:stripped_acacia_wood"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:dark_oak_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:dark_oak_log",
+              "minecraft:dark_oak_wood",
+              "minecraft:stripped_dark_oak_log",
+              "minecraft:stripped_dark_oak_wood"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:crimson_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:crimson_stem",
+              "minecraft:stripped_crimson_stem",
+              "minecraft:crimson_hyphae",
+              "minecraft:stripped_crimson_hyphae"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:warped_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:warped_stem",
+              "minecraft:stripped_warped_stem",
+              "minecraft:warped_hyphae",
+              "minecraft:stripped_warped_hyphae"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:mangrove_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:mangrove_log",
+              "minecraft:mangrove_wood",
+              "minecraft:stripped_mangrove_log",
+              "minecraft:stripped_mangrove_wood"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:bamboo_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 2,
+          "ingredients": [
+            [
+              "minecraft:bamboo_block",
+              "minecraft:stripped_bamboo_block"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:cherry_planks": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:cherry_log",
+              "minecraft:cherry_wood",
+              "minecraft:stripped_cherry_log",
+              "minecraft:stripped_cherry_wood"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:raw_gold": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 9,
+          "ingredients": [
+            [
+              "minecraft:raw_gold_block"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:gold_ore": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:deepslate_gold_ore": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:gold_block": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:nether_gold_ore": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:golden_pickaxe": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:stick"
+            ],
+            [
+              "minecraft:stick"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_shovel": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:stick"
+            ],
+            [
+              "minecraft:stick"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_axe": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:stick"
+            ],
+            [
+              "minecraft:stick"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_hoe": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:stick"
+            ],
+            [
+              "minecraft:stick"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_sword": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:stick"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_helmet": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_chestplate": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_leggings": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_boots": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ],
+            [
+              "minecraft:gold_ingot"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:golden_horse_armor": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 1,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:sugar_cane": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:glass": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:sand",
+              "minecraft:red_sand"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:oak_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:oak_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:oak_log"
+            ],
+            [
+              "minecraft:oak_log"
+            ],
+            [
+              "minecraft:oak_log"
+            ],
+            [
+              "minecraft:oak_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_oak_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_oak_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_oak_log"
+            ],
+            [
+              "minecraft:stripped_oak_log"
+            ],
+            [
+              "minecraft:stripped_oak_log"
+            ],
+            [
+              "minecraft:stripped_oak_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:spruce_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:spruce_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:spruce_log"
+            ],
+            [
+              "minecraft:spruce_log"
+            ],
+            [
+              "minecraft:spruce_log"
+            ],
+            [
+              "minecraft:spruce_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_spruce_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_spruce_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_spruce_log"
+            ],
+            [
+              "minecraft:stripped_spruce_log"
+            ],
+            [
+              "minecraft:stripped_spruce_log"
+            ],
+            [
+              "minecraft:stripped_spruce_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:birch_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:birch_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:birch_log"
+            ],
+            [
+              "minecraft:birch_log"
+            ],
+            [
+              "minecraft:birch_log"
+            ],
+            [
+              "minecraft:birch_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_birch_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_birch_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_birch_log"
+            ],
+            [
+              "minecraft:stripped_birch_log"
+            ],
+            [
+              "minecraft:stripped_birch_log"
+            ],
+            [
+              "minecraft:stripped_birch_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:jungle_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:jungle_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:jungle_log"
+            ],
+            [
+              "minecraft:jungle_log"
+            ],
+            [
+              "minecraft:jungle_log"
+            ],
+            [
+              "minecraft:jungle_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_jungle_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_jungle_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_jungle_log"
+            ],
+            [
+              "minecraft:stripped_jungle_log"
+            ],
+            [
+              "minecraft:stripped_jungle_log"
+            ],
+            [
+              "minecraft:stripped_jungle_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:acacia_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:acacia_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:acacia_log"
+            ],
+            [
+              "minecraft:acacia_log"
+            ],
+            [
+              "minecraft:acacia_log"
+            ],
+            [
+              "minecraft:acacia_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_acacia_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_acacia_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_acacia_log"
+            ],
+            [
+              "minecraft:stripped_acacia_log"
+            ],
+            [
+              "minecraft:stripped_acacia_log"
+            ],
+            [
+              "minecraft:stripped_acacia_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:dark_oak_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:dark_oak_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:dark_oak_log"
+            ],
+            [
+              "minecraft:dark_oak_log"
+            ],
+            [
+              "minecraft:dark_oak_log"
+            ],
+            [
+              "minecraft:dark_oak_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_dark_oak_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_dark_oak_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_dark_oak_log"
+            ],
+            [
+              "minecraft:stripped_dark_oak_log"
+            ],
+            [
+              "minecraft:stripped_dark_oak_log"
+            ],
+            [
+              "minecraft:stripped_dark_oak_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:crimson_stem": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_crimson_stem": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:crimson_hyphae": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:crimson_stem"
+            ],
+            [
+              "minecraft:crimson_stem"
+            ],
+            [
+              "minecraft:crimson_stem"
+            ],
+            [
+              "minecraft:crimson_stem"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_crimson_hyphae": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_crimson_stem"
+            ],
+            [
+              "minecraft:stripped_crimson_stem"
+            ],
+            [
+              "minecraft:stripped_crimson_stem"
+            ],
+            [
+              "minecraft:stripped_crimson_stem"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:warped_stem": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_warped_stem": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:warped_hyphae": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:warped_stem"
+            ],
+            [
+              "minecraft:warped_stem"
+            ],
+            [
+              "minecraft:warped_stem"
+            ],
+            [
+              "minecraft:warped_stem"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_warped_hyphae": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_warped_stem"
+            ],
+            [
+              "minecraft:stripped_warped_stem"
+            ],
+            [
+              "minecraft:stripped_warped_stem"
+            ],
+            [
+              "minecraft:stripped_warped_stem"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:mangrove_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:mangrove_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:mangrove_log"
+            ],
+            [
+              "minecraft:mangrove_log"
+            ],
+            [
+              "minecraft:mangrove_log"
+            ],
+            [
+              "minecraft:mangrove_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_mangrove_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_mangrove_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_mangrove_log"
+            ],
+            [
+              "minecraft:stripped_mangrove_log"
+            ],
+            [
+              "minecraft:stripped_mangrove_log"
+            ],
+            [
+              "minecraft:stripped_mangrove_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:bamboo_block": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_bamboo_block": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:cherry_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:cherry_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:cherry_log"
+            ],
+            [
+              "minecraft:cherry_log"
+            ],
+            [
+              "minecraft:cherry_log"
+            ],
+            [
+              "minecraft:cherry_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stripped_cherry_log": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:stripped_cherry_wood": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 3,
+          "ingredients": [
+            [
+              "minecraft:stripped_cherry_log"
+            ],
+            [
+              "minecraft:stripped_cherry_log"
+            ],
+            [
+              "minecraft:stripped_cherry_log"
+            ],
+            [
+              "minecraft:stripped_cherry_log"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:raw_gold_block": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:raw_gold"
+            ],
+            [
+              "minecraft:raw_gold"
+            ],
+            [
+              "minecraft:raw_gold"
+            ],
+            [
+              "minecraft:raw_gold"
+            ],
+            [
+              "minecraft:raw_gold"
+            ],
+            [
+              "minecraft:raw_gold"
+            ],
+            [
+              "minecraft:raw_gold"
+            ],
+            [
+              "minecraft:raw_gold"
+            ],
+            [
+              "minecraft:raw_gold"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:stick": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": [
+        {
+          "count": 1,
+          "ingredients": [
+            [
+              "minecraft:bamboo"
+            ],
+            [
+              "minecraft:bamboo"
+            ]
+          ]
+        },
+        {
+          "count": 4,
+          "ingredients": [
+            [
+              "minecraft:oak_planks",
+              "minecraft:spruce_planks",
+              "minecraft:birch_planks",
+              "minecraft:jungle_planks",
+              "minecraft:acacia_planks",
+              "minecraft:dark_oak_planks",
+              "minecraft:crimson_planks",
+              "minecraft:warped_planks",
+              "minecraft:mangrove_planks",
+              "minecraft:bamboo_planks",
+              "minecraft:cherry_planks"
+            ],
+            [
+              "minecraft:oak_planks",
+              "minecraft:spruce_planks",
+              "minecraft:birch_planks",
+              "minecraft:jungle_planks",
+              "minecraft:acacia_planks",
+              "minecraft:dark_oak_planks",
+              "minecraft:crimson_planks",
+              "minecraft:warped_planks",
+              "minecraft:mangrove_planks",
+              "minecraft:bamboo_planks",
+              "minecraft:cherry_planks"
+            ]
+          ]
+        }
+      ]
+    },
+    "minecraft:sand": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:red_sand": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    },
+    "minecraft:bamboo": {
+      "points": 0.0,
+      "plainness": 0.0,
+      "stack": 64,
+      "edible": false,
+      "base": 0.1,
+      "recipes": []
+    }
+  },
+  "crops": {
+    "minecraft:potato": {
+      "maxAge": 7,
+      "tickShare": 1.0,
+      "harvests": [
+        {
+          "weight": 108,
+          "drops": [
+            {
+              "item": "minecraft:potato",
+              "count": 1
+            },
+            {
+              "item": "minecraft:potato",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "weight": 76,
+          "drops": [
+            {
+              "item": "minecraft:potato",
+              "count": 1
+            },
+            {
+              "item": "minecraft:potato",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "weight": 49,
+          "drops": [
+            {
+              "item": "minecraft:potato",
+              "count": 1
+            },
+            {
+              "item": "minecraft:potato",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "weight": 18,
+          "drops": [
+            {
+              "item": "minecraft:potato",
+              "count": 1
+            },
+            {
+              "item": "minecraft:potato",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "weight": 1,
+          "drops": [
+            {
+              "item": "minecraft:potato",
+              "count": 1
+            },
+            {
+              "item": "minecraft:potato",
+              "count": 4
+            },
+            {
+              "item": "minecraft:poisonous_potato",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "weight": 4,
+          "drops": [
+            {
+              "item": "minecraft:potato",
+              "count": 1
+            },
+            {
+              "item": "minecraft:potato",
+              "count": 3
+            },
+            {
+              "item": "minecraft:poisonous_potato",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    "minecraft:carrot": {
+      "maxAge": 7,
+      "tickShare": 1.0,
+      "harvests": [
+        {
+          "weight": 109,
+          "drops": [
+            {
+              "item": "minecraft:carrot",
+              "count": 1
+            },
+            {
+              "item": "minecraft:carrot",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "weight": 46,
+          "drops": [
+            {
+              "item": "minecraft:carrot",
+              "count": 1
+            },
+            {
+              "item": "minecraft:carrot",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "weight": 27,
+          "drops": [
+            {
+              "item": "minecraft:carrot",
+              "count": 1
+            },
+            {
+              "item": "minecraft:carrot",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "weight": 74,
+          "drops": [
+            {
+              "item": "minecraft:carrot",
+              "count": 1
+            },
+            {
+              "item": "minecraft:carrot",
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    "minecraft:beetroot_seeds": {
+      "maxAge": 3,
+      "tickShare": 0.6666666666666666,
+      "harvests": [
+        {
+          "weight": 23,
+          "drops": [
+            {
+              "item": "minecraft:beetroot",
+              "count": 1
+            },
+            {
+              "item": "minecraft:beetroot_seeds",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "weight": 48,
+          "drops": [
+            {
+              "item": "minecraft:beetroot",
+              "count": 1
+            },
+            {
+              "item": "minecraft:beetroot_seeds",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "weight": 114,
+          "drops": [
+            {
+              "item": "minecraft:beetroot",
+              "count": 1
+            },
+            {
+              "item": "minecraft:beetroot_seeds",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "weight": 71,
+          "drops": [
+            {
+              "item": "minecraft:beetroot",
+              "count": 1
+            },
+            {
+              "item": "minecraft:beetroot_seeds",
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    "minecraft:wheat_seeds": {
+      "maxAge": 7,
+      "tickShare": 1.0,
+      "harvests": [
+        {
+          "weight": 103,
+          "drops": [
+            {
+              "item": "minecraft:wheat",
+              "count": 1
+            },
+            {
+              "item": "minecraft:wheat_seeds",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "weight": 92,
+          "drops": [
+            {
+              "item": "minecraft:wheat",
+              "count": 1
+            },
+            {
+              "item": "minecraft:wheat_seeds",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "weight": 39,
+          "drops": [
+            {
+              "item": "minecraft:wheat",
+              "count": 1
+            },
+            {
+              "item": "minecraft:wheat_seeds",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "weight": 22,
+          "drops": [
+            {
+              "item": "minecraft:wheat",
+              "count": 1
+            },
+            {
+              "item": "minecraft:wheat_seeds",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "colonies": []
+}

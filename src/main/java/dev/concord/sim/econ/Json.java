@@ -325,9 +325,18 @@ public final class Json {
         Class<?> c = (Class<?>) type;
         if (c == double.class || c == Double.class) return v == null && c == Double.class ? null : real(v);
         if (c == float.class || c == Float.class) return v == null && c == Float.class ? null : (float) real(v);
-        if (c == long.class || c == Long.class) return v == null ? (c == Long.class ? null : 0L) : ((Number) v).longValue();
-        if (c == int.class || c == Integer.class) return v == null ? (c == Integer.class ? null : 0) : ((Number) v).intValue();
-        if (c == boolean.class || c == Boolean.class) return v == null ? (c == Boolean.class ? null : false) : (Boolean) v;
+        if (c == long.class || c == Long.class) {
+            if (v == null) return c == Long.class ? null : (Object) 0L;
+            return ((Number) v).longValue();
+        }
+        if (c == int.class || c == Integer.class) {
+            if (v == null) return c == Integer.class ? null : (Object) 0;
+            return ((Number) v).intValue();
+        }
+        if (c == boolean.class || c == Boolean.class) {
+            if (v == null) return c == Boolean.class ? null : (Object) false;
+            return v;
+        }
         if (c == String.class) return v;
         if (v == null) return null;
         if (c.isEnum()) return Enum.valueOf((Class<Enum>) c, (String) v);

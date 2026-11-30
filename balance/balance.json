@@ -1,0 +1,16 @@
+{
+  "targets": [
+    {"name": "naive start runs short in days 3–6", "sweep": "naive", "at": {"farmers": 1, "mouths": 2, "size": 9},
+     "metric": "shortfall", "stat": "median", "min": 3, "max": 6},
+    {"name": "with at least a day's warning", "sweep": "naive", "at": {"farmers": 1, "mouths": 2, "size": 9},
+     "metric": "warning", "stat": "median", "min": 1},
+    {"name": "and back to fed within 3 days", "sweep": "naive", "at": {"farmers": 1, "mouths": 2, "size": 9},
+     "metric": "recovery", "stat": "median", "max": 3},
+    {"name": "a competent start stays fed for 20 days", "sweep": "naive", "at": {"farmers": 2, "mouths": 2, "size": 9},
+     "metric": "shortfall", "stat": "share", "max": 0.1}
+  ],
+  "lines": [
+    {"label": "food break-even", "metric": "foodTrend", "stat": "median", "at": 0},
+    {"label": "95% served", "metric": "served", "stat": "median", "at": 0.95}
+  ]
+}

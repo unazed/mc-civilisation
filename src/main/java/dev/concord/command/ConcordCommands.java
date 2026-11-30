@@ -143,8 +143,11 @@ public final class ConcordCommands {
         }
         try {
             dev.concord.settlement.Forecasts.run(src.getServer(), name, new dev.concord.sim.forecast.Forecast.Options(days, runs, seed),
-                    d -> src.sendSuccess(() -> Component.translatable("concord.command.forecast.done", name,
-                            String.format(java.util.Locale.ROOT, "%.1f", d.seconds()), d.events(), d.folder().toString()), true),
+                    d -> src.sendSuccess(() -> d.events() > 0
+                            ? Component.translatable("concord.command.forecast.done_events", name,
+                            String.format(java.util.Locale.ROOT, "%.1f", d.seconds()), d.events(), d.folder().toString())
+                            : Component.translatable("concord.command.forecast.done", name,
+                            String.format(java.util.Locale.ROOT, "%.1f", d.seconds()), d.folder().toString()), true),
                     msg -> src.sendFailure(Component.translatable("concord.command.forecast.failed", msg)));
         } catch (java.io.IOException | RuntimeException e) {
             src.sendFailure(Component.translatable("concord.command.forecast.failed", String.valueOf(e.getMessage())));

@@ -71,7 +71,7 @@ public final class Main {
             rows = Forecast.run(sc, ev, new Forecast.Options(days, runs, seed), Probe.NONE);
         }
         Forecast.writeCsv(rows, out);
-        System.out.printf("%s: %d days × %d runs (%d events) in %.1f s → %s%n", sc.name(), days, runs, ev.size(),
-                (System.nanoTime() - t0) / 1e9, out.toAbsolutePath());
+        System.out.printf("%s: %d days x %d runs%s in %.1f s -> %s%n", sc.name(), days, runs,
+                ev.isEmpty() ? "" : ", " + ev.size() + " events", (System.nanoTime() - t0) / 1e9, out.toAbsolutePath());
     }
 }

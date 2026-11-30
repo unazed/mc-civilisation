@@ -581,7 +581,8 @@
   "concord.command.trace.failed": "Couldn't start the economy trace: %s",
   "concord.command.forecast.exported": "Forecast scenario written to %s",
   "concord.command.forecast.started": "Forecasting %1$s: %2$s days × %3$s runs…",
-  "concord.command.forecast.done": "Forecast %1$s done in %2$s s (%3$s events): %4$s",
+  "concord.command.forecast.done": "Forecast %1$s done in %2$s s: %3$s",
+  "concord.command.forecast.done_events": "Forecast %1$s done in %2$s s, with %3$s events: %4$s",
   "concord.command.forecast.busy": "A forecast is already running",
   "concord.command.forecast.missing": "No forecast scenario called %s: export one first",
   "concord.command.forecast.failed": "Forecast failed: %s"

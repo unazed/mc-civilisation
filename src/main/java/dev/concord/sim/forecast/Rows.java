@@ -26,10 +26,10 @@ public final class Rows {
 
     /**
      * A settlement's day: villagers, servings wanted and given at its sittings, servings in store at
-     * the close, harvests, plots left untended and ripe plots waiting, and a meal's value.
+     * the close, harvests, plots in all and those left untended, ripe plots waiting, and a meal's value.
      */
     public record Settlement(int run, long day, String settlement, int villagers, double servingsWanted, double servingsGiven,
-                             double servingsInStore, int harvests, int untended, int ripe, double mealValue) {
+                             double servingsInStore, int harvests, int plots, int untended, int ripe, double mealValue) {
     }
 
     /** A colony's day: research points made, and the pool after. */

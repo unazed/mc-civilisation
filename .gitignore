@@ -38,3 +38,6 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+### Balance sweep reports (regenerate with gradlew sweep) ###
+balance/*-report/

@@ -371,13 +371,14 @@ final class Run {
                             v.valueMade, p == null ? Double.NaN : p.perDay(), p == null ? Double.NaN : p.going(),
                             p == null ? Double.NaN : p.mealsPaid(), p == null ? Double.NaN : p.basketValue()));
                 }
-                int untended = 0, ripe = 0;
+                int plots = 0, untended = 0, ripe = 0;
                 for (Farm f : s.farms.values()) {
+                    plots += f.plots.size();
                     untended += f.untended;
                     for (Plot p : f.plots) if (ripe(p)) ripe++;
                 }
                 out.settlement(new Rows.Settlement(index, label, s.name, s.villagers.size(), s.wantedToday, s.givenToday,
-                        servingsInStore(s), s.harvestsToday, untended, ripe, pd.mealValue().value()));
+                        servingsInStore(s), s.harvestsToday, plots, untended, ripe, pd.mealValue().value()));
             }
             s.wantedToday = 0;
             s.givenToday = 0;

@@ -1,0 +1,13 @@
+{
+  "name": "naive",
+  "base": "naive.blueprint.json",
+  "days": 20,
+  "seeds": 12,
+  "seed": 1,
+  "axes": [
+    {"name": "farmers", "values": [1, 2, 3, 4], "set": {"villagers[0].count": "farmers"}},
+    {"name": "mouths", "values": [1, 2, 3, 4, 6, 8, 10, 12],
+     "set": {"villagers[1].count": "round(farmers * (mouths - 1))", "stock.minecraft:carrot": "16 * round(farmers * mouths)"}},
+    {"name": "size", "values": [5, 7, 9, 11], "set": {"farms[0].width": "size", "farms[0].depth": "size"}}
+  ]
+}

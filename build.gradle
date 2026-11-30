@@ -211,6 +211,15 @@ tasks.register('forecast', JavaExec) {
     workingDir = project.projectDir
 }
 
+// Balance sweeps: gradlew sweep --args="balance/naive.sweep.json" writes balance/naive-report/report.html
+tasks.register('sweep', JavaExec) {
+    group = 'concord'
+    description = 'Runs a balance sweep: <name.sweep.json> [--out folder] (see balance/)'
+    classpath = sourceSets.main.output
+    mainClass = 'dev.concord.sim.forecast.SweepMain'
+    workingDir = project.projectDir
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }

@@ -1,0 +1,13 @@
+{
+  "name": "naive",
+  "tables": "vanilla.tables.json",
+  "villagers": [
+    {"role": "farmer", "count": 1, "start": 6, "end": 14},
+    {"role": "idle", "count": 1}
+  ],
+  "farms": [
+    {"id": "field", "width": 9, "depth": 9, "mix": {"minecraft:carrot": 100}, "planting": "block", "age": "fresh"}
+  ],
+  "stock": {"minecraft:carrot": 32},
+  "room": {"chests": 4}
+}
