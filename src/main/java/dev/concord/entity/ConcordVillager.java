@@ -30,14 +30,16 @@ import java.util.UUID;
 
 /**
  * The body of a settlement villager. The villager itself (name, food history, tenure) is a
- * VillagerRecord in the settlement's data; this entity just points at it. For now it only
- * wanders around its Town Hall; jobs come later.
+ * VillagerRecord in the settlement's data; this entity just points at it. Idle, it wanders
+ * around its Town Hall, or around its farm while working there.
  */
 public class ConcordVillager extends PathfinderMob {
     /** How far from the Town Hall a villager wanders, in blocks. */
     public static final int HOME_RANGE = 24;
 
     private UUID recordId;
+    /** Their Town Hall: where they idle when they aren't at work. */
+    private net.minecraft.core.BlockPos hall;
 
     public ConcordVillager(EntityType<? extends ConcordVillager> type, Level level) {
         super(type, level);
@@ -70,7 +72,26 @@ public class ConcordVillager extends PathfinderMob {
     public void bind(VillagerRecord record, Settlement settlement) {
         this.recordId = record.id();
         setCustomName(Component.literal(record.name()));
-        restrictTo(settlement.townHall(), HOME_RANGE);
+        hall = settlement.townHall();
+        restrictTo(hall, HOME_RANGE);
+    }
+
+    /**
+     * Where idling pulls them: their farm while they're on duty there (so a farmer with nothing to
+     * harvest waits in the fields rather than walking back to the hall), otherwise the Town Hall.
+     */
+    private void anchor(ServerLevel sl) {
+        if (hall == null) return;
+        net.minecraft.core.BlockPos centre = hall;
+        int range = HOME_RANGE;
+        if (sl.isDay() && recordId != null) {
+            net.minecraft.core.BlockPos w = ConcordData.get(sl.getServer()).villager(recordId).map(VillagerRecord::workplace).orElse(null);
+            if (w != null && sl.isLoaded(w) && dev.concord.settlement.Farms.isFarm(sl, w)) {
+                centre = w;
+                range = dev.concord.ConcordConfig.FARM_RANGE.get();
+            }
+        }
+        if (!centre.equals(getRestrictCenter()) || range != (int) getRestrictRadius()) restrictTo(centre, range);
     }
 
     public Optional<UUID> recordId() {
@@ -87,6 +108,7 @@ public class ConcordVillager extends PathfinderMob {
             getNavigation().stop();
             if (level().isDay()) stopSleeping();
         }
+        if (tickCount % 40 == 0 && level() instanceof ServerLevel sl) anchor(sl);
         if (tickCount % 100 == 0 && recordId != null && level() instanceof ServerLevel sl) {
             // Gone if the villager no longer exists, or now has a different body (it moved settlement while this one was unloaded).
             Optional<VillagerRecord> v = ConcordData.get(sl.getServer()).villager(recordId);
@@ -125,9 +147,7 @@ public class ConcordVillager extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (recordId != null) tag.putUUID("concordVillager", recordId);
-        if (hasRestriction()) {
-            tag.putLong("home", getRestrictCenter().asLong());
-        }
+        if (hall != null) tag.putLong("home", hall.asLong());
     }
 
     @Override
@@ -135,7 +155,8 @@ public class ConcordVillager extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         if (tag.hasUUID("concordVillager")) recordId = tag.getUUID("concordVillager");
         if (tag.contains("home")) {
-            restrictTo(net.minecraft.core.BlockPos.of(tag.getLong("home")), HOME_RANGE);
+            hall = net.minecraft.core.BlockPos.of(tag.getLong("home"));
+            restrictTo(hall, HOME_RANGE);
         }
     }
 }
