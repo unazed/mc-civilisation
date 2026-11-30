@@ -228,7 +228,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             String where = (desk ? "Study Desk " : "Farm ") + w.getX() + " " + w.getY() + " " + w.getZ();
             job = desk ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Research.SCHOLAR)).name().toLowerCase() : where;
         }
-        return st.map(x -> new Body(true, x.at(), (int) (dev.concord.settlement.Stranded.ticksLeft(x, now) / 20), job))
-                .orElse(new Body(v.entity() != null, BlockPos.ZERO, -1, job));
+        final String label = job;
+        return st.map(x -> new Body(true, x.at(), (int) (dev.concord.settlement.Stranded.ticksLeft(x, now) / 20), label))
+                .orElse(new Body(v.entity() != null, BlockPos.ZERO, -1, label));
     }
 }
