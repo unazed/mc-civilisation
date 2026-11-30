@@ -345,7 +345,11 @@ public class ClaimMapScreen extends Screen {
         if (dep != null && (dep.centre() != claims.centre() || dep.radius() != r)) dep = null;
         if (dep != null) {
             if (depositsBuilt != dep) buildDeposits(dep);
+            // Plain blit draws partly transparent pixels as solid; blend so the terrain shows through.
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
             g.blit(DEPOSITS, gridX, gridY, size, size, 0, 0, depositSize, depositSize, depositSize, depositSize);
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         }
 
         // Faint chunk grid, then claims: a tint and a solid edge where the owner changes.
