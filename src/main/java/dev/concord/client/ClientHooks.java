@@ -70,6 +70,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openGranary(dev.concord.network.GranaryViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof GranaryScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("granary", payload.pos())) {
+            mc.setScreen(new GranaryScreen(payload));
+        }
+    }
+
     public static void onHighlight(HighlightPayload payload) {
         ClientState.highlight(payload.blocks(), payload.red());
     }

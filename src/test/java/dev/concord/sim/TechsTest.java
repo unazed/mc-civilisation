@@ -14,7 +14,8 @@ class TechsTest {
     void onlyTheRootIsAvailableAtFirst() {
         assertEquals(List.of(Techs.WORKBENCH), Techs.available(Set.of()));
         assertEquals(List.of(Techs.AGRICULTURE), Techs.available(Set.of("workbench")));
-        assertTrue(Techs.available(Set.of("workbench", "agriculture")).isEmpty());
+        assertEquals(List.of(Techs.GRANARY), Techs.available(Set.of("workbench", "agriculture")));
+        assertTrue(Techs.available(Set.of("workbench", "agriculture", "granary")).isEmpty());
     }
 
     @Test
@@ -53,5 +54,6 @@ class TechsTest {
     void unlockedBlocks() {
         assertEquals("agriculture", Techs.unlocking("concord:farm").orElseThrow().id());
         assertEquals("workbench", Techs.unlocking("concord:house").orElseThrow().id());
+        assertEquals("granary", Techs.unlocking("concord:granary").orElseThrow().id());
     }
 }

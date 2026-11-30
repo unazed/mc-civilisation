@@ -46,4 +46,40 @@ public final class Portioning {
         }
         return out;
     }
+
+    /**
+     * Splits a sitting's servings among villagers who each want a different amount.
+     *
+     * @param wants  servings each villager wants
+     * @param supply servings available
+     * @return servings each gets, never more than they want
+     */
+    public static double[] splitWants(String policy, long[] tenure, double[] fedAvg, double[] wants, double supply) {
+        int n = wants.length;
+        double[] out = new double[n];
+        double total = 0;
+        for (double w : wants) total += Math.max(0, w);
+        if (n == 0 || total <= 0) return out;
+        if (supply >= total) {
+            for (int i = 0; i < n; i++) out[i] = Math.max(0, wants[i]);
+            return out;
+        }
+        double left = Math.max(0, supply);
+        if (!policy.equals("tenure") && !policy.equals("hungriest")) {
+            for (int i = 0; i < n; i++) out[i] = Math.max(0, wants[i]) * left / total;
+            return out;
+        }
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) order[i] = i;
+        Comparator<Integer> cmp = policy.equals("tenure")
+                ? Comparator.comparingLong((Integer i) -> -tenure[i])
+                : Comparator.comparingDouble((Integer i) -> fedAvg[i]);
+        Arrays.sort(order, cmp.thenComparingInt(i -> i));
+        for (int i : order) {
+            double give = Math.min(Math.max(0, wants[i]), left);
+            out[i] = give;
+            left -= give;
+        }
+        return out;
+    }
 }

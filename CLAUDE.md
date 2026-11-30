@@ -48,15 +48,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories`, `Buildings`, `Meals` (periodic pass), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays), `Granary`, `Wages`, `Deposits`, `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay) |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` and goals (`SleepAtHome`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
-| `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord` |
+| `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord`, `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |
 | `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
-| `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Buildings, Policies |
+| `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Buildings, Policies |
 | `debug` | Debug tool: controller inspect; mob path tracking plus a chat log of goal changes (`PathTracker`) |
 
 ## How the main systems work (short)
@@ -64,7 +64,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Everything is path-based.** A `Destination` is blocks plus stand spots; only complete paths count.
   Unloaded villagers are judged from the Town Hall's working space (`Access.hallKey`).
 - **Villagers** idle around the Town Hall, or around their farm by day while farming.
-  Loyalty = 30·food + 25·housing + 10·work + 35 (pending pay and amenities).
+  Loyalty = 30·food + 25·housing + 25·pay + 10·work + 10 (pending amenities).
+- **Economy:** hunger builds by activity (farm 1/8, study 1/10, free 1/16 meals an hour); sittings at
+  wake / after work / midday by timetable (game-time fallback with the daylight cycle off). Value =
+  colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of cover).
+  Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
 - **Jobs:** `JobAllocation` fills workplaces by priority (farms before desks on a tie). Each opening
   goes to the most experienced free villager, then the longest-serving; a higher priority bumps the
   newest worker from a lower one. Nobody moves without a reason; pinned villagers never move.

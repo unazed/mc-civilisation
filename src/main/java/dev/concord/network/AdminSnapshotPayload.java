@@ -111,12 +111,23 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
-    /** Loyalty factors (0..1) and time served. */
-    public record Factors(double food, double housing, long tenureTicks) {
+    /** Pay: the factor (recent paydays against the going wage), and the last payday in labour-hours: going wage, meals' share, basket. */
+    public record PayView(double factor, double going, double meals, double basket) {
+        public static final StreamCodec<ByteBuf, PayView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, PayView::factor,
+                ByteBufCodecs.DOUBLE, PayView::going,
+                ByteBufCodecs.DOUBLE, PayView::meals,
+                ByteBufCodecs.DOUBLE, PayView::basket,
+                PayView::new);
+    }
+
+    /** Loyalty factors (0..1, food and pay can pass 1), and time served. */
+    public record Factors(double food, double housing, long tenureTicks, PayView pay) {
         public static final StreamCodec<ByteBuf, Factors> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, Factors::food,
                 ByteBufCodecs.DOUBLE, Factors::housing,
                 ByteBufCodecs.VAR_LONG, Factors::tenureTicks,
+                PayView.STREAM_CODEC, Factors::pay,
                 Factors::new);
     }
 
@@ -162,8 +173,12 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             return factors.tenureTicks();
         }
 
+        public double pay() {
+            return factors.pay().factor();
+        }
+
         public double loyalty() {
-            return Loyalty.score(food(), housing(), output.work());
+            return Loyalty.score(food(), housing(), pay(), output.work());
         }
     }
 
@@ -180,12 +195,45 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
-    /** Beds, food in meals (stored food plus leftovers), and working stockpiles. */
-    public record Stats(Beds beds, double food, int stockpiles) {
+    /** A wage basket line: item id, count a day, whether the profession wants it, and what one is worth to them (labour-hours). */
+    public record LineView(String item, int count, boolean wanted, double value) {
+        public static final StreamCodec<ByteBuf, LineView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, LineView::item,
+                ByteBufCodecs.VAR_INT, LineView::count,
+                ByteBufCodecs.BOOL, LineView::wanted,
+                ByteBufCodecs.DOUBLE, LineView::value,
+                LineView::new);
+    }
+
+    /** A profession's wages: workers, average going wage and offer (labour-hours a day), average pay factor (-1: nobody), and its basket. */
+    public record ProfessionView(String profession, int workers, double going, double offered, double pay, List<LineView> basket) {
+        public static final StreamCodec<ByteBuf, ProfessionView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, ProfessionView::profession,
+                ByteBufCodecs.VAR_INT, ProfessionView::workers,
+                ByteBufCodecs.DOUBLE, ProfessionView::going,
+                ByteBufCodecs.DOUBLE, ProfessionView::offered,
+                ByteBufCodecs.DOUBLE, ProfessionView::pay,
+                LineView.STREAM_CODEC.apply(ByteBufCodecs.list()), ProfessionView::basket,
+                ProfessionView::new);
+    }
+
+    /** Every profession's wages, and the item ids in the stockpiles (what a basket can offer). */
+    public record WagesView(List<ProfessionView> professions, List<String> options) {
+        public static final WagesView EMPTY = new WagesView(List.of(), List.of());
+        public static final StreamCodec<ByteBuf, WagesView> STREAM_CODEC = StreamCodec.composite(
+                ProfessionView.STREAM_CODEC.apply(ByteBufCodecs.list()), WagesView::professions,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), WagesView::options,
+                WagesView::new);
+    }
+
+    /** Beds, food in servings (stored food at its portions plus leftovers), working stockpiles, meals needed a day, and wages. */
+    public record Stats(Beds beds, double food, int stockpiles, double need, WagesView wages) {
         public static final StreamCodec<ByteBuf, Stats> STREAM_CODEC = StreamCodec.composite(
                 Beds.STREAM_CODEC, Stats::beds,
                 ByteBufCodecs.DOUBLE, Stats::food,
                 ByteBufCodecs.VAR_INT, Stats::stockpiles,
+                ByteBufCodecs.DOUBLE, Stats::need,
+                WagesView.STREAM_CODEC, Stats::wages,
                 Stats::new);
     }
 
@@ -377,7 +425,9 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             boolean loaded = level != null && level.isLoaded(s.townHall());
             Homes.Result homes = loaded ? Homes.compute(level, data, s) : null;
             Beds beds = homes == null ? new Beds(0, 0, 0) : new Beds(homes.proper(), homes.makeshift(), homes.overcrowded());
-            double food = (loaded ? Meals.foodPoints(level, data, s) : s.foodBalance()) / ConcordConfig.MEAL_POINTS.get();
+            double food = loaded ? Meals.foodServings(level, data, s) : s.foodBalance() / ConcordConfig.MEAL_POINTS.get();
+            double need = loaded ? dev.concord.settlement.Economy.mealsPerDay(level, data, s) : 0;
+            WagesView wages = loaded ? dev.concord.settlement.Wages.view(level, data, s) : WagesView.EMPTY;
             int stockpiles = loaded ? Meals.stockpiles(level, data, s).size() : 0;
             List<WorkplaceView> jobs = loaded ? dev.concord.settlement.Jobs.view(level, data, s) : List.of();
             List<BuildingView> buildings = loaded ? dev.concord.settlement.Buildings.view(level, data, s, homes) : List.of();
@@ -395,11 +445,13 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 var part = dev.concord.settlement.Productivity.of(v);
                 Output output = new Output(dev.concord.settlement.Productivity.work(data, v), part.loyalty(), part.fatigue(),
                         v.fatigue(), v.strainDays(), v.workToday() / 1000.0);
+                var slip = dev.concord.settlement.Economy.slip(player.server, v);
+                PayView pay = new PayView(dev.concord.settlement.Economy.payFactor(player.server, v), slip.going(), slip.meals(), slip.basket());
                 villagers.add(new VillagerView(v.id(), v.name(), new Factors(Loyalty.foodFactor(v.meals()),
-                        homes == null ? 0 : homes.housing(v.id()), Math.max(0, now - v.arrivedGameTime())), body(level, data, v, now), meals, output));
+                        homes == null ? 0 : homes.housing(v.id()), Math.max(0, now - v.arrivedGameTime()), pay), body(level, data, v, now), meals, output));
             }
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
-            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles), policies, villagers, jobs, buildings));
+            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages), policies, villagers, jobs, buildings));
         }
         return new AdminSnapshotPayload(true, colony.name(), list, perDay,
                 dev.concord.settlement.Research.view(player.server, data, colony), timetables(data, colony));

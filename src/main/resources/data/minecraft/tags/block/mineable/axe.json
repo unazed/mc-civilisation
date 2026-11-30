@@ -6,6 +6,7 @@
     "concord:house",
     "concord:farm",
     "concord:study_desk",
-    "concord:workbench"
+    "concord:workbench",
+    "concord:granary"
   ]
 }

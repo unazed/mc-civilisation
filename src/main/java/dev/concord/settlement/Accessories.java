@@ -14,7 +14,8 @@ import java.util.Set;
 
 /**
  * Town Hall accessories (the Study Desk, the Workbench): blocks that only work inside a Town
- * Hall's working boundary. They're furniture, so they're part of that space.
+ * Hall's working boundary. They're furniture, so they're part of that space. Stockpile
+ * accessories (the Granary) work inside a Stockpile's working space or lining it, like its containers.
  */
 public final class Accessories {
     private Accessories() {
@@ -34,5 +35,20 @@ public final class Accessories {
         RoomScanner.Result room = RoomCheck.around(level, s.townHall(), ConcordConfig.MAX_ROOM_VOLUME.get());
         if (!room.ok()) return Set.of();
         return RoomBoxes.clip(RoomCheck.space(level, room), data.marks(SettlementService.dimensionId(level), s.townHall()));
+    }
+
+    /** The settlement whose Stockpile has pos in (or lining) its working space, if any. */
+    public static Optional<Settlement> stockpileOf(ServerLevel level, ConcordData data, BlockPos pos) {
+        String dim = SettlementService.dimensionId(level);
+        Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
+        if (s.isEmpty()) return Optional.empty();
+        long packed = RoomScanner.pack(pos.getX(), pos.getY(), pos.getZ());
+        for (BlockPos c : data.controllersIn(dim)) {
+            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof dev.concord.block.StockpileBlock)) continue;
+            Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(c));
+            if (owner.isEmpty() || !owner.get().id().equals(s.get().id())) continue;
+            if (Stockpile.reach(level, c).contains(packed)) return s;
+        }
+        return Optional.empty();
     }
 }

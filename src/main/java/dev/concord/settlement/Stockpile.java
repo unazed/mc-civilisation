@@ -90,6 +90,17 @@ public final class Stockpile {
         return Optional.empty();
     }
 
+    /** The stockpile's working space and the blocks lining it (where its containers and accessories go); empty if it can't be used. */
+    public static Set<Long> reach(ServerLevel level, BlockPos controller) {
+        if (problem(level, controller).isPresent()) return Set.of();
+        ConcordData data = ConcordData.get(level.getServer());
+        RoomScanner.Result room = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
+        Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(SettlementService.dimensionId(level), controller));
+        Set<Long> out = new java.util.HashSet<>(working);
+        out.addAll(RoomBoxes.lining(working));
+        return out;
+    }
+
     private static Stockpile scan(ServerLevel level, BlockPos controller) {
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);

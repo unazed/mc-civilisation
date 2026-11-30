@@ -44,7 +44,7 @@ public final class VillagerDebug {
         double d = p.delta();
         switch (p.field()) {
             case "food" -> {
-                double food = Math.max(0, Math.min(1, Loyalty.foodFactor(v.meals()) + d));
+                double food = Math.max(0, Math.min(1.2, Loyalty.foodFactor(v.meals()) + d));
                 double[] meals = new double[Math.max(1, v.meals().length == 0 ? ConcordConfig.MEAL_HISTORY.get() : v.meals().length)];
                 Arrays.fill(meals, food);
                 data.setVillagerMeals(v, meals);
@@ -82,7 +82,7 @@ public final class VillagerDebug {
             ServerLevel level = Villagers.levelOf(player.server, s.get().dimension());
             if (level != null && level.isLoaded(s.get().townHall())) housing = Homes.compute(level, data, s.get()).housing(v.id());
         }
-        double loyalty = Loyalty.score(food, housing, Productivity.work(data, v));
+        double loyalty = Loyalty.score(food, housing, dev.concord.settlement.Economy.payFactor(player.server, v), Productivity.work(data, v));
         boolean keeping = c.map(Shifts::timekeeping).orElse(false);
         List<String> timetables = new ArrayList<>();
         if (keeping) c.get().timetables().forEach(t -> timetables.add(t.name()));

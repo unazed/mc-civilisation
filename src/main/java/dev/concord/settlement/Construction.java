@@ -52,7 +52,9 @@ public final class Construction {
             new Recipe("concord:house", List.of(new Cost("#minecraft:planks", 7), new Cost("#minecraft:wooden_doors", 1),
                     new Cost("#minecraft:beds", 1))),
             new Recipe("concord:farm", List.of(new Cost("#minecraft:planks", 7), new Cost("#minecraft:hoes", 1),
-                    new Cost("minecraft:composter", 1))));
+                    new Cost("minecraft:composter", 1))),
+            new Recipe("concord:granary", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:barrel", 2),
+                    new Cost("minecraft:hay_block", 1))));
 
     private Construction() {
     }
@@ -154,7 +156,9 @@ public final class Construction {
                 if (!c.matches(e.item())) continue;
                 for (Stockpile sp : stockpiles) {
                     if (left <= 0) break;
-                    left -= sp.extract(e.item(), left).getCount();
+                    int got = sp.extract(e.item(), left).getCount();
+                    left -= got;
+                    Economy.drew(level.getServer(), s.get(), e.item(), got, dev.concord.data.EconomyData.USE);
                 }
             }
         }

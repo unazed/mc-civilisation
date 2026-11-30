@@ -140,6 +140,14 @@ public final class PeoplePage implements Page {
         y += ROW + 4;
         y = factor(g, ui, x, y, "food", v.food(), Loyalty.FOOD);
         y = factor(g, ui, x, y, "housing", v.housing(), Loyalty.HOUSING);
+        int payY = y;
+        y = factor(g, ui, x, y, "pay", v.pay(), Loyalty.PAY);
+        var pay = v.factors().pay();
+        ui.tooltipIf(new Rect(x, payY - 1, 160, 10), pay.going() <= 0 && pay.meals() <= 0 && pay.basket() <= 0
+                ? List.of(Component.translatable("concord.screen.admin.tip.pay_none"))
+                : List.of(Component.translatable("concord.screen.admin.tip.pay_going", fmt2(pay.going())),
+                        Component.translatable("concord.screen.admin.tip.pay_got", fmt2(pay.meals() + pay.basket()),
+                                fmt2(pay.meals()), fmt2(pay.basket())).withColor(GREY)));
         y = factor(g, ui, x, y, "work", v.output().work(), Loyalty.WORK);
         y += 4;
         y = productivity(g, ui, x, y, v);
@@ -147,7 +155,7 @@ public final class PeoplePage implements Page {
         int bx = x + 70;
         if (v.meals().isEmpty()) g.drawString(font, Component.translatable("concord.screen.admin.no_meals"), bx, y, GREY);
         for (double m : v.meals()) {
-            int h = (int) Math.round(m * 8);
+            int h = (int) Math.round(Math.min(1, m) * 8);
             g.fill(bx, y + 8 - h, bx + 5, y + 8, m >= 1 ? GREEN : m > 0 ? AMBER : RED);
             g.fill(bx, y + 8, bx + 5, y + 9, 0xFF606060);
             bx += 7;
@@ -201,6 +209,10 @@ public final class PeoplePage implements Page {
         tip.add(Component.translatable("concord.screen.admin.tip.hours_today", fmt(o.hoursToday())).withColor(GREY));
         ui.tooltipIf(new Rect(x, y - 1, 70 + ui.font().width(value), 10), tip);
         return y + ROW + 4;
+    }
+
+    private static String fmt2(double v) {
+        return v < 1 && v > 0 ? String.format(java.util.Locale.ROOT, "%.2f", v) : fmt(v);
     }
 
     private static int factor(GuiGraphics g, UiContext ui, int x, int y, String key, double value, double weight) {

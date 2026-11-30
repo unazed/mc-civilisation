@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Client to server, about once a second while a screen is open: send its data again.
- * screen is "admin", "workbench", "farm" or "house"; pos is the block for the last three.
+ * screen is "admin", "workbench", "farm", "house" or "granary"; pos is the block for the last four.
  */
 public record RefreshPayload(String screen, BlockPos pos) implements CustomPacketPayload {
     public static final Type<RefreshPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "refresh"));

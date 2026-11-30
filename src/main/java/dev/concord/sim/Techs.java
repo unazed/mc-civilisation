@@ -34,10 +34,15 @@ public final class Techs {
             List.of(new Sample("minecraft:wheat_seeds", 8), new Sample("minecraft:wheat", 4)),
             List.of("concord:farm"));
 
+    /** The Granary: a Stockpile accessory that sets each food's portion and shows food demand, cover and value. */
+    public static final Tech GRANARY = new Tech("granary", List.of("agriculture"), 150,
+            List.of(new Sample("minecraft:bread", 4), new Sample("minecraft:hay_block", 1)),
+            List.of("concord:granary"));
+
     /** Work timetables and overwork. On its own outside the web until it has a place in it. */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);
 
-    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, TIMEKEEPING);
+    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, TIMEKEEPING);
 
     private Techs() {
     }

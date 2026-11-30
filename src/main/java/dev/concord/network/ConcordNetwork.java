@@ -86,8 +86,24 @@ public final class ConcordNetwork {
                         case "workbench" -> dev.concord.settlement.Construction.refresh(player, level, payload.pos());
                         case "farm" -> dev.concord.block.FarmControllerBlock.sendView(player, level, payload.pos(), true);
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
+                        case "granary" -> dev.concord.settlement.Granary.refresh(player, level, payload.pos());
                         default -> {
                         }
+                    }
+                }));
+
+        registrar.playToServer(GranaryActionPayload.TYPE, GranaryActionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player && player.distanceToSqr(payload.granary().getCenter()) <= 16 * 16) {
+                        dev.concord.settlement.Granary.adjust(player, payload.granary(), payload.item(), payload.steps());
+                    }
+                }));
+
+        registrar.playToServer(WageActionPayload.TYPE, WageActionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Wages.act(player, payload);
+                        PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
                     }
                 }));
 
@@ -189,6 +205,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(WorkbenchViewPayload.TYPE, WorkbenchViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openWorkbench(payload)));
+
+        registrar.playToClient(GranaryViewPayload.TYPE, GranaryViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openGranary(payload)));
 
         registrar.playToClient(FarmViewPayload.TYPE, FarmViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openFarm(payload)));

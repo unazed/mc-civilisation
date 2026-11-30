@@ -1,0 +1,261 @@
+package dev.concord.data;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The colony economy's state, saved beside ConcordData: each villager's hunger and pay, each
+ * settlement's portions, wage baskets, demand and meal clock, and each colony's labour per unit.
+ * Keyed by id; entries for villagers or settlements that are gone are pruned as they're seen.
+ * Today's running figures (labour, value made) live here too but aren't saved.
+ */
+public final class EconomyData extends SavedData {
+    private static final String FILE = "concord_economy";
+
+    /** Demand kinds, as indexes into a demand array. */
+    public static final int MEAL = 0, WAGE = 1, USE = 2;
+
+    /** A wage basket line: an item (registry id) and how many a worker gets a day. */
+    public record WageLine(String item, int count) {
+    }
+
+    /** What their last payday came to, in labour-hours: the going wage, meals' share and the basket's. */
+    public record Payslip(double going, double meals, double basket) {
+        public static final Payslip NONE = new Payslip(0, 0, 0);
+    }
+
+    public static final class VillagerEcon {
+        /** Meals of hunger owed (negative: still full), and hunger built since their last sitting. */
+        public double hunger, accrued;
+        /** Game time hunger was last brought up to date (-1: never), and their farm/study ticks then. */
+        public long updated = -1, farmMark, studyMark;
+        /** Game time of their last sitting (-1: none yet). */
+        public long lastSitting = -1;
+        /** Recent paydays, oldest first: pay against the going wage. */
+        public double[] pay = new double[0];
+        /** Value they make a day (labour-hours, rolling average); -1 until the first day closes. */
+        public double valueMade = -1;
+        public Payslip slip = Payslip.NONE;
+        /** Not saved: value made so far today (hours), and research points made today. */
+        public double valueToday, pointsToday;
+    }
+
+    public static final class SettlementEcon {
+        /** Granary portions: item id to items per serving. Unset foods use the standard (a meal's nutrition). */
+        public final Map<String, Double> portions = new HashMap<>();
+        /** Wage baskets per profession ("farmer", "scholar"). */
+        public final Map<String, List<WageLine>> wages = new HashMap<>();
+        /** Daily demand per item (rolling average): meal, wage, use. */
+        public final Map<String, double[]> demand = new HashMap<>();
+        /** Not saved: drawn so far today, per item and kind. */
+        public final Map<String, double[]> today = new HashMap<>();
+        /** Servings left over from the last sitting (with their nutrition in Settlement.foodBalance); -1: not started. */
+        public double carryServings = -1;
+        /** The clock hour (day time / 1000) sittings were last checked at, and the game day closed last (-1: none). */
+        public long hourIndex = Long.MIN_VALUE, day = -1;
+        /** Not saved: labour-hours and standard meals of today's meal draws, for the value of a meal. */
+        public double mealValue, mealMeals;
+    }
+
+    public static final class ColonyEcon {
+        /** Labour per item (rolling average a day): hours, units. Research points are "concord:research". */
+        public final Map<String, double[]> labour = new HashMap<>();
+        public long day = -1;
+        /** Not saved: today's hours and units per item, and per farm its worker ticks and harvests. */
+        public final Map<String, double[]> today = new HashMap<>();
+        public final Map<Long, FarmDay> farms = new HashMap<>();
+        /** Not saved: values worked out today (item id to hours per unit), cleared when the day closes. */
+        public final Map<String, Double> cache = new HashMap<>();
+    }
+
+    /** One farm's day: worker ticks (and per villager, weighted by skill and productivity), harvest loads and outputs. */
+    public static final class FarmDay {
+        public double ticks;
+        public final Map<UUID, Double> weight = new HashMap<>();
+        /** Per main item: the load of its harvests and units made. */
+        public final Map<String, double[]> crops = new LinkedHashMap<>();
+    }
+
+    private final Map<UUID, VillagerEcon> villagers = new HashMap<>();
+    private final Map<UUID, SettlementEcon> settlements = new HashMap<>();
+    private final Map<UUID, ColonyEcon> colonies = new HashMap<>();
+
+    public static EconomyData get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(
+                new SavedData.Factory<>(EconomyData::new, EconomyData::load, null), FILE);
+    }
+
+    public VillagerEcon villager(UUID id) {
+        return villagers.computeIfAbsent(id, k -> new VillagerEcon());
+    }
+
+    public SettlementEcon settlement(UUID id) {
+        return settlements.computeIfAbsent(id, k -> new SettlementEcon());
+    }
+
+    public ColonyEcon colony(UUID id) {
+        return colonies.computeIfAbsent(id, k -> new ColonyEcon());
+    }
+
+    /** Drops entries for villagers, settlements and colonies that no longer exist. */
+    public void prune(ConcordData data) {
+        boolean changed = villagers.keySet().removeIf(id -> data.villager(id).isEmpty());
+        changed |= settlements.keySet().removeIf(id -> data.settlement(id).isEmpty());
+        changed |= colonies.keySet().removeIf(id -> data.colony(id).isEmpty());
+        if (changed) setDirty();
+    }
+
+    // ---- persistence ----
+
+    private static CompoundTag doubles(Map<String, double[]> map) {
+        CompoundTag t = new CompoundTag();
+        map.forEach((k, v) -> {
+            ListTag l = new ListTag();
+            for (double d : v) {
+                CompoundTag e = new CompoundTag();
+                e.putDouble("v", d);
+                l.add(e);
+            }
+            t.put(k, l);
+        });
+        return t;
+    }
+
+    private static void doubles(CompoundTag t, Map<String, double[]> into) {
+        for (String k : t.getAllKeys()) {
+            ListTag l = t.getList(k, Tag.TAG_COMPOUND);
+            double[] v = new double[l.size()];
+            for (int i = 0; i < v.length; i++) v[i] = l.getCompound(i).getDouble("v");
+            into.put(k, v);
+        }
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        CompoundTag vt = new CompoundTag();
+        villagers.forEach((id, v) -> {
+            CompoundTag t = new CompoundTag();
+            t.putDouble("hunger", v.hunger);
+            t.putDouble("accrued", v.accrued);
+            t.putLong("updated", v.updated);
+            t.putLong("farmMark", v.farmMark);
+            t.putLong("studyMark", v.studyMark);
+            t.putLong("lastSitting", v.lastSitting);
+            CompoundTag p = new CompoundTag();
+            p.put("pay", doublesList(v.pay));
+            t.put("pay", p);
+            t.putDouble("valueMade", v.valueMade);
+            t.putDouble("going", v.slip.going());
+            t.putDouble("meals", v.slip.meals());
+            t.putDouble("basket", v.slip.basket());
+            vt.put(id.toString(), t);
+        });
+        tag.put("villagers", vt);
+        CompoundTag st = new CompoundTag();
+        settlements.forEach((id, s) -> {
+            CompoundTag t = new CompoundTag();
+            CompoundTag por = new CompoundTag();
+            s.portions.forEach(por::putDouble);
+            t.put("portions", por);
+            CompoundTag w = new CompoundTag();
+            s.wages.forEach((prof, lines) -> {
+                ListTag l = new ListTag();
+                for (WageLine line : lines) {
+                    CompoundTag e = new CompoundTag();
+                    e.putString("item", line.item());
+                    e.putInt("count", line.count());
+                    l.add(e);
+                }
+                w.put(prof, l);
+            });
+            t.put("wages", w);
+            t.put("demand", doubles(s.demand));
+            t.putDouble("carry", s.carryServings);
+            t.putLong("hour", s.hourIndex);
+            t.putLong("day", s.day);
+            st.put(id.toString(), t);
+        });
+        tag.put("settlements", st);
+        CompoundTag ct = new CompoundTag();
+        colonies.forEach((id, c) -> {
+            CompoundTag t = new CompoundTag();
+            t.put("labour", doubles(c.labour));
+            t.putLong("day", c.day);
+            ct.put(id.toString(), t);
+        });
+        tag.put("colonies", ct);
+        return tag;
+    }
+
+    private static ListTag doublesList(double[] v) {
+        ListTag l = new ListTag();
+        for (double d : v) {
+            CompoundTag e = new CompoundTag();
+            e.putDouble("v", d);
+            l.add(e);
+        }
+        return l;
+    }
+
+    private static EconomyData load(CompoundTag tag, HolderLookup.Provider registries) {
+        EconomyData d = new EconomyData();
+        CompoundTag vt = tag.getCompound("villagers");
+        for (String k : vt.getAllKeys()) {
+            CompoundTag t = vt.getCompound(k);
+            VillagerEcon v = new VillagerEcon();
+            v.hunger = t.getDouble("hunger");
+            v.accrued = t.getDouble("accrued");
+            v.updated = t.getLong("updated");
+            v.farmMark = t.getLong("farmMark");
+            v.studyMark = t.getLong("studyMark");
+            v.lastSitting = t.getLong("lastSitting");
+            ListTag p = t.getCompound("pay").getList("pay", Tag.TAG_COMPOUND);
+            v.pay = new double[p.size()];
+            for (int i = 0; i < v.pay.length; i++) v.pay[i] = p.getCompound(i).getDouble("v");
+            v.valueMade = t.contains("valueMade") ? t.getDouble("valueMade") : -1;
+            v.slip = new Payslip(t.getDouble("going"), t.getDouble("meals"), t.getDouble("basket"));
+            d.villagers.put(UUID.fromString(k), v);
+        }
+        CompoundTag st = tag.getCompound("settlements");
+        for (String k : st.getAllKeys()) {
+            CompoundTag t = st.getCompound(k);
+            SettlementEcon s = new SettlementEcon();
+            CompoundTag por = t.getCompound("portions");
+            for (String item : por.getAllKeys()) s.portions.put(item, por.getDouble(item));
+            CompoundTag w = t.getCompound("wages");
+            for (String prof : w.getAllKeys()) {
+                List<WageLine> lines = new ArrayList<>();
+                for (Tag e : w.getList(prof, Tag.TAG_COMPOUND)) {
+                    CompoundTag c = (CompoundTag) e;
+                    lines.add(new WageLine(c.getString("item"), c.getInt("count")));
+                }
+                s.wages.put(prof, lines);
+            }
+            doubles(t.getCompound("demand"), s.demand);
+            s.carryServings = t.contains("carry") ? t.getDouble("carry") : -1;
+            s.hourIndex = t.contains("hour") ? t.getLong("hour") : Long.MIN_VALUE;
+            s.day = t.contains("day") ? t.getLong("day") : -1;
+            d.settlements.put(UUID.fromString(k), s);
+        }
+        CompoundTag ct = tag.getCompound("colonies");
+        for (String k : ct.getAllKeys()) {
+            CompoundTag t = ct.getCompound(k);
+            ColonyEcon c = new ColonyEcon();
+            doubles(t.getCompound("labour"), c.labour);
+            c.day = t.contains("day") ? t.getLong("day") : -1;
+            d.colonies.put(UUID.fromString(k), c);
+        }
+        return d;
+    }
+}

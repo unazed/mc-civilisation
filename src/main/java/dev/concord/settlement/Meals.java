@@ -33,10 +33,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Settlements eat together, every meal interval: the meal's points are drawn from the
- * settlement's stockpiles in the chosen food order, then split by the portioning policy.
- * The cost depends on how many food types are stored, not on how many villagers there are.
- * A settlement whose Town Hall isn't loaded skips meals (its time stands still).
+ * The periodic pass for loaded settlements (bodies, homes, jobs, productivity every 100 ticks)
+ * and food values. Eating itself is in Economy: villagers sit down to meals by their timetables.
+ * A settlement whose Town Hall isn't loaded stands still.
  */
 public final class Meals {
     /** Whether an item smelts into another food, i.e. it's uncooked. Cleared when recipes reload. */
@@ -56,12 +55,12 @@ public final class Meals {
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             Research.tick(level.getServer(), level.getGameTime());
         }
-        long meal = level.getGameTime() / ConcordConfig.MEAL_INTERVAL.get();
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
         boolean embodyTick = level.getGameTime() % 100 == 0;
         for (Settlement s : List.copyOf(data.allSettlements())) {
-            if (embodyTick && s.dimension().equals(dim) && level.isLoaded(s.townHall())) {
+            if (!s.dimension().equals(dim) || !level.isLoaded(s.townHall())) continue; // its time stands still
+            if (embodyTick) {
                 Villagers.embodyMissing(level, data, s);
                 Homes.Result homes = Homes.refresh(level, data, s);
                 checkReach(level, data, s, homes);
@@ -69,13 +68,7 @@ public final class Meals {
                 Jobs.tick(level, data, s);
                 Productivity.update(level, data, s, homes);
             }
-            if (!s.dimension().equals(dim) || s.lastMeal() == meal) continue;
-            if (s.lastMeal() < 0 || !level.isLoaded(s.townHall())) {
-                data.setMealState(s, meal, s.foodBalance()); // first tick after founding, or frozen
-                continue;
-            }
-            eat(level, data, s);
-            data.setMealState(s, meal, s.foodBalance());
+            Economy.tick(level, data, s, embodyTick);
         }
     }
 
@@ -92,10 +85,6 @@ public final class Meals {
             }
         }
         Homes.checkFromHall(level, data, s, homes.usable());
-    }
-
-    private static String fmt(double v) {
-        return v == Math.floor(v) ? String.valueOf((long) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
     }
 
     // ---- food values ----
@@ -119,12 +108,6 @@ public final class Meals {
                 .orElse(false));
     }
 
-    /** Low saturation for its nutrition first, so plain food goes before rich food. */
-    private static double quality(ItemStack stack) {
-        FoodProperties f = stack.get(DataComponents.FOOD);
-        return f == null || f.nutrition() == 0 ? 0 : f.saturation() / f.nutrition();
-    }
-
     /** The settlement's working stockpiles (loaded, inside its claim). */
     public static List<Stockpile> stockpiles(ServerLevel level, ConcordData data, Settlement s) {
         String dim = SettlementService.dimensionId(level);
@@ -138,85 +121,8 @@ public final class Meals {
         return out;
     }
 
-    /** Total food in a settlement's stockpiles, in points (plus the leftover balance). */
-    public static double foodPoints(ServerLevel level, ConcordData data, Settlement s) {
-        double total = s.foodBalance();
-        for (Stockpile sp : stockpiles(level, data, s)) {
-            for (StockpileViewPayload.Entry e : sp.view().entries()) {
-                total += e.count() * points(level, e.item());
-            }
-        }
-        return total;
-    }
-
-    // ---- eating ----
-
-    private record Food(Stockpile from, ItemStack item, long count, double points) {
-    }
-
-    private static void eat(ServerLevel level, ConcordData data, Settlement s) {
-        List<VillagerRecord> villagers = data.villagersOf(s);
-        if (villagers.isEmpty()) return;
-        double perMeal = ConcordConfig.MEAL_POINTS.get();
-        double demand = villagers.size() * perMeal;
-
-        List<Food> foods = new ArrayList<>();
-        for (Stockpile sp : stockpiles(level, data, s)) {
-            for (StockpileViewPayload.Entry e : sp.view().entries()) {
-                double pts = points(level, e.item());
-                if (e.count() > 0 && pts > 0) foods.add(new Food(sp, e.item(), e.count(), pts));
-            }
-        }
-        boolean filling = Policies.get(s.policies(), Policies.FOOD_ORDER).equals("filling");
-        foods.sort(filling
-                ? Comparator.comparingDouble((Food f) -> -f.points())
-                : Comparator.comparingDouble((Food f) -> quality(f.item())).thenComparingDouble(Food::points));
-
-        double available = s.foodBalance();
-        double carried = available;
-        StringBuilder ate = new StringBuilder();
-        for (Food f : foods) {
-            if (available >= demand) break;
-            int need = (int) Math.min(f.count(), Math.ceil((demand - available) / f.points()));
-            ItemStack got = f.from().extract(f.item(), need);
-            available += got.getCount() * f.points();
-            if (!got.isEmpty()) {
-                if (ate.length() > 0) ate.append(", ");
-                ate.append(got.getCount()).append(" ").append(got.getHoverName().getString())
-                        .append(" (").append(fmt(f.points())).append(" pts)");
-            }
-        }
-
-        long now = level.getGameTime();
-        long[] tenure = new long[villagers.size()];
-        double[] fed = new double[villagers.size()];
-        for (int i = 0; i < villagers.size(); i++) {
-            tenure[i] = now - villagers.get(i).arrivedGameTime();
-            fed[i] = Loyalty.foodFactor(villagers.get(i).meals());
-        }
-        double[] share = Portioning.split(Policies.get(s.policies(), Policies.PORTIONING), tenure, fed, available, perMeal);
-        double eaten = 0, least = 1;
-        for (int i = 0; i < villagers.size(); i++) {
-            VillagerRecord v = villagers.get(i);
-            data.setVillagerMeals(v, Loyalty.remember(v.meals(), share[i], ConcordConfig.MEAL_HISTORY.get()));
-            eaten += share[i] * perMeal;
-            least = Math.min(least, share[i]);
-        }
-        data.setMealState(s, s.lastMeal(), Math.max(0, available - eaten));
-        if (DebugLog.ENABLED) {
-            StringBuilder shares = new StringBuilder();
-            for (int i = 0; i < villagers.size(); i++) {
-                if (i > 0) shares.append(", ");
-                shares.append(villagers.get(i).name()).append(" ").append(Math.round(share[i] * 100)).append("%");
-            }
-            DebugLog.log(level.getServer(), "meal", s.name() + ": needed " + fmt(demand) + " pts for " + villagers.size()
-                    + ", had " + fmt(carried) + " carried + ate " + (ate.length() == 0 ? "nothing" : ate)
-                    + "; " + Policies.get(s.policies(), Policies.PORTIONING) + " → " + shares
-                    + "; " + fmt(Math.max(0, available - eaten)) + " pts carried over");
-        }
-        if (least < 1) {
-            Villagers.tellOwner(level, data, s, Component.translatable("concord.meals.short", s.name(),
-                    Math.round(Math.min(1, available / demand) * 100)).withStyle(ChatFormatting.GOLD));
-        }
+    /** Food in a settlement's stockpiles (plus leftovers), in servings at their portions. */
+    public static double foodServings(ServerLevel level, ConcordData data, Settlement s) {
+        return Economy.servingsInStore(level, data, s);
     }
 }

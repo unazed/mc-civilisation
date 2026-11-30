@@ -73,7 +73,10 @@ public final class Jobs {
         Map<BlockPos, Integer> want = allocate(level, data, s);
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
-            if (w != null && want.containsKey(w) && Farms.isFarm(level, w)) data.addWorked(v, FARMER, 100);
+            if (w != null && want.containsKey(w) && Farms.isFarm(level, w)) {
+                data.addWorked(v, FARMER, 100);
+                Economy.farmWork(level.getServer(), s, v, w, 100);
+            }
         }
         simulate(level, data, s);
     }
@@ -283,6 +286,7 @@ public final class Jobs {
         drops.removeIf(ItemStack::isEmpty);
         List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
         if (!Haul.fits(stockpiles, drops)) return Result.NO_ROOM;
+        Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
         BlockPos container = Haul.store(stockpiles, drops);
         level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.levelEvent(2001, pos, Block.getId(st)); // break particles and sound

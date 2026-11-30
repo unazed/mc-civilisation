@@ -76,6 +76,7 @@ public final class Admin {
     }
 
     public static double days(SettlementView s, int mealsPerDay) {
+        if (s.stats().need() > 0) return s.food() / s.stats().need();
         int n = s.villagers().size();
         return n == 0 ? Double.POSITIVE_INFINITY : s.food() / (n * (double) mealsPerDay);
     }

@@ -81,7 +81,7 @@ public final class ConcordConfig {
             .defineInRange("strandedGraceTicks", 12000, 200, 240000);
 
     public static final ModConfigSpec.IntValue MEAL_INTERVAL = BUILDER
-            .comment("Ticks between meals. 12000 is twice a Minecraft day. Uses game time, so meals still happen with the daylight cycle off.")
+            .comment("No longer used: villagers eat at sittings set by their timetables (see economy.hunger).")
             .defineInRange("mealIntervalTicks", 12000, 200, 240000);
 
     public static final ModConfigSpec.IntValue MEAL_POINTS = BUILDER
@@ -93,7 +93,7 @@ public final class ConcordConfig {
             .defineInRange("uncookedFoodFactor", 0.5, 0.0, 1.0);
 
     public static final ModConfigSpec.IntValue MEAL_HISTORY = BUILDER
-            .comment("Meals a villager remembers; their food loyalty factor is the average over these.")
+            .comment("Sittings a villager remembers; their food loyalty factor is the average over these.")
             .defineInRange("mealHistory", 6, 1, 60);
 
     static {
@@ -271,6 +271,99 @@ public final class ConcordConfig {
 
     static {
         BUILDER.pop();
+        BUILDER.push("economy");
+        BUILDER.push("hunger");
+    }
+
+    public static final ModConfigSpec.DoubleValue HUNGER_FREE_HOURS = BUILDER
+            .comment("Hours of free time (sleep included) that make one standard meal of hunger.")
+            .defineInRange("freeHoursPerMeal", 16.0, 1.0, 96.0);
+
+    public static final ModConfigSpec.DoubleValue HUNGER_MANUAL_HOURS = BUILDER
+            .comment("Hours of manual work (farming) that make one standard meal of hunger.")
+            .defineInRange("manualHoursPerMeal", 8.0, 1.0, 96.0);
+
+    public static final ModConfigSpec.DoubleValue HUNGER_STUDY_HOURS = BUILDER
+            .comment("Hours of study that make one standard meal of hunger.")
+            .defineInRange("studyHoursPerMeal", 10.0, 1.0, 96.0);
+
+    public static final ModConfigSpec.DoubleValue HUNGER_SKILL_RELIEF = BUILDER
+            .comment("How much skill eases hunger from work: rate ÷ (1 + this × (skill multiplier − 1)).")
+            .defineInRange("skillRelief", 0.4, 0.0, 5.0);
+
+    public static final ModConfigSpec.DoubleValue HUNGER_CAP = BUILDER
+            .comment("Most hunger (in meals) a villager can owe before it stops building.")
+            .defineInRange("maxHunger", 3.0, 1.0, 20.0);
+
+    public static final ModConfigSpec.DoubleValue HUNGER_MAX_SERVINGS = BUILDER
+            .comment("Most servings eaten at one sitting.")
+            .defineInRange("maxServings", 1.5, 0.5, 5.0);
+
+    public static final ModConfigSpec.IntValue HUNGER_MID_MEAL = BUILDER
+            .comment("A work span of this many hours or more gets a midday meal (at most three sittings a day).")
+            .defineInRange("midMealHours", 10, 1, 24);
+
+    public static final ModConfigSpec.IntValue HUNGER_FALLBACK = BUILDER
+            .comment("With the daylight cycle off the clock stands still, so sittings come every this many game ticks instead.")
+            .defineInRange("stillClockSittingTicks", 8000, 200, 240000);
+
+    static {
+        BUILDER.pop();
+        BUILDER.push("value");
+    }
+
+    public static final ModConfigSpec.DoubleValue DEMAND_WEIGHT = BUILDER
+            .comment("Weight of the latest day in the rolling daily averages (demand, labour per unit, value made).")
+            .defineInRange("dailyWeight", 0.3, 0.01, 1.0);
+
+    public static final ModConfigSpec.DoubleValue COVER_TARGET = BUILDER
+            .comment("Days of cover that count as comfortable: a good is worth exactly its labour there.")
+            .defineInRange("coverTargetDays", 3.0, 0.1, 100.0);
+
+    public static final ModConfigSpec.DoubleValue SCARCITY_EXPONENT = BUILDER
+            .comment("Scarcity = (cover target ÷ days of cover) to this power.")
+            .defineInRange("scarcityExponent", 0.5, 0.0, 4.0);
+
+    public static final ModConfigSpec.DoubleValue SCARCITY_MIN = BUILDER
+            .comment("Lowest scarcity (a glut, or nobody uses it).")
+            .defineInRange("scarcityMin", 0.5, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue SCARCITY_MAX = BUILDER
+            .comment("Highest scarcity (run out).")
+            .defineInRange("scarcityMax", 3.0, 1.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue BASE_MEAL_HOURS = BUILDER
+            .comment("Labour value (hours) of a standard meal of food no villager made, e.g. gathered by a player.")
+            .defineInRange("baseMealHours", 0.5, 0.0, 24.0);
+
+    public static final ModConfigSpec.DoubleValue BASE_ITEM_HOURS = BUILDER
+            .comment("Labour value (hours) of any other item no villager made and no recipe explains.")
+            .defineInRange("baseItemHours", 0.1, 0.0, 24.0);
+
+    static {
+        BUILDER.pop();
+        BUILDER.push("wages");
+    }
+
+    public static final ModConfigSpec.DoubleValue WAGE_SHARE = BUILDER
+            .comment("Share of the value they make that workers expect as pay (the going wage is this, or being fed, whichever is more).")
+            .defineInRange("valueShare", 0.3, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue WAGE_UNWANTED = BUILDER
+            .comment("How much a wage good counts when their profession doesn't want it (wanted goods count fully).")
+            .defineInRange("unwantedFactor", 0.5, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue PAY_CAP = BUILDER
+            .comment("Highest pay factor (overpaying passes 1 up to this).")
+            .defineInRange("payCap", 1.25, 1.0, 2.0);
+
+    public static final ModConfigSpec.IntValue PAY_HISTORY = BUILDER
+            .comment("Paydays a villager remembers; their pay loyalty factor is the average over these.")
+            .defineInRange("payHistory", 3, 1, 30);
+
+    static {
+        BUILDER.pop();
+        BUILDER.pop();
     }
 
     /** The hours a kind of workplace ("farm", "study") can be worked, as a mask. */
@@ -288,6 +381,15 @@ public final class ConcordConfig {
 
     public static dev.concord.sim.Loyalty.Effects loyaltyEffects() {
         return new dev.concord.sim.Loyalty.Effects(LOYALTY_CONTENT.get(), LOYALTY_PER_POINT.get(), LOYALTY_RESTLESS.get());
+    }
+
+    public static dev.concord.sim.Hunger.Params hunger() {
+        return new dev.concord.sim.Hunger.Params(HUNGER_FREE_HOURS.get(), HUNGER_MANUAL_HOURS.get(), HUNGER_STUDY_HOURS.get(),
+                HUNGER_SKILL_RELIEF.get(), HUNGER_CAP.get(), -0.5, HUNGER_MAX_SERVINGS.get(), HUNGER_MID_MEAL.get());
+    }
+
+    public static dev.concord.sim.Market.Params market() {
+        return new dev.concord.sim.Market.Params(COVER_TARGET.get(), SCARCITY_EXPONENT.get(), SCARCITY_MIN.get(), SCARCITY_MAX.get());
     }
 
     public static final ModConfigSpec SPEC = BUILDER.build();

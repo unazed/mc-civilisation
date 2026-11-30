@@ -155,6 +155,7 @@ public final class Planting {
             if (!taken.isEmpty()) break;
         }
         if (taken.isEmpty()) return false;
+        Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
         level.setBlock(plot.above(), state, Block.UPDATE_ALL);
         return true;
     }

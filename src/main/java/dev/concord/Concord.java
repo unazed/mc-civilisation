@@ -36,6 +36,7 @@ public final class Concord {
         dev.concord.settlement.ChunkLoading.registerGameBus(NeoForge.EVENT_BUS);
         dev.concord.settlement.SettlementService.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Meals.register(NeoForge.EVENT_BUS);
+        dev.concord.settlement.Economy.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Deposits.register(NeoForge.EVENT_BUS);
         PathTracker.register(NeoForge.EVENT_BUS);
         dev.concord.command.ConcordCommands.register(NeoForge.EVENT_BUS);
@@ -47,6 +48,7 @@ public final class Concord {
             event.accept(ConcordRegistry.STOCKPILE_ITEM);
             event.accept(ConcordRegistry.HOUSE_ITEM);
             event.accept(ConcordRegistry.FARM_ITEM);
+            event.accept(ConcordRegistry.GRANARY_ITEM);
             event.accept(ConcordRegistry.STUDY_DESK_ITEM);
             event.accept(ConcordRegistry.WORKBENCH_ITEM);
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {

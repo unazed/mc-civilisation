@@ -66,7 +66,7 @@ public class AdminScreen extends ShellScreen {
         for (SettlementView s : snapshot.settlements()) {
             String g = s.summary().id().toString();
             out.add(Sidebar.Node.group(g, Component.literal(Admin.name(s))));
-            for (String p : new String[]{"summary", "people", "jobs", "buildings", "policies"}) {
+            for (String p : new String[]{"summary", "people", "jobs", "wages", "buildings", "policies"}) {
                 Component label = p.equals("people")
                         ? Component.translatable("concord.screen.admin.page.people", s.villagers().size())
                         : Component.translatable("concord.screen.admin.page." + p);
@@ -87,6 +87,7 @@ public class AdminScreen extends ShellScreen {
             case "summary" -> new SummaryPage(() -> snapshot, id, this);
             case "people" -> new PeoplePage(() -> snapshot, id);
             case "jobs" -> new JobsPage(() -> snapshot, id);
+            case "wages" -> new dev.concord.client.admin.WagesPage(() -> snapshot, id);
             case "buildings" -> new BuildingsPage(() -> snapshot, id);
             case "policies" -> new PoliciesPage(() -> snapshot, id);
             default -> null;

@@ -108,8 +108,10 @@ public final class Research {
                 for (VillagerRecord v : data.villagersOf(s)) {
                     BlockPos w = Shifts.workingAt(level, v);
                     if (w == null || !desks.contains(w)) continue;
-                    best.merge(w, deskRate(v), Math::max);
+                    double rate = deskRate(v);
+                    best.merge(w, rate, Math::max);
                     data.addWorked(v, SCHOLAR, PASS);
+                    Economy.studied(server, s, v, PASS, rate * PASS / day);
                 }
                 for (double rate : best.values()) points += rate * PASS / day;
             }
