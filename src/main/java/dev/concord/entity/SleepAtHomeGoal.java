@@ -22,7 +22,8 @@ import java.util.UUID;
  * the bed to someone who can reach it.
  */
 public class SleepAtHomeGoal extends Goal {
-    private static final double SLEEP_REACH = 1.6;
+    /** From the middle of either half: covers beside it, diagonally, and one block lower (a top bunk). */
+    private static final double SLEEP_REACH = 1.9; // beside+below is 1.8; through a wall from outside is over 2
     private final ConcordVillager villager;
     private Homes.Bed home;
     private BlockPos bed;
@@ -68,7 +69,10 @@ public class SleepAtHomeGoal extends Goal {
     @Override
     public void tick() {
         if (villager.isSleeping()) return;
-        double d = villager.distanceToSqr(bed.getX() + 0.5, bed.getY() + 0.5, bed.getZ() + 0.5);
+        double d = Double.MAX_VALUE;
+        for (BlockPos half : home.access().blocks()) {
+            d = Math.min(d, villager.distanceToSqr(half.getX() + 0.5, half.getY() + 0.5, half.getZ() + 0.5));
+        }
         if (d < SLEEP_REACH * SLEEP_REACH) {
             villager.getNavigation().stop();
             villager.startSleeping(bed);

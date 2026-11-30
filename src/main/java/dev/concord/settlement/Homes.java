@@ -125,7 +125,7 @@ public final class Homes {
             for (long p : candidates) {
                 BlockPos head = bedHead(level, new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p)));
                 if (head == null || !seen.add(head)) continue;
-                Access.Destination d = Access.destination(level, head, List.of(head, foot(level, head)), working);
+                Access.Destination d = Access.destination(level, head, List.of(head, foot(level, head)), working, true);
                 if (d == null) blocked.add(head);
                 else beds.add(d);
             }
