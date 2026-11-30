@@ -16,6 +16,8 @@ public final class Colony {
     private String name;
     private final List<UUID> settlements = new ArrayList<>();
     private ResearchState research = new ResearchState();
+    /** Named work timetables, in the order they were made. */
+    private final List<dev.concord.sim.Timetables.Timetable> timetables = new ArrayList<>();
 
     public Colony(UUID id, UUID owner, String name) {
         this.id = id;
@@ -43,6 +45,29 @@ public final class Colony {
         return research;
     }
 
+    public List<dev.concord.sim.Timetables.Timetable> timetables() {
+        return List.copyOf(timetables);
+    }
+
+    public java.util.Optional<dev.concord.sim.Timetables.Timetable> timetable(String name) {
+        return timetables.stream().filter(t -> t.name().equals(name)).findFirst();
+    }
+
+    /** Adds or replaces (by name) a timetable. */
+    void putTimetable(dev.concord.sim.Timetables.Timetable t) {
+        for (int i = 0; i < timetables.size(); i++) {
+            if (timetables.get(i).name().equals(t.name())) {
+                timetables.set(i, t);
+                return;
+            }
+        }
+        timetables.add(t);
+    }
+
+    boolean removeTimetable(String name) {
+        return timetables.removeIf(t -> t.name().equals(name));
+    }
+
     /** Settlement ids in founding order. */
     public List<UUID> settlements() {
         return settlements;
@@ -59,6 +84,22 @@ public final class Colony {
         }
         tag.put("settlements", list);
         tag.put("research", research.save());
+        ListTag tt = new ListTag();
+        for (dev.concord.sim.Timetables.Timetable t : timetables) {
+            CompoundTag e = new CompoundTag();
+            e.putString("name", t.name());
+            ListTag blocks = new ListTag();
+            for (dev.concord.sim.Timetables.Block b : t.blocks()) {
+                CompoundTag bt = new CompoundTag();
+                bt.putString("kind", b.kind());
+                bt.putInt("start", b.start());
+                bt.putInt("end", b.end());
+                blocks.add(bt);
+            }
+            e.put("blocks", blocks);
+            tt.add(e);
+        }
+        tag.put("timetables", tt);
         return tag;
     }
 
@@ -68,6 +109,15 @@ public final class Colony {
             c.settlements.add(NbtUtils.loadUUID(t));
         }
         if (tag.contains("research")) c.research = ResearchState.load(tag.getCompound("research"));
+        for (Tag t : tag.getList("timetables", Tag.TAG_COMPOUND)) {
+            CompoundTag e = (CompoundTag) t;
+            List<dev.concord.sim.Timetables.Block> blocks = new ArrayList<>();
+            for (Tag b : e.getList("blocks", Tag.TAG_COMPOUND)) {
+                CompoundTag bt = (CompoundTag) b;
+                blocks.add(new dev.concord.sim.Timetables.Block(bt.getString("kind"), bt.getInt("start"), bt.getInt("end")));
+            }
+            c.timetables.add(new dev.concord.sim.Timetables.Timetable(e.getString("name"), List.copyOf(blocks)));
+        }
         return c;
     }
 }

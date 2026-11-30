@@ -166,6 +166,7 @@ public class FarmScreen extends Screen {
             List<Component> tip = new ArrayList<>();
             tip.add(Component.translatable("concord.screen.farm.tip.plots", w.patch().plots().size()).withColor(GOLD));
             for (String c : w.patch().crops()) tip.add(Component.literal(c));
+            tip.add(carryTip(w.carry()));
             lines.add(new Line(Component.literal(w.name()), WHITE, 8, -1, false, tip, List.of(
                     new Col(Component.translatable("concord.skill." + w.skill()), SKILL_X, GREY, false),
                     new Col(patch, PATCH_X, fields.isEmpty() ? YELLOW : WHITE, false),
@@ -174,6 +175,21 @@ public class FarmScreen extends Screen {
                             w.status().equals("waiting") || w.status().equals("tending") ? GREY : w.status().equals("off_duty") || w.status().equals("away") ? 0xFF707070 : GREEN, false)),
                     w.patch().plots().isEmpty() ? null : w.patch().plots()));
         }
+    }
+
+    /** "32 × 1.25 skill × 1.10 productivity = 44", leaving out parts that are 1. */
+    private static Component carryTip(FarmViewPayload.Capacity c) {
+        StringBuilder b = new StringBuilder(String.valueOf(Math.round(c.base())));
+        part(b, c.skill(), "concord.screen.farm.tip.skill");
+        part(b, c.dayShare(), "concord.screen.farm.tip.hours");
+        part(b, c.productivity(), "concord.screen.farm.tip.productivity");
+        b.append(" = ").append(Math.round(c.total()));
+        return Component.literal(b.toString()).withColor(GREY);
+    }
+
+    private static void part(StringBuilder b, double v, String key) {
+        if (Math.abs(v - 1) < 0.005) return;
+        b.append(" × ").append(String.format(java.util.Locale.ROOT, "%.2f", v)).append(' ').append(Component.translatable(key).getString());
     }
 
     @Override

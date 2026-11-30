@@ -35,7 +35,7 @@ public final class Jobs {
     public static List<VillagerRecord> workersOf(ConcordData data, Settlement s, BlockPos farm) {
         List<VillagerRecord> out = new ArrayList<>();
         for (VillagerRecord v : data.villagersOf(s)) {
-            if (farm.equals(v.workplace())) out.add(v);
+            if (Shifts.placesOf(data, v).contains(farm)) out.add(v);
         }
         return out;
     }
@@ -71,31 +71,44 @@ public final class Jobs {
     /** Called from Meals' periodic pass for a loaded settlement: allocation, then work for villagers without a body. */
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         Map<BlockPos, Integer> want = allocate(level, data, s);
-        if (level.isDay()) {
-            for (VillagerRecord v : data.villagersOf(s)) {
-                if (v.workplace() != null && want.containsKey(v.workplace()) && Farms.isFarm(level, v.workplace())) {
-                    data.addWorked(v, FARMER, 100);
-                }
-            }
+        for (VillagerRecord v : data.villagersOf(s)) {
+            BlockPos w = Shifts.workingAt(level, v);
+            if (w != null && want.containsKey(w) && Farms.isFarm(level, w)) data.addWorked(v, FARMER, 100);
         }
         simulate(level, data, s);
     }
 
-    /** Moves villagers between jobs as JobAllocation decides. Returns what each workplace is allowed. */
+    /**
+     * Staffing. Workplaces want their workers for a standard day each (worker-hours). Timetable
+     * blocks of a set kind are placed first (ShiftAllocation); job allocation then fills what's
+     * left with villagers whose timetable has a job block. Returns what each workplace is allowed.
+     */
     public static Map<BlockPos, Integer> allocate(ServerLevel level, ConcordData data, Settlement s) {
         String dim = SettlementService.dimensionId(level);
         Map<BlockPos, Integer> want = demand(level, data, s);
         List<VillagerRecord> villagers = data.villagersOf(s);
+        double day = ConcordConfig.FATIGUE_BASELINE.get();
+        Map<String, Double> covered = shifts(level, data, s, want, villagers, day);
         // Workplaces whose chunk isn't loaded can't be judged: their workers stay put and out of the allocation.
         List<dev.concord.sim.JobAllocation.Workplace> places = new ArrayList<>();
         for (Map.Entry<BlockPos, Integer> e : want.entrySet()) {
             String kind = kind(level, e.getKey());
-            places.add(new dev.concord.sim.JobAllocation.Workplace(String.valueOf(e.getKey().asLong()), e.getValue(),
+            String key = String.valueOf(e.getKey().asLong());
+            int openings = dev.concord.sim.ShiftAllocation.openings(e.getValue() * day, covered.getOrDefault(key, 0.0), day);
+            places.add(new dev.concord.sim.JobAllocation.Workplace(key, openings,
                     data.priority(dim, e.getKey()), kind.equals("farm") ? 0 : 1, kind.equals("farm") ? FARMER : Research.SCHOLAR));
         }
         List<dev.concord.sim.JobAllocation.Worker> workers = new ArrayList<>();
         for (VillagerRecord v : villagers) {
             BlockPos w = v.workplace();
+            if (!Shifts.of(data, v).hasJob()) {
+                // No job block in their timetable: no job to hold.
+                if (w != null) {
+                    data.setWorkplace(v, null);
+                    data.setPinned(v, false);
+                }
+                continue;
+            }
             if (w != null && !level.isLoaded(w)) continue;
             workers.add(new dev.concord.sim.JobAllocation.Worker(v.id().toString(), v.arrivedGameTime(),
                     Map.of(FARMER, v.worked(FARMER), Research.SCHOLAR, v.worked(Research.SCHOLAR)),
@@ -119,6 +132,41 @@ public final class Jobs {
         return want;
     }
 
+    /** Places villagers' farm and study blocks. Returns the worker-hours placed at each workplace (by key). */
+    private static Map<String, Double> shifts(ServerLevel level, ConcordData data, Settlement s, Map<BlockPos, Integer> want,
+                                              List<VillagerRecord> villagers, double day) {
+        String dim = SettlementService.dimensionId(level);
+        List<dev.concord.sim.ShiftAllocation.Place> places = new ArrayList<>();
+        for (Map.Entry<BlockPos, Integer> e : want.entrySet()) {
+            String kind = Shifts.kind(level, e.getKey());
+            boolean desk = kind.equals(dev.concord.sim.Timetables.STUDY);
+            places.add(new dev.concord.sim.ShiftAllocation.Place(String.valueOf(e.getKey().asLong()), kind,
+                    data.priority(dim, e.getKey()), desk ? 1 : 0, e.getValue() * day, desk ? 1 : 0, ConcordConfig.window(kind)));
+        }
+        List<dev.concord.sim.ShiftAllocation.Shift> shifts = new ArrayList<>();
+        Map<String, VillagerRecord> byId = new HashMap<>();
+        for (VillagerRecord v : villagers) {
+            byId.put(v.id().toString(), v);
+            List<dev.concord.sim.Timetables.Block> blocks = Shifts.of(data, v).blocks();
+            for (int i = 0; i < blocks.size(); i++) {
+                dev.concord.sim.Timetables.Block b = blocks.get(i);
+                if (b.kind().equals(dev.concord.sim.Timetables.JOB)) continue;
+                BlockPos was = v.shiftPlace(i);
+                shifts.add(new dev.concord.sim.ShiftAllocation.Shift(v.id().toString(), i, b.kind(), b.mask(), v.arrivedGameTime(),
+                        was == null ? null : String.valueOf(was.asLong())));
+            }
+        }
+        dev.concord.sim.ShiftAllocation.Result r = dev.concord.sim.ShiftAllocation.assign(places, shifts);
+        Map<VillagerRecord, Map<Integer, BlockPos>> next = new HashMap<>();
+        for (VillagerRecord v : villagers) next.put(v, new HashMap<>());
+        for (dev.concord.sim.ShiftAllocation.Shift sh : shifts) {
+            String key = r.placed().get(sh.id());
+            if (key != null) next.get(byId.get(sh.worker())).put(sh.block(), BlockPos.of(Long.parseLong(key)));
+        }
+        next.forEach(data::setShiftPlaces);
+        return r.covered();
+    }
+
     /** The settlement's workplaces for the admin menu. */
     public static List<dev.concord.network.AdminSnapshotPayload.WorkplaceView> view(ServerLevel level, ConcordData data, Settlement s) {
         String dim = SettlementService.dimensionId(level);
@@ -129,6 +177,9 @@ public final class Jobs {
             List<String> names = new ArrayList<>();
             for (VillagerRecord v : villagers) if (pos.equals(v.workplace()) && v.pinned()) names.add(v.name());
             for (VillagerRecord v : villagers) if (pos.equals(v.workplace()) && !v.pinned()) names.add(v.name());
+            for (VillagerRecord v : villagers) {
+                if (!pos.equals(v.workplace()) && Shifts.placesOf(data, v).contains(pos)) names.add(v.name());
+            }
             out.add(new dev.concord.network.AdminSnapshotPayload.WorkplaceView(pos, kind(level, pos), e.getValue(),
                     data.cap(dim, pos), data.priority(dim, pos), names));
         }
@@ -161,7 +212,7 @@ public final class Jobs {
             data.setWorkplaceSettings(dim, pos, data.priority(dim, pos), next);
         } else if (v != null && (action.equals("pin") || action.equals("unpin"))) {
             data.setPinned(v, action.equals("pin") && v.workplace() != null);
-        } else if (v != null && action.equals("assign") && wants.containsKey(pos)) {
+        } else if (v != null && action.equals("assign") && wants.containsKey(pos) && Shifts.of(data, v).hasJob()) {
             data.setWorkplace(v, pos);
             data.setPinned(v, true);
         } else {
@@ -186,7 +237,8 @@ public final class Jobs {
         String dim = SettlementService.dimensionId(level);
         Map<BlockPos, Double> budget = new HashMap<>();
         for (VillagerRecord v : data.villagersOf(s)) {
-            if (v.workplace() != null && !inPerson(level, v)) budget.merge(v.workplace(), each * Productivity.multiplier(v), Double::sum);
+            BlockPos w = Shifts.workingAt(level, v);
+            if (w != null && !inPerson(level, v)) budget.merge(w, each * Productivity.multiplier(v), Double::sum);
         }
         for (Map.Entry<BlockPos, Double> e : budget.entrySet()) {
             BlockPos farm = e.getKey();

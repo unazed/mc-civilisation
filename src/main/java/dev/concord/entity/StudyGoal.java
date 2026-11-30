@@ -37,11 +37,11 @@ public class StudyGoal extends Goal implements Described {
     }
 
     private Access.Destination findDesk() {
-        if (!(villager.level() instanceof ServerLevel level) || !level.isDay() || villager.isSleeping()) return null;
+        if (!(villager.level() instanceof ServerLevel level) || villager.isSleeping()) return null;
         Optional<VillagerRecord> v = record(level);
-        if (v.isEmpty() || v.get().workplace() == null || Stranded.is(v.get().id())) return null;
-        BlockPos w = v.get().workplace();
-        if (!Research.isDesk(level, w)) return null;
+        if (v.isEmpty() || Stranded.is(v.get().id())) return null;
+        BlockPos w = dev.concord.settlement.Shifts.workingAt(level, v.get());
+        if (w == null || !Research.isDesk(level, w)) return null;
         ConcordData data = ConcordData.get(level.getServer());
         Optional<Settlement> s = data.settlement(v.get().settlementId());
         return s.map(st -> Research.deskDestination(level, data, st, w)).orElse(null);

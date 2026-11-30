@@ -1,0 +1,101 @@
+package dev.concord.settlement;
+
+import dev.concord.ConcordConfig;
+import dev.concord.data.Colony;
+import dev.concord.data.ConcordData;
+import dev.concord.data.VillagerRecord;
+import dev.concord.sim.Techs;
+import dev.concord.sim.Timetables;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * When villagers work, and where. A villager keeps the standard day (one job block of
+ * baselineHours from standardStart) unless their colony has Timekeeping and has put them on one
+ * of its timetables. A block's hours only count inside its workplace's window (farms by day,
+ * desks into the evening).
+ */
+public final class Shifts {
+    private Shifts() {
+    }
+
+    public static Timetables.Timetable standard() {
+        return Timetables.standard(ConcordConfig.DAY_START.get(), ConcordConfig.FATIGUE_BASELINE.get());
+    }
+
+    public static boolean timekeeping(Colony c) {
+        return c.research().done().contains(Techs.TIMEKEEPING.id());
+    }
+
+    public static Timetables.Timetable of(ConcordData data, VillagerRecord v) {
+        if (v.timetable().isEmpty()) return standard();
+        Optional<Colony> c = data.settlement(v.settlementId()).flatMap(s -> data.colony(s.colonyId()));
+        if (c.isEmpty() || !timekeeping(c.get())) return standard();
+        return c.get().timetable(v.timetable()).orElse(standard());
+    }
+
+    /** The timetable kind a workplace is worked as. */
+    public static String kind(ServerLevel level, BlockPos pos) {
+        return Research.isDesk(level, pos) ? Timetables.STUDY : Timetables.FARM;
+    }
+
+    public static int hour(ServerLevel level) {
+        return Timetables.hour(level.getDayTime());
+    }
+
+    /** Where block i of a timetable sends this villager, or null. */
+    private static BlockPos place(VillagerRecord v, Timetables.Block b, int i) {
+        return b.kind().equals(Timetables.JOB) ? v.workplace() : v.shiftPlace(i);
+    }
+
+    /** Where they're working right now, or null if they're off. */
+    public static BlockPos workingAt(ServerLevel level, VillagerRecord v) {
+        ConcordData data = ConcordData.get(level.getServer());
+        int hour = hour(level);
+        List<Timetables.Block> blocks = of(data, v).blocks();
+        for (int i = 0; i < blocks.size(); i++) {
+            Timetables.Block b = blocks.get(i);
+            if (!Timetables.covers(b.mask(), hour)) continue;
+            BlockPos p = place(v, b, i);
+            if (p != null && level.isLoaded(p) && Timetables.covers(ConcordConfig.window(kind(level, p)), hour)) return p;
+        }
+        return null;
+    }
+
+    /** Hours a day their timetable puts them at this workplace (inside its window). */
+    public static int hoursAt(ServerLevel level, ConcordData data, VillagerRecord v, BlockPos pos) {
+        int mask = 0;
+        List<Timetables.Block> blocks = of(data, v).blocks();
+        for (int i = 0; i < blocks.size(); i++) {
+            if (pos.equals(place(v, blocks.get(i), i))) mask |= blocks.get(i).mask();
+        }
+        return Timetables.hours(mask & ConcordConfig.window(kind(level, pos)));
+    }
+
+    /** Every workplace they're down for, their job first. */
+    public static List<BlockPos> placesOf(ConcordData data, VillagerRecord v) {
+        List<BlockPos> out = new ArrayList<>();
+        List<Timetables.Block> blocks = of(data, v).blocks();
+        for (int i = 0; i < blocks.size(); i++) {
+            BlockPos p = place(v, blocks.get(i), i);
+            if (p != null && !out.contains(p)) out.add(p);
+        }
+        return out;
+    }
+
+    public static boolean employed(ConcordData data, VillagerRecord v) {
+        return !placesOf(data, v).isEmpty();
+    }
+
+    /** The farm they're working now, else the first farm they're down for, or null. */
+    public static BlockPos farmOf(ServerLevel level, ConcordData data, VillagerRecord v) {
+        BlockPos now = workingAt(level, v);
+        if (now != null && Farms.isFarm(level, now)) return now;
+        for (BlockPos p : placesOf(data, v)) if (level.isLoaded(p) && Farms.isFarm(level, p)) return p;
+        return null;
+    }
+}

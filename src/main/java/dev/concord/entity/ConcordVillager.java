@@ -84,9 +84,10 @@ public class ConcordVillager extends PathfinderMob {
         if (hall == null) return;
         net.minecraft.core.BlockPos centre = hall;
         int range = HOME_RANGE;
-        if (sl.isDay() && recordId != null) {
-            net.minecraft.core.BlockPos w = ConcordData.get(sl.getServer()).villager(recordId).map(VillagerRecord::workplace).orElse(null);
-            if (w != null && sl.isLoaded(w) && dev.concord.settlement.Farms.isFarm(sl, w)) {
+        if (recordId != null) {
+            net.minecraft.core.BlockPos w = ConcordData.get(sl.getServer()).villager(recordId)
+                    .map(v -> dev.concord.settlement.Shifts.workingAt(sl, v)).orElse(null);
+            if (w != null && dev.concord.settlement.Farms.isFarm(sl, w)) {
                 centre = w;
                 range = dev.concord.ConcordConfig.FARM_RANGE.get();
             }
@@ -109,12 +110,12 @@ public class ConcordVillager extends PathfinderMob {
             if (level().isDay()) stopSleeping();
         }
         if (tickCount % 40 == 0 && level() instanceof ServerLevel sl) anchor(sl);
-        if (tickCount % 20 == 0 && recordId != null && level() instanceof ServerLevel sl && sl.isDay() && !isSleeping()) {
-            // Tending: at their farm by day, their patch grows faster.
+        if (tickCount % 20 == 0 && recordId != null && level() instanceof ServerLevel sl && !isSleeping()) {
+            // Tending: at their farm on shift, their patch grows faster.
             ConcordData.get(sl.getServer()).villager(recordId).ifPresent(v -> {
-                net.minecraft.core.BlockPos w = v.workplace();
+                net.minecraft.core.BlockPos w = dev.concord.settlement.Shifts.workingAt(sl, v);
                 int range = dev.concord.ConcordConfig.FARM_RANGE.get();
-                if (w != null && sl.isLoaded(w) && dev.concord.settlement.Farms.isFarm(sl, w)
+                if (w != null && dev.concord.settlement.Farms.isFarm(sl, w)
                         && !dev.concord.settlement.Stranded.is(v.id()) && blockPosition().distSqr(w) <= (double) range * range) {
                     dev.concord.settlement.Labour.tend(sl, v);
                 }

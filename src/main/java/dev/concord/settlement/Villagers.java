@@ -175,13 +175,13 @@ public final class Villagers {
         if (s.isEmpty()) return Component.literal(v.name());
         double housing = Homes.compute(level, data, s.get()).housing(v.id());
         double food = Loyalty.foodFactor(v.meals());
-        double score = Loyalty.score(food, housing, v.workplace() == null ? 0 : 1);
+        double score = Loyalty.score(food, housing, Productivity.work(data, v));
         return Component.translatable("concord.villager.status", v.name(), s.get().name(), Math.round(score),
                 Component.translatable("concord.loyalty." + Loyalty.band(score).name().toLowerCase()),
                 Math.round(food * 100),
                 Component.translatable(housing >= 1 ? "concord.villager.housed" : housing > 0 ? "concord.villager.makeshift" : "concord.villager.unhoused"))
                 .withStyle(ChatFormatting.WHITE)
-                .append(Component.translatable(v.workplace() == null ? "concord.villager.unemployed" : "concord.villager.employed"))
+                .append(Component.translatable(Shifts.employed(data, v) ? "concord.villager.employed" : "concord.villager.unemployed"))
                 .append(Stranded.state(v.id()).map(st -> Component.translatable("concord.villager.stranded",
                         Math.max(1, Math.round(Stranded.ticksLeft(st, level.getGameTime()) / 1200.0))).withStyle(ChatFormatting.GOLD))
                         .orElse(Component.empty()));

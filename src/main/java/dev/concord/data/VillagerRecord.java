@@ -28,6 +28,11 @@ public final class VillagerRecord {
     private double fatigue;
     private long workToday;
     private long workDay = -1;
+    /** Days in a row ending over the fatigue threshold, less one per day under it. */
+    private int strainDays;
+    /** The colony timetable they keep ("" for the standard day), and where each of its farm/study blocks goes. */
+    private String timetable = "";
+    private final java.util.Map<Integer, net.minecraft.core.BlockPos> shiftPlaces = new java.util.HashMap<>();
 
     public VillagerRecord(UUID id, UUID settlementId, String name, long arrivedGameTime) {
         this.id = id;
@@ -63,6 +68,7 @@ public final class VillagerRecord {
 
     /** Moves the villager to another settlement; tenure starts again there. */
     void moveTo(UUID settlementId, long gameTime) {
+        shiftPlaces.clear();
         this.settlementId = settlementId;
         this.arrivedGameTime = gameTime;
     }
@@ -107,8 +113,38 @@ public final class VillagerRecord {
         workToday += ticks;
     }
 
-    /** Closes the current work day (if any) with this fatigue and opens `day`. */
-    void startWorkDay(long day, double fatigue) {
+    public int strainDays() {
+        return strainDays;
+    }
+
+    public String timetable() {
+        return timetable;
+    }
+
+    void setTimetable(String timetable) {
+        this.timetable = timetable;
+        shiftPlaces.clear();
+    }
+
+    /** Where block `i` of their timetable goes, or null. */
+    public net.minecraft.core.BlockPos shiftPlace(int block) {
+        return shiftPlaces.get(block);
+    }
+
+    public java.util.Map<Integer, net.minecraft.core.BlockPos> shiftPlaces() {
+        return java.util.Map.copyOf(shiftPlaces);
+    }
+
+    void setShiftPlaces(java.util.Map<Integer, net.minecraft.core.BlockPos> places) {
+        shiftPlaces.clear();
+        places.forEach((i, p) -> {
+            if (p != null) shiftPlaces.put(i, p.immutable());
+        });
+    }
+
+    /** Closes the current work day (if any) with this fatigue and strain, and opens `day`. */
+    void startWorkDay(long day, double fatigue, int strainDays) {
+        this.strainDays = strainDays;
         this.fatigue = fatigue;
         this.workDay = day;
         this.workToday = 0;
@@ -144,6 +180,13 @@ public final class VillagerRecord {
         if (fatigue > 0) t.putDouble("fatigue", fatigue);
         if (workToday > 0) t.putLong("workToday", workToday);
         if (workDay >= 0) t.putLong("workDay", workDay);
+        if (strainDays > 0) t.putInt("strain", strainDays);
+        if (!timetable.isEmpty()) t.putString("timetable", timetable);
+        if (!shiftPlaces.isEmpty()) {
+            CompoundTag sp = new CompoundTag();
+            shiftPlaces.forEach((i, p) -> sp.putLong(String.valueOf(i), p.asLong()));
+            t.put("shifts", sp);
+        }
         return t;
     }
 
@@ -161,6 +204,10 @@ public final class VillagerRecord {
         v.fatigue = t.getDouble("fatigue");
         v.workToday = t.getLong("workToday");
         v.workDay = t.contains("workDay") ? t.getLong("workDay") : -1;
+        v.strainDays = t.getInt("strain");
+        v.timetable = t.getString("timetable");
+        CompoundTag sp = t.getCompound("shifts");
+        for (String k : sp.getAllKeys()) v.shiftPlaces.put(Integer.parseInt(k), net.minecraft.core.BlockPos.of(sp.getLong(k)));
         return v;
     }
 }

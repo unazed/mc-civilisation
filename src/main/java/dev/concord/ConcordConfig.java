@@ -211,8 +211,9 @@ public final class ConcordConfig {
     }
 
     public static final ModConfigSpec.DoubleValue FATIGUE_BASELINE = BUILDER
-            .comment("Hours of work in a day before fatigue builds. Daylight work is about 13 hours.")
-            .defineInRange("baselineHours", 14.0, 0.0, 24.0);
+            .comment("Hours of work in a day before fatigue builds, and the length of the standard work day.",
+                    "Workplaces want their workers for this many hours, and a desk's daily rate is for this many.")
+            .defineInRange("baselineHours", 8.0, 1.0, 24.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_GAIN = BUILDER
             .comment("Fatigue gained per hour worked over the baseline.")
@@ -242,14 +243,47 @@ public final class ConcordConfig {
             .comment("The most fatigue a villager can carry.")
             .defineInRange("max", 40.0, 0.0, 1000.0);
 
+    public static final ModConfigSpec.IntValue STRAIN_GRACE = BUILDER
+            .comment("Days in a row a villager can end over the fatigue threshold before it costs loyalty.")
+            .defineInRange("strainGraceDays", 3, 0, 1000);
+
+    public static final ModConfigSpec.DoubleValue STRAIN_LOSS = BUILDER
+            .comment("Loyalty's work factor lost per strained day past the grace (0.25 = a quarter).")
+            .defineInRange("strainWorkLossPerDay", 0.25, 0.0, 1.0);
+
     static {
         BUILDER.pop();
         BUILDER.pop();
+        BUILDER.push("timetables");
+    }
+
+    public static final ModConfigSpec.IntValue DAY_START = BUILDER
+            .comment("Clock hour the standard work day starts (it lasts productivity.fatigue.baselineHours).")
+            .defineInRange("standardStart", 6, 0, 23);
+
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> FARM_HOURS = BUILDER
+            .comment("Clock hours farms can be worked: start, end (end may be past midnight, 24 is midnight).")
+            .defineList("farmHours", java.util.List.of(6, 18), () -> 6, o -> o instanceof Integer i && i >= 0 && i <= 24);
+
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> STUDY_HOURS = BUILDER
+            .comment("Clock hours Study Desks can be worked: start, end.")
+            .defineList("studyHours", java.util.List.of(6, 22), () -> 6, o -> o instanceof Integer i && i >= 0 && i <= 24);
+
+    static {
+        BUILDER.pop();
+    }
+
+    /** The hours a kind of workplace ("farm", "study") can be worked, as a mask. */
+    public static int window(String kind) {
+        java.util.List<? extends Integer> h = kind.equals(dev.concord.sim.Timetables.STUDY) ? STUDY_HOURS.get() : FARM_HOURS.get();
+        if (h.size() < 2) return 0;
+        return dev.concord.sim.Timetables.mask(h.get(0), h.get(1));
     }
 
     public static dev.concord.sim.Fatigue.Params fatigue() {
         return new dev.concord.sim.Fatigue.Params(FATIGUE_BASELINE.get(), FATIGUE_GAIN.get(), FATIGUE_REST_DAY.get(),
-                FATIGUE_REST_HOUR.get(), FATIGUE_THRESHOLD.get(), FATIGUE_SLOPE.get(), FATIGUE_FLOOR.get(), FATIGUE_MAX.get());
+                FATIGUE_REST_HOUR.get(), FATIGUE_THRESHOLD.get(), FATIGUE_SLOPE.get(), FATIGUE_FLOOR.get(), FATIGUE_MAX.get(),
+                STRAIN_GRACE.get(), STRAIN_LOSS.get());
     }
 
     public static dev.concord.sim.Loyalty.Effects loyaltyEffects() {

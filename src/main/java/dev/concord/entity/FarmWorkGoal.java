@@ -8,6 +8,7 @@ import dev.concord.settlement.Farms;
 import dev.concord.settlement.Jobs;
 import dev.concord.settlement.Planting;
 import dev.concord.settlement.SettlementService;
+import dev.concord.settlement.Shifts;
 import dev.concord.settlement.Stranded;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -65,11 +66,16 @@ public class FarmWorkGoal extends Goal implements Described {
         return villager.recordId().flatMap(id -> ConcordData.get(level.getServer()).villager(id));
     }
 
+    /** The farm they're on shift at right now, or null. */
+    private static BlockPos farm(ServerLevel level, VillagerRecord v) {
+        BlockPos w = Shifts.workingAt(level, v);
+        return w != null && Farms.isFarm(level, w) ? w : null;
+    }
+
     private boolean onDuty(ServerLevel level) {
-        if (!level.isDay() || villager.isSleeping()) return false;
+        if (villager.isSleeping()) return false;
         Optional<VillagerRecord> v = record(level);
-        return v.isPresent() && v.get().workplace() != null && !Stranded.is(v.get().id())
-                && level.isLoaded(v.get().workplace()) && Farms.isFarm(level, v.get().workplace());
+        return v.isPresent() && !Stranded.is(v.get().id()) && farm(level, v.get()) != null;
     }
 
     @Override
@@ -164,7 +170,8 @@ public class FarmWorkGoal extends Goal implements Described {
             Optional<VillagerRecord> rec = record(level);
             rec.flatMap(v -> ConcordData.get(level.getServer()).settlement(v.settlementId())).ifPresent(s -> {
                 ConcordData data = ConcordData.get(level.getServer());
-                BlockPos farm = rec.get().workplace();
+                BlockPos farm = farm(level, rec.get());
+                if (farm == null) return;
                 if (Planting.empty(level, target.key())) {
                     // An empty plot: sow it from the stockpiles.
                     if (Planting.plant(level, data, s, farm, target.key())) villager.swing(InteractionHand.MAIN_HAND);
@@ -231,9 +238,9 @@ public class FarmWorkGoal extends Goal implements Described {
     /** The nearest ripe crop or (with seeds to hand) empty plot on this worker's farm that's reachable and not being skipped. */
     private boolean nextCrop(ServerLevel level) {
         VillagerRecord v = record(level).orElse(null);
-        if (v == null || v.workplace() == null) return false;
+        BlockPos farm = v == null ? null : farm(level, v);
+        if (farm == null) return false;
         ConcordData data = ConcordData.get(level.getServer());
-        BlockPos farm = v.workplace();
         Set<Long> bad = Farms.unreachable(level, data, farm);
         boolean sow = data.settlement(v.settlementId()).map(s -> Planting.canPlant(level, data, s, farm)).orElse(false);
         Set<Long> mine = dev.concord.settlement.Labour.patchOf(level, data, v);

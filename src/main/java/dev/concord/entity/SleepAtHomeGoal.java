@@ -58,6 +58,7 @@ public class SleepAtHomeGoal extends Goal implements Described {
     public boolean canUse() {
         if (!villager.level().isNight() || villager.tickCount < giveUpUntil) return false;
         if (villager.recordId().map(dev.concord.settlement.Stranded::is).orElse(false)) return false;
+        if (onShift()) return false;
         home = home();
         bed = home == null ? null : home.head();
         return usable(bed);
@@ -65,7 +66,14 @@ public class SleepAtHomeGoal extends Goal implements Described {
 
     @Override
     public boolean canContinueToUse() {
-        return villager.level().isNight() && usable(bed) && home.equals(home());
+        return villager.level().isNight() && !onShift() && usable(bed) && home.equals(home());
+    }
+
+    /** Working a late shift: no bed yet. */
+    private boolean onShift() {
+        if (!(villager.level() instanceof ServerLevel sl)) return false;
+        return villager.recordId().flatMap(id -> dev.concord.data.ConcordData.get(sl.getServer()).villager(id))
+                .map(v -> dev.concord.settlement.Shifts.workingAt(sl, v) != null).orElse(false);
     }
 
     @Override

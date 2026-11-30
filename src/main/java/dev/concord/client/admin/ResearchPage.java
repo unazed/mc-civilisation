@@ -42,7 +42,11 @@ public final class ResearchPage implements Page {
         out.add(Component.translatable("concord.screen.research.tip.base", fmt(r.base())));
         for (String sc : r.scholars()) {
             String[] p = sc.split("\\|");
-            out.add(Component.translatable("concord.screen.research.tip.scholar", p[0], Component.translatable("concord.skill." + p[1]), p[2]));
+            double prod = p.length > 3 ? Double.parseDouble(p[3]) : 1;
+            out.add(Math.abs(prod - 1) < 0.005
+                    ? Component.translatable("concord.screen.research.tip.scholar", p[0], Component.translatable("concord.skill." + p[1]), p[2])
+                    : Component.translatable("concord.screen.research.tip.scholar_productivity", p[0],
+                    Component.translatable("concord.skill." + p[1]), p[2], String.format(java.util.Locale.ROOT, "%.2f", prod)));
         }
         if (r.desks() > r.scholars().size()) {
             out.add(Component.translatable("concord.screen.research.tip.empty_desks", r.desks() - r.scholars().size()).withColor(GREY));

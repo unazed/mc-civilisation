@@ -1,12 +1,20 @@
 package dev.concord.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.concord.data.Colony;
 import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.data.VillagerRecord;
+import dev.concord.settlement.Productivity;
+import dev.concord.settlement.Shifts;
+import dev.concord.sim.Timetables;
 import dev.concord.settlement.Research;
 import dev.concord.sim.Techs;
 import net.minecraft.commands.CommandSourceStack;
@@ -22,7 +30,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** /concord ... for operators. So far: research add / remove / list. */
+/**
+ * /concord ... for operators: research add / remove / list; timetable list / new / add / clear /
+ * delete / assign (until the timetable screen exists); villager info and fatigue for testing.
+ */
 public final class ConcordCommands {
     private ConcordCommands() {
     }
@@ -45,7 +56,254 @@ public final class ConcordCommands {
                         .then(Commands.literal("list")
                                 .executes(ctx -> list(ctx, null))
                                 .then(Commands.argument("player", EntityArgument.player())
-                                        .executes(ctx -> list(ctx, EntityArgument.getPlayer(ctx, "player")))))));
+                                        .executes(ctx -> list(ctx, EntityArgument.getPlayer(ctx, "player"))))))
+                .then(Commands.literal("timetable")
+                        .then(Commands.literal("list").executes(ConcordCommands::timetables))
+                        .then(Commands.literal("new").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(ConcordCommands::newTimetable)))
+                        .then(Commands.literal("add").then(timetableArg()
+                                .then(Commands.argument("kind", StringArgumentType.word())
+                                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(Timetables.KINDS, b))
+                                        .then(Commands.argument("start", IntegerArgumentType.integer(0, 23))
+                                                .then(Commands.argument("end", IntegerArgumentType.integer(0, 24))
+                                                        .executes(ConcordCommands::addBlock))))))
+                        .then(Commands.literal("clear").then(timetableArg().executes(ConcordCommands::clearTimetable)))
+                        .then(Commands.literal("delete").then(timetableArg().executes(ConcordCommands::deleteTimetable)))
+                        .then(Commands.literal("assign").then(villagerArg()
+                                .then(Commands.argument("timetable", StringArgumentType.word())
+                                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(timetableNames(ctx.getSource(), true), b))
+                                        .executes(ConcordCommands::assign)))))
+                .then(Commands.literal("villager").then(villagerArg()
+                        .executes(ConcordCommands::villagerInfo)
+                        .then(Commands.literal("fatigue").then(Commands.argument("fatigue", DoubleArgumentType.doubleArg(0))
+                                .executes(ctx -> setFatigue(ctx, 0))
+                                .then(Commands.argument("strain", IntegerArgumentType.integer(0))
+                                        .executes(ctx -> setFatigue(ctx, IntegerArgumentType.getInteger(ctx, "strain")))))))));
+    }
+
+    // ---- timetables ----
+
+    private static final String STANDARD = "standard";
+
+    private static RequiredArgumentBuilder<CommandSourceStack, String> timetableArg() {
+        return Commands.argument("name", StringArgumentType.word())
+                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(timetableNames(ctx.getSource(), false), b));
+    }
+
+    private static List<String> timetableNames(CommandSourceStack src, boolean withStandard) {
+        List<String> out = new ArrayList<>();
+        if (withStandard) out.add(STANDARD);
+        ServerPlayer p = src.getPlayer();
+        if (p != null) ConcordData.get(src.getServer()).colonyOf(p.getUUID()).ifPresent(c -> c.timetables().forEach(t -> out.add(t.name())));
+        return out;
+    }
+
+    /** The runner's colony, if it has Timekeeping. */
+    private static Optional<Colony> keeping(CommandSourceStack src) throws CommandSyntaxException {
+        Optional<Colony> c = colony(src, null);
+        if (c.isPresent() && !Shifts.timekeeping(c.get())) {
+            src.sendFailure(Component.translatable("concord.command.timetable.needs_tech", Component.translatable("concord.tech.timekeeping")));
+            return Optional.empty();
+        }
+        return c;
+    }
+
+    private static Component describe(Timetables.Timetable t) {
+        List<String> parts = new ArrayList<>();
+        for (Timetables.Block b : t.blocks()) {
+            parts.add(Component.translatable("concord.timetable.kind." + b.kind()).getString() + " " + Timetables.span(b));
+        }
+        int hours = Timetables.hours(t.mask());
+        return Component.translatable("concord.command.timetable.line", t.name().isEmpty() ? STANDARD : t.name(),
+                parts.isEmpty() ? "-" : String.join(", ", parts), hours);
+    }
+
+    private static int timetables(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        src.sendSuccess(() -> describe(Shifts.standard()), false);
+        for (Timetables.Timetable t : c.get().timetables()) src.sendSuccess(() -> describe(t), false);
+        return c.get().timetables().size();
+    }
+
+    private static int newTimetable(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        String name = StringArgumentType.getString(ctx, "name");
+        Optional<Colony> c = keeping(src);
+        if (c.isEmpty()) return 0;
+        if (name.equals(STANDARD) || c.get().timetable(name).isPresent()) {
+            src.sendFailure(Component.translatable("concord.command.timetable.exists", name));
+            return 0;
+        }
+        ConcordData.get(src.getServer()).putTimetable(c.get(), new Timetables.Timetable(name, List.of()));
+        src.sendSuccess(() -> Component.translatable("concord.command.timetable.created", name), true);
+        return 1;
+    }
+
+    private static Optional<Timetables.Timetable> named(CommandSourceStack src, Colony c, String name) {
+        Optional<Timetables.Timetable> t = c.timetable(name);
+        if (t.isEmpty()) src.sendFailure(Component.translatable("concord.command.timetable.unknown", name));
+        return t;
+    }
+
+    private static int addBlock(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = keeping(src);
+        if (c.isEmpty()) return 0;
+        Optional<Timetables.Timetable> t = named(src, c.get(), StringArgumentType.getString(ctx, "name"));
+        if (t.isEmpty()) return 0;
+        Timetables.Block b = new Timetables.Block(StringArgumentType.getString(ctx, "kind"),
+                IntegerArgumentType.getInteger(ctx, "start"), IntegerArgumentType.getInteger(ctx, "end"));
+        String problem = Timetables.problem(t.get().blocks(), b);
+        if (problem != null) {
+            src.sendFailure(Component.translatable("concord.command.timetable.problem." + problem));
+            return 0;
+        }
+        List<Timetables.Block> blocks = new ArrayList<>(t.get().blocks());
+        blocks.add(b);
+        blocks.sort(java.util.Comparator.comparingInt(Timetables.Block::start));
+        Timetables.Timetable next = new Timetables.Timetable(t.get().name(), List.copyOf(blocks));
+        ConcordData.get(src.getServer()).putTimetable(c.get(), next);
+        src.sendSuccess(() -> describe(next), true);
+        return 1;
+    }
+
+    private static int clearTimetable(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = keeping(src);
+        if (c.isEmpty()) return 0;
+        Optional<Timetables.Timetable> t = named(src, c.get(), StringArgumentType.getString(ctx, "name"));
+        if (t.isEmpty()) return 0;
+        Timetables.Timetable next = new Timetables.Timetable(t.get().name(), List.of());
+        ConcordData.get(src.getServer()).putTimetable(c.get(), next);
+        src.sendSuccess(() -> describe(next), true);
+        return 1;
+    }
+
+    private static int deleteTimetable(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        String name = StringArgumentType.getString(ctx, "name");
+        if (!ConcordData.get(src.getServer()).removeTimetable(c.get(), name)) {
+            src.sendFailure(Component.translatable("concord.command.timetable.unknown", name));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable("concord.command.timetable.deleted", name), true);
+        return 1;
+    }
+
+    private static int assign(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = keeping(src);
+        if (c.isEmpty()) return 0;
+        Optional<VillagerRecord> v = villager(ctx, c.get());
+        if (v.isEmpty()) return 0;
+        String name = StringArgumentType.getString(ctx, "timetable");
+        if (!name.equals(STANDARD) && named(src, c.get(), name).isEmpty()) return 0;
+        ConcordData.get(src.getServer()).setTimetable(v.get(), name.equals(STANDARD) ? "" : name);
+        src.sendSuccess(() -> Component.translatable("concord.command.timetable.assigned", v.get().name(), name), true);
+        return 1;
+    }
+
+    // ---- villagers ----
+
+    /** A villager of the runner's colony by name; "Ada#2" picks the second Ada when names repeat. */
+    private static RequiredArgumentBuilder<CommandSourceStack, String> villagerArg() {
+        return Commands.argument("villager", StringArgumentType.word())
+                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(villagerNames(ctx.getSource()), b));
+    }
+
+    private static List<VillagerRecord> villagersOf(ConcordData data, Colony c) {
+        List<VillagerRecord> out = new ArrayList<>();
+        for (Settlement s : data.settlementsOf(c)) out.addAll(data.villagersOf(s));
+        return out;
+    }
+
+    private static List<String> villagerNames(CommandSourceStack src) {
+        List<String> out = new ArrayList<>();
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return out;
+        ConcordData data = ConcordData.get(src.getServer());
+        data.colonyOf(p.getUUID()).ifPresent(c -> {
+            List<VillagerRecord> all = villagersOf(data, c);
+            java.util.Map<String, Integer> seen = new java.util.HashMap<>();
+            for (VillagerRecord v : all) {
+                long same = all.stream().filter(o -> o.name().equals(v.name())).count();
+                int n = seen.merge(v.name(), 1, Integer::sum);
+                out.add(same > 1 ? v.name() + "#" + n : v.name());
+            }
+        });
+        return out;
+    }
+
+    private static Optional<VillagerRecord> villager(CommandContext<CommandSourceStack> ctx, Colony c) {
+        CommandSourceStack src = ctx.getSource();
+        String arg = StringArgumentType.getString(ctx, "villager");
+        String name = arg;
+        int index = 0;
+        int hash = arg.lastIndexOf('#');
+        if (hash > 0) {
+            try {
+                index = Integer.parseInt(arg.substring(hash + 1)) - 1;
+                name = arg.substring(0, hash);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        final String wanted = name;
+        List<VillagerRecord> matches = villagersOf(ConcordData.get(src.getServer()), c).stream()
+                .filter(v -> v.name().equals(wanted)).toList();
+        if (matches.size() > 1 && hash < 0) {
+            src.sendFailure(Component.translatable("concord.command.villager.ambiguous", matches.size(), name));
+            return Optional.empty();
+        }
+        if (index < 0 || index >= matches.size()) {
+            src.sendFailure(Component.translatable("concord.command.villager.unknown", arg));
+            return Optional.empty();
+        }
+        return Optional.of(matches.get(index));
+    }
+
+    private static int villagerInfo(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        Optional<VillagerRecord> found = villager(ctx, c.get());
+        if (found.isEmpty()) return 0;
+        VillagerRecord v = found.get();
+        ConcordData data = ConcordData.get(src.getServer());
+        Timetables.Timetable t = Shifts.of(data, v);
+        List<String> places = new ArrayList<>();
+        for (int i = 0; i < t.blocks().size(); i++) {
+            Timetables.Block b = t.blocks().get(i);
+            net.minecraft.core.BlockPos p = b.kind().equals(Timetables.JOB) ? v.workplace() : v.shiftPlace(i);
+            places.add(Component.translatable("concord.timetable.kind." + b.kind()).getString() + " " + Timetables.span(b)
+                    + " → " + (p == null ? "-" : p.toShortString()));
+        }
+        Productivity.Factors f = Productivity.of(v);
+        String tt = t.name().isEmpty() ? STANDARD : t.name();
+        src.sendSuccess(() -> Component.translatable("concord.command.villager.info", v.name(), tt,
+                places.isEmpty() ? "-" : String.join(", ", places),
+                fmt(v.workToday() / 1000.0), fmt(v.fatigue()), v.strainDays(),
+                fmt(f.loyalty()), fmt(f.fatigue()), fmt(Productivity.work(data, v))), false);
+        return 1;
+    }
+
+    private static int setFatigue(CommandContext<CommandSourceStack> ctx, int strain) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        Optional<VillagerRecord> v = villager(ctx, c.get());
+        if (v.isEmpty()) return 0;
+        double fatigue = DoubleArgumentType.getDouble(ctx, "fatigue");
+        ConcordData.get(src.getServer()).setFatigue(v.get(), fatigue, strain);
+        src.sendSuccess(() -> Component.translatable("concord.command.villager.fatigue", v.get().name(), fmt(fatigue), strain), true);
+        return 1;
+    }
+
+    private static String fmt(double d) {
+        return String.format(java.util.Locale.ROOT, "%.2f", d);
     }
 
     private static ArgumentBuilder<CommandSourceStack, ?> change(String name, Change change, String done, String noop) {

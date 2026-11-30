@@ -24,7 +24,7 @@ import java.util.UUID;
 /**
  * Farm labour: each reachable plot's load, how many farmers that calls for, each farmer's patch
  * (see Patches), what they're doing, and tending (crops in a patch grow faster while its farmer
- * is at the farm by day).
+ * is at the farm on shift).
  */
 public final class Labour {
     /** How long a farm's plan is reused before it's worked out again. */
@@ -37,8 +37,8 @@ public final class Labour {
     }
 
     /** Each farmer's patch and capacity, what's left untended, and the farm's total load. */
-    public record Plan(Map<UUID, List<Patches.Plot>> patches, Map<UUID, Double> capacity, List<Patches.Plot> untended,
-                       double load, long at) {
+    public record Plan(Map<UUID, List<Patches.Plot>> patches, Map<UUID, Double> capacity, Map<UUID, Capacity> why,
+                       List<Patches.Plot> untended, double load, long at) {
         public Set<Long> patch(UUID villager) {
             Set<Long> out = new HashSet<>();
             for (Patches.Plot p : patches.getOrDefault(villager, List.of())) out.add(p.pos());
@@ -95,8 +95,16 @@ public final class Labour {
         return Math.max(1, (int) Math.ceil(load / ConcordConfig.FARM_PLOTS_PER_WORKER.get() - 1e-9));
     }
 
-    public static double capacity(VillagerRecord v) {
-        return ConcordConfig.FARM_PLOTS_PER_WORKER.get() * Techs.skill(v.worked(Jobs.FARMER)).multiplier * Productivity.multiplier(v);
+    /** What a farmer can carry at this farm, and why: novice load × skill × share of a standard day there × productivity. */
+    public record Capacity(double base, double skill, double dayShare, double productivity) {
+        public double total() {
+            return base * skill * dayShare * productivity;
+        }
+    }
+
+    public static Capacity capacity(ServerLevel level, ConcordData data, VillagerRecord v, BlockPos farm) {
+        return new Capacity(ConcordConfig.FARM_PLOTS_PER_WORKER.get(), Techs.skill(v.worked(Jobs.FARMER)).multiplier,
+                Shifts.hoursAt(level, data, v, farm) / ConcordConfig.FATIGUE_BASELINE.get(), Productivity.multiplier(v));
     }
 
     public static Plan plan(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
@@ -107,14 +115,17 @@ public final class Labour {
         List<Patches.Plot> plots = plots(level, data, farm);
         List<Patches.Farmer> farmers = new ArrayList<>();
         Map<UUID, Double> capacity = new HashMap<>();
+        Map<UUID, Capacity> why = new HashMap<>();
         for (VillagerRecord v : workers) {
-            capacity.put(v.id(), capacity(v));
-            farmers.add(new Patches.Farmer(v.id().toString(), capacity(v)));
+            Capacity c = capacity(level, data, v, farm);
+            why.put(v.id(), c);
+            capacity.put(v.id(), c.total());
+            farmers.add(new Patches.Farmer(v.id().toString(), c.total()));
         }
         Patches.Result r = Patches.assign(plots, Planting.mix(level, data, farm), farmers);
         Map<UUID, List<Patches.Plot>> patches = new HashMap<>();
         r.patches().forEach((id, list) -> patches.put(UUID.fromString(id), list));
-        Plan plan = new Plan(patches, capacity, r.untended(), Plan.load(plots), now);
+        Plan plan = new Plan(patches, capacity, why, r.untended(), Plan.load(plots), now);
         PLANS.put(key(level, farm), plan);
         return plan;
     }
@@ -127,8 +138,9 @@ public final class Labour {
 
     /** The plots in this villager's patch at their farm (empty if they don't farm). */
     public static Set<Long> patchOf(ServerLevel level, ConcordData data, VillagerRecord v) {
-        if (v.workplace() == null || !Farms.isFarm(level, v.workplace())) return Set.of();
-        return data.settlement(v.settlementId()).map(s -> plan(level, data, s, v.workplace()).patch(v.id())).orElse(Set.of());
+        BlockPos farm = Shifts.farmOf(level, data, v);
+        if (farm == null) return Set.of();
+        return data.settlement(v.settlementId()).map(s -> plan(level, data, s, farm).patch(v.id())).orElse(Set.of());
     }
 
     // ---- what they're doing ----
@@ -139,10 +151,10 @@ public final class Labour {
         else STATUS.put(villager, status);
     }
 
-    /** One of harvesting, sowing, hauling, tending, waiting, off_duty (night, stranded) or away (no body). */
-    public static String status(ServerLevel level, VillagerRecord v) {
+    /** One of harvesting, sowing, hauling, tending, waiting, off_duty (off shift here, stranded) or away (no body). */
+    public static String status(ServerLevel level, VillagerRecord v, BlockPos farm) {
         if (v.entity() == null) return "away";
-        if (!level.isDay() || Stranded.is(v.id())) return "off_duty";
+        if (!farm.equals(Shifts.workingAt(level, v)) || Stranded.is(v.id())) return "off_duty";
         return STATUS.getOrDefault(v.id(), "waiting");
     }
 

@@ -30,15 +30,33 @@ public record FarmViewPayload(BlockPos pos, String settlement, String problem, S
     }
 
     /** A farmer: name, skill (lower-case id), patch, its load against what they can carry, and what they're doing (see Labour#status). */
-    public record Worker(String name, String skill, Patch patch, double load, double capacity, String status) {
+    public record Worker(String name, String skill, Patch patch, double load, Capacity carry, String status) {
         public static final StreamCodec<ByteBuf, Worker> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Worker::name,
                 ByteBufCodecs.STRING_UTF8, Worker::skill,
                 Patch.STREAM_CODEC, Worker::patch,
                 ByteBufCodecs.DOUBLE, Worker::load,
-                ByteBufCodecs.DOUBLE, Worker::capacity,
+                Capacity.STREAM_CODEC, Worker::carry,
                 ByteBufCodecs.STRING_UTF8, Worker::status,
                 Worker::new);
+
+        public double capacity() {
+            return carry.total();
+        }
+    }
+
+    /** What a farmer can carry: novice load, skill, share of a standard day here, productivity (see Labour.Capacity). */
+    public record Capacity(double base, double skill, double dayShare, double productivity) {
+        public static final StreamCodec<ByteBuf, Capacity> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Capacity::base,
+                ByteBufCodecs.DOUBLE, Capacity::skill,
+                ByteBufCodecs.DOUBLE, Capacity::dayShare,
+                ByteBufCodecs.DOUBLE, Capacity::productivity,
+                Capacity::new);
+
+        public double total() {
+            return base * skill * dayShare * productivity;
+        }
     }
 
     /** Who works the farm, how many it staffs, and its total load. */

@@ -174,9 +174,53 @@ public final class ConcordData extends SavedData {
     /** Moves a villager's work day on to `day`, settling the last one's hours into fatigue. */
     public void rollWorkDay(VillagerRecord v, long day, dev.concord.sim.Fatigue.Params p) {
         if (v.workDay() == day) return;
-        double f = v.workDay() < 0 ? v.fatigue() : dev.concord.sim.Fatigue.afterDay(v.fatigue(), v.workToday() / 1000.0, p);
-        v.startWorkDay(day, f);
+        if (v.workDay() < 0) {
+            v.startWorkDay(day, v.fatigue(), v.strainDays());
+        } else {
+            double f = dev.concord.sim.Fatigue.afterDay(v.fatigue(), v.workToday() / 1000.0, p);
+            v.startWorkDay(day, f, dev.concord.sim.Fatigue.strainAfterDay(v.strainDays(), f, p));
+        }
         setDirty();
+    }
+
+    /** For testing overwork: sets a villager's fatigue and strain outright. */
+    public void setFatigue(VillagerRecord v, double fatigue, int strainDays) {
+        v.startWorkDay(v.workDay(), Math.max(0, fatigue), Math.max(0, strainDays));
+        setDirty();
+    }
+
+    // ---- timetables ----
+
+    /** Puts a villager on a timetable ("" for the standard day); their shift places start over. */
+    public void setTimetable(VillagerRecord v, String name) {
+        if (v.timetable().equals(name)) return;
+        v.setTimetable(name);
+        setDirty();
+    }
+
+    public void setShiftPlaces(VillagerRecord v, Map<Integer, BlockPos> places) {
+        if (v.shiftPlaces().equals(places)) return;
+        v.setShiftPlaces(places);
+        setDirty();
+    }
+
+    /** Adds or replaces a colony timetable. Villagers on one that changed start their shift places over. */
+    public void putTimetable(Colony c, dev.concord.sim.Timetables.Timetable t) {
+        c.putTimetable(t);
+        for (Settlement s : settlementsOf(c)) {
+            for (VillagerRecord v : villagersOf(s)) if (v.timetable().equals(t.name())) v.setShiftPlaces(Map.of());
+        }
+        setDirty();
+    }
+
+    /** Removes a colony timetable; anyone on it goes back to the standard day. */
+    public boolean removeTimetable(Colony c, String name) {
+        if (!c.removeTimetable(name)) return false;
+        for (Settlement s : settlementsOf(c)) {
+            for (VillagerRecord v : villagersOf(s)) if (v.timetable().equals(name)) v.setTimetable("");
+        }
+        setDirty();
+        return true;
     }
 
     // ---- jobs ----

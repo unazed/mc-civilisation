@@ -3,7 +3,8 @@ package dev.concord.sim;
 /**
  * Overwork. Fatigue counts hours worked past a day's baseline; days at or under the baseline
  * rest it off. Efficiency stays 1 until fatigue passes a threshold, then falls to a floor, so a
- * few long days pay off and a run of them doesn't. Fatigue never goes below 0: underworking
+ * few long days pay off and a run of them doesn't; kept up, it costs loyalty too (strain).
+ * Fatigue never goes below 0: underworking
  * gives no bonus. Plain Java, unit tested.
  */
 public final class Fatigue {
@@ -11,10 +12,11 @@ public final class Fatigue {
      * baselineHours: a day's work before fatigue builds. gainPerHour: fatigue per hour over it.
      * restPerDay, restPerHour: fatigue lost on a day at or under the baseline, plus per hour under.
      * threshold: fatigue before efficiency drops. slope: efficiency lost per point past it.
-     * floor: lowest efficiency. max: highest fatigue.
+     * floor: lowest efficiency. max: highest fatigue. strainGrace: days in a row over the threshold
+     * before it costs loyalty. strainLoss: work factor lost per strained day past the grace.
      */
     public record Params(double baselineHours, double gainPerHour, double restPerDay, double restPerHour,
-                         double threshold, double slope, double floor, double max) {
+                         double threshold, double slope, double floor, double max, int strainGrace, double strainLoss) {
     }
 
     private Fatigue() {
@@ -26,6 +28,16 @@ public final class Fatigue {
                 ? fatigue + (hours - p.baselineHours()) * p.gainPerHour()
                 : fatigue - p.restPerDay() - (p.baselineHours() - hours) * p.restPerHour();
         return Math.max(0, Math.min(p.max(), f));
+    }
+
+    /** Strained days after a day ending with this fatigue: up one while over the threshold, else down one. */
+    public static int strainAfterDay(int strain, double fatigue, Params p) {
+        return fatigue > p.threshold() ? strain + 1 : Math.max(0, strain - 1);
+    }
+
+    /** Loyalty's work factor for an employed villager: 1, less for each strained day past the grace. */
+    public static double workFactor(int strain, Params p) {
+        return Math.max(0, 1 - Math.max(0, strain - p.strainGrace()) * p.strainLoss());
     }
 
     public static double efficiency(double fatigue, Params p) {

@@ -133,8 +133,9 @@ public final class PeoplePage implements Page {
         y += ROW + 4;
         y = factor(g, ui, x, y, "food", v.food(), Loyalty.FOOD);
         y = factor(g, ui, x, y, "housing", v.housing(), Loyalty.HOUSING);
-        y = factor(g, ui, x, y, "work", v.body().work(), Loyalty.WORK);
+        y = factor(g, ui, x, y, "work", v.output().work(), Loyalty.WORK);
         y += 4;
+        y = productivity(g, ui, x, y, v);
         g.drawString(font, Component.translatable("concord.screen.admin.meals"), x, y, WHITE);
         int bx = x + 70;
         if (v.meals().isEmpty()) g.drawString(font, Component.translatable("concord.screen.admin.no_meals"), bx, y, GREY);
@@ -164,6 +165,25 @@ public final class PeoplePage implements Page {
                 y += 10;
             }
         }
+    }
+
+    /** "Productivity ×1.10", hover for its parts. */
+    private static int productivity(GuiGraphics g, UiContext ui, int x, int y, VillagerView v) {
+        AdminSnapshotPayload.Output o = v.output();
+        double p = o.productivity();
+        Component label = Component.translatable("concord.screen.admin.productivity");
+        String value = "×" + String.format(java.util.Locale.ROOT, "%.2f", p);
+        g.drawString(ui.font(), label, x, y, WHITE);
+        g.drawString(ui.font(), value, x + 70, y, p >= 1 ? GREEN : p >= 0.8 ? AMBER : RED);
+        List<Component> tip = new java.util.ArrayList<>();
+        tip.add(Component.translatable("concord.screen.admin.tip.productivity_loyalty", band(v.loyalty()),
+                String.format(java.util.Locale.ROOT, "%.2f", o.loyaltyPart())));
+        tip.add(Component.translatable("concord.screen.admin.tip.productivity_fatigue",
+                String.format(java.util.Locale.ROOT, "%.2f", o.fatiguePart()), fmt(o.fatigue())));
+        if (o.strainDays() > 0) tip.add(Component.translatable("concord.screen.admin.tip.strain", o.strainDays()).withColor(AMBER));
+        tip.add(Component.translatable("concord.screen.admin.tip.hours_today", fmt(o.hoursToday())).withColor(GREY));
+        ui.tooltipIf(new Rect(x, y - 1, 70 + ui.font().width(value), 10), tip);
+        return y + ROW + 4;
     }
 
     private static int factor(GuiGraphics g, UiContext ui, int x, int y, String key, double value, double weight) {

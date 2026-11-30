@@ -81,7 +81,7 @@ public final class Research {
             return Component.translatable("concord.accessory.outside_hall", Component.translatable("block.concord.study_desk"));
         }
         for (VillagerRecord v : data.villagersOf(s.get())) {
-            if (desk.equals(v.workplace())) {
+            if (Shifts.placesOf(data, v).contains(desk)) {
                 Techs.Skill skill = Techs.skill(v.worked(SCHOLAR));
                 return Component.translatable("concord.desk.status", v.name(),
                         Component.translatable("concord.skill." + skill.name().toLowerCase()), Math.round(deskRate(v)));
@@ -98,16 +98,20 @@ public final class Research {
         ConcordData data = ConcordData.get(server);
         for (Colony c : List.copyOf(data.allColonies())) {
             double points = ConcordConfig.RESEARCH_BASE.get() * PASS / 24000.0;
+            double day = ConcordConfig.FATIGUE_BASELINE.get() * 1000; // a desk's daily rate is for a standard day's ticks
             for (Settlement s : data.settlementsOf(c)) {
                 ServerLevel level = Villagers.levelOf(server, s.dimension());
-                // A Town Hall that isn't loaded stands still, like its meals; desks only work by day.
-                if (level == null || !level.isLoaded(s.townHall()) || !level.isDay()) continue;
+                // A Town Hall that isn't loaded stands still, like its meals.
+                if (level == null || !level.isLoaded(s.townHall())) continue;
                 Set<BlockPos> desks = Set.copyOf(desks(level, data, s));
+                Map<BlockPos, Double> best = new java.util.HashMap<>(); // a desk seats one: the best scholar on it counts
                 for (VillagerRecord v : data.villagersOf(s)) {
-                    if (v.workplace() == null || !desks.contains(v.workplace())) continue;
-                    points += deskRate(v) * PASS / 12000.0; // a day's rate over the ~12000 ticks of daylight
+                    BlockPos w = Shifts.workingAt(level, v);
+                    if (w == null || !desks.contains(w)) continue;
+                    best.merge(w, deskRate(v), Math::max);
                     data.addWorked(v, SCHOLAR, PASS);
                 }
+                for (double rate : best.values()) points += rate * PASS / day;
             }
             spend(server, data, c, points);
         }
@@ -223,8 +227,11 @@ public final class Research {
             ServerLevel level = Villagers.levelOf(server, s.dimension());
             if (level == null || !level.isLoaded(s.townHall())) continue;
             Set<BlockPos> desks = Set.copyOf(desks(level, data, s));
+            double day = ConcordConfig.FATIGUE_BASELINE.get();
             for (VillagerRecord v : data.villagersOf(s)) {
-                if (v.workplace() != null && desks.contains(v.workplace())) d += deskRate(v);
+                for (BlockPos w : Shifts.placesOf(data, v)) {
+                    if (desks.contains(w)) d += deskRate(v) * Shifts.hoursAt(level, data, v, w) / day;
+                }
             }
         }
         return d;
@@ -241,9 +248,13 @@ public final class Research {
             stockpiles.addAll(Meals.stockpiles(level, data, s));
             Set<BlockPos> ds = Set.copyOf(desks(level, data, s));
             desks += ds.size();
+            double day = ConcordConfig.FATIGUE_BASELINE.get();
             for (VillagerRecord v : data.villagersOf(s)) {
-                if (v.workplace() != null && ds.contains(v.workplace())) {
-                    scholars.add(v.name() + "|" + Techs.skill(v.worked(SCHOLAR)).name().toLowerCase() + "|" + Math.round(deskRate(v)));
+                for (BlockPos w : Shifts.placesOf(data, v)) {
+                    if (!ds.contains(w)) continue;
+                    scholars.add(v.name() + "|" + Techs.skill(v.worked(SCHOLAR)).name().toLowerCase() + "|"
+                            + Math.round(deskRate(v) * Shifts.hoursAt(level, data, v, w) / day) + "|" + Productivity.multiplier(v));
+                    break;
                 }
             }
         }
