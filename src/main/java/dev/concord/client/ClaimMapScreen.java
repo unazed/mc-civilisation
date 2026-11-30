@@ -66,7 +66,9 @@ public class ClaimMapScreen extends Screen {
 
     private final List<LegendRow> legendRows = new ArrayList<>();
     private LegendRow hoveredRow;
-    private int cell, gridX, gridY, n;
+    /** Pixels per chunk (fractional: the map square stays the same size at every zoom), the square's corner and size, chunks across. */
+    private double cell;
+    private int gridX, gridY, mapSize, n;
 
     public ClaimMapScreen() {
         super(Component.translatable("concord.screen.map.title"));
@@ -184,9 +186,10 @@ public class ClaimMapScreen extends Screen {
     private void layout(ClaimsPayload claims) {
         n = 2 * claims.radius() + 1;
         int mapArea = Math.min(panelH - 70, panelW - LEGEND - 30);
-        cell = Math.max(1, mapArea / n);
+        mapSize = mapArea;
+        cell = mapArea / (double) n;
         gridX = panelX + 12;
-        gridY = panelY + 30 + (mapArea - n * cell) / 2;
+        gridY = panelY + 30;
     }
 
     // ---- terrain ----
@@ -328,7 +331,7 @@ public class ClaimMapScreen extends Screen {
 
         ChunkPos centre = new ChunkPos(claims.centre());
         int r = claims.radius();
-        int size = n * cell;
+        int size = mapSize;
 
         // Terrain, with unexplored chunks dark underneath.
         g.fill(gridX - 1, gridY - 1, gridX + size + 1, gridY + size + 1, 0xFF000000);
@@ -348,8 +351,8 @@ public class ClaimMapScreen extends Screen {
         // Faint chunk grid, then claims: a tint and a solid edge where the owner changes.
         if (cell >= 6) {
             for (int i = 1; i < n; i++) {
-                g.fill(gridX + i * cell, gridY, gridX + i * cell + 1, gridY + size, 0x18000000);
-                g.fill(gridX, gridY + i * cell, gridX + size, gridY + i * cell + 1, 0x18000000);
+                g.fill(px(i), gridY, px(i) + 1, gridY + size, 0x18000000);
+                g.fill(gridX, py(i), gridX + size, py(i) + 1, 0x18000000);
             }
         }
         int edge = cell >= 10 ? 2 : 1;
@@ -357,15 +360,15 @@ public class ClaimMapScreen extends Screen {
             ChunkPos cp = new ChunkPos(c.chunk());
             int dx = cp.x - centre.x + r, dz = cp.z - centre.z + r;
             if (dx < 0 || dz < 0 || dx >= n || dz >= n) continue;
-            int x = gridX + dx * cell, y = gridY + dz * cell;
+            int x = px(dx), y = py(dz), cw = px(dx + 1) - x, ch = py(dz + 1) - y;
             ClaimsPayload.Owner o = claims.owners().get(c.owner());
             int rgb = o.colour() & 0xFFFFFF;
-            g.fill(x, y, x + cell, y + cell, 0x60000000 | rgb);
+            g.fill(x, y, x + cw, y + ch, 0x60000000 | rgb);
             int solid = 0xFF000000 | rgb;
-            if (owner(claims, cp.x, cp.z - 1) != c.owner()) g.fill(x, y, x + cell, y + edge, solid);
-            if (owner(claims, cp.x, cp.z + 1) != c.owner()) g.fill(x, y + cell - edge, x + cell, y + cell, solid);
-            if (owner(claims, cp.x - 1, cp.z) != c.owner()) g.fill(x, y, x + edge, y + cell, solid);
-            if (owner(claims, cp.x + 1, cp.z) != c.owner()) g.fill(x + cell - edge, y, x + cell, y + cell, solid);
+            if (owner(claims, cp.x, cp.z - 1) != c.owner()) g.fill(x, y, x + cw, y + edge, solid);
+            if (owner(claims, cp.x, cp.z + 1) != c.owner()) g.fill(x, y + ch - edge, x + cw, y + ch, solid);
+            if (owner(claims, cp.x - 1, cp.z) != c.owner()) g.fill(x, y, x + edge, y + ch, solid);
+            if (owner(claims, cp.x + 1, cp.z) != c.owner()) g.fill(x + cw - edge, y, x + cw, y + ch, solid);
         }
 
         int hover = hoverChunk(mouseX, mouseY, claims);
@@ -373,7 +376,7 @@ public class ClaimMapScreen extends Screen {
 
         // Structures: footprint of their working space when zoomed in enough, and their block as an icon.
         if (ClientState.layerStructures) {
-            float scale = cell / 16f;
+            float scale = (float) (cell / 16);
             int ox = (centre.x - r) * 16, oz = (centre.z - r) * 16;
             if (cell >= 8) {
                 for (ClaimsPayload.Structure st : claims.structures()) {
@@ -386,7 +389,7 @@ public class ClaimMapScreen extends Screen {
                     }
                 }
             }
-            float iconScale = Mth.clamp(cell / 16f, 0.5f, 0.75f);
+            float iconScale = Mth.clamp((float) (cell / 16), 0.5f, 0.75f);
             for (ClaimsPayload.Structure st : claims.structures()) {
                 float sx = structureX(st, centre, r), sy = structureY(st, centre, r);
                 boolean sel = st.pos().equals(selected);
@@ -580,25 +583,34 @@ public class ClaimMapScreen extends Screen {
         return dx < 0 || dz < 0 || dx >= n || dz >= n ? -1 : dz * n + dx;
     }
 
+    /** Screen x of the west edge of the i-th chunk column (and py for rows), rounded so neighbours meet exactly. */
+    private int px(int i) {
+        return gridX + (int) Math.round(i * cell);
+    }
+
+    private int py(int i) {
+        return gridY + (int) Math.round(i * cell);
+    }
+
     /** Index (row * n + column) of the chunk under the mouse, or -1. */
     private int hoverChunk(double mx, double my, ClaimsPayload claims) {
-        if (cell <= 0 || mx < gridX || my < gridY || mx >= gridX + n * cell || my >= gridY + n * cell) return -1;
+        if (cell <= 0 || mx < gridX || my < gridY || mx >= gridX + mapSize || my >= gridY + mapSize) return -1;
         return (int) ((my - gridY) / cell) * n + (int) ((mx - gridX) / cell);
     }
 
     private float structureX(ClaimsPayload.Structure st, ChunkPos centre, int r) {
-        return gridX + (st.pos().getX() - (centre.x - r) * 16 + 0.5f) * cell / 16f;
+        return (float) (gridX + (st.pos().getX() - (centre.x - r) * 16 + 0.5) * cell / 16);
     }
 
     private float structureY(ClaimsPayload.Structure st, ChunkPos centre, int r) {
-        return gridY + (st.pos().getZ() - (centre.z - r) * 16 + 0.5f) * cell / 16f;
+        return (float) (gridY + (st.pos().getZ() - (centre.z - r) * 16 + 0.5) * cell / 16);
     }
 
     /** The structure whose icon is under the mouse, nearest first. */
     private ClaimsPayload.Structure structureAt(double mx, double my, ClaimsPayload claims) {
         ChunkPos centre = new ChunkPos(claims.centre());
         int r = claims.radius();
-        float reach = Math.max(6, 9 * Mth.clamp(cell / 16f, 0.5f, 0.75f) + 2);
+        float reach = Math.max(6, 9 * Mth.clamp((float) (cell / 16), 0.5f, 0.75f) + 2);
         ClaimsPayload.Structure best = null;
         double bestD = reach * reach;
         for (ClaimsPayload.Structure st : claims.structures()) {
