@@ -51,10 +51,37 @@ public class AdminScreen extends Screen {
         this.snapshot = snapshot;
     }
 
-    /** New data from the server: keep the tab and selection, rebuild the widgets. */
+    /** New data from the server: keep the tab and selection; rebuild the widgets only if they'd change. */
     public void update(AdminSnapshotPayload snapshot) {
+        boolean same = widgetKey(snapshot).equals(widgetKey(this.snapshot));
         this.snapshot = snapshot;
-        rebuildWidgets();
+        if (!same) rebuildWidgets();
+    }
+
+    /** Everything the buttons depend on: settlements (names, capital, villager counts, policies) and research. */
+    private static String widgetKey(AdminSnapshotPayload s) {
+        StringBuilder b = new StringBuilder();
+        for (SettlementView v : s.settlements()) {
+            b.append(v.summary().id()).append(v.summary().capital()).append(v.villagers().size()).append(v.policies()).append(';');
+        }
+        for (AdminSnapshotPayload.TechView t : s.research().techs()) {
+            b.append(t.id()).append(t.state()).append(t.progress().share()).append(t.samples().use()).append(t.samples().taken()).append(';');
+        }
+        return b.toString();
+    }
+
+    private int ticks;
+    /** The tooltip to draw this frame, if the mouse is over something that has one. */
+    private List<Component> tip;
+    private int mx, my;
+
+    @Override
+    public void removed() {
+        ClientState.closed("admin", net.minecraft.core.BlockPos.ZERO);
+    }
+
+    private void tipIf(int x, int y, int w, List<Component> lines) {
+        if (mx >= x && mx < x + w && my >= y - 1 && my < y + 9) tip = lines;
     }
 
     private int panelWidth() {
@@ -179,6 +206,7 @@ public class AdminScreen extends Screen {
 
     @Override
     public void tick() {
+        if (++ticks % 20 == 0) ClientState.refresh("admin", net.minecraft.core.BlockPos.ZERO);
         // Let the confirm prompt lapse back to the normal button.
         long now = System.currentTimeMillis();
         if (confirmUntil != 0 && now >= confirmUntil) {
@@ -212,12 +240,66 @@ public class AdminScreen extends Screen {
             g.drawCenteredString(font, Component.translatable("concord.screen.admin.no_colony"), width / 2, 60, GREY);
             return;
         }
+        tip = null;
+        mx = mouseX;
+        my = mouseY;
         switch (tab) {
             case OVERVIEW -> overview(g);
             case SETTLEMENT -> settlement(g, mouseX, mouseY);
             case POLICIES -> policies(g);
             case RESEARCH -> research(g);
         }
+        if (tip != null) g.renderComponentTooltip(font, tip, mouseX, mouseY);
+    }
+
+    /** Where the day's research points come from. */
+    private List<Component> rateTip() {
+        AdminSnapshotPayload.ResearchView r = snapshot.research();
+        List<Component> out = new java.util.ArrayList<>();
+        out.add(Component.translatable("concord.screen.research.tip.base", fmt(r.base())));
+        for (String sc : r.scholars()) {
+            String[] p = sc.split("\\|");
+            out.add(Component.translatable("concord.screen.research.tip.scholar", p[0],
+                    Component.translatable("concord.skill." + p[1]), p[2]));
+        }
+        if (r.desks() > r.scholars().size()) {
+            out.add(Component.translatable("concord.screen.research.tip.empty_desks", r.desks() - r.scholars().size()).withColor(GREY));
+        }
+        return out;
+    }
+
+    /** A tech's numbers: points, its share, what that comes to a day, and the samples boost. */
+    private List<Component> techTip(AdminSnapshotPayload.TechView t) {
+        AdminSnapshotPayload.Progress p = t.progress();
+        List<Component> out = new java.util.ArrayList<>();
+        out.add(Component.literal(techName(t.id())).withColor(GOLD));
+        out.add(Component.translatable("concord.screen.research.tip.points", fmt(p.done()), fmt(p.cost())));
+        out.add(Component.translatable("concord.screen.research.tip.daily", fmt(p.perDay()), p.share()));
+        if (t.samples().taken()) out.add(Component.translatable("concord.screen.research.tip.boosted").withColor(GREEN));
+        return out;
+    }
+
+    /** Real time left at the current rate (a Minecraft day is 20 minutes), or "" if it isn't moving. */
+    private static String eta(AdminSnapshotPayload.Progress p) {
+        if (p.perDay() <= 0) return "";
+        double minutes = (p.cost() - p.done()) / p.perDay() * 20;
+        if (minutes < 1) return "<1 min";
+        if (minutes < 90) return "~" + Math.round(minutes) + " min";
+        return "~" + fmt(minutes / 60) + " h";
+    }
+
+    /** One tech as a name, a bar, points and time left. */
+    private void techBar(GuiGraphics g, AdminSnapshotPayload.TechView t, int x, int y, int w) {
+        AdminSnapshotPayload.Progress p = t.progress();
+        g.drawString(font, techName(t.id()), x, y, WHITE);
+        int bx = x + 100, bw = Math.max(40, w - 100 - 130), fill = (int) Math.round(bw * Math.min(1, p.done() / p.cost()));
+        g.fill(bx, y + 1, bx + bw, y + 8, 0xFF303030);
+        g.fill(bx, y + 1, bx + fill, y + 8, 0xFF60A0E0);
+        String pts = fmt(p.done()) + " / " + fmt(p.cost());
+        g.drawString(font, pts, bx + bw + 6, y, GREY);
+        String e = eta(p);
+        g.drawString(font, e, x + w - font.width(e), y, GREY);
+        tipIf(x, y, w, techTip(t));
     }
 
     // ---- research ----
@@ -255,9 +337,12 @@ public class AdminScreen extends Screen {
     private void research(GuiGraphics g) {
         AdminSnapshotPayload.ResearchView r = snapshot.research();
         int left = left(), w = panelWidth(), y = 40;
-        g.drawString(font, Component.translatable("concord.screen.research.rate", fmt(r.perDay()), r.scholars(), r.desks()), left, y, WHITE);
+        Component rate = Component.translatable("concord.screen.research.rate", fmt(r.perDay()));
+        g.drawString(font, rate, left, y, WHITE);
+        tipIf(left, y, font.width(rate), rateTip());
         if (r.pool() > 0.05) {
-            g.drawString(font, Component.translatable("concord.screen.research.pool", fmt(r.pool())), left + w - 140, y, 0xFFE0C060);
+            Component pool = Component.translatable("concord.screen.research.pool", fmt(r.pool()));
+            g.drawString(font, pool, left + w - font.width(pool), y, 0xFFE0C060);
         }
         y = 66;
         List<AdminSnapshotPayload.TechView> open = techs(1);
@@ -271,10 +356,13 @@ public class AdminScreen extends Screen {
             g.drawString(font, techName(t.id()), left, y, GOLD);
             String pts = fmt(p.done()) + " / " + fmt(p.cost());
             g.drawString(font, pts, left + 150 - font.width(pts), y, GREY);
-            // Progress bar.
-            int bx = left + 156, bw = w - 156, fill = (int) Math.round(bw * Math.min(1, p.done() / p.cost()));
+            // Progress bar, with time left at the end.
+            String e = eta(p);
+            int bx = left + 156, bw = w - 156 - (e.isEmpty() ? 0 : font.width(e) + 6), fill = (int) Math.round(bw * Math.min(1, p.done() / p.cost()));
             g.fill(bx, y + 1, bx + bw, y + 8, 0xFF303030);
             g.fill(bx, y + 1, bx + fill, y + 8, 0xFF60A0E0);
+            g.drawString(font, e, left + w - font.width(e), y, GREY);
+            tipIf(left, y, w, techTip(t));
             // Share and what it gets.
             int pct = shares == 0 ? 0 : Math.round(100f * p.share() / shares);
             g.drawString(font, Component.translatable("concord.screen.research.share", p.share(), pct), left, y + 16, WHITE);
@@ -303,6 +391,25 @@ public class AdminScreen extends Screen {
         int left = left(), y = 40;
         g.drawString(font, Component.translatable("concord.screen.admin.colony", snapshot.colonyName()), left, y, GOLD);
         y += ROW + 6;
+        // Research at a glance: the rate, then each tech getting points.
+        AdminSnapshotPayload.ResearchView r = snapshot.research();
+        Component rate = Component.translatable("concord.screen.admin.research_rate", fmt(r.perDay()));
+        g.drawString(font, rate, left, y, WHITE);
+        tipIf(left, y, font.width(rate), rateTip());
+        y += ROW;
+        List<AdminSnapshotPayload.TechView> open = techs(1).stream().filter(t -> t.progress().share() > 0).toList();
+        if (techs(1).isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.research.nothing_open"), left + 10, y, GREY);
+            y += ROW;
+        } else if (open.isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.research_idle", fmt(r.pool())), left + 10, y, 0xFFE0C060);
+            y += ROW;
+        }
+        for (AdminSnapshotPayload.TechView t : open) {
+            techBar(g, t, left + 10, y, panelWidth() - 10);
+            y += ROW;
+        }
+        y += 8;
         for (SettlementView s : snapshot.settlements()) {
             String name = s.summary().name() + (s.summary().capital() ? " ★" : "");
             g.drawString(font, name, left, y, WHITE);
@@ -379,7 +486,14 @@ public class AdminScreen extends Screen {
         int beds = s.beds().total();
         y = row(g, left, vx, y, "house_beds", Component.literal(String.valueOf(s.beds().proper())), WHITE);
         y = row(g, left, vx, y, "makeshift_beds", Component.literal(String.valueOf(s.beds().makeshift())), WHITE);
-        y = row(g, left, vx, y, "beds_needed", Component.literal(beds + " / " + n), beds < n ? RED : GREEN);
+        Component bedsValue = Component.literal(beds + " / " + n);
+        List<Component> bedTip = new java.util.ArrayList<>();
+        for (VillagerView v : s.villagers()) {
+            if (v.housing() <= 0) bedTip.add(Component.translatable("concord.screen.admin.tip.no_bed", v.name()).withColor(RED));
+            else if (v.housing() < 1) bedTip.add(Component.translatable("concord.screen.admin.tip.makeshift", v.name()).withColor(0xFFE0C060));
+        }
+        if (!bedTip.isEmpty()) tipIf(vx, y, font.width(bedsValue), bedTip);
+        y = row(g, left, vx, y, "beds_needed", bedsValue, beds < n ? RED : GREEN);
         if (s.beds().overcrowded() > 0) {
             y = row(g, left, vx, y, "overcrowded", Component.literal(String.valueOf(s.beds().overcrowded())), 0xFFE0C060);
         }

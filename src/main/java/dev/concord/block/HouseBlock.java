@@ -88,15 +88,22 @@ public class HouseBlock extends Block implements ControllerBlock {
         if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) {
             return InteractionResult.PASS;
         }
+        sendView(sp, sl, pos, false);
+        return InteractionResult.CONSUME;
+    }
+
+    /** Sends the House screen's data; quiet (a refresh of an open screen) skips the chat messages. */
+    public static void sendView(ServerPlayer sp, ServerLevel sl, BlockPos pos, boolean quiet) {
+        if (!(sl.getBlockState(pos).getBlock() instanceof HouseBlock)) return;
         ConcordData data = ConcordData.get(sl.getServer());
         Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(sl), ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            sp.displayClientMessage(Component.translatable("concord.house.outside"), true);
-            return InteractionResult.CONSUME;
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.house.outside"), true);
+            return;
         }
         if (!SettlementService.canBuild(sp, data, s.get())) {
-            sp.displayClientMessage(Component.translatable("concord.claim.protected", s.get().name()), true);
-            return InteractionResult.CONSUME;
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.claim.protected", s.get().name()), true);
+            return;
         }
         Homes.Result homes = Homes.refresh(sl, data, s.get());
         // Check reach from the Town Hall now (if stale) so the screen is current, then work it out again.
@@ -104,16 +111,15 @@ public class HouseBlock extends Block implements ControllerBlock {
         homes = Homes.refresh(sl, data, s.get());
         Optional<Homes.House> house = homes.houses().stream().filter(h -> h.controller().equals(pos)).findFirst();
         if (house.isEmpty()) {
-            sp.displayClientMessage(Component.translatable("concord.house.broken"), true);
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.house.broken"), true);
         } else {
             Homes.House h = house.get();
             List<HouseViewPayload.Slot> slots = h.slots().stream()
                     .map(sl2 -> new HouseViewPayload.Slot(sl2.head(), sl2.foot(), sl2.state().ordinal(), sl2.resident()))
                     .toList();
-            PacketDistributor.sendToPlayer(sp, new HouseViewPayload(s.get().name(), h.floorArea(), h.capacity(),
-                    ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get(), slots));
+            PacketDistributor.sendToPlayer(sp, new HouseViewPayload(pos, s.get().name(), h.floorArea(), h.capacity(),
+                    new HouseViewPayload.Rule(ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get()), slots));
         }
-        return InteractionResult.CONSUME;
     }
 
     @Override

@@ -65,6 +65,25 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(RefreshPayload.TYPE, RefreshPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (!(ctx.player() instanceof ServerPlayer player)
+                            || !(player.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+                    if (payload.screen().equals("admin")) {
+                        PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
+                        return;
+                    }
+                    // Block screens only while the player is still near the block (and it's loaded).
+                    if (!level.isLoaded(payload.pos()) || player.distanceToSqr(payload.pos().getCenter()) > 16 * 16) return;
+                    switch (payload.screen()) {
+                        case "workbench" -> dev.concord.settlement.Construction.refresh(player, level, payload.pos());
+                        case "farm" -> dev.concord.block.FarmControllerBlock.sendView(player, level, payload.pos(), true);
+                        case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
+                        default -> {
+                        }
+                    }
+                }));
+
         registrar.playToServer(BuildPayload.TYPE, BuildPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {

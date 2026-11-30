@@ -66,19 +66,25 @@ public class FarmControllerBlock extends Block implements ControllerBlock {
         if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) {
             return InteractionResult.PASS;
         }
+        Farms.forget(sl, pos); // a fresh reach check, so the screen is current
+        sendView(sp, sl, pos, false);
+        return InteractionResult.CONSUME;
+    }
+
+    /** Sends the farm screen's data; quiet (a refresh of an open screen) skips the chat messages. */
+    public static void sendView(ServerPlayer sp, ServerLevel sl, BlockPos pos, boolean quiet) {
+        if (!Farms.isFarm(sl, pos)) return;
         ConcordData data = ConcordData.get(sl.getServer());
         Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(sl), ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            sp.displayClientMessage(Component.translatable("concord.farm.outside"), true);
-            return InteractionResult.CONSUME;
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.farm.outside"), true);
+            return;
         }
         if (!SettlementService.canBuild(sp, data, s.get())) {
-            sp.displayClientMessage(Component.translatable("concord.claim.protected", s.get().name()), true);
-            return InteractionResult.CONSUME;
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.claim.protected", s.get().name()), true);
+            return;
         }
-        Farms.forget(sl, pos); // a fresh reach check, so the screen is current
         PacketDistributor.sendToPlayer(sp, FarmView.build(sl, data, s.get(), pos));
-        return InteractionResult.CONSUME;
     }
 
     @Override

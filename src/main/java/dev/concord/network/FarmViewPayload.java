@@ -14,7 +14,7 @@ import java.util.List;
  * Server to client: open a farm's screen. problem is a translation key ("" if the farm works);
  * workers lists who works it (wanted is how many it staffs); fields are its connected groups of plots.
  */
-public record FarmViewPayload(String settlement, String problem, List<String> workers, int wanted, List<Field> fields)
+public record FarmViewPayload(BlockPos pos, String settlement, String problem, List<String> workers, int wanted, List<Field> fields)
         implements CustomPacketPayload {
 
     /** One crop type in a field: plots, how many are ripe, average ticks until the rest are (-1: can't grow), yield per harvest, whether the stockpiles would take it. */
@@ -43,6 +43,7 @@ public record FarmViewPayload(String settlement, String problem, List<String> wo
             new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "farm_view"));
 
     public static final StreamCodec<ByteBuf, FarmViewPayload> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC, FarmViewPayload::pos,
             ByteBufCodecs.STRING_UTF8, FarmViewPayload::settlement,
             ByteBufCodecs.STRING_UTF8, FarmViewPayload::problem,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), FarmViewPayload::workers,

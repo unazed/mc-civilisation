@@ -64,6 +64,15 @@ public final class Construction {
         s.ifPresent(st -> PacketDistributor.sendToPlayer(player, view(level, data, st, bench)));
     }
 
+    /** Sends a fresh view to an open Workbench screen, if it's still usable (no messages if not). */
+    public static void refresh(ServerPlayer player, ServerLevel level, BlockPos bench) {
+        ConcordData data = ConcordData.get(level.getServer());
+        if (!(level.getBlockState(bench).getBlock() instanceof dev.concord.block.WorkbenchBlock)) return;
+        Optional<Settlement> s = Accessories.hallOf(level, data, bench);
+        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get()) || !researched(data, s.get(), Techs.WORKBENCH.id())) return;
+        PacketDistributor.sendToPlayer(player, view(level, data, s.get(), bench));
+    }
+
     private static Optional<Settlement> usable(ServerPlayer player, ServerLevel level, ConcordData data, BlockPos bench) {
         Optional<Settlement> s = Accessories.hallOf(level, data, bench);
         if (s.isEmpty()) {

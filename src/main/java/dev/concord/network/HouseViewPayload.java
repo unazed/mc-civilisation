@@ -11,8 +11,16 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 /** Server to client: open a House's screen with its floor, capacity rule and every bed. */
-public record HouseViewPayload(String settlement, int floorArea, int capacity, double firstArea,
-                               double extraArea, List<Slot> slots) implements CustomPacketPayload {
+public record HouseViewPayload(BlockPos pos, String settlement, int floorArea, int capacity, Rule rule,
+                               List<Slot> slots) implements CustomPacketPayload {
+
+    /** The space rule: floor for the first resident, and for each one after. */
+    public record Rule(double first, double extra) {
+        public static final StreamCodec<ByteBuf, Rule> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Rule::first,
+                ByteBufCodecs.DOUBLE, Rule::extra,
+                Rule::new);
+    }
 
     /** A bed: both halves, its state (Homes.State ordinal) and who lives there. */
     public record Slot(BlockPos head, BlockPos foot, int state, String resident) {
@@ -28,11 +36,11 @@ public record HouseViewPayload(String settlement, int floorArea, int capacity, d
             new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "house_view"));
 
     public static final StreamCodec<ByteBuf, HouseViewPayload> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC, HouseViewPayload::pos,
             ByteBufCodecs.STRING_UTF8, HouseViewPayload::settlement,
             ByteBufCodecs.VAR_INT, HouseViewPayload::floorArea,
             ByteBufCodecs.VAR_INT, HouseViewPayload::capacity,
-            ByteBufCodecs.DOUBLE, HouseViewPayload::firstArea,
-            ByteBufCodecs.DOUBLE, HouseViewPayload::extraArea,
+            Rule.STREAM_CODEC, HouseViewPayload::rule,
             Slot.STREAM_CODEC.apply(ByteBufCodecs.list()), HouseViewPayload::slots,
             HouseViewPayload::new);
 

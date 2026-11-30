@@ -31,12 +31,13 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                                    ResearchView research)
         implements CustomPacketPayload {
 
-    /** A tech's progress in points, its cost, and its share of each day's points. */
-    public record Progress(double done, double cost, int share) {
+    /** A tech's progress in points, its cost, its share of each day's points, and what that comes to a day. */
+    public record Progress(double done, double cost, int share, double perDay) {
         public static final StreamCodec<ByteBuf, Progress> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, Progress::done,
                 ByteBufCodecs.DOUBLE, Progress::cost,
                 ByteBufCodecs.VAR_INT, Progress::share,
+                ByteBufCodecs.DOUBLE, Progress::perDay,
                 Progress::new);
     }
 
@@ -61,15 +62,19 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 TechView::new);
     }
 
-    /** The colony's research: every tech, points per day, the unspent pool, desks and how many are worked. */
-    public record ResearchView(List<TechView> techs, double perDay, double pool, int desks, int scholars) {
-        public static final ResearchView EMPTY = new ResearchView(List.of(), 0, 0, 0, 0);
+    /**
+     * The colony's research: every tech, points per day, the unspent pool, desks, and where the
+     * points come from: the base rate, then one "name|skill|points a day" per scholar.
+     */
+    public record ResearchView(List<TechView> techs, double perDay, double pool, int desks, double base, List<String> scholars) {
+        public static final ResearchView EMPTY = new ResearchView(List.of(), 0, 0, 0, 0, List.of());
         public static final StreamCodec<ByteBuf, ResearchView> STREAM_CODEC = StreamCodec.composite(
                 TechView.STREAM_CODEC.apply(ByteBufCodecs.list()), ResearchView::techs,
                 ByteBufCodecs.DOUBLE, ResearchView::perDay,
                 ByteBufCodecs.DOUBLE, ResearchView::pool,
                 ByteBufCodecs.VAR_INT, ResearchView::desks,
-                ByteBufCodecs.VAR_INT, ResearchView::scholars,
+                ByteBufCodecs.DOUBLE, ResearchView::base,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), ResearchView::scholars,
                 ResearchView::new);
     }
 

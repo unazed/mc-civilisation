@@ -45,6 +45,9 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
 
 ### Research and the Workbench
 
+- Open screens (admin menu, Workbench, Farm, House) refresh every second. Hover a number for where it comes from: the research rate (base and each scholar), a tech's bar (points, share, per day), a House's "room for" (the space rule), a crop line (yield), Beds / villagers (who's makeshift or without a bed).
+- G → Overview shows the research rate and a bar with time left for each tech getting points.
+
 - Made at a crafting table: Town Hall, **Study Desk** (3 books over 2 logs: `BBB / L L`), **Workbench** (2 crafting tables over 2 logs: `CC / LL`) and Stockpile. Everything else comes from the Workbench.
 - Study Desk and Workbench are **Town Hall accessories**: they only work inside a Town Hall's working boundary. They're tables, so they count as furniture (part of the space).
 - Research belongs to the colony. It makes 20 points a day on its own (`research.basePerDay`), plus 100 a day per worked Study Desk (`research.deskPerDay`), counted in daylight, times the scholar's skill. Each desk is a job (filled before farms); right-click a desk to see who works it. A scholar becomes an apprentice (×1.25) after 3 days at the desk.

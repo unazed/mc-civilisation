@@ -203,16 +203,24 @@ public final class Research {
     public static AdminSnapshotPayload.ResearchView view(MinecraftServer server, ConcordData data, Colony c) {
         ResearchState r = c.research();
         List<Stockpile> stockpiles = new ArrayList<>();
-        int desks = 0, scholars = 0;
+        int desks = 0;
+        List<String> scholars = new ArrayList<>();
         for (Settlement s : data.settlementsOf(c)) {
             ServerLevel level = Villagers.levelOf(server, s.dimension());
             if (level == null || !level.isLoaded(s.townHall())) continue;
             stockpiles.addAll(Meals.stockpiles(level, data, s));
             Set<BlockPos> ds = Set.copyOf(desks(level, data, s));
             desks += ds.size();
-            for (VillagerRecord v : data.villagersOf(s)) if (v.workplace() != null && ds.contains(v.workplace())) scholars++;
+            for (VillagerRecord v : data.villagersOf(s)) {
+                if (v.workplace() != null && ds.contains(v.workplace())) {
+                    scholars.add(v.name() + "|" + Techs.skill(v.worked(SCHOLAR)).name().toLowerCase() + "|" + Math.round(deskRate(v)));
+                }
+            }
         }
         Set<String> done = r.done();
+        double perDay = pointsPerDay(server, data, c);
+        List<String> open = Techs.available(done).stream().map(Techs.Tech::id).toList();
+        Map<String, Double> daily = Techs.split(perDay, open, r.shares());
         List<AdminSnapshotPayload.TechView> techs = new ArrayList<>();
         for (Techs.Tech t : Techs.ALL) {
             int state = done.contains(t.id()) ? 0 : done.containsAll(t.requires()) ? 1 : 2;
@@ -223,10 +231,11 @@ public final class Research {
                 if (state == 1 && count(stockpiles, sm) < sm.count()) have = false;
             }
             techs.add(new AdminSnapshotPayload.TechView(t.id(), state, String.join(",", t.requires()),
-                    new AdminSnapshotPayload.Progress(r.progress(t.id()), t.cost(), r.share(t.id())),
+                    new AdminSnapshotPayload.Progress(r.progress(t.id()), t.cost(), r.share(t.id()),
+                            daily.getOrDefault(t.id(), 0.0) * (r.samplesTaken(t.id()) ? ConcordConfig.SAMPLE_BOOST.get() : 1)),
                     new AdminSnapshotPayload.Samples(r.usesSamples(t.id()), r.samplesTaken(t.id()), String.join(", ", parts), have)));
         }
-        return new AdminSnapshotPayload.ResearchView(techs, pointsPerDay(server, data, c), r.pool(), desks, scholars);
+        return new AdminSnapshotPayload.ResearchView(techs, perDay, r.pool(), desks, ConcordConfig.RESEARCH_BASE.get(), scholars);
     }
 
     /** A change from the research tab: "more", "less" (share) or "samples" (toggle). */

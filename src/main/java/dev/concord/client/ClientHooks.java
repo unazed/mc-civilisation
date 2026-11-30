@@ -27,27 +27,37 @@ public final class ClientHooks {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof AdminScreen open) {
             open.update(payload);
-        } else {
+        } else if (!ClientState.lateRefresh("admin", net.minecraft.core.BlockPos.ZERO)) {
             mc.setScreen(new AdminScreen(payload));
         }
     }
 
     public static void openHouse(HouseViewPayload payload) {
-        Minecraft.getInstance().setScreen(new HouseScreen(payload));
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof HouseScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("house", payload.pos())) {
+            mc.setScreen(new HouseScreen(payload));
+        }
     }
 
     /** Opens the Workbench, or refreshes it in place after building something. */
     public static void openWorkbench(dev.concord.network.WorkbenchViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof WorkbenchScreen open) {
+        if (mc.screen instanceof WorkbenchScreen open && open.pos().equals(payload.workbench())) {
             open.update(payload);
-        } else {
+        } else if (!ClientState.lateRefresh("workbench", payload.workbench())) {
             mc.setScreen(new WorkbenchScreen(payload));
         }
     }
 
     public static void openFarm(FarmViewPayload payload) {
-        Minecraft.getInstance().setScreen(new FarmScreen(payload));
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof FarmScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("farm", payload.pos())) {
+            mc.setScreen(new FarmScreen(payload));
+        }
     }
 
     public static void onHighlight(HighlightPayload payload) {

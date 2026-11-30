@@ -13,6 +13,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * The Workbench: each settlement block, its materials against what the stockpiles hold, and a
  * Make button once it's researched and affordable. Locked ones say which tech unlocks them.
+ * Refreshes every second.
  */
 public class WorkbenchScreen extends Screen {
     private static final int WIDTH = 340, TOP = 34, ROW = 11, BLOCK = 46;
@@ -25,9 +26,36 @@ public class WorkbenchScreen extends Screen {
         this.view = view;
     }
 
+    public net.minecraft.core.BlockPos pos() {
+        return view.workbench();
+    }
+
+    /** New data; the buttons are only rebuilt when one changes (unlocked or affordable). */
     public void update(WorkbenchViewPayload view) {
+        boolean same = buttons(view).equals(buttons(this.view));
         this.view = view;
-        rebuildWidgets();
+        if (!same) rebuildWidgets();
+    }
+
+    private static java.util.List<Boolean> buttons(WorkbenchViewPayload v) {
+        java.util.List<Boolean> out = new java.util.ArrayList<>();
+        for (Option o : v.options()) {
+            out.add(o.unlocked());
+            out.add(o.affordable());
+        }
+        return out;
+    }
+
+    private int ticks;
+
+    @Override
+    public void tick() {
+        if (++ticks % 20 == 0) ClientState.refresh("workbench", view.workbench());
+    }
+
+    @Override
+    public void removed() {
+        ClientState.closed("workbench", view.workbench());
     }
 
     private int left() {
@@ -88,7 +116,6 @@ public class WorkbenchScreen extends Screen {
             }
             y += BLOCK;
         }
-        g.drawString(font, Component.translatable("concord.screen.workbench.note"), left, height - 46, GREY);
     }
 
     @Override

@@ -82,7 +82,7 @@ public final class FarmView {
             fields.add(new FarmViewPayload.Field(all, unreachable, empty, rows));
         }
         int wanted = Jobs.wanted(plots.size() - bad.size());
-        return new FarmViewPayload(s.name(), problem, workers, wanted, fields);
+        return new FarmViewPayload(farm, s.name(), problem, workers, wanted, fields);
     }
 
     /** What one harvest gives on average, after a seed is kept back to replant. */

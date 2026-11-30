@@ -43,6 +43,33 @@ public final class ClientState {
     private static long highlightUntil;
     public static final long HIGHLIGHT_MS = 5000;
 
+    /** When a screen last asked for fresh data, by screen kind and block. */
+    private static final java.util.Map<String, Long> REFRESHES = new java.util.HashMap<>();
+
+    /** Asks the server for a screen's data again (open screens do this every second). */
+    public static void refresh(String screen, BlockPos pos) {
+        REFRESHES.put(screen + "@" + pos.asLong(), System.currentTimeMillis());
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.RefreshPayload(screen, pos));
+    }
+
+    /**
+     * Whether data arriving for a screen that isn't open is just the answer to a refresh sent
+     * before it closed, so it shouldn't open the screen again.
+     */
+    public static boolean lateRefresh(String screen, BlockPos pos) {
+        String key = screen + "@" + pos.asLong();
+        Long sent = REFRESHES.get(key), closed = CLOSED.get(key);
+        // Asked for while open, closed since, and only just: the answer was already on its way.
+        return sent != null && closed != null && closed >= sent && System.currentTimeMillis() - closed < 1000;
+    }
+
+    private static final java.util.Map<String, Long> CLOSED = new java.util.HashMap<>();
+
+    /** A refreshing screen closed. */
+    public static void closed(String screen, BlockPos pos) {
+        CLOSED.put(screen + "@" + pos.asLong(), System.currentTimeMillis());
+    }
+
     public static void highlight(List<BlockPos> blocks, boolean red) {
         highlight = List.copyOf(blocks);
         highlightRed = red;
