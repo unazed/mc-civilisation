@@ -2,7 +2,7 @@ package dev.concord.client.admin;
 
 import dev.concord.client.ClientState;
 import dev.concord.client.ui.Page;
-import dev.concord.client.ui.Popup;
+import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.Table;
 import dev.concord.client.ui.UiContext;
@@ -46,27 +46,21 @@ public final class JobsPage implements Page {
                         w -> w.workers().size() + " / " + w.allowed())
                         .colour(w -> w.workers().size() < w.allowed() ? RED : WHITE)
                         .sort(Comparator.comparingInt(w -> w.workers().size() - w.allowed())).right())
-                .column(new Table.Column<WorkplaceView>(Component.translatable("concord.screen.admin.col.priority"), 60,
-                        w -> priority(w.priority()) + " ▾")
-                        .colour(w -> w.priority() == 2 ? GOLD : w.priority() == 0 ? DIM : WHITE)
-                        .sort(Comparator.comparingInt(WorkplaceView::priority))
-                        .click(this::priorityMenu))
-                .column(new Table.Column<WorkplaceView>(Component.translatable("concord.screen.admin.col.cap"), 56,
-                        w -> "- " + (w.cap() < 0 ? "–" : String.valueOf(w.cap())) + " +")
-                        .colour(w -> w.cap() < 0 ? GREY : WHITE)
-                        .tip(w -> List.of(Component.translatable("concord.screen.admin.tip.cap", w.want()))).centre()
-                        .click((w, cell, mx, button) -> send(w.pos(), mx < cell.x() + cell.w() / 2.0 ? "cap-" : "cap+")))
+                .column(Table.Column.<WorkplaceView>cells(Component.translatable("concord.screen.admin.col.priority"), 60,
+                                w -> Cell.dropdown(priority(w.priority()), w.priority() == 2 ? GOLD : w.priority() == 0 ? DIM : WHITE,
+                                        List.of(Component.literal(priority(2)), Component.literal(priority(1)), Component.literal(priority(0))),
+                                        2 - w.priority(), i -> send(w.pos(), "priority:" + (2 - i))))
+                        .sort(Comparator.comparingInt(WorkplaceView::priority)))
+                .column(Table.Column.<WorkplaceView>cells(Component.translatable("concord.screen.admin.col.cap"), 56,
+                                w -> Cell.stepper(w.cap() < 0 ? "–" : String.valueOf(w.cap()), w.cap() < 0 ? GREY : WHITE,
+                                        (dir, big) -> send(w.pos(), dir < 0 ? "cap-" : "cap+")))
+                        .tip(w -> List.of(Component.translatable("concord.screen.admin.tip.cap", w.want()))).centre())
                 .onSelect(w -> {
                     if (w != null) ClientState.highlight(List.of(w.pos()), false);
                 });
     }
 
     private UiContext ui;
-
-    private void priorityMenu(WorkplaceView w, Rect cell, double mx, int button) {
-        List<Component> options = List.of(Component.literal(priority(2)), Component.literal(priority(1)), Component.literal(priority(0)));
-        ui.popup(new Popup(cell.x(), cell.bottom(), options, 2 - w.priority(), i -> send(w.pos(), "priority:" + (2 - i))));
-    }
 
     private void send(BlockPos pos, String action) {
         PacketDistributor.sendToServer(new JobActionPayload(id, pos, JobActionPayload.NONE, action));

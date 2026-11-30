@@ -113,6 +113,8 @@
   "concord.debug.tooltip.controller": "Right-click a controller: dump its data to chat and show its room, working space and containers",
   "concord.debug.tooltip.mob": "Right-click a mob: show its path live (again to stop)",
   "concord.debug.tooltip.villager": "Shift + right-click a villager: edit it",
+  "concord.ui.yes": "yes",
+  "concord.ui.no": "no",
   "concord.screen.villager_debug.title": "Edit villager",
   "concord.screen.villager_debug.state": "loyalty %1$s (%2$s) · ×%3$s",
   "concord.screen.villager_debug.food": "Food (last meals)",

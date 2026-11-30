@@ -1,14 +1,15 @@
 package dev.concord.client;
 
-import dev.concord.client.ui.Popup;
+import dev.concord.client.ui.Cell;
+import dev.concord.client.ui.KitScreen;
 import dev.concord.client.ui.Rect;
+import dev.concord.client.ui.Table;
 import dev.concord.network.VillagerDebugActionPayload;
 import dev.concord.network.VillagerDebugPayload;
 import dev.concord.sim.Loyalty;
 import dev.concord.sim.Techs;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -16,23 +17,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.function.DoubleConsumer;
 
-/**
- * The debug tool's villager editor (shift + right-click a villager). Each value is a Jobs-style
- * "- value +": click either half, shift for a bigger step. Changes apply at once.
- */
-public class VillagerDebugScreen extends Screen {
-    private static final int WIDTH = 300, ROW = 14, VALUE_X = 150, VALUE_W = 90;
-    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, LINK = 0xFFA0C8FF;
+/** The debug tool's villager editor (shift + right-click a villager): a form of its values. Changes apply at once. */
+public class VillagerDebugScreen extends KitScreen {
+    private static final int WIDTH = 300, ROW = 14;
+    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0;
+
+    /** One line of the form: label, control, note after it. */
+    private record Prop(String key, Cell value, String note) {
+    }
 
     private VillagerDebugPayload view;
-    private Popup popup;
     private int ticks;
-    private final List<Hit> hits = new ArrayList<>();
-
-    private record Hit(Rect r, DoubleConsumer click) {
-    }
+    private final Table<Prop> form = new Table<Prop>(Prop::key).form().rowHeight(ROW)
+            .column(new Table.Column<Prop>(Component.empty(), 150,
+                    p -> Component.translatable("concord.screen.villager_debug." + p.key()).getString()))
+            .column(Table.Column.<Prop>cells(Component.empty(), 96, Prop::value).centre())
+            .column(new Table.Column<Prop>(Component.empty(), 0, Prop::note).colour(p -> GREY));
 
     public VillagerDebugScreen(VillagerDebugPayload view) {
         super(Component.translatable("concord.screen.villager_debug.title"));
@@ -56,13 +57,12 @@ public class VillagerDebugScreen extends Screen {
         if (++ticks % 20 == 0) send("refresh", 0, "");
     }
 
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
     private int left() {
         return width / 2 - WIDTH / 2;
+    }
+
+    private Rect formRect() {
+        return new Rect(left(), 36, WIDTH, form.height());
     }
 
     @Override
@@ -81,101 +81,59 @@ public class VillagerDebugScreen extends Screen {
         g.fill(left - 10, height - 34, left + WIDTH + 10, height - 33, 0xFF3A3A3A);
     }
 
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
-        hits.clear();
-        int left = left();
-        var h = view.header();
+    /** A stepper changing field by step (big with shift). */
+    private Cell step(String value, String field, double step, double big) {
+        return Cell.stepper(value, WHITE, (dir, isBig) -> send(field, dir * (isBig ? big : step), ""));
+    }
+
+    private static String skill(double days) {
+        return Component.translatable("concord.skill." + Techs.skill(Math.round(days * 24000)).name().toLowerCase(Locale.ROOT)).getString();
+    }
+
+    private List<Prop> props() {
         var v = view.values();
         var x = view.extra();
+        List<Prop> out = new ArrayList<>();
+        out.add(new Prop("food", step(Math.round(v.food() * 100) + "%", "food", 0.1, 0.5), ""));
+        out.add(new Prop("fatigue", step(fmt(v.fatigue(), 1), "fatigue", 1, 5), ""));
+        out.add(new Prop("strain", step(String.valueOf(v.strain()), "strain", 1, 5), ""));
+        out.add(new Prop("hours", step(fmt(v.hoursToday(), 1) + " h", "hours", 1, 4), ""));
+        out.add(new Prop("farmer", step(fmt(v.farmerDays(), 1) + " d", "farmer", 0.5, 3), skill(v.farmerDays())));
+        out.add(new Prop("scholar", step(fmt(v.scholarDays(), 1) + " d", "scholar", 0.5, 3), skill(v.scholarDays())));
+        out.add(new Prop("tenure", step(fmt(x.tenureDays(), 1) + " d", "tenure", 1, 7), ""));
+        if (x.timekeeping()) {
+            List<String> names = new ArrayList<>();
+            names.add("");
+            names.addAll(x.timetables());
+            List<Component> labels = names.stream().map(n -> n.isEmpty()
+                    ? Component.translatable("concord.screen.timetables.standard") : (Component) Component.literal(n)).toList();
+            String current = x.timetable().isEmpty() ? labels.get(0).getString() : x.timetable();
+            out.add(new Prop("timetable", Cell.dropdown(current, Cell.LINK, labels, names.indexOf(x.timetable()),
+                    i -> send("timetable", 0, names.get(i))), ""));
+        } else {
+            out.add(new Prop("timetable", Cell.text(Component.translatable("concord.screen.villager_debug.no_timekeeping").getString(), GREY), ""));
+        }
+        out.add(new Prop("pinned", x.canPin() || x.pinned() ? Cell.toggle(x.pinned(), () -> send("pin", 0, ""))
+                : Cell.text(Component.translatable("concord.screen.villager_debug.no_job").getString(), GREY), ""));
+        return out;
+    }
+
+    @Override
+    protected void draw(GuiGraphics g) {
+        int left = left();
+        var h = view.header();
         g.drawString(font, h.name() + (h.settlement().isEmpty() ? "" : " · " + h.settlement()), left, 13, GOLD);
         String state = Component.translatable("concord.screen.villager_debug.state", Math.round(h.loyalty()),
                 Component.translatable("concord.loyalty." + Loyalty.band(h.loyalty()).name().toLowerCase(Locale.ROOT)),
                 fmt(h.productivity(), 2)).getString();
         g.drawString(font, state, left + WIDTH - font.width(state), 13, GREY);
-
-        int y = 38;
-        y = row(g, mouseX, mouseY, y, "food", Math.round(v.food() * 100) + "%", "food", 0.1, 0.5);
-        y = row(g, mouseX, mouseY, y, "fatigue", fmt(v.fatigue(), 1), "fatigue", 1, 5);
-        y = row(g, mouseX, mouseY, y, "strain", String.valueOf(v.strain()), "strain", 1, 5);
-        y = row(g, mouseX, mouseY, y, "hours", fmt(v.hoursToday(), 1) + " h", "hours", 1, 4);
-        y = row(g, mouseX, mouseY, y, "farmer", fmt(v.farmerDays(), 1) + " d", "farmer", 0.5, 3);
-        skill(g, y - ROW, v.farmerDays());
-        y = row(g, mouseX, mouseY, y, "scholar", fmt(v.scholarDays(), 1) + " d", "scholar", 0.5, 3);
-        skill(g, y - ROW, v.scholarDays());
-        y = row(g, mouseX, mouseY, y, "tenure", fmt(x.tenureDays(), 1) + " d", "tenure", 1, 7);
-
-        label(g, y, "timetable");
-        if (x.timekeeping()) {
-            String name = x.timetable().isEmpty() ? Component.translatable("concord.screen.timetables.standard").getString() : x.timetable();
-            Rect r = new Rect(left + VALUE_X, y - 2, font.width(name + " ▾") + 2, 12);
-            cell(g, mouseX, mouseY, r, name + " ▾", LINK, false, mx -> {
-                List<String> names = new ArrayList<>();
-                names.add("");
-                names.addAll(x.timetables());
-                List<Component> labels = names.stream().map(n -> n.isEmpty()
-                        ? Component.translatable("concord.screen.timetables.standard") : (Component) Component.literal(n)).toList();
-                popup = new Popup(r.x(), r.bottom() + 2, labels, names.indexOf(x.timetable()), i -> send("timetable", 0, names.get(i)));
-            });
-        } else {
-            g.drawString(font, Component.translatable("concord.screen.villager_debug.no_timekeeping"), left + VALUE_X, y, GREY);
-        }
-        y += ROW;
-
-        label(g, y, "pinned");
-        String pin = Component.translatable(x.pinned() ? "concord.screen.villager_debug.yes" : "concord.screen.villager_debug.no").getString();
-        if (x.canPin() || x.pinned()) {
-            cell(g, mouseX, mouseY, new Rect(left + VALUE_X, y - 2, font.width(pin) + 2, 12), pin, LINK, false, mx -> send("pin", 0, ""));
-        } else {
-            g.drawString(font, Component.translatable("concord.screen.villager_debug.no_job"), left + VALUE_X, y, GREY);
-        }
-
-        if (popup != null) popup.render(g, font, mouseX, mouseY, width, height);
-    }
-
-    private void label(GuiGraphics g, int y, String key) {
-        g.drawString(font, Component.translatable("concord.screen.villager_debug." + key), left(), y, WHITE);
-    }
-
-    /** A label and "- value +"; returns the next row's y. */
-    private int row(GuiGraphics g, int mx, int my, int y, String key, String value, String field, double step, double big) {
-        label(g, y, key);
-        Rect r = new Rect(left() + VALUE_X, y - 2, VALUE_W, 12);
-        cell(g, mx, my, r, "- " + value + " +", WHITE, true, x -> {
-            double d = hasShiftDown() ? big : step;
-            send(field, x < r.x() + r.w() / 2.0 ? -d : d, "");
-        });
-        return y + ROW;
-    }
-
-    /** The skill those days of experience give, after the value. */
-    private void skill(GuiGraphics g, int y, double days) {
-        Techs.Skill s = Techs.skill(Math.round(days * 24000));
-        g.drawString(font, Component.translatable("concord.skill." + s.name().toLowerCase(Locale.ROOT)), left() + VALUE_X + VALUE_W + 8, y, GREY);
-    }
-
-    private void cell(GuiGraphics g, int mx, int my, Rect r, String text, int colour, boolean centre, DoubleConsumer click) {
-        if (popup == null && r.contains(mx, my)) g.fill(r.x() - 2, r.y(), r.right(), r.bottom(), 0x30FFFFFF);
-        int tx = centre ? r.x() + (r.w() - font.width(text)) / 2 : r.x();
-        g.drawString(font, text, tx, r.y() + 2, colour);
-        hits.add(new Hit(r, click));
+        form.setRows(props());
+        form.render(g, this, formRect());
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        if (popup != null) {
-            popup.click(font, mx, my, width, height);
-            popup = null;
-            return true;
-        }
-        for (Hit h : List.copyOf(hits)) {
-            if (h.r().contains(mx, my)) {
-                h.click().accept(mx);
-                return true;
-            }
-        }
-        return super.mouseClicked(mx, my, button);
+    protected boolean pressed(double x, double y, int button) {
+        return form.click(this, formRect(), x, y, button);
     }
 
     private static String fmt(double v, int places) {

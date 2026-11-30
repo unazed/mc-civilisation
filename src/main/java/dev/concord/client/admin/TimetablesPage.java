@@ -1,6 +1,8 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Page;
+import dev.concord.client.ui.Table;
 import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.UiContext;
 import dev.concord.network.AdminSnapshotPayload;
@@ -29,13 +31,11 @@ import static dev.concord.client.admin.Admin.*;
 /**
  * The colony's timetables: a list on the left (the standard day first, read-only), the selected
  * one on the right as a 24-hour strip (hours outside a block's window dimmed, now marked by a red
- * dot) and its blocks, each with its kind (click for a menu) and start and end (click either side
- * of the number), like the Jobs page. New and Rename take a name in place of the title; Delete
+ * dot) and its blocks as a form table: kind (a dropdown), start and end (steppers), remove. New and Rename take a name in place of the title; Delete
  * needs a second click within 4 s.
  */
 public final class TimetablesPage implements Page {
-    private static final int LIST_W = 120, BLOCK_ROW = 14, STRIP_H = 10;
-    private static final int KIND_X = 8, KIND_W = 52, START_X = 66, END_X = 114, STEP_W = 42, REMOVE_X = 162;
+    private static final int LIST_W = 120, BLOCK_ROW = 14, STRIP_H = 10, BLOCKS_W = 186;
     private static final long CONFIRM_MS = 4000;
     private static final Map<String, Integer> COLOURS = Map.of(
             Timetables.JOB, 0xFF7E9CC0, Timetables.FARM, 0xFF5DCAA5, Timetables.STUDY, 0xFFAFA9EC);
@@ -49,11 +49,14 @@ public final class TimetablesPage implements Page {
     private long deleteArmed;
     /** Select this once the server has it (after New or Rename). */
     private String pending;
-    /** Clickable cells drawn this frame. */
-    private final List<Hit> hits = new ArrayList<>();
-
-    private record Hit(Rect r, java.util.function.DoubleConsumer click) {
-    }
+    /** The selected timetable's blocks, by index: colour, kind, start, end, remove. */
+    private final Table<Integer> blocks = new Table<Integer>(i -> i).form().rowHeight(BLOCK_ROW)
+            .column(Table.Column.<Integer>cells(Component.empty(), 8, i -> swatch(block(i))))
+            .column(Table.Column.<Integer>cells(Component.empty(), 62, this::kindCell).tip(i -> windowTip(view(), block(i))))
+            .column(Table.Column.<Integer>cells(Component.empty(), 50, i -> hourCell(i, "start")).centre())
+            .column(Table.Column.<Integer>cells(Component.empty(), 50, i -> hourCell(i, "end")).centre())
+            .column(Table.Column.<Integer>cells(Component.empty(), 16, i -> selected.isEmpty() ? Cell.text("", 0)
+                    : Cell.link("×", RED, () -> send(selected, "remove", i, ""))).centre());
 
     public TimetablesPage(Supplier<AdminSnapshotPayload> data) {
         this.data = data;
@@ -168,7 +171,6 @@ public final class TimetablesPage implements Page {
             ui.rebuild();
         }
 
-        hits.clear();
         // The list, and a ruler between it and the editor.
         g.fill(a.x() + LIST_W + 6, a.y() - 2, a.x() + LIST_W + 7, a.bottom(), 0xFF404040);
         int y = a.y();
@@ -210,30 +212,9 @@ public final class TimetablesPage implements Page {
         }
         for (int h = 0; h < 24; h += 6) g.drawString(font, String.format("%02d", h), e.x() + h * cw, sy + STRIP_H + 5, DIM);
 
-        int by = e.y() + 46;
-        for (int i = 0; i < t.blocks().size(); i++) {
-            BlockView bl = t.blocks().get(i);
-            final int index = i;
-            int colour = COLOURS.getOrDefault(bl.kind(), GREY);
-            g.fill(e.x(), by - 1, e.x() + 3, by + 9, colour);
-            String kind = Component.translatable("concord.timetable.kind." + bl.kind()).getString();
-            if (selected.isEmpty()) {
-                g.drawString(font, kind + "  " + Timetables.span(bl.block()), e.x() + KIND_X, by, WHITE);
-                by += BLOCK_ROW;
-                continue;
-            }
-            Rect kindCell = new Rect(e.x() + KIND_X, by - 2, KIND_W, 12);
-            cell(g, ui, kindCell, kind + " ▾", WHITE, false, mx -> {
-                List<Component> opts = Timetables.KINDS.stream().map(k -> (Component) Component.translatable("concord.timetable.kind." + k)).toList();
-                ui.popup(new dev.concord.client.ui.Popup(kindCell.x(), kindCell.bottom(), opts, Timetables.KINDS.indexOf(bl.kind()),
-                        k -> send(selected, "kind:" + Timetables.KINDS.get(k), index, "")));
-            });
-            ui.tooltipIf(kindCell, windowTip(v, bl));
-            stepper(g, ui, new Rect(e.x() + START_X, by - 2, STEP_W, 12), bl.start(), index, "start");
-            stepper(g, ui, new Rect(e.x() + END_X, by - 2, STEP_W, 12), bl.end(), index, "end");
-            cell(g, ui, new Rect(e.x() + REMOVE_X, by - 2, 10, 12), "×", RED, true, mx -> send(selected, "remove", index, ""));
-            by += BLOCK_ROW;
-        }
+        blocks.setRows(java.util.stream.IntStream.range(0, t.blocks().size()).boxed().toList());
+        blocks.render(g, ui, blocksRect(e));
+        int by = e.y() + 44 + t.blocks().size() * BLOCK_ROW;
         if (selected.isEmpty()) return;
 
         by += 24;
@@ -249,18 +230,35 @@ public final class TimetablesPage implements Page {
         return 0xFF000000 | ((c >> 16 & 0xFF) / 3) << 16 | ((c >> 8 & 0xFF) / 3) << 8 | (c & 0xFF) / 3;
     }
 
-    /** Text you can click, highlighted under the mouse. */
-    private void cell(GuiGraphics g, UiContext ui, Rect r, String text, int colour, boolean centre, java.util.function.DoubleConsumer click) {
-        if (r.contains(ui.mouseX(), ui.mouseY())) g.fill(r.x() - 2, r.y(), r.right(), r.bottom(), 0x30FFFFFF);
-        int x = centre ? r.x() + (r.w() - ui.font().width(text)) / 2 : r.x();
-        g.drawString(ui.font(), text, x, r.y() + 2, colour);
-        hits.add(new Hit(r, click));
+    private Rect blocksRect(Rect e) {
+        return new Rect(e.x(), e.y() + 44, Math.min(e.w(), BLOCKS_W), blocks.height());
     }
 
-    /** "- 14 +": the left half takes an hour off, the right half adds one. */
-    private void stepper(GuiGraphics g, UiContext ui, Rect r, int value, int index, String which) {
-        cell(g, ui, r, "- " + String.format("%02d", value) + " +", WHITE, true,
-                mx -> send(selected, which + (mx < r.x() + r.w() / 2.0 ? "-" : "+"), index, ""));
+    private BlockView block(int i) {
+        TimetableView t = current();
+        return t == null || i >= t.blocks().size() ? new BlockView(Timetables.JOB, 0, 1) : t.blocks().get(i);
+    }
+
+    private static Cell swatch(BlockView b) {
+        int colour = COLOURS.getOrDefault(b.kind(), GREY);
+        return (g, ui, r, align) -> g.fill(r.x(), r.y() + 1, r.x() + 3, r.bottom() - 2, colour);
+    }
+
+    /** The kind: a menu for your own timetables, plain for the standard day. */
+    private Cell kindCell(int i) {
+        BlockView b = block(i);
+        String kind = Component.translatable("concord.timetable.kind." + b.kind()).getString();
+        if (selected.isEmpty()) return Cell.text(kind, WHITE);
+        List<Component> opts = Timetables.KINDS.stream().map(k -> (Component) Component.translatable("concord.timetable.kind." + k)).toList();
+        return Cell.dropdown(kind, WHITE, opts, Timetables.KINDS.indexOf(b.kind()), k -> send(selected, "kind:" + Timetables.KINDS.get(k), i, ""));
+    }
+
+    /** A block's start or end hour: a stepper for your own timetables, plain for the standard day. */
+    private Cell hourCell(int i, String which) {
+        BlockView b = block(i);
+        String value = String.format("%02d", which.equals("start") ? b.start() : b.end());
+        if (selected.isEmpty()) return Cell.text(value, WHITE);
+        return Cell.stepper(value, WHITE, (dir, big) -> send(selected, which + (dir < 0 ? "-" : "+"), i, ""));
     }
 
     /** When a block's work can happen, and how much of it counts. */
@@ -300,12 +298,8 @@ public final class TimetablesPage implements Page {
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
-        for (Hit h : List.copyOf(hits)) {
-            if (h.r().contains(x, y)) {
-                h.click().accept(x);
-                return true;
-            }
-        }
+        TimetableView t = current();
+        if (t != null && blocks.click(ui, blocksRect(editor(a)), x, y, button)) return true;
         if (x < a.x() - 2 || x >= a.x() + LIST_W) return false;
         int i = (int) Math.floor((y - a.y() + 2) / ROW);
         List<TimetableView> list = view().list();

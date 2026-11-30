@@ -1,0 +1,107 @@
+package dev.concord.client.ui;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+import java.util.List;
+import java.util.function.IntConsumer;
+
+/**
+ * What a Table cell shows and does. Text by default; a stepper ("-  value  +": click either half,
+ * shift for a big step), a dropdown ("value ▾": a Popup under the cell), a toggle (yes / no) or a
+ * link (text that does something). Kinds can differ row by row, so a table also works as a form.
+ */
+public interface Cell {
+    int WHITE = 0xFFFFFFFF, LINK = 0xFFA0C8FF;
+
+    enum Align { LEFT, CENTRE, RIGHT }
+
+    void render(GuiGraphics g, UiContext ui, Rect r, Align align);
+
+    /** Whether clicking it does something (it's highlighted under the mouse). */
+    default boolean interactive() {
+        return false;
+    }
+
+    default void click(UiContext ui, Rect r, double mx, int button) {
+    }
+
+    /** One step of a stepper: dir is -1 or +1, big when shift is held. */
+    interface Step {
+        void step(int dir, boolean big);
+    }
+
+    static void draw(GuiGraphics g, UiContext ui, Rect r, Align align, String s, int colour) {
+        var font = ui.font();
+        int sw = Math.min(font.width(s), r.w() - 6);
+        int x = switch (align) {
+            case LEFT -> r.x() + 2;
+            case CENTRE -> r.x() + (r.w() - sw) / 2;
+            case RIGHT -> r.right() - 4 - sw;
+        };
+        Page.text(g, font, s, x, r.y() + (r.h() - 8) / 2, r.w() - 6, colour);
+    }
+
+    static Cell text(String s, int colour) {
+        return (g, ui, r, align) -> draw(g, ui, r, align, s, colour);
+    }
+
+    static Cell link(String s, int colour, Runnable click) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                draw(g, ui, r, align, s, colour);
+            }
+
+            public boolean interactive() {
+                return true;
+            }
+
+            public void click(UiContext ui, Rect r, double mx, int button) {
+                click.run();
+            }
+        };
+    }
+
+    /** "-" at the left edge, "+" at the right, the value centred between: columns of steppers line up. */
+    static Cell stepper(String value, int colour, Step step) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                var font = ui.font();
+                int ty = r.y() + (r.h() - 8) / 2;
+                g.drawString(font, "-", r.x() + 3, ty, WHITE);
+                g.drawString(font, "+", r.right() - 3 - font.width("+"), ty, WHITE);
+                int inner = r.w() - 20;
+                Page.text(g, font, value, r.x() + 10 + (inner - Math.min(font.width(value), inner)) / 2, ty, inner, colour);
+            }
+
+            public boolean interactive() {
+                return true;
+            }
+
+            public void click(UiContext ui, Rect r, double mx, int button) {
+                step.step(mx < r.x() + r.w() / 2.0 ? -1 : 1, Screen.hasShiftDown());
+            }
+        };
+    }
+
+    static Cell dropdown(String value, int colour, List<Component> options, int current, IntConsumer pick) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                draw(g, ui, r, align, value + " ▾", colour);
+            }
+
+            public boolean interactive() {
+                return true;
+            }
+
+            public void click(UiContext ui, Rect r, double mx, int button) {
+                ui.popup(new Popup(r.x(), r.bottom(), options, current, pick));
+            }
+        };
+    }
+
+    static Cell toggle(boolean on, Runnable flip) {
+        return link(Component.translatable(on ? "concord.ui.yes" : "concord.ui.no").getString(), LINK, flip);
+    }
+}

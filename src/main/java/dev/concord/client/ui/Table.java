@@ -14,6 +14,8 @@ import java.util.function.ToIntFunction;
 /**
  * A scrolling table of rows of T: click a header to sort by it (again to reverse), click a row to
  * select it. Rows are matched across updates by a key, so the selection survives new data.
+ * Columns hold text or Cells (steppers, dropdowns, toggles, links), and form() drops the header
+ * and selection, so a table also lays out a list of labelled controls.
  */
 public final class Table<T> {
     public static final int ROW = 12, HEADER = 14;
@@ -33,12 +35,24 @@ public final class Table<T> {
         Comparator<T> sort;
         Function<T, List<Component>> tip;
         Click<T> click;
+        Function<T, Cell> cell;
         boolean right, centre;
 
         public Column(Component header, int width, Function<T, String> text) {
             this.header = header;
             this.width = width;
             this.text = text;
+        }
+
+        /** A column of Cells (which may differ row by row). */
+        public static <T> Column<T> cells(Component header, int width, Function<T, Cell> cell) {
+            Column<T> c = new Column<>(header, width, t -> "");
+            c.cell = cell;
+            return c;
+        }
+
+        Cell.Align align() {
+            return right ? Cell.Align.RIGHT : centre ? Cell.Align.CENTRE : Cell.Align.LEFT;
         }
 
         public Column<T> colour(ToIntFunction<T> colour) {
@@ -84,6 +98,8 @@ public final class Table<T> {
     private boolean descending;
     private int scroll;
     private Component empty = Component.empty();
+    private boolean headed = true, selectable = true;
+    private int row = ROW;
 
     public Table(Function<T, Object> key) {
         this.key = key;
@@ -102,6 +118,37 @@ public final class Table<T> {
     public Table<T> empty(Component empty) {
         this.empty = empty;
         return this;
+    }
+
+    /** No header row (and so no sorting). */
+    public Table<T> headerless() {
+        headed = false;
+        return this;
+    }
+
+    /** Rows can't be selected; only interactive cells react. */
+    public Table<T> unselectable() {
+        selectable = false;
+        return this;
+    }
+
+    /** A list of labelled controls: no header, no selection. */
+    public Table<T> form() {
+        return headerless().unselectable();
+    }
+
+    public Table<T> rowHeight(int height) {
+        row = height;
+        return this;
+    }
+
+    private int header() {
+        return headed ? HEADER : 0;
+    }
+
+    /** Height of the header and every row (for sizing a form). */
+    public int height() {
+        return header() + rows.size() * row;
     }
 
     public void setRows(List<T> rows) {
@@ -131,7 +178,7 @@ public final class Table<T> {
     private void scrollTo(Object rowKey) {
         for (int i = 0; i < rows.size(); i++) {
             if (Objects.equals(key.apply(rows.get(i)), rowKey)) {
-                scroll = Math.max(0, i - 2) * ROW;
+                scroll = Math.max(0, i - 2) * row;
                 return;
             }
         }
@@ -153,43 +200,49 @@ public final class Table<T> {
         var font = ui.font();
         int[] w = widths(r.w());
         int x = r.x();
-        for (int i = 0; i < columns.size(); i++) {
-            Column<T> c = columns.get(i);
-            String h = c.header.getString() + (i == sortColumn ? (descending ? " ▾" : " ▴") : "");
-            int tx = c.right ? x + w[i] - 4 - font.width(h) : c.centre ? x + (w[i] - font.width(h)) / 2 : x + 2;
-            g.drawString(font, h, tx, r.y() + 2, c.sort != null && new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
-            x += w[i];
+        if (headed) {
+            for (int i = 0; i < columns.size(); i++) {
+                Column<T> c = columns.get(i);
+                String h = c.header.getString() + (i == sortColumn ? (descending ? " ▾" : " ▴") : "");
+                int tx = c.right ? x + w[i] - 4 - font.width(h) : c.centre ? x + (w[i] - font.width(h)) / 2 : x + 2;
+                g.drawString(font, h, tx, r.y() + 2, c.sort != null && new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
+                x += w[i];
+            }
+            g.fill(r.x(), r.y() + HEADER - 2, r.right(), r.y() + HEADER - 1, 0xFF3A3A3A);
         }
-        g.fill(r.x(), r.y() + HEADER - 2, r.right(), r.y() + HEADER - 1, 0xFF3A3A3A);
-        Rect body = r.below(HEADER, 0);
+        Rect body = r.below(header(), 0);
         if (rows.isEmpty()) {
             g.drawString(font, empty, body.x() + 2, body.y() + 3, GREY);
             return;
         }
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() * ROW - body.h())));
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() * row - body.h())));
         g.enableScissor(body.x(), body.y(), body.right(), body.bottom());
         for (int n = 0; n < rows.size(); n++) {
-            int y = body.y() + n * ROW - scroll;
-            if (y + ROW < body.y() || y > body.bottom()) continue;
+            int y = body.y() + n * this.row - scroll;
+            if (y + this.row < body.y() || y > body.bottom()) continue;
             T row = rows.get(n);
-            boolean sel = Objects.equals(key.apply(row), selected);
-            boolean hover = body.contains(ui.mouseX(), ui.mouseY()) && ui.mouseY() >= y && ui.mouseY() < y + ROW;
-            if (sel || hover) g.fill(body.x(), y, body.right(), y + ROW, sel ? 0x50FFFFFF : 0x28FFFFFF);
+            boolean sel = selectable && Objects.equals(key.apply(row), selected);
+            boolean hover = selectable && body.contains(ui.mouseX(), ui.mouseY()) && ui.mouseY() >= y && ui.mouseY() < y + this.row;
+            if (sel || hover) g.fill(body.x(), y, body.right(), y + this.row, sel ? 0x50FFFFFF : 0x28FFFFFF);
             x = r.x();
             for (int i = 0; i < columns.size(); i++) {
                 Column<T> c = columns.get(i);
+                Rect cell = new Rect(x, y, w[i], this.row);
+                if (c.cell != null) {
+                    Cell cl = c.cell.apply(row);
+                    if (cl.interactive() && body.contains(ui.mouseX(), ui.mouseY()) && cell.contains(ui.mouseX(), ui.mouseY())) {
+                        g.fill(cell.x(), cell.y(), cell.right(), cell.bottom(), 0x30FFFFFF);
+                    }
+                    cl.render(g, ui, cell, c.align());
+                    if (c.tip != null && body.contains(ui.mouseX(), ui.mouseY()) && cell.contains(ui.mouseX(), ui.mouseY())) {
+                        ui.tooltip(c.tip.apply(row));
+                    }
+                    x += w[i];
+                    continue;
+                }
                 String s = c.text.apply(row);
                 int colour = c.colour.applyAsInt(row);
-                if (c.right) {
-                    int sw = Math.min(font.width(s), w[i] - 6);
-                    Page.text(g, font, s, x + w[i] - 4 - sw, y + 2, w[i] - 6, colour);
-                } else if (c.centre) {
-                    int sw = Math.min(font.width(s), w[i] - 6);
-                    Page.text(g, font, s, x + (w[i] - sw) / 2, y + 2, w[i] - 6, colour);
-                } else {
-                    Page.text(g, font, s, x + 2, y + 2, w[i] - 6, colour);
-                }
-                Rect cell = new Rect(x, y, w[i], ROW);
+                Cell.draw(g, ui, cell, c.align(), s, colour);
                 if (c.tip != null && body.contains(ui.mouseX(), ui.mouseY()) && cell.contains(ui.mouseX(), ui.mouseY())) {
                     ui.tooltip(c.tip.apply(row));
                 }
@@ -197,9 +250,9 @@ public final class Table<T> {
             }
         }
         g.disableScissor();
-        if (rows.size() * ROW > body.h()) { // scroll bar
-            int bar = Math.max(10, body.h() * body.h() / (rows.size() * ROW));
-            int by = body.y() + (body.h() - bar) * scroll / Math.max(1, rows.size() * ROW - body.h());
+        if (rows.size() * row > body.h()) { // scroll bar
+            int bar = Math.max(10, body.h() * body.h() / (rows.size() * row));
+            int by = body.y() + (body.h() - bar) * scroll / Math.max(1, rows.size() * row - body.h());
             g.fill(r.right() - 2, by, r.right(), by + bar, 0x80FFFFFF);
         }
     }
@@ -215,7 +268,7 @@ public final class Table<T> {
             }
             x += w[i];
         }
-        if (my < r.y() + HEADER) {
+        if (headed && my < r.y() + HEADER) {
             if (col >= 0 && columns.get(col).sort != null) {
                 if (sortColumn == col) descending = !descending;
                 else {
@@ -226,14 +279,22 @@ public final class Table<T> {
             }
             return true;
         }
-        int n = (int) ((my - r.y() - HEADER + scroll) / ROW);
-        if (n < 0 || n >= rows.size()) return true;
+        int n = (int) Math.floor((my - r.y() - header() + scroll) / this.row);
+        if (n < 0 || n >= rows.size()) return selectable;
         T row = rows.get(n);
+        int y = r.y() + header() + n * this.row - scroll;
+        if (col >= 0 && columns.get(col).cell != null) {
+            Cell cl = columns.get(col).cell.apply(row);
+            if (cl.interactive()) {
+                cl.click(ui, new Rect(x, y, w[col], this.row), mx, button);
+                return true;
+            }
+        }
         if (col >= 0 && columns.get(col).click != null) {
-            int y = r.y() + HEADER + n * ROW - scroll;
-            columns.get(col).click.click(row, new Rect(x, y, w[col], ROW), mx, button);
+            columns.get(col).click.click(row, new Rect(x, y, w[col], this.row), mx, button);
             return true;
         }
+        if (!selectable) return false;
         Object k = key.apply(row);
         selected = Objects.equals(selected, k) ? null : k;
         onSelect.accept(selected == null ? null : row);
@@ -242,7 +303,7 @@ public final class Table<T> {
 
     public boolean scroll(Rect r, double mx, double my, double amount) {
         if (!r.contains(mx, my)) return false;
-        scroll = Math.max(0, scroll - (int) Math.round(amount * ROW * 2));
+        scroll = Math.max(0, scroll - (int) Math.round(amount * row * 2));
         return true;
     }
 }
