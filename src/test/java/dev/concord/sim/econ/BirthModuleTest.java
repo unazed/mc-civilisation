@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Births: the streak, who checks, what they project, the chance and the roll, and children's traits. */
 class BirthModuleTest {
-    static final BirthModule.Rules RULES = new BirthModule.Rules(true, 3, 2, 0.25, 3, 0.15);
+    static final BirthModule.Rules RULES = new BirthModule.Rules(true, 3, 2, 0.25, 3, 0.15, 5, 3);
 
     static final class Streak implements BirthModule.Streak {
         int days;
@@ -41,7 +41,7 @@ class BirthModuleTest {
     static final class Adult implements BirthModule.Adult {
         final String id;
         final double foresight, optimism, loyalty;
-        long due = -1;
+        long due = -1, rest;
 
         Adult(String id, double foresight, double optimism, double loyalty) {
             this.id = id;
@@ -64,6 +64,10 @@ class BirthModuleTest {
 
         public double loyalty() {
             return loyalty;
+        }
+
+        public long restUntil() {
+            return rest;
         }
 
         public void expect(long d) {
@@ -199,7 +203,7 @@ class BirthModuleTest {
 
     @Test
     void offMeansNoChecksButTheStreakStillRuns() {
-        BirthModule.Rules off = new BirthModule.Rules(false, 3, 2, 0.25, 3, 0.15);
+        BirthModule.Rules off = new BirthModule.Rules(false, 3, 2, 0.25, 3, 0.15, 5, 3);
         Streak st = new Streak(5, 4);
         Trace.BirthCheck c = close(st, 40, 10, 4, adults(4, 90), off, dice(0));
         assertEquals(0, c.checks().size());
@@ -214,17 +218,39 @@ class BirthModuleTest {
 
     @Test
     void childrenTakeAfterTheirParentWithinTheNoise() {
-        Trace.Born low = BirthModule.born("p", 0.5, 0.05, dice(0, 0), 0.15, 1, "s", "c", Probe.NONE);
+        Trace.Born low = BirthModule.born("p", 0.5, 0.05, dice(0, 0), RULES, 1, "s", "c", Probe.NONE);
         assertEquals(0.35, low.foresight(), 1e-12);
         assertEquals(0.0, low.optimism(), 0); // kept to 0..1
-        Trace.Born mid = BirthModule.born("p", 0.5, 0.5, dice(0.5, 0.5), 0.15, 1, "s", "c", Probe.NONE);
+        Trace.Born mid = BirthModule.born("p", 0.5, 0.5, dice(0.5, 0.5), RULES, 1, "s", "c", Probe.NONE);
         assertEquals(0.5, mid.foresight(), 0);
-        Trace.Born high = BirthModule.born("p", 0.95, 0.5, dice(1, 1), 0.15, 1, "s", "c", Probe.NONE);
+        Trace.Born high = BirthModule.born("p", 0.95, 0.5, dice(1, 1), RULES, 1, "s", "c", Probe.NONE);
         assertEquals(1.0, high.foresight(), 0);
         assertEquals(0.65, high.optimism(), 1e-12);
-        Trace.Born split = BirthModule.born("p", 0.5, 0.5, dice(0, 1), 0.15, 1, "s", "c", Probe.NONE);
+        Trace.Born split = BirthModule.born("p", 0.5, 0.5, dice(0, 1), RULES, 1, "s", "c", Probe.NONE);
         assertEquals(0.35, split.foresight(), 1e-12);
         assertEquals(0.65, split.optimism(), 1e-12);
+    }
+
+    @Test
+    void newbornsAndParentsRestFirst() {
+        Trace.Born b = BirthModule.born("p", 0.5, 0.5, dice(0.5, 0.5), RULES, 1000, "s", "c", Probe.NONE);
+        assertEquals(1000 + 72000, b.parentRest());
+        assertEquals(1000 + 120000, b.childRest());
+        // Four villagers, two of them resting: floor(4 / 2) = 2 checks, but only the two rested can make them.
+        List<Adult> four = adults(4, 90);
+        four.get(0).rest = 48001; // still resting at the close (tick 48000)
+        four.get(1).rest = 48000; // done resting exactly now: can check
+        four.get(2).rest = 90000;
+        Trace.BirthCheck c = close(new Streak(5, 4), 40, 10, 4, four, RULES, dice(0, 0, 0, 0));
+        assertEquals(4, c.prospects().size());
+        assertEquals(2, c.checks().size());
+        assertEquals("v1", c.checks().get(0).villager());
+        assertEquals("v3", c.checks().get(1).villager());
+        // Everyone resting: no checks, no draws.
+        for (Adult a : four) a.rest = 50000;
+        Trace.BirthCheck none = close(new Streak(5, 4), 40, 10, 4, four, RULES, dice(0));
+        assertEquals(0, none.checks().size());
+        assertEquals(0, none.draws().length);
     }
 
     @Test
@@ -249,7 +275,7 @@ class BirthModuleTest {
         Trace.BirthCheck c = close(new Streak(2, 5.5), 41.5, 10, 5, four, RULES, dice(0.7, 0.1, 0.05, 0.3));
         Replay r = new Replay(Samples.SETTINGS);
         r.check(TraceCodec.read(TraceCodec.line(c)));
-        Trace.Born b = BirthModule.born("p", 0.4, 0.6, dice(0.2, 0.9), 0.15, 5, "s", "c", Probe.NONE);
+        Trace.Born b = BirthModule.born("p", 0.4, 0.6, dice(0.2, 0.9), RULES, 5, "s", "c", Probe.NONE);
         r.check(TraceCodec.read(TraceCodec.line(b)));
         assertEquals(List.of(), r.problems);
         // A wrong outcome is caught.

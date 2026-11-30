@@ -113,7 +113,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   servings eaten a day. A streak counts closes with cover ≥ 3 d; from 2, floor(n/2) of the villagers not
   expecting (picked at random) project cover + foresight × trend × gestation (a falling trend × (1 − optimism))
   and, if that's ≥ 3 d, roll 25% × loyalty band factor (1.25 / 1 / 0.5 / 0). A hit is due in 3 days regardless.
-  Traits are 0..1; old villagers derive them from their UUID. Traces `BirthCheck` and `Born` carry every draw,
+  Newborns rest 5 d before they can check, parents 3 d after a birth (`restUntil`). Traits are 0..1; old villagers derive them from their UUID. Traces `BirthCheck` and `Born` carry every draw,
   so they replay. Not in the forecast yet. Config `[births]`.
 - **Jobs:** `JobAllocation` fills workplaces by priority (farms before desks on a tie). Each opening
   goes to the most experienced free villager, then the longest-serving; a higher priority bumps the

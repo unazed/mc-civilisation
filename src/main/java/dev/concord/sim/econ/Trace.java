@@ -124,8 +124,8 @@ public sealed interface Trace {
     record StockHour(long time, String settlement, long hour, double weight, List<AvgRow> averages, List<SampleRow> samples)
             implements Trace {
     }
-    /** A villager who could check for a birth: traits and loyalty. */
-    record Prospect(String villager, double foresight, double optimism, double loyalty) {
+    /** A villager who could check for a birth: traits, loyalty, and the tick they rest until (only later can they check). */
+    record Prospect(String villager, double foresight, double optimism, double loyalty, long restUntil) {
     }
 
     /** One birth check: the cover projected, the chance (0: not enough food in view, or restless), the roll, due tick (-1: none). */
@@ -135,15 +135,17 @@ public sealed interface Trace {
     /**
      * A settlement's birth check at its day close: servings in store and eaten a day, population,
      * the rules, the streak before and after (with the cover at its first close), the trend a day,
-     * who could check, every draw in order (picks, then one roll per pick), and the checks.
+     * who isn't expecting (those resting can't check), every draw in order (picks, then one roll
+     * per pick), and the checks.
      */
     record BirthCheck(long time, String settlement, long day, double servings, double perDay, int population,
                       BirthModule.Rules rules, int streakBefore, double firstBefore, int streakAfter, double firstAfter,
                       double trend, List<Prospect> prospects, double[] draws, List<Check> checks) implements Trace {
     }
 
-    /** A birth: the parent's traits, the noise, the two draws, the child and its traits. */
-    record Born(long time, String settlement, String parent, double parentForesight, double parentOptimism, double noise,
-                double[] draws, String child, double foresight, double optimism) implements Trace {
+    /** A birth: the parent's traits, the rules, the two draws, the child and its traits, and when each stops resting. */
+    record Born(long time, String settlement, String parent, double parentForesight, double parentOptimism,
+                BirthModule.Rules rules, double[] draws, String child, double foresight, double optimism, long parentRest,
+                long childRest) implements Trace {
     }
 }

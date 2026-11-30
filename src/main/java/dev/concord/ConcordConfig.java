@@ -404,13 +404,22 @@ public final class ConcordConfig {
             .comment("How far a child's traits can stray from its parent's, either way.")
             .defineInRange("traitNoise", 0.15, 0.0, 1.0);
 
+    public static final ModConfigSpec.DoubleValue BIRTHS_MATURITY = BUILDER
+            .comment("Days a newborn waits before it can have children of its own.")
+            .defineInRange("maturityDays", 5.0, 0.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue BIRTHS_RECOVERY = BUILDER
+            .comment("Days a parent waits after a birth before it can have another.")
+            .defineInRange("recoveryDays", 3.0, 0.0, 100.0);
+
     static {
         BUILDER.pop();
     }
 
     public static dev.concord.sim.econ.BirthModule.Rules births() {
         return new dev.concord.sim.econ.BirthModule.Rules(BIRTHS_ENABLED.get(), BIRTHS_COVER.get(), BIRTHS_STREAK.get(),
-                BIRTHS_CHANCE.get(), BIRTHS_GESTATION.get(), BIRTHS_TRAIT_NOISE.get());
+                BIRTHS_CHANCE.get(), BIRTHS_GESTATION.get(), BIRTHS_TRAIT_NOISE.get(), BIRTHS_MATURITY.get(),
+                BIRTHS_RECOVERY.get());
     }
 
     /** The hours a kind of workplace ("farm", "study") can be worked, as a mask. */

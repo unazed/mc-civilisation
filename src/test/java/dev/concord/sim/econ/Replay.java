@@ -303,6 +303,10 @@ final class Replay {
                     return p.loyalty();
                 }
 
+                public long restUntil() {
+                    return p.restUntil();
+                }
+
                 public void expect(long due) {
                 }
             });
@@ -314,7 +318,7 @@ final class Replay {
 
     private void born(Trace.Born b) {
         Capture cap = new Capture();
-        BirthModule.born(b.parent(), b.parentForesight(), b.parentOptimism(), dice(b, b.draws()), b.noise(), b.time(),
+        BirthModule.born(b.parent(), b.parentForesight(), b.parentOptimism(), dice(b, b.draws()), b.rules(), b.time(),
                 b.settlement(), b.child(), cap);
         exact(b, cap.only());
     }

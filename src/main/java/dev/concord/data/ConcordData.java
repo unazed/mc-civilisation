@@ -168,6 +168,12 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** The game tick before which a villager can't check for a birth. */
+    public void setRestUntil(VillagerRecord v, long tick) {
+        v.setRestUntil(tick);
+        setDirty();
+    }
+
     public void removeVillager(UUID id) {
         if (villagers.remove(id) != null) setDirty();
     }

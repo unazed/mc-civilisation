@@ -67,8 +67,10 @@ public final class Births {
             data.setDue(parent, -1);
             UUID id = UUID.randomUUID();
             Trace.Born born = BirthModule.born(parent.id().toString(), parent.foresight(), parent.optimism(), level.random::nextDouble,
-                    ConcordConfig.BIRTHS_TRAIT_NOISE.get(), now, s.id().toString(), id.toString(), Traces.probe());
+                    ConcordConfig.births(), now, s.id().toString(), id.toString(), Traces.probe());
             VillagerRecord child = data.addVillager(s, id, Villagers.randomName(level), now, born.foresight(), born.optimism());
+            data.setRestUntil(parent, born.parentRest());
+            data.setRestUntil(child, born.childRest());
             DebugLog.log(level.getServer(), "villager", child.name() + " was born to " + parent.name() + " in " + s.name());
             Villagers.tellOwner(level, data, s, Component.translatable("concord.villager.born", parent.name(), s.name(), child.name())
                     .withStyle(ChatFormatting.GREEN));
@@ -99,6 +101,10 @@ public final class Births {
 
         public double optimism() {
             return v.optimism();
+        }
+
+        public long restUntil() {
+            return v.restUntil();
         }
 
         public void expect(long due) {

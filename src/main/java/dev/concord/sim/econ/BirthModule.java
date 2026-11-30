@@ -13,14 +13,15 @@ import java.util.UUID;
  * enough, half the villagers (rounded down, picked at random among those not already expecting)
  * each project the cover over a gestation, by their foresight, ignoring part of a falling trend
  * by their optimism. Those who still see enough food roll the chance, scaled by loyalty. A hit
- * starts a gestation; the birth comes when it ends, whatever the state by then. Every random draw
+ * starts a gestation; the birth comes when it ends, whatever the state by then. Newborns wait to
+ * come of age before they can check, and a parent rests a while after a birth. Every random draw
  * goes through Dice and into the trace, so a step replays from its record alone.
  */
 public final class BirthModule {
     public static final long DAY = 24000;
 
     public record Rules(boolean enabled, double coverDays, int streakDays, double chance, double gestationDays,
-                        double traitNoise) {
+                        double traitNoise, double maturityDays, double recoveryDays) {
     }
 
     /** A settlement's streak: closes in a row at or over the target, and the cover at the first of them (NaN: none). */
@@ -32,7 +33,7 @@ public final class BirthModule {
         void set(int days, double first);
     }
 
-    /** A villager who could check: not already expecting. */
+    /** A villager who could check: not already expecting. They can't before restUntil (a game tick; 0: never resting). */
     public interface Adult {
         String id();
 
@@ -41,6 +42,8 @@ public final class BirthModule {
         double optimism();
 
         double loyalty();
+
+        long restUntil();
 
         void expect(long due);
     }
@@ -86,8 +89,8 @@ public final class BirthModule {
 
     /**
      * A day close: rolls the streak on, then, if it's long enough, floor(population / 2) checks
-     * among the eligible (sorted by id, then picked by partial shuffle). Each pick draws a roll
-     * whether or not it could hit, so the draws line up from run to run.
+     * among those not resting (sorted by id, then picked by partial shuffle). Each pick draws a
+     * roll whether or not it could hit, so the draws line up from run to run.
      */
     public static Trace.BirthCheck close(Streak streak, double servings, double perDay, int population,
                                          List<? extends Adult> eligible, Rules r, Dice dice, long time,
@@ -106,10 +109,14 @@ public final class BirthModule {
         }
         streak.set(after, first);
         double trend = trend(cover, first, after);
-        List<Adult> sorted = new ArrayList<>(eligible);
-        sorted.sort(Comparator.comparing(Adult::id));
+        List<Adult> all = new ArrayList<>(eligible);
+        all.sort(Comparator.comparing(Adult::id));
         List<Trace.Prospect> candidates = new ArrayList<>();
-        for (Adult a : sorted) candidates.add(new Trace.Prospect(a.id(), a.foresight(), a.optimism(), a.loyalty()));
+        List<Adult> sorted = new ArrayList<>();
+        for (Adult a : all) {
+            candidates.add(new Trace.Prospect(a.id(), a.foresight(), a.optimism(), a.loyalty(), a.restUntil()));
+            if (a.restUntil() <= time) sorted.add(a);
+        }
         List<Double> draws = new ArrayList<>();
         List<Trace.Check> checks = new ArrayList<>();
         if (r.enabled() && after >= r.streakDays()) {
@@ -141,12 +148,18 @@ public final class BirthModule {
         return rec;
     }
 
-    /** A child's traits: each parent trait plus uniform noise of up to ±noise, kept to 0..1. */
-    public static Trace.Born born(String parent, double foresight, double optimism, Dice dice, double noise, long time,
+    /**
+     * A birth: the child's traits are each parent trait plus uniform noise of up to ±traitNoise,
+     * kept to 0..1; the child rests until it comes of age, the parent until it has recovered.
+     */
+    public static Trace.Born born(String parent, double foresight, double optimism, Dice dice, Rules r, long time,
                                   String settlement, String child, Probe probe) {
         double a = dice.next(), b = dice.next();
+        double noise = r.traitNoise();
         double f = clamp(foresight + noise * (2 * a - 1)), o = clamp(optimism + noise * (2 * b - 1));
-        Trace.Born rec = new Trace.Born(time, settlement, parent, foresight, optimism, noise, new double[]{a, b}, child, f, o);
+        long parentRest = time + Math.round(r.recoveryDays() * DAY), childRest = time + Math.round(r.maturityDays() * DAY);
+        Trace.Born rec = new Trace.Born(time, settlement, parent, foresight, optimism, r, new double[]{a, b}, child, f, o,
+                parentRest, childRest);
         if (probe.enabled()) probe.emit(rec);
         return rec;
     }

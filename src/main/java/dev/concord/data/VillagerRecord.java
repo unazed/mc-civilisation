@@ -35,8 +35,8 @@ public final class VillagerRecord {
     private final java.util.Map<Integer, net.minecraft.core.BlockPos> shiftPlaces = new java.util.HashMap<>();
     /** Traits (0..1): how far ahead they weigh the food trend, and how much of a falling one they ignore. */
     private double foresight, optimism;
-    /** The game tick a child is due (-1: not expecting). */
-    private long due = -1;
+    /** The game tick a child is due (-1: not expecting), and the tick they can check for another (newborns, parents). */
+    private long due = -1, restUntil;
 
     public VillagerRecord(UUID id, UUID settlementId, String name, long arrivedGameTime) {
         this.id = id;
@@ -71,6 +71,14 @@ public final class VillagerRecord {
 
     void setDue(long due) {
         this.due = due;
+    }
+
+    public long restUntil() {
+        return restUntil;
+    }
+
+    void setRestUntil(long tick) {
+        this.restUntil = tick;
     }
 
     public UUID id() {
@@ -235,6 +243,7 @@ public final class VillagerRecord {
         t.putDouble("foresight", foresight);
         t.putDouble("optimism", optimism);
         if (due >= 0) t.putLong("due", due);
+        if (restUntil > 0) t.putLong("restUntil", restUntil);
         return t;
     }
 
@@ -258,6 +267,7 @@ public final class VillagerRecord {
         for (String k : sp.getAllKeys()) v.shiftPlaces.put(Integer.parseInt(k), net.minecraft.core.BlockPos.of(sp.getLong(k)));
         if (t.contains("foresight")) v.setTraits(t.getDouble("foresight"), t.getDouble("optimism"));
         v.due = t.contains("due") ? t.getLong("due") : -1;
+        v.restUntil = t.getLong("restUntil");
         return v;
     }
 }
