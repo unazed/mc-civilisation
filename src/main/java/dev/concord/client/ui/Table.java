@@ -37,6 +37,7 @@ public final class Table<T> {
         ToIntFunction<T> colour = t -> WHITE;
         Comparator<T> sort;
         Function<T, List<Component>> tip;
+        List<Component> headerTip;
         Click<T> click;
         Function<T, Cell> cell;
         boolean right, centre, fit;
@@ -87,6 +88,12 @@ public final class Table<T> {
 
         public Column<T> right() {
             this.right = true;
+            return this;
+        }
+
+        /** A tooltip on the header: what the column means. */
+        public Column<T> headerTip(List<Component> lines) {
+            this.headerTip = lines;
             return this;
         }
 
@@ -296,7 +303,7 @@ public final class Table<T> {
                 String h = c.header.getString() + (i == sortColumn ? (descending ? " ▾" : " ▴") : "");
                 boolean over = new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY());
                 Cell.draw(g, ui, new Rect(x, r.y(), w[i], ROW), c.align(), h, c.sort != null && over ? WHITE : GREY);
-                if (over && font.width(h) > w[i] - 6) ui.tooltip(List.of(c.header));
+                if (over) tip(ui, c.headerTip, font.width(h) > w[i] - 6 ? c.header.getString() : null);
                 x += w[i];
             }
             g.fill(r.x(), r.y() + HEADER - 2, r.right(), r.y() + HEADER - 1, 0xFF3A3A3A);

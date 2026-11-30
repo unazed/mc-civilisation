@@ -55,14 +55,19 @@ public class FarmScreen extends KitScreen {
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.admin.col.name"), 70,
                     FarmViewPayload.Worker::name).tip(FarmScreen::patchTip))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.skill"), 70,
-                    w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY))
+                    w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY).headerTip(skillTip()))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.patch"), 0, FarmScreen::patch)
                     .colour(w -> w.patch().fields().isEmpty() ? YELLOW : WHITE).tip(FarmScreen::patchTip))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.load"), 60,
                     w -> Math.round(w.load()) + " / " + Math.round(w.capacity())).colour(w -> GREY).right()
-                    .tip(w -> List.of(carryTip(w.carry()))))
+                    .tip(w -> List.of(carryTip(w.carry())))
+                    .headerTip(List.of(Component.translatable("concord.screen.farm.tip.col_load"),
+                            Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY))))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.doing"), 70,
-                    w -> Component.translatable("concord.farmer." + w.status()).getString()).colour(FarmScreen::statusColour))
+                    w -> Component.translatable("concord.farmer." + w.status()).getString()).colour(FarmScreen::statusColour)
+                    .headerTip(List.of(Component.translatable("concord.screen.farm.tip.col_doing"),
+                            Component.translatable("concord.screen.farm.tip.off_duty").withColor(GREY),
+                            Component.translatable("concord.screen.farm.tip.off_duty_load").withColor(GREY))))
             .onSelect(w -> {
                 if (w == null || w.patch().plots().isEmpty()) return;
                 ClientState.highlight(w.patch().plots(), false);
@@ -147,6 +152,19 @@ public class FarmScreen extends KitScreen {
         tip.add(Component.translatable("concord.screen.farm.tip.plots", w.patch().plots().size()).withColor(GOLD));
         for (String c : w.patch().crops()) tip.add(Component.literal(c));
         return tip;
+    }
+
+    /** Each skill level and what it multiplies a farmer's day by. */
+    private static List<Component> skillTip() {
+        List<Component> out = new ArrayList<>();
+        out.add(Component.translatable("concord.screen.farm.tip.col_skill"));
+        for (dev.concord.sim.Techs.Skill s : dev.concord.sim.Techs.Skill.values()) {
+            out.add(Component.translatable("concord.screen.farm.tip.skill_level",
+                    Component.translatable("concord.skill." + s.name().toLowerCase(Locale.ROOT)),
+                    String.format(Locale.ROOT, "%.2f", s.multiplier)).withColor(GREY));
+        }
+        out.add(Component.translatable("concord.screen.farm.tip.skill_how", dev.concord.sim.Techs.APPRENTICE_TICKS / 24000).withColor(GREY));
+        return out;
     }
 
     private static int statusColour(FarmViewPayload.Worker w) {
@@ -341,7 +359,11 @@ public class FarmScreen extends KitScreen {
         FarmViewPayload.Staff staff = view.staff();
         heading(g, l.workersY(), "workers", Component.translatable("concord.screen.farm.workers", staff.workers().size(), staff.wanted()).getString());
         Component load = Component.translatable("concord.screen.farm.load", Math.round(staff.load()), Math.round(staff.capacity()));
-        g.drawString(font, load, left + WIDTH - font.width(load), l.workersY() + 2, staff.load() > staff.capacity() + 0.5 ? RED : GREY);
+        int lx = left + WIDTH - font.width(load);
+        g.drawString(font, load, lx, l.workersY() + 2, staff.load() > staff.capacity() + 0.5 ? RED : GREY);
+        tooltipIf(new Rect(lx, l.workersY(), font.width(load), 12), List.of(
+                Component.translatable("concord.screen.farm.tip.load", Math.round(staff.load()), Math.round(staff.capacity())),
+                Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY)));
         if (sections.isOpen("workers")) workers.render(g, this, l.workers());
 
         g.drawString(font, Component.translatable("concord.screen.farm.fields"), left, l.fieldsY() + 2, GOLD);
