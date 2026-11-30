@@ -32,6 +32,16 @@ public final class ClientHooks {
         }
     }
 
+    /** Opens the debug villager editor, or refreshes it if it's open on that villager. */
+    public static void openVillagerDebug(dev.concord.network.VillagerDebugPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof VillagerDebugScreen open && open.villager().equals(payload.header().id())) {
+            open.update(payload);
+        } else if (payload.header().opening()) {
+            mc.setScreen(new VillagerDebugScreen(payload));
+        }
+    }
+
     public static void openHouse(HouseViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof HouseScreen open && open.pos().equals(payload.pos())) {

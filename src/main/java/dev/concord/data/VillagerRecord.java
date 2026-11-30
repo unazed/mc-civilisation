@@ -113,6 +113,19 @@ public final class VillagerRecord {
         workToday += ticks;
     }
 
+    void setWorkToday(long ticks) {
+        workToday = Math.max(0, ticks);
+    }
+
+    void setWorked(String profession, long ticks) {
+        if (ticks <= 0) worked.remove(profession);
+        else worked.put(profession, ticks);
+    }
+
+    void setArrived(long gameTime) {
+        arrivedGameTime = gameTime;
+    }
+
     public int strainDays() {
         return strainDays;
     }

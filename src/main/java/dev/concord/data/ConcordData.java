@@ -183,6 +183,24 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Debug tool: hours worked so far today, in ticks. */
+    public void setWorkToday(VillagerRecord v, long ticks) {
+        v.setWorkToday(ticks);
+        setDirty();
+    }
+
+    /** Debug tool: a profession's experience, in ticks. */
+    public void setWorked(VillagerRecord v, String profession, long ticks) {
+        v.setWorked(profession, ticks);
+        setDirty();
+    }
+
+    /** Debug tool: when they arrived (tenure). */
+    public void setArrived(VillagerRecord v, long gameTime) {
+        v.setArrived(gameTime);
+        setDirty();
+    }
+
     /** For testing overwork: sets a villager's fatigue and strain outright. */
     public void setFatigue(VillagerRecord v, double fatigue, int strainDays) {
         v.startWorkDay(v.workDay(), Math.max(0, fatigue), Math.max(0, strainDays));

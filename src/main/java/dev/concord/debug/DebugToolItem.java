@@ -62,7 +62,11 @@ public class DebugToolItem extends Item {
             e.setCanceled(true);
             e.setCancellationResult(InteractionResult.SUCCESS);
             if (e.getEntity() instanceof ServerPlayer sp && allowed(sp)) {
-                PathTracker.toggle(sp, mob);
+                if (sp.isShiftKeyDown() && mob instanceof dev.concord.entity.ConcordVillager cv && cv.recordId().isPresent()) {
+                    VillagerDebug.open(sp, cv.recordId().get());
+                } else {
+                    PathTracker.toggle(sp, mob);
+                }
             }
         });
     }
@@ -71,5 +75,6 @@ public class DebugToolItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("concord.debug.tooltip.controller").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("concord.debug.tooltip.mob").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("concord.debug.tooltip.villager").withStyle(ChatFormatting.GRAY));
     }
 }

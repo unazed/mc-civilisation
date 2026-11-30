@@ -112,6 +112,14 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(VillagerDebugActionPayload.TYPE, VillagerDebugActionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.debug.VillagerDebug.act(player, payload);
+                }));
+
+        registrar.playToClient(VillagerDebugPayload.TYPE, VillagerDebugPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openVillagerDebug(payload)));
+
         registrar.playToServer(TimetableActionPayload.TYPE, TimetableActionPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
