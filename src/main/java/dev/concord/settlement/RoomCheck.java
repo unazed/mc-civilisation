@@ -79,7 +79,7 @@ public final class RoomCheck {
         return out;
     }
 
-    private static boolean isFurniture(Level level, BlockPos pos, BlockState state) {
+    public static boolean isFurniture(Level level, BlockPos pos, BlockState state) {
         if (state.isAir() || state.getBlock() instanceof DoorBlock) return false;
         if (state.getBlock() instanceof dev.concord.block.ControllerBlock || level.getBlockEntity(pos) != null) return true;
         return !net.minecraft.world.level.block.Block.isShapeFullBlock(state.getCollisionShape(level, pos));

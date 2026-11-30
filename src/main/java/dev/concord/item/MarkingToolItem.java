@@ -3,6 +3,7 @@ package dev.concord.item;
 import dev.concord.ConcordRegistry;
 import dev.concord.block.ControllerBlock;
 import dev.concord.room.Box;
+import dev.concord.settlement.MarkTarget;
 import dev.concord.settlement.Marking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -48,7 +49,11 @@ public class MarkingToolItem extends Item {
         }
 
         BlockPos clicked = context.getClickedPos();
-        if (level.getBlockState(clicked).getBlock() instanceof ControllerBlock) {
+        GlobalPos boundTo = stack.get(ConcordRegistry.BOUND_CONTROLLER.get());
+        boolean midBox = stack.has(ConcordRegistry.MARK_CORNER.get());
+        // A controller binds the tool, except the bound one while a box is half drawn: then it's a corner.
+        boolean boundHere = boundTo != null && boundTo.dimension().equals(level.dimension()) && boundTo.pos().equals(clicked);
+        if (level.getBlockState(clicked).getBlock() instanceof ControllerBlock && !(boundHere && midBox && !player.isSecondaryUseActive())) {
             Marking.bind(sp, sl, clicked, stack);
             return InteractionResult.SUCCESS;
         }
@@ -60,7 +65,7 @@ public class MarkingToolItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
-        BlockPos corner = clicked.relative(context.getClickedFace());
+        BlockPos corner = MarkTarget.corner(level, stack.get(ConcordRegistry.BOUND_CONTROLLER.get()).pos(), clicked, context.getClickedFace());
         BlockPos first = stack.get(ConcordRegistry.MARK_CORNER.get());
         if (first == null) {
             stack.set(ConcordRegistry.MARK_CORNER.get(), corner);

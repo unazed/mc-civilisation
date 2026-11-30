@@ -174,10 +174,15 @@ public final class WorldOverlay {
         if (corner != null) {
             BlockPos other = corner;
             if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-                other = hit.getBlockPos().relative(hit.getDirection());
+                other = dev.concord.settlement.MarkTarget.corner(mc.level, controller, hit.getBlockPos(), hit.getDirection());
             }
             Box preview = Box.of(corner.getX(), corner.getY(), corner.getZ(), other.getX(), other.getY(), other.getZ());
             LevelRenderer.renderLineBox(pose, thick, aabb(preview).inflate(0.03), 1f, 1f, 1f, 0.9f);
+        } else if (!mc.player.isShiftKeyDown() && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && !hit.getBlockPos().equals(controller)) {
+            // The cell a click would pick as the first corner.
+            BlockPos at = dev.concord.settlement.MarkTarget.corner(mc.level, controller, hit.getBlockPos(), hit.getDirection());
+            LevelRenderer.renderLineBox(pose, thick, new AABB(at).inflate(0.03), 1f, 1f, 1f, 0.6f);
         } else if (mc.player.isShiftKeyDown()) {
             Vec3 eye = mc.player.getEyePosition();
             Vec3 look = mc.player.getViewVector(1f);
