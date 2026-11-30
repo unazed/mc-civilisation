@@ -1,0 +1,48 @@
+package dev.concord.sim.econ;
+
+import java.util.List;
+
+/** A settlement at payday: its villagers, the day's meal draws, the wage baskets and the stockpiles they come from. */
+public interface Payroll<V> {
+    /** Labour-hours and standard meals of today's meal draws. */
+    double drawnValue();
+
+    double drawnMeals();
+
+    /** A standard meal's value judged from the food in store (only asked for when too little was drawn today). */
+    double storeMealValue();
+
+    List<V> villagers();
+
+    String id(V v);
+
+    long arrived(V v);
+
+    PayState pay(V v);
+
+    /** Recent meals, each 0..1. */
+    double[] meals(V v);
+
+    /** Their profession from where they work, or null without work. */
+    String profession(V v);
+
+    /** Hours a day their timetable has them farming and studying. */
+    double[] workHours(V v);
+
+    /** Ticks they've worked farming and studying (their skill). */
+    long farmWorked(V v);
+
+    long studyWorked(V v);
+
+    /** A profession's wage basket. */
+    List<PayModule.Line> wages(String profession);
+
+    /** Takes up to count of an item from the stockpiles for a wage: how many came out, or -1 for an item that doesn't exist. */
+    int take(String item, int count);
+
+    /** An item's value now (labour-hours each). */
+    double value(String item);
+
+    /** Whether the profession wants the item (unwanted items count for less). */
+    boolean wanted(String profession, String item);
+}

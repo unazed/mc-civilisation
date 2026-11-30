@@ -35,7 +35,8 @@ public final class EconomyData extends SavedData {
         public static final Payslip NONE = new Payslip(0, 0, 0);
     }
 
-    public static final class VillagerEcon implements dev.concord.sim.econ.HungerState {
+    public static final class VillagerEcon implements dev.concord.sim.econ.HungerState, dev.concord.sim.econ.ValueState,
+            dev.concord.sim.econ.PayState {
         /** Meals of hunger owed (negative: still full), and hunger built since their last sitting. */
         public double hunger, accrued;
         /** Game time hunger was last brought up to date (-1: never), and their farm/study ticks then. */
@@ -101,6 +102,51 @@ public final class EconomyData extends SavedData {
         public void setLastSitting(long time) {
             lastSitting = time;
         }
+
+        @Override
+        public double valueMade() {
+            return valueMade;
+        }
+
+        @Override
+        public void setValueMade(double v) {
+            valueMade = v;
+        }
+
+        @Override
+        public double valueToday() {
+            return valueToday;
+        }
+
+        @Override
+        public void setValueToday(double v) {
+            valueToday = v;
+        }
+
+        @Override
+        public double pointsToday() {
+            return pointsToday;
+        }
+
+        @Override
+        public void setPointsToday(double p) {
+            pointsToday = p;
+        }
+
+        @Override
+        public double[] pay() {
+            return pay;
+        }
+
+        @Override
+        public void setPay(double[] pay) {
+            this.pay = pay;
+        }
+
+        @Override
+        public void setSlip(double going, double meals, double basket) {
+            slip = new Payslip(going, meals, basket);
+        }
     }
 
     public static final class SettlementEcon {
@@ -136,11 +182,26 @@ public final class EconomyData extends SavedData {
     }
 
     /** One farm's day: worker ticks (and per villager, weighted by skill and productivity), harvest loads and outputs. */
-    public static final class FarmDay {
+    public static final class FarmDay implements dev.concord.sim.econ.FarmLog {
         public double ticks;
         public final Map<UUID, Double> weight = new HashMap<>();
         /** Per main item: the load of its harvests and units made. */
         public final Map<String, double[]> crops = new LinkedHashMap<>();
+
+        @Override
+        public double ticks() {
+            return ticks;
+        }
+
+        @Override
+        public Map<UUID, Double> weight() {
+            return weight;
+        }
+
+        @Override
+        public Map<String, double[]> crops() {
+            return crops;
+        }
     }
 
     private final Map<UUID, VillagerEcon> villagers = new HashMap<>();

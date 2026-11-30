@@ -53,7 +53,7 @@ public final class Wages {
             for (VillagerRecord v : data.villagersOf(s)) {
                 if (!prof.equals(Economy.profession(level, data, v))) continue;
                 workers++;
-                Economy.Owed o = Economy.owed(level, data, v, mv);
+                dev.concord.sim.econ.PayModule.Owed o = Economy.owed(level, data, v, mv);
                 going += o.going();
                 offered += o.meals() + basket;
                 pay += Economy.payFactor(level.getServer(), v);

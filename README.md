@@ -142,7 +142,8 @@ Dev runs (`runClient`, `runServer`) print Concord's events to operators' chat an
 ### Economy traces
 
 - `/concord trace start [name]` records every economy step to `<world>/concord/traces/<name>.jsonl`, one JSON object a line: hunger updates, who's due to eat, each sitting (diners, foods found, draws, shares), stockpile draws, harvests, demand and labour at each day's close, value made, paydays, and the hourly stock averages and scarcity. Each record holds the step's inputs and outputs, and the trace begins with the config in force. `/concord trace stop` ends it (so does the server stopping); `/concord trace status` shows how far it's got. Off, it costs nothing.
-- `ReplayTest` replays every trace in `src/test/resources/traces`: each step is recomputed from its inputs and must give the recorded outputs (see that folder's README).
+- Rows that would otherwise come out in hash order (demand, labour, stock averages, samples) are sorted by item, so traces from different runs diff cleanly.
+- `ReplayTest` replays every trace in `src/test/resources/traces`: each step is run through the economy's modules from its recorded inputs and must give the recorded outputs byte for byte (see that folder's README).
 
 ### Utility tools
 

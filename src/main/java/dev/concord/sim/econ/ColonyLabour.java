@@ -1,0 +1,36 @@
+package dev.concord.sim.econ;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** A colony's labour books, as its day close reads and writes them. */
+public interface ColonyLabour {
+    /** The game day last closed (-1: none). */
+    long day();
+
+    void setDay(long day);
+
+    /** Rolling hours and units a day per item. */
+    Map<String, double[]> labour();
+
+    /** Today's hours and units per item (research points come in here as they're made). */
+    Map<String, double[]> today();
+
+    /** Today's farms by position. */
+    Map<Long, ? extends FarmLog> farms();
+
+    /** The farm's crop mix as hour shares by item, in mix order (empty without a mix). */
+    Map<String, Double> mixShares(long farm);
+
+    /** Labour per unit as it stands now: the rolling averages, else recipes or a base value. */
+    double labourOf(String item);
+
+    /** The rolling averages moved: anything worked out from them is stale. */
+    void labourChanged();
+
+    /** The colony's villagers, in order. */
+    List<UUID> villagers();
+
+    ValueState value(UUID villager);
+}

@@ -1,27 +1,22 @@
 package dev.concord.sim.econ;
 
-import dev.concord.sim.Hunger;
-import dev.concord.sim.Loyalty;
-import dev.concord.sim.Market;
-import dev.concord.sim.Techs;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
- * Recomputes recorded economy steps from their inputs and lists every output that differs. This is
- * the behaviour the economy has now, written against the trace: when the economy's logic moves
- * into modules, recorded traces must still replay with no problems.
+ * Replays recorded economy steps through the modules and lists every step whose output differs.
+ * Each step is rebuilt from its record (state stand-ins, the game's iteration order where it goes
+ * into sums) and must come out byte for byte as recorded; rows the game produced in hash order are
+ * compared by item. Harvests are only checked for what counted as output.
  */
 final class Replay {
-    private static final double TOLERANCE = 1e-9;
-    private static final String RESEARCH = "concord:research";
-
     private Trace.Settings set;
     final List<String> problems = new ArrayList<>();
     final Map<String, Integer> counts = new HashMap<>();
@@ -49,26 +44,6 @@ final class Replay {
 
     private void problem(Trace t, String what) {
         problems.add(t.getClass().getSimpleName() + " @" + t.time() + ": " + what);
-    }
-
-    private void same(Trace t, String what, double expected, double actual) {
-        if (Double.isNaN(expected) && Double.isNaN(actual)) return;
-        if (Double.isInfinite(expected) && expected == actual) return;
-        if (Math.abs(expected - actual) <= TOLERANCE * Math.max(1, Math.abs(expected))) return;
-        problem(t, what + ": expected " + expected + ", recorded " + actual);
-    }
-
-    private void sameArray(Trace t, String what, double[] expected, double[] actual) {
-        if (expected == null || actual == null) {
-            if (expected != actual) problem(t, what + ": expected " + (expected == null ? "none" : "values") + ", recorded "
-                    + (actual == null ? "none" : "values"));
-            return;
-        }
-        if (expected.length != actual.length) {
-            problem(t, what + ": expected " + expected.length + " values, recorded " + actual.length);
-            return;
-        }
-        for (int i = 0; i < expected.length; i++) same(t, what + "[" + i + "]", expected[i], actual[i]);
     }
 
     // ---- hunger ----
@@ -336,84 +311,322 @@ final class Replay {
 
     // ---- days closing ----
 
+    /** Rows that came from hash-ordered sets are compared by item (the modules now emit them sorted). */
+    private static Trace.DemandClose sorted(Trace.DemandClose d) {
+        List<Trace.DemandRow> rows = new ArrayList<>(d.rows());
+        rows.sort(Comparator.comparing(Trace.DemandRow::item));
+        return new Trace.DemandClose(d.time(), d.settlement(), d.day(), d.weight(), rows);
+    }
+
+    private static Trace.ColonyClose sorted(Trace.ColonyClose c) {
+        List<Trace.LabourRow> rows = new ArrayList<>(c.labour());
+        rows.sort(Comparator.comparing(Trace.LabourRow::item));
+        return new Trace.ColonyClose(c.time(), c.colony(), c.day(), c.first(), c.weight(), c.farms(), rows, c.perPoint(), c.values());
+    }
+
+    private static Trace.StockHour sorted(Trace.StockHour h) {
+        List<Trace.AvgRow> avg = new ArrayList<>(h.averages());
+        avg.sort(Comparator.comparing(Trace.AvgRow::item));
+        List<Trace.SampleRow> samples = new ArrayList<>(h.samples());
+        samples.sort(Comparator.comparing(Trace.SampleRow::item));
+        return new Trace.StockHour(h.time(), h.settlement(), h.hour(), h.weight(), avg, samples);
+    }
+
     private void demand(Trace.DemandClose d) {
-        double w = d.weight();
+        Map<String, double[]> demand = new HashMap<>(), today = new HashMap<>();
         for (Trace.DemandRow r : d.rows()) {
-            double[] t = r.today() == null ? new double[3] : r.today();
-            double[] next = new double[3];
-            for (int i = 0; i < 3; i++) next[i] = r.before() == null ? t[i] : Market.blend(r.before()[i], t[i], w, false);
-            boolean drop = next[0] + next[1] + next[2] < 1e-3;
-            sameArray(d, r.item() + " demand", drop ? null : next, r.after());
+            if (r.before() != null) demand.put(r.item(), r.before().clone());
+            if (r.today() != null) today.put(r.item(), r.today().clone());
         }
+        Capture cap = new Capture();
+        MarketModule.closeDemand(demand, today, d.weight(), cap, d.time(), d.settlement(), d.day());
+        exact(sorted(d), cap.only());
     }
 
     private void colony(Trace.ColonyClose c) {
-        if (c.first()) return;
-        double w = c.weight();
-        Map<String, double[]> fromFarms = new HashMap<>();
-        Map<String, Double> made = new HashMap<>();
-        for (Trace.FarmDay f : c.farms()) {
-            double hours = f.ticks() / 1000.0;
-            double total = 0;
-            for (Trace.Weighted s : f.shares()) total += s.weight();
-            if (total > 0) {
-                for (Trace.Weighted s : f.shares()) fromFarms.computeIfAbsent(s.key(), k -> new double[2])[0] += hours * s.weight() / total;
-            }
-            double value = 0;
-            for (Trace.CropRow cr : f.crops()) {
-                fromFarms.computeIfAbsent(cr.item(), k -> new double[2])[1] += cr.units();
-                value += cr.units() * cr.labour();
-            }
-            same(c, "farm " + f.farm() + " value", value, f.value());
-            double weights = 0;
-            for (Trace.Weighted x : f.workers()) weights += x.weight();
-            if (weights <= 0) continue;
-            for (Trace.Weighted x : f.workers()) made.merge(x.key(), f.value() * x.weight() / weights, Double::sum);
+        Books books = new Books(c);
+        Capture cap = new Capture();
+        LabourModule.close(books, c.day(), c.weight(), cap, c.time(), c.colony());
+        exact(sorted(c), cap.only());
+    }
+
+    /** A villager's value made, standing in for the game's. */
+    static final class Value implements ValueState {
+        double made, today, points;
+
+        Value(double made, double today, double points) {
+            this.made = made;
+            this.today = today;
+            this.points = points;
         }
-        for (Trace.LabourRow r : c.labour()) {
-            if (!r.item().equals(RESEARCH)) {
-                sameArray(c, r.item() + " labour today", fromFarms.get(r.item()), r.today());
-            }
-            double[] t = r.today() == null ? new double[2] : r.today();
-            double[] next = r.before() == null ? t.clone()
-                    : new double[]{Market.blend(r.before()[0], t[0], w, false), Market.blend(r.before()[1], t[1], w, false)};
-            boolean drop = next[0] < 1e-4 && next[1] < 1e-4;
-            sameArray(c, r.item() + " labour", drop ? null : next, r.after());
+
+        public double valueMade() {
+            return made;
         }
-        for (Trace.ValueRow v : c.values()) {
-            same(c, v.villager() + " value from farms", made.getOrDefault(v.villager(), 0.0), v.fromFarms());
-            double today = v.fromFarms() + v.points() * c.perPoint();
-            same(c, v.villager() + " value made", Market.blend(v.before(), today, w, v.before() < 0), v.after());
+
+        public void setValueMade(double v) {
+            made = v;
+        }
+
+        public double valueToday() {
+            return today;
+        }
+
+        public void setValueToday(double v) {
+            today = v;
+        }
+
+        public double pointsToday() {
+            return points;
+        }
+
+        public void setPointsToday(double p) {
+            points = p;
+        }
+    }
+
+    static final class Farm implements FarmLog {
+        final double ticks;
+        final Map<UUID, Double> weight = new LinkedHashMap<>();
+        final Map<String, double[]> crops = new LinkedHashMap<>();
+
+        Farm(double ticks) {
+            this.ticks = ticks;
+        }
+
+        public double ticks() {
+            return ticks;
+        }
+
+        public Map<UUID, Double> weight() {
+            return weight;
+        }
+
+        public Map<String, double[]> crops() {
+            return crops;
+        }
+    }
+
+    /**
+     * A colony's books rebuilt from its close: farms and workers in the order the game walked them
+     * (that order goes into sums), today's research as it stood, and labour per unit as the game
+     * works it out for anything villagers made (the recorded value otherwise: recipes and base values).
+     */
+    final class Books implements ColonyLabour {
+        final Trace.ColonyClose c;
+        long day;
+        final Map<String, double[]> labour = new HashMap<>(), today = new HashMap<>();
+        final Map<Long, Farm> farms = new LinkedHashMap<>();
+        final Map<Long, Map<String, Double>> mix = new HashMap<>();
+        final Map<String, Double> recorded = new HashMap<>();
+        final Map<UUID, Value> values = new HashMap<>();
+        final List<UUID> villagers = new ArrayList<>();
+
+        Books(Trace.ColonyClose c) {
+            this.c = c;
+            day = c.first() ? -1 : c.day() - 1;
+            Set<String> fromFarms = new HashSet<>();
+            for (Trace.FarmDay f : c.farms()) {
+                Farm farm = new Farm(f.ticks());
+                for (Trace.Weighted w : f.workers()) farm.weight.put(UUID.fromString(w.key()), w.weight());
+                for (Trace.CropRow cr : f.crops()) {
+                    farm.crops.put(cr.item(), new double[]{cr.load(), cr.units()});
+                    recorded.putIfAbsent(cr.item(), cr.labour());
+                    fromFarms.add(cr.item());
+                }
+                farms.put(f.farm(), farm);
+                Map<String, Double> shares = new LinkedHashMap<>();
+                double total = 0;
+                for (Trace.Weighted w : f.shares()) {
+                    shares.put(w.key(), w.weight());
+                    total += w.weight();
+                }
+                if (total > 0) fromFarms.addAll(shares.keySet());
+                // Shares that are just the harvests' loads go through the module's fallback; a mix's shares are the mix.
+                Map<String, Double> loads = new LinkedHashMap<>();
+                for (Trace.CropRow cr : f.crops()) loads.put(cr.item(), cr.load());
+                mix.put(f.farm(), new ArrayList<>(shares.entrySet()).equals(new ArrayList<>(loads.entrySet())) ? Map.of() : shares);
+            }
+            for (Trace.LabourRow r : c.labour()) {
+                if (r.before() != null) labour.put(r.item(), r.before().clone());
+                if (r.today() != null && !fromFarms.contains(r.item())) today.put(r.item(), r.today().clone());
+            }
+            for (Trace.ValueRow v : c.values()) {
+                UUID id = UUID.fromString(v.villager());
+                villagers.add(id);
+                values.put(id, new Value(v.before(), 0, v.points()));
+            }
+        }
+
+        public long day() {
+            return day;
+        }
+
+        public void setDay(long d) {
+            day = d;
+        }
+
+        public Map<String, double[]> labour() {
+            return labour;
+        }
+
+        public Map<String, double[]> today() {
+            return today;
+        }
+
+        public Map<Long, Farm> farms() {
+            return farms;
+        }
+
+        public Map<String, Double> mixShares(long farm) {
+            return mix.getOrDefault(farm, Map.of());
+        }
+
+        public double labourOf(String item) {
+            double[] l = labour.get(item);
+            if (LabourModule.worked(l)) return l[0] / l[1];
+            if (item.equals(LabourModule.RESEARCH)) return 0;
+            Double r = recorded.get(item);
+            if (r == null) {
+                problem(c, "labour of " + item + " asked for, none recorded");
+                return Double.NaN;
+            }
+            return r;
+        }
+
+        public void labourChanged() {
+        }
+
+        public List<UUID> villagers() {
+            return villagers;
+        }
+
+        public ValueState value(UUID villager) {
+            return values.computeIfAbsent(villager, k -> new Value(-1, 0, 0));
         }
     }
 
     private void payday(Trace.Payday pd) {
-        Trace.MealValue mv = pd.mealValue();
-        if (mv.drawnMeals() > 0.05) {
-            if (mv.fromStore()) problem(pd, "meal value from the store with meals drawn today");
-            same(pd, "meal value", mv.drawnValue() / mv.drawnMeals(), mv.value());
-        } else if (!mv.fromStore()) {
-            problem(pd, "meal value from today's draws with none drawn");
+        Capture cap = new Capture();
+        PayModule.payday(new Pays(pd), new PayModule.Rules(set.hunger(), set.wageShare(), set.unwantedFactor(), set.payCap(),
+                set.payHistory()), pd.time(), pd.settlement(), cap);
+        exact(pd, cap.only());
+    }
+
+    static final class Pay implements PayState {
+        double[] pay;
+        final double valueMade;
+
+        Pay(double[] pay, double valueMade) {
+            this.pay = pay;
+            this.valueMade = valueMade;
         }
-        long last = Long.MIN_VALUE;
-        for (Trace.Pay p : pd.pays()) {
-            if (p.arrived() < last) problem(pd, p.villager() + " paid before someone who arrived earlier");
-            last = p.arrived();
-            double perDay = Hunger.perDay(p.farmHours(), p.studyHours(), Techs.skill(p.farmWorked()).multiplier,
-                    Techs.skill(p.studyWorked()).multiplier, set.hunger());
-            double subsistence = perDay * mv.value();
-            double going = Market.goingWage(subsistence, Math.max(0, p.valueMade()), set.wageShare());
-            double meals = Math.min(1.2, Loyalty.foodFactor(p.meals())) * subsistence;
-            double basket = 0;
-            for (Trace.BasketLine b : p.basket()) basket += b.got() * b.value() * (b.wanted() ? 1 : set.unwantedFactor());
-            double ratio = Market.payRatio(meals + basket, going, set.payCap());
-            same(pd, p.villager() + " meals a day", perDay, p.perDay());
-            same(pd, p.villager() + " subsistence", subsistence, p.subsistence());
-            same(pd, p.villager() + " going wage", going, p.going());
-            same(pd, p.villager() + " meals paid", meals, p.mealsPaid());
-            same(pd, p.villager() + " basket", basket, p.basketValue());
-            same(pd, p.villager() + " pay", ratio, p.ratio());
-            sameArray(pd, p.villager() + " pay history", Loyalty.remember(p.payBefore(), ratio, set.payHistory()), p.payAfter());
+
+        public double[] pay() {
+            return pay;
+        }
+
+        public void setPay(double[] p) {
+            pay = p;
+        }
+
+        public double valueMade() {
+            return valueMade;
+        }
+
+        public void setSlip(double going, double meals, double basket) {
+        }
+    }
+
+    /** A payday rebuilt from its record: wage baskets by profession, and each wage draw's yield and value in the order drawn. */
+    final class Pays implements Payroll<Trace.Pay> {
+        final Trace.Payday pd;
+        final Map<Trace.Pay, Pay> states = new HashMap<>();
+        final Map<String, List<PayModule.Line>> wages = new HashMap<>();
+        final java.util.ArrayDeque<Trace.BasketLine> draws = new java.util.ArrayDeque<>();
+        Trace.BasketLine current;
+
+        Pays(Trace.Payday pd) {
+            this.pd = pd;
+            for (Trace.Pay p : pd.pays()) {
+                states.put(p, new Pay(p.payBefore().clone(), p.valueMade()));
+                if (p.profession() == null) continue;
+                List<PayModule.Line> lines = new ArrayList<>();
+                for (Trace.BasketLine b : p.basket()) lines.add(new PayModule.Line(b.item(), b.count()));
+                wages.putIfAbsent(p.profession(), lines);
+                draws.addAll(p.basket());
+            }
+        }
+
+        public double drawnValue() {
+            return pd.mealValue().drawnValue();
+        }
+
+        public double drawnMeals() {
+            return pd.mealValue().drawnMeals();
+        }
+
+        public double storeMealValue() {
+            if (!pd.mealValue().fromStore()) problem(pd, "meal value taken from the store with meals drawn today");
+            return pd.mealValue().value();
+        }
+
+        public List<Trace.Pay> villagers() {
+            return pd.pays();
+        }
+
+        public String id(Trace.Pay p) {
+            return p.villager();
+        }
+
+        public long arrived(Trace.Pay p) {
+            return p.arrived();
+        }
+
+        public PayState pay(Trace.Pay p) {
+            return states.get(p);
+        }
+
+        public double[] meals(Trace.Pay p) {
+            return p.meals();
+        }
+
+        public String profession(Trace.Pay p) {
+            return p.profession();
+        }
+
+        public double[] workHours(Trace.Pay p) {
+            return new double[]{p.farmHours(), p.studyHours()};
+        }
+
+        public long farmWorked(Trace.Pay p) {
+            return p.farmWorked();
+        }
+
+        public long studyWorked(Trace.Pay p) {
+            return p.studyWorked();
+        }
+
+        public List<PayModule.Line> wages(String profession) {
+            return wages.getOrDefault(profession, List.of());
+        }
+
+        public int take(String item, int count) {
+            current = draws.poll();
+            if (current == null || !current.item().equals(item) || current.count() != count) {
+                problem(pd, "a wage draw of " + count + " " + item + " that wasn't recorded");
+                current = null;
+                return 0;
+            }
+            return current.got();
+        }
+
+        public double value(String item) {
+            return current == null ? Double.NaN : current.value();
+        }
+
+        public boolean wanted(String profession, String item) {
+            return current != null && current.wanted();
         }
     }
 
@@ -421,16 +634,22 @@ final class Replay {
 
     private void stockHour(Trace.StockHour sh) {
         Map<String, Double> avg = new HashMap<>();
+        Map<String, Long> stock = new HashMap<>();
+        Map<String, double[]> demand = new HashMap<>();
         for (Trace.AvgRow r : sh.averages()) {
-            double next = Double.isNaN(r.before()) ? r.now() : Market.blend(r.before(), r.now(), sh.weight(), false);
-            boolean drop = next < 0.01 && r.now() <= 0 && !r.demanded();
-            same(sh, r.item() + " average stock", drop ? Double.NaN : next, r.after());
-            if (!drop) avg.put(r.item(), next);
+            if (!Double.isNaN(r.before())) avg.put(r.item(), r.before());
+            if (r.now() != 0) stock.put(r.item(), (long) r.now());
+            if (r.demanded()) demand.put(r.item(), new double[3]);
         }
+        List<Trace.AvgRow> rows = new ArrayList<>();
+        MarketModule.averageStock(avg, stock, demand, rows);
+        List<Trace.SampleRow> samples = new ArrayList<>();
         for (Trace.SampleRow r : sh.samples()) {
-            same(sh, r.item() + " stock for scarcity", avg.getOrDefault(r.item(), r.stock()), r.average());
-            double scarcity = r.item().equals(RESEARCH) ? 1 : Market.scarcity(r.average(), r.demand(), set.market());
-            same(sh, r.item() + " scarcity", scarcity, r.scarcity());
+            double average = MarketModule.smoothedStock(avg, Map.of(r.item(), (long) r.stock()), r.item());
+            samples.add(new Trace.SampleRow(r.item(), r.stock(), average, r.demand(), r.labour(),
+                    MarketModule.scarcity(r.item(), average, r.demand(), set.market())));
         }
+        samples.sort(Comparator.comparing(Trace.SampleRow::item));
+        exact(sorted(sh), new Trace.StockHour(sh.time(), sh.settlement(), sh.hour(), MarketModule.STOCK_WEIGHT, rows, samples));
     }
 }
