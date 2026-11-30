@@ -342,6 +342,19 @@ public final class ConcordConfig {
 
     static {
         BUILDER.pop();
+        BUILDER.push("history");
+    }
+
+    public static final ModConfigSpec.IntValue HISTORY_DAYS = BUILDER
+            .comment("Days of daily market history kept per settlement and item (the last week is also kept hourly). Changing it starts the daily history again.")
+            .defineInRange("days", 30, 7, 365);
+
+    public static final ModConfigSpec.IntValue HISTORY_ITEMS = BUILDER
+            .comment("Most items a settlement keeps market history for: the ones in demand or made there, first come.")
+            .defineInRange("maxItems", 64, 1, 1024);
+
+    static {
+        BUILDER.pop();
         BUILDER.push("wages");
     }
 

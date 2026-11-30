@@ -26,17 +26,6 @@ public final class EconomyData extends SavedData {
     /** Demand kinds, as indexes into a demand array. */
     public static final int MEAL = 0, WAGE = 1, USE = 2;
 
-    /** Days of market history kept per item. */
-    public static final int HISTORY_DAYS = 7;
-
-    /**
-     * One closed day of an item's market here: the game day, then stock, demand a day, days of cover
-     * (-1: no demand), labour per unit (hours), scarcity and value (hours).
-     */
-    public record DayStats(long day, double[] values) {
-        public static final int STOCK = 0, DEMAND = 1, COVER = 2, LABOUR = 3, SCARCITY = 4, VALUE = 5, COUNT = 6;
-    }
-
     /** A wage basket line: an item (registry id) and how many a worker gets a day. */
     public record WageLine(String item, int count) {
     }
@@ -69,8 +58,8 @@ public final class EconomyData extends SavedData {
         public final Map<String, List<WageLine>> wages = new HashMap<>();
         /** Daily demand per item (rolling average): meal, wage, use. */
         public final Map<String, double[]> demand = new HashMap<>();
-        /** Each item's last closed days, oldest first (at most HISTORY_DAYS). */
-        public final Map<String, java.util.ArrayDeque<DayStats>> history = new HashMap<>();
+        /** Market history: hourly for a week, daily for economy.history.days. */
+        public final dev.concord.sim.History history = new dev.concord.sim.History(dev.concord.ConcordConfig.HISTORY_DAYS.get());
         /** Not saved: drawn so far today, per item and kind. */
         public final Map<String, double[]> today = new HashMap<>();
         /** Servings left over from the last sitting (with their nutrition in Settlement.foodBalance); -1: not started. */
@@ -194,18 +183,7 @@ public final class EconomyData extends SavedData {
             });
             t.put("wages", w);
             t.put("demand", doubles(s.demand));
-            CompoundTag h = new CompoundTag();
-            s.history.forEach((item, days) -> {
-                ListTag l = new ListTag();
-                for (DayStats d : days) {
-                    CompoundTag e = new CompoundTag();
-                    e.putLong("day", d.day());
-                    e.put("v", doublesList(d.values()));
-                    l.add(e);
-                }
-                h.put(item, l);
-            });
-            t.put("history", h);
+            t.put("market", saveHistory(s.history));
             t.putDouble("carry", s.carryServings);
             t.putLong("hour", s.hourIndex);
             t.putLong("day", s.day);
@@ -221,6 +199,52 @@ public final class EconomyData extends SavedData {
         });
         tag.put("colonies", ct);
         return tag;
+    }
+
+    private static int[] pack(float[] v) {
+        int[] out = new int[v.length];
+        for (int i = 0; i < v.length; i++) out[i] = Float.floatToRawIntBits(v[i]);
+        return out;
+    }
+
+    private static float[] unpack(int[] v, int length) {
+        float[] out = new float[length];
+        java.util.Arrays.fill(out, Float.NaN);
+        if (v.length != length) return out; // the ring changed size: start again
+        for (int i = 0; i < length; i++) out[i] = Float.intBitsToFloat(v[i]);
+        return out;
+    }
+
+    private static CompoundTag saveHistory(dev.concord.sim.History h) {
+        CompoundTag t = new CompoundTag();
+        t.putLong("lastHour", h.lastHour);
+        t.putLong("lastDay", h.lastDay);
+        t.putInt("days", h.days());
+        CompoundTag items = new CompoundTag();
+        h.tracks.forEach((item, tr) -> {
+            CompoundTag e = new CompoundTag();
+            e.putIntArray("h", pack(tr.hourly));
+            e.putIntArray("d", pack(tr.daily));
+            e.putLong("active", tr.lastActive);
+            items.put(item, e);
+        });
+        t.put("items", items);
+        return t;
+    }
+
+    private static void loadHistory(CompoundTag t, dev.concord.sim.History h) {
+        if (!t.contains("items")) return;
+        boolean sameDays = t.getInt("days") == h.days();
+        h.lastHour = t.getLong("lastHour");
+        h.lastDay = sameDays ? t.getLong("lastDay") : Long.MIN_VALUE;
+        CompoundTag items = t.getCompound("items");
+        for (String item : items.getAllKeys()) {
+            CompoundTag e = items.getCompound(item);
+            dev.concord.sim.History.Track tr = h.track(item, e.getLong("active"), Integer.MAX_VALUE);
+            tr.hourly = unpack(e.getIntArray("h"), dev.concord.sim.History.HOURS * dev.concord.sim.History.STATS);
+            tr.daily = unpack(sameDays ? e.getIntArray("d") : new int[0], h.days() * dev.concord.sim.History.STATS);
+            tr.lastActive = e.getLong("active");
+        }
     }
 
     private static ListTag doublesList(double[] v) {
@@ -268,18 +292,7 @@ public final class EconomyData extends SavedData {
                 s.wages.put(prof, lines);
             }
             doubles(t.getCompound("demand"), s.demand);
-            CompoundTag h = t.getCompound("history");
-            for (String item : h.getAllKeys()) {
-                java.util.ArrayDeque<DayStats> days = new java.util.ArrayDeque<>();
-                for (Tag e : h.getList(item, Tag.TAG_COMPOUND)) {
-                    CompoundTag c = (CompoundTag) e;
-                    ListTag vl = c.getList("v", Tag.TAG_COMPOUND);
-                    double[] v = new double[DayStats.COUNT];
-                    for (int i = 0; i < v.length && i < vl.size(); i++) v[i] = vl.getCompound(i).getDouble("v");
-                    days.add(new DayStats(c.getLong("day"), v));
-                }
-                s.history.put(item, days);
-            }
+            loadHistory(t.getCompound("market"), s.history);
             s.carryServings = t.contains("carry") ? t.getDouble("carry") : -1;
             s.hourIndex = t.contains("hour") ? t.getLong("hour") : Long.MIN_VALUE;
             s.day = t.contains("day") ? t.getLong("day") : -1;

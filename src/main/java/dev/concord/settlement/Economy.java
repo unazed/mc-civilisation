@@ -103,6 +103,7 @@ public final class Economy {
     public static void drew(MinecraftServer server, Settlement s, ItemStack item, int count, int kind) {
         if (count <= 0 || item.isEmpty()) return;
         EconomyData.get(server).settlement(s.id()).today.computeIfAbsent(id(item), k -> new double[3])[kind] += count;
+        nudge(s, id(item), -count);
     }
 
     /** A farmer worked a farm for some ticks. */
@@ -117,6 +118,7 @@ public final class Economy {
         String seed = id(crop.getBlock().asItem());
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (ItemStack d : drops) if (!d.isEmpty()) counts.merge(id(d), d.getCount(), Integer::sum);
+        counts.forEach((item, n) -> nudge(s, item, n));
         if (counts.size() > 1) counts.remove(seed); // the seeds are a by-product unless it's all there is
         if (counts.isEmpty()) return;
         MAIN.putIfAbsent(seed, counts.keySet().iterator().next());
@@ -140,23 +142,39 @@ public final class Economy {
 
     // ---- the tick (from Meals, for a loaded settlement) ----
 
+    /** Each colony closes its day within the first 100 ticks of the game day, each settlement within the next 200: spread out by id. */
+    static long colonyOffset(UUID colony) {
+        return Math.floorMod(colony.hashCode(), 100);
+    }
+
+    static long settlementOffset(Settlement s) {
+        return 100 + Math.floorMod(s.id().hashCode(), 200);
+    }
+
     public static void tick(ServerLevel level, ConcordData data, Settlement s, boolean pass) {
         EconomyData eco = EconomyData.get(level.getServer());
         SettlementEcon se = eco.settlement(s.id());
         long now = level.getGameTime();
-        long day = Math.floorDiv(now, 24000L);
         data.colony(s.colonyId()).ifPresent(c -> {
             ColonyEcon ce = eco.colony(c.id());
-            if (ce.day != day) closeColonyDay(level.getServer(), data, eco, c, ce, day);
+            long cday = Math.floorDiv(now - colonyOffset(c.id()), 24000L);
+            if (ce.day != cday) closeColonyDay(level.getServer(), data, eco, c, ce, cday);
         });
+        long offset = settlementOffset(s);
+        long day = Math.floorDiv(now - offset, 24000L);
         if (se.day != day) {
             closeDay(level, data, eco, s, se, se.day >= 0);
             se.day = day;
             eco.setDirty();
         }
+        long hour = Math.floorDiv(now - offset, 1000L);
+        if (se.history.startHour(hour)) sampleHour(level, data, eco, s, se);
         if (pass) {
             accrue(level, data, eco, s);
-            if (now % 2400 == 0) eco.prune(data);
+            if (now % 2400 == 0) {
+                eco.prune(data);
+                STOCK.keySet().removeIf(id -> data.settlement(id).isEmpty());
+            }
         }
         List<VillagerRecord> due = due(level, data, eco, s, se, now);
         if (!due.isEmpty()) sitting(level, data, eco, s, se, due);
@@ -417,13 +435,29 @@ public final class Economy {
 
     // ---- stock, demand, value ----
 
-    /** What the settlement's stockpiles hold, by item id. */
+    /** Stockpile contents per settlement, re-scanned at most every STOCK_TTL ticks and nudged by known draws and harvests in between. */
+    private record StockCache(long at, Map<String, Long> counts) {
+    }
+
+    private static final Map<UUID, StockCache> STOCK = new HashMap<>();
+    private static final long STOCK_TTL = 200;
+
+    /** What the settlement's stockpiles hold, by item id (cached: may be up to 10 s behind changes made by hand). */
     public static Map<String, Long> stock(ServerLevel level, ConcordData data, Settlement s) {
+        long now = level.getGameTime();
+        StockCache c = STOCK.get(s.id());
+        if (c != null && now >= c.at() && now - c.at() < STOCK_TTL) return c.counts();
         Map<String, Long> out = new HashMap<>();
         for (Stockpile sp : Meals.stockpiles(level, data, s)) {
             for (StockpileViewPayload.Entry e : sp.view().entries()) out.merge(id(e.item()), e.count(), Long::sum);
         }
+        STOCK.put(s.id(), new StockCache(now, out));
         return out;
+    }
+
+    private static void nudge(Settlement s, String item, long delta) {
+        StockCache c = STOCK.get(s.id());
+        if (c != null) c.counts().merge(item, delta, (a, b) -> Math.max(0, a + b));
     }
 
     /** Daily demand for an item, by kind (meal, wage, use): the rolling average, or today's if there's none yet. */
@@ -650,32 +684,57 @@ public final class Economy {
         se.mealMeals = 0;
     }
 
-    /** Writes down the day just closed for every item stored or in demand here, keeping the last few days. */
+    /** One sample of an item's market here: stock, demand a day, cover (NaN without demand), labour, scarcity, value. */
+    private static float[] sample(ServerLevel level, ColonyEcon ce, SettlementEcon se, Map<String, Long> stock, String item) {
+        float[] v = new float[dev.concord.sim.History.STATS];
+        double have = stock.getOrDefault(item, 0L);
+        double perDay = demandPerDay(se, item);
+        double labour = labour(level, ce, item), scarcity = scarcity(se, stock, item);
+        v[dev.concord.sim.History.STOCK] = (float) have;
+        v[dev.concord.sim.History.DEMAND] = (float) perDay;
+        v[dev.concord.sim.History.COVER] = perDay > 0 ? (float) Market.cover(have, perDay) : Float.NaN;
+        v[dev.concord.sim.History.LABOUR] = (float) labour;
+        v[dev.concord.sim.History.SCARCITY] = (float) scarcity;
+        v[dev.concord.sim.History.VALUE] = (float) (labour * scarcity);
+        return v;
+    }
+
+    /** Whether an item moves here: in demand, drawn today, or made by the colony's villagers. */
+    private static boolean moving(ColonyEcon ce, SettlementEcon se, String item) {
+        return demandPerDay(se, item) > 0 || se.today.containsKey(item) || worked(ce, item);
+    }
+
+    /** The hourly sample: every tracked item, plus any newly moving one while there's room. */
+    private static void sampleHour(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
+        ColonyEcon ce = eco.colony(s.colonyId());
+        Map<String, Long> stock = stock(level, data, s);
+        dev.concord.sim.History h = se.history;
+        h.setDays(ConcordConfig.HISTORY_DAYS.get());
+        Set<String> items = new HashSet<>(h.tracks.keySet());
+        for (String k : stock.keySet()) if (moving(ce, se, k)) items.add(k);
+        for (String k : se.demand.keySet()) items.add(k);
+        for (String k : se.today.keySet()) items.add(k);
+        int cap = ConcordConfig.HISTORY_ITEMS.get();
+        for (String item : items) {
+            dev.concord.sim.History.Track t = h.track(item, se.day, cap);
+            if (t == null) continue;
+            if (moving(ce, se, item)) t.lastActive = se.day;
+            h.putHour(t, sample(level, ce, se, stock, item));
+        }
+        eco.setDirty();
+    }
+
+    /** The daily sample, at the day's close, for every tracked item; items idle for the whole history drop out. */
     private static void record(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
         ColonyEcon ce = eco.colony(s.colonyId());
         Map<String, Long> stock = stock(level, data, s);
-        Set<String> items = new HashSet<>();
-        stock.forEach((k, n) -> {
-            if (n > 0) items.add(k);
-        });
-        items.addAll(se.demand.keySet());
-        long day = se.day;
-        for (String item : items) {
-            double[] v = new double[EconomyData.DayStats.COUNT];
-            double have = stock.getOrDefault(item, 0L);
-            double perDay = demandPerDay(se, item);
-            v[EconomyData.DayStats.STOCK] = have;
-            v[EconomyData.DayStats.DEMAND] = perDay;
-            v[EconomyData.DayStats.COVER] = perDay > 0 ? Market.cover(have, perDay) : -1;
-            v[EconomyData.DayStats.LABOUR] = labour(level, ce, item);
-            v[EconomyData.DayStats.SCARCITY] = scarcity(se, stock, item);
-            v[EconomyData.DayStats.VALUE] = v[EconomyData.DayStats.LABOUR] * v[EconomyData.DayStats.SCARCITY];
-            java.util.ArrayDeque<EconomyData.DayStats> days = se.history.computeIfAbsent(item, k -> new java.util.ArrayDeque<>());
-            days.addLast(new EconomyData.DayStats(day, v));
-            while (days.size() > EconomyData.HISTORY_DAYS) days.removeFirst();
+        dev.concord.sim.History h = se.history;
+        h.setDays(ConcordConfig.HISTORY_DAYS.get());
+        if (!h.startDay(se.day)) return;
+        for (Map.Entry<String, dev.concord.sim.History.Track> e : h.tracks.entrySet()) {
+            h.putDay(e.getValue(), sample(level, ce, se, stock, e.getKey()));
         }
-        // Items gone from here for a whole week drop out.
-        se.history.values().removeIf(d -> d.isEmpty() || d.peekLast().day() < day - EconomyData.HISTORY_DAYS);
+        h.prune(se.day);
         eco.setDirty();
     }
 
@@ -757,11 +816,10 @@ public final class Economy {
     public static double servingsInStore(ServerLevel level, ConcordData data, Settlement s) {
         SettlementEcon se = EconomyData.get(level.getServer()).settlement(s.id());
         double total = se.carryServings < 0 ? s.foodBalance() / mealPoints() : se.carryServings;
-        for (Stockpile sp : Meals.stockpiles(level, data, s)) {
-            for (StockpileViewPayload.Entry e : sp.view().entries()) {
-                double portion = portion(level, data, s, e.item());
-                if (portion > 0) total += e.count() / portion;
-            }
+        for (Map.Entry<String, Long> e : stock(level, data, s).entrySet()) {
+            if (e.getValue() <= 0) continue;
+            double portion = portion(level, data, s, new ItemStack(item(e.getKey())));
+            if (portion > 0) total += e.getValue() / portion;
         }
         return total;
     }

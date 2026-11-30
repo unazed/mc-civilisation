@@ -107,6 +107,13 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(MarketRequestPayload.TYPE, MarketRequestPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.MarketHistory.send(player, payload.settlement(), payload.item());
+                    }
+                }));
+
         registrar.playToServer(FarmMixPayload.TYPE, FarmMixPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
@@ -205,6 +212,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(WorkbenchViewPayload.TYPE, WorkbenchViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openWorkbench(payload)));
+
+        registrar.playToClient(MarketPayload.TYPE, MarketPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onMarket(payload)));
 
         registrar.playToClient(GranaryViewPayload.TYPE, GranaryViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openGranary(payload)));

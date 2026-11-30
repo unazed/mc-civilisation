@@ -563,12 +563,15 @@
   "concord.screen.timetables.meal.after_work": "after work",
   "concord.screen.timetables.meal.evening": "evening",
   "concord.screen.admin.page.market": "Market",
-  "concord.screen.market.empty": "Nothing recorded yet: each day is written down when it closes, at payday.",
-  "concord.screen.market.day": "d%s",
+  "concord.screen.market.empty": "Nothing recorded yet: items are written down every hour once they're in demand or made here.",
   "concord.screen.market.stat.value": "Value",
   "concord.screen.market.stat.scarcity": "Scarcity",
   "concord.screen.market.stat.cover": "Cover",
   "concord.screen.market.stat.demand": "Demand",
   "concord.screen.market.stat.stock": "Stock",
-  "concord.screen.market.stat.labour": "Labour"
+  "concord.screen.market.stat.labour": "Labour",
+  "concord.screen.market.loading": "Loading…",
+  "concord.screen.market.zoom.all": "all",
+  "concord.screen.market.zoom.week": "7 d",
+  "concord.screen.market.zoom.day": "1 d"
 }

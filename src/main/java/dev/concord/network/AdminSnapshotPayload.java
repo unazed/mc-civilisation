@@ -226,31 +226,14 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 WagesView::new);
     }
 
-    /** One closed day of a commodity: the game day and its values (see EconomyData.DayStats for the order). */
-    public record DayView(long day, List<Double> values) {
-        public static final StreamCodec<ByteBuf, DayView> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_LONG, DayView::day,
-                ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), DayView::values,
-                DayView::new);
-    }
-
-    /** A commodity's last few closed days here. */
-    public record CommodityView(String item, List<DayView> days) {
-        public static final StreamCodec<ByteBuf, CommodityView> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8, CommodityView::item,
-                DayView.STREAM_CODEC.apply(ByteBufCodecs.list()), CommodityView::days,
-                CommodityView::new);
-    }
-
-    /** Beds, food in servings (stored food at its portions plus leftovers), working stockpiles, meals needed a day, wages and market history. */
-    public record Stats(Beds beds, double food, int stockpiles, double need, WagesView wages, List<CommodityView> market) {
+    /** Beds, food in servings (stored food at its portions plus leftovers), working stockpiles, meals needed a day, and wages. */
+    public record Stats(Beds beds, double food, int stockpiles, double need, WagesView wages) {
         public static final StreamCodec<ByteBuf, Stats> STREAM_CODEC = StreamCodec.composite(
                 Beds.STREAM_CODEC, Stats::beds,
                 ByteBufCodecs.DOUBLE, Stats::food,
                 ByteBufCodecs.VAR_INT, Stats::stockpiles,
                 ByteBufCodecs.DOUBLE, Stats::need,
                 WagesView.STREAM_CODEC, Stats::wages,
-                CommodityView.STREAM_CODEC.apply(ByteBufCodecs.list()), Stats::market,
                 Stats::new);
     }
 
@@ -435,21 +418,6 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 ConcordConfig.window(dev.concord.sim.Timetables.STUDY));
     }
 
-    private static List<CommodityView> market(net.minecraft.server.MinecraftServer server, Settlement s) {
-        List<CommodityView> out = new ArrayList<>();
-        dev.concord.data.EconomyData.get(server).settlement(s.id()).history.forEach((item, days) -> {
-            List<DayView> list = new ArrayList<>();
-            for (var d : days) {
-                List<Double> v = new ArrayList<>();
-                for (double x : d.values()) v.add(x);
-                list.add(new DayView(d.day(), v));
-            }
-            out.add(new CommodityView(item, list));
-        });
-        out.sort(java.util.Comparator.comparing(CommodityView::item));
-        return out;
-    }
-
     private static List<MealView> meals(dev.concord.sim.Timetables.Timetable t) {
         return dev.concord.settlement.Economy.sittings(t).stream().map(m -> new MealView(m.hour(), m.kind())).toList();
     }
@@ -497,7 +465,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                         homes == null ? 0 : homes.housing(v.id()), Math.max(0, now - v.arrivedGameTime()), pay), body(level, data, v, now), meals, output));
             }
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
-            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages, market(player.server, s)), policies, villagers, jobs, buildings));
+            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages), policies, villagers, jobs, buildings));
         }
         return new AdminSnapshotPayload(true, colony.name(), list, perDay,
                 dev.concord.settlement.Research.view(player.server, data, colony), timetables(data, colony));

@@ -8,120 +8,291 @@ import java.util.List;
 import java.util.function.DoubleFunction;
 
 /**
- * A line chart over a few columns (days, say). Each series is scaled to its own range, so lines
- * in different units can be overlaid and compared by shape; there's no y axis. A legend under the
- * x labels gives each series' range in its colour. Hovering a column draws a guide down it and a
- * tooltip of every series' value there. NaN values are gaps.
+ * A time chart in stacked panes sharing one x axis (time in hours). Each pane has its own y axis
+ * with round ticks, fixed over the whole data so lines don't move while zooming. The wheel zooms
+ * around the cursor (x only), dragging pans; zoom() jumps to a span ending at the latest data.
+ * Points denser than the pixels are drawn as each pixel column's min to max. NaN values are gaps.
+ * Hovering shows a guide through every pane and each series' nearest value.
  */
 public final class Chart {
-    public static final int LEGEND = 12, LABELS = 11;
-    private static final int GRID = 0xFF2A2A2A, FRAME = 0xFF3A3A3A, GUIDE = 0x60FFFFFF, DIM = 0xFF707070;
+    private static final int AXIS = 40, NAMES = 52, GAP = 6, LABELS = 12;
+    private static final int GRID = 0xFF2A2A2A, FRAME = 0xFF3A3A3A, GUIDE = 0x80FFFFFF, DIM = 0xFF707070;
 
-    /** One line: its name, colour, a value per column (NaN for none), how to show a value, and whether it's dashed. */
-    public record Series(String name, int colour, double[] values, DoubleFunction<String> format, boolean dashed) {
-        double min() {
-            double m = Double.POSITIVE_INFINITY;
-            for (double v : values) if (!Double.isNaN(v)) m = Math.min(m, v);
-            return m;
+    /** A line: its name, colour, points (times in hours, oldest first, and values), how a value reads, dashed or not. */
+    public record Series(String name, int colour, double[] times, double[] values, DoubleFunction<String> format, boolean dashed) {
+    }
+
+    /** A pane: how its axis reads, whether it starts at 0, and its series. */
+    public record Pane(DoubleFunction<String> axis, boolean fromZero, List<Series> series) {
+    }
+
+    /** Names a point in time; step is the tick spacing in hours, so labels can say days or hours. */
+    public interface Clock {
+        String label(double hours, double step);
+
+        String full(double hours);
+    }
+
+    private double viewStart = Double.NaN, viewEnd = Double.NaN;
+    private double domainStart, domainEnd;
+    private final double minSpan, startSpan;
+    private boolean dragging;
+    private double dragX, dragFrom, dragTo;
+
+    /** minSpan: closest zoom (hours); startSpan: the span first shown, ending at the latest data. */
+    public Chart(double minSpan, double startSpan) {
+        this.minSpan = minSpan;
+        this.startSpan = startSpan;
+    }
+
+    private static Rect plot(Rect r) {
+        return new Rect(r.x() + AXIS, r.y(), Math.max(10, r.w() - AXIS - NAMES), Math.max(10, r.h() - LABELS));
+    }
+
+    /** Shows the last `span` hours (or everything, if it's less). */
+    public void zoom(double span) {
+        double s = Math.max(minSpan, Math.min(span, Math.max(minSpan, domainEnd - domainStart)));
+        viewEnd = domainEnd;
+        viewStart = viewEnd - s;
+    }
+
+    /** The span shown now, in hours. */
+    public double span() {
+        return Double.isNaN(viewStart) ? startSpan : viewEnd - viewStart;
+    }
+
+    private void clampView() {
+        double span = Math.max(minSpan, Math.min(viewEnd - viewStart, Math.max(minSpan, domainEnd - domainStart)));
+        if (viewEnd > domainEnd) viewEnd = domainEnd;
+        viewStart = viewEnd - span;
+        if (viewStart < domainStart && domainEnd - domainStart >= span) {
+            viewStart = domainStart;
+            viewEnd = viewStart + span;
         }
+    }
 
-        double max() {
-            double m = Double.NEGATIVE_INFINITY;
-            for (double v : values) if (!Double.isNaN(v)) m = Math.max(m, v);
-            return m;
+    // ---- input ----
+
+    public boolean scroll(Rect r, double mx, double my, double amount) {
+        Rect p = plot(r);
+        if (!r.contains(mx, my) || Double.isNaN(viewStart)) return false;
+        double t = viewStart + (mx - p.x()) / p.w() * (viewEnd - viewStart);
+        double f = amount > 0 ? 0.8 : 1.25;
+        viewStart = t - (t - viewStart) * f;
+        viewEnd = t + (viewEnd - t) * f;
+        if (viewEnd - viewStart < minSpan) {
+            double mid = (viewStart + viewEnd) / 2;
+            viewStart = mid - minSpan / 2;
+            viewEnd = mid + minSpan / 2;
         }
+        clampView();
+        return true;
     }
 
-    private Chart() {
+    public boolean press(Rect r, double mx, double my) {
+        if (!plot(r).contains(mx, my) || Double.isNaN(viewStart)) return false;
+        dragging = true;
+        dragX = mx;
+        dragFrom = viewStart;
+        dragTo = viewEnd;
+        return true;
     }
 
-    /** The plot area inside r, leaving room for the x labels and the legend below. */
-    public static Rect plot(Rect r) {
-        return new Rect(r.x(), r.y(), r.w(), Math.max(10, r.h() - LABELS - LEGEND));
+    public boolean drag(Rect r, double mx) {
+        if (!dragging) return false;
+        double shift = (mx - dragX) / plot(r).w() * (dragTo - dragFrom);
+        viewStart = dragFrom - shift;
+        viewEnd = dragTo - shift;
+        clampView();
+        return true;
     }
 
-    private static int columnX(Rect p, int i, int n) {
-        int pad = 8;
-        return n <= 1 ? p.x() + p.w() / 2 : p.x() + pad + (int) Math.round((p.w() - 2.0 * pad) * i / (n - 1));
+    public boolean release() {
+        boolean was = dragging;
+        dragging = false;
+        return was;
     }
 
-    private static int valueY(Rect p, double v, double min, double max) {
-        int pad = 6;
-        double t = max - min < 1e-12 ? 0.5 : (v - min) / (max - min);
-        return p.bottom() - pad - (int) Math.round((p.h() - 2.0 * pad) * t);
+    // ---- drawing ----
+
+    private static double niceStep(double range, int ticks) {
+        double raw = range / Math.max(1, ticks);
+        double mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        double n = raw / mag;
+        return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
     }
 
-    public static void render(GuiGraphics g, UiContext ui, Rect r, List<String> columns, List<Series> series) {
+    private static final double[] TIME_STEPS = {1, 3, 6, 12, 24, 48, 168, 336};
+
+    public void render(GuiGraphics g, UiContext ui, Rect r, List<Pane> panes, Clock clock) {
         var font = ui.font();
         Rect p = plot(r);
-        int n = columns.size();
-        g.fill(p.x(), p.y(), p.right(), p.bottom(), 0x40000000);
-        for (int i = 0; i < n; i++) {
-            int x = columnX(p, i, n);
-            g.fill(x, p.y() + 1, x + 1, p.bottom() - 1, GRID);
-            String label = columns.get(i);
-            g.drawString(font, label, x - font.width(label) / 2, p.bottom() + 2, DIM);
+        // The data's time range sets the domain; the view starts as the latest startSpan hours.
+        double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+        for (Pane pane : panes) for (Series s : pane.series()) for (int i = 0; i < s.times().length; i++) {
+            if (Double.isNaN(s.values()[i])) continue;
+            lo = Math.min(lo, s.times()[i]);
+            hi = Math.max(hi, s.times()[i]);
         }
-        g.renderOutline(p.x(), p.y(), p.w(), p.h(), FRAME);
+        if (panes.isEmpty() || Double.isInfinite(lo)) {
+            g.renderOutline(p.x(), p.y(), p.w(), p.h(), FRAME);
+            return;
+        }
+        domainStart = lo;
+        domainEnd = Math.max(hi, lo + minSpan);
+        if (Double.isNaN(viewStart)) zoom(startSpan);
+        else clampView();
+        double vs = viewStart, ve = viewEnd, span = ve - vs;
 
-        for (Series s : series) {
-            double min = s.min(), max = s.max();
-            if (Double.isInfinite(min)) continue;
-            int px = 0, py = 0;
-            boolean have = false;
-            for (int i = 0; i < n && i < s.values().length; i++) {
-                double v = s.values()[i];
-                if (Double.isNaN(v)) {
-                    have = false;
-                    continue;
-                }
-                int x = columnX(p, i, n), y = valueY(p, v, min, max);
-                if (have) line(g, px, py, x, y, s.colour(), s.dashed());
-                g.fill(x - 1, y - 1, x + 2, y + 2, s.colour());
-                px = x;
-                py = y;
-                have = true;
+        int n = panes.size();
+        int paneH = (p.h() - GAP * (n - 1)) / n;
+        // Time ticks: the finest step that leaves room for labels.
+        double step = TIME_STEPS[TIME_STEPS.length - 1];
+        for (double st : TIME_STEPS) {
+            if (st / span * p.w() >= 46) {
+                step = st;
+                break;
             }
         }
+        List<Double> ticks = new ArrayList<>();
+        for (double t = Math.ceil(vs / step) * step; t <= ve; t += step) ticks.add(t);
 
-        // Legend: each series with its range.
-        int lx = r.x(), ly = p.bottom() + LABELS + 1;
-        for (Series s : series) {
-            double min = s.min(), max = s.max();
-            String text = s.name() + (Double.isInfinite(min) ? " —"
-                    : " " + s.format().apply(min) + (max - min > 1e-9 ? "–" + s.format().apply(max) : ""));
-            g.fill(lx, ly + 3, lx + 6, ly + 5, s.colour());
-            g.drawString(font, text, lx + 9, ly, s.colour());
-            lx += 9 + font.width(text) + 12;
-        }
-
-        // Hover: the nearest column's values.
         int mx = ui.mouseX(), my = ui.mouseY();
-        if (n == 0 || !p.contains(mx, my)) return;
-        int best = 0;
-        for (int i = 1; i < n; i++) if (Math.abs(columnX(p, i, n) - mx) < Math.abs(columnX(p, best, n) - mx)) best = i;
-        int gx = columnX(p, best, n);
-        g.fill(gx, p.y() + 1, gx + 1, p.bottom() - 1, GUIDE);
+        boolean hover = p.contains(mx, my) && !dragging;
+        double hoverT = vs + (mx - p.x()) / (double) p.w() * span;
         List<Component> tip = new ArrayList<>();
-        tip.add(Component.literal(columns.get(best)));
-        for (Series s : series) {
-            double v = best < s.values().length ? s.values()[best] : Double.NaN;
-            tip.add(Component.literal(s.name() + ": " + (Double.isNaN(v) ? "—" : s.format().apply(v))).withColor(s.colour()));
+        if (hover) tip.add(Component.literal(clock.full(hoverT)));
+
+        for (int k = 0; k < n; k++) {
+            Pane pane = panes.get(k);
+            Rect pr = new Rect(p.x(), p.y() + k * (paneH + GAP), p.w(), paneH);
+            // y range over everything stored, so zooming never rescales.
+            double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
+            for (Series s : pane.series()) for (double v : s.values()) {
+                if (Double.isNaN(v)) continue;
+                min = Math.min(min, v);
+                max = Math.max(max, v);
+            }
+            if (Double.isInfinite(min)) {
+                min = 0;
+                max = 1;
+            }
+            if (pane.fromZero() && min > 0) min = 0;
+            if (max - min < 1e-9) {
+                max += Math.max(1e-3, Math.abs(max) * 0.1);
+                min -= pane.fromZero() ? 0 : Math.max(1e-3, Math.abs(min) * 0.1);
+            }
+            double ys = niceStep(max - min, 3);
+            double ymin = Math.floor(min / ys) * ys, ymax = Math.ceil(max / ys) * ys;
+            if (pane.fromZero()) ymin = Math.max(0, ymin);
+
+            g.fill(pr.x(), pr.y(), pr.right(), pr.bottom(), 0x40000000);
+            for (double y = ymin; y <= ymax + ys / 2; y += ys) {
+                int py = yOf(pr, y, ymin, ymax);
+                g.fill(pr.x() + 1, py, pr.right() - 1, py + 1, GRID);
+                String label = pane.axis().apply(Math.abs(y) < ys / 1e6 ? 0 : y);
+                g.drawString(font, label, pr.x() - 4 - font.width(label), py - 4, DIM);
+            }
+            for (double t : ticks) {
+                int x = xOf(pr, t, vs, ve);
+                g.fill(x, pr.y() + 1, x + 1, pr.bottom() - 1, GRID);
+            }
+            g.renderOutline(pr.x(), pr.y(), pr.w(), pr.h(), FRAME);
+
+            g.enableScissor(pr.x() + 1, pr.y() + 1, pr.right() - 1, pr.bottom() - 1);
+            for (Series s : pane.series()) draw(g, pr, s, vs, ve, ymin, ymax);
+            g.disableScissor();
+
+            int ny = pr.y() + 2;
+            for (Series s : pane.series()) {
+                g.drawString(font, s.name(), pr.right() + 5, ny, s.colour());
+                ny += 10;
+            }
+            if (hover) {
+                for (Series s : pane.series()) {
+                    double v = nearest(s, hoverT, Math.max(span / p.w() * 6, 1.01));
+                    tip.add(Component.literal(s.name() + ": " + (Double.isNaN(v) ? "—" : s.format().apply(v))).withColor(s.colour()));
+                }
+            }
         }
-        ui.tooltip(tip);
+        for (double t : ticks) {
+            String label = clock.label(t, step);
+            int x = xOf(p, t, vs, ve);
+            g.drawString(font, label, Math.max(p.x(), Math.min(p.right() - font.width(label), x - font.width(label) / 2)), p.bottom() + 3, DIM);
+        }
+        if (hover) {
+            g.fill(mx, p.y(), mx + 1, p.bottom(), GUIDE);
+            ui.tooltip(tip);
+        }
     }
 
-    /** A 1-pixel line from (x0, y0) to (x1, y1), dashed if asked. */
+    private static int xOf(Rect r, double t, double vs, double ve) {
+        return r.x() + (int) Math.round((t - vs) / (ve - vs) * (r.w() - 1));
+    }
+
+    private static int yOf(Rect r, double v, double min, double max) {
+        double f = (v - min) / (max - min);
+        return r.bottom() - 2 - (int) Math.round(f * (r.h() - 4));
+    }
+
+    private static double nearest(Series s, double t, double within) {
+        double best = Double.NaN, dist = within;
+        for (int i = 0; i < s.times().length; i++) {
+            double d = Math.abs(s.times()[i] - t);
+            if (d <= dist && !Double.isNaN(s.values()[i])) {
+                dist = d;
+                best = s.values()[i];
+            }
+        }
+        return best;
+    }
+
+    /** Lines between points; where several points share a pixel column, that column's min to max. */
+    private static void draw(GuiGraphics g, Rect r, Series s, double vs, double ve, double ymin, double ymax) {
+        double[] ts = s.times(), vals = s.values();
+        int lastX = Integer.MIN_VALUE, lastY = 0, colX = Integer.MIN_VALUE, colMin = 0, colMax = 0;
+        boolean joined = false;
+        double pad = (ve - vs) * 0.02;
+        int sparse = 0;
+        for (int i = 0; i < ts.length; i++) if (ts[i] >= vs && ts[i] <= ve && !Double.isNaN(vals[i])) sparse++;
+        boolean dots = sparse > 0 && sparse <= r.w() / 8;
+        for (int i = 0; i < ts.length; i++) {
+            double v = vals[i];
+            if (Double.isNaN(v)) {
+                joined = false;
+                continue;
+            }
+            if (ts[i] < vs - pad * 50 || ts[i] > ve + pad * 50) {
+                joined = false;
+                continue;
+            }
+            int x = xOf(r, ts[i], vs, ve), y = yOf(r, v, ymin, ymax);
+            if (x == colX) {
+                colMin = Math.min(colMin, y);
+                colMax = Math.max(colMax, y);
+                g.fill(x, colMin, x + 1, colMax + 1, s.colour());
+                lastY = y;
+                continue;
+            }
+            if (joined) line(g, lastX, lastY, x, y, s.colour(), s.dashed());
+            if (dots) g.fill(x - 1, y - 1, x + 2, y + 2, s.colour());
+            colX = x;
+            colMin = colMax = y;
+            lastX = x;
+            lastY = y;
+            joined = true;
+        }
+    }
+
     private static void line(GuiGraphics g, int x0, int y0, int x1, int y1, int colour, boolean dashed) {
         int steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
         if (steps == 0) return;
+        if (steps > 4000) return; // far off-screen: nothing to see
         int px = x0, py = y0;
         for (int i = 1; i <= steps; i++) {
             int x = x0 + (int) Math.round((x1 - x0) * (double) i / steps);
             int y = y0 + (int) Math.round((y1 - y0) * (double) i / steps);
-            if (!dashed || (i / 3) % 2 == 0) {
-                g.fill(Math.min(px, x), Math.min(py, y), Math.max(px, x) + 1, Math.max(py, y) + 1, colour);
-            }
+            if (!dashed || (i / 3) % 2 == 0) g.fill(Math.min(px, x), Math.min(py, y), Math.max(px, x) + 1, Math.max(py, y) + 1, colour);
             px = x;
             py = y;
         }

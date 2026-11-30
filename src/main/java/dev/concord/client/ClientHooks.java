@@ -79,6 +79,10 @@ public final class ClientHooks {
         }
     }
 
+    public static void onMarket(dev.concord.network.MarketPayload payload) {
+        ClientState.market = payload;
+    }
+
     public static void onHighlight(HighlightPayload payload) {
         ClientState.highlight(payload.blocks(), payload.red());
     }

@@ -12,8 +12,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   text, stepper, dropdown, toggle, link, expander; `form()` for a list of labelled controls), `Tree`
   (groups with children as table rows) and `Folds` (fold state; lists that can grow without limit
   start folded, `Folds.closed()`) and `Split` (draggable divider between side-by-side areas,
-  remembered for the session) and `Chart` (lines over a few columns, each series on its own
-  scale, legend with ranges, hover tooltip per column). Only design a new
+  remembered for the session) and `Chart` (a time chart: stacked panes by unit sharing one x
+  axis, y fixed over all data, wheel zoom and drag pan, hover tooltip). Only design a new
   component when something is sufficiently different, then add it to the kit and to this list.
 - **Keep GUIs lean.** No obvious or explanatory filler (formulas, "materials come from the stockpiles").
   Tooltips for breakdowns are welcome.
@@ -49,8 +49,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays), `Granary`, `Wages`, `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay) |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Deposits`, `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item) |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` and goals (`SleepAtHome`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord`, `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
@@ -70,6 +70,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   wake / after work / midday by timetable (game-time fallback with the daylight cycle off). Value =
   colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of cover).
   Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
+  Day closes are staggered by id (colonies in the first 100 ticks, settlements the next 200).
+  Economy reads stock through a 10 s cache (`Economy.stock`): never scan stockpiles on a hot path.
+  Market history is fetched on demand (`MarketRequestPayload`), never pushed in the snapshot.
 - **Jobs:** `JobAllocation` fills workplaces by priority (farms before desks on a tie). Each opening
   goes to the most experienced free villager, then the longest-serving; a higher priority bumps the
   newest worker from a lower one. Nobody moves without a reason; pinned villagers never move.

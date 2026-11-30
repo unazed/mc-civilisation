@@ -17,6 +17,9 @@ import java.util.Map;
 
 /** What the client currently knows about claims and marks. Reset on logout. */
 public final class ClientState {
+    /** The last commodity history the server sent (Market page). */
+    public static dev.concord.network.MarketPayload market;
+
     public static final int MAP_RADIUS = 8;
     /** The claim map's current zoom (radius in chunks); remembered between openings. */
     public static int mapRadius = MAP_RADIUS;
