@@ -30,6 +30,8 @@ import static dev.concord.client.admin.Admin.*;
  */
 public final class JobsPage implements Page {
     private static final int DETAIL = 150;
+    /** Table | details: drag to resize. */
+    private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:jobs", dev.concord.client.ui.Split.Keep.RIGHT, DETAIL, 120, 100, 10);
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
     private final Table<WorkplaceView> table;
@@ -80,9 +82,10 @@ public final class JobsPage implements Page {
         var font = ui.font();
         g.drawString(font, name(s), a.x(), a.y(), GOLD);
         Rect body = a.below(ROW + 6, 0);
-        Rect list = body.left(body.w() - DETAIL - 10).top(body.h() - ROW - 6);
+        Rect list = split.left(body).top(body.h() - ROW - 6);
         table.setRows(s.jobs());
         table.render(g, ui, list);
+        split.render(g, body, ui.mouseX(), ui.mouseY());
 
         // Who's free and who's short, under the table.
         int fy = body.bottom() - ROW + 2;
@@ -97,7 +100,7 @@ public final class JobsPage implements Page {
         }
         ui.tooltipIf(new Rect(list.x(), fy - 1, font.width(line) + 2, 10), tip);
 
-        Rect d = body.rightOf(body.w() - DETAIL, 0);
+        Rect d = split.right(body);
         WorkplaceView w = table.selected();
         if (w == null) {
             if (!s.jobs().isEmpty()) Page.wrapped(g, font, Component.translatable("concord.screen.admin.pick_workplace"), d.x(), d.y() + 2, d.w(), GREY);
@@ -122,12 +125,28 @@ public final class JobsPage implements Page {
         this.ui = ui;
         if (links.click(ui, x, y)) return true;
         Rect body = a.below(ROW + 6, 0);
-        return table.click(ui, body.left(body.w() - DETAIL - 10).top(body.h() - ROW - 6), x, y, button);
+        if (button == 0 && split.press(body, x, y)) {
+            if (!split.dragging()) ui.rebuild();
+            return true;
+        }
+        return table.click(ui, split.left(body).top(body.h() - ROW - 6), x, y, button);
     }
 
     @Override
     public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
         Rect body = a.below(ROW + 6, 0);
-        return table.scroll(body.left(body.w() - DETAIL - 10).top(body.h() - ROW - 6), x, y, amount);
+        return table.scroll(split.left(body).top(body.h() - ROW - 6), x, y, amount);
+    }
+
+    @Override
+    public boolean drag(UiContext ui, Rect a, double x, double y) {
+        return split.drag(a.below(ROW + 6, 0), x);
+    }
+
+    @Override
+    public boolean release(UiContext ui, Rect a) {
+        if (!split.release()) return false;
+        ui.rebuild();
+        return true;
     }
 }

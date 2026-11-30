@@ -36,6 +36,8 @@ import static dev.concord.client.admin.Admin.*;
  */
 public final class TimetablesPage implements Page {
     private static final int LIST_W = 120, BLOCK_ROW = 14, STRIP_H = 10, BLOCKS_W = 186;
+    /** List | editor: drag to resize. */
+    private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:timetables", dev.concord.client.ui.Split.Keep.LEFT, LIST_W, 60, 200, 14);
     private static final long CONFIRM_MS = 4000;
     private static final Map<String, Integer> COLOURS = Map.of(
             Timetables.JOB, 0xFF7E9CC0, Timetables.FARM, 0xFF5DCAA5, Timetables.STUDY, 0xFFAFA9EC);
@@ -97,7 +99,11 @@ public final class TimetablesPage implements Page {
     }
 
     private Rect editor(Rect a) {
-        return a.rightOf(LIST_W + 14, 0);
+        return split.right(a);
+    }
+
+    private int listW(Rect a) {
+        return split.left(a).w();
     }
 
     @Override
@@ -172,12 +178,13 @@ public final class TimetablesPage implements Page {
         }
 
         // The list, and a ruler between it and the editor.
-        g.fill(a.x() + LIST_W + 6, a.y() - 2, a.x() + LIST_W + 7, a.bottom(), 0xFF404040);
+        split.render(g, new Rect(a.x(), a.y() - 2, a.w(), a.h() + 2), ui.mouseX(), ui.mouseY());
         int y = a.y();
-        row(g, ui, a, y, Component.translatable("concord.screen.timetables.standard").getString(), selected.isEmpty(), DIM);
+        int lw = listW(a);
+        row(g, ui, a, lw, y, Component.translatable("concord.screen.timetables.standard").getString(), selected.isEmpty(), DIM);
         for (TimetableView t : v.list()) {
             y += ROW;
-            row(g, ui, a, y, t.name(), t.name().equals(selected), WHITE);
+            row(g, ui, a, lw, y, t.name(), t.name().equals(selected), WHITE);
         }
 
         // The selected timetable.
@@ -285,9 +292,9 @@ public final class TimetablesPage implements Page {
         return String.format("%02d–%02d", start, end == 0 ? 24 : end);
     }
 
-    private void row(GuiGraphics g, UiContext ui, Rect a, int y, String name, boolean selected, int colour) {
-        if (selected) g.fill(a.x() - 2, y - 2, a.x() + LIST_W, y + ROW - 2, 0x40FFFFFF);
-        Page.text(g, ui.font(), name, a.x(), y, LIST_W - 4, selected ? GOLD : colour);
+    private void row(GuiGraphics g, UiContext ui, Rect a, int lw, int y, String name, boolean selected, int colour) {
+        if (selected) g.fill(a.x() - 2, y - 2, a.x() + lw, y + ROW - 2, 0x40FFFFFF);
+        Page.text(g, ui.font(), name, a.x(), y, lw - 4, selected ? GOLD : colour);
     }
 
     private Map<UUID, String> names() {
@@ -298,9 +305,13 @@ public final class TimetablesPage implements Page {
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
+        if (button == 0 && split.press(new Rect(a.x(), a.y() - 2, a.w(), a.h() + 2), x, y)) {
+            if (!split.dragging()) ui.rebuild();
+            return true;
+        }
         TimetableView t = current();
         if (t != null && blocks.click(ui, blocksRect(editor(a)), x, y, button)) return true;
-        if (x < a.x() - 2 || x >= a.x() + LIST_W) return false;
+        if (x < a.x() - 2 || x >= a.x() + listW(a)) return false;
         int i = (int) Math.floor((y - a.y() + 2) / ROW);
         List<TimetableView> list = view().list();
         if (i < 0 || i > list.size()) return false;
@@ -323,5 +334,17 @@ public final class TimetablesPage implements Page {
     public void focus(String focus) {
         if (focus != null) Optional.of(focus).filter(f -> f.isEmpty() || view().list().stream().anyMatch(t -> t.name().equals(f)))
                 .ifPresent(f -> selected = f);
+    }
+
+    @Override
+    public boolean drag(UiContext ui, Rect a, double x, double y) {
+        return split.drag(new Rect(a.x(), a.y() - 2, a.w(), a.h() + 2), x);
+    }
+
+    @Override
+    public boolean release(UiContext ui, Rect a) {
+        if (!split.release()) return false;
+        ui.rebuild();
+        return true;
     }
 }

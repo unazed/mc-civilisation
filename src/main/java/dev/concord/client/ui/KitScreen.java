@@ -32,6 +32,28 @@ public abstract class KitScreen extends Screen implements UiContext {
         return false;
     }
 
+    /** The mouse moved with a button held (a Split being dragged, say). */
+    protected boolean dragged(double x, double y) {
+        return false;
+    }
+
+    /** The mouse button came up. */
+    protected boolean released(double x, double y) {
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (dragged(x, y)) return true;
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (released(x, y)) return true;
+        return super.mouseReleased(x, y, button);
+    }
+
     @Override
     public Font font() {
         return font;

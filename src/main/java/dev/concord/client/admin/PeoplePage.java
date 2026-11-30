@@ -28,6 +28,8 @@ import static dev.concord.client.admin.Admin.*;
 /** A settlement's villagers as a table; the selected one's details, pin and assignment on the right. */
 public final class PeoplePage implements Page {
     private static final int DETAIL = 180;
+    /** Table | details: drag to resize. */
+    private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:people", dev.concord.client.ui.Split.Keep.RIGHT, DETAIL, 120, 150, 10);
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
     private final Table<VillagerView> table;
@@ -88,7 +90,7 @@ public final class PeoplePage implements Page {
         VillagerView v = selected();
         SettlementView s = settlement(data, id).orElse(null);
         if (v == null || s == null) return;
-        Rect d = a.rightOf(a.w() - DETAIL, 0);
+        Rect d = split.right(a);
         int y = a.bottom() - 20;
         Button pin = ui.add(Button.builder(Component.translatable(v.body().pinned() ? "concord.screen.admin.unpin" : "concord.screen.admin.pin"),
                 b -> send(BlockPos.ZERO, v.id(), v.body().pinned() ? "unpin" : "pin")).bounds(d.x(), y, 70, 20).build());
@@ -117,9 +119,10 @@ public final class PeoplePage implements Page {
         g.drawString(ui.font(), name(s), a.x(), a.y(), GOLD);
         Rect body = a.below(ROW + 6, 0);
         table.setRows(s.villagers());
-        table.render(g, ui, body.left(body.w() - DETAIL - 10));
+        table.render(g, ui, split.left(body));
+        split.render(g, body, ui.mouseX(), ui.mouseY());
         VillagerView v = selected();
-        Rect d = body.rightOf(body.w() - DETAIL, 0);
+        Rect d = split.right(body);
         if (v == null) {
             if (!s.villagers().isEmpty()) Page.wrapped(g, ui.font(), Component.translatable("concord.screen.admin.pick_villager"), d.x(), d.y() + 2, d.w(), GREY);
             return;
@@ -223,8 +226,12 @@ public final class PeoplePage implements Page {
             return true;
         }
         Rect body = a.below(ROW + 6, 0);
+        if (button == 0 && split.press(body, x, y)) {
+            if (!split.dragging()) ui.rebuild();
+            return true;
+        }
         String before = widgetKey();
-        boolean used = table.click(ui, body.left(body.w() - DETAIL - 10), x, y, button);
+        boolean used = table.click(ui, split.left(body), x, y, button);
         if (!before.equals(widgetKey())) ui.rebuild();
         return used;
     }
@@ -232,6 +239,18 @@ public final class PeoplePage implements Page {
     @Override
     public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
         Rect body = a.below(ROW + 6, 0);
-        return table.scroll(body.left(body.w() - DETAIL - 10), x, y, amount);
+        return table.scroll(split.left(body), x, y, amount);
+    }
+
+    @Override
+    public boolean drag(UiContext ui, Rect a, double x, double y) {
+        return split.drag(a.below(ROW + 6, 0), x);
+    }
+
+    @Override
+    public boolean release(UiContext ui, Rect a) {
+        if (!split.release()) return false;
+        ui.rebuild();
+        return true;
     }
 }

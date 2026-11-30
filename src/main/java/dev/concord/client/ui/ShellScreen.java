@@ -16,6 +16,8 @@ import java.util.Map;
  */
 public abstract class ShellScreen extends Screen implements UiContext {
     private static final int MARGIN = 8, SIDEBAR = 112, GAP = 10, FOOTER = 32;
+    /** Between the sidebar and the page: drag to resize. */
+    private final Split split = new Split(getClass().getName() + ":sidebar", Split.Keep.LEFT, SIDEBAR, 60, 160, GAP);
     protected final Sidebar sidebar = new Sidebar();
     private final Map<String, Page> pages = new HashMap<>();
     private String path;
@@ -56,13 +58,18 @@ public abstract class ShellScreen extends Screen implements UiContext {
         pages.keySet().removeIf(p -> !sidebar.has(p));
     }
 
+    /** The whole space the sidebar and page share; the split divides it. */
+    private Rect body() {
+        return new Rect(MARGIN, MARGIN, width - 2 * MARGIN, height - MARGIN - FOOTER - 4);
+    }
+
     private Rect sidebarRect() {
-        return new Rect(MARGIN, MARGIN, SIDEBAR, height - MARGIN - FOOTER - 4);
+        return split.left(body());
     }
 
     protected Rect area() {
-        int x = MARGIN + SIDEBAR + GAP;
-        return new Rect(x, MARGIN + 2, width - x - MARGIN, height - MARGIN - FOOTER - 6);
+        Rect r = split.right(body());
+        return new Rect(r.x(), MARGIN + 2, r.w(), height - MARGIN - FOOTER - 6);
     }
 
     @Override
@@ -142,8 +149,6 @@ public abstract class ShellScreen extends Screen implements UiContext {
         super.renderBackground(g, mouseX, mouseY, partialTick);
         g.fill(4, 4, width - 4, height - 4, 0xC0101010);
         g.renderOutline(4, 4, width - 8, height - 8, 0xFF3A3A3A);
-        int dx = MARGIN + SIDEBAR + GAP / 2;
-        g.fill(dx, 4, dx + 1, height - FOOTER, 0xFF3A3A3A);
         g.fill(4, height - FOOTER, width - 4, height - FOOTER + 1, 0xFF3A3A3A);
     }
 
@@ -158,6 +163,7 @@ public abstract class ShellScreen extends Screen implements UiContext {
             mx = -1;
             my = -1;
         }
+        split.render(g, new Rect(MARGIN, 4, width - 2 * MARGIN, height - FOOTER - 4), mx, my);
         sidebar.render(g, font, sidebarRect(), path, mx, my);
         Page p = page();
         if (p != null) p.render(g, this, area());
@@ -176,6 +182,10 @@ public abstract class ShellScreen extends Screen implements UiContext {
             open.click(font, x, y, width, height);
             return true;
         }
+        if (button == 0 && split.press(new Rect(MARGIN, 4, width - 2 * MARGIN, height - FOOTER - 4), x, y)) {
+            if (!split.dragging()) rebuildWidgets(); // a double-click reset it
+            return true;
+        }
         if (super.mouseClicked(x, y, button)) return true;
         String open = sidebar.click(sidebarRect(), x, y);
         if (open != null) {
@@ -184,6 +194,25 @@ public abstract class ShellScreen extends Screen implements UiContext {
         }
         Page p = page();
         return p != null && p.click(this, area(), x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (split.drag(body(), x)) return true;
+        Page p = page();
+        if (p != null && p.drag(this, area(), x, y)) return true;
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (split.release()) {
+            rebuildWidgets(); // widgets sit where the page was
+            return true;
+        }
+        Page p = page();
+        if (p != null && p.release(this, area())) return true;
+        return super.mouseReleased(x, y, button);
     }
 
     @Override

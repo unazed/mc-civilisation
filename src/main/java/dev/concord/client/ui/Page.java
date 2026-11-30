@@ -21,6 +21,16 @@ public interface Page {
         return false;
     }
 
+    /** The mouse moved with a button held (a Split being dragged, say). */
+    default boolean drag(UiContext ui, Rect area, double x, double y) {
+        return false;
+    }
+
+    /** The mouse button came up. */
+    default boolean release(UiContext ui, Rect area) {
+        return false;
+    }
+
     /** Something to select or show, from a link. */
     default void focus(String focus) {
     }
