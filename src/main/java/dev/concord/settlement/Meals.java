@@ -61,6 +61,7 @@ public final class Meals {
             if (embodyTick && s.dimension().equals(dim) && level.isLoaded(s.townHall())) {
                 Villagers.embodyMissing(level, data, s);
                 Homes.refresh(level, data, s);
+                checkReach(level, data, s);
             }
             if (!s.dimension().equals(dim) || s.lastMeal() == meal) continue;
             if (s.lastMeal() < 0 || !level.isLoaded(s.townHall())) {
@@ -69,6 +70,17 @@ public final class Meals {
             }
             eat(level, data, s);
             data.setMealState(s, meal, s.foodBalance());
+        }
+    }
+
+    /** Re-checks (when stale) that each embodied villager can still walk to their bed from where they are. */
+    private static void checkReach(ServerLevel level, ConcordData data, Settlement s) {
+        for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
+            Homes.Bed bed = Homes.homeOf(v.id());
+            if (bed == null || v.entity() == null) continue;
+            if (level.getEntity(v.entity()) instanceof net.minecraft.world.entity.PathfinderMob mob && !mob.isSleeping()) {
+                Access.refresh(mob, bed.access());
+            }
         }
     }
 

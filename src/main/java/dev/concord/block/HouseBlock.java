@@ -103,7 +103,8 @@ public class HouseBlock extends Block implements ControllerBlock {
         } else {
             Homes.House h = house.get();
             sp.displayClientMessage(Component.translatable("concord.house.status", h.floorArea(), h.capacity(), h.beds(),
-                    h.residents().isEmpty() ? "-" : String.join(", ", h.residents())), true);
+                    h.residents().isEmpty() ? "-" : String.join(", ", h.residents()))
+                    .append(h.blocked() > 0 ? Component.translatable("concord.house.blocked", h.blocked()) : Component.empty()), true);
         }
         return InteractionResult.CONSUME;
     }

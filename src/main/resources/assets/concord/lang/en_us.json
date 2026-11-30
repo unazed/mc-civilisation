@@ -247,5 +247,6 @@
   "concord.screen.admin.row.overcrowded": "Unused (no floor space)",
   "concord.screen.admin.row.stockpiles": "Stockpiles",
   "concord.screen.admin.no_villagers": "No villagers here.",
-  "concord.screen.admin.population": "%s villager(s)"
+  "concord.screen.admin.population": "%s villager(s)",
+  "concord.house.blocked": " · %s bed(s) with no floor beside them"
 }

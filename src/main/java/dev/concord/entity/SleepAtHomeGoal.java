@@ -1,33 +1,30 @@
 package dev.concord.entity;
 
+import dev.concord.settlement.Access;
 import dev.concord.settlement.Homes;
 import dev.concord.debug.DebugLog;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.UUID;
 
 /**
  * At night, walk to your own bed and sleep in it; get up in the morning.
  * <p>
- * Walks to a free floor cell beside the bed, never the bed itself: a bed isn't somewhere you can
- * stand, so a path "to the bed" ends wherever the pathfinder gets closest, which can be outside,
- * behind the wall the bed is against. Partial paths are ignored for the same reason; with no full
- * path the villager gives up for a while instead of hugging the wall.
+ * Walks to floor beside the bed inside its structure's working space, never the bed itself, and
+ * only along a complete path ({@link Access}); a path "to the bed" could end outside, behind the
+ * wall it's against. With no complete path the villager gives up for a while, and Homes may give
+ * the bed to someone who can reach it.
  */
 public class SleepAtHomeGoal extends Goal {
     private static final double SLEEP_REACH = 1.6;
     private final ConcordVillager villager;
+    private Homes.Bed home;
     private BlockPos bed;
     private static final int GIVE_UP_TICKS = 200;
     private int repath;
@@ -38,7 +35,7 @@ public class SleepAtHomeGoal extends Goal {
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
     }
 
-    private BlockPos home() {
+    private Homes.Bed home() {
         UUID id = villager.recordId().orElse(null);
         return id == null ? null : Homes.homeOf(id);
     }
@@ -53,13 +50,14 @@ public class SleepAtHomeGoal extends Goal {
     @Override
     public boolean canUse() {
         if (!villager.level().isNight() || villager.tickCount < giveUpUntil) return false;
-        bed = home();
+        home = home();
+        bed = home == null ? null : home.head();
         return usable(bed);
     }
 
     @Override
     public boolean canContinueToUse() {
-        return villager.level().isNight() && usable(bed) && bed.equals(home());
+        return villager.level().isNight() && usable(bed) && home.equals(home());
     }
 
     @Override
@@ -76,7 +74,7 @@ public class SleepAtHomeGoal extends Goal {
             villager.startSleeping(bed);
         } else if (--repath <= 0) {
             repath = 20;
-            Path path = pathBeside();
+            Path path = Access.path(villager, home.access());
             if (path == null) {
                 giveUpUntil = villager.tickCount + GIVE_UP_TICKS;
                 villager.getNavigation().stop();
@@ -88,33 +86,6 @@ public class SleepAtHomeGoal extends Goal {
                 villager.getNavigation().moveTo(path, 0.6);
             }
         }
-    }
-
-    /** A complete path to a standable cell next to either half of the bed, nearest first; null if there's none. */
-    private Path pathBeside() {
-        Level level = villager.level();
-        BlockState st = level.getBlockState(bed);
-        List<BlockPos> halves = new ArrayList<>(List.of(bed));
-        if (st.getBlock() instanceof BedBlock) halves.add(bed.relative(BedBlock.getConnectedDirection(st)));
-        List<BlockPos> spots = new ArrayList<>();
-        for (BlockPos half : halves) {
-            for (Direction d : Direction.Plane.HORIZONTAL) {
-                BlockPos c = half.relative(d);
-                if (!halves.contains(c) && standable(level, c)) spots.add(c);
-            }
-        }
-        spots.sort(Comparator.comparingDouble(c -> villager.distanceToSqr(c.getX() + 0.5, c.getY(), c.getZ() + 0.5)));
-        for (BlockPos c : spots) {
-            Path path = villager.getNavigation().createPath(c, 0);
-            if (path != null && path.canReach()) return path;
-        }
-        return null;
-    }
-
-    private static boolean standable(Level level, BlockPos c) {
-        return level.getBlockState(c).getCollisionShape(level, c).isEmpty()
-                && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty()
-                && level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP);
     }
 
     @Override
