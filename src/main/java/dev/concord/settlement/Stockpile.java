@@ -229,6 +229,24 @@ public final class Stockpile {
         return out;
     }
 
+    /** Room left for an item in the containers already holding it. */
+    public long spare(ItemStack item) {
+        long n = 0;
+        for (Slot s : slots) {
+            if (s.holds(item)) n += Math.max(0, s.capacity(item) - s.count);
+        }
+        return n;
+    }
+
+    /** Containers with no item assigned. */
+    public List<Slot> freeSlots() {
+        List<Slot> out = new ArrayList<>();
+        for (Slot s : slots) {
+            if (s.free()) out.add(s);
+        }
+        return out;
+    }
+
     // ---- changes ----
 
     /** Stores as much of the stack as fits, in containers already holding it first, then free ones. Returns what's left. */

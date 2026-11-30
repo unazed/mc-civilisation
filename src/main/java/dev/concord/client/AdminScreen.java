@@ -335,7 +335,8 @@ public class AdminScreen extends Screen {
         y += ROW + 4;
         y = factor(g, x, y, "food", v.food(), Loyalty.FOOD);
         y = factor(g, x, y, "housing", v.housing(), Loyalty.HOUSING);
-        for (String pending : new String[]{"pay", "work", "amenities"}) {
+        y = factor(g, x, y, "work", v.body().work(), Loyalty.WORK);
+        for (String pending : new String[]{"pay", "amenities"}) {
             g.drawString(font, Component.translatable("concord.screen.admin.factor." + pending), x, y, GREY);
             g.drawString(font, Component.translatable("concord.screen.admin.factor.pending"), x + 70, y, 0xFF707070);
             y += ROW;
@@ -358,6 +359,9 @@ public class AdminScreen extends Screen {
         g.drawString(font, Component.translatable("concord.screen.admin.tenure", days), x, y, GREY);
         y += ROW;
         g.drawString(font, Component.translatable(v.body().embodied() ? "concord.screen.admin.embodied" : "concord.screen.admin.simulated"), x, y, GREY);
+        y += ROW;
+        g.drawString(font, v.body().job().isEmpty() ? Component.translatable("concord.screen.admin.unemployed")
+                : Component.translatable("concord.screen.admin.job", v.body().job()), x, y, v.body().job().isEmpty() ? 0xFFE0C060 : GREY);
         if (v.body().stranded()) {
             y += ROW + 4;
             BlockPos at = v.body().strandedAt();

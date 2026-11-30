@@ -1,0 +1,174 @@
+package dev.concord.client;
+
+import dev.concord.network.FarmViewPayload;
+import dev.concord.network.FarmViewPayload.Crop;
+import dev.concord.network.FarmViewPayload.Field;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A farm: who works it, then each field (connected plots) with its crops: how many are ripe,
+ * when the rest will be, what a harvest gives, and whether every plot can be reached. Click a
+ * field to outline it in the world (its unreachable plots in red, if any). Scrolls.
+ */
+public class FarmScreen extends Screen {
+    private static final int WIDTH = 360, ROW = 11, TOP = 30;
+    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, RED = 0xFFFF6060,
+            GREEN = 0xFF80E080, YELLOW = 0xFFE0C060;
+
+    /** One drawn line; field is the field it belongs to (clickable when it's the field's header), or -1. */
+    private record Line(Component text, int colour, int indent, int field, boolean header) {
+    }
+
+    private final FarmViewPayload view;
+    private final List<Line> lines = new ArrayList<>();
+    private int scroll;
+
+    public FarmScreen(FarmViewPayload view) {
+        super(Component.translatable("block.concord.farm"));
+        this.view = view;
+    }
+
+    private int left() {
+        return width / 2 - WIDTH / 2;
+    }
+
+    private int bottom() {
+        return height - 40;
+    }
+
+    @Override
+    protected void init() {
+        lines.clear();
+        if (!view.problem().isEmpty()) {
+            lines.add(new Line(Component.translatable(view.problem()), RED, 0, -1, false));
+            lines.add(new Line(Component.empty(), WHITE, 0, -1, false));
+        }
+        lines.add(new Line(Component.translatable("concord.screen.farm.workers", view.workers().size(), view.wanted()), GOLD, 0, -1, false));
+        lines.add(new Line(view.workers().isEmpty()
+                ? Component.translatable("concord.screen.farm.no_workers")
+                : Component.literal(String.join(", ", view.workers())), view.workers().isEmpty() ? YELLOW : WHITE, 8, -1, false));
+        lines.add(new Line(Component.empty(), WHITE, 0, -1, false));
+        if (view.fields().isEmpty()) {
+            lines.add(new Line(Component.translatable("concord.screen.farm.no_fields"), GREY, 0, -1, false));
+        }
+        List<BlockPos> unreachable = new ArrayList<>();
+        for (int i = 0; i < view.fields().size(); i++) {
+            Field f = view.fields().get(i);
+            unreachable.addAll(f.unreachable());
+            Component head = Component.translatable("concord.screen.farm.field", i + 1, f.plots().size());
+            if (f.empty() > 0) head = head.copy().append(" · ").append(Component.translatable("concord.screen.farm.empty", f.empty()));
+            head = head.copy().append(" · ").append(f.unreachable().isEmpty()
+                    ? Component.translatable("concord.screen.farm.reachable").withColor(GREEN)
+                    : Component.translatable("concord.screen.farm.unreachable", f.unreachable().size()).withColor(RED));
+            lines.add(new Line(head, GOLD, 0, i, true));
+            for (Crop c : f.crops()) {
+                Component eta = c.ticksToRipe() == 0 ? Component.translatable("concord.screen.farm.eta_ready")
+                        : c.ticksToRipe() < 0 ? Component.translatable("concord.screen.farm.eta_dark")
+                        : Component.translatable("concord.screen.farm.eta", minutes(c.ticksToRipe()));
+                lines.add(new Line(Component.literal(c.name() + " ×" + c.plots() + " · ")
+                        .append(Component.translatable("concord.screen.farm.ripe", c.ripe(), c.plots())).append(" · ").append(eta),
+                        c.ticksToRipe() < 0 ? YELLOW : WHITE, 8, i, false));
+                lines.add(new Line(Component.translatable("concord.screen.farm.yield", c.yield()), GREY, 16, i, false));
+                if (!c.fits()) lines.add(new Line(Component.translatable("concord.screen.farm.no_room"), RED, 16, i, false));
+            }
+            lines.add(new Line(Component.empty(), WHITE, 0, -1, false));
+        }
+
+        int by = height - 28;
+        Button show = Button.builder(Component.translatable("concord.screen.farm.show_problems"), b -> {
+            ClientState.highlight(unreachable, true);
+            onClose();
+        }).bounds(width / 2 - 154, by, 150, 20).build();
+        show.active = !unreachable.isEmpty();
+        addRenderableWidget(show);
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+                .bounds(width / 2 + 4, by, 150, 20).build());
+    }
+
+    private static String minutes(int ticks) {
+        double m = ticks / 1200.0;
+        return m < 1 ? "<1 min" : Math.round(m) + " min";
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        int left = left();
+        g.fill(left - 10, 4, left + WIDTH + 10, height - 4, 0xC0101010);
+        g.renderOutline(left - 10, 4, WIDTH + 20, height - 8, 0xFF3A3A3A);
+        g.fill(left - 10, height - 34, left + WIDTH + 10, height - 33, 0xFF3A3A3A);
+    }
+
+    private int visibleRows() {
+        return (bottom() - TOP) / ROW;
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        int left = left();
+        g.drawCenteredString(font, Component.translatable("concord.screen.farm.title", view.settlement()), width / 2, 12, GOLD);
+        int hovered = rowAt(mouseX, mouseY);
+        int y = TOP;
+        for (int i = scroll; i < lines.size() && y + ROW <= bottom(); i++, y += ROW) {
+            Line l = lines.get(i);
+            if (l.header() && i == hovered) g.fill(left - 2, y - 2, left + WIDTH, y + ROW - 2, 0x30FFFFFF);
+            g.drawString(font, l.text(), left + l.indent(), y, l.colour());
+        }
+        if (lines.size() > visibleRows()) {
+            // A thin scrollbar on the right.
+            int track = bottom() - TOP, h = Math.max(10, track * visibleRows() / lines.size());
+            int maxScroll = lines.size() - visibleRows();
+            int ty = TOP + (track - h) * scroll / Math.max(1, maxScroll);
+            g.fill(left + WIDTH + 4, ty, left + WIDTH + 6, ty + h, 0xFF808080);
+        }
+        int ny = bottom() - 2;
+        List<FormattedCharSequence> note = font.split(Component.translatable("concord.screen.farm.note"), WIDTH);
+        if (lines.size() - scroll <= visibleRows() - note.size() - 1) {
+            ny = TOP + (lines.size() - scroll) * ROW + 4;
+            for (FormattedCharSequence line : note) {
+                g.drawString(font, line, left, ny, GREY);
+                ny += 10;
+            }
+        }
+    }
+
+    private int rowAt(double mouseX, double mouseY) {
+        int left = left();
+        if (mouseX < left || mouseX >= left + WIDTH || mouseY < TOP - 1 || mouseY >= bottom()) return -1;
+        int i = scroll + (int) ((mouseY - TOP + 1) / ROW);
+        return i < lines.size() ? i : -1;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int max = Math.max(0, lines.size() - visibleRows());
+        scroll = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY) * 3));
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        int i = rowAt(mouseX, mouseY);
+        if (button != 0 || i < 0 || !lines.get(i).header()) return false;
+        Field f = view.fields().get(lines.get(i).field());
+        // Show it (its unreachable plots, if any), then step out of the way so it can be seen.
+        ClientState.highlight(f.unreachable().isEmpty() ? f.plots() : f.unreachable(), !f.unreachable().isEmpty());
+        onClose();
+        return true;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

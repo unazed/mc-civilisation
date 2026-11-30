@@ -26,7 +26,7 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
 - A colony's **capital** starts with **2 villagers** beside its Town Hall and **no food**; later settlements are founded by villagers moving there (below): stock some in a Stockpile before the first meal. They're Concord's own villager entity (vanilla villager looks for now), wander within 24 blocks of the Town Hall and open doors. Right-click one for a status line. If one dies, it's gone and you're told.
 - Each villager is a record in the settlement's data; the entity is just its body. Up to 16 per settlement get a body (config); the rest would be simulated, eating the same way.
 - **Meals** happen every 12,000 ticks (twice a Minecraft day; game time, so they still happen with the daylight cycle off). The settlement needs villagers × 5 hunger points, using vanilla nutrition: bread 5, steak 8. Uncooked food (anything that smelts into another food) gives half; harmful food (rotten flesh, spider eyes) isn't eaten. Leftover points carry over to the next meal. If food is short you get a chat message.
-- Each villager remembers their last 6 meals; the average is their **food** factor. **Housing** is 1 with a bed in a House, 0.5 with a makeshift bed, 0 without (see Housing). **Loyalty** = 30 × food + 25 × housing + 45 for pay, work and amenities, which aren't in yet and count as met. Bands: over 100 thriving, 80–100 content, 60–79 unsettled, under 60 restless. Loyalty doesn't do anything yet.
+- Each villager remembers their last 6 meals; the average is their **food** factor. **Housing** is 1 with a bed in a House, 0.5 with a makeshift bed, 0 without (see Housing). **Work** is 1 with a job (see Farms), 0 without. **Loyalty** = 30 × food + 25 × housing + 10 × work + 35 for pay and amenities, which aren't in yet and count as met. Bands: over 100 thriving, 80–100 content, 60–79 unsettled, under 60 restless. Loyalty doesn't do anything yet.
 - The **administration menu** (G) has tabs:
   - **Overview:** every settlement with population, loyalty and days of food, plus alerts (no stockpile, food under a day, villagers without beds, room broken).
   - **Settlement:** pick one with < >. Its numbers, then its villagers; click one for loyalty factor by factor, recent meals as bars, tenure and whether they're in the world.
@@ -42,6 +42,14 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
 - Villagers get beds **longest-serving first**, House beds before makeshift ones. At **night** they walk to their own bed and sleep in it, and get up in the morning (`/time set night` to see it; the dev world's clock doesn't run on its own).
 - **Stranded villagers.** Every 15 s each awake body checks it has a full path back to the Town Hall's working space. Three fails in a row (about 45 s) and it's stranded: the colony owner gets a chat message, it shows in the villager's status line and in G → Settlement (plus an Overview alert), and it stops trying to walk home. If it's freed it says so; if not, after `strandedGraceTicks` (default 12000, half a day) it makes its own way back (teleports to the Town Hall). No loyalty cost: while stranded, its bed is judged from the Town Hall like a simulated villager's.
 - Right-click a House for its screen: floor area, capacity and the space rule, then every bed with its resident or what's wrong with it (over capacity, no floor beside it, can't be reached from the Town Hall). Click a bed to outline it in the world through walls (red if it has a problem), or **Show problem beds** for all of them at once. The map's structure panel has a summary. G → Settlement → Summary shows beds in Houses vs makeshift; Villagers lists everyone with their loyalty breakdown (a makeshift bed just shows as 50% housing).
+
+### Farms
+
+- **Farm** block (planks around a hoe on top and a composter in the middle: `PHP / PCP / PPP`). Place it anywhere in your settlement: farms are open-air, so there's no room. Instead it has a **range boundary**: 32 blocks sideways and 16 up or down from the block (config `farms.range`, `farms.rangeVertical`), drawn as a thin green box when the marking tool is bound.
+- It does nothing until you mark its **plots**: bind the marking tool to it, draw boxes over tilled farmland, shift + left-click to save. Only farmland counts (outlined in green when bound); farmland tilled inside a saved box later counts too. Saving is refused, with the offending plots outlined in red, unless every plot can be walked to from the **top of the farm block** (keep it clear).
+- **Staffing:** a farm with plots takes villagers without a job, longest-serving first, one per 32 reachable plots (`farms.plotsPerWorker`). Jobs show in G → Settlement → Villagers and the right-click status line. Unemployed villagers lose the 10 work points of loyalty.
+- **Work:** by day, workers walk to ripe crops, harvest them and replant from the seeds. The harvest goes **straight into the stockpiles**; if they wouldn't take all of it (no free or matching container), that crop isn't harvested. After a round the worker walks to the nearest stockpile anyway, as if carrying it. Workers without a body (or stranded) harvest 2 ripe crops every 5 s without walking (`farms.simulatedHarvests`). Empty plots aren't planted yet: plant the first crop yourself.
+- **Right-click the farm** for its screen: workers, then each field (connected plots, terraces included) with its crops: ripe count, roughly how long until the rest are ripe (from vanilla's growth rule and the `randomTickSpeed` game rule; "too dark" below light 9), what one harvest gives after replanting, and whether the stockpiles would take it. Click a field to outline it; **Show unreachable plots** outlines the bad ones in red. The map's structure panel shows plots, ripe and workers.
 
 ### Stockpile
 
@@ -134,7 +142,8 @@ The first run downloads Minecraft and NeoForge, so it takes a few minutes.
 
 ## Not done yet
 
-- Births and immigration, jobs, and what loyalty actually does
+- Farms don't plant empty plots, and there are no professions or skill yet (any job counts as work).
+- Births and immigration, and what loyalty actually does
 - Claim growth, border push-back and access levels (visitor, market only)
 - Structures beyond the Town Hall and Stockpile; settlement construction drawing from the stockpile
 - A proper Town Hall texture (it borrows vanilla bookshelf and plank textures)

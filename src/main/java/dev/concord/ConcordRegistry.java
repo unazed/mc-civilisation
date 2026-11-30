@@ -86,11 +86,20 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .pushReaction(PushReaction.BLOCK)));
 
+    public static final DeferredBlock<dev.concord.block.FarmControllerBlock> FARM = BLOCKS.register("farm",
+            () -> new dev.concord.block.FarmControllerBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
     // ---- items ----
 
     public static final DeferredItem<BlockItem> TOWN_HALL_ITEM = ITEMS.registerSimpleBlockItem("town_hall", TOWN_HALL);
 
     public static final DeferredItem<BlockItem> HOUSE_ITEM = ITEMS.registerSimpleBlockItem("house", HOUSE);
+
+    public static final DeferredItem<BlockItem> FARM_ITEM = ITEMS.registerSimpleBlockItem("farm", FARM);
 
     public static final DeferredItem<BlockItem> STOCKPILE_ITEM = ITEMS.registerSimpleBlockItem("stockpile", STOCKPILE);
 

@@ -1,0 +1,302 @@
+package dev.concord.settlement;
+
+import dev.concord.ConcordConfig;
+import dev.concord.block.FarmControllerBlock;
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.debug.DebugLog;
+import dev.concord.room.Box;
+import dev.concord.room.RoomScanner;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BeetrootBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Path;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Farms: open-air structures with a range boundary instead of a structural one. Their working
+ * space is the tilled farmland (plots) inside the saved boxes and within range of the controller,
+ * and every plot must be walkable-to from the top of the controller. Crops sit on top of plots.
+ */
+public final class Farms {
+    /** How long a farm's reach check is trusted. */
+    private static final long FRESH_TICKS = 600;
+    /** Spots tried per plot when looking for a path (nearest first); keeps a bad farm's check bounded. */
+    private static final int SPOTS_TRIED = 3;
+
+    private record Reach(Set<Long> unreachable, long at) {
+    }
+
+    private static final Map<String, Reach> REACH = new HashMap<>();
+
+    private Farms() {
+    }
+
+    public static boolean isFarm(Level level, BlockPos pos) {
+        return level.getBlockState(pos).getBlock() instanceof FarmControllerBlock;
+    }
+
+    /** The range boundary: the box a farm's working boundary must stay inside. */
+    public static Box range(BlockPos c) {
+        int r = ConcordConfig.FARM_RANGE.get(), v = ConcordConfig.FARM_RANGE_VERTICAL.get();
+        return new Box(c.getX() - r, c.getY() - v, c.getZ() - r, c.getX() + r, c.getY() + v, c.getZ() + r);
+    }
+
+    public static boolean isPlot(BlockGetter level, BlockPos pos) {
+        return level.getBlockState(pos).getBlock() instanceof FarmBlock;
+    }
+
+    /** Every plot in range (loaded chunks only): what the marking tool may include. */
+    public static Set<Long> space(Level level, BlockPos controller) {
+        Box r = range(controller);
+        Set<Long> out = new HashSet<>();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = r.minX(); x <= r.maxX(); x++) {
+            for (int z = r.minZ(); z <= r.maxZ(); z++) {
+                if (!level.isLoaded(p.set(x, controller.getY(), z))) continue;
+                for (int y = r.minY(); y <= r.maxY(); y++) {
+                    if (isPlot(level, p.set(x, y, z))) out.add(RoomScanner.pack(x, y, z));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The plots a farm works: farmland inside its saved boxes and its range. */
+    public static Set<Long> plots(Level level, ConcordData data, String dim, BlockPos controller) {
+        Box r = range(controller);
+        Set<Long> out = new HashSet<>();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (Box b : data.marks(dim, controller)) {
+            for (int x = Math.max(b.minX(), r.minX()); x <= Math.min(b.maxX(), r.maxX()); x++) {
+                for (int z = Math.max(b.minZ(), r.minZ()); z <= Math.min(b.maxZ(), r.maxZ()); z++) {
+                    for (int y = Math.max(b.minY(), r.minY()); y <= Math.min(b.maxY(), r.maxY()); y++) {
+                        if (level.isLoaded(p.set(x, y, z)) && isPlot(level, p)) out.add(RoomScanner.pack(x, y, z));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    public static BlockPos unpack(long p) {
+        return new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p));
+    }
+
+    /** The farm controllers in a settlement's claims (with a saved working boundary), loaded ones only. */
+    public static List<BlockPos> farmsOf(ServerLevel level, ConcordData data, Settlement s) {
+        String dim = SettlementService.dimensionId(level);
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos c : data.controllersIn(dim)) {
+            if (!level.isLoaded(c) || !isFarm(level, c)) continue;
+            Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(c));
+            if (owner.isPresent() && owner.get().id().equals(s.id())) out.add(c);
+        }
+        out.sort(Comparator.comparingLong(BlockPos::asLong));
+        return out;
+    }
+
+    // ---- access ----
+
+    /**
+     * Where to stand to tend the crop on a plot: on the plot itself (crops don't block), or beside
+     * it, level with the crop or one lower (a terrace edge).
+     */
+    public static Access.Destination destination(Level level, BlockPos plot) {
+        BlockPos crop = plot.above();
+        List<BlockPos> spots = new ArrayList<>();
+        if (passable(level, crop)) spots.add(crop);
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos level0 = crop.relative(d);
+            if (isPlot(level, level0.below()) ? passable(level, level0) : Access.standable(level, level0)) spots.add(level0);
+            BlockPos lower = plot.relative(d);
+            if (Access.standable(level, lower)) spots.add(lower);
+        }
+        return spots.isEmpty() ? null : new Access.Destination(plot.immutable(), List.of(plot.immutable(), crop.immutable()), spots);
+    }
+
+    private static boolean passable(Level level, BlockPos c) {
+        return level.getBlockState(c).getCollisionShape(level, c).isEmpty()
+                && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty();
+    }
+
+    /** Where a farm's reach checks start: on top of the controller block. */
+    public static BlockPos start(BlockPos controller) {
+        return controller.above();
+    }
+
+    /**
+     * Plots that can't be walked to from the top of the controller. One stand-in villager plans
+     * the paths; every cell a found path crosses counts as reached, so most plots need no path of their own.
+     */
+    public static Set<Long> findUnreachable(ServerLevel level, BlockPos controller, Set<Long> plots) {
+        Set<Long> bad = new HashSet<>();
+        if (plots.isEmpty()) return bad;
+        BlockPos top = start(controller);
+        if (!passable(level, top)) {
+            bad.addAll(plots);
+            return bad;
+        }
+        PathfinderMob probe = Access.probe(level, top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
+        if (probe == null) return bad;
+        Set<BlockPos> reached = new HashSet<>();
+        reached.add(top);
+        // Nearest plots first, so the paths found cover the far ones on the way.
+        List<Long> order = new ArrayList<>(plots);
+        order.sort(Comparator.comparingDouble(p -> unpack(p).distSqr(top)));
+        for (long p : order) {
+            Access.Destination d = destination(level, unpack(p));
+            if (d == null) {
+                bad.add(p);
+                continue;
+            }
+            if (d.spots().stream().anyMatch(reached::contains)) continue;
+            List<BlockPos> spots = new ArrayList<>(d.spots());
+            spots.sort(Comparator.comparingDouble(c -> c.distSqr(top)));
+            boolean ok = false;
+            for (int i = 0; i < Math.min(SPOTS_TRIED, spots.size()) && !ok; i++) {
+                Path path = probe.getNavigation().createPath(spots.get(i), 0);
+                if (path != null && path.canReach()) {
+                    ok = true;
+                    for (int n = 0; n < path.getNodeCount(); n++) reached.add(path.getNode(n).asBlockPos());
+                }
+            }
+            if (!ok) bad.add(p);
+        }
+        return bad;
+    }
+
+    private static String key(ServerLevel level, BlockPos c) {
+        return SettlementService.dimensionId(level) + "@" + c.asLong();
+    }
+
+    /** The last reach check's unreachable plots (rechecked when stale). */
+    public static Set<Long> unreachable(ServerLevel level, ConcordData data, BlockPos controller) {
+        Reach r = REACH.get(key(level, controller));
+        if (r == null || level.getGameTime() - r.at() > FRESH_TICKS) {
+            r = recheck(level, data, controller);
+        }
+        return r.unreachable();
+    }
+
+    private static Reach recheck(ServerLevel level, ConcordData data, BlockPos controller) {
+        Set<Long> plots = plots(level, data, SettlementService.dimensionId(level), controller);
+        Reach before = REACH.get(key(level, controller));
+        Reach now = new Reach(findUnreachable(level, controller, plots), level.getGameTime());
+        REACH.put(key(level, controller), now);
+        if (before == null ? !now.unreachable().isEmpty() : before.unreachable().size() != now.unreachable().size()) {
+            DebugLog.log(level.getServer(), "reach", "Farm at " + controller.toShortString() + ": "
+                    + now.unreachable().size() + " of " + plots.size() + " plot(s) unreachable");
+        }
+        return now;
+    }
+
+    /** Drops a cached answer (after the working boundary changes). */
+    public static void forget(ServerLevel level, BlockPos controller) {
+        REACH.remove(key(level, controller));
+    }
+
+    // ---- crops ----
+
+    /** The crop growing on a plot, if any. */
+    public static Optional<CropBlock> crop(Level level, BlockPos plot) {
+        return level.getBlockState(plot.above()).getBlock() instanceof CropBlock c ? Optional.of(c) : Optional.empty();
+    }
+
+    public static boolean ripe(Level level, BlockPos plot) {
+        BlockState st = level.getBlockState(plot.above());
+        return st.getBlock() instanceof CropBlock c && c.isMaxAge(st);
+    }
+
+    /**
+     * Expected game ticks until the crop on a plot is ripe, from vanilla's growth rule: each random
+     * tick grows it one stage with chance 1 / (⌊25 / speed⌋ + 1). -1 if it can't grow (too dark).
+     */
+    public static long ticksToRipe(ServerLevel level, BlockPos plot) {
+        BlockPos pos = plot.above();
+        BlockState st = level.getBlockState(pos);
+        if (!(st.getBlock() instanceof CropBlock c)) return -1;
+        int left = c.getMaxAge() - c.getAge(st);
+        if (left <= 0) return 0;
+        if (level.getRawBrightness(pos, 0) < 9) return -1;
+        int rts = level.getGameRules().getInt(GameRules.RULE_RANDOMTICKING);
+        if (rts <= 0) return -1;
+        double perStage = ((int) (25f / growthSpeed(c, level, pos)) + 1) * 4096.0 / rts;
+        if (c instanceof BeetrootBlock) perStage *= 1.5; // beetroot skips a third of its growth ticks
+        return Math.round(perStage * left);
+    }
+
+    /** Vanilla's crop growth speed (CropBlock#getGrowthSpeed): wet farmland and neat rows help. */
+    static float growthSpeed(Block block, BlockGetter level, BlockPos pos) {
+        float f = 1f;
+        BlockPos below = pos.below();
+        for (int i = -1; i <= 1; i++) {
+            for (int j = -1; j <= 1; j++) {
+                float g = 0f;
+                BlockState st = level.getBlockState(below.offset(i, 0, j));
+                if (st.is(Blocks.FARMLAND)) {
+                    g = st.getValue(FarmBlock.MOISTURE) > 0 ? 3f : 1f;
+                }
+                if (i != 0 || j != 0) g /= 4f;
+                f += g;
+            }
+        }
+        boolean ew = level.getBlockState(pos.west()).is(block) || level.getBlockState(pos.east()).is(block);
+        boolean ns = level.getBlockState(pos.north()).is(block) || level.getBlockState(pos.south()).is(block);
+        if (ew && ns) {
+            f /= 2f;
+        } else if (level.getBlockState(pos.west().north()).is(block) || level.getBlockState(pos.east().north()).is(block)
+                || level.getBlockState(pos.east().south()).is(block) || level.getBlockState(pos.west().south()).is(block)) {
+            f /= 2f;
+        }
+        return f;
+    }
+
+    /** Groups plots into fields: plots touching sideways, or one step up or down (terraces). */
+    public static List<List<Long>> fields(Set<Long> plots) {
+        Set<Long> left = new HashSet<>(plots);
+        List<List<Long>> out = new ArrayList<>();
+        List<Long> order = new ArrayList<>(plots);
+        order.sort(Comparator.naturalOrder());
+        for (long seed : order) {
+            if (!left.remove(seed)) continue;
+            List<Long> field = new ArrayList<>();
+            ArrayDeque<Long> queue = new ArrayDeque<>();
+            queue.add(seed);
+            while (!queue.isEmpty()) {
+                long p = queue.poll();
+                field.add(p);
+                int x = RoomScanner.unpackX(p), y = RoomScanner.unpackY(p), z = RoomScanner.unpackZ(p);
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        long n = RoomScanner.pack(x + d[0], y + dy, z + d[1]);
+                        if (left.remove(n)) queue.add(n);
+                    }
+                }
+            }
+            out.add(field);
+        }
+        out.sort(Comparator.comparingInt((List<Long> f) -> -f.size()));
+        return out;
+    }
+}

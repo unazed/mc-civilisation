@@ -2,21 +2,22 @@ package dev.concord.sim;
 
 /**
  * Loyalty from its factors. Weights follow the design doc: food 30, housing 25, pay 25,
- * work 10, amenities 10, capped at 110. Factors that don't exist yet (pay, work, amenities)
- * count as fully met, so a fed, housed villager sits at 100. Plain Java, unit tested.
+ * work 10, amenities 10, capped at 110. Factors that don't exist yet (pay, amenities) count as
+ * fully met, so a fed, housed, employed villager sits at 100. Plain Java, unit tested.
  */
 public final class Loyalty {
     public static final double FOOD = 30, HOUSING = 25, PAY = 25, WORK = 10, AMENITIES = 10, CAP = 110;
     /** Factors not built yet, counted as met. */
-    public static final double PENDING = PAY + WORK + AMENITIES;
+    public static final double PENDING = PAY + AMENITIES;
 
     public enum Band { THRIVING, CONTENT, UNSETTLED, RESTLESS }
 
     private Loyalty() {
     }
 
-    public static double score(double food, double housing) {
-        return Math.min(CAP, FOOD * food + HOUSING * housing + PENDING);
+    /** work: 1 with a job, 0 without (professions and skill come later). */
+    public static double score(double food, double housing, double work) {
+        return Math.min(CAP, FOOD * food + HOUSING * housing + WORK * work + PENDING);
     }
 
     public static Band band(double score) {

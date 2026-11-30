@@ -32,6 +32,10 @@ import java.util.Set;
  * bounds its working space: the room cells covered by its saved boxes. By default that's the
  * whole room. The tool carries a draft of boxes; adding and removing only edits the draft,
  * which can be invalid in between. Saving checks it against the room and stores it.
+ * <p>
+ * Farms are open-air: instead of a room they have a range boundary, their "room" is every
+ * plot (tilled farmland) within it, they start with no working boundary, and saving also needs
+ * every marked plot to be walkable-to from the top of the controller.
  */
 public final class Marking {
     /** How far around a controller other controllers' boxes are checked for overlap. */
@@ -74,6 +78,9 @@ public final class Marking {
             player.displayClientMessage(Component.translatable("concord.mark.controller_gone"), true);
             return Optional.empty();
         }
+        if (Farms.isFarm(level, controller)) {
+            return Optional.of(Farms.space(level, controller));
+        }
         ConcordData data = ConcordData.get(level.getServer());
         if (level.getBlockState(controller).getBlock() instanceof TownHallBlock
                 && data.settlementAtHall(SettlementService.dimensionId(level), controller).isEmpty()) {
@@ -109,7 +116,9 @@ public final class Marking {
         String dim = SettlementService.dimensionId(level);
         List<Box> saved = ConcordData.get(level.getServer()).marks(dim, controller);
         // Nothing saved (e.g. founded before working spaces existed): start from the whole room.
-        List<Box> start = saved.isEmpty() ? defaultWorking(level, controller, room.get()) : saved;
+        List<Box> start = !saved.isEmpty() ? saved
+                : Farms.isFarm(level, controller) ? List.of() // a farm's plots are always chosen by hand
+                : defaultWorking(level, controller, room.get());
         tool.set(ConcordRegistry.BOUND_CONTROLLER.get(), GlobalPos.of(level.dimension(), controller.immutable()));
         tool.set(ConcordRegistry.MARK_DRAFT.get(), List.copyOf(start));
         tool.remove(ConcordRegistry.MARK_CORNER.get());
@@ -181,16 +190,55 @@ public final class Marking {
                     ConcordConfig.MAX_MARK_SIDE.get(), ConcordConfig.MAX_MARKED_VOLUME.get(), result.box() + 1), true);
             return;
         }
-        // Re-split the covered room cells into as few boxes as fit: adjacent boxes join, and
-        // the parts poking into walls are trimmed off.
-        List<Box> merged = RoomBoxes.decompose(RoomBoxes.clip(room.get(), draft));
+        boolean farm = Farms.isFarm(level, controller);
+        List<Box> merged;
+        if (farm) {
+            // Every plot must be walkable-to from the top of the controller.
+            java.util.Set<Long> unreachable = Farms.findUnreachable(level, controller, RoomBoxes.clip(room.get(), draft));
+            if (!unreachable.isEmpty()) {
+                List<BlockPos> show = new ArrayList<>();
+                for (long p : unreachable) show.add(Farms.unpack(p));
+                PacketDistributor.sendToPlayer(player, new dev.concord.network.HighlightPayload(show, true));
+                player.displayClientMessage(Component.translatable("concord.mark.rejected.unreachable", unreachable.size()), true);
+                return;
+            }
+            // Boxes keep their footprint (farmland tilled in it later counts) but are trimmed to
+            // their plots' heights and the range, so they don't cover other structures' rooms.
+            merged = farmBoxes(room.get(), draft, Farms.range(controller));
+            Farms.forget(level, controller);
+        } else {
+            // Re-split the covered room cells into as few boxes as fit: adjacent boxes join, and
+            // the parts poking into walls are trimmed off.
+            merged = RoomBoxes.decompose(RoomBoxes.clip(room.get(), draft));
+        }
         data.setMarks(dim, controller, merged);
         DebugLog.log(level.getServer(), "controller", "Working boundary of " + level.getBlockState(controller).getBlock().getName().getString()
                 + " at " + controller.toShortString() + " saved: " + draft.size() + " box(es) merged to " + merged.size() + ", "
                 + RoomBoxes.clip(room.get(), merged).size() + " of " + room.get().size() + " room cells");
         tool.set(ConcordRegistry.MARK_DRAFT.get(), List.copyOf(merged));
-        report(player, room.get(), merged);
+        if (farm) {
+            player.displayClientMessage(Component.translatable("concord.mark.saved_farm",
+                    RoomBoxes.clip(room.get(), merged).size(), room.get().size()), true);
+        } else {
+            report(player, room.get(), merged);
+        }
         sync(player, level, controller, room.get());
+    }
+
+    private static List<Box> farmBoxes(Set<Long> plots, List<Box> draft, Box range) {
+        List<Box> out = new ArrayList<>();
+        for (Box b : draft) {
+            int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+            for (long p : RoomBoxes.clip(plots, List.of(b))) {
+                lo = Math.min(lo, RoomScanner.unpackY(p));
+                hi = Math.max(hi, RoomScanner.unpackY(p));
+            }
+            if (lo > hi) continue;
+            Box t = new Box(Math.max(b.minX(), range.minX()), lo, Math.max(b.minZ(), range.minZ()),
+                    Math.min(b.maxX(), range.maxX()), hi, Math.min(b.maxZ(), range.maxZ()));
+            if (t.minX() <= t.maxX() && t.minZ() <= t.maxZ()) out.add(t);
+        }
+        return out;
     }
 
     private static void report(ServerPlayer player, Set<Long> room, List<Box> boxes) {
@@ -200,7 +248,8 @@ public final class Marking {
 
     private static void sync(ServerPlayer player, ServerLevel level, BlockPos controller, Set<Long> room) {
         String dim = SettlementService.dimensionId(level);
+        List<Box> range = Farms.isFarm(level, controller) ? List.of(Farms.range(controller)) : List.of();
         PacketDistributor.sendToPlayer(player, new MarksPayload(dim, controller,
-                ConcordData.get(level.getServer()).marks(dim, controller), new ArrayList<>(room)));
+                ConcordData.get(level.getServer()).marks(dim, controller), new ArrayList<>(room), range));
     }
 }

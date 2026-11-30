@@ -59,12 +59,23 @@ public final class StructureInfo {
         }
         lines.add(line("position", pos.toShortString()));
 
-        RoomScanner.Result room = RoomCheck.around(level, pos, ConcordConfig.MAX_ROOM_VOLUME.get());
-        lines.add(room.ok()
+        boolean farm = Farms.isFarm(level, pos);
+        if (farm) {
+            Set<Long> plots = Farms.plots(level, data, dim, pos);
+            int bad = Farms.unreachable(level, data, pos).size();
+            long ripe = plots.stream().filter(p -> Farms.ripe(level, Farms.unpack(p))).count();
+            lines.add(line("plots", Component.translatable("concord.structure.plots_value", plots.size(), ripe, bad).getString()));
+            s.ifPresent(st -> {
+                List<String> names = Jobs.workersOf(data, st, pos).stream().map(dev.concord.data.VillagerRecord::name).toList();
+                lines.add(line("workers", names.isEmpty() ? "-" : String.join(", ", names)));
+            });
+        }
+        RoomScanner.Result room = farm ? null : RoomCheck.around(level, pos, ConcordConfig.MAX_ROOM_VOLUME.get());
+        if (!farm) lines.add(room.ok()
                 ? Component.translatable("concord.structure.room_ok", room.volume()).withStyle(ChatFormatting.GREEN)
                 : Component.translatable("concord.structure.room_broken",
                 Component.translatable("concord.integrity.reason." + room.outcome().name().toLowerCase())).withStyle(ChatFormatting.RED));
-        if (room.ok()) {
+        if (!farm && room.ok()) {
             Set<Long> space = RoomCheck.space(level, room);
             int working = RoomBoxes.clip(space, data.marks(dim, pos)).size();
             lines.add(line("working", Component.translatable("concord.structure.working_value", working, space.size()).getString()));

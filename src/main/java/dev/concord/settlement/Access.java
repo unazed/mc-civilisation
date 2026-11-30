@@ -122,6 +122,11 @@ public final class Access {
      * working space), used only to plan paths. Its range covers a whole settlement.
      */
     public static PathfinderMob fromHall(ServerLevel level, double x, double y, double z) {
+        return probe(level, x, y, z);
+    }
+
+    /** A stand-in villager (never added to the world) at x, y, z, for planning paths from there. */
+    public static PathfinderMob probe(ServerLevel level, double x, double y, double z) {
         dev.concord.entity.ConcordVillager probe = dev.concord.ConcordRegistry.VILLAGER.get().create(level);
         if (probe == null) return null;
         var range = probe.getAttribute(Attributes.FOLLOW_RANGE);

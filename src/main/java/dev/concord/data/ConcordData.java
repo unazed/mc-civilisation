@@ -161,7 +161,14 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    public void setWorkplace(VillagerRecord v, net.minecraft.core.BlockPos workplace) {
+        if (java.util.Objects.equals(v.workplace(), workplace)) return;
+        v.setWorkplace(workplace);
+        setDirty();
+    }
+
     public void moveVillager(VillagerRecord v, Settlement to, long gameTime) {
+        v.setWorkplace(null); // a job doesn't move with them
         v.moveTo(to.id(), gameTime);
         setDirty();
     }

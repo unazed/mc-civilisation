@@ -4,6 +4,8 @@ import dev.concord.network.AdminSnapshotPayload;
 import dev.concord.network.ClaimsPayload;
 import dev.concord.network.DebugPathPayload;
 import dev.concord.network.DebugShowPayload;
+import dev.concord.network.FarmViewPayload;
+import dev.concord.network.HighlightPayload;
 import dev.concord.network.HouseViewPayload;
 import dev.concord.network.MarksPayload;
 import dev.concord.network.OpenFoundingScreenPayload;
@@ -32,6 +34,14 @@ public final class ClientHooks {
 
     public static void openHouse(HouseViewPayload payload) {
         Minecraft.getInstance().setScreen(new HouseScreen(payload));
+    }
+
+    public static void openFarm(FarmViewPayload payload) {
+        Minecraft.getInstance().setScreen(new FarmScreen(payload));
+    }
+
+    public static void onHighlight(HighlightPayload payload) {
+        ClientState.highlight(payload.blocks(), payload.red());
     }
 
     public static void onClaims(ClaimsPayload payload) {

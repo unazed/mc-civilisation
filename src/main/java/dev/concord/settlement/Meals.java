@@ -62,6 +62,7 @@ public final class Meals {
                 Villagers.embodyMissing(level, data, s);
                 checkReach(level, data, s, Homes.refresh(level, data, s));
                 Stranded.tick(level, data, s);
+                Jobs.tick(level, data, s);
             }
             if (!s.dimension().equals(dim) || s.lastMeal() == meal) continue;
             if (s.lastMeal() < 0 || !level.isLoaded(s.townHall())) {

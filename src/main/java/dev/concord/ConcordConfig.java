@@ -115,6 +115,27 @@ public final class ConcordConfig {
 
     static {
         BUILDER.pop();
+        BUILDER.push("farms");
+    }
+
+    public static final ModConfigSpec.IntValue FARM_RANGE = BUILDER
+            .comment("How far (blocks, sideways) from its controller a farm's working boundary may reach: its range boundary.")
+            .defineInRange("range", 32, 4, 64);
+
+    public static final ModConfigSpec.IntValue FARM_RANGE_VERTICAL = BUILDER
+            .comment("How far up or down from its controller a farm's working boundary may reach.")
+            .defineInRange("rangeVertical", 16, 2, 64);
+
+    public static final ModConfigSpec.IntValue FARM_PLOTS_PER_WORKER = BUILDER
+            .comment("Plots (farmland blocks) per worker a farm staffs itself with; any plots at all get one worker.")
+            .defineInRange("plotsPerWorker", 32, 1, 1024);
+
+    public static final ModConfigSpec.IntValue FARM_SIMULATED_HARVESTS = BUILDER
+            .comment("Ripe crops a worker without a loaded body harvests every 5 seconds.")
+            .defineInRange("simulatedHarvests", 2, 0, 64);
+
+    static {
+        BUILDER.pop();
         BUILDER.push("chunkloading");
     }
 

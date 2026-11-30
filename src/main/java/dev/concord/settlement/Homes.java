@@ -97,7 +97,7 @@ public final class Homes {
         UUID hall = Access.hallKey(s.id());
         List<BlockPos> controllers = new ArrayList<>();
         for (BlockPos c : data.controllersIn(dim)) {
-            if (!level.isLoaded(c)) continue;
+            if (!level.isLoaded(c) || Farms.isFarm(level, c)) continue; // open-air: no room, no beds
             Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(c));
             if (owner.isPresent() && owner.get().id().equals(s.id())) controllers.add(c);
         }

@@ -44,6 +44,7 @@ public final class Concord {
             event.accept(ConcordRegistry.TOWN_HALL_ITEM);
             event.accept(ConcordRegistry.STOCKPILE_ITEM);
             event.accept(ConcordRegistry.HOUSE_ITEM);
+            event.accept(ConcordRegistry.FARM_ITEM);
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(ConcordRegistry.MARKING_TOOL);
             event.accept(ConcordRegistry.DEBUG_TOOL);

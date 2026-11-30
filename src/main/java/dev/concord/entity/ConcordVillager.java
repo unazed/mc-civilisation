@@ -59,10 +59,11 @@ public class ConcordVillager extends PathfinderMob {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new OpenDoorGoal(this, true));
         goalSelector.addGoal(1, new SleepAtHomeGoal(this));
-        goalSelector.addGoal(2, new MoveTowardsRestrictionGoal(this, 0.6));
-        goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 0.5));
-        goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 6f));
-        goalSelector.addGoal(5, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(2, new FarmWorkGoal(this));
+        goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 0.6));
+        goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 0.5));
+        goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 6f));
+        goalSelector.addGoal(6, new RandomLookAroundGoal(this));
     }
 
     public void bind(VillagerRecord record, Settlement settlement) {

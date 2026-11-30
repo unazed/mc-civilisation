@@ -16,6 +16,8 @@ public final class VillagerRecord {
     private final String name;
     private long arrivedGameTime;
     private double[] meals = new double[0];
+    /** Where this villager works (a farm controller, in its settlement's dimension), or null if unemployed. */
+    private net.minecraft.core.BlockPos workplace;
     /** The entity acting as this villager's body, or null if it has none. */
     private UUID entity;
 
@@ -57,6 +59,14 @@ public final class VillagerRecord {
         this.arrivedGameTime = gameTime;
     }
 
+    public net.minecraft.core.BlockPos workplace() {
+        return workplace;
+    }
+
+    void setWorkplace(net.minecraft.core.BlockPos workplace) {
+        this.workplace = workplace == null ? null : workplace.immutable();
+    }
+
     public UUID entity() {
         return entity;
     }
@@ -79,6 +89,7 @@ public final class VillagerRecord {
         }
         t.put("meals", m);
         if (entity != null) t.putUUID("entity", entity);
+        if (workplace != null) t.putLong("workplace", workplace.asLong());
         return t;
     }
 
@@ -89,6 +100,7 @@ public final class VillagerRecord {
         for (int i = 0; i < meals.length; i++) meals[i] = m.getCompound(i).getDouble("v");
         v.meals = meals;
         if (t.hasUUID("entity")) v.entity = t.getUUID("entity");
+        if (t.contains("workplace")) v.workplace = net.minecraft.core.BlockPos.of(t.getLong("workplace"));
         return v;
     }
 }

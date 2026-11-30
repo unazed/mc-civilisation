@@ -157,6 +157,10 @@ public final class WorldOverlay {
         if (known) {
             VertexConsumer thin = buffers.getBuffer(ConcordRenderTypes.XRAY);
             edges(pose, thin, ClientState.roomEdges(), 0.35f, 1f, 0.45f, 0.8f);
+            for (Box r : marks.range()) {
+                // A farm's range boundary: the limit its working boundary can reach.
+                LevelRenderer.renderLineBox(pose, thin, aabb(r), 0.35f, 1f, 0.45f, 0.5f);
+            }
             buffers.endBatch(ConcordRenderTypes.XRAY);
         }
 

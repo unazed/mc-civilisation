@@ -199,6 +199,8 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Stockpile</td><td>Settlement storage; what settlement construction draws from.</td></tr>
     <tr><td>Structural boundary</td><td>The enclosed, accessible space a controller sits in, found by flood fill, plus the furniture in it (beds, chests, workstations, the controller). It decides whether the structure works at all, and only changes when its walls do.</td></tr>
     <tr><td>Working boundary</td><td>The part of the structural boundary a structure actually uses, set with the marking tool. It starts as the whole structural boundary and can be shrunk, never grown past it.</td></tr>
+    <tr><td>Range boundary</td><td>For open-air structures such as farms, which have no walls: the distance from the controller (32 blocks) the working boundary may reach. Takes the structural boundary's place.</td></tr>
+    <tr><td>Access</td><td>Everything a villager uses is judged by a real path. A destination (a bed, a crop) counts only if there's somewhere to stand beside it inside the working boundary, and a villager walks only complete paths. A villager without a loaded body is judged from the Town Hall.</td></tr>
   </tbody></table></div>
 </article>
 
@@ -618,6 +620,21 @@ textarea.answer::placeholder{color:var(--muted)}
   <ul>
     <li><strong>Structural boundary.</strong> The enclosed, accessible space the controller sits in, found by flood fill. Furniture in it (anything that isn't a plain full block, or has an inventory or similar) counts as part of the space, so a bed or chest sits inside the outline rather than leaving a hole. It's the hard constraint: if it isn't enclosed and reachable, the structure doesn't work. It changes only when the walls change.</li>
     <li><strong>Working boundary.</strong> The part of that space the structure actually uses. It starts as the whole structural boundary and can be shrunk with the marking tool, but never extends past it. Accessories (the Ledger, shelves, workstations) must be placed inside it.</li>
+  </ul>
+  <h3>Open-air structures: the range boundary</h3>
+  <p>Farms (and later other outdoor structures) have no enclosed room, so there's no structural boundary. Instead:</p>
+  <ul>
+    <li><strong>Range boundary.</strong> The working boundary may only be drawn within 32 blocks of the controller. That's the only limit on shape, so farms can be terraced, split into several fields, or built around the landscape.</li>
+    <li><strong>Working boundary.</strong> Only tilled farmland inside the marked boxes counts. A farm has none to start with, and doesn't work until one is saved.</li>
+    <li><strong>Reachable.</strong> A working boundary saves only if every plot in it can be walked to from the top of the controller block. Plots that later become unreachable are shown, and skipped.</li>
+  </ul>
+  <h3>Access is path-based</h3>
+  <p>Every rule about using something is a path rule, not a distance rule. A bed, a crop or (later) a workstation counts only if there's free floor beside it inside its structure's working boundary, and villagers only follow complete paths: a partial one would end against a wall. Each villager's body is checked from where it stands; a villager without a loaded body is checked from the Town Hall's working boundary, so simulated villagers play by the same rules. A body that can't walk back to the Town Hall is stranded: its owner is told, and after a grace period it makes its own way back, with no loyalty cost.</p>
+  <h3>Farms</h3>
+  <ul>
+    <li><strong>Staffing.</strong> A farm with a saved working boundary staffs itself from villagers without a job, longest-serving first, one worker per so many plots. Employed villagers meet the work loyalty factor; unemployed ones don't.</li>
+    <li><strong>Harvest.</strong> Workers harvest ripe crops and replant them. Each crop's drops go straight into the settlement's stockpiles; if the stockpiles wouldn't take them, it isn't harvested. When a worker finishes a round, they walk to a stockpile anyway, so it looks like hauling. Workers without a body harvest without walking.</li>
+    <li><strong>Farm screen.</strong> Each field (a connected group of plots): plots, crop types, how many are ripe, time until each type is ripe, expected yield, and whether every plot is reachable. Problems can be outlined in the world.</li>
   </ul>
   <p>Editing the working boundary with the marking tool:</p>
   <ol class="steps">

@@ -43,13 +43,21 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
     }
 
     /** One villager as the menu shows it. food and housing are loyalty factors, 0..1. */
-    /** Whether a villager has a body, and if it's stranded, where and for how many more seconds (else -1). */
-    public record Body(boolean embodied, BlockPos strandedAt, int strandedSeconds) {
+    /**
+     * Whether a villager has a body, and if it's stranded, where and for how many more seconds
+     * (else -1); job is where they work ("" if unemployed).
+     */
+    public record Body(boolean embodied, BlockPos strandedAt, int strandedSeconds, String job) {
         public static final StreamCodec<ByteBuf, Body> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Body::embodied,
                 BlockPos.STREAM_CODEC, Body::strandedAt,
                 ByteBufCodecs.VAR_INT, Body::strandedSeconds,
+                ByteBufCodecs.STRING_UTF8, Body::job,
                 Body::new);
+
+        public double work() {
+            return job.isEmpty() ? 0 : 1;
+        }
 
         public boolean stranded() {
             return strandedSeconds >= 0;
@@ -68,7 +76,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 VillagerView::new);
 
         public double loyalty() {
-            return Loyalty.score(food, housing);
+            return Loyalty.score(food, housing, body.work());
         }
     }
 
@@ -168,7 +176,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
 
     private static Body body(VillagerRecord v, long now) {
         var st = dev.concord.settlement.Stranded.state(v.id());
-        return st.map(x -> new Body(true, x.at(), (int) (dev.concord.settlement.Stranded.ticksLeft(x, now) / 20)))
-                .orElse(new Body(v.entity() != null, BlockPos.ZERO, -1));
+        String job = v.workplace() == null ? "" : "Farm " + v.workplace().getX() + " " + v.workplace().getY() + " " + v.workplace().getZ();
+        return st.map(x -> new Body(true, x.at(), (int) (dev.concord.settlement.Stranded.ticksLeft(x, now) / 20), job))
+                .orElse(new Body(v.entity() != null, BlockPos.ZERO, -1, job));
     }
 }

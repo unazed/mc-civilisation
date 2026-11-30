@@ -3,6 +3,7 @@
   "values": [
     "concord:town_hall",
     "concord:stockpile",
-    "concord:house"
+    "concord:house",
+    "concord:farm"
   ]
 }
