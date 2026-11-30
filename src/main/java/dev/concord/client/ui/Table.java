@@ -1,5 +1,6 @@
 package dev.concord.client.ui;
 
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
@@ -184,28 +185,83 @@ public final class Table<T> {
         }
     }
 
-    private int[] widths(int total) {
-        int fixed = 0, flex = 0;
-        for (Column<T> c : columns) {
-            if (c.width > 0) fixed += c.width;
-            else flex++;
+    /** Narrowest a flex column of text is squeezed to (with an ellipsis). */
+    private static final int MIN_FLEX = 20;
+
+    /** What a column needs to show its header and every cell in full. */
+    private int natural(Column<T> c, Font font) {
+        int n = headed ? font.width(c.header.getString()) + 14 : 0; // room for a sort arrow
+        for (T t : rows) {
+            n = Math.max(n, c.cell != null ? c.cell.apply(t).width(font) : font.width(c.text.apply(t)) + 6);
         }
-        int share = flex == 0 ? 0 : Math.max(20, (total - fixed) / flex);
-        int[] out = new int[columns.size()];
-        for (int i = 0; i < out.length; i++) out[i] = columns.get(i).width > 0 ? columns.get(i).width : share;
+        return n;
+    }
+
+    /**
+     * Column widths for this total: each column wants its set width (at least what it needs),
+     * flex columns what they need, and flex columns share what's left. Short of room, columns
+     * give up width they don't need first, then flex columns shrink (their text gets an ellipsis).
+     */
+    private int[] widths(int total, Font font) {
+        int count = columns.size();
+        int[] need = new int[count], out = new int[count];
+        int sum = 0, flex = 0;
+        for (int i = 0; i < count; i++) {
+            Column<T> c = columns.get(i);
+            need[i] = natural(c, font);
+            out[i] = c.width > 0 ? Math.max(c.width, need[i]) : need[i];
+            if (c.width <= 0) flex++;
+            sum += out[i];
+        }
+        if (sum <= total) {
+            int left = total - sum;
+            for (int i = 0; i < count && flex > 0; i++) {
+                if (columns.get(i).width > 0) continue;
+                int add = left / flex--;
+                out[i] += add;
+                left -= add;
+            }
+            return out;
+        }
+        int over = sum - total;
+        // Give back width beyond need, widest slack first.
+        int slack = 0;
+        for (int i = 0; i < count; i++) slack += out[i] - need[i];
+        if (slack > 0) {
+            int take = Math.min(over, slack), taken = 0;
+            for (int i = 0; i < count; i++) {
+                int s = out[i] - need[i];
+                int t = i == count - 1 ? Math.min(s, take - taken) : (int) Math.round((double) take * s / slack);
+                t = Math.min(t, Math.min(s, take - taken));
+                out[i] -= t;
+                taken += t;
+            }
+            over -= taken;
+        }
+        // Then squeeze flex columns, evenly, down to their minimum.
+        while (over > 0) {
+            boolean moved = false;
+            for (int i = 0; i < count && over > 0; i++) {
+                if (columns.get(i).width > 0 || out[i] <= MIN_FLEX) continue;
+                out[i]--;
+                over--;
+                moved = true;
+            }
+            if (!moved) break;
+        }
         return out;
     }
 
     public void render(GuiGraphics g, UiContext ui, Rect r) {
         var font = ui.font();
-        int[] w = widths(r.w());
+        int[] w = widths(r.w(), font);
         int x = r.x();
         if (headed) {
             for (int i = 0; i < columns.size(); i++) {
                 Column<T> c = columns.get(i);
                 String h = c.header.getString() + (i == sortColumn ? (descending ? " ▾" : " ▴") : "");
-                int tx = c.right ? x + w[i] - 4 - font.width(h) : c.centre ? x + (w[i] - font.width(h)) / 2 : x + 2;
-                g.drawString(font, h, tx, r.y() + 2, c.sort != null && new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
+                Cell.draw(g, ui, new Rect(x, r.y(), w[i], ROW), c.align(), h,
+                        c.sort != null && new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
                 x += w[i];
             }
             g.fill(r.x(), r.y() + HEADER - 2, r.right(), r.y() + HEADER - 1, 0xFF3A3A3A);
@@ -259,7 +315,7 @@ public final class Table<T> {
 
     public boolean click(UiContext ui, Rect r, double mx, double my, int button) {
         if (!r.contains(mx, my)) return false;
-        int[] w = widths(r.w());
+        int[] w = widths(r.w(), ui.font());
         int x = r.x(), col = -1;
         for (int i = 0; i < w.length; i++) {
             if (mx >= x && mx < x + w[i]) {

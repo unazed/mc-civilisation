@@ -19,6 +19,11 @@ public interface Cell {
 
     void render(GuiGraphics g, UiContext ui, Rect r, Align align);
 
+    /** The width it needs to show in full (0: whatever its column gives it). */
+    default int width(net.minecraft.client.gui.Font font) {
+        return 0;
+    }
+
     /** Whether clicking it does something (it's highlighted under the mouse). */
     default boolean interactive() {
         return false;
@@ -44,13 +49,25 @@ public interface Cell {
     }
 
     static Cell text(String s, int colour) {
-        return (g, ui, r, align) -> draw(g, ui, r, align, s, colour);
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                draw(g, ui, r, align, s, colour);
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return s.isEmpty() ? 0 : font.width(s) + 6;
+            }
+        };
     }
 
     static Cell link(String s, int colour, Runnable click) {
         return new Cell() {
             public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
                 draw(g, ui, r, align, s, colour);
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return font.width(s) + 6;
             }
 
             public boolean interactive() {
@@ -75,6 +92,10 @@ public interface Cell {
                 Page.text(g, font, value, r.x() + 10 + (inner - Math.min(font.width(value), inner)) / 2, ty, inner, colour);
             }
 
+            public int width(net.minecraft.client.gui.Font font) {
+                return font.width(value) + 28;
+            }
+
             public boolean interactive() {
                 return true;
             }
@@ -89,6 +110,10 @@ public interface Cell {
         return new Cell() {
             public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
                 draw(g, ui, r, align, value + " ▾", colour);
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return font.width(value + " ▾") + 6;
             }
 
             public boolean interactive() {
