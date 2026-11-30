@@ -180,6 +180,9 @@ public final class Villagers {
                 Component.translatable("concord.loyalty." + Loyalty.band(score).name().toLowerCase()),
                 Math.round(food * 100),
                 Component.translatable(housing >= 1 ? "concord.villager.housed" : housing > 0 ? "concord.villager.makeshift" : "concord.villager.unhoused"))
-                .withStyle(ChatFormatting.WHITE);
+                .withStyle(ChatFormatting.WHITE)
+                .append(Stranded.state(v.id()).map(st -> Component.translatable("concord.villager.stranded",
+                        Math.max(1, Math.round(Stranded.ticksLeft(st, level.getGameTime()) / 1200.0))).withStyle(ChatFormatting.GOLD))
+                        .orElse(Component.empty()));
     }
 }

@@ -10,6 +10,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -240,6 +241,8 @@ public class AdminScreen extends Screen {
         if (!s.villagers().isEmpty()) {
             if (s.stockpiles() == 0) out.add(Component.translatable("concord.screen.admin.alert.no_stockpile"));
             else if (days(s) < 1) out.add(Component.translatable("concord.screen.admin.alert.food"));
+            long stranded = s.villagers().stream().filter(v -> v.body().stranded()).count();
+            if (stranded > 0) out.add(Component.translatable("concord.screen.admin.alert.stranded", stranded));
             if (s.beds().total() < s.villagers().size()) {
                 out.add(Component.translatable("concord.screen.admin.alert.beds", s.villagers().size() - s.beds().total()));
             }
@@ -354,7 +357,16 @@ public class AdminScreen extends Screen {
         long days = v.tenureTicks() / 24000;
         g.drawString(font, Component.translatable("concord.screen.admin.tenure", days), x, y, GREY);
         y += ROW;
-        g.drawString(font, Component.translatable(v.embodied() ? "concord.screen.admin.embodied" : "concord.screen.admin.simulated"), x, y, GREY);
+        g.drawString(font, Component.translatable(v.body().embodied() ? "concord.screen.admin.embodied" : "concord.screen.admin.simulated"), x, y, GREY);
+        if (v.body().stranded()) {
+            y += ROW + 4;
+            BlockPos at = v.body().strandedAt();
+            for (FormattedCharSequence line : font.split(Component.translatable("concord.screen.admin.stranded",
+                    at.getX() + " " + at.getY() + " " + at.getZ(), Math.max(1, Math.round(v.body().strandedSeconds() / 60.0))), panelWidth() - COLUMN - 16)) {
+                g.drawString(font, line, x, y, 0xFFE0C060);
+                y += 10;
+            }
+        }
     }
 
     private int factor(GuiGraphics g, int x, int y, String key, double value, double weight) {

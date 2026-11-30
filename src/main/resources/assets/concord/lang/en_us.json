@@ -261,5 +261,11 @@
   "concord.screen.house.state.no_floor": "No free floor beside it",
   "concord.screen.house.state.unreachable": "Can't be reached from the Town Hall",
   "concord.screen.house.show_problems": "Show problem beds",
-  "concord.screen.house.note": "A bed counts if it has free floor beside it inside the working space and villagers can walk to it. Click a bed to see it in the world."
+  "concord.screen.house.note": "A bed counts if it has free floor beside it inside the working space and villagers can walk to it. Click a bed to see it in the world.",
+  "concord.stranded.start": "%1$s (%2$s) is stranded at %3$s and can't get back to the Town Hall. If nobody frees them, they'll find their own way back in about %4$s min.",
+  "concord.stranded.freed": "%1$s (%2$s) can reach the Town Hall again.",
+  "concord.stranded.rescued": "%1$s (%2$s) found their way back to the Town Hall.",
+  "concord.villager.stranded": " · stranded, back in ~%s min",
+  "concord.screen.admin.stranded": "Stranded at %1$s: can't walk back to the Town Hall. Makes their own way back in ~%2$s min.",
+  "concord.screen.admin.alert.stranded": "%s villager(s) stranded"
 }

@@ -157,7 +157,8 @@ public final class Homes {
         free.addAll(makeshift);
         for (VillagerRecord v : data.villagersOf(s)) {
             // Judged by their own body if it's loaded, otherwise from the Town Hall.
-            UUID who = v.entity() != null && level.getEntity(v.entity()) != null ? v.entity() : hall;
+            // (A stranded body is judged from the Town Hall too: being stuck isn't held against them.)
+            UUID who = v.entity() != null && level.getEntity(v.entity()) != null && !Stranded.is(v.id()) ? v.entity() : hall;
             for (int i = 0; i < free.size(); i++) {
                 Bed b = free.get(i);
                 if (!Access.reachable(who, b.head(), now)) continue;

@@ -51,6 +51,7 @@ public class SleepAtHomeGoal extends Goal {
     @Override
     public boolean canUse() {
         if (!villager.level().isNight() || villager.tickCount < giveUpUntil) return false;
+        if (villager.recordId().map(dev.concord.settlement.Stranded::is).orElse(false)) return false;
         home = home();
         bed = home == null ? null : home.head();
         return usable(bed);

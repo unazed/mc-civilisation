@@ -43,14 +43,27 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
     }
 
     /** One villager as the menu shows it. food and housing are loyalty factors, 0..1. */
-    public record VillagerView(String name, double food, double housing, long tenureTicks, boolean embodied,
+    /** Whether a villager has a body, and if it's stranded, where and for how many more seconds (else -1). */
+    public record Body(boolean embodied, BlockPos strandedAt, int strandedSeconds) {
+        public static final StreamCodec<ByteBuf, Body> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Body::embodied,
+                BlockPos.STREAM_CODEC, Body::strandedAt,
+                ByteBufCodecs.VAR_INT, Body::strandedSeconds,
+                Body::new);
+
+        public boolean stranded() {
+            return strandedSeconds >= 0;
+        }
+    }
+
+    public record VillagerView(String name, double food, double housing, long tenureTicks, Body body,
                                List<Double> meals) {
         public static final StreamCodec<ByteBuf, VillagerView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, VillagerView::name,
                 ByteBufCodecs.DOUBLE, VillagerView::food,
                 ByteBufCodecs.DOUBLE, VillagerView::housing,
                 ByteBufCodecs.VAR_LONG, VillagerView::tenureTicks,
-                ByteBufCodecs.BOOL, VillagerView::embodied,
+                Body.STREAM_CODEC, VillagerView::body,
                 ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), VillagerView::meals,
                 VillagerView::new);
 
@@ -140,7 +153,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 List<Double> meals = new ArrayList<>();
                 for (double m : v.meals()) meals.add(m);
                 villagers.add(new VillagerView(v.name(), Loyalty.foodFactor(v.meals()), homes == null ? 0 : homes.housing(v.id()),
-                        Math.max(0, now - v.arrivedGameTime()), v.entity() != null, meals));
+                        Math.max(0, now - v.arrivedGameTime()), body(v, now), meals));
             }
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
             list.add(new SettlementView(summary, beds, food, stockpiles, policies, villagers));
@@ -151,5 +164,11 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;
+    }
+
+    private static Body body(VillagerRecord v, long now) {
+        var st = dev.concord.settlement.Stranded.state(v.id());
+        return st.map(x -> new Body(true, x.at(), (int) (dev.concord.settlement.Stranded.ticksLeft(x, now) / 20)))
+                .orElse(new Body(v.entity() != null, BlockPos.ZERO, -1));
     }
 }

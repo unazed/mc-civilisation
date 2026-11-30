@@ -76,6 +76,10 @@ public final class ConcordConfig {
             .comment("Most villagers per settlement that exist as entities; the rest are simulated.")
             .defineInRange("physicalCap", 16, 0, 256);
 
+    public static final ModConfigSpec.IntValue STRANDED_GRACE = BUILDER
+            .comment("Ticks a stranded villager (body can't walk back to the Town Hall) waits to be freed before making its own way back. 12000 is half a Minecraft day.")
+            .defineInRange("strandedGraceTicks", 12000, 200, 240000);
+
     public static final ModConfigSpec.IntValue MEAL_INTERVAL = BUILDER
             .comment("Ticks between meals. 12000 is twice a Minecraft day. Uses game time, so meals still happen with the daylight cycle off.")
             .defineInRange("mealIntervalTicks", 12000, 200, 240000);
