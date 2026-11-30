@@ -36,6 +36,8 @@ public class FarmScreen extends KitScreen {
     private int scroll;
     private int ticks;
     private final Folds folds = Folds.closed();
+    /** The crop mix and workers sections, folded until opened. */
+    private final Folds sections = Folds.closed();
 
     private final Table<FarmViewPayload.CropRow> mix = new Table<FarmViewPayload.CropRow>(FarmViewPayload.CropRow::id)
             .unselectable()
@@ -72,13 +74,13 @@ public class FarmScreen extends KitScreen {
             .empty(Component.translatable("concord.screen.farm.no_fields"))
             .column(Table.Column.<Tree.Row<Integer, Crop>>cells(Component.empty(), 0, this::nameCell)
                     .tip(r -> r.isGroup() ? null : List.of(Component.translatable("concord.screen.farm.yield", r.child().yield()))))
-            .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::info)
-                    .colour(r -> r.isGroup() && problems(field(r)) ? RED : GREY).tip(r -> r.isGroup() ? problemTip(field(r)) : null))
-            .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 70, this::ripe).right()
+            .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::info).right()
+                    .colour(r -> r.isGroup() && problems(field(r)) ? RED : GREY).tip(r -> r.isGroup() ? fieldTip(field(r)) : null))
+            .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::ripe).right()
                     .tip(r -> r.isGroup() ? null : stagesTip(r.child())))
-            .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 90, this::next).right()
-                    .colour(r -> !r.isGroup() && !r.child().fits() ? RED : soonest(r) < 0 ? YELLOW : GREY)
-                    .tip(r -> exactTip(soonest(r))))
+            .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::next).right()
+                    .colour(r -> !fits(r) ? RED : soonest(r) < 0 ? YELLOW : GREY)
+                    .tip(this::nextTip))
             .onSelect(r -> {
                 if (r == null) return;
                 Field f = field(r);
@@ -184,23 +186,34 @@ public class FarmScreen extends KitScreen {
         return f.noSeeds() || !f.unreachable().isEmpty();
     }
 
-    /** A field: plots, empty, who tends it. A crop: how many plots. */
+    /** How many plots: a field's (red with a problem), a crop's. */
     private String info(Tree.Row<Integer, Crop> r) {
         if (!r.isGroup()) return "×" + r.child().plots();
-        Field f = field(r);
-        List<String> parts = new ArrayList<>();
-        parts.add(Component.translatable("concord.screen.farm.plots", f.plots().size()).getString());
-        if (f.empty() > 0) parts.add(Component.translatable("concord.screen.farm.empty", f.empty()).getString());
-        if (!f.unreachable().isEmpty()) parts.add(Component.translatable("concord.screen.farm.unreachable", f.unreachable().size()).getString());
-        if (f.noSeeds()) parts.add(Component.translatable("concord.screen.farm.no_seeds").getString());
-        if (!f.tenders().isEmpty()) parts.add(String.join(", ", f.tenders()));
-        return String.join(" · ", parts);
+        return Component.translatable("concord.screen.farm.plots", field(r).plots().size()).getString();
     }
 
-    private static List<Component> problemTip(Field f) {
+    /** The rest of a field: problems, empty plots, who tends it. */
+    private static List<Component> fieldTip(Field f) {
         List<Component> out = new ArrayList<>();
         if (!f.unreachable().isEmpty()) out.add(Component.translatable("concord.screen.farm.unreachable", f.unreachable().size()).withColor(RED));
         if (f.noSeeds()) out.add(Component.translatable("concord.screen.farm.no_seeds").withColor(RED));
+        if (f.empty() > 0) out.add(Component.translatable("concord.screen.farm.empty", f.empty()));
+        out.add(f.tenders().isEmpty() ? Component.translatable("concord.screen.farm.tip.untended").withColor(YELLOW)
+                : Component.translatable("concord.screen.farm.tip.tenders", String.join(", ", f.tenders())));
+        return out;
+    }
+
+    /** Whether the stockpiles would take this crop's harvest (a field: all of its crops'). */
+    private boolean fits(Tree.Row<Integer, Crop> r) {
+        if (!r.isGroup()) return r.child().fits();
+        return field(r).crops().stream().allMatch(Crop::fits);
+    }
+
+    private List<Component> nextTip(Tree.Row<Integer, Crop> r) {
+        List<Component> out = new ArrayList<>();
+        List<Component> exact = exactTip(soonest(r));
+        if (exact != null) out.addAll(exact);
+        if (!fits(r)) out.add(Component.translatable("concord.screen.farm.no_room").withColor(RED));
         return out.isEmpty() ? null : out;
     }
 
@@ -225,7 +238,6 @@ public class FarmScreen extends KitScreen {
     }
 
     private String next(Tree.Row<Integer, Crop> r) {
-        if (!r.isGroup() && !r.child().fits()) return Component.translatable("concord.screen.farm.no_room").getString();
         if (r.isGroup() && field(r).crops().isEmpty()) return "";
         int t = soonest(r);
         return (t == 0 ? Component.translatable("concord.screen.farm.eta_ready")
@@ -260,7 +272,7 @@ public class FarmScreen extends KitScreen {
 
     // ---- layout ----
 
-    private record Layout(int problemY, Rect mix, Rect workers, int workersY, Rect fields, int fieldsY, int height) {
+    private record Layout(int problemY, int mixY, Rect mix, Rect workers, int workersY, Rect fields, int fieldsY, int height) {
     }
 
     /** Where everything goes at the current scroll (the same for drawing and clicks). */
@@ -268,18 +280,19 @@ public class FarmScreen extends KitScreen {
         int left = left(), y = TOP - scroll, start = y;
         int problemY = y;
         if (!view.problem().isEmpty()) y += HEADING + 4;
+        int my = y;
         y += HEADING;
-        Rect m = new Rect(left, y, WIDTH, mix.height());
+        Rect m = new Rect(left, y, WIDTH, sections.isOpen("crops") ? mix.height() : 0);
         y += m.h() + GAP;
         int wy = y;
         y += HEADING;
-        Rect w = new Rect(left, y, WIDTH, Math.max(workers.height(), Table.HEADER + Table.ROW));
+        Rect w = new Rect(left, y, WIDTH, sections.isOpen("workers") ? Math.max(workers.height(), Table.HEADER + Table.ROW) : 0);
         y += w.h() + GAP;
         int fy = y;
         y += HEADING;
         Rect f = new Rect(left, y, WIDTH, Math.max(fields.height(), Table.ROW));
         y += f.h();
-        return new Layout(problemY, m, w, wy, f, fy, y - start);
+        return new Layout(problemY, my, m, w, wy, f, fy, y - start);
     }
 
     private void setRows() {
@@ -322,14 +335,14 @@ public class FarmScreen extends KitScreen {
         l = layout();
         g.enableScissor(left - 4, TOP - 2, left + WIDTH + 4, bottom());
         if (!view.problem().isEmpty()) g.drawString(font, Component.translatable(view.problem()), left, l.problemY(), RED);
-        g.drawString(font, Component.translatable("concord.screen.farm.crops"), left, l.mix().y() - HEADING + 2, GOLD);
-        mix.render(g, this, l.mix());
+        heading(g, l.mixY(), "crops", Component.translatable("concord.screen.farm.crops").getString());
+        if (sections.isOpen("crops")) mix.render(g, this, l.mix());
 
         FarmViewPayload.Staff staff = view.staff();
-        g.drawString(font, Component.translatable("concord.screen.farm.workers", staff.workers().size(), staff.wanted()), left, l.workersY() + 2, GOLD);
+        heading(g, l.workersY(), "workers", Component.translatable("concord.screen.farm.workers", staff.workers().size(), staff.wanted()).getString());
         Component load = Component.translatable("concord.screen.farm.load", Math.round(staff.load()), Math.round(staff.capacity()));
         g.drawString(font, load, left + WIDTH - font.width(load), l.workersY() + 2, staff.load() > staff.capacity() + 0.5 ? RED : GREY);
-        workers.render(g, this, l.workers());
+        if (sections.isOpen("workers")) workers.render(g, this, l.workers());
 
         g.drawString(font, Component.translatable("concord.screen.farm.fields"), left, l.fieldsY() + 2, GOLD);
         fields.render(g, this, l.fields());
@@ -343,11 +356,32 @@ public class FarmScreen extends KitScreen {
         }
     }
 
+    /** A section's heading, "▸ Crops": click it to fold or unfold. */
+    private void heading(GuiGraphics g, int y, String key, String text) {
+        String s = sections.label(key, text);
+        if (headingRect(y, s).contains(mouseX(), mouseY())) g.fill(left() - 2, y, left() + font.width(s) + 2, y + 12, 0x30FFFFFF);
+        g.drawString(font, s, left(), y + 2, GOLD);
+    }
+
+    private Rect headingRect(int y, String label) {
+        return new Rect(left() - 2, y, font.width(label) + 4, 12);
+    }
+
     @Override
     protected boolean pressed(double x, double y, int button) {
         if (y < TOP - 2 || y >= bottom() || button != 0) return false;
         Layout l = layout();
-        return mix.click(this, l.mix(), x, y, button) || workers.click(this, l.workers(), x, y, button)
+        if (headingRect(l.mixY(), sections.label("crops", Component.translatable("concord.screen.farm.crops").getString())).contains(x, y)) {
+            sections.toggle("crops");
+            return true;
+        }
+        String w = Component.translatable("concord.screen.farm.workers", view.staff().workers().size(), view.staff().wanted()).getString();
+        if (headingRect(l.workersY(), sections.label("workers", w)).contains(x, y)) {
+            sections.toggle("workers");
+            return true;
+        }
+        return (sections.isOpen("crops") && mix.click(this, l.mix(), x, y, button))
+                || (sections.isOpen("workers") && workers.click(this, l.workers(), x, y, button))
                 || fields.click(this, l.fields(), x, y, button);
     }
 

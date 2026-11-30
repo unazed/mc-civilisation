@@ -19,6 +19,11 @@ public interface Cell {
 
     void render(GuiGraphics g, UiContext ui, Rect r, Align align);
 
+    /** Its text in full, for a tooltip when the cell is too narrow to show it (null: none). */
+    default String full() {
+        return null;
+    }
+
     /** The width it needs to show in full (0: whatever its column gives it). */
     default int width(net.minecraft.client.gui.Font font) {
         return 0;
@@ -57,6 +62,10 @@ public interface Cell {
             public int width(net.minecraft.client.gui.Font font) {
                 return s.isEmpty() ? 0 : font.width(s) + 6;
             }
+
+            public String full() {
+                return s;
+            }
         };
     }
 
@@ -68,6 +77,10 @@ public interface Cell {
 
             public int width(net.minecraft.client.gui.Font font) {
                 return font.width(s) + 6;
+            }
+
+            public String full() {
+                return s;
             }
 
             public boolean interactive() {
@@ -114,6 +127,10 @@ public interface Cell {
 
             public int width(net.minecraft.client.gui.Font font) {
                 return font.width(value + " ▾") + 6;
+            }
+
+            public String full() {
+                return value;
             }
 
             public boolean interactive() {

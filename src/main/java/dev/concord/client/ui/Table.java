@@ -16,7 +16,9 @@ import java.util.function.ToIntFunction;
  * A scrolling table of rows of T: click a header to sort by it (again to reverse), click a row to
  * select it. Rows are matched across updates by a key, so the selection survives new data.
  * Columns hold text or Cells (steppers, dropdowns, toggles, links), and form() drops the header
- * and selection, so a table also lays out a list of labelled controls.
+ * and selection, so a table also lays out a list of labelled controls. Columns size to their
+ * content; interactive columns, and everything left of the first, are always shown in full.
+ * Text cut short with an ellipsis shows in full in the cell's tooltip.
  */
 public final class Table<T> {
     public static final int ROW = 12, HEADER = 14;
@@ -37,7 +39,7 @@ public final class Table<T> {
         Function<T, List<Component>> tip;
         Click<T> click;
         Function<T, Cell> cell;
-        boolean right, centre;
+        boolean right, centre, fit;
 
         public Column(Component header, int width, Function<T, String> text) {
             this.header = header;
@@ -85,6 +87,12 @@ public final class Table<T> {
 
         public Column<T> right() {
             this.right = true;
+            return this;
+        }
+
+        /** Always shown in full: other columns give way first. */
+        public Column<T> fit() {
+            this.fit = true;
             return this;
         }
     }
@@ -197,13 +205,37 @@ public final class Table<T> {
         return n;
     }
 
+    /** Whether any row has a clickable cell in this column. */
+    private boolean interactive(Column<T> c) {
+        if (c.cell == null) return false;
+        for (T t : rows) if (c.cell.apply(t).interactive()) return true;
+        return false;
+    }
+
+    /** Columns that must show in full: fit() ones, interactive ones, and every one left of the first interactive one. */
+    private boolean[] fixedFit() {
+        int count = columns.size(), first = count;
+        boolean[] out = new boolean[count];
+        for (int i = 0; i < count; i++) {
+            if (interactive(columns.get(i))) {
+                out[i] = true;
+                first = Math.min(first, i);
+            }
+            if (columns.get(i).fit) out[i] = true;
+        }
+        for (int i = 0; i < first && first < count; i++) out[i] = true;
+        return out;
+    }
+
     /**
      * Column widths for this total: each column wants its set width (at least what it needs),
      * flex columns what they need, and flex columns share what's left. Short of room, columns
-     * give up width they don't need first, then flex columns shrink (their text gets an ellipsis).
+     * give up width they don't need first, then columns that needn't show in full shrink (flex
+     * ones before fixed; their text gets an ellipsis).
      */
     private int[] widths(int total, Font font) {
         int count = columns.size();
+        boolean[] keep = fixedFit();
         int[] need = new int[count], out = new int[count];
         int sum = 0, flex = 0;
         for (int i = 0; i < count; i++) {
@@ -238,16 +270,18 @@ public final class Table<T> {
             }
             over -= taken;
         }
-        // Then squeeze flex columns, evenly, down to their minimum.
-        while (over > 0) {
-            boolean moved = false;
-            for (int i = 0; i < count && over > 0; i++) {
-                if (columns.get(i).width > 0 || out[i] <= MIN_FLEX) continue;
-                out[i]--;
-                over--;
-                moved = true;
+        // Then squeeze the columns that needn't show in full, evenly, down to their minimum: flex ones, then fixed.
+        for (int pass = 0; pass < 2 && over > 0; pass++) {
+            while (over > 0) {
+                boolean moved = false;
+                for (int i = 0; i < count && over > 0; i++) {
+                    if (keep[i] || (pass == 0) != (columns.get(i).width <= 0) || out[i] <= MIN_FLEX) continue;
+                    out[i]--;
+                    over--;
+                    moved = true;
+                }
+                if (!moved) break;
             }
-            if (!moved) break;
         }
         return out;
     }
@@ -260,8 +294,9 @@ public final class Table<T> {
             for (int i = 0; i < columns.size(); i++) {
                 Column<T> c = columns.get(i);
                 String h = c.header.getString() + (i == sortColumn ? (descending ? " ▾" : " ▴") : "");
-                Cell.draw(g, ui, new Rect(x, r.y(), w[i], ROW), c.align(), h,
-                        c.sort != null && new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
+                boolean over = new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY());
+                Cell.draw(g, ui, new Rect(x, r.y(), w[i], ROW), c.align(), h, c.sort != null && over ? WHITE : GREY);
+                if (over && font.width(h) > w[i] - 6) ui.tooltip(List.of(c.header));
                 x += w[i];
             }
             g.fill(r.x(), r.y() + HEADER - 2, r.right(), r.y() + HEADER - 1, 0xFF3A3A3A);
@@ -290,8 +325,9 @@ public final class Table<T> {
                         g.fill(cell.x(), cell.y(), cell.right(), cell.bottom(), 0x30FFFFFF);
                     }
                     cl.render(g, ui, cell, c.align());
-                    if (c.tip != null && body.contains(ui.mouseX(), ui.mouseY()) && cell.contains(ui.mouseX(), ui.mouseY())) {
-                        ui.tooltip(c.tip.apply(row));
+                    if (body.contains(ui.mouseX(), ui.mouseY()) && cell.contains(ui.mouseX(), ui.mouseY())) {
+                        boolean cut = cl.full() != null && cl.width(font) > w[i];
+                        tip(ui, c.tip == null ? null : c.tip.apply(row), cut ? cl.full() : null);
                     }
                     x += w[i];
                     continue;
@@ -299,8 +335,8 @@ public final class Table<T> {
                 String s = c.text.apply(row);
                 int colour = c.colour.applyAsInt(row);
                 Cell.draw(g, ui, cell, c.align(), s, colour);
-                if (c.tip != null && body.contains(ui.mouseX(), ui.mouseY()) && cell.contains(ui.mouseX(), ui.mouseY())) {
-                    ui.tooltip(c.tip.apply(row));
+                if (body.contains(ui.mouseX(), ui.mouseY()) && cell.contains(ui.mouseX(), ui.mouseY())) {
+                    tip(ui, c.tip == null ? null : c.tip.apply(row), font.width(s) > w[i] - 6 ? s : null);
                 }
                 x += w[i];
             }
@@ -311,6 +347,18 @@ public final class Table<T> {
             int by = body.y() + (body.h() - bar) * scroll / Math.max(1, rows.size() * row - body.h());
             g.fill(r.right() - 2, by, r.right(), by + bar, 0x80FFFFFF);
         }
+    }
+
+    /** A cell's tooltip, with its text in full added at the end if the cell cut it short. */
+    private static void tip(UiContext ui, List<Component> lines, String cut) {
+        if (cut == null) {
+            if (lines != null && !lines.isEmpty()) ui.tooltip(lines);
+            return;
+        }
+        List<Component> out = new ArrayList<>();
+        if (lines != null) out.addAll(lines);
+        out.add(Component.literal(cut.strip()));
+        ui.tooltip(out);
     }
 
     public boolean click(UiContext ui, Rect r, double mx, double my, int button) {
