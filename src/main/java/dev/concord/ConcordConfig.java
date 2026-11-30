@@ -94,6 +94,23 @@ public final class ConcordConfig {
 
     static {
         BUILDER.pop();
+        BUILDER.push("housing");
+    }
+
+    public static final ModConfigSpec.DoubleValue HOUSE_FIRST_AREA = BUILDER
+            .comment("Walkable floor (blocks = m²) a House needs for its first resident. From the UK statutory space standard: 6.5 m² for one person.")
+            .defineInRange("firstResidentArea", 6.5, 1.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue HOUSE_EXTRA_AREA = BUILDER
+            .comment("Extra walkable floor per additional resident. The same standard allows two people at 10.2 m², so about 3.7 m² more each.")
+            .defineInRange("extraResidentArea", 3.7, 0.5, 100.0);
+
+    public static final ModConfigSpec.DoubleValue MAKESHIFT_HOUSING = BUILDER
+            .comment("Housing factor of a bed outside a House (e.g. in the Town Hall's room). A bed in a House is 1.")
+            .defineInRange("makeshiftBedHousing", 0.5, 0.0, 1.0);
+
+    static {
+        BUILDER.pop();
         BUILDER.push("chunkloading");
     }
 

@@ -159,46 +159,16 @@ public final class Villagers {
                 .ifPresent(p -> p.sendSystemMessage(message));
     }
 
-    // ---- housing ----
-
-    /**
-     * Beds in the settlement: bed heads lining any of its structures' working spaces. Until
-     * houses exist, any bed inside a working boundary counts.
-     */
-    public static int beds(ServerLevel level, ConcordData data, Settlement s) {
-        String dim = SettlementService.dimensionId(level);
-        int beds = 0;
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!level.isLoaded(c)) continue;
-            Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(c));
-            if (owner.isEmpty() || !owner.get().id().equals(s.id())) continue;
-            RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
-            if (!room.ok()) continue;
-            Set<Long> working = RoomBoxes.clip(room.cells(), data.marks(dim, c));
-            for (long p : RoomBoxes.lining(working)) {
-                BlockState st = level.getBlockState(new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p)));
-                if (st.getBlock() instanceof BedBlock && st.getValue(BedBlock.PART) == BedPart.HEAD) beds++;
-            }
-        }
-        return beds;
-    }
-
-    /** Housing factor per villager (longest-serving get beds first): 1 with a bed, 0 without. */
-    public static double housing(int index, int beds) {
-        return index < beds ? 1 : 0;
-    }
-
     public static Component statusLine(ServerLevel level, ConcordData data, VillagerRecord v) {
         Optional<Settlement> s = data.settlement(v.settlementId());
         if (s.isEmpty()) return Component.literal(v.name());
-        List<VillagerRecord> all = data.villagersOf(s.get());
-        double housing = housing(all.indexOf(v), beds(level, data, s.get()));
+        double housing = Homes.compute(level, data, s.get()).housing(v.id());
         double food = Loyalty.foodFactor(v.meals());
         double score = Loyalty.score(food, housing);
         return Component.translatable("concord.villager.status", v.name(), s.get().name(), Math.round(score),
                 Component.translatable("concord.loyalty." + Loyalty.band(score).name().toLowerCase()),
                 Math.round(food * 100),
-                Component.translatable(housing > 0 ? "concord.villager.housed" : "concord.villager.unhoused"))
+                Component.translatable(housing >= 1 ? "concord.villager.housed" : housing > 0 ? "concord.villager.makeshift" : "concord.villager.unhoused"))
                 .withStyle(ChatFormatting.WHITE);
     }
 }

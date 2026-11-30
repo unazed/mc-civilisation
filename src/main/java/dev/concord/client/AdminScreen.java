@@ -221,8 +221,8 @@ public class AdminScreen extends Screen {
         if (!s.villagers().isEmpty()) {
             if (s.stockpiles() == 0) out.add(Component.translatable("concord.screen.admin.alert.no_stockpile"));
             else if (days(s) < 1) out.add(Component.translatable("concord.screen.admin.alert.food"));
-            if (s.beds() < s.villagers().size()) {
-                out.add(Component.translatable("concord.screen.admin.alert.beds", s.villagers().size() - s.beds()));
+            if (s.beds().total() < s.villagers().size()) {
+                out.add(Component.translatable("concord.screen.admin.alert.beds", s.villagers().size() - s.beds().total()));
             }
         }
         return out;
@@ -261,7 +261,12 @@ public class AdminScreen extends Screen {
         g.drawString(font, n == 0 ? Component.translatable("concord.screen.admin.food_line_meals", fmt(s.food()))
                 : Component.translatable("concord.screen.admin.food_line", fmt(s.food()), fmt(days(s))), left, y, WHITE);
         y += ROW;
-        g.drawString(font, Component.translatable("concord.screen.admin.beds", s.beds(), n), left, y, s.beds() < n ? RED : WHITE);
+        g.drawString(font, Component.translatable("concord.screen.admin.beds", s.beds().proper(), s.beds().makeshift(), n),
+                left, y, s.beds().total() < n ? RED : WHITE);
+        if (s.beds().overcrowded() > 0) {
+            y += ROW;
+            g.drawString(font, Component.translatable("concord.screen.admin.overcrowded", s.beds().overcrowded()), left + 8, y, 0xFFE0C060);
+        }
         y += ROW;
         g.drawString(font, Component.translatable("concord.screen.admin.stockpiles", s.stockpiles()), left, y, WHITE);
         y += ROW + 8;
@@ -294,7 +299,7 @@ public class AdminScreen extends Screen {
         g.drawString(font, Component.translatable("concord.screen.admin.loyalty", Math.round(l), bandText(l)), x, y, bandColour(l));
         y += ROW + 4;
         y = factor(g, x, y, "food", v.food(), Loyalty.FOOD);
-        y = factor(g, x, y, "housing", v.housing(), Loyalty.HOUSING);
+        y = factor(g, x, y, v.housing() > 0 && v.housing() < 1 ? "housing_makeshift" : "housing", v.housing(), Loyalty.HOUSING);
         for (String pending : new String[]{"pay", "work", "amenities"}) {
             g.drawString(font, Component.translatable("concord.screen.admin.factor." + pending), x, y, GREY);
             g.drawString(font, Component.translatable("concord.screen.admin.factor.pending"), x + 70, y, 0xFF707070);
@@ -373,7 +378,7 @@ public class AdminScreen extends Screen {
         SettlementView s = current();
         if (tab != Tab.SETTLEMENT || s == null || button != 0) return false;
         int left = left();
-        int listTop = 66 + ROW * (s.villagers().isEmpty() ? 4 : 5) + 8 + ROW;
+        int listTop = 66 + ROW * ((s.villagers().isEmpty() ? 4 : 5) + (s.beds().overcrowded() > 0 ? 1 : 0)) + 8 + ROW;
         if (mouseX >= left && mouseX < left + COLUMN && mouseY >= listTop - 1) {
             int i = (int) ((mouseY - listTop + 1) / ROW);
             if (i < s.villagers().size()) {

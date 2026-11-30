@@ -26,12 +26,20 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
 - A colony's **capital** starts with **2 villagers** beside its Town Hall and **no food**; later settlements are founded by villagers moving there (below): stock some in a Stockpile before the first meal. They're Concord's own villager entity (vanilla villager looks for now), wander within 24 blocks of the Town Hall and open doors. Right-click one for a status line. If one dies, it's gone and you're told.
 - Each villager is a record in the settlement's data; the entity is just its body. Up to 16 per settlement get a body (config); the rest would be simulated, eating the same way.
 - **Meals** happen every 12,000 ticks (twice a Minecraft day; game time, so they still happen with the daylight cycle off). The settlement needs villagers × 5 hunger points, using vanilla nutrition: bread 5, steak 8. Uncooked food (anything that smelts into another food) gives half; harmful food (rotten flesh, spider eyes) isn't eaten. Leftover points carry over to the next meal. If food is short you get a chat message.
-- Each villager remembers their last 6 meals; the average is their **food** factor. **Housing** is 1 if they have a bed: bed heads lining any working space in the settlement count, longest-serving villagers get them first. **Loyalty** = 30 × food + 25 × housing + 45 for pay, work and amenities, which aren't in yet and count as met. Bands: over 100 thriving, 80–100 content, 60–79 unsettled, under 60 restless. Loyalty doesn't do anything yet.
+- Each villager remembers their last 6 meals; the average is their **food** factor. **Housing** is 1 with a bed in a House, 0.5 with a makeshift bed, 0 without (see Housing). **Loyalty** = 30 × food + 25 × housing + 45 for pay, work and amenities, which aren't in yet and count as met. Bands: over 100 thriving, 80–100 content, 60–79 unsettled, under 60 restless. Loyalty doesn't do anything yet.
 - The **administration menu** (G) has tabs:
   - **Overview:** every settlement with population, loyalty and days of food, plus alerts (no stockpile, food under a day, villagers without beds, room broken).
   - **Settlement:** pick one with < >. Its numbers, then its villagers; click one for loyalty factor by factor, recent meals as bars, tenure and whether they're in the world.
   - **Policies:** per settlement. Click a policy's button to cycle it. **Portioning** (fair share / longest-serving first / hungriest first) decides who goes short; **food order** (plainest first / most filling first) decides what's eaten. "Apply to all settlements" needs a second click within 4 s.
   - **Map:** opens the claim map.
+
+### Housing
+
+- **House** block (planks around a door on top and a bed in the middle: `PDP / PBP / PPP`). Place it in an enclosed room with a door inside your settlement; like the Stockpile, its working boundary starts as the free part of the room.
+- Each **bed** lining its working space is a home, as many as its **walkable floor** allows (standing spots with headroom, 1 block = 1 m²). The rule comes from the UK statutory space standard: 6.5 m² for the first resident and about 3.7 m² for each more (two people at 10.2 m²); a 5 × 5 floor sleeps 6. Beds beyond that don't count and the admin menu says how many. All configurable under `housing`.
+- Beds lining **any other structure** (e.g. the Town Hall's room) are **makeshift**: housing 0.5 instead of 1.
+- Villagers get beds **longest-serving first**, House beds before makeshift ones. At **night** they walk to their own bed and sleep in it, and get up in the morning (`/time set night` to see it; the dev world's clock doesn't run on its own).
+- Right-click a House for its floor area, capacity, beds and residents; the map's structure panel shows the same. G → Settlement shows beds in Houses vs makeshift, and a villager's housing factor says when it's makeshift.
 
 ### Stockpile
 

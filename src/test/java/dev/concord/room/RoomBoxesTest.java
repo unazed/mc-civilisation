@@ -34,4 +34,10 @@ class RoomBoxesTest {
         Set<Long> expected = new HashSet<>(MarkRulesTest.room(0, 0, 0, 1, 0, 0));
         assertEquals(expected, RoomBoxes.clip(room, List.of(Box.of(-5, -5, -5, 1, 5, 5))));
     }
+
+    @Test
+    void floorAreaCountsStandingSpotsWithHeadroom() {
+        assertEquals(25, RoomBoxes.floorArea(MarkRulesTest.room(0, 0, 0, 4, 2, 4)));   // 5 x 5, 3 high
+        assertEquals(0, RoomBoxes.floorArea(MarkRulesTest.room(0, 0, 0, 4, 0, 4)));    // 1 high: no headroom
+    }
 }

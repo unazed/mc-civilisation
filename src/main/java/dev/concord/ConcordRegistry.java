@@ -7,6 +7,7 @@ import net.minecraft.Util;
 import net.minecraft.network.codec.ByteBufCodecs;
 import java.util.List;
 import java.util.stream.IntStream;
+import dev.concord.block.HouseBlock;
 import dev.concord.block.StockpileBlock;
 import dev.concord.debug.DebugToolItem;
 import dev.concord.entity.ConcordVillager;
@@ -78,9 +79,18 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .pushReaction(PushReaction.BLOCK)));
 
+    public static final DeferredBlock<HouseBlock> HOUSE = BLOCKS.register("house",
+            () -> new HouseBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
     // ---- items ----
 
     public static final DeferredItem<BlockItem> TOWN_HALL_ITEM = ITEMS.registerSimpleBlockItem("town_hall", TOWN_HALL);
+
+    public static final DeferredItem<BlockItem> HOUSE_ITEM = ITEMS.registerSimpleBlockItem("house", HOUSE);
 
     public static final DeferredItem<BlockItem> STOCKPILE_ITEM = ITEMS.registerSimpleBlockItem("stockpile", STOCKPILE);
 

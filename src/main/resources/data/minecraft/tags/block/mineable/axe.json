@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "concord:town_hall",
-    "concord:stockpile"
+    "concord:stockpile",
+    "concord:house"
   ]
 }

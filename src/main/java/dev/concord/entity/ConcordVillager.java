@@ -57,6 +57,7 @@ public class ConcordVillager extends PathfinderMob {
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        goalSelector.addGoal(1, new SleepAtHomeGoal(this));
         goalSelector.addGoal(2, new MoveTowardsRestrictionGoal(this, 0.6));
         goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 0.5));
         goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 6f));
@@ -84,6 +85,12 @@ public class ConcordVillager extends PathfinderMob {
                 discard();
             }
         }
+    }
+
+    /** Asleep villagers stay put. */
+    @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || isSleeping();
     }
 
     @Override

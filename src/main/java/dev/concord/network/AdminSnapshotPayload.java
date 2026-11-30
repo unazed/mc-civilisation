@@ -7,7 +7,7 @@ import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.settlement.Meals;
-import dev.concord.settlement.Villagers;
+import dev.concord.settlement.Homes;
 import dev.concord.sim.Loyalty;
 import dev.concord.sim.Policies;
 import io.netty.buffer.ByteBuf;
@@ -59,15 +59,28 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
+    /** Beds in a settlement: in Houses, makeshift (elsewhere), and House beds over what their floor allows. */
+    public record Beds(int proper, int makeshift, int overcrowded) {
+        public static final StreamCodec<ByteBuf, Beds> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Beds::proper,
+                ByteBufCodecs.VAR_INT, Beds::makeshift,
+                ByteBufCodecs.VAR_INT, Beds::overcrowded,
+                Beds::new);
+
+        public int total() {
+            return proper + makeshift;
+        }
+    }
+
     /**
      * A settlement in the menu. food is in meals (stored food plus leftovers); policies are
      * "id=option" for every policy, in Policies.ALL order; stockpiles counts working ones.
      */
-    public record SettlementView(Summary summary, int beds, double food, int stockpiles, List<String> policies,
+    public record SettlementView(Summary summary, Beds beds, double food, int stockpiles, List<String> policies,
                                  List<VillagerView> villagers) {
         public static final StreamCodec<ByteBuf, SettlementView> STREAM_CODEC = StreamCodec.composite(
                 Summary.STREAM_CODEC, SettlementView::summary,
-                ByteBufCodecs.VAR_INT, SettlementView::beds,
+                Beds.STREAM_CODEC, SettlementView::beds,
                 ByteBufCodecs.DOUBLE, SettlementView::food,
                 ByteBufCodecs.VAR_INT, SettlementView::stockpiles,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), SettlementView::policies,
@@ -111,7 +124,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         for (Settlement s : data.settlementsOf(colony)) {
             ServerLevel level = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(s.dimension())));
             boolean loaded = level != null && level.isLoaded(s.townHall());
-            int beds = loaded ? Villagers.beds(level, data, s) : 0;
+            Homes.Result homes = loaded ? Homes.compute(level, data, s) : null;
+            Beds beds = homes == null ? new Beds(0, 0, 0) : new Beds(homes.proper(), homes.makeshift(), homes.overcrowded());
             double food = (loaded ? Meals.foodPoints(level, data, s) : s.foodBalance()) / ConcordConfig.MEAL_POINTS.get();
             int stockpiles = loaded ? Meals.stockpiles(level, data, s).size() : 0;
             List<String> policies = new ArrayList<>();
@@ -125,7 +139,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 VillagerRecord v = records.get(i);
                 List<Double> meals = new ArrayList<>();
                 for (double m : v.meals()) meals.add(m);
-                villagers.add(new VillagerView(v.name(), Loyalty.foodFactor(v.meals()), Villagers.housing(i, beds),
+                villagers.add(new VillagerView(v.name(), Loyalty.foodFactor(v.meals()), homes == null ? 0 : homes.housing(v.id()),
                         Math.max(0, now - v.arrivedGameTime()), v.entity() != null, meals));
             }
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());

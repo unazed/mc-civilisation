@@ -78,6 +78,13 @@ public final class StructureInfo {
                 lines.add(line("chunks", String.valueOf(founded.get().chunkCount())));
                 travel = mine && ConcordConfig.TELEPORT_ENABLED.get();
             }
+        } else if (block instanceof dev.concord.block.HouseBlock && s.isPresent()) {
+            Homes.Result homes = Homes.compute(level, data, s.get());
+            homes.houses().stream().filter(h -> h.controller().equals(pos)).findFirst().ifPresent(h -> {
+                lines.add(line("floor", Component.translatable("concord.structure.floor_value", h.floorArea(), h.capacity()).getString()));
+                lines.add(line("beds", Component.translatable("concord.structure.beds_value", h.beds(), Math.min(h.beds(), h.capacity())).getString()));
+                lines.add(line("residents", h.residents().isEmpty() ? "-" : String.join(", ", h.residents())));
+            });
         } else if (block instanceof StockpileBlock) {
             Optional<Stockpile> sp = Stockpile.open(level, pos);
             if (sp.isPresent()) {

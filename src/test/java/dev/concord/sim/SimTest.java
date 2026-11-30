@@ -64,4 +64,14 @@ class SimTest {
         assertEquals("tenure", Policies.get(Map.of("portioning", "tenure"), Policies.PORTIONING));
         assertEquals("fair", Policies.get(Map.of("portioning", "nonsense"), Policies.PORTIONING));
     }
+
+    @Test
+    void houseCapacityFollowsTheSpaceStandard() {
+        assertEquals(0, Housing.capacity(6, 6.5, 3.7));
+        assertEquals(1, Housing.capacity(7, 6.5, 3.7));
+        assertEquals(1, Housing.capacity(10, 6.5, 3.7));
+        assertEquals(2, Housing.capacity(11, 6.5, 3.7));   // 10.2 m² is two people
+        assertEquals(6, Housing.capacity(25, 6.5, 3.7));   // a 5 x 5 floor: 6.5 + 5 x 3.7 = 25
+        assertEquals(17, Housing.capacity(66, 6.5, 3.7));
+    }
 }

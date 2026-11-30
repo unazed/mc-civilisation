@@ -93,4 +93,17 @@ public final class RoomBoxes {
         out.removeAll(clip(room, others));
         return out;
     }
+
+    /**
+     * Floor cells: space you can stand in, with something solid below and room for your head
+     * above. Counts walkable floor area in blocks (1 block = 1 m²).
+     */
+    public static int floorArea(Set<Long> cells) {
+        int n = 0;
+        for (long p : cells) {
+            int x = RoomScanner.unpackX(p), y = RoomScanner.unpackY(p), z = RoomScanner.unpackZ(p);
+            if (!cells.contains(RoomScanner.pack(x, y - 1, z)) && cells.contains(RoomScanner.pack(x, y + 1, z))) n++;
+        }
+        return n;
+    }
 }

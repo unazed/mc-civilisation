@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PDP",
+    "PBP",
+    "PPP"
+  ],
+  "key": {
+    "P": { "tag": "minecraft:planks" },
+    "D": { "tag": "minecraft:wooden_doors" },
+    "B": { "tag": "minecraft:beds" }
+  },
+  "result": {
+    "id": "concord:house",
+    "count": 1
+  }
+}
