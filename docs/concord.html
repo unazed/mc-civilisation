@@ -1,0 +1,1435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Concord · Design documentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* layout: datasheet-style reference — sticky tab rail on the left, one mechanic panel at a time */
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --ink:#18211f; --muted:#5b6865; --line:#d6dddb;
+  --accent:#0f6b5c; --accent-soft:#e1efeb; --copper:#b0602a; --copper-soft:#f6e9df;
+  --code-bg:#eaefed;
+  --f-display:"IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --f-body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111816; --surface:#17201e; --ink:#e3ebe8; --muted:#97a6a2; --line:#2b3835;
+  --accent:#4cc2a7; --accent-soft:#1b3530; --copper:#e39a62; --copper-soft:#3a2a1e; --code-bg:#1f2b28; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111816; --surface:#17201e; --ink:#e3ebe8; --muted:#97a6a2; --line:#2b3835;
+  --accent:#4cc2a7; --accent-soft:#1b3530; --copper:#e39a62; --copper-soft:#3a2a1e; --code-bg:#1f2b28; color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15.5px;line-height:1.6;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0}
+.wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:240px minmax(0,1fr);gap:40px;padding-block:32px 64px}
+header.top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;border-bottom:2px solid var(--ink);padding-bottom:14px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:4px 0 0;text-wrap:balance}
+.meta{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+
+nav.rail{position:sticky;top:calc(env(safe-area-inset-top, 0px) + 16px);align-self:start;display:flex;flex-direction:column;gap:2px}
+nav.rail button{all:unset;cursor:pointer;display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:6px;padding:8px 10px;border-radius:6px;font-size:14.5px;color:var(--ink)}
+nav.rail button .n{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+nav.rail button .c{font-family:var(--f-mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+nav.rail button:hover{background:var(--accent-soft)}
+nav.rail button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+nav.rail button[aria-selected="true"] .n, nav.rail button[aria-selected="true"] .c{color:var(--bg);opacity:.75}
+nav.rail button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+main{min-width:0}
+section.panel{min-width:0}
+section.panel h2{font-family:var(--f-display);font-weight:700;font-size:30px;line-height:1.1;margin:0 0 6px;text-wrap:balance}
+section.panel .lead{font-size:17px;color:var(--ink);max-width:68ch;margin:0 0 24px}
+h3{font-family:var(--f-display);font-weight:600;font-size:19px;margin:32px 0 10px;letter-spacing:.01em}
+p{max-width:68ch}
+code{font-family:var(--f-mono);font-size:.88em;background:var(--code-bg);padding:1px 5px;border-radius:4px}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.table{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:8px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td code{white-space:nowrap}
+td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+td.bad{color:var(--copper);font-weight:600}
+td.ok{color:var(--accent);font-weight:600}
+
+ul.tasks{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px;max-width:72ch}
+ul.tasks li{padding:7px 10px;border-radius:6px}
+ul.tasks li:hover{background:var(--accent-soft)}
+.ref{font-family:var(--f-mono);font-size:11.5px;color:var(--copper);margin-left:6px}
+
+.note{border-left:3px solid var(--copper);background:var(--copper-soft);padding:10px 14px;border-radius:0 6px 6px 0;max-width:68ch;margin:16px 0}
+
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:44px;padding-top:16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.pager button{all:unset;cursor:pointer;font-family:var(--f-mono);font-size:13px;color:var(--accent);padding:6px 0}
+.pager button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+@media (max-width:820px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:20px;padding-block:20px 48px}
+  nav.rail{flex-direction:row;overflow-x:auto;top:env(safe-area-inset-top, 0px);background:var(--bg);padding-block:8px;z-index:5;border-bottom:1px solid var(--line);scrollbar-width:thin}
+  nav.rail button{grid-template-columns:auto auto;white-space:nowrap;flex:0 0 auto}
+  nav.rail button .c{display:none}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:8px 0;display:grid;gap:6px;max-width:68ch}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:8px;align-items:baseline}
+ol.steps li::before{content:counter(s);font-family:var(--f-mono);font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:50%;width:22px;height:22px;display:grid;place-items:center}
+.figure{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0;overflow-x:auto}
+.caption{font-size:12.5px;color:var(--muted);font-family:var(--f-mono);margin:6px 0 0}
+.dia{display:block;width:100%;min-width:640px;height:auto}
+.dia text{font-family:var(--f-body);font-size:13px;fill:var(--ink)}
+.dia .mid{text-anchor:middle}
+.dia .name{font-weight:600}
+.dia .sub,.dia .lbl{font-size:11.5px;fill:var(--muted)}
+.dia .lane{fill:var(--code-bg);stroke:var(--line);stroke-width:1}
+.dia .box{fill:var(--surface);stroke:var(--muted);stroke-width:1.25}
+.dia .box.hot{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+.dia .wire{fill:none;stroke:var(--muted);stroke-width:1.25}
+.dia .dash{stroke-dasharray:4 4}
+.dia .grid{stroke:var(--line);stroke-width:1}
+.dia .dot,.dia .arrowhead{fill:var(--muted)}
+.dia .la{fill:var(--accent);stroke:var(--accent)}
+.dia .lb{fill:var(--copper);stroke:var(--copper)}
+.dia .streak{fill:none;stroke-width:6;stroke-linecap:round;stroke-opacity:.35}
+.dia .streak.la{stroke:var(--accent)}.dia .streak.lb{stroke:var(--copper)}
+
+.subtabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 28px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.subtabs .grp{flex-basis:100%;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.subtabs button{all:unset;cursor:pointer;font-size:13.5px;line-height:1.3;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink)}
+.subtabs button:hover{border-color:var(--accent)}
+.subtabs button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.subtabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+article.sub > h3:first-child{margin-top:0}
+article.sub ul:not(.tasks), article.sub ol:not(.steps){max-width:68ch;padding-left:1.25em}
+article.sub ul:not(.tasks) li, article.sub ol:not(.steps) li{margin:5px 0}
+.topic-track{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:0 0 2px}
+article.sub h3.topic{font-size:24px;margin:0 0 12px}
+.build{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 6px 6px 0;max-width:68ch;margin:18px 0}
+.build b{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);font-weight:500;margin-bottom:2px}
+.eq{display:inline-block;max-width:100%;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:6px 0 12px;font-size:16px}
+.eq sub,.eq sup,td sub,td sup{font-size:.7em}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 4px}
+.frac>span:last-child{padding:0 4px}
+a.read{font-family:var(--f-mono);font-size:11.5px;margin-left:8px;white-space:nowrap}
+.topicfoot{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:12px;margin-top:28px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-width:68ch}
+.topicfoot .sn{display:flex;gap:18px;flex-wrap:wrap}
+.topicfoot .sn button{all:unset;cursor:pointer;font-family:var(--f-mono);font-size:12.5px;color:var(--accent)}
+.topicfoot .sn button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tag{font-family:var(--f-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;white-space:nowrap}
+.tag.open{color:var(--copper);border-color:var(--copper)}
+.tag.parked{color:var(--muted)}
+.tag.done{color:var(--accent);border-color:var(--accent)}
+
+textarea.answer{display:block;width:100%;max-width:68ch;min-height:58px;margin:8px 0 14px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px;line-height:1.5;resize:vertical}
+textarea.answer:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+textarea.answer::placeholder{color:var(--muted)}
+.answerbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 20px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-width:68ch}
+.answerbar button{all:unset;cursor:pointer;font-family:var(--f-mono);font-size:12.5px;padding:5px 11px;border:1px solid var(--accent);border-radius:999px;color:var(--accent)}
+.answerbar button:hover{background:var(--accent-soft)}
+.answerbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.answerbar .count{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-right:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Minecraft mod · Economy · Trade · Settlements · Villagers</div>
+      <h1>Concord · Design documentation</h1>
+    </div>
+    <div class="meta">Working title · design draft, 29 Nov 2026</div>
+  </header>
+  <nav class="rail" role="tablist" aria-label="Mechanics" id="rail"></nav>
+  <main id="main">
+
+<!-- ============ OVERVIEW ============ -->
+<section class="panel" id="overview" data-n="00" data-label="Overview" data-nav>
+  <h2>Overview</h2>
+  <p class="lead">Concord is a deep, chain-heavy progression overhaul built almost entirely from vanilla materials, where no single player or team can reach the end game alone. Depth comes from processing chains; tension comes from geography, specialisation and trust.</p>
+  <div class="subtabs" role="tablist" aria-label="Overview sections"></div>
+
+<article class="sub" id="ov-map" data-label="Map of mechanics">
+  <h3>The core loop</h3>
+  <p>You are pushed to specialise, specialising makes you dependent on neighbours, and formal agreements with those neighbours grow stronger the longer you keep them.</p>
+  <h3>Where everything lives</h3>
+  <ul class="tasks">
+    <li><strong>World.</strong> Resource layers over any terrain generator; abundance sets production rate.<a class="read" href="#world">read →</a></li>
+    <li><strong>Underground.</strong> Real minerals behind vanilla ores, added metals, industrial minerals, fuels.<a class="read" href="#underground">read →</a></li>
+    <li><strong>Resources.</strong> Staples, luxuries and enablers that must be worked and processed.<a class="read" href="#resources">read →</a></li>
+    <li><strong>Settlements.</strong> Protected claims, appeal and zoning, takeovers by migration.<a class="read" href="#settlements">read →</a></li>
+    <li><strong>Villagers.</strong> The workforce: labour model, pay and the loyalty score.<a class="read" href="#villagers">read →</a></li>
+    <li><strong>Progression.</strong> A research web with no ages; automation needs skilled workers.<a class="read" href="#progression">read →</a></li>
+    <li><strong>Charters.</strong> Specialisation slots that lock the top tier of each field.<a class="read" href="#charters">read →</a></li>
+    <li><strong>Economy.</strong> Money, markets, contracts, reputation and logistics.<a class="read" href="#economy">read →</a></li>
+    <li><strong>Diplomacy.</strong> Agreements and alliances that level up over time.<a class="read" href="#diplomacy">read →</a></li>
+    <li><strong>NPC colonies.</strong> AI settlements on the same rules as players.<a class="read" href="#colonies">read →</a></li>
+    <li><strong>Balance.</strong> Solo play, monopolies, offline players.<a class="read" href="#balance">read →</a></li>
+    <li><strong>Implementation.</strong> Tech notes and build order.<a class="read" href="#implementation">read →</a></li>
+  </ul>
+</article>
+
+<article class="sub" id="ov-terms" data-label="Terms">
+  <h3>Terms</h3>
+  <div class="table"><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td>Settlement</td><td>One town: a Town Hall, its claimed chunks, its villagers and structures.</td></tr>
+    <tr><td>Colony</td><td>A named group of settlements under one owner, player or AI. Your first settlement founds your colony, and every settlement you found later joins it.</td></tr>
+    <tr><td>Capital</td><td>A colony's first settlement, with more relaxed rules.</td></tr>
+    <tr><td>NPC colony</td><td>A colony run by the AI, under the same rules as players.</td></tr>
+    <tr><td>Controller</td><td>The small block that defines a structure and checks whether it's well formed.</td></tr>
+    <tr><td>Chunk loading</td><td>Claimed chunks stay loaded and ticking while the server runs, so settlements keep running when nobody is near (configurable).</td></tr>
+    <tr><td>Disbanding</td><td>A founded Town Hall can't be broken; a settlement is disbanded from the administration menu, choosing how many of its villagers move to each other settlement (the rest are forgotten). Disbanding the capital ends the whole colony: the capital is never handed on.</td></tr>
+    <tr><td>Founding later settlements</td><td>A settlement after the capital must be founded by at least 2 villagers moving from the colony's other settlements, chosen as a number per settlement. Every settlement keeps at least 2 villagers, so only settlements with more can send any. Settlers keep their meal history; tenure restarts.</td></tr>
+    <tr><td>Meals</td><td>Settlements eat together twice a day: villagers × 5 hunger points (vanilla nutrition; uncooked food counts half) drawn from the stockpiles in the chosen food order, then portioned by policy. Leftover points carry over.</td></tr>
+    <tr><td>Policies</td><td>Per settlement, changed in the administration menu, with a guarded "apply to all settlements". First ones: food portioning (fair share, longest-serving first, hungriest first) and food order (plainest first, most filling first).</td></tr>
+    <tr><td>Villagers</td><td>Records in the settlement's data; up to 16 per settlement have a body in the world, the rest are simulated. Custom entity, not vanilla villagers.</td></tr>
+    <tr><td>Stockpile</td><td>Settlement storage; what settlement construction draws from.</td></tr>
+    <tr><td>Structural boundary</td><td>The enclosed, accessible space a controller sits in, found by flood fill. It decides whether the structure works at all, and only changes when its walls do.</td></tr>
+    <tr><td>Working boundary</td><td>The part of the structural boundary a structure actually uses, set with the marking tool. It starts as the whole structural boundary and can be shrunk, never grown past it.</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="ov-pillars" data-label="Pillars">
+  <h3>Design pillars</h3>
+  <ol class="steps">
+    <li><span><strong>Vanilla roots, real depth.</strong> Every vanilla material gets a realistic processing chain (crush, wash, smelt, refine, alloy). A diamond is a raw input, not a finished tool.</span></li>
+    <li><span><strong>Geography creates comparative advantage.</strong> Overlapping resource layers give every area its own mix and abundance, so every base is rich in something and poor in most things.</span></li>
+    <li><span><strong>Specialise or stall.</strong> Guild charters give a settlement deep efficiency in a few fields and lock it out of the top tier of the rest.</span></li>
+    <li><span><strong>Villagers are the economy.</strong> Their numbers and skill set production rates and costs, so labour is something settlements compete for.</span></li>
+    <li><span><strong>Trust is a resource.</strong> Contracts, reputation and alliances are mechanics with numbers on them.</span></li>
+    <li><span><strong>Logistics matter.</strong> Bulk goods are heavy, so roads, rails, ships and warehouses are strategic assets.</span></li>
+    <li><span><strong>Competition without combat.</strong> PvP is off by default and there is no game-over screen. You lose only by your own judgement: outcompeted on price, out-hired for labour, or out-expanded.</span></li>
+    <li><span><strong>Same rules at any size.</strong> One player trading with NPC colonies and fifty players trading with each other run on identical systems; only market depth changes.</span></li>
+  </ol>
+</article>
+
+<article class="sub" id="ov-decisions" data-label="Decisions">
+  <h3>Decisions so far</h3>
+  <div class="table"><table><thead><tr><th>Area</th><th>Decision</th></tr></thead><tbody>
+    <tr><td>World generation</td><td>Terrain is left to any generator or terrain mod; Concord adds only resource layers on top.</td></tr>
+    <tr><td>Resource layers</td><td>One noise layer per resource family, with diffuse, streaky edges; layers overlap freely.</td></tr>
+    <tr><td>Deposit size and density</td><td>Follows real geology: broad, common coal and iron; medium copper and redstone; small, rare kimberlite pipes. Flat-topped cores that fall away smoothly.</td></tr>
+    <tr><td>Biomes</td><td>Read from common biome tags. Minerals: biome changes where deposits start. Living resources: biome sets richness.</td></tr>
+    <tr><td>Production rate</td><td>0.2× at trace level to 2× in a perfect core.</td></tr>
+    <tr><td>Underground minerals</td><td>Vanilla ore blocks become generic host rock whose drop is the real mineral for the local family (hematite, limonite, malachite, chalcopyrite…). Concord adds tin, zinc, lead, silver, nickel, chromium, manganese, tungsten and aluminium, plus industrial minerals, obtained from host rock, mines and placers with no new worldgen.</td></tr>
+    <tr><td>Ore blocks</td><td>Vanilla mining untouched. A background layer holds the vanilla ores at trace level everywhere; hand mining depletes deposits down to trace.</td></tr>
+    <tr><td>Surveying</td><td>Prospector's pick (verbal scale) up to a scanner (exact, live). Maps are stale snapshots.</td></tr>
+    <tr><td>Visibility</td><td>Resources stay invisible until research reveals them.</td></tr>
+    <tr><td>Markets</td><td>Anything can be sold; sellers set their own asks.</td></tr>
+    <tr><td>Above-ground resources</td><td>Staples, luxuries, enablers. Luxuries are sparse, so settlements become known for one. Working them needs research; affluent villagers buy premium goods from their own pay, which lets loyalty factors exceed 1. No military uses yet.</td></tr>
+    <tr><td>Progression</td><td>Research web, no ages or gates; branches can be skipped.</td></tr>
+    <tr><td>Automation</td><td>Fewer, more skilled workers, trained through education; wages follow scarcity and output value.</td></tr>
+    <tr><td>PvP</td><td>Off by default. No game over.</td></tr>
+    <tr><td>Server size</td><td>1 to many players on identical rules.</td></tr>
+    <tr><td>Trade partners</td><td>NPC colonies spawn as the world is explored; trade opens on first contact, which colonies can refuse.</td></tr>
+    <tr><td>Early game</td><td>Town Hall in any enclosed room with a door founds the settlement and its named colony; 2 villagers, no starting food (the player stockpiles it); houses, then a farm that staffs itself; an administration menu by keybind or any controller; controllers reachable within 3 × 3 × 3.</td></tr>
+    <tr><td>Construction</td><td>Settlement blocks come from a construction menu paid from the stockpile: materials plus food. Dismantling refunds materials, not food.</td></tr>
+    <tr><td>Stockpile</td><td>Real containers lining the working boundary, one item type each (sticky filters); capacity is slots × stack size; one merged, searchable view.</td></tr>
+    <tr><td>Boundaries</td><td>Each structure has a structural boundary (the enclosed space, by flood fill) and a working boundary inside it (what it uses; defaults to all of it, can be shrunk). Accessories such as the Ledger must sit inside the working boundary.</td></tr>
+    <tr><td>Research base rate</td><td>A small fixed rate that never stops but becomes negligible without research buildings.</td></tr>
+    <tr><td>Population</td><td>Capital starts at 2. Growth comes only from births (a food-and-loyalty growth meter, threshold 8 + 4(n − 1) + (n − 1)<sup>1.5</sup>, needs a free bed, newborns are adult novices) and from immigrants leaving restless settlements, who keep their skills. Physical villager mobs are capped (default 16 per settlement); the rest are simulated.</td></tr>
+    <tr><td>Villager pay</td><td>Food and goods until coin exists, then coin wages.</td></tr>
+    <tr><td>Settlements</td><td>Start as a 3 × 3 claim that may border but never overlap others. Claims grow toward appealing and resource-rich chunks, slower and pricier with distance (∝ 1.5<sup>k</sup>), capped by population. The capital has relaxed rules; later settlements start small and need investment.</td></tr>
+    <tr><td>Site choice</td><td>No guaranteed resources; you settle on fresh water, nearby luxuries or enablers, and convertible terrain.</td></tr>
+    <tr><td>Pollution</td><td>Physical smoke, noise and runoff fields that build up while industry works, spread evenly to adjacent chunks, and decay at different rates after it stops, with visible, reversible effects. Effects halve per chunk of distance and add up, so industrial districts reach further than single buildings. No wind, no restoration: waiting is the only cure.</td></tr>
+    <tr><td>Buildings</td><td>A fixed core behind a door, mob-proof, reachable by its villagers; no space minimums, facade entirely the player's.</td></tr>
+    <tr><td>Amenities</td><td>Capacity and reach; spare capacity serves people further away at reduced value. Each villager sums amenities largest first, each next counting half. Only green space affects tile appeal. Pollution lowers amenity value.</td></tr>
+    <tr><td>Loyalty</td><td>0 to 110 score: food 30, housing 25, pay 25, work 10, amenities 10, plus tenure.</td></tr>
+    <tr><td>Takeovers</td><td>Triggered when population falls below 20% of its start within 30 days; the top receiver takes over if its share is 15+ points above the average of the others; otherwise abandoned.</td></tr>
+    <tr><td>Inactive owners</td><td>Counted in real days: 10% productivity penalty per day offline, capped at 50%; no growth while offline.</td></tr>
+    <tr><td>Time</td><td>In-game day is the base unit, durations kept short; server-chosen simulation speed scales them. Pacing target: ~50 h solo or ~10 h for a trading group of 5 to reach Bessemer steel (mid-game).</td></tr>
+    <tr><td>Redstone</td><td>Player-only: mined and traded for circuits and contraptions, but no processing chain needs it. Power comes from water, steam, then copper-and-magnetite dynamos. Other dimensions undecided.</td></tr>
+    <tr><td>Structures</td><td>Small controller blocks; components arranged freely within 8 blocks, counted for size up to a cap; function rules (chimney, inlets); ports connect structures into lines. Animated while running.</td></tr>
+    <tr><td>Shafts and belts</td><td>Placeable shafts, gearboxes, pulleys and clutches form power networks in kW, with friction losses per piece, speed ratios from pulleys, material power ratings and belt wear. Underpowered networks slow evenly rather than breaking.</td></tr>
+    <tr><td>Create mod</td><td>No integration: balancing Create's cheap automation against villager labour would mean rewriting too much of Create.</td></tr>
+    <tr><td>Configuration</td><td>Every numeric parameter in this document (and any added later) is configurable: server config for simulation-wide values, datapacks for content values like recipes, families, structures and power ratings. The numbers here are defaults.</td></tr>
+    <tr><td>Packaging</td><td>Standalone mod, data-driven content, small public API.</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="ov-open" data-label="Open questions">
+  <h3>Open questions</h3>
+  <ul>
+        <li>Should villagers choose their own homes, and should output drop with commute distance, as further pressure toward good town layouts? <span class="tag open">open</span></li>
+    <li>Livestock breeding quality and tradeable bloodlines. <span class="tag parked">parked</span></li>
+    <li>Megaprojects: removed until their realism and fit are clearer. <span class="tag parked">parked</span></li>
+    <li>Deposit lifetime: revisit once production chains and their rates are designed. <span class="tag parked">pinned</span></li>
+    <li>Fresh water: should it be a founding mechanic (for example settlements without it needing wells)? <span class="tag open">open</span></li>
+    <li>How many claimed chunks a settlement may hold per villager. <span class="tag open">open</span></li>
+    <li>Capital versus other settlements: what exactly is relaxed, once a normal villager count is set. <span class="tag open">open</span></li>
+    <li>Appeal strength: revisit once loyalty's consequences are developed further. <span class="tag parked">pinned</span></li>
+    <li>Changing a policy should cost some loyalty (villagers dislike rule changes), which also stops policies being flipped every meal. How much, and for how long? <span class="tag parked">pinned</span></li>
+  </ul>
+</article>
+</section>
+
+<!-- ============ WORLD ============ -->
+<section class="panel" id="world" data-n="01" data-label="World" data-nav>
+  <h2>World: resource layers</h2>
+  <p class="lead">Concord never touches terrain. Over any generator, vanilla or custom, it lays one noise layer per resource family. Layers form large deposits with rich cores and fading, streaky edges, and they overlap freely.</p>
+  <div class="subtabs" role="tablist" aria-label="World sections"></div>
+
+<article class="sub" id="w-layers" data-label="Layers">
+  <div class="figure">
+    <svg class="dia" viewBox="0 0 760 380" role="img" aria-label="Two resource layers overlapping on the chunk grid">
+      <g class="grid">
+        <path d="M24 40H736M24 72H736M24 104H736M24 136H736M24 168H736M24 200H736M24 232H736M24 264H736M24 296H736M24 328H736"/>
+        <path d="M56 40V330M88 40V330M120 40V330M152 40V330M184 40V330M216 40V330M248 40V330M280 40V330M312 40V330M344 40V330M376 40V330M408 40V330M440 40V330M472 40V330M504 40V330M536 40V330M568 40V330M600 40V330M632 40V330M664 40V330M696 40V330M728 40V330"/>
+      </g>
+      <path class="la" fill-opacity=".14" stroke-width="1.25" d="M150 170C150 90 260 60 340 80C420 100 455 160 440 220C420 290 300 310 230 290C170 270 150 230 150 170Z"/>
+      <path class="la" fill-opacity=".35" stroke="none" d="M230 170C230 130 290 120 320 135C350 150 350 200 320 215C285 232 230 215 230 170Z"/>
+      <path class="streak la" d="M152 200C120 210 90 222 62 240M172 262C140 285 110 302 82 318M200 92C170 74 140 66 112 62"/>
+      <path class="lb" fill-opacity=".14" stroke-width="1.25" d="M400 200C400 140 480 120 560 135C640 150 680 210 650 270C620 322 520 328 460 308C415 290 400 250 400 200Z"/>
+      <path class="lb" fill-opacity=".35" stroke="none" d="M490 210C490 185 520 175 545 182C570 190 575 220 555 235C535 248 495 240 490 210Z"/>
+      <path class="streak lb" d="M652 266C680 284 700 300 720 316M660 202C690 196 712 192 728 188"/>
+      <text class="name mid" x="300" y="62">Redstone family</text>
+      <text class="sub mid" x="288" y="180">rich core</text>
+      <text class="name mid" x="560" y="122">Kimberlite family</text>
+      <text class="sub mid" x="532" y="214">rich core</text>
+      <path class="wire" d="M425 245V346M90 228V346"/>
+      <text class="lbl" x="24" y="364">Diffuse edges and low-grade streaks</text>
+      <text class="lbl mid" x="425" y="364">Overlap: diamond can sit inside a redstone deposit</text>
+    </svg>
+  </div>
+  <p class="caption">Illustration · two family layers over the chunk grid; darker shading means richer ground</p>
+  <h3>Density</h3>
+  <p>Fundamental resources are common; everything else gets rarer. Starting values, per 1,000 × 1,000 blocks (about 3,900 chunks):</p>
+  <div class="table"><table><thead><tr><th>Family</th><th>Deposits per 1,000 × 1,000 blocks</th></tr></thead><tbody>
+    <tr><td>Coal measures</td><td>5–8</td></tr>
+    <tr><td>Banded iron</td><td>4–6</td></tr>
+    <tr><td>Carbonate platform</td><td>3–5</td></tr>
+    <tr><td>Porphyry copper</td><td>2–4</td></tr>
+    <tr><td>Granite belt</td><td>2–3</td></tr>
+    <tr><td>Bog iron</td><td>0–4, swamps only</td></tr>
+    <tr><td>Placer gravels</td><td>Along most large rivers</td></tr>
+    <tr><td>Gold veins</td><td>1–2</td></tr>
+    <tr><td>Redstone veins</td><td>1–3</td></tr>
+    <tr><td>Metamorphic belt</td><td>1–2</td></tr>
+    <tr><td>Volcanic field</td><td>0–2</td></tr>
+    <tr><td>Evaporites</td><td>0–4, mostly in dry biomes</td></tr>
+    <tr><td>Laterite</td><td>0–3, jungle and savanna only</td></tr>
+    <tr><td>Ultramafic belt</td><td>0–1</td></tr>
+    <tr><td>Kimberlite</td><td>0–1 (about 1 per 2,000 × 2,000)</td></tr>
+    <tr><td>Each luxury family</td><td>Sparse; luxury cores keep apart, so an area is usually known for one</td></tr>
+  </tbody></table></div>
+  <ul>
+    <li><strong>Families.</strong> A family is a group of resources that occur together in nature, the way magnetite occurs alongside vanadium-bearing magnetite and gold in real ore bodies. Each has its own layer; the main resource is richest in the core, companions appear in smaller shares.</li>
+    <li><strong>Deposit shape.</strong> Low-frequency noise thresholded into blobs. Concentration fades toward the edges, and domain-warped ridged noise cuts low-grade streaks into the surrounding ground.</li>
+    <li><strong>Size.</strong> Follows real geology: coal and iron 100–400 chunks (cores of 20–60), copper and redstone 50–150, kimberlite pipes 5–20.</li>
+    <li><strong>Overlap.</strong> Every family has its own layer, so deposits overlap independently.</li>
+    <li><strong>Profile.</strong> A deposit has a flat-topped core (80 to 100% abundance across roughly the inner third of its radius) that falls away smoothly toward the edge, with low-grade streaks beyond.</li>
+    <li><strong>Depletion.</strong> All extraction, including hand mining, subtracts from the chunk's stock down to its trace level. Crops, animals and wood regrow instead.</li>
+  </ul>
+</article>
+
+<article class="sub" id="w-families" data-label="Families">
+  <h3>Resource families</h3>
+  <p>Depth is measured from the local ground level, not absolute height, so it works with any terrain. Families, members and biome weights all live in datapacks.</p>
+  <div class="table"><table><thead><tr><th>Family</th><th>Main</th><th>Found with it</th><th>Depth below ground</th><th>Biome effect</th></tr></thead><tbody>
+    <tr><td>Banded iron</td><td>Hematite, magnetite</td><td>None</td><td>16–64</td><td>Neutral</td></tr>
+    <tr><td>Bog iron</td><td>Limonite</td><td>Peat</td><td>0–8</td><td>Only in swamps and bogs</td></tr>
+    <tr><td>Coal measures</td><td>Coal (rank by depth)</td><td>Fireclay, siderite</td><td>0–64</td><td>1.5× as likely under swamps, lowlands</td></tr>
+    <tr><td>Porphyry copper</td><td>Malachite (top), chalcopyrite (deep)</td><td>Gold, pyrite</td><td>0–48</td><td>1.5× as likely under mountains, badlands</td></tr>
+    <tr><td>Gold veins</td><td>Native gold</td><td>Pyrite, quartz</td><td>16–56</td><td>1.3× as likely under mountains</td></tr>
+    <tr><td>Placer gravels</td><td>Gold, cassiterite</td><td>Garnet</td><td>Riverbeds, 0–4</td><td>Only along rivers</td></tr>
+    <tr><td>Granite belt</td><td>Cassiterite</td><td>Wolframite, beryl, mica; kaolin on top</td><td>0–48</td><td>1.5× as likely under mountains</td></tr>
+    <tr><td>Carbonate platform</td><td>Limestone, dolomite</td><td>Galena (with silver), sphalerite, fluorite</td><td>0–48</td><td>Neutral</td></tr>
+    <tr><td>Redstone veins</td><td>Redstone</td><td>Sulfur traces</td><td>40+</td><td>1.3× as likely under mountains</td></tr>
+    <tr><td>Kimberlite</td><td>Diamond</td><td>Garnet</td><td>56+</td><td>Neutral</td></tr>
+    <tr><td>Ultramafic belt</td><td>Chromite, pentlandite</td><td>Jade</td><td>0–48</td><td>1.5× as likely under mountains</td></tr>
+    <tr><td>Metamorphic belt</td><td>Marble</td><td>Lazurite, graphite</td><td>0–32</td><td>1.5× as likely under mountains, jungle hills</td></tr>
+    <tr><td>Volcanic field</td><td>Native sulfur, basalt</td><td>Obsidian, pumice, amethyst geodes</td><td>0–40</td><td>More likely near basalt and mountains</td></tr>
+    <tr><td>Evaporites</td><td>Halite</td><td>Sylvite, gypsum, borax, nitre</td><td>0–24</td><td>3× likely, 1.5× richer in deserts and dry coasts; 0.3× in wet biomes</td></tr>
+    <tr><td>Laterite</td><td>Bauxite</td><td>Pyrolusite, iron</td><td>0–16</td><td>Only in jungle and savanna</td></tr>
+    <tr><td>Fertile soils</td><td>Wheat, root crops</td><td>Livestock</td><td>Surface</td><td>Richness 1.5× plains and rivers, 0.2× deserts and snow</td></tr>
+    <tr><td>Woodland</td><td>Wood</td><td>String, berries</td><td>Surface</td><td>Richness 2× forests and taiga, none in deserts and oceans</td></tr>
+    <tr><td>Grassland herds</td><td>Horses, cattle, sheep</td><td>None</td><td>Surface</td><td>Richness 2× plains and savanna</td></tr>
+    <tr><td>Warm fields</td><td>Cotton</td><td>Cocoa in jungles</td><td>Surface</td><td>Only savanna, river valleys, jungle</td></tr>
+    <tr><td>Silk groves</td><td>Silk</td><td>Honey</td><td>Surface</td><td>Only warm forests and jungle</td></tr>
+    <tr><td>Meadows</td><td>Honey</td><td>Dye flowers</td><td>Surface</td><td>Richness 2× flower forests and meadows</td></tr>
+    <tr><td>Fur country</td><td>Furs</td><td>None</td><td>Surface</td><td>Only taiga and snowy biomes</td></tr>
+    <tr><td>Coastal</td><td>Fish, kelp, sand</td><td>Salt, pearls</td><td>Surface</td><td>Only oceans, beaches, rivers</td></tr>
+  </tbody></table></div>
+  <div class="note">Biome rule: minerals come from rock, not climate, so a biome mostly changes where mineral deposits start. Living resources follow climate, so the biome sets their richness directly. Untagged biomes count as neutral.</div>
+</article>
+
+<article class="sub" id="w-rates" data-label="Amounts &amp; rates">
+  <h3>Amounts and rates</h3>
+  <p>One unit is one ingot's worth of a metal, or one item of anything else. Every chunk holds a trace amount of each fundamental resource (the vanilla ores the terrain generator places): 200 units × a rarity factor relative to coal. Everything else exists only inside deposits.</p>
+  <div class="table"><table><thead><tr><th>Resource</th><th>Rarity vs coal</th><th>Trace per chunk</th></tr></thead><tbody>
+    <tr><td>Coal</td><td class="num">1.0</td><td class="num">200</td></tr>
+    <tr><td>Iron</td><td class="num">0.8</td><td class="num">160</td></tr>
+    <tr><td>Copper</td><td class="num">0.5</td><td class="num">100</td></tr>
+    <tr><td>Redstone</td><td class="num">0.3</td><td class="num">60</td></tr>
+    <tr><td>Lapis</td><td class="num">0.15</td><td class="num">30</td></tr>
+    <tr><td>Gold</td><td class="num">0.1</td><td class="num">20</td></tr>
+    <tr><td>Emerald</td><td class="num">0.04</td><td class="num">8</td></tr>
+    <tr><td>Diamond</td><td class="num">0.025</td><td class="num">5</td></tr>
+  </tbody></table></div>
+  <p>Deposits hold thousands of times more: the richest iron core chunk holds about 70,000 units, so a 50-chunk iron deposit holds around 3 million. The rate comes from where the amount left sits between trace and maximum:</p>
+  <div class="eq">a<sub>r</sub> = <span class="frac"><span>A<sub>r</sub> − A<sub>trace,r</sub></span><span>A<sub>max,r</sub> − A<sub>trace,r</sub></span></span> &nbsp;&nbsp; m<sub>r</sub> = 0.2 + 1.8 × a<sub>r</sub></div>
+  <p>Trace level gives a = 0 and the background rate of 0.2×; a perfect core gives 2×. A mined-out chunk falls back to 0.2×, never zero.</p>
+  <h3>Ore blocks</h3>
+  <p>Vanilla mining stays exactly as it is. Underneath every family sits a universal background layer holding each fundamental resource at a = 0; terrain-generated ore blocks outside deposits belong to it. Their yield scales with local abundance: up to 2× in a rich core, 0.2× outside any deposit.</p>
+</article>
+
+<article class="sub" id="w-survey" data-label="Surveying">
+  <h3>Surveying</h3>
+  <p>Tools improve along the research web from a verbal reading to an exact map. Readings are snapshots that go stale as deposits are worked; only the scanner is live. Survey maps are items, so they can be traded.</p>
+  <div class="table"><table><thead><tr><th>Tool</th><th>Unlocked by</th><th>Covers</th><th>Shows</th></tr></thead><tbody>
+    <tr><td>Prospector's pick</td><td>Start</td><td>Clicked chunk, at clicked depth</td><td>Resources present, verbal scale</td></tr>
+    <tr><td>Survey kit</td><td>Prospecting</td><td>3-chunk radius, every depth band</td><td>Verbal scale per chunk, rough outlines</td></tr>
+    <tr><td>Cartographer's survey</td><td>Cartography + cartographer villager</td><td>Wide area, several in-game days</td><td>Outlines, ranges for totals</td></tr>
+    <tr><td>Survey scanner</td><td>Electricity</td><td>Fixed radius, e.g. 16 chunks</td><td>GUI map; hover for exact amounts</td></tr>
+  </tbody></table></div>
+  <div class="table"><table><thead><tr><th>Reading</th><th>Abundance a</th></tr></thead><tbody>
+    <tr><td>Trace amounts</td><td>0 (background)</td></tr><tr><td>Little</td><td>up to 15%</td></tr><tr><td>Some</td><td>15–35%</td></tr>
+    <tr><td>Moderate</td><td>35–60%</td></tr><tr><td>Plenty</td><td>60–85%</td></tr><tr><td>Abundant</td><td>85% +</td></tr>
+  </tbody></table></div>
+  <h3>Example deposit: banded iron, 140 chunks</h3>
+  <div class="table"><table><thead><tr><th>Resource</th><th>Amount left</th><th>Avg abundance</th><th>Avg rate</th></tr></thead><tbody>
+    <tr><td>Iron</td><td class="num">7,450,000</td><td class="num">76%</td><td class="num">1.57×</td></tr>
+    <tr><td>Gold</td><td class="num">53,000</td><td class="num">9%</td><td class="num">0.36×</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="w-visible" data-label="Visibility">
+  <h3>What you can see</h3>
+  <p>You only ever see resources your research has taught you to recognise, whatever tool you use.</p>
+  <div class="table"><table><thead><tr><th>Resources</th><th>Visible after</th></tr></thead><tbody>
+    <tr><td>Wood, stone, clay, sand, gravel, peat, crops, livestock, horses, string, fish, honey, furs</td><td>Start</td></tr>
+    <tr><td>Coal, copper, iron, tin, limestone</td><td>Smelting</td></tr>
+    <tr><td>Gold, lead, zinc, silver, placers, lapis</td><td>Prospecting</td></tr>
+    <tr><td>Kaolin, fireclay</td><td>Pottery and kilns</td></tr>
+    <tr><td>Cotton, silk, cocoa</td><td>Plantations</td></tr>
+    <tr><td>Marble, jade, graphite</td><td>Masonry</td></tr>
+    <tr><td>Redstone (player-only)</td><td>Natural philosophy</td></tr>
+    <tr><td>Diamond, garnet, beryl, amethyst, pearls</td><td>Gemcutting</td></tr>
+    <tr><td>Salt, potash, gypsum, borax, nitre, sulfur, pyrite, fluorite</td><td>Chemistry</td></tr>
+    <tr><td>Nickel, chromium, manganese, tungsten, bauxite</td><td>Advanced metallurgy</td></tr>
+  </tbody></table></div>
+  <p>The Nether and End stay commons that nobody owns by default.</p>
+</article>
+</section>
+
+<!-- ============ UNDERGROUND ============ -->
+<section class="panel" id="underground" data-n="02" data-label="Underground" data-nav>
+  <h2>Underground resources</h2>
+  <p class="lead">Underground resources are real minerals, not generic ores. Vanilla ore blocks still generate as normal, but what they yield depends on the resource layer underneath, and Concord adds the metals and industrial minerals that realistic processing chains need, without placing any new blocks in the world.</p>
+  <div class="subtabs" role="tablist" aria-label="Underground sections"></div>
+
+<article class="sub" id="u-vanilla" data-label="Vanilla ores">
+  <h3>One ore block, several minerals</h3>
+  <p>Vanilla ore blocks are renamed to generic host rock ("iron-bearing rock"), and their drops are named by the actual mineral, which depends on the family layer at that spot. Ingots keep their metal names. Different minerals of the same metal process differently, so where you mine changes how you refine it.</p>
+  <div class="table"><table><thead><tr><th>Vanilla block</th><th>Mineral</th><th>Where</th><th>Processing</th></tr></thead><tbody>
+    <tr><td>Iron ore</td><td>Hematite, magnetite</td><td>Banded iron deposits; the background form everywhere else</td><td>Smelt directly; magnetite can be separated with magnets later</td></tr>
+    <tr><td>Iron ore</td><td>Limonite (bog iron)</td><td>Swamps, near the surface</td><td>Low grade but easy: the earliest iron most settlements find</td></tr>
+    <tr><td>Iron ore</td><td>Siderite (ironstone)</td><td>Inside coal measures</td><td>Roast first to drive off carbon dioxide</td></tr>
+    <tr><td>Copper ore</td><td>Malachite, azurite</td><td>Top 16 blocks of a copper deposit (oxidised cap); the shallow background form</td><td>Smelt directly; easy early copper</td></tr>
+    <tr><td>Copper ore</td><td>Chalcopyrite</td><td>Deeper in copper deposits; the deep background form</td><td>Roast to remove sulfur (smoke, but sulfur is a byproduct), then smelt</td></tr>
+    <tr><td>Gold ore</td><td>Native gold in quartz</td><td>Gold veins; the background form</td><td>Crush and wash</td></tr>
+    <tr><td>Coal ore</td><td>Lignite, bituminous coal, anthracite</td><td>By depth: lignite shallow, bituminous mid, anthracite deep</td><td>Only bituminous makes coke for blast furnaces</td></tr>
+    <tr><td>Lapis ore</td><td>Lazurite</td><td>Metamorphic belts in marble</td><td>Grind for ultramarine pigment</td></tr>
+    <tr><td>Diamond ore</td><td>Kimberlite</td><td>Kimberlite pipes</td><td>Crush the rock to recover diamonds</td></tr>
+    <tr><td>Emerald ore</td><td>Beryl</td><td>Granite belts (pegmatites)</td><td>Cut gem-quality crystals; the rest is a beryllium source later</td></tr>
+    <tr><td>Redstone ore</td><td>Redstone</td><td>Redstone veins</td><td>Kept as is, but player-only: for circuits and contraptions, never needed by a processing chain</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="u-metals" data-label="Added metals">
+  <h3>Metals Concord adds</h3>
+  <p>These have no vanilla ore block. They come from host rock and mines inside their deposits (see How you get them).</p>
+  <div class="table"><table><thead><tr><th>Metal</th><th>Mineral</th><th>Found in</th><th>Main uses</th></tr></thead><tbody>
+    <tr><td>Tin</td><td>Cassiterite</td><td>Granite belts; placer gravels in rivers</td><td>Bronze (with copper), solder, tinplate</td></tr>
+    <tr><td>Zinc</td><td>Sphalerite</td><td>Carbonate platforms, with galena</td><td>Brass (with copper), galvanising</td></tr>
+    <tr><td>Lead</td><td>Galena</td><td>Carbonate platforms</td><td>Pipes, roofing, solder, lead glass, weights</td></tr>
+    <tr><td>Silver</td><td>In galena; native silver</td><td>Carbonate platforms (byproduct of lead)</td><td>Coin, mirrors, jewellery</td></tr>
+    <tr><td>Nickel</td><td>Pentlandite</td><td>Ultramafic belts</td><td>Nickel steel, plating, cupronickel coin</td></tr>
+    <tr><td>Chromium</td><td>Chromite</td><td>Ultramafic belts</td><td>Stainless steel, chrome refractory bricks, pigment</td></tr>
+    <tr><td>Manganese</td><td>Pyrolusite</td><td>Laterites</td><td>Essential additive for bulk steel; clears glass</td></tr>
+    <tr><td>Tungsten</td><td>Wolframite</td><td>Granite belts, with tin</td><td>Tool steel, lamp filaments (late)</td></tr>
+    <tr><td>Aluminium</td><td>Bauxite</td><td>Laterites in jungle and savanna</td><td>Light alloys (late, needs electrolysis)</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="u-industrial" data-label="Industrial minerals">
+  <h3>Industrial minerals</h3>
+  <p>Not metals, but most processing chains run through them: fluxes, refractories, acids, glass and fertiliser.</p>
+  <div class="table"><table><thead><tr><th>Mineral</th><th>Found in</th><th>Main uses</th></tr></thead><tbody>
+    <tr><td>Limestone (calcite)</td><td>Carbonate platforms; vanilla calcite and dripstone by hand</td><td>Iron flux, lime mortar, cement, soda ash (with salt), glass</td></tr>
+    <tr><td>Dolomite</td><td>Carbonate platforms</td><td>Basic refractory linings for steel converters</td></tr>
+    <tr><td>Fireclay</td><td>Under coal seams</td><td>Refractory bricks for furnaces and kilns</td></tr>
+    <tr><td>Kaolin</td><td>Weathered tops of granite belts</td><td>Porcelain (a premium good), paper filler</td></tr>
+    <tr><td>Graphite</td><td>Metamorphic belts</td><td>Crucibles, electrodes, pencils for research</td></tr>
+    <tr><td>Fluorite</td><td>Carbonate platforms</td><td>Metal flux, acid, optical lenses</td></tr>
+    <tr><td>Halite (salt)</td><td>Evaporites</td><td>Food preservation, soda ash, chlorine</td></tr>
+    <tr><td>Sylvite (potash)</td><td>Evaporites</td><td>Fertiliser, potassium for gunpowder</td></tr>
+    <tr><td>Gypsum</td><td>Evaporites</td><td>Plaster, cement</td></tr>
+    <tr><td>Borax</td><td>Evaporites</td><td>Smithing and welding flux, heat-resistant glass</td></tr>
+    <tr><td>Nitre (saltpetre)</td><td>Evaporites, dry caves</td><td>Gunpowder, fertiliser</td></tr>
+    <tr><td>Native sulfur</td><td>Volcanic fields, evaporites</td><td>Sulfuric acid, gunpowder</td></tr>
+    <tr><td>Pyrite</td><td>Gold veins, copper deposits</td><td>Sulfur source for acid</td></tr>
+    <tr><td>Mica</td><td>Granite belts</td><td>Insulators, furnace windows</td></tr>
+    <tr><td>Garnet</td><td>Kimberlite (indicator mineral)</td><td>Abrasives; a clue that diamonds are near</td></tr>
+    <tr><td>Obsidian, pumice</td><td>Volcanic fields</td><td>Abrasives, special glass</td></tr>
+    <tr><td>Quartz sand</td><td>Sand (vanilla)</td><td>Glass</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="u-gems" data-label="Gems">
+  <h3>Gems have industrial uses too</h3>
+  <p>Gems keep their value as luxuries and in player gear, but each also feeds a processing chain, so they're real commodities rather than only trophies.</p>
+  <div class="table"><table><thead><tr><th>Gem</th><th>Luxury use</th><th>Industrial use</th></tr></thead><tbody>
+    <tr><td>Diamond</td><td>Jewellery</td><td>Drill bits, cutting tools, wire dies</td></tr>
+    <tr><td>Emerald (beryl)</td><td>Jewellery</td><td>Beryllium alloys (late)</td></tr>
+    <tr><td>Lapis (lazurite)</td><td>Ultramarine paint and dye</td><td>Enchanting</td></tr>
+    <tr><td>Amethyst</td><td>Jewellery</td><td>Optics and focusing lenses</td></tr>
+    <tr><td>Jade</td><td>Carvings</td><td>None; a pure luxury</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="u-fuels" data-label="Coal &amp; fuels">
+  <h3>Fuels</h3>
+  <div class="table"><table><thead><tr><th>Fuel</th><th>Source</th><th>Heat</th><th>Notes</th></tr></thead><tbody>
+    <tr><td>Peat</td><td>Bogs and swamps, at the surface</td><td>Low</td><td>Cut and dried; smoky</td></tr>
+    <tr><td>Charcoal</td><td>Burnt wood (clamps, kilns)</td><td>Medium</td><td>Clean, renewable, needs lots of wood</td></tr>
+    <tr><td>Lignite</td><td>Shallow coal measures</td><td>Low</td><td>Crumbly; poor for smelting</td></tr>
+    <tr><td>Bituminous coal</td><td>Mid-depth coal measures</td><td>High</td><td>The only coal that makes coke</td></tr>
+    <tr><td>Anthracite</td><td>Deep coal measures</td><td>Very high</td><td>Burns clean and slow; poor for coke</td></tr>
+    <tr><td>Coke</td><td>Baked bituminous coal</td><td>Very high</td><td>Needed for blast furnaces; coking gives off smoke and tar</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="u-stones" data-label="Stones &amp; clays">
+  <h3>Stones and clays</h3>
+  <div class="table"><table><thead><tr><th>Material</th><th>Uses</th></tr></thead><tbody>
+    <tr><td>Stone, cobblestone</td><td>Building, gravel and aggregate</td></tr>
+    <tr><td>Granite, diorite, andesite</td><td>Building stone; granite hosts tin, kaolin and pegmatites</td></tr>
+    <tr><td>Deepslate</td><td>Deep building stone; hosts deep deposits</td></tr>
+    <tr><td>Tuff, basalt</td><td>Light building stone; volcanic fields</td></tr>
+    <tr><td>Calcite, dripstone</td><td>Limestone by hand: lime and flux</td></tr>
+    <tr><td>Clay</td><td>Pottery, bricks, early crucibles</td></tr>
+    <tr><td>Mud</td><td>Mud bricks, early building</td></tr>
+    <tr><td>Gravel</td><td>Roads, concrete; river gravel can hold placer gold and tin</td></tr>
+    <tr><td>Sand, red sand</td><td>Glass (red sand gives tinted glass)</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="u-obtain" data-label="How you get them">
+  <h3>How you get them without new worldgen</h3>
+  <ol class="steps">
+    <li><span><strong>Vanilla ore blocks</strong> yield the mineral of the family under them, at the local abundance rate.</span></li>
+    <li><span><strong>Host rock.</strong> Stone mined inside a deposit can drop an ore-bearing rock (for example tin-bearing granite or galena-bearing limestone), with a chance that scales with abundance. Crushing it recovers the mineral.</span></li>
+    <li><span><strong>Mines and quarries.</strong> Villager miners and later machines draw straight from the deposit's stock, which is how added minerals are produced at scale.</span></li>
+    <li><span><strong>Placers.</strong> Panning or sluicing river gravel recovers gold and tin from placer deposits, an early, low-tech source.</span></li>
+  </ol>
+  <p>Only vanilla ores have trace levels everywhere. Added minerals exist only inside their deposits.</p>
+</article>
+</section>
+
+<!-- ============ RESOURCES ============ -->
+<section class="panel" id="resources" data-n="03" data-label="Resources" data-nav>
+  <h2>Staples, luxuries and enablers</h2>
+  <p class="lead">Above-ground resources come in three kinds. None do much raw: each is worked by an improvement (pasture, plantation, quarry, apiary, trapper's camp) and processed in a workshop before it benefits a settlement.</p>
+  <div class="subtabs" role="tablist" aria-label="Resource sections"></div>
+
+<article class="sub" id="r-kinds" data-label="Three kinds">
+  <p>Luxuries are spread thinly on purpose. Luxury deposits are kept apart from each other, so a settlement usually has one luxury nearby and becomes known for it, the way historical empires were known for tea or silk.</p>
+  <div class="table"><table><thead><tr><th>Kind</th><th>Examples</th><th>What it does</th></tr></thead><tbody>
+    <tr><td>Staples</td><td>Grain, root crops, fish, cattle, sheep, cotton</td><td>Food supply and variety; the bulk commodities with the deepest markets</td></tr>
+    <tr><td>Luxuries</td><td>Silk, cocoa, honey, furs, jade, pearls, amethyst</td><td>Passive amenity when owned; premium goods let loyalty overflow past 100</td></tr>
+    <tr><td>Enablers</td><td>Horses, marble, saltpetre, sulfur</td><td>Unlock or speed up other production chains</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="r-table" data-label="Resource table">
+  <div class="table"><table><thead><tr><th>Resource</th><th>Worked by</th><th>Processed into</th><th>Benefit</th></tr></thead><tbody>
+    <tr><td>Horses</td><td>Stud farm</td><td>Draft and pack horses</td><td>Carts carry more and move faster; horse ploughs raise farm output</td></tr>
+    <tr><td>Cattle</td><td>Pasture</td><td>Beef, leather, oxen</td><td>Food; oxen power early mills and ploughs</td></tr>
+    <tr><td>Sheep</td><td>Pasture</td><td>Wool cloth</td><td>Better housing and clothing</td></tr>
+    <tr><td>Cotton</td><td>Plantation, gin</td><td>Cotton cloth</td><td>Clothing, ship sails, rag paper for research</td></tr>
+    <tr><td>Silk</td><td>Silk farm, loom</td><td>Silk cloth</td><td>Luxury; high trade value, diplomatic gifts</td></tr>
+    <tr><td>Cocoa</td><td>Plantation</td><td>Chocolate</td><td>Luxury; counts toward food variety</td></tr>
+    <tr><td>Honey</td><td>Apiary</td><td>Mead, beeswax candles</td><td>Luxury; candles speed up research</td></tr>
+    <tr><td>Furs</td><td>Trapper's camp</td><td>Fur clothing</td><td>Luxury; housing comfort in cold biomes</td></tr>
+    <tr><td>Jade</td><td>Quarry, carver</td><td>Carvings</td><td>Luxury; gifts raise reputation with colonies</td></tr>
+    <tr><td>Pearls</td><td>Pearl beds</td><td>Jewellery</td><td>Luxury</td></tr>
+    <tr><td>Marble</td><td>Quarry, mason</td><td>Cut marble</td><td>Faster construction of amenity and civic buildings</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="r-lux" data-label="How luxuries pay off">
+  <h3>Two ways luxuries pay off</h3>
+  <ol class="steps">
+    <li><span><strong>Owning the deposit.</strong> A luxury deposit in your territory gives every villager in that settlement a small permanent amenity, worked or not. This can't be traded.</span></li>
+    <li><span><strong>Premium goods.</strong> Processed luxuries go into premium everyday goods, which let a loyalty factor pass 1: marble floors and silk drapes push Housing to 1.2; chocolate, honey-glazed food and mead push Food to 1.2; jade carvings and furs in a tavern push Amenities to 1.2.</span></li>
+  </ol>
+  <p>Working a luxury needs research first: jewellery-making for jade and pearls, furniture-making for marble and silk furnishings, confectionery for cocoa, and so on.</p>
+  <p>Premium goods are bought by villagers themselves, out of their own pay, and only villagers affluent enough can afford them. Demand for luxuries therefore grows with how prosperous a settlement's people are, and producing premium goods for a poor settlement makes no sense. Goods are used up over time, so demand recurs.</p>
+</article>
+</section>
+
+<!-- ============ SETTLEMENTS ============ -->
+<section class="panel" id="settlements" data-n="04" data-label="Settlements" data-nav>
+  <h2>Settlements</h2>
+  <p class="lead">Settlements are claimed territory nobody else can enter or build in unless you allow it, and you can found more of them. There is no loyalty pressure from neighbours: each villager's loyalty score, built mostly from food and housing, decides whether they stay.</p>
+  <div class="subtabs" role="tablist" aria-label="Settlement sections"></div>
+
+<article class="sub" id="s-first" data-label="First hours">
+  <h3>The first hours</h3>
+  <ol class="steps">
+    <li><span><strong>Build a Town Hall.</strong> Craft the Town Hall controller (the only settlement block made at a normal crafting table) and place it in any enclosed space with a door. This founds the settlement, claims its first 3 × 3 chunks, and asks you to name your colony and the settlement. Every later settlement is founded under that colony.</span></li>
+    <li><span><strong>Two villagers arrive.</strong> The Town Hall holds a few days of food so they don't starve before the first harvest.</span></li>
+    <li><span><strong>Houses.</strong> A bed and a door each, mob-proof.</span></li>
+    <li><span><strong>A farm.</strong> Once its structure is verified and inside the settlement's claims, it staffs itself automatically if there are free villagers. Workers can also be pinned or moved by hand.</span></li>
+    <li><span><strong>Then expand.</strong> Mines, quarries, a stockpile, and whatever the land offers, while research ticks along in the background.</span></li>
+  </ol>
+  <h3>Administration</h3>
+  <p>A keybind, or using any controller in a settlement, opens the administration menu: everything about your colony, its settlements, people, structures, research and trade. Clicking a structure's controller shows that structure's production in detail. It's organised in tabs, built so later systems slot in as rows rather than new screens:</p>
+  <ul>
+    <li><strong>Overview.</strong> Every settlement at a glance (population, loyalty, days of food) with alerts underneath.</li>
+    <li><strong>Settlement.</strong> One settlement's numbers, then its villagers; selecting one shows their loyalty factor by factor, recent meals, tenure and whether they're in the world or simulated.</li>
+    <li><strong>Policies.</strong> One settlement's rules, one row each with its tradeoff. Policies are per settlement; "apply to all settlements" needs a second click to confirm.</li>
+    <li><strong>Map.</strong> The claim map.</li>
+  </ul>
+  <h3>Meals</h3>
+  <p>Villagers don't eat one by one. Twice a day the settlement needs villagers × 5 hunger points, using vanilla nutrition, so a farm's value depends on what it grows; uncooked food (anything that smelts into a better food) counts half and harmful food not at all. Points are drawn from the stockpiles in the settlement's food order, and leftovers (a steak is 1.6 meals) carry to the next meal. If there isn't enough, the portioning policy decides who goes short. Each villager remembers their last 6 meals; the average is their food loyalty factor. A settlement whose Town Hall isn't loaded skips its meals: its time stands still.</p>
+
+  <p>Every controller must be reachable by a villager from somewhere within a 3 × 3 × 3 space around it, so a controller can be tucked behind a wall or under a floor if it isn't nice to look at.</p>
+  <h3>Research</h3>
+  <p>Research always advances at a small fixed base rate, from the moment the settlement exists. Buildings that produce research add to it. The base rate never stops, but past the early game it's too slow to matter for anyone who doesn't invest in research.</p>
+  <h3>Settlement construction</h3>
+  <p>Apart from the Town Hall, settlement blocks (controllers, house blocks, structure parts) are made through a separate construction menu that draws on the settlement's stockpile, not your inventory. Each costs the materials it's made of plus some food (wheat, for example), standing for the builders' labour. Dismantling refunds the materials but not the food: the builders already ate it.</p>
+  <h3>Structural and working boundaries</h3>
+  <p>Every structure has two boundaries:</p>
+  <ul>
+    <li><strong>Structural boundary.</strong> The enclosed, accessible space the controller sits in, found by flood fill. It's the hard constraint: if it isn't enclosed and reachable, the structure doesn't work. It changes only when the walls change.</li>
+    <li><strong>Working boundary.</strong> The part of that space the structure actually uses. It starts as the whole structural boundary and can be shrunk with the marking tool, but never extends past it. Accessories (the Ledger, shelves, workstations) must be placed inside it.</li>
+  </ul>
+  <p>Editing the working boundary with the marking tool:</p>
+  <ol class="steps">
+    <li><span>Right-click a working controller to bind the tool. Its structural boundary shows as a thin outline and its working boundary as a thick one.</span></li>
+    <li><span>Add box-shaped volumes, or remove the one you're looking at. Edits are a draft and can be invalid for a while.</span></li>
+    <li><span>Save the draft. It's checked as a whole: not empty, inside the structural boundary, not sharing space with another structure's working boundary. Adjacent boxes are merged on save. An empty working boundary is never saved.</span></li>
+  </ol>
+  <h3>Stockpiles</h3>
+  <p>A stockpile's storage is real containers. Every container lining its working boundary (chests, barrels, anything with an inventory) is part of it, and each holds one item type, its filter. A container's capacity is its slots times the item's stack size, so a chest holds 1,728 cobblestone but 432 ender pearls.</p>
+  <ul>
+    <li><strong>Assigning.</strong> Putting an item into a free container assigns it, whether directly or by dropping the item (or a reference to it from a recipe viewer) onto a free slot in the stockpile screen.</li>
+    <li><strong>Filters stick.</strong> An emptied container keeps its filter and shows the item at 0 until the filter is removed on purpose.</li>
+    <li><strong>Mixed containers.</strong> A container holding the wrong item, or several items with no filter, is left out until it's sorted.</li>
+    <li><strong>One view.</strong> The stockpile screen merges containers holding the same item into one scrollable, searchable list with short counts (1.5k). Items leave containers in a fixed order.</li>
+  </ul>
+  <p>The same working boundary applies anywhere a structure's size matters, such as a tavern's floor space or a park's area.</p>
+</article>
+
+<article class="sub" id="s-claims" data-label="Founding &amp; growth">
+  <ul>
+    <li><strong>Choosing a site.</strong> No resources are guaranteed. You settle by reading the land: fresh water, luxury or enabler deposits in reach, and terrain you can later turn into mines or pastures. Your first site is partly a gamble, because you won't know the deposits underneath until you've surveyed.</li>
+    <li><strong>Founding.</strong> A Town Hall plus settlers: the capital starts with 2 villagers, and every later settlement is founded by moving at least 2 villagers from an existing one. A new settlement claims a 3 × 3 chunk area around its Town Hall. That 3 × 3 may border another settlement's claim but never overlap it, and neither settlement can later grow into the other.</li>
+    <li><strong>Capital.</strong> Your first settlement is your capital and plays by more relaxed rules. Later settlements start small, grow slowly, need resources invested in them, and decline (output and loyalty) if neglected. The exact rules wait on deciding a normal villager count.</li>
+    <li><strong>Borders.</strong> Outsiders are pushed back by default. Access per player and per settlement: no entry, market only (a Market Gate on the border), visitor, resident. Open borders sets visitor access.</li>
+    <li><strong>Why expand.</strong> Each settlement has its own charter slots and workforce; a second settlement elsewhere means a second specialisation and local resources. Claim size is capped per settlement, so growing wide means founding more of them.</li>
+    <li><strong>Transfer.</strong> Settlements can be sold, gifted or ceded by contract.</li>
+  </ul>
+  <h3>Territory growth</h3>
+  <p>Claims grow on their own over time, one chunk at a time, and they grow toward what's worth having: appealing chunks, luxury and enabler deposits, resource cores. Territory ends up shaped around the land rather than as a circle. Each further chunk takes longer to claim and costs more, rising exponentially with distance from the Town Hall:</p>
+  <div class="eq">time, cost of the next chunk ∝ 1.5<sup>k</sup> &nbsp;&nbsp; k = chunks from the Town Hall</div>
+  <p>Total claimed chunks are capped by population (the metric is still open). Settlements whose owner is offline don't grow. Production, decay and penalties keep running while the server runs.</p>
+</article>
+
+<article class="sub" id="s-buildings" data-label="Buildings">
+  <h3>Buildings: fixed core, free facade</h3>
+  <p>Every building type has a minimum design that defines what it is. Players design everything else: walls, materials, roof shape, decoration. The mod never scores how a building looks, only whether its core is valid.</p>
+  <ol class="steps">
+    <li><span><strong>Core.</strong> The blocks that make it that building type, such as the bloomery multiblock and an anvil, or a bed for a house.</span></li>
+    <li><span><strong>Room.</strong> The core sits behind a door in a space no hostile mob can path into without being obstructed. Walls, roof shape, size and materials are the player's choice.</span></li>
+    <li><span><strong>Crowding.</strong> No floor-space minimum. Workshops keep the labour crowding rule (output per worker drops past 4 workers), which already discourages cramming.</span></li>
+    <li><span><strong>Access.</strong> A working villager must be able to walk from their home to the core along a path.</span></li>
+  </ol>
+  <div class="table"><table><thead><tr><th>Building</th><th>Core</th><th>Space rule</th><th>Extra rule</th></tr></thead><tbody>
+    <tr><td>House</td><td>One bed per resident, a door</td><td>None</td><td>Mob-proof</td></tr>
+    <tr><td>Workshop</td><td>One workstation per worker, a door</td><td>None</td><td>Crowding past 4 workers</td></tr>
+    <tr><td>Bloomery</td><td>Bloomery multiblock, anvil, a door</td><td>None</td><td>A chimney opening to the sky</td></tr>
+    <tr><td>Tannery</td><td>Vats (cauldrons), a door</td><td>None</td><td>Water source inside or adjacent</td></tr>
+  </tbody></table></div>
+  <p>A building is validated when it's registered (when its controller is placed) and re-checked whenever a block in its footprint changes. If it breaks (a wall removed, the path blocked), it stops working until it's fixed.</p>
+  <div class="note">Materials and size are never judged. Ugly or compact layouts are discouraged by appeal, pollution and crowding rather than by building rules.</div>
+</article>
+
+<article class="sub" id="s-structures" data-label="Structures">
+  <h3>Small controllers, player-designed structures</h3>
+  <p>Machines are multiblock structures, but without fixed blueprints. Each has a small controller block that defines what it is and checks whether it's well formed. Around it, the player arranges the required components however they like, so a boiler house can look like anything as long as it works.</p>
+  <ol class="steps">
+    <li><span><strong>Controller.</strong> One block, the identity of the structure: a boiler controller, an engine controller, a furnace controller.</span></li>
+    <li><span><strong>Components.</strong> The controller searches outward through connected structure blocks (up to 8 blocks away) and counts its components. Any arrangement works if they're connected.</span></li>
+    <li><span><strong>Function rules.</strong> A few physical requirements, such as a chimney open to the sky, or a water inlet touching the boiler shell.</span></li>
+    <li><span><strong>Size.</strong> Output scales with component count up to a cap per controller. More throughput past the cap means building another structure.</span></li>
+    <li><span><strong>Ports.</strong> Input and output faces for items, fluids, steam, rotation and later electricity, which is how structures connect into lines.</span></li>
+  </ol>
+  <div class="table"><table><thead><tr><th>Structure</th><th>Required components</th><th>Scales with</th><th>Ports</th></tr></thead><tbody>
+    <tr><td>Bloomery</td><td>Clay brick shell, tuyere (air inlet), chimney</td><td>Shell height</td><td>Ore and charcoal in, bloom and slag out, air in</td></tr>
+    <tr><td>Boiler</td><td>Firebox, boiler shell blocks, water inlet, chimney</td><td>Shell blocks (up to 32)</td><td>Fuel and water in, steam out</td></tr>
+    <tr><td>Steam engine</td><td>Cylinders, flywheel</td><td>Cylinders (up to 4)</td><td>Steam in, rotation out</td></tr>
+    <tr><td>Trip hammer</td><td>Hammer head, anvil, cam shaft</td><td>Hammer heads</td><td>Rotation in, blooms in, wrought iron out</td></tr>
+    <tr><td>Blast furnace</td><td>Refractory shell, tuyeres, tap hole, chimney</td><td>Shell height</td><td>Ore, coke and flux in, air in, pig iron and slag out</td></tr>
+    <tr><td>Dynamo</td><td>Copper coil blocks, magnetite magnet blocks</td><td>Coil blocks</td><td>Rotation in, electricity out</td></tr>
+  </tbody></table></div>
+  <p>Running structures animate: flywheels spin, hammers strike, bellows pump, chimneys smoke. The animation is driven by the controller, so a player-built structure moves however it's built.</p>
+  <h3>Lines: structures feeding structures</h3>
+  <div class="figure">
+    <svg class="dia" viewBox="0 0 760 256" role="img" aria-label="A steam line: boiler to engine, engine driving a hammer and a dynamo">
+      <defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="box" x="24" y="40" width="150" height="56" rx="8"/><text class="name mid" x="99" y="64">Boiler</text><text class="sub mid" x="99" y="82">coal, water in</text>
+      <rect class="box" x="226" y="40" width="150" height="56" rx="8"/><text class="name mid" x="301" y="64">Steam engine</text><text class="sub mid" x="301" y="82">steam to rotation</text>
+      <rect class="box hot" x="428" y="40" width="150" height="56" rx="8"/><text class="name mid" x="503" y="64">Line shaft</text><text class="sub mid" x="503" y="82">shares rotation</text>
+      <rect class="box" x="586" y="150" width="150" height="56" rx="8"/><text class="name mid" x="661" y="174">Dynamo</text><text class="sub mid" x="661" y="192">rotation to power</text>
+      <rect class="box" x="370" y="150" width="150" height="56" rx="8"/><text class="name mid" x="445" y="174">Trip hammer</text><text class="sub mid" x="445" y="192">blooms to iron</text>
+      <path class="wire" d="M174 68H226" marker-end="url(#arrow2)"/><text class="lbl mid" x="200" y="60">steam</text>
+      <path class="wire" d="M376 68H428" marker-end="url(#arrow2)"/><text class="lbl mid" x="402" y="60">rotation</text>
+      <path class="wire" d="M480 96V150" marker-end="url(#arrow2)"/>
+      <path class="wire" d="M560 96V123H661V150" marker-end="url(#arrow2)"/>
+      <path class="wire dash" d="M661 206V244" marker-end="url(#arrow2)"/>
+      <text class="lbl" x="490" y="240">electricity to the next line</text>
+    </svg>
+  </div>
+  <p class="caption">Example line · each box is one controller structure; the line is the factory</p>
+  <p>Bigger automation means more structures chained together, not bigger single machines. A settlement is planned at two scales at once: how each structure is built, and how structures are laid out into lines, districts and towns.</p>
+</article>
+
+<article class="sub" id="s-transmission" data-label="Shafts &amp; belts">
+  <h3>Shafts and belts carry power between structures</h3>
+  <p>Rotation travels through placeable shafts, gearboxes and belts. Connected pieces form a power network: sources put power in, structures take it out, and every piece in between loses a little to friction. A good mill layout is short and direct; a sprawling one wastes power.</p>
+  <div class="table"><table><thead><tr><th>Piece</th><th>What it does</th><th>Loss</th></tr></thead><tbody>
+    <tr><td>Shaft</td><td>Carries rotation in a straight line. Needs a bearing or wall support at least every 4 blocks or it won't connect.</td><td class="num">0.5% per block</td></tr>
+    <tr><td>Gearbox</td><td>Turns rotation 90° or splits it into several shafts</td><td class="num">3%</td></tr>
+    <tr><td>Pulley and belt</td><td>Joins two parallel pulleys up to 16 blocks apart, through walls and across rooms. Different pulley sizes change speed.</td><td class="num">5%</td></tr>
+    <tr><td>Clutch</td><td>Engages or disconnects a branch without stopping the whole network</td><td class="num">1%</td></tr>
+  </tbody></table></div>
+  <h3>Power and speed</h3>
+  <p>Networks carry power in kilowatts at a shaft speed. Pulley ratios trade speed for torque, so power is conserved apart from losses. Each structure needs a minimum power and works within a speed range, for example a trip hammer wants slow and strong, a millstone faster.</p>
+  <p>If structures ask for more power than the network supplies, every structure on it slows by the same fraction. Nothing breaks; output just drops, which shows up in the administration menu as an underpowered line.</p>
+  <div class="table"><table><thead><tr><th>Source</th><th>Power</th><th>Notes</th></tr></thead><tbody>
+    <tr><td>Treadwheel, horse gin</td><td class="num">0.2–0.75 kW</td><td>Needs a worker or a horse; anywhere</td></tr>
+    <tr><td>Water wheel</td><td class="num">2–10 kW</td><td>Scales with water flow and drop; only on rivers and streams</td></tr>
+    <tr><td>Windmill</td><td class="num">2–8 kW</td><td>Varies with weather and height; needs exposed ground</td></tr>
+    <tr><td>Steam engine</td><td class="num">10–60 kW</td><td>Scales with cylinders; needs a boiler, coal and water</td></tr>
+  </tbody></table></div>
+  <div class="table"><table><thead><tr><th>Consumer</th><th>Power</th></tr></thead><tbody>
+    <tr><td>Millstone, quern mill</td><td class="num">1 kW</td></tr>
+    <tr><td>Bellows</td><td class="num">1–2 kW</td></tr>
+    <tr><td>Trip hammer</td><td class="num">3 kW</td></tr>
+    <tr><td>Rolling mill</td><td class="num">15 kW</td></tr>
+    <tr><td>Dynamo</td><td>Takes whatever it's given, minus 10%</td></tr>
+  </tbody></table></div>
+  <h3>Materials set the limit</h3>
+  <div class="table"><table><thead><tr><th>Material</th><th>Max power through one piece</th></tr></thead><tbody>
+    <tr><td>Wooden shafts, rope belts</td><td class="num">4 kW</td></tr>
+    <tr><td>Iron shafts, leather belts</td><td class="num">20 kW</td></tr>
+    <tr><td>Steel shafts, reinforced belts</td><td class="num">80 kW</td></tr>
+  </tbody></table></div>
+  <p>Pushing more than a piece's rating through it makes it fail and stop until replaced. Belts also wear over time and need replacing, a small upkeep that ties transmission to leather from cattle and later to steel.</p>
+  <p class="caption">All values are starting values for playtesting.</p>
+</article>
+
+<article class="sub" id="s-appeal" data-label="Appeal &amp; zoning">
+  <h3>Appeal and zoning</h3>
+  <p>Every chunk has an appeal score built from three things: its base terrain, the look of nearby buildings, and pollution. The first two are fixed numbers; pollution is a physical quantity that builds up while industry runs and fades slowly after it stops. The five levels and thresholds are taken directly from Civilization VI's appeal system.</p>
+  <div class="eq">appeal = base + Σ aesthetics − Σ<sub>k</sub> ⌊P<sub>k</sub> ÷ 2.5⌋</div>
+  <div class="table"><table><thead><tr><th>Score</th><th>Level</th><th>Housing effect</th><th>Land price</th></tr></thead><tbody>
+    <tr><td class="num">4+</td><td>Breathtaking</td><td class="num ok">+0.1</td><td class="num">1.5×</td></tr>
+    <tr><td class="num">2 to 3</td><td>Charming</td><td class="num ok">+0.05</td><td class="num">1.25×</td></tr>
+    <tr><td class="num">−1 to 1</td><td>Average</td><td class="num">0</td><td class="num">1×</td></tr>
+    <tr><td class="num">−2 to −3</td><td>Uninviting</td><td class="num bad">−0.1</td><td class="num">0.75×</td></tr>
+    <tr><td class="num">−4 or less</td><td>Disgusting</td><td class="num bad">−0.2</td><td class="num">0.5×</td></tr>
+  </tbody></table></div>
+  <p><strong>Base appeal.</strong> Most biomes 0; swamp −2, mangrove −1. Coasts, ponds, lakes, rivers and mountains each add +1 to adjacent chunks.</p>
+  <p><strong>Aesthetics.</strong> Some buildings simply look good or bad, applied instantly to their own chunk and the 8 around it, and removed instantly with them. </p>
+  <p>Green-space amenities (parks, ponds, gardens) also add appeal, but only while they have users; see the Amenities tab.</p>
+  <div class="table"><table><thead><tr><th>Building</th><th>Aesthetic, own + adjacent chunks</th></tr></thead><tbody>
+    <tr><td>Marble-built civic building</td><td class="num ok">+1</td></tr>
+    <tr><td>Slag heap, spoil tip</td><td class="num bad">−1</td></tr>
+    <tr><td>Everything else</td><td class="num">0</td></tr>
+  </tbody></table></div>
+  <h3>Worked example: a strip of chunks</h3>
+  <div class="table"><table><thead><tr><th>Chunk</th><th>Contributions</th><th>Appeal</th><th>Level</th></tr></thead><tbody>
+    <tr><td>1. River</td><td>n/a</td><td>n/a</td><td>n/a</td></tr>
+    <tr><td>2. House</td><td>river +1, park +1</td><td class="num">+2</td><td>Charming</td></tr>
+    <tr><td>3. Small park, 4 users (r = 1)</td><td>own park +1 (smoke doesn't reach)</td><td class="num">+1</td><td>Average</td></tr>
+    <tr><td>4. House</td><td>park +1, smoke 2.5 → −1</td><td class="num">0</td><td>Average</td></tr>
+    <tr><td>5. Smelter</td><td>smoke 5 → −2</td><td class="num">−2</td><td>Uninviting</td></tr>
+  </tbody></table></div>
+  <p>Values are at steady state with the smelter running full time. Moving it one chunk further lifts house 4 to +1.</p>
+</article>
+
+<article class="sub" id="s-amenities" data-label="Amenities">
+  <h3>Amenities serve villagers in reach</h3>
+  <p>An amenity is like a workshop that produces wellbeing instead of goods: it has a capacity (how many people it can serve) and a reach (how far they can come from). Building more than the population can use does nothing, because unused capacity gives nothing.</p>
+  <div class="table"><table><thead><tr><th>Kind</th><th>Examples</th><th>Affects</th></tr></thead><tbody>
+    <tr><td>Green space</td><td>Parks, ponds, gardens</td><td>Villagers' amenities and tile appeal</td></tr>
+    <tr><td>Social</td><td>Taverns, bars, meeting halls</td><td>Villagers' amenities only</td></tr>
+    <tr><td>Spiritual</td><td>Chapels, shrines</td><td>Villagers' amenities only</td></tr>
+    <tr><td>Market</td><td>Market squares, stalls</td><td>Villagers' amenities only</td></tr>
+  </tbody></table></div>
+  <h3>Who gets served</h3>
+  <ol class="steps">
+    <li><span>Each amenity serves up to its capacity, nearest villagers first, within its reach.</span></li>
+    <li><span>If capacity is left over, it also serves villagers beyond its reach, at half value for each chunk past the edge.</span></li>
+    <li><span>A villager can be served by any number of amenities. They add up largest first, each next one counting half as much as the one before.</span></li>
+  </ol>
+  <div class="eq">A = v<sub>(1)</sub> + ½ v<sub>(2)</sub> + ¼ v<sub>(3)</sub> + … &nbsp;&nbsp; amenity part of loyalty = min(0.6, A)</div>
+  <p>Example: a villager between a tavern (v = 0.3) and a small park (v = 0.2) gets 0.3 + 0.1 = 0.4. A second park would add only 0.05, so piling amenities on one spot quickly stops paying.</p>
+  <p>Pollution lowers an amenity's value: v drops by 15% for each point of negative appeal on its chunk, so a park beside a smelter (−2) is worth 70% of a clean one.</p>
+  <h3>Capacity and value</h3>
+  <div class="table"><table><thead><tr><th>Amenity</th><th>Kind</th><th>Space per user</th><th>Example size</th><th>Capacity</th><th>Value v</th><th>Reach</th></tr></thead><tbody>
+    <tr><td>Small park</td><td>Green space</td><td class="num">16 ground blocks</td><td class="num">8 × 8</td><td class="num">4</td><td class="num">0.2</td><td>From users (below)</td></tr>
+    <tr><td>Large park</td><td>Green space</td><td class="num">16 ground blocks</td><td class="num">24 × 24</td><td class="num">36</td><td class="num">0.3</td><td>From users (below)</td></tr>
+    <tr><td>Pond</td><td>Green space</td><td class="num">12 water surface</td><td class="num">12 × 12</td><td class="num">12</td><td class="num">0.2</td><td>From users (below)</td></tr>
+    <tr><td>Tavern</td><td>Social</td><td class="num">4 floor blocks</td><td class="num">8 × 8</td><td class="num">16</td><td class="num">0.3</td><td class="num">2 chunks</td></tr>
+    <tr><td>Chapel</td><td>Spiritual</td><td class="num">3 floor blocks</td><td class="num">6 × 9</td><td class="num">18</td><td class="num">0.25</td><td class="num">3 chunks</td></tr>
+  </tbody></table></div>
+  <p>Taverns serve the same number of people as a mid-size park on a quarter of the land, but only green space improves the land around it.</p>
+  <h3>Green space and tile appeal</h3>
+  <p>Only green space raises tile appeal, which then feeds housing quality on top of the villagers' amenity bonus. Its appeal reach grows with the square root of the people it serves, because at a steady population density the area served grows with the number served:</p>
+  <div class="eq">r = ⌊√(u ÷ 2)⌋ chunks &nbsp;&nbsp; appeal +1 within r; +2 within ⌊r ÷ 2⌋ when u ≥ 16</div>
+  <div class="table"><table><thead><tr><th>Users u</th><th>Radius r</th><th>Chunks covered</th><th>+2 core</th></tr></thead><tbody>
+    <tr><td class="num">2</td><td class="num">1</td><td class="num">9</td><td>No</td></tr>
+    <tr><td class="num">8</td><td class="num">2</td><td class="num">25</td><td>No</td></tr>
+    <tr><td class="num">18</td><td class="num">3</td><td class="num">49</td><td>Own chunk and ring 1</td></tr>
+    <tr><td class="num">32</td><td class="num">4</td><td class="num">81</td><td>Own chunk, rings 1 and 2</td></tr>
+  </tbody></table></div>
+  <p>Green-space appeal doesn't stack: a chunk takes its single best green-space bonus.</p>
+</article>
+
+<article class="sub" id="s-pollution" data-label="Pollution">
+  <h3>Pollution is physical</h3>
+  <p>Industry emits three kinds of pollution into a per-chunk field, each on a 0–10 scale. Emission happens only while a building is working, scaled by how hard it works, so an idle smelter emits nothing. Each source's effect halves with every chunk of distance, evenly in every direction (wind is assumed to average out over a day), and overlapping sources add up, capped at 10. One smelter barely reaches its neighbours; a whole industrial district pushes pollution several chunks out. Every in-game day each field decays:</p>
+  <div class="eq">P<sub>k</sub>(t+1) = P<sub>k</sub>(t) × (1 − d<sub>k</sub>) + Σ<sub>sources</sub> e × 0.5<sup>dist</sup> &nbsp;&nbsp; steady state from one source = (e ÷ d) × 0.5<sup>dist</sup></div>
+  <div class="table"><table><thead><tr><th>Type</th><th>Main sources</th><th>Decay d / day</th><th>Half-life</th><th>Visible as</th></tr></thead><tbody>
+    <tr><td>Smoke</td><td>Smelters, kilns, charcoal clamps, forges</td><td class="num">0.5</td><td class="num">~1 day</td><td>Chimney smoke, grey haze over the chunk, soot-darkened leaves and grass when heavy</td></tr>
+    <tr><td>Noise</td><td>Trip hammers, mines, quarries, rail</td><td class="num">1.0</td><td>Stops at once</td><td>Ambient clanging audible from neighbouring chunks</td></tr>
+    <tr><td>Runoff</td><td>Tanneries, washing tables, mines, slag heaps</td><td class="num">0.2</td><td class="num">~3 days</td><td>Brown, murky water; yellowed grass tint; dead patches when heavy</td></tr>
+  </tbody></table></div>
+  <div class="table"><table><thead><tr><th>Building (working full time)</th><th>Smoke e</th><th>Noise e</th><th>Runoff e</th><th>Own-chunk steady state</th></tr></thead><tbody>
+    <tr><td>Smelter, bloomery, blast furnace</td><td class="num">2.5</td><td class="num">0</td><td class="num">0</td><td>Smoke 5 → −2</td></tr>
+    <tr><td>Trip hammer, forge</td><td class="num">1.0</td><td class="num">5</td><td class="num">0</td><td>Smoke 2, noise 5 → −2</td></tr>
+    <tr><td>Mine entrance, quarry</td><td class="num">0</td><td class="num">2.5</td><td class="num">0.6</td><td>Noise 2.5, runoff 3 → −2</td></tr>
+    <tr><td>Tannery</td><td class="num">0</td><td class="num">0</td><td class="num">1.4</td><td>Runoff 7 → −2</td></tr>
+  </tbody></table></div>
+  <h3>Clusters reach further</h3>
+  <p>Smoke from smelters running full time, at steady state, by distance from the edge of the group:</p>
+  <div class="table"><table><thead><tr><th>Layout</th><th>Own chunks</th><th>1 out</th><th>2 out</th><th>3 out</th><th>4 out</th></tr></thead><tbody>
+    <tr><td>1 smelter</td><td class="num bad">−2</td><td class="num bad">−1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+    <tr><td>3 × 3 block of 9 smelters</td><td class="num bad">−4</td><td class="num bad">−4</td><td class="num bad">−2</td><td class="num bad">−1</td><td class="num">0</td></tr>
+  </tbody></table></div>
+  <h3>After a building is removed</h3>
+  <p>Emissions stop, and each field fades at its own rate, so the effects stay visible as they clear. Waiting is the only cure: there is no restoration mechanic to speed it up. Noise vanishes immediately, smoke haze clears over a few days, and runoff lingers longest: a tannery's chunk stops costing appeal after about 5 days and is fully clean after about 12. Every visual effect is a colour tint or particles tied to the field level, so it reverses on its own as the field decays and never permanently changes blocks.</p>
+  <p>The administration menu's map gets a pollution overlay per type, so you can see a plume spreading before it costs you housing quality.</p>
+</article>
+
+<article class="sub" id="s-takeover" data-label="Takeovers">
+  <h3>When a settlement collapses</h3>
+  <ol class="steps">
+    <li><span>Over a rolling 30-day window, a settlement loses villagers to unhappiness until its population falls below 20% of what it was at the start of the window.</span></li>
+    <li><span>Count each receiving settlement's share of the leavers.</span></li>
+    <li><span>The top receiver takes over the settlement, with its buildings, stock, claims and remaining villagers, if its share is at least 15 points above the average share of the other receivers.</span></li>
+    <li><span>Otherwise nobody has a clear claim, and it becomes abandoned land anyone can resettle.</span></li>
+  </ol>
+  <div class="eq">takeover if s<sub>top</sub> − mean(s<sub>others</sub>) ≥ 15 points</div>
+  <div class="table"><table><thead><tr><th>Leaver split</th><th>Top − mean of others</th><th>Result</th></tr></thead><tbody>
+    <tr><td class="num">60 / 40</td><td class="num">20</td><td class="ok">Taken over</td></tr>
+    <tr><td class="num">50 / 25 / 25</td><td class="num">25</td><td class="ok">Taken over</td></tr>
+    <tr><td class="num">40 / 30 / 30</td><td class="num">10</td><td class="bad">Abandoned</td></tr>
+    <tr><td class="num">30 / 25 / 25 / 20</td><td class="num">6.7</td><td class="bad">Abandoned</td></tr>
+  </tbody></table></div>
+  <p>Applies to NPC colonies and players alike. The 20% and 15-point values are starting values.</p>
+</article>
+
+<article class="sub" id="s-inactive" data-label="Inactive owners">
+  <h3>Inactive owners</h3>
+  <p>No protection. Inactivity counts in real time, not game time. A settlement whose owner is offline takes a productivity penalty of 10% per real day away, capped at 50%, and doesn't grow while they're gone. Lower output means smaller wage baskets and less food, so villagers drift away gradually. The cap keeps a large, well-run empire strong.</p>
+</article>
+</section>
+
+<!-- ============ VILLAGERS ============ -->
+<section class="panel" id="villagers" data-n="05" data-label="Villagers" data-nav>
+  <h2>Villager labour</h2>
+  <p class="lead">Villagers are the early workforce: how many work in a trade and how skilled they are sets a settlement's production rate and unit cost. Players set up workshops and handle rare jobs; villagers scale output.</p>
+  <div class="subtabs" role="tablist" aria-label="Villager sections"></div>
+
+<article class="sub" id="v-population" data-label="Population">
+  <h3>Where villagers come from</h3>
+  <p>A settlement gains people in only two ways: births, driven by food and happiness, and immigrants leaving unhappy settlements elsewhere. Nobody spawns from nothing.</p>
+  <ul>
+    <li><strong>Starting point.</strong> The capital always starts with 2 villagers. Every other settlement is founded by moving at least 2 villagers out of an existing one.</li>
+    <li><strong>Births.</strong> Food surplus fills a growth meter. When it fills, a new adult novice villager appears (no children: they'd add nothing to play). A birth also needs a free bed.</li>
+    <li><strong>Immigration.</strong> Villagers only move when they're restless somewhere else, and they pick the settlement that would make them happiest (the Loyalty rule). They arrive with their skills, so attracting a master from a struggling rival is a real gain.</li>
+  </ul>
+  <h3>The growth meter</h3>
+  <div class="eq">meter += max(0, food surplus) × m<sub>loyalty</sub> per day &nbsp;&nbsp; birth when meter ≥ T(n) = 8 + 4(n − 1) + (n − 1)<sup>1.5</sup></div>
+  <p>n is the current population and food is counted in meals (a villager eats 2 a day). Each birth costs more food than the last, so growth slows as a settlement gets bigger. The shape of the curve follows Civilization VI's city growth formula, scaled down.</p>
+  <div class="table"><table><thead><tr><th>Average loyalty</th><th>m<sub>loyalty</sub></th></tr></thead><tbody>
+    <tr><td>Thriving</td><td class="num">1.25</td></tr>
+    <tr><td>Content</td><td class="num">1.0</td></tr>
+    <tr><td>Unsettled</td><td class="num">0.5</td></tr>
+    <tr><td>Restless</td><td class="num">0 (no births)</td></tr>
+  </tbody></table></div>
+  <h3>Pacing</h3>
+  <p>Starting from the capital's 2 villagers, at content loyalty, with a steady food surplus per villager per day:</p>
+  <div class="table"><table><thead><tr><th>Surplus per villager</th><th>Reach 5</th><th>Reach 10</th><th>Reach 20</th></tr></thead><tbody>
+    <tr><td class="num">0.5 meals</td><td class="num">38 days (13 h)</td><td class="num">105 days (35 h)</td><td class="num">259 days (86 h)</td></tr>
+    <tr><td class="num">1 meal</td><td class="num">19 days (6 h)</td><td class="num">52 days (17 h)</td><td class="num">129 days (43 h)</td></tr>
+    <tr><td class="num">1.5 meals</td><td class="num">13 days (4 h)</td><td class="num">35 days (12 h)</td><td class="num">86 days (29 h)</td></tr>
+  </tbody></table></div>
+  <p>At a surplus of about 1 meal per villager, a solo capital reaches roughly 20 people around the 50-hour Bessemer target.</p>
+  <h3>Physical villagers</h3>
+  <p>Each settlement has a limit on how many villagers exist as actual mobs (default 16). Past that, the extra population is simulated: they still have beds, jobs, loyalty and wages, and work counts in production, but they aren't walking around as entities. Running structures still animate as if staffed.</p>
+</article>
+
+<article class="sub" id="v-model" data-label="Labour model">
+  <div class="eq">unit cost = <span class="frac"><span>wages + food + tool wear + machine upkeep</span><span>Σ<sub>i</sub> base rate × m(skill<sub>i</sub>) × c<sub>i</sub></span></span></div>
+  <div class="table"><table><thead><tr><th>Skill</th><th>m</th><th>Reached by</th></tr></thead><tbody>
+    <tr><td>Novice</td><td class="num">1.0</td><td>Hiring</td></tr>
+    <tr><td>Apprentice</td><td class="num">1.25</td><td>Work experience</td></tr>
+    <tr><td>Journeyman</td><td class="num">1.5</td><td>Guild hall</td></tr>
+    <tr><td>Expert</td><td class="num">1.8</td><td>Academy</td></tr>
+    <tr><td>Master</td><td class="num">2.2</td><td>University, taught by a master</td></tr>
+  </tbody></table></div>
+  <p>Crowding c is 1.0 for the first 4 workers on a workshop and drops 15% per extra worker, so growth means more workshops. Skilled villagers can be hired out or transferred by contract.</p>
+</article>
+
+<article class="sub" id="v-prof" data-label="Professions">
+  <div class="table"><table><thead><tr><th>Profession</th><th>Commodity</th></tr></thead><tbody>
+    <tr><td>Farmer, fisherman, butcher</td><td>Crops, fish, preserved meat</td></tr>
+    <tr><td>Shepherd, leatherworker</td><td>Wool, textiles, leather</td></tr>
+    <tr><td>Mason</td><td>Bricks, refractories, cut stone</td></tr>
+    <tr><td>Toolsmith, armorer, weaponsmith</td><td>Hammering blooms, tools, plate</td></tr>
+    <tr><td>Cleric</td><td>Chemistry reagents</td></tr>
+    <tr><td>Librarian</td><td>Research progress</td></tr>
+    <tr><td>Cartographer</td><td>Prospecting maps</td></tr>
+    <tr><td>Miner, smelter, hauler (new)</td><td>Extraction, smelting, local transport</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="v-pay" data-label="Pay">
+  <h3>Pay</h3>
+  <p>Until coin is available, villagers are paid in kind: a daily wage basket of food plus goods their profession values (a smith wants coal and a good meal, a librarian wants paper and candles). Once a Mint exists nearby, coin wages unlock, and villagers compare offers by what the wage would buy at the local Trading Post.</p>
+</article>
+
+<article class="sub" id="v-loyalty" data-label="Loyalty">
+  <h3>Loyalty score</h3>
+  <div class="eq">L = min( 110, Σ<sub>f</sub> w<sub>f</sub> · s<sub>f</sub> + tenure ) &nbsp;&nbsp; 0 ≤ s<sub>f</sub> ≤ s<sub>max,f</sub></div>
+  <div class="table"><table><thead><tr><th>Factor</th><th>w</th><th>Fully met (s = 1)</th><th>Partly met</th><th>s max</th></tr></thead><tbody>
+    <tr><td>Food</td><td class="num">30</td><td>Enough daily, some variety</td><td>Share of need; single food caps at 0.8</td><td class="num">1.2</td></tr>
+    <tr><td>Housing</td><td class="num">25</td><td>Own bed in a proper house; appeal adjusts it</td><td>Crowded 0.5; no bed 0</td><td class="num">1.2</td></tr>
+    <tr><td>Pay</td><td class="num">25</td><td>At or above going wage</td><td>Wage ÷ going wage</td><td class="num">1.25</td></tr>
+    <tr><td>Work</td><td class="num">10</td><td>Job matches profession and skill</td><td>Wrong job 0.5; unemployed 0</td><td class="num">1.0</td></tr>
+    <tr><td>Amenities</td><td class="num">10</td><td>Amenities in reach + 5 luxury deposits owned</td><td>Amenities largest first, each next half (up to 0.6) + 0.1 per luxury kind</td><td class="num">1.2</td></tr>
+  </tbody></table></div>
+  <p>Tenure adds 1 point per in-game week lived there, up to 10. Overflow past 1 comes from premium goods (and overpaying, for pay); the 110 cap stops it running away.</p>
+  <div class="table"><table><thead><tr><th>Loyalty</th><th>State</th><th>Effect</th></tr></thead><tbody>
+    <tr><td class="num">&gt;100–110</td><td>Thriving</td><td class="ok">+10% productivity, +1% per point over 100</td></tr>
+    <tr><td class="num">80–100</td><td>Content</td><td class="ok">+10% productivity</td></tr>
+    <tr><td class="num">60–79</td><td>Unsettled</td><td>Normal</td></tr>
+    <tr><td class="num">&lt;60</td><td>Restless</td><td class="bad">−20%, looks for a new home</td></tr>
+  </tbody></table></div>
+  <p>A restless villager leaves after 3 days below 60 if a settlement in migration range (~256 blocks, or linked by trade route) would give it at least 15 more loyalty.</p>
+</article>
+
+<article class="sub" id="v-examples" data-label="Examples">
+  <div class="table"><table><thead><tr><th>Situation (no tenure)</th><th>Loyalty</th><th>State</th></tr></thead><tbody>
+    <tr><td>Everything met</td><td class="num">100</td><td>Content</td></tr>
+    <tr><td>No bed, all else met</td><td class="num">75</td><td>Unsettled</td></tr>
+    <tr><td>Unpaid, all else met</td><td class="num">75</td><td>Unsettled</td></tr>
+    <tr><td>Half fed, no bed</td><td class="num">60</td><td>Unsettled, just</td></tr>
+    <tr><td>Starving, homeless, paid 1.25×</td><td class="num">51</td><td class="bad">Restless</td></tr>
+  </tbody></table></div>
+  <div class="note">The last row is the point of the weights: money can't make up for missing food and shelter, so a rich neighbour can't drain a settlement that looks after its people.</div>
+</article>
+</section>
+
+<!-- ============ PROGRESSION ============ -->
+<section class="panel" id="progression" data-n="06" data-label="Progression" data-nav>
+  <h2>Progression: the research web</h2>
+  <p class="lead">No ages or gated unlocks. Each tech is an idea (how fire works, how smelting works) that unlocks processes. You can be advanced in one branch and skip another entirely.</p>
+  <div class="subtabs" role="tablist" aria-label="Progression sections"></div>
+
+<article class="sub" id="p-web" data-label="Research web">
+  <div class="figure">
+    <svg class="dia" viewBox="0 0 760 360" role="img" aria-label="A slice of the research web: bronze casting without ironworking">
+      <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>
+      <path class="wire" d="M174 140H192V70H211" marker-end="url(#arrow)"/>
+      <path class="wire" d="M192 140V210H211" marker-end="url(#arrow)"/>
+      <path class="wire" d="M174 280H211" marker-end="url(#arrow)"/>
+      <path class="wire" d="M361 70H398" marker-end="url(#arrow)"/>
+      <path class="wire" d="M379 70V140H398" marker-end="url(#arrow)"/>
+      <path class="wire" d="M361 210H398" marker-end="url(#arrow)"/>
+      <path class="wire" d="M548 70H585" marker-end="url(#arrow)"/>
+      <path class="wire" d="M548 140H585" marker-end="url(#arrow)"/>
+      <path class="wire" d="M566 140V272H585" marker-end="url(#arrow)"/>
+      <path class="wire" d="M361 288H585" marker-end="url(#arrow)"/>
+      <rect class="box hot" x="24" y="118" width="150" height="44" rx="8"/><text class="mid" x="99" y="144">Fire</text>
+      <rect class="box hot" x="24" y="258" width="150" height="44" rx="8"/><text class="mid" x="99" y="284">Woodworking</text>
+      <rect class="box hot" x="211" y="48" width="150" height="44" rx="8"/><text class="mid" x="286" y="74">Smelting</text>
+      <rect class="box hot" x="211" y="188" width="150" height="44" rx="8"/><text class="mid" x="286" y="214">Pottery and kilns</text>
+      <rect class="box hot" x="211" y="258" width="150" height="44" rx="8"/><text class="mid" x="286" y="284">Water power</text>
+      <rect class="box hot" x="398" y="48" width="150" height="44" rx="8"/><text class="mid" x="473" y="74">Copperworking</text>
+      <rect class="box dash" x="398" y="118" width="150" height="44" rx="8"/><text class="mid" x="473" y="144">Ironworking</text>
+      <rect class="box hot" x="398" y="188" width="150" height="44" rx="8"/><text class="mid" x="473" y="214">Masonry</text>
+      <rect class="box hot" x="585" y="48" width="150" height="44" rx="8"/><text class="mid" x="660" y="74">Bronze casting</text>
+      <rect class="box dash" x="585" y="118" width="150" height="44" rx="8"/><text class="mid" x="660" y="144">Steelmaking</text>
+      <rect class="box dash" x="585" y="258" width="150" height="44" rx="8"/><text class="mid" x="660" y="284">Mechanised forging</text>
+      <rect class="box hot" x="24" y="326" width="28" height="16" rx="4"/><text class="lbl" x="60" y="338">Researched</text>
+      <rect class="box dash" x="160" y="326" width="28" height="16" rx="4"/><text class="lbl" x="196" y="338">Not researched yet</text>
+    </svg>
+  </div>
+  <p class="caption">Research web · early slice; this player casts bronze but has no ironworking, so they buy iron</p>
+  <ul>
+    <li><strong>Researching.</strong> At a study desk with physical samples and experiments; librarians speed it up. Research belongs to the player or team, shared across their settlements.</li>
+    <li><strong>Discovery boosts.</strong> Related work boosts a tech: smelting copper speeds up Ironworking.</li>
+    <li><strong>Learning from trade.</strong> Buying an item made with a tech you lack gives a smaller boost.</li>
+    <li><strong>Tech diffusion.</strong> A tech gets cheaper for each settlement that already knows it.</li>
+  </ul>
+</article>
+
+<article class="sub" id="p-iron" data-label="Iron branch">
+  <h3>Productivity follows real history</h3>
+  <p>Later techs need fewer workers per unit of output, but more skill, which takes time and education to build. Automation shrinks the workforce rather than removing it.</p>
+  <div class="table"><table><thead><tr><th>Tech</th><th>What changes</th><th>Workers / 100 iron a day</th><th>Min skill</th></tr></thead><tbody>
+    <tr><td>Ironworking (bloomery)</td><td>Wrought iron from ore</td><td class="num">20</td><td>Novice</td></tr>
+    <tr><td>Water-powered hammers</td><td>Bloom forging ~2× faster</td><td class="num">12</td><td>Apprentice</td></tr>
+    <tr><td>Blast furnace</td><td>Continuous pig iron, needs fining</td><td class="num">8</td><td>Journeyman</td></tr>
+    <tr><td>Puddling</td><td>Pig to wrought iron in bulk</td><td class="num">6</td><td>Journeyman</td></tr>
+    <tr><td>Bessemer process</td><td>Bulk steel in minutes, steam-driven blowers</td><td class="num">3</td><td>Expert</td></tr>
+    <tr><td>Open hearth, electric furnaces</td><td>Mostly mechanised steel</td><td class="num">2</td><td>Master</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="p-power" data-label="Power">
+  <h3>Power without redstone</h3>
+  <p>Power follows its real history. Redstone is kept for players' own circuits and contraptions, but no machine depends on it.</p>
+  <ol class="steps">
+    <li><span><strong>Muscle.</strong> Hand querns, treadwheels, oxen and horses turning mills.</span></li>
+    <li><span><strong>Water and wind.</strong> Water wheels and windmills drive line shafts for hammers, bellows and mills. Sites are limited to rivers and exposed hills.</span></li>
+    <li><span><strong>Steam.</strong> Boilers and steam engines free industry from rivers, at the cost of coal and smoke.</span></li>
+    <li><span><strong>Electricity.</strong> Dynamos built from copper wire and magnetite magnets turn engine power into electricity that can travel along cables.</span></li>
+  </ol>
+</article>
+<article class="sub" id="p-edu" data-label="Education &amp; wages">
+  <h3>Education</h3>
+  <p>Apprentice skill comes from working. Beyond that: guild hall (journeyman), academy (expert), university (master, taught by a master). Training takes 1, 2 and 4 in-game days per level at standard speed and takes the villager off production.</p>
+  <h3>Labour prices</h3>
+  <div class="eq">going wage = max( base<sub>skill</sub> × scarcity, α × value produced per worker )</div>
+  <p>Scarcity = local demand ÷ supply for the skill, limited to 0.5–3. α starts at 0.3, so workers capture ~30% of the value they produce; when steel prices rise, steelworkers' wages follow. Machines also need fuel, power and repairs at market prices.</p>
+</article>
+
+<article class="sub" id="p-chain" data-label="Iron → steel chain">
+  <h3>Worked example: iron to steel</h3>
+  <ol class="steps">
+    <li><span><strong>Mine and sort.</strong> Grade depends on the area's iron abundance.</span></li>
+    <li><span><strong>Crush.</strong> Hand quern early, water-powered trip hammer later; gravel waste.</span></li>
+    <li><span><strong>Wash.</strong> Sluice or washing table; byproducts like a gold nugget or some pyrite.</span></li>
+    <li><span><strong>Bloomery.</strong> Clay bricks and charcoal, so it needs clay and wood too. Outputs a bloom plus slag.</span></li>
+    <li><span><strong>Hammer the bloom.</strong> Forge and anvil give wrought iron, the first iron tool metal.</span></li>
+    <li><span><strong>Cementation furnace.</strong> Wrought iron baked in charcoal gives blister steel; needs refractory bricks.</span></li>
+    <li><span><strong>Crucible steel.</strong> Melted with soda-ash flux from a kelp-rich coast. Few teams have every input locally.</span></li>
+    <li><span><strong>Bessemer converter.</strong> Steam-driven blowers make bulk steel, so cheap coal and good engines decide steel costs.</span></li>
+  </ol>
+  <p>Slag becomes road base, glass colourant or fertiliser, so heavy industry has something to sell to farmers.</p>
+</article>
+</section>
+
+<!-- ============ CHARTERS ============ -->
+<section class="panel" id="charters" data-n="07" data-label="Charters" data-nav>
+  <h2>Guild charters</h2>
+  <p class="lead">Each settlement holds limited charter slots (2 at founding, rising to 4 as population grows). A charter gives a big efficiency bonus in its field and unlocks its top-tier machines; without it you can use basic recipes and buy finished goods.</p>
+  <div class="subtabs" role="tablist" aria-label="Charter sections"></div>
+<article class="sub" id="c-list" data-label="Charters">
+  <div class="table"><table><thead><tr><th>Charter</th><th>Holder gets</th><th>Non-holders must buy</th></tr></thead><tbody>
+    <tr><td>Metallurgy</td><td>+50% ingot yield, crucible and Bessemer steel, rare alloys</td><td>High-grade steel, alloy plate</td></tr>
+    <tr><td>Masonry and Ceramics</td><td>Refractory bricks, kilns, glass furnaces</td><td>Refractories, optical glass</td></tr>
+    <tr><td>Agriculture and Husbandry</td><td>Crop genetics, breeding, preservation</td><td>Preserved rations, leather, fibres</td></tr>
+    <tr><td>Chemistry</td><td>Soda ash, acids, gunpowder, fertiliser, potions</td><td>Reagents, explosives</td></tr>
+    <tr><td>Engineering</td><td>Steam engines, dynamos, motors, rail and power grids</td><td>Engines, motors, governors</td></tr>
+    <tr><td>Arcana</td><td>High-tier enchanting, amethyst focusing, beacons</td><td>Enchanted tools, focus lenses</td></tr>
+    <tr><td>Shipwrighting and Logistics</td><td>Cargo ships, rolling stock, warehouses</td><td>Freight capacity</td></tr>
+    <tr><td>Mercantile</td><td>Mint, bank, cheaper contracts, larger listings</td><td>Credit, currency exchange</td></tr>
+  </tbody></table></div>
+</article>
+<article class="sub" id="c-cross" data-label="Cross-charter recipes &amp; licences">
+  <p>Late recipes span three or four charters: a precision lathe needs Metallurgy steel, Masonry optical glass, Engineering governors and an Arcana focus lens. Swapping a charter costs a season of reduced output.</p>
+  <p>Charter holders can sell <strong>licences</strong>: a time-limited right for another settlement to run one charter-locked machine, which makes knowledge itself tradeable.</p>
+</article>
+</section>
+
+<!-- ============ ECONOMY ============ -->
+<section class="panel" id="economy" data-n="08" data-label="Economy" data-nav>
+  <h2>Economy</h2>
+  <p class="lead">The mod provides the tools for a player-run economy and lets prices emerge; it never sets prices itself.</p>
+  <div class="subtabs" role="tablist" aria-label="Economy sections"></div>
+<article class="sub" id="e-money" data-label="Money">
+  <p>Settlements with the Mercantile charter can build a Mint and strike their own coin from gold or copper. Coins carry their issuer, and exchange rates float on a server-wide board based on reserves and trade volume. Debasing your coin pays off short term and is visible to everyone.</p>
+</article>
+<article class="sub" id="e-markets" data-label="Markets">
+  <p>A Trading Post runs a real order book: buy and sell orders, partial fills, a fee to the owner. Posts are separate markets, so arbitrage is a legitimate playstyle. Anything can be listed, from ore to survey maps to licences. Commodities make the deepest markets; sellers set their own asks, and an ask far above market goes unfilled.</p>
+</article>
+<article class="sub" id="e-contracts" data-label="Contracts">
+  <p>A Contract Desk signs structured deals (deliver X of Y by Z for P) with collateral in escrow. Supply contracts, harvest futures and loans are all the same primitive. Breaking one forfeits collateral and drops reputation.</p>
+</article>
+<article class="sub" id="e-rep" data-label="Reputation">
+  <p>A public score built from contracts honoured, debts repaid and treaties kept. Low reputation raises the collateral others demand and blocks some alliances. It decays back toward neutral, so redemption is possible.</p>
+</article>
+<article class="sub" id="e-logistics" data-label="Logistics">
+  <p>Items have weight. Carrying more than ~12 stacks of bulk goods slows you sharply, so trade needs pack horses, carts, rail and ships. Owners can charge tolls, which makes a rail line between two areas a strategic asset.</p>
+</article>
+</section>
+
+<!-- ============ DIPLOMACY ============ -->
+<section class="panel" id="diplomacy" data-n="09" data-label="Diplomacy" data-nav>
+  <h2>Diplomacy and alliances</h2>
+  <p class="lead">Diplomacy builds up in steps: smaller agreements first, then alliances that level up the longer they last, earning points each in-game week plus extra for trade volume and joint contracts.</p>
+  <div class="subtabs" role="tablist" aria-label="Diplomacy sections"></div>
+<article class="sub" id="d-agree" data-label="Agreements">
+  <ul>
+    <li><strong>Open borders.</strong> Free passage and road use.</li>
+    <li><strong>Trade agreement.</strong> No Trading Post fees between members.</li>
+    <li><strong>Non-aggression.</strong></li>
+    <li><strong>Shared prospecting maps.</strong></li>
+  </ul>
+  <p>Embargoes are the main pressure tool: settlements can publicly refuse to trade with a target, which matters because nobody is self-sufficient.</p>
+</article>
+<article class="sub" id="d-alliances" data-label="Alliances">
+  <div class="table"><table><thead><tr><th>Type</th><th>Level 1</th><th>Level 2</th><th>Level 3</th></tr></thead><tbody>
+    <tr><td>Research</td><td>See each other's queue</td><td>25% shared progress on common techs</td><td>Joint research: one tech at a time unlocks for both</td></tr>
+    <tr><td>Economic</td><td>Shared order books</td><td>Either coin accepted at par</td><td>Joint mint and reserves</td></tr>
+    <tr><td>Industrial</td><td>Shared power and fluid networks</td><td>One free licence each way</td><td>Joint factories count both charters</td></tr>
+    <tr><td>Logistics</td><td>Toll-free rail and ports</td><td>Shared warehouses</td><td>Shared fleet, automatic cargo routes</td></tr>
+    <tr><td>Labour</td><td>No poaching between members</td><td>Skilled villagers can be loaned</td><td>Shared guild halls and masters</td></tr>
+  </tbody></table></div>
+  <p>NPC colonies take part on the same terms. Breaking an alliance early costs reputation in proportion to its level.</p>
+</article>
+</section>
+
+<!-- ============ COLONIES ============ -->
+<section class="panel" id="colonies" data-n="10" data-label="NPC colonies">
+  <h2>NPC colonies</h2>
+  <p class="lead">NPC colonies are AI-run colonies, just like a player's: each starts as a single settlement that spawns procedurally as the world is explored (about one for every few regions), and can found more. They become trading partners on first contact, which they can refuse, and run on exactly the same rules as players.</p>
+  <ul>
+    <li><strong>Specialty.</strong> Each specialises in its area's most abundant resources and wants what it lacks.</li>
+    <li><strong>Temperament.</strong> Mercantile, isolationist or expansionist; shapes deals and growth.</li>
+    <li><strong>Growth and decline.</strong> They grow with trade income and found new settlements, or shrink if starved. An expansionist colony can claim land you wanted, undercut you or lure your villagers.</li>
+    <li><strong>Patronage.</strong> A colony's largest trading partner becomes its patron: better prices, first refusal on output, access to skilled workers.</li>
+  </ul>
+  <div class="note">This makes a 1-player world a real economy: the market is smaller and the partners are AI, but every rule is the same as on a busy server.</div>
+</section>
+
+<!-- ============ BALANCE ============ -->
+<section class="panel" id="balance" data-n="11" data-label="Balance" data-nav>
+  <h2>Balance</h2>
+  <p class="lead">The failure modes already covered, then the open balance questions for each system. Questions marked priority block other tuning, because the rest of the numbers depend on them.</p>
+  <div class="answerbar"><span class="count" id="ansCount">0 answered</span><button type="button" id="ansCopy">Copy answers</button><button type="button" id="ansExport">Export to file</button></div>
+  <div class="subtabs" role="tablist" aria-label="Balance sections"></div>
+
+<article class="sub" id="b-failure" data-label="Failure modes">
+  <div class="table"><table><thead><tr><th>Risk</th><th>Answer</th></tr></thead><tbody>
+    <tr><td>Solo and small worlds</td><td>NPC colonies are the market; colony density scales with player count.</td></tr>
+    <tr><td>Market cornered</td><td>Depletion, many deposits per resource, substitute recipes (charcoal for coal, potash for soda).</td></tr>
+    <tr><td>Griefing and scams</td><td>Claims block entry; escrow kills common scams; reputation prices the rest.</td></tr>
+    <tr><td>Measuring "losing"</td><td>No game over; the administration menu shows rankings (output, market share, reputation, population).</td></tr>
+    <tr><td>Players offline</td><td>Standing orders and supply contracts keep trading; inactivity penalty capped at 50%.</td></tr>
+    <tr><td>Grind fatigue</td><td>Every key process has a slow bootstrap route and a faster one needing traded inputs.</td></tr>
+    <tr><td>Late joiners</td><td>Tech diffusion makes known techs cheaper.</td></tr>
+  </tbody></table></div>
+</article>
+
+<article class="sub" id="b-time" data-label="Time &amp; pacing">
+  <h3>Time and pacing</h3>
+  <ol>
+    <li><strong>What is the clock?</strong> Almost every number here is "per in-game day", which is 20 real minutes. A 30-day runoff recovery is 10 hours of play; a 14-day master training is under 5 hours. Is that the intended pace, or should slow systems run on a longer Concord day? <span class="tag open">priority</span> <span class="tag done">decided</span></li>
+    <li><strong>Inactivity in real time or game time?</strong> The penalty is per in-game week (2 h 20 min real). On a server running 24/7, a player offline for one real day would hit the 50% cap. Inactivity should probably count real days instead. <span class="tag open">priority</span> <span class="tag done">decided</span></li>
+    <li><strong>Does the simulation run when nobody is online?</strong> In singleplayer time stops; on a server it may not. Should production, decay and colony growth advance while the world is empty, or catch up when it loads? <span class="tag done">decided</span></li>
+    <li><strong>Target session shape.</strong> Roughly how many real hours from founding to a self-sufficient iron economy, and from there to Bessemer steel, solo and in a group of 5? <span class="tag done">decided</span></li>
+  </ol>
+</article>
+<article class="sub" id="b-world" data-label="World">
+  <h3>World and resource layers</h3>
+  <ol>
+    <li><strong>Deposit density.</strong> How many deposits of each family per 1,000 × 1,000 blocks? Too generous and nobody needs to trade; too sparse and solo play stalls. <span class="tag open">priority</span> <span class="tag done">decided</span></li>
+    <li><strong>Starting guarantee.</strong> Should every new settlement be guaranteed reach (say within 1,000 blocks) of wood, food, clay, coal and iron, with everything else left to chance? <span class="tag done">decided</span></li>
+    <li><strong>Rate spread.</strong> The 0.2× to 2× range is a 10× gap between trace and a perfect core. Is that steep enough that moving to a deposit beats buying from one, without making trace mining pointless? <span class="tag parked">pinned</span></li>
+    <li><strong>Deposit lifetime.</strong> At a mid-game extraction rate, how many real hours should a typical iron deposit last before it is worked out? This sets how often the economic map shifts. <span class="tag parked">pinned until production rates exist</span></li>
+    <li><strong>Renewables.</strong> How fast do crops, herds and woodland regrow relative to harvesting, so food and wood are steady but not infinite? <span class="tag parked">pinned</span></li>
+  </ol>
+</article>
+<article class="sub" id="b-resources" data-label="Resources">
+  <h3>Staples, luxuries and enablers</h3>
+  <ol>
+    <li><strong>Luxury scarcity.</strong> How many luxury kinds should a typical settlement own deposits of (1 or 2?) versus how many it needs for thriving (4 or 5?). That gap is what drives luxury trade. <span class="tag done">decided</span></li>
+    <li><strong>Premium goods upkeep.</strong> Is 1 unit per 10 villagers per day affordable at mid-game, or does it make thriving a late-game-only state? <span class="tag done">decided</span></li>
+    <li><strong>Passive deposit amenity.</strong> How big is the passive bonus from owning a luxury deposit compared with buying its premium goods? Too big and land grabs beat trade. <span class="tag parked">pinned</span></li>
+    <li><strong>Enabler leverage.</strong> How much faster should horses, marble and the rest make their chains? They should feel worth trading for, never mandatory. <span class="tag parked">pinned</span></li>
+  </ol>
+</article>
+<article class="sub" id="b-settlements" data-label="Settlements">
+  <h3>Settlements, land and buildings</h3>
+  <ol>
+    <li><strong>Expansion snowball.</strong> More settlements mean more charter slots and more land. What stops one player founding ten? Options: rising founding costs, administrative upkeep per settlement, or a villager supply limit. <span class="tag open">priority</span> <span class="tag open">partly decided</span></li>
+    <li><strong>Land pacing.</strong> How fast do claims grow with population, and how much does a chunk cost, so land grabs are possible but expensive? <span class="tag done">decided</span></li>
+    <li><strong>Minimum distance.</strong> Is 128 blocks between settlements right for both a crowded server and a solo world? <span class="tag done">decided</span></li>
+    <li><strong>Building minimums.</strong> Are 6 floor blocks per resident and 8 per worker roomy enough to stop boxes without making building tedious? <span class="tag done">decided</span></li>
+    <li><strong>Takeover tuning.</strong> Is the 25/n lead constant, the 3-leaver minimum and the 30-day window too easy or too hard to trigger? <span class="tag done">decided</span></li>
+  </ol>
+</article>
+<article class="sub" id="b-appeal" data-label="Appeal &amp; amenities">
+  <h3>Appeal, amenities and pollution</h3>
+  <ol>
+    <li><strong>Does appeal matter enough?</strong> Breathtaking gives Housing +0.1, which is only +2.5 loyalty at weight 25; breathtaking versus disgusting is a 7.5-point swing. That may be too small to drive zoning on its own, especially next to wages. <span class="tag open">priority</span> <span class="tag parked">pinned</span></li>
+    <li><strong>Pollution penalties.</strong> A full-time smelter costs −2 appeal on its own chunk and −1 next door. Is that strong enough to push industry away from housing, but not so strong that every smelter needs a 3-chunk buffer? <span class="tag done">decided</span></li>
+    <li><strong>Amenity capacity.</strong> Are 16 ground blocks per park user and 4 floor blocks per tavern user realistic, and should a park be worth using at all once taverns exist? <span class="tag done">decided</span></li>
+    <li><strong>Commute range.</strong> Is 96 blocks the right limit for walking to an amenity, and should it differ by kind? <span class="tag done">decided</span></li>
+    <li><strong>Amenity reach.</strong> Is r = ⌊√(u ÷ 2)⌋ the right growth, and is 16 users the right threshold for a +2 core? <span class="tag done">decided</span></li>
+  </ol>
+</article>
+<article class="sub" id="b-villagers" data-label="Villagers">
+  <h3>Villagers and loyalty</h3>
+  <ol>
+    <li><strong>Where do new villagers come from?</strong> Not yet designed. Breeding, migration from NPC colonies, hiring through contracts, or settler parties? Population growth sets the pace of everything else. <span class="tag open">priority</span> <span class="tag done">decided</span></li>
+    <li><strong>Player versus villager labour.</strong> How much should a player's own hands-on work count compared with a villager's? Too much and villagers are optional; too little and early game is idle.</li>
+    <li><strong>Loyalty weights and bands.</strong> Do food 30, housing 25, pay 25, work 10, amenities 10 and the 60 / 80 / 100 thresholds produce the behaviour we want across the five worked examples?</li>
+    <li><strong>Migration stickiness.</strong> Do the 3-day restless timer, 256-block range and 15-point gap make villagers too loyal or too fickle?</li>
+    <li><strong>Skill multipliers.</strong> Is a master at 2.2× a novice the right ceiling, given masters also cost far more?</li>
+  </ol>
+</article>
+<article class="sub" id="b-progression" data-label="Progression">
+  <h3>Research and automation</h3>
+  <ol>
+    <li><strong>Research speed.</strong> How long should a mid-web tech take solo, and how much faster in a research alliance?</li>
+    <li><strong>Catch-up strength.</strong> How big are tech diffusion and learning-from-trade boosts? Too big and being first never pays; too small and late joiners never catch up.</li>
+    <li><strong>Automation break-even.</strong> At what output does a blast furnace with 8 journeymen beat bloomeries with 20 novices once wages, training time and machine upkeep are counted? If the answer is "always", villagers stop mattering. <span class="tag open">priority</span></li>
+    <li><strong>Training times.</strong> Do 3, 7 and 14 days per skill level make skilled labour feel like an investment without stalling progress?</li>
+    <li><strong>Wage share.</strong> Is α = 0.3 of output value right for workers' wages, and should the 0.5–3 scarcity range be wider?</li>
+  </ol>
+</article>
+<article class="sub" id="b-charters" data-label="Charters">
+  <h3>Guild charters</h3>
+  <ol>
+    <li><strong>Slots.</strong> Are 2 slots rising to 4 enough to specialise without locking a solo player out of whole chains?</li>
+    <li><strong>Bonus size.</strong> Is +50% yield for a charter holder big enough that non-holders prefer buying to producing?</li>
+    <li><strong>Swapping.</strong> How costly should changing a charter be, and how long?</li>
+    <li><strong>Licences.</strong> Do licences undermine charters if they are cheap? Should licensed production run at a lower efficiency than the holder's?</li>
+  </ol>
+</article>
+<article class="sub" id="b-economy" data-label="Economy">
+  <h3>Money, markets and logistics</h3>
+  <ol>
+    <li><strong>Money supply.</strong> How much coin can a Mint strike, and what stops inflation? Coins are backed by gold or copper, but what anchors their value in a world where gold supply grows? <span class="tag open">priority</span></li>
+    <li><strong>NPC pricing.</strong> How do NPC colonies set prices: cost-plus from their own labour model, stock-based, or both? Their prices are the baseline every player market is measured against. <span class="tag open">priority</span></li>
+    <li><strong>Market fees.</strong> What Trading Post fee is enough to make posts worth owning without killing small trades?</li>
+    <li><strong>Weight limits.</strong> Is 12 stacks of bulk goods the right carrying threshold, and how much more should carts, rail and ships carry?</li>
+    <li><strong>Contracts and reputation.</strong> What default collateral share, and how fast should reputation recover after a broken contract?</li>
+  </ol>
+</article>
+<article class="sub" id="b-diplomacy" data-label="Diplomacy &amp; colonies">
+  <h3>Diplomacy and NPC colonies</h3>
+  <ol>
+    <li><strong>Alliance pacing.</strong> How long should it take to reach alliance level 3 with steady trade?</li>
+    <li><strong>Colony strength.</strong> How aggressive can expansionist colonies be? They need to be able to outcompete a careless player without steamrolling a solo world. Should this be a difficulty setting? <span class="tag open">priority</span></li>
+    <li><strong>Colony density.</strong> How many colonies per area, and how should density scale with player count?</li>
+    <li><strong>First contact.</strong> How often should colonies refuse contact, and what reputation or gift opens them up?</li>
+  </ol>
+</article>
+</section>
+
+<!-- ============ IMPLEMENTATION ============ -->
+<section class="panel" id="implementation" data-n="12" data-label="Implementation" data-nav>
+  <h2>Implementation</h2>
+  <p class="lead">NeoForge on a current 1.21.x release, almost all content data-driven, and the trade loop proven before the deep chains.</p>
+  <div class="subtabs" role="tablist" aria-label="Implementation sections"></div>
+<article class="sub" id="i-speed" data-label="Simulation speed">
+  <h3>Simulation speed</h3>
+  <p>The in-game day (20 real minutes) is the base unit for everything. Durations are kept short at standard speed, and the server picks a speed when the world is created, which scales every duration at once.</p>
+  <div class="table"><table><thead><tr><th>Speed</th><th>Duration multiplier</th></tr></thead><tbody>
+    <tr><td>Quick</td><td class="num">0.67×</td></tr>
+    <tr><td>Standard</td><td class="num">1×</td></tr>
+    <tr><td>Epic</td><td class="num">1.5×</td></tr>
+    <tr><td>Marathon</td><td class="num">3×</td></tr>
+  </tbody></table></div>
+  <p>Pacing target at standard speed: about 50 hours solo from founding to Bessemer steel, or about 10 hours for an actively trading group of 5. Bessemer is mid-game, not the end. Inactivity is the one exception to game time: it counts real days.</p>
+</article>
+<article class="sub" id="i-notes" data-label="Tech notes">
+  <ul>
+    <li><strong>Resource layers.</strong> One seeded noise field per family, sampled per chunk on first load with the chunk's biome tags; remaining stock in SavedData per dimension. Nothing touches worldgen.</li>
+    <li><strong>Configuration.</strong> No hard-coded balance numbers: server-level values (speeds, penalties, loyalty weights, takeover thresholds) live in a server config chosen at world creation; content values (families, densities, recipes, structures, power ratings, amenities) live in datapacks.</li>
+    <li><strong>Recipes and chains.</strong> Datapack recipe types per machine; KubeJS-friendly.</li>
+    <li><strong>Settlements and claims.</strong> Chunk claims in SavedData, border push-back and access checks on movement and interaction.</li>
+    <li><strong>Villager labour.</strong> A work task tying villagers to workshops; output ticks through a server-side production model so unloaded chunks keep producing.</li>
+    <li><strong>NPC colonies.</strong> Structures on chunk generation plus a colony agent running the same production, pricing and diplomacy code.</li>
+    <li><strong>Economy state.</strong> Settlements, coins, contracts, reputation, alliances in SavedData with an append-only ledger.</li>
+    <li><strong>Power networks.</strong> Connected transmission pieces cached as a graph; power, losses and speed recomputed only when the network changes or a source's output changes, not every tick.</li>
+    <li><strong>Structure validation.</strong> Breadth-first search from the controller over blocks tagged as that structure's parts, bounded to 8 blocks; re-run on block changes nearby. Animations are client-side renderers on controllers and moving components.</li>
+    <li><strong>Building validation.</strong> Registered when the controller is placed; a bounded flood fill checks enclosure and space, a coarse path graph checks villager access; re-validated on block changes in the footprint.</li>
+    <li><strong>Pollution.</strong> Three small per-chunk fields in SavedData, updated once per in-game day; visuals are client-side biome-colour tints and particles driven by the synced level.</li>
+    <li><strong>Weight.</strong> Item-tag weight table plus a player movement modifier; cart and ship containers ignore it.</li>
+    <li><strong>UI.</strong> An administration menu, opened with a keybind or by using any settlement's controller block, with colony, settlement, labour, structure, research, market, contract, map and diplomacy screens. No Ledger item.</li>
+  </ul>
+</article>
+<article class="sub" id="i-order" data-label="Build order">
+  <ol class="steps">
+    <li><span>Settlements, claims and villager labour, tested solo.</span></li>
+    <li><span>Resource layers, the deposit map view and NPC colonies with first contact and basic trade.</span></li>
+    <li><span>Trading Post, Contract Desk, reputation and weight.</span></li>
+    <li><span>Early branches (fire, smelting, masonry, agriculture), charters and the research web.</span></li>
+    <li><span>Mint, alliances and diplomacy, colony temperaments and patronage.</span></li>
+    <li><span>Later branches and automation.</span></li>
+    <li><span>Balance passes solo first, then multiplayer.</span></li>
+  </ol>
+</article>
+</section>
+
+  </main>
+</div>
+<script>
+(function(){
+  var panels = Array.prototype.slice.call(document.querySelectorAll('section.panel'));
+  var rail = document.getElementById('rail');
+
+  panels.forEach(function(p){
+    var bar = p.querySelector('.subtabs'); if (!bar) return;
+    var subs = Array.prototype.slice.call(p.querySelectorAll('article.sub'));
+    subs.forEach(function(a, i){
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = a.dataset.label; b.dataset.sub = a.id;
+      b.addEventListener('click', function(){ show(a.id, true); var r = bar.getBoundingClientRect(); if (r.top < 0) bar.scrollIntoView({block:'start'}); });
+      bar.appendChild(b);
+      if (p.hasAttribute('data-nav') && subs.length > 1){
+        var prev = subs[i-1], next = subs[i+1];
+        var f = document.createElement('div'); f.className = 'topicfoot';
+        f.innerHTML = '<span class="sn">' + (prev ? '<button type="button" data-sub-go="' + prev.id + '">← ' + prev.dataset.label + '</button>' : '') +
+          (next ? '<button type="button" data-sub-go="' + next.id + '">' + next.dataset.label + ' →</button>' : '') + '</span>';
+        a.appendChild(f);
+      }
+    });
+  });
+  document.querySelectorAll('[data-sub-go]').forEach(function(btn){
+    btn.addEventListener('click', function(){ show(btn.getAttribute('data-sub-go'), true); var bar = btn.closest('section.panel').querySelector('.subtabs'); if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({block:'start'}); });
+  });
+
+  panels.forEach(function(p, i){
+    var b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role','tab'); b.id = 'tab-' + p.id;
+    b.setAttribute('aria-controls', p.id);
+    b.innerHTML = '<span class="n">' + p.dataset.n + '</span><span>' + p.dataset.label + '</span><span class="c"></span>';
+    b.addEventListener('click', function(){ show(p.id, true); });
+    rail.appendChild(b);
+    p.setAttribute('role','tabpanel'); p.setAttribute('aria-labelledby', b.id);
+    var pager = document.createElement('div'); pager.className = 'pager';
+    var prev = panels[i-1], next = panels[i+1];
+    pager.innerHTML = (prev ? '<button type="button" data-go="' + prev.id + '">← ' + prev.dataset.label + '</button>' : '<span></span>') +
+                      (next ? '<button type="button" data-go="' + next.id + '">' + next.dataset.label + ' →</button>' : '<span></span>');
+    p.appendChild(pager);
+  });
+  document.querySelectorAll('[data-go]').forEach(function(btn){
+    btn.addEventListener('click', function(){ show(btn.getAttribute('data-go'), true); window.scrollTo({top:0}); });
+  });
+
+  rail.addEventListener('keydown', function(e){
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    var tabs = Array.prototype.slice.call(rail.querySelectorAll('button'));
+    var i = tabs.indexOf(document.activeElement); if (i < 0) return;
+    e.preventDefault();
+    var d = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+    var t = tabs[(i + d + tabs.length) % tabs.length]; t.focus(); t.click();
+  });
+
+  function show(id, push){
+    var el = id ? document.getElementById(id) : null;
+    var panelId = id, subId = null;
+    if (el && el.tagName === 'ARTICLE'){ panelId = el.closest('section.panel').id; subId = id; }
+    if (!panels.some(function(p){ return p.id === panelId; })) panelId = panels[0].id;
+    panels.forEach(function(p){
+      var on = p.id === panelId; p.hidden = !on;
+      var b = document.getElementById('tab-' + p.id);
+      b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      if (on && b.scrollIntoView && window.innerWidth <= 820) { try { b.scrollIntoView({block:'nearest', inline:'center'}); } catch(e) {} }
+    });
+    var p = document.getElementById(panelId);
+    var subs = p.querySelectorAll('article.sub');
+    if (subs.length){
+      if (!subId) subId = subs[0].id;
+      subs.forEach(function(a){ a.hidden = a.id !== subId; });
+      p.querySelectorAll('.subtabs button').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.sub === subId ? 'true' : 'false'); });
+    }
+    if (push) { try { history.replaceState(null, '', '#' + (subId && subId !== subs[0].id ? subId : panelId)); } catch(e) {} }
+  }
+
+  show((location.hash || '').replace('#',''), false);
+  if (location.hash) setTimeout(function(){ window.scrollTo(0, 0); }, 0);
+  window.addEventListener('hashchange', function(){ show(location.hash.replace('#',''), false); window.scrollTo({top:0}); });
+})();
+
+// ---- balance answers: textarea under each question, saved locally, exportable ----
+(function(){
+  var KEY = 'concord-balance-answers';
+  var store = {};
+  try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e) { store = {}; }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e) {} }
+  var items = [];
+  document.querySelectorAll('#balance article.sub ol > li').forEach(function(li, n){
+    var art = li.closest('article');
+    var idx = Array.prototype.indexOf.call(li.parentNode.children, li) + 1;
+    var id = art.id + '-' + idx;
+    var cl = li.cloneNode(true); cl.querySelectorAll('.tag').forEach(function(t){ t.remove(); }); var q = cl.textContent.replace(/\s+/g, ' ').trim();
+    var ta = document.createElement('textarea');
+    ta.className = 'answer'; ta.placeholder = 'Your answer…'; ta.dataset.qid = id;
+    ta.setAttribute('aria-label', 'Answer: ' + q.slice(0, 80));
+    ta.value = store[id] || '';
+    function fit(){ ta.style.height = 'auto'; ta.style.height = Math.max(58, ta.scrollHeight + 2) + 'px'; }
+    ta.addEventListener('input', function(){ if (ta.value.trim()) store[id] = ta.value; else delete store[id]; save(); fit(); count(); });
+    li.appendChild(ta);
+    items.push({id:id, cat: art.querySelector('h3').textContent, q:q, ta:ta, fit:fit});
+  });
+  function count(){ var n = items.filter(function(i){ return i.ta.value.trim(); }).length; document.getElementById('ansCount').textContent = n + ' / ' + items.length + ' answered'; }
+  function build(){
+    var out = '# Concord balance answers\n\nExported ' + new Date().toISOString().slice(0,10) + '\n';
+    var last = null;
+    items.forEach(function(i){
+      if (i.cat !== last){ out += '\n## ' + i.cat + '\n'; last = i.cat; }
+      out += '\n**Q:** ' + i.q + '\n\n**A:** ' + (i.ta.value.trim() || '_(no answer)_') + '\n';
+    });
+    return out;
+  }
+  document.getElementById('ansExport').addEventListener('click', function(){
+    var blob = new Blob([build()], {type:'text/markdown'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'concord-balance-answers-' + new Date().toISOString().slice(0,10) + '.md';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  });
+  document.getElementById('ansCopy').addEventListener('click', function(){
+    var btn = this, text = build();
+    function done(){ btn.textContent = 'Copied'; setTimeout(function(){ btn.textContent = 'Copy answers'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    else fallback();
+    function fallback(){ var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch(e) {} t.remove(); }
+  });
+  // resize visible boxes when a balance subtab is shown
+  document.addEventListener('click', function(){ setTimeout(function(){ items.forEach(function(i){ if (i.ta.offsetParent) i.fit(); }); }, 0); });
+  items.forEach(function(i){ if (i.ta.offsetParent) i.fit(); });
+  count();
+})();
+</script>
+</body>
+</html>

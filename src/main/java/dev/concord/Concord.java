@@ -1,0 +1,51 @@
+package dev.concord;
+
+import dev.concord.debug.DebugToolItem;
+import dev.concord.debug.PathTracker;
+import com.mojang.logging.LogUtils;
+import dev.concord.network.ConcordNetwork;
+import dev.concord.settlement.ClaimProtection;
+import dev.concord.settlement.SettlementIntegrity;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import org.slf4j.Logger;
+
+@Mod(Concord.MODID)
+public final class Concord {
+    public static final String MODID = "concord";
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    public Concord(IEventBus modBus, ModContainer container) {
+        ConcordRegistry.register(modBus);
+        modBus.addListener(ConcordNetwork::register);
+        modBus.addListener(Concord::addToCreativeTabs);
+
+        // Server config lives in each world's serverconfig folder, so it's chosen per world.
+        container.registerConfig(ModConfig.Type.SERVER, ConcordConfig.SPEC);
+
+        ClaimProtection.register(NeoForge.EVENT_BUS);
+        SettlementIntegrity.register(NeoForge.EVENT_BUS);
+        DevTweaks.register(NeoForge.EVENT_BUS);
+        DebugToolItem.register(NeoForge.EVENT_BUS);
+        dev.concord.settlement.ChunkLoading.registerModBus(modBus);
+        dev.concord.settlement.ChunkLoading.registerGameBus(NeoForge.EVENT_BUS);
+        dev.concord.settlement.SettlementService.register(NeoForge.EVENT_BUS);
+        dev.concord.settlement.Meals.register(NeoForge.EVENT_BUS);
+        PathTracker.register(NeoForge.EVENT_BUS);
+    }
+
+    private static void addToCreativeTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            event.accept(ConcordRegistry.TOWN_HALL_ITEM);
+            event.accept(ConcordRegistry.STOCKPILE_ITEM);
+        } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(ConcordRegistry.MARKING_TOOL);
+            event.accept(ConcordRegistry.DEBUG_TOOL);
+        }
+    }
+}

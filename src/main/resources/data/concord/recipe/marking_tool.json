@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "minecraft:stick" },
+    { "item": "minecraft:string" },
+    { "item": "minecraft:white_dye" }
+  ],
+  "result": {
+    "id": "concord:marking_tool",
+    "count": 1
+  }
+}

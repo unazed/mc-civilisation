@@ -1,0 +1,133 @@
+package dev.concord;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/**
+ * Server-side settings, stored per world in serverconfig/concord-server.toml.
+ * Every balance number in Concord should end up here or in a datapack, never hard-coded.
+ */
+public final class ConcordConfig {
+    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+
+    static {
+        BUILDER.push("settlements");
+    }
+
+    public static final ModConfigSpec.IntValue CLAIM_RADIUS = BUILDER
+            .comment("Chunks claimed around a new Town Hall in each direction. 1 gives the 3 x 3 starting claim.")
+            .defineInRange("startingClaimRadius", 1, 0, 8);
+
+    public static final ModConfigSpec.IntValue MAX_ROOM_VOLUME = BUILDER
+            .comment("Largest interior (in blocks) the room check will flood-fill before deciding the room leaks.")
+            .defineInRange("maxRoomVolume", 4096, 8, 65536);
+
+    public static final ModConfigSpec.IntValue MAX_NAME_LENGTH = BUILDER
+            .comment("Longest allowed colony or settlement name.")
+            .defineInRange("maxNameLength", 32, 3, 64);
+
+    public static final ModConfigSpec.IntValue USE_RANGE = BUILDER
+            .comment("How close (in blocks) a player must be to a Town Hall to found or manage it.")
+            .defineInRange("useRange", 8, 2, 64);
+
+    public static final ModConfigSpec.IntValue INTEGRITY_CHECK_TICKS = BUILDER
+            .comment("How often (in ticks) every loaded Town Hall's room is re-checked, on top of checks after nearby block changes.")
+            .defineInRange("integrityCheckTicks", 100, 20, 12000);
+
+    static {
+        BUILDER.pop();
+        BUILDER.push("marking");
+    }
+
+    public static final ModConfigSpec.IntValue MAX_MARK_SIDE = BUILDER
+            .comment("Longest side (in blocks) of a single marked box.")
+            .defineInRange("maxBoxSide", 32, 1, 128);
+
+    public static final ModConfigSpec.IntValue MAX_MARKED_VOLUME = BUILDER
+            .comment("Largest total volume (in blocks) one controller can have marked.")
+            .defineInRange("maxMarkedVolume", 4096, 1, 262144);
+
+    static {
+        BUILDER.pop();
+        BUILDER.push("claimViews");
+    }
+
+    public static final ModConfigSpec.IntValue MAX_VIEW_RADIUS = BUILDER
+            .comment("Largest radius (in chunks) a player may request for the claim map or border view.")
+            .defineInRange("maxViewRadius", 16, 1, 32);
+
+    static {
+        BUILDER.pop();
+        BUILDER.push("villagers");
+    }
+
+    public static final ModConfigSpec.IntValue STARTING_VILLAGERS = BUILDER
+            .comment("Villagers a colony's capital starts with.")
+            .defineInRange("startingVillagers", 2, 0, 16);
+
+    public static final ModConfigSpec.IntValue MIN_VILLAGERS_KEPT = BUILDER
+            .comment("Villagers a settlement must keep: settlers can only come from settlements with more than this.")
+            .defineInRange("minVillagersKept", 2, 0, 16);
+
+    public static final ModConfigSpec.IntValue SETTLERS_REQUIRED = BUILDER
+            .comment("Villagers a player must bring from their other settlements to found a new (non-capital) settlement.")
+            .defineInRange("settlersRequired", 2, 1, 16);
+
+    public static final ModConfigSpec.IntValue PHYSICAL_CAP = BUILDER
+            .comment("Most villagers per settlement that exist as entities; the rest are simulated.")
+            .defineInRange("physicalCap", 16, 0, 256);
+
+    public static final ModConfigSpec.IntValue MEAL_INTERVAL = BUILDER
+            .comment("Ticks between meals. 12000 is twice a Minecraft day. Uses game time, so meals still happen with the daylight cycle off.")
+            .defineInRange("mealIntervalTicks", 12000, 200, 240000);
+
+    public static final ModConfigSpec.IntValue MEAL_POINTS = BUILDER
+            .comment("Hunger points (vanilla nutrition) in one meal. Bread is 5, steak 8.")
+            .defineInRange("mealPoints", 5, 1, 40);
+
+    public static final ModConfigSpec.DoubleValue UNCOOKED_FACTOR = BUILDER
+            .comment("Share of its nutrition an uncooked food gives (anything that smelts into another food, like raw beef).")
+            .defineInRange("uncookedFoodFactor", 0.5, 0.0, 1.0);
+
+    public static final ModConfigSpec.IntValue MEAL_HISTORY = BUILDER
+            .comment("Meals a villager remembers; their food loyalty factor is the average over these.")
+            .defineInRange("mealHistory", 6, 1, 60);
+
+    static {
+        BUILDER.pop();
+        BUILDER.push("chunkloading");
+    }
+
+    public static final ModConfigSpec.BooleanValue CHUNKLOAD_CLAIMS = BUILDER
+            .comment("Keep every settlement's claimed chunks loaded, so settlements keep running while nobody is near.")
+            .define("loadClaimedChunks", true);
+
+    public static final ModConfigSpec.BooleanValue CHUNKLOAD_TICKING = BUILDER
+            .comment("Whether those chunks fully tick (entities move, crops grow, furnaces run). If false they're only kept in memory.")
+            .define("tickClaimedChunks", true);
+
+    static {
+        BUILDER.pop();
+        BUILDER.push("travel");
+    }
+
+    public static final ModConfigSpec.BooleanValue TELEPORT_ENABLED = BUILDER
+            .comment("Allow players to travel between their own Town Halls by clicking one on the claim map.")
+            .define("teleportBetweenTownHalls", true);
+
+    public static final ModConfigSpec.BooleanValue TELEPORT_FROM_TOWN_HALL_ONLY = BUILDER
+            .comment("Only allow travel while standing within useRange of one of your own Town Halls.")
+            .define("teleportFromTownHallOnly", true);
+
+    public static final ModConfigSpec.IntValue TELEPORT_COOLDOWN = BUILDER
+            .comment("Seconds a player must wait between Town Hall trips. 0 for none.")
+            .defineInRange("teleportCooldownSeconds", 10, 0, 86400);
+
+    static {
+        BUILDER.pop();
+    }
+
+    public static final ModConfigSpec SPEC = BUILDER.build();
+
+    private ConcordConfig() {
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LBL",
+    "PCP",
+    "LLL"
+  ],
+  "key": {
+    "L": { "tag": "minecraft:logs" },
+    "B": { "item": "minecraft:bell" },
+    "P": { "item": "minecraft:paper" },
+    "C": { "item": "minecraft:crafting_table" }
+  },
+  "result": {
+    "id": "concord:town_hall",
+    "count": 1
+  }
+}

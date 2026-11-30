@@ -1,0 +1,65 @@
+package dev.concord.client;
+
+import dev.concord.network.AdminSnapshotPayload;
+import dev.concord.network.ClaimsPayload;
+import dev.concord.network.DebugPathPayload;
+import dev.concord.network.DebugShowPayload;
+import dev.concord.network.MarksPayload;
+import dev.concord.network.OpenFoundingScreenPayload;
+import dev.concord.network.StockpileViewPayload;
+import dev.concord.network.StructureInfoPayload;
+import net.minecraft.client.Minecraft;
+
+/** Entry points called from network handlers. Only ever loaded on the client. */
+public final class ClientHooks {
+    private ClientHooks() {
+    }
+
+    public static void openFounding(OpenFoundingScreenPayload payload) {
+        Minecraft.getInstance().setScreen(new FoundingScreen(payload));
+    }
+
+    /** Opens the admin menu, or refreshes it in place (keeping the tab) if it's already open. */
+    public static void openAdmin(AdminSnapshotPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof AdminScreen open) {
+            open.update(payload);
+        } else {
+            mc.setScreen(new AdminScreen(payload));
+        }
+    }
+
+    public static void onClaims(ClaimsPayload payload) {
+        if (!payload.openMap()) {
+            ClientState.borders().set(payload);
+            return;
+        }
+        ClientState.map().set(payload);
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof ClaimMapScreen)) {
+            mc.setScreen(new ClaimMapScreen());
+        }
+    }
+
+    public static void onMarks(MarksPayload payload) {
+        ClientState.setMarks(payload);
+    }
+
+    public static void onStockpileView(StockpileViewPayload payload) {
+        ClientState.setStockpile(payload);
+    }
+
+    public static void onDebugShow(DebugShowPayload payload) {
+        DebugView.show(payload);
+    }
+
+    public static void onDebugPath(DebugPathPayload payload) {
+        DebugView.path(payload);
+    }
+
+    public static void onStructureInfo(StructureInfoPayload payload) {
+        if (Minecraft.getInstance().screen instanceof ClaimMapScreen map) {
+            map.showInfo(payload);
+        }
+    }
+}

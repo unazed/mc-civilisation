@@ -1,0 +1,45 @@
+package dev.concord.sim;
+
+/**
+ * Loyalty from its factors. Weights follow the design doc: food 30, housing 25, pay 25,
+ * work 10, amenities 10, capped at 110. Factors that don't exist yet (pay, work, amenities)
+ * count as fully met, so a fed, housed villager sits at 100. Plain Java, unit tested.
+ */
+public final class Loyalty {
+    public static final double FOOD = 30, HOUSING = 25, PAY = 25, WORK = 10, AMENITIES = 10, CAP = 110;
+    /** Factors not built yet, counted as met. */
+    public static final double PENDING = PAY + WORK + AMENITIES;
+
+    public enum Band { THRIVING, CONTENT, UNSETTLED, RESTLESS }
+
+    private Loyalty() {
+    }
+
+    public static double score(double food, double housing) {
+        return Math.min(CAP, FOOD * food + HOUSING * housing + PENDING);
+    }
+
+    public static Band band(double score) {
+        if (score > 100) return Band.THRIVING;
+        if (score >= 80) return Band.CONTENT;
+        if (score >= 60) return Band.UNSETTLED;
+        return Band.RESTLESS;
+    }
+
+    /** Recent food average from a villager's meal history (each 0..1); someone with no meals yet counts as fed. */
+    public static double foodFactor(double[] history) {
+        if (history.length == 0) return 1.0;
+        double sum = 0;
+        for (double h : history) sum += h;
+        return sum / history.length;
+    }
+
+    /** Adds a meal to a history, keeping the most recent `keep` meals. */
+    public static double[] remember(double[] history, double meal, int keep) {
+        int len = Math.min(keep, history.length + 1);
+        double[] out = new double[len];
+        System.arraycopy(history, history.length - (len - 1), out, 0, len - 1);
+        out[len - 1] = meal;
+        return out;
+    }
+}

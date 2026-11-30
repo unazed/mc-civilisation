@@ -1,0 +1,130 @@
+package dev.concord.entity;
+
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.data.VillagerRecord;
+import dev.concord.settlement.Villagers;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
+import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The body of a settlement villager. The villager itself (name, food history, tenure) is a
+ * VillagerRecord in the settlement's data; this entity just points at it. For now it only
+ * wanders around its Town Hall; jobs come later.
+ */
+public class ConcordVillager extends PathfinderMob {
+    /** How far from the Town Hall a villager wanders, in blocks. */
+    public static final int HOME_RANGE = 24;
+
+    private UUID recordId;
+
+    public ConcordVillager(EntityType<? extends ConcordVillager> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+        if (getNavigation() instanceof GroundPathNavigation nav) {
+            nav.setCanOpenDoors(true);
+        }
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return PathfinderMob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 20)
+                .add(Attributes.MOVEMENT_SPEED, 0.5);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        goalSelector.addGoal(2, new MoveTowardsRestrictionGoal(this, 0.6));
+        goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 0.5));
+        goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 6f));
+        goalSelector.addGoal(5, new RandomLookAroundGoal(this));
+    }
+
+    public void bind(VillagerRecord record, Settlement settlement) {
+        this.recordId = record.id();
+        setCustomName(Component.literal(record.name()));
+        restrictTo(settlement.townHall(), HOME_RANGE);
+    }
+
+    public Optional<UUID> recordId() {
+        return Optional.ofNullable(recordId);
+    }
+
+    /** A body whose villager no longer exists, or that's been replaced, goes away. */
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (tickCount % 100 == 0 && recordId != null && level() instanceof ServerLevel sl) {
+            // Gone if the villager no longer exists, or now has a different body (it moved settlement while this one was unloaded).
+            Optional<VillagerRecord> v = ConcordData.get(sl.getServer()).villager(recordId);
+            if (v.isEmpty() || !getUUID().equals(v.get().entity())) {
+                discard();
+            }
+        }
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
+    /** Right-click for a quick status line. */
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (player instanceof ServerPlayer sp && level() instanceof ServerLevel sl && recordId != null) {
+            ConcordData data = ConcordData.get(sl.getServer());
+            data.villager(recordId).ifPresent(v -> sp.displayClientMessage(Villagers.statusLine(sl, data, v), true));
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    /** Death ends the villager, not just the body. */
+    @Override
+    public void die(DamageSource source) {
+        if (level() instanceof ServerLevel sl && recordId != null) {
+            Villagers.onDeath(sl, recordId, this, source);
+        }
+        super.die(source);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (recordId != null) tag.putUUID("concordVillager", recordId);
+        if (hasRestriction()) {
+            tag.putLong("home", getRestrictCenter().asLong());
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.hasUUID("concordVillager")) recordId = tag.getUUID("concordVillager");
+        if (tag.contains("home")) {
+            restrictTo(net.minecraft.core.BlockPos.of(tag.getLong("home")), HOME_RANGE);
+        }
+    }
+}

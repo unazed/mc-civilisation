@@ -1,0 +1,61 @@
+package dev.concord.compat.jei;
+
+import dev.concord.Concord;
+import dev.concord.client.StockpileScreen;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
+import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * JEI support: drag an item from JEI onto a free container in the stockpile screen to assign
+ * that container to it. Only loaded by JEI, so Concord runs fine without it.
+ */
+@JeiPlugin
+public class ConcordJeiPlugin implements IModPlugin {
+
+    @Override
+    public ResourceLocation getPluginUid() {
+        return ResourceLocation.fromNamespaceAndPath(Concord.MODID, "jei");
+    }
+
+    @Override
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGhostIngredientHandler(StockpileScreen.class, new IGhostIngredientHandler<>() {
+            @Override
+            public <I> List<Target<I>> getTargetsTyped(StockpileScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
+                Optional<ItemStack> stack = ingredient.getItemStack();
+                List<Target<I>> targets = new ArrayList<>();
+                if (stack.isEmpty()) {
+                    return targets;
+                }
+                for (Rect2i area : screen.freeCellAreas()) {
+                    targets.add(new Target<>() {
+                        @Override
+                        public Rect2i getArea() {
+                            return area;
+                        }
+
+                        @Override
+                        public void accept(I ignored) {
+                            StockpileScreen.assignGhost(stack.get());
+                        }
+                    });
+                }
+                return targets;
+            }
+
+            @Override
+            public void onComplete() {
+            }
+        });
+    }
+}

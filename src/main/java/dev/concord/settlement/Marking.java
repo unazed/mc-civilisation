@@ -1,0 +1,206 @@
+package dev.concord.settlement;
+
+import dev.concord.debug.DebugLog;
+import dev.concord.ConcordConfig;
+import dev.concord.ConcordRegistry;
+import dev.concord.block.ControllerBlock;
+import dev.concord.block.TownHallBlock;
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.network.MarksPayload;
+import dev.concord.room.Box;
+import dev.concord.room.MarkRules;
+import dev.concord.room.RoomBoxes;
+import dev.concord.room.RoomScanner;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Server-side marking. A working controller's structural room (enclosed, found by flood fill)
+ * bounds its working space: the room cells covered by its saved boxes. By default that's the
+ * whole room. The tool carries a draft of boxes; adding and removing only edits the draft,
+ * which can be invalid in between. Saving checks it against the room and stores it.
+ */
+public final class Marking {
+    /** How far around a controller other controllers' boxes are checked for overlap. */
+    private static final int OVERLAP_SEARCH = 160;
+
+    /**
+     * A new structure's working boundary: its whole room, minus any part already used by another
+     * structure's working boundary. Can be empty if the room is fully taken.
+     */
+    public static List<Box> defaultWorking(ServerLevel level, BlockPos controller, Set<Long> room) {
+        ConcordData data = ConcordData.get(level.getServer());
+        List<Box> others = data.otherMarksNear(SettlementService.dimensionId(level), controller, OVERLAP_SEARCH);
+        return RoomBoxes.decompose(RoomBoxes.unclaimed(room, others));
+    }
+
+    private Marking() {
+    }
+
+    /** The settlement a controller belongs to, if the player is allowed to edit it. */
+    private static Optional<Settlement> editable(ServerPlayer player, ServerLevel level, BlockPos controller) {
+        ConcordData data = ConcordData.get(level.getServer());
+        Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(controller));
+        if (s.isEmpty()) {
+            player.displayClientMessage(Component.translatable("concord.mark.not_in_settlement"), true);
+            return Optional.empty();
+        }
+        if (!SettlementService.canBuild(player, data, s.get())) {
+            player.displayClientMessage(Component.translatable("concord.claim.protected", s.get().name()), true);
+            return Optional.empty();
+        }
+        return s;
+    }
+
+    /**
+     * The room of a working (well-formed) controller, or empty after telling the player why it isn't one.
+     * Working means its room is enclosed; a Town Hall must also have founded its settlement.
+     */
+    private static Optional<Set<Long>> room(ServerPlayer player, ServerLevel level, BlockPos controller) {
+        if (!(level.getBlockState(controller).getBlock() instanceof ControllerBlock)) {
+            player.displayClientMessage(Component.translatable("concord.mark.controller_gone"), true);
+            return Optional.empty();
+        }
+        ConcordData data = ConcordData.get(level.getServer());
+        if (level.getBlockState(controller).getBlock() instanceof TownHallBlock
+                && data.settlementAtHall(SettlementService.dimensionId(level), controller).isEmpty()) {
+            player.displayClientMessage(Component.translatable("concord.mark.not_founded"), true);
+            return Optional.empty();
+        }
+        RoomScanner.Result r = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
+        if (!r.ok()) {
+            player.displayClientMessage(Component.translatable("concord.mark.malformed",
+                    Component.translatable("concord.integrity.reason." + r.outcome().name().toLowerCase())), true);
+            return Optional.empty();
+        }
+        return Optional.of(r.cells());
+    }
+
+    private static List<Box> draft(ItemStack tool) {
+        return tool.getOrDefault(ConcordRegistry.MARK_DRAFT.get(), List.of());
+    }
+
+    private static void unsaved(ServerPlayer player, List<Box> draft) {
+        player.displayClientMessage(Component.translatable("concord.mark.draft", draft.size()), true);
+    }
+
+    /** Binding (or re-binding) loads the controller's saved boxes into the draft, dropping unsaved edits. */
+    public static void bind(ServerPlayer player, ServerLevel level, BlockPos controller, ItemStack tool) {
+        if (editable(player, level, controller).isEmpty()) {
+            return;
+        }
+        Optional<Set<Long>> room = room(player, level, controller);
+        if (room.isEmpty()) {
+            return;
+        }
+        String dim = SettlementService.dimensionId(level);
+        List<Box> saved = ConcordData.get(level.getServer()).marks(dim, controller);
+        // Nothing saved (e.g. founded before working spaces existed): start from the whole room.
+        List<Box> start = saved.isEmpty() ? defaultWorking(level, controller, room.get()) : saved;
+        tool.set(ConcordRegistry.BOUND_CONTROLLER.get(), GlobalPos.of(level.dimension(), controller.immutable()));
+        tool.set(ConcordRegistry.MARK_DRAFT.get(), List.copyOf(start));
+        tool.remove(ConcordRegistry.MARK_CORNER.get());
+        player.displayClientMessage(Component.translatable("concord.mark.bound", controller.toShortString(), start.size()), true);
+        sync(player, level, controller, room.get());
+    }
+
+    public static void addBox(ServerPlayer player, ItemStack tool, Box box) {
+        if (MarkRules.checkBox(box, ConcordConfig.MAX_MARK_SIDE.get()) != MarkRules.Verdict.OK) {
+            player.displayClientMessage(Component.translatable("concord.mark.box_too_long", ConcordConfig.MAX_MARK_SIDE.get()), true);
+            return;
+        }
+        List<Box> draft = new ArrayList<>(draft(tool));
+        draft.add(box);
+        tool.set(ConcordRegistry.MARK_DRAFT.get(), List.copyOf(draft));
+        unsaved(player, draft);
+    }
+
+    /** Removes the draft box the player is looking at. Doesn't check anything: that happens on save. */
+    public static void removePointed(ServerPlayer player, ItemStack tool) {
+        List<Box> draft = new ArrayList<>(draft(tool));
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle();
+        int i = Box.pointed(draft, eye.x, eye.y, eye.z, look.x, look.y, look.z, MarkRules.POINT_RANGE);
+        if (i < 0) {
+            player.displayClientMessage(Component.translatable("concord.mark.nothing_pointed"), true);
+            return;
+        }
+        draft.remove(i);
+        tool.set(ConcordRegistry.MARK_DRAFT.get(), List.copyOf(draft));
+        unsaved(player, draft);
+    }
+
+    /** Shift + left-click: check the held tool's whole draft and store it if it's valid. */
+    public static void save(ServerPlayer player) {
+        ItemStack tool = player.getMainHandItem();
+        if (!tool.is(ConcordRegistry.MARKING_TOOL.get())) {
+            tool = player.getOffhandItem();
+            if (!tool.is(ConcordRegistry.MARKING_TOOL.get())) {
+                return;
+            }
+        }
+        GlobalPos bound = tool.get(ConcordRegistry.BOUND_CONTROLLER.get());
+        if (bound == null) {
+            player.displayClientMessage(Component.translatable("concord.mark.unbound"), true);
+            return;
+        }
+        if (!(player.level() instanceof ServerLevel level) || !bound.dimension().equals(level.dimension())) {
+            player.displayClientMessage(Component.translatable("concord.mark.other_dimension"), true);
+            return;
+        }
+        BlockPos controller = bound.pos();
+        if (editable(player, level, controller).isEmpty()) {
+            return;
+        }
+        Optional<Set<Long>> room = room(player, level, controller);
+        if (room.isEmpty()) {
+            return;
+        }
+
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        List<Box> draft = draft(tool);
+        MarkRules.Result result = MarkRules.check(room.get(), draft,
+                data.otherMarksNear(dim, controller, OVERLAP_SEARCH),
+                ConcordConfig.MAX_MARK_SIDE.get(), ConcordConfig.MAX_MARKED_VOLUME.get());
+        if (!result.ok()) {
+            player.displayClientMessage(Component.translatable("concord.mark.rejected." + result.verdict().name().toLowerCase(),
+                    ConcordConfig.MAX_MARK_SIDE.get(), ConcordConfig.MAX_MARKED_VOLUME.get(), result.box() + 1), true);
+            return;
+        }
+        // Re-split the covered room cells into as few boxes as fit: adjacent boxes join, and
+        // the parts poking into walls are trimmed off.
+        List<Box> merged = RoomBoxes.decompose(RoomBoxes.clip(room.get(), draft));
+        data.setMarks(dim, controller, merged);
+        DebugLog.log(level.getServer(), "controller", "Working boundary of " + level.getBlockState(controller).getBlock().getName().getString()
+                + " at " + controller.toShortString() + " saved: " + draft.size() + " box(es) merged to " + merged.size() + ", "
+                + RoomBoxes.clip(room.get(), merged).size() + " of " + room.get().size() + " room cells");
+        tool.set(ConcordRegistry.MARK_DRAFT.get(), List.copyOf(merged));
+        report(player, room.get(), merged);
+        sync(player, level, controller, room.get());
+    }
+
+    private static void report(ServerPlayer player, Set<Long> room, List<Box> boxes) {
+        player.displayClientMessage(Component.translatable("concord.mark.saved", boxes.size(),
+                RoomBoxes.clip(room, boxes).size(), room.size()), true);
+    }
+
+    private static void sync(ServerPlayer player, ServerLevel level, BlockPos controller, Set<Long> room) {
+        String dim = SettlementService.dimensionId(level);
+        PacketDistributor.sendToPlayer(player, new MarksPayload(dim, controller,
+                ConcordData.get(level.getServer()).marks(dim, controller), new ArrayList<>(room)));
+    }
+}

@@ -1,0 +1,67 @@
+package dev.concord.sim;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class SimTest {
+    private static final long[] TENURE = {10, 30, 20};
+    private static final double[] FED = {0.9, 0.2, 0.5};
+
+    @Test
+    void enoughFoodFeedsEveryone() {
+        assertArrayEquals(new double[]{1, 1, 1}, Portioning.split("fair", TENURE, FED, 20, 5), 1e-9);
+    }
+
+    @Test
+    void fairShareSplitsEvenly() {
+        assertArrayEquals(new double[]{0.6, 0.6, 0.6}, Portioning.split("fair", TENURE, FED, 9, 5), 1e-9);
+    }
+
+    @Test
+    void tenureFeedsLongestServingFirst() {
+        // 9 points: villager 1 (30) gets a full meal, villager 2 (20) gets 4/5, villager 0 nothing.
+        assertArrayEquals(new double[]{0, 1, 0.8}, Portioning.split("tenure", TENURE, FED, 9, 5), 1e-9);
+    }
+
+    @Test
+    void hungriestEatFirst() {
+        assertArrayEquals(new double[]{0, 1, 0.8}, Portioning.split("hungriest", TENURE, FED, 9, 5), 1e-9);
+        assertArrayEquals(new double[]{0, 0.4, 0}, Portioning.split("hungriest", TENURE, FED, 2, 5), 1e-9);
+    }
+
+    @Test
+    void unknownPolicyFallsBackToFair() {
+        assertArrayEquals(new double[]{0.6, 0.6, 0.6}, Portioning.split("???", TENURE, FED, 9, 5), 1e-9);
+    }
+
+    @Test
+    void loyaltyScoreAndBands() {
+        assertEquals(100, Loyalty.score(1, 1), 1e-9);
+        assertEquals(Loyalty.Band.CONTENT, Loyalty.band(100));
+        assertEquals(70, Loyalty.score(0, 1), 1e-9);
+        assertEquals(Loyalty.Band.UNSETTLED, Loyalty.band(70));
+        assertEquals(45, Loyalty.score(0, 0), 1e-9);
+        assertEquals(Loyalty.Band.RESTLESS, Loyalty.band(45));
+        assertEquals(Loyalty.Band.THRIVING, Loyalty.band(101));
+    }
+
+    @Test
+    void historyKeepsTheLastMeals() {
+        double[] h = {};
+        for (int i = 1; i <= 8; i++) h = Loyalty.remember(h, i / 10.0, 6);
+        assertArrayEquals(new double[]{0.3, 0.4, 0.5, 0.6, 0.7, 0.8}, h, 1e-9);
+        assertEquals(0.55, Loyalty.foodFactor(h), 1e-9);
+        assertEquals(1.0, Loyalty.foodFactor(new double[0]), 1e-9);
+    }
+
+    @Test
+    void policiesFallBackToDefaults() {
+        assertEquals("fair", Policies.get(Map.of(), Policies.PORTIONING));
+        assertEquals("tenure", Policies.get(Map.of("portioning", "tenure"), Policies.PORTIONING));
+        assertEquals("fair", Policies.get(Map.of("portioning", "nonsense"), Policies.PORTIONING));
+    }
+}

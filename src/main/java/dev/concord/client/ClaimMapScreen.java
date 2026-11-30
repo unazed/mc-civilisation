@@ -1,0 +1,546 @@
+package dev.concord.client;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.math.Axis;
+import dev.concord.Concord;
+import dev.concord.ConcordRegistry;
+import dev.concord.network.ClaimsPayload;
+import dev.concord.network.ClaimsRequestPayload;
+import dev.concord.network.TravelPayload;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.FormattedCharSequence;
+import dev.concord.network.StructureInfoPayload;
+import dev.concord.network.StructureQueryPayload;
+import dev.concord.room.Box;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A top-down map of the chunks around the player: the terrain as the client has seen it (like a
+ * vanilla map), with claims tinted and outlined in their settlement's colour, Town Halls, and the
+ * player as an arrow. North is up. Scroll or use − / + to zoom.
+ */
+public class ClaimMapScreen extends Screen {
+    private static final ResourceLocation TERRAIN = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_terrain");
+    private static final int MIN_RADIUS = 2, MAX_RADIUS = 16;
+    private static final int LEGEND = 170;
+    private static final int PANEL_BG = 0xC0101010, LINE = 0xFF3A3A3A, UNEXPLORED = 0xFF1C1C1C;
+
+    private DynamicTexture terrain;
+    private int terrainSize;
+    /** The view the terrain texture was built for, so it's rebuilt when the data changes. */
+    private ClaimsPayload built;
+
+    private int panelX, panelY, panelW, panelH;
+    /** The structure picked by clicking, and its details once the server answers. */
+    private BlockPos selected;
+    private StructureInfoPayload info;
+    /** Clickable legend rows from the last frame: x, y, width, height, and the settlement's Town Hall. */
+    private record LegendRow(int x, int y, int w, int h, BlockPos hall, boolean travel) {
+    }
+
+    private final List<LegendRow> legendRows = new ArrayList<>();
+    private LegendRow hoveredRow;
+    private int cell, gridX, gridY, n;
+
+    public ClaimMapScreen() {
+        super(Component.translatable("concord.screen.map.title"));
+    }
+
+    @Override
+    protected void init() {
+        panelW = Math.min(width - 24, 600);
+        panelH = height - 24;
+        panelX = (width - panelW) / 2;
+        panelY = 12;
+        int by = panelY + panelH - 28;
+        int right = panelX + panelW - 10;
+        addRenderableWidget(Button.builder(Component.literal("−"), b -> zoom(1)).bounds(panelX + 10, by, 20, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("+"), b -> zoom(-1)).bounds(panelX + 34, by, 20, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+                .bounds(right - 80, by, 80, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("concord.screen.map.refresh"), b -> request())
+                .bounds(right - 166, by, 80, 20).build());
+
+        // Layer toggles, top of the right column.
+        int lx = panelX + panelW - LEGEND, ly = panelY + 28, lw = (LEGEND - 14) / 2;
+        layerButton("claims", lx, ly, lw, ClientState.layerClaims, () -> ClientState.layerClaims = !ClientState.layerClaims);
+        layerButton("structures", lx + lw + 4, ly, lw, ClientState.layerStructures,
+                () -> ClientState.layerStructures = !ClientState.layerStructures);
+        Button appeal = layerButton("appeal", lx, ly + 18, lw, false, () -> {});
+        Button pollution = layerButton("pollution", lx + lw + 4, ly + 18, lw, false, () -> {});
+        appeal.active = false;
+        pollution.active = false;
+        appeal.setTooltip(Tooltip.create(Component.translatable("concord.screen.map.layer.later")));
+        pollution.setTooltip(Tooltip.create(Component.translatable("concord.screen.map.layer.later")));
+
+        if (selected != null) {
+            int py = panelY + panelH - 62;
+            addRenderableWidget(Button.builder(Component.translatable("concord.screen.map.back"), b -> select(null))
+                    .bounds(lx, py, LEGEND - 10, 20).build());
+            if (info != null && info.travel()) {
+                BlockPos target = selected;
+                addRenderableWidget(Button.builder(Component.translatable("concord.screen.map.travel_button"), b -> {
+                    PacketDistributor.sendToServer(new TravelPayload(target));
+                    onClose();
+                }).bounds(lx, py - 22, LEGEND - 10, 20).build());
+            }
+        }
+    }
+
+    private Button layerButton(String id, int x, int y, int w, boolean on, Runnable toggle) {
+        Component label = Component.translatable("concord.screen.map.layer." + id)
+                .withStyle(on ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY);
+        return addRenderableWidget(Button.builder(label, b -> {
+            toggle.run();
+            rebuildWidgets();
+        }).bounds(x, y, w, 16).build());
+    }
+
+    private void select(BlockPos pos) {
+        selected = pos;
+        info = null;
+        if (pos != null) PacketDistributor.sendToServer(new StructureQueryPayload(pos));
+        rebuildWidgets();
+    }
+
+    /** The server's answer to a structure click. */
+    public void showInfo(StructureInfoPayload payload) {
+        if (payload.pos().equals(selected)) {
+            info = payload;
+            rebuildWidgets();
+        }
+    }
+
+    private void zoom(int step) {
+        int r = Mth.clamp(ClientState.mapRadius + step, MIN_RADIUS, MAX_RADIUS);
+        if (r != ClientState.mapRadius) {
+            ClientState.mapRadius = r;
+            request();
+        }
+    }
+
+    private static void request() {
+        PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapRadius, true));
+    }
+
+    private void layout(ClaimsPayload claims) {
+        n = 2 * claims.radius() + 1;
+        int mapArea = Math.min(panelH - 70, panelW - LEGEND - 30);
+        cell = Math.max(2, mapArea / n);
+        gridX = panelX + 12;
+        gridY = panelY + 30 + (mapArea - n * cell) / 2;
+    }
+
+    // ---- terrain ----
+
+    /**
+     * Paints every column the client has loaded into a texture, 1 pixel per block, shaded like a
+     * vanilla map. Chunks the client hasn't loaded stay dark (the grey is the same in ABGR).
+     */
+    private void buildTerrain(ClaimsPayload claims) {
+        ClientLevel level = minecraft.level;
+        int size = n * 16;
+        if (terrain == null || terrainSize != size) {
+            if (terrain != null) minecraft.getTextureManager().release(TERRAIN);
+            terrain = new DynamicTexture(new NativeImage(size, size, true));
+            terrainSize = size;
+            minecraft.getTextureManager().register(TERRAIN, terrain);
+        }
+        NativeImage img = terrain.getPixels();
+        if (img == null || level == null) return;
+        ChunkPos centre = new ChunkPos(claims.centre());
+        int r = claims.radius();
+        int x0 = (centre.x - r) * 16, z0 = (centre.z - r) * 16;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int cx = 0; cx < n; cx++) {
+            for (int cz = 0; cz < n; cz++) {
+                boolean loaded = level.getChunkSource().hasChunk(centre.x - r + cx, centre.z - r + cz);
+                for (int bx = 0; bx < 16; bx++) {
+                    for (int bz = 0; bz < 16; bz++) {
+                        int px = cx * 16 + bx, pz = cz * 16 + bz;
+                        img.setPixelRGBA(px, pz, loaded ? colourAt(level, p, x0 + px, z0 + pz) : UNEXPLORED);
+                    }
+                }
+            }
+        }
+        terrain.upload();
+        built = claims;
+    }
+
+    /** Map colour of a column (ABGR), shaded by slope like vanilla maps; water by depth. */
+    private static int colourAt(ClientLevel level, BlockPos.MutableBlockPos p, int x, int z) {
+        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+        int min = level.getMinBuildHeight();
+        BlockState state = level.getBlockState(p.set(x, y, z));
+        // Skip blocks maps don't draw (glass, air above leaves...).
+        while (y > min && state.getMapColor(level, p) == MapColor.NONE) {
+            state = level.getBlockState(p.set(x, --y, z));
+        }
+        MapColor colour = state.getMapColor(level, p);
+        if (colour == MapColor.NONE) return UNEXPLORED;
+        MapColor.Brightness b;
+        if (!state.getFluidState().isEmpty()) {
+            int depth = 0;
+            while (depth < 12 && !level.getBlockState(p.set(x, y - depth - 1, z)).getFluidState().isEmpty()) depth++;
+            b = depth < 2 ? MapColor.Brightness.HIGH : depth < 5 ? MapColor.Brightness.NORMAL
+                    : depth < 9 ? MapColor.Brightness.LOW : MapColor.Brightness.LOWEST;
+        } else {
+            int north = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z - 1) - 1;
+            b = y > north ? MapColor.Brightness.HIGH : y < north ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;
+        }
+        return colour.calculateRGBColor(b);
+    }
+
+    @Override
+    public void removed() {
+        if (terrain != null) {
+            minecraft.getTextureManager().release(TERRAIN);
+            terrain = null;
+        }
+        super.removed();
+    }
+
+    // ---- drawing ----
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        g.fill(panelX, panelY, panelX + panelW, panelY + panelH, PANEL_BG);
+        g.renderOutline(panelX, panelY, panelW, panelH, LINE);
+        g.fill(panelX, panelY + 22, panelX + panelW, panelY + 23, LINE);
+        g.fill(panelX + panelW - LEGEND - 8, panelY + 23, panelX + panelW - LEGEND - 7, panelY + panelH - 36, LINE);
+        g.fill(panelX, panelY + panelH - 36, panelX + panelW, panelY + panelH - 35, LINE);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        g.drawString(font, title, panelX + 10, panelY + 8, 0xFFFFD27F);
+
+        ClaimsPayload claims = ClientState.map().payload();
+        if (claims == null) {
+            g.drawCenteredString(font, Component.translatable("concord.screen.map.loading"), width / 2, height / 2, 0xA0A0A0);
+            return;
+        }
+        layout(claims);
+        if (built != claims) buildTerrain(claims);
+        String zoom = Component.translatable("concord.screen.map.zoom", n, n).getString();
+        g.drawString(font, zoom, panelX + panelW - LEGEND - 14 - font.width(zoom), panelY + 8, 0xFF909090);
+
+        ChunkPos centre = new ChunkPos(claims.centre());
+        int r = claims.radius();
+        int size = n * cell;
+
+        // Terrain, with unexplored chunks dark underneath.
+        g.fill(gridX - 1, gridY - 1, gridX + size + 1, gridY + size + 1, 0xFF000000);
+        g.fill(gridX, gridY, gridX + size, gridY + size, UNEXPLORED);
+        if (terrain != null) {
+            g.blit(TERRAIN, gridX, gridY, size, size, 0, 0, terrainSize, terrainSize, terrainSize, terrainSize);
+        }
+
+        // Faint chunk grid, then claims: a tint and a solid edge where the owner changes.
+        if (cell >= 6) {
+            for (int i = 1; i < n; i++) {
+                g.fill(gridX + i * cell, gridY, gridX + i * cell + 1, gridY + size, 0x18000000);
+                g.fill(gridX, gridY + i * cell, gridX + size, gridY + i * cell + 1, 0x18000000);
+            }
+        }
+        int edge = cell >= 10 ? 2 : 1;
+        for (ClaimsPayload.Cell c : ClientState.layerClaims ? claims.cells() : List.<ClaimsPayload.Cell>of()) {
+            ChunkPos cp = new ChunkPos(c.chunk());
+            int dx = cp.x - centre.x + r, dz = cp.z - centre.z + r;
+            if (dx < 0 || dz < 0 || dx >= n || dz >= n) continue;
+            int x = gridX + dx * cell, y = gridY + dz * cell;
+            ClaimsPayload.Owner o = claims.owners().get(c.owner());
+            int rgb = o.colour() & 0xFFFFFF;
+            g.fill(x, y, x + cell, y + cell, 0x60000000 | rgb);
+            int solid = 0xFF000000 | rgb;
+            if (owner(claims, cp.x, cp.z - 1) != c.owner()) g.fill(x, y, x + cell, y + edge, solid);
+            if (owner(claims, cp.x, cp.z + 1) != c.owner()) g.fill(x, y + cell - edge, x + cell, y + cell, solid);
+            if (owner(claims, cp.x - 1, cp.z) != c.owner()) g.fill(x, y, x + edge, y + cell, solid);
+            if (owner(claims, cp.x + 1, cp.z) != c.owner()) g.fill(x + cell - edge, y, x + cell, y + cell, solid);
+        }
+
+        int hover = hoverChunk(mouseX, mouseY, claims);
+        ClaimsPayload.Structure hoverStructure = ClientState.layerStructures ? structureAt(mouseX, mouseY, claims) : null;
+
+        // Structures: footprint of their working space when zoomed in enough, and their block as an icon.
+        if (ClientState.layerStructures) {
+            float scale = cell / 16f;
+            int ox = (centre.x - r) * 16, oz = (centre.z - r) * 16;
+            if (cell >= 8) {
+                for (ClaimsPayload.Structure st : claims.structures()) {
+                    boolean sel = st.pos().equals(selected);
+                    for (Box b : st.footprint()) {
+                        int x1 = gridX + Math.round((b.minX() - ox) * scale), z1 = gridY + Math.round((b.minZ() - oz) * scale);
+                        int x2 = gridX + Math.round((b.maxX() + 1 - ox) * scale), z2 = gridY + Math.round((b.maxZ() + 1 - oz) * scale);
+                        g.fill(x1, z1, x2, z2, sel ? 0x50FFD27F : 0x30FFFFFF);
+                        g.renderOutline(x1, z1, Math.max(1, x2 - x1), Math.max(1, z2 - z1), sel ? 0xFFFFD27F : 0xB0FFFFFF);
+                    }
+                }
+            }
+            float iconScale = Mth.clamp(cell / 16f, 0.5f, 0.75f);
+            for (ClaimsPayload.Structure st : claims.structures()) {
+                float sx = structureX(st, centre, r), sy = structureY(st, centre, r);
+                boolean sel = st.pos().equals(selected);
+                if (sel || st == hoverStructure) {
+                    int ring = (int) (9 * iconScale + 3);
+                    g.fill((int) sx - ring, (int) sy - ring, (int) sx + ring, (int) sy + ring, sel ? 0xA0FFD27F : 0x60FFFFFF);
+                }
+                g.pose().pushPose();
+                g.pose().translate(sx, sy, 100);
+                g.pose().scale(iconScale, iconScale, 1f);
+                g.renderItem(icon(st), -8, -8);
+                g.pose().popPose();
+            }
+        }
+
+        // The player, as an arrow pointing where they're looking.
+        if (minecraft.player != null) {
+            double px = gridX + (minecraft.player.getX() - (centre.x - r) * 16) * cell / 16.0;
+            double pz = gridY + (minecraft.player.getZ() - (centre.z - r) * 16) * cell / 16.0;
+            g.pose().pushPose();
+            g.pose().translate(px, pz, 200);
+            g.pose().mulPose(Axis.ZP.rotationDegrees(minecraft.player.getYRot() + 180f));
+            arrow(g);
+            g.pose().popPose();
+        }
+
+        // Compass.
+        g.drawCenteredString(font, "N", gridX + size / 2, gridY - 10, 0xFFFFFFFF);
+        g.drawCenteredString(font, "S", gridX + size / 2, gridY + size + 3, 0xFF909090);
+        g.drawString(font, "W", gridX - 8, gridY + size / 2 - 4, 0xFF909090);
+        g.drawString(font, "E", gridX + size + 3, gridY + size / 2 - 4, 0xFF909090);
+
+        hoveredRow = null;
+        if (selected != null) {
+            drawInfo(g);
+        } else {
+            drawLegend(g, claims, mouseX, mouseY);
+        }
+
+        // What's under the mouse.
+        if (hoveredRow != null) {
+            g.renderComponentTooltip(font, List.of(Component.translatable(hoveredRow.travel()
+                    ? "concord.screen.map.legend_hint_travel" : "concord.screen.map.legend_hint")), mouseX, mouseY);
+        } else if (hoverStructure != null) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(icon(hoverStructure).getHoverName().copy().withStyle(ChatFormatting.WHITE));
+            if (hoverStructure.owner() >= 0) {
+                lines.add(Component.literal(claims.owners().get(hoverStructure.owner()).settlement()).withStyle(ChatFormatting.GRAY));
+            }
+            lines.add(Component.translatable("concord.screen.map.structure_hint").withStyle(ChatFormatting.DARK_GRAY));
+            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+        } else if (hover >= 0) {
+            int cx = centre.x - r + hover % n, cz = centre.z - r + hover / n;
+            int idx = owner(claims, cx, cz);
+            List<Component> lines = new ArrayList<>();
+            if (idx < 0) {
+                lines.add(Component.translatable("concord.screen.map.unclaimed").withStyle(ChatFormatting.GRAY));
+            } else {
+                ClaimsPayload.Owner o = claims.owners().get(idx);
+                lines.add(Component.literal(o.settlement() + (o.capital() ? " ★" : "")).withStyle(ChatFormatting.WHITE));
+                lines.add(Component.translatable("concord.screen.map.colony", o.colony()).withStyle(ChatFormatting.GRAY));
+            }
+            lines.add(Component.translatable("concord.screen.map.chunk", cx, cz, cx * 16, cz * 16).withStyle(ChatFormatting.DARK_GRAY));
+            g.renderComponentTooltip(font, lines, mouseX, mouseY);
+        }
+    }
+
+    /** A small white arrow with a dark outline, pointing up before rotation. */
+    private static void arrow(GuiGraphics g) {
+        for (int k = 0; k < 6; k++) {
+            g.fill(-k - 1, -5 + k, k + 2, -4 + k + 1, 0xFF000000);
+        }
+        g.fill(-3, 1, 4, 3, 0xFF000000);
+        for (int k = 0; k < 5; k++) {
+            g.fill(-k, -4 + k, k + 1, -3 + k, 0xFFFFFFFF);
+        }
+        g.fill(-2, 1, 3, 2, 0xFFFFFFFF);
+    }
+
+    private void drawLegend(GuiGraphics g, ClaimsPayload claims, int mouseX, int mouseY) {
+        int x = panelX + panelW - LEGEND, y = panelY + 70;
+        legendRows.clear();
+        int bottom = panelY + panelH - 44;
+        if (claims.owners().isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.map.none"), x, y, 0xFF909090);
+            y += 16;
+        } else {
+            Map<String, List<ClaimsPayload.Owner>> byColony = new LinkedHashMap<>();
+            for (ClaimsPayload.Owner o : claims.owners()) {
+                byColony.computeIfAbsent(o.colony(), k -> new ArrayList<>()).add(o);
+            }
+            for (Map.Entry<String, List<ClaimsPayload.Owner>> e : byColony.entrySet()) {
+                if (y > bottom - 24) break;
+                boolean mine = e.getValue().get(0).mine();
+                String colony = font.plainSubstrByWidth(e.getKey(), LEGEND - 40);
+                g.drawString(font, colony, x, y, 0xFFFFD27F);
+                if (mine) g.drawString(font, Component.translatable("concord.screen.map.yours"), x + font.width(colony) + 4, y, 0xFF909090);
+                y += 12;
+                for (ClaimsPayload.Owner o : e.getValue()) {
+                    if (y > bottom - 12) break;
+                    // Every row picks its settlement's Town Hall; your own can be travelled to from the panel.
+                    LegendRow row = new LegendRow(x, y - 1, LEGEND - 10, 11, o.hall(), o.travel());
+                    legendRows.add(row);
+                    if (mouseX >= row.x() && mouseX < row.x() + row.w() && mouseY >= row.y() && mouseY < row.y() + row.h()) {
+                        g.fill(row.x(), row.y(), row.x() + row.w(), row.y() + row.h(), 0x30FFFFFF);
+                        hoveredRow = row;
+                    }
+                    g.fill(x + 4, y, x + 12, y + 8, 0xFF000000 | o.colour());
+                    g.renderOutline(x + 4, y, 8, 8, 0xFF000000);
+                    String name = font.plainSubstrByWidth(o.settlement(), LEGEND - 34) + (o.capital() ? " ★" : "");
+                    g.drawString(font, name, x + 16, y, 0xFFFFFFFF);
+                    y += 11;
+                }
+                y += 6;
+            }
+        }
+        // Key.
+        int ky = Math.max(y + 4, bottom - 30);
+        g.fill(x, ky - 6, x + LEGEND - 10, ky - 5, LINE);
+        g.fill(x + 4, ky, x + 12, ky + 8, UNEXPLORED);
+        g.renderOutline(x + 4, ky, 8, 8, 0xFF606060);
+        g.drawString(font, Component.translatable("concord.screen.map.key.unexplored"), x + 16, ky, 0xFF909090);
+        ky += 11;
+        g.pose().pushPose();
+        g.pose().translate(x + 8, ky + 4, 0);
+        g.pose().scale(0.5f, 0.5f, 1f);
+        g.renderItem(new ItemStack(ConcordRegistry.TOWN_HALL_ITEM.get()), -8, -8);
+        g.pose().popPose();
+        g.drawString(font, Component.translatable("concord.screen.map.key.structure"), x + 16, ky, 0xFF909090);
+        ky += 11;
+        g.pose().pushPose();
+        g.pose().translate(x + 8, ky + 4, 0);
+        arrow(g);
+        g.pose().popPose();
+        g.drawString(font, Component.translatable("concord.screen.map.key.you"), x + 16, ky, 0xFF909090);
+    }
+
+    private static int owner(ClaimsPayload claims, int cx, int cz) {
+        return ClientState.map().ownerIndex(ChunkPos.asLong(cx, cz));
+    }
+
+    private int chunkIndex(int cx, int cz, ChunkPos centre, int r) {
+        int dx = cx - centre.x + r, dz = cz - centre.z + r;
+        return dx < 0 || dz < 0 || dx >= n || dz >= n ? -1 : dz * n + dx;
+    }
+
+    /** Index (row * n + column) of the chunk under the mouse, or -1. */
+    private int hoverChunk(double mx, double my, ClaimsPayload claims) {
+        if (cell <= 0 || mx < gridX || my < gridY || mx >= gridX + n * cell || my >= gridY + n * cell) return -1;
+        return (int) ((my - gridY) / cell) * n + (int) ((mx - gridX) / cell);
+    }
+
+    private float structureX(ClaimsPayload.Structure st, ChunkPos centre, int r) {
+        return gridX + (st.pos().getX() - (centre.x - r) * 16 + 0.5f) * cell / 16f;
+    }
+
+    private float structureY(ClaimsPayload.Structure st, ChunkPos centre, int r) {
+        return gridY + (st.pos().getZ() - (centre.z - r) * 16 + 0.5f) * cell / 16f;
+    }
+
+    /** The structure whose icon is under the mouse, nearest first. */
+    private ClaimsPayload.Structure structureAt(double mx, double my, ClaimsPayload claims) {
+        ChunkPos centre = new ChunkPos(claims.centre());
+        int r = claims.radius();
+        float reach = Math.max(6, 9 * Mth.clamp(cell / 16f, 0.5f, 0.75f) + 2);
+        ClaimsPayload.Structure best = null;
+        double bestD = reach * reach;
+        for (ClaimsPayload.Structure st : claims.structures()) {
+            double dx = mx - structureX(st, centre, r), dy = my - structureY(st, centre, r);
+            double d = dx * dx + dy * dy;
+            if (d <= bestD) {
+                bestD = d;
+                best = st;
+            }
+        }
+        return best;
+    }
+
+    private static ItemStack icon(ClaimsPayload.Structure st) {
+        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(st.block())));
+    }
+
+    /** The selected structure's details, in place of the legend. */
+    private void drawInfo(GuiGraphics g) {
+        int x = panelX + panelW - LEGEND, y = panelY + 70;
+        if (info == null) {
+            g.drawString(font, Component.translatable("concord.screen.map.loading"), x, y, 0xFF909090);
+            return;
+        }
+        for (Component line : info.lines()) {
+            for (FormattedCharSequence part : font.split(line, LEGEND - 12)) {
+                g.drawString(font, part, x, y, 0xFFFFFFFF);
+                y += 10;
+            }
+            y += 2;
+        }
+        y += 4;
+        for (FormattedCharSequence part : font.split(Component.translatable("concord.screen.map.locate_hint"), LEGEND - 12)) {
+            g.drawString(font, part, x, y, 0xFF707070);
+            y += 10;
+        }
+    }
+
+    // ---- input ----
+
+    /** Click a structure for its details (ctrl-click to point it out in the world); click elsewhere to go back. */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        if (button == 0 && selected == null) {
+            for (LegendRow row : legendRows) {
+                if (mouseX >= row.x() && mouseX < row.x() + row.w() && mouseY >= row.y() && mouseY < row.y() + row.h()) {
+                    select(row.hall());
+                    return true;
+                }
+            }
+        }
+        ClaimsPayload claims = ClientState.map().payload();
+        if (button != 0 || claims == null || hoverChunk(mouseX, mouseY, claims) < 0) return false;
+        ClaimsPayload.Structure st = ClientState.layerStructures ? structureAt(mouseX, mouseY, claims) : null;
+        if (st != null && hasControlDown()) {
+            ClientState.highlight(List.of(st.pos()), false);
+            onClose();
+            return true;
+        }
+        select(st == null ? null : st.pos());
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0) {
+            zoom(scrollY > 0 ? -1 : 1);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

@@ -1,0 +1,141 @@
+package dev.concord.network;
+
+import dev.concord.Concord;
+import dev.concord.ConcordConfig;
+import dev.concord.data.Colony;
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.data.VillagerRecord;
+import dev.concord.settlement.Meals;
+import dev.concord.settlement.Villagers;
+import dev.concord.sim.Loyalty;
+import dev.concord.sim.Policies;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Server to client: everything the administration menu shows. Grows as systems are added. */
+public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<SettlementView> settlements, int mealsPerDay)
+        implements CustomPacketPayload {
+
+    /** Where a settlement is and its state. */
+    public record Summary(UUID id, String name, BlockPos townHall, boolean capital, int chunks, boolean enclosed) {
+        public static final StreamCodec<ByteBuf, Summary> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, Summary::id,
+                ByteBufCodecs.STRING_UTF8, Summary::name,
+                BlockPos.STREAM_CODEC, Summary::townHall,
+                ByteBufCodecs.BOOL, Summary::capital,
+                ByteBufCodecs.VAR_INT, Summary::chunks,
+                ByteBufCodecs.BOOL, Summary::enclosed,
+                Summary::new);
+    }
+
+    /** One villager as the menu shows it. food and housing are loyalty factors, 0..1. */
+    public record VillagerView(String name, double food, double housing, long tenureTicks, boolean embodied,
+                               List<Double> meals) {
+        public static final StreamCodec<ByteBuf, VillagerView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, VillagerView::name,
+                ByteBufCodecs.DOUBLE, VillagerView::food,
+                ByteBufCodecs.DOUBLE, VillagerView::housing,
+                ByteBufCodecs.VAR_LONG, VillagerView::tenureTicks,
+                ByteBufCodecs.BOOL, VillagerView::embodied,
+                ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), VillagerView::meals,
+                VillagerView::new);
+
+        public double loyalty() {
+            return Loyalty.score(food, housing);
+        }
+    }
+
+    /**
+     * A settlement in the menu. food is in meals (stored food plus leftovers); policies are
+     * "id=option" for every policy, in Policies.ALL order; stockpiles counts working ones.
+     */
+    public record SettlementView(Summary summary, int beds, double food, int stockpiles, List<String> policies,
+                                 List<VillagerView> villagers) {
+        public static final StreamCodec<ByteBuf, SettlementView> STREAM_CODEC = StreamCodec.composite(
+                Summary.STREAM_CODEC, SettlementView::summary,
+                ByteBufCodecs.VAR_INT, SettlementView::beds,
+                ByteBufCodecs.DOUBLE, SettlementView::food,
+                ByteBufCodecs.VAR_INT, SettlementView::stockpiles,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), SettlementView::policies,
+                VillagerView.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlementView::villagers,
+                SettlementView::new);
+
+        public String policy(String id) {
+            for (String p : policies) {
+                int eq = p.indexOf('=');
+                if (eq > 0 && p.substring(0, eq).equals(id)) return p.substring(eq + 1);
+            }
+            return "";
+        }
+
+        public double averageLoyalty() {
+            if (villagers.isEmpty()) return 0;
+            double sum = 0;
+            for (VillagerView v : villagers) sum += v.loyalty();
+            return sum / villagers.size();
+        }
+    }
+
+    public static final Type<AdminSnapshotPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "admin_snapshot"));
+
+    public static final StreamCodec<ByteBuf, AdminSnapshotPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, AdminSnapshotPayload::hasColony,
+            ByteBufCodecs.STRING_UTF8, AdminSnapshotPayload::colonyName,
+            SettlementView.STREAM_CODEC.apply(ByteBufCodecs.list()), AdminSnapshotPayload::settlements,
+            ByteBufCodecs.VAR_INT, AdminSnapshotPayload::mealsPerDay,
+            AdminSnapshotPayload::new);
+
+    public static AdminSnapshotPayload forPlayer(ServerPlayer player) {
+        ConcordData data = ConcordData.get(player.server);
+        int perDay = Math.max(1, 24000 / ConcordConfig.MEAL_INTERVAL.get());
+        Colony colony = data.colonyOf(player.getUUID()).orElse(null);
+        if (colony == null) {
+            return new AdminSnapshotPayload(false, "", List.of(), perDay);
+        }
+        List<SettlementView> list = new ArrayList<>();
+        for (Settlement s : data.settlementsOf(colony)) {
+            ServerLevel level = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(s.dimension())));
+            boolean loaded = level != null && level.isLoaded(s.townHall());
+            int beds = loaded ? Villagers.beds(level, data, s) : 0;
+            double food = (loaded ? Meals.foodPoints(level, data, s) : s.foodBalance()) / ConcordConfig.MEAL_POINTS.get();
+            int stockpiles = loaded ? Meals.stockpiles(level, data, s).size() : 0;
+            List<String> policies = new ArrayList<>();
+            for (Policies.Policy p : Policies.ALL) {
+                policies.add(p.id() + "=" + Policies.get(s.policies(), p));
+            }
+            List<VillagerView> villagers = new ArrayList<>();
+            List<VillagerRecord> records = data.villagersOf(s);
+            long now = level == null ? 0 : level.getGameTime();
+            for (int i = 0; i < records.size(); i++) {
+                VillagerRecord v = records.get(i);
+                List<Double> meals = new ArrayList<>();
+                for (double m : v.meals()) meals.add(m);
+                villagers.add(new VillagerView(v.name(), Loyalty.foodFactor(v.meals()), Villagers.housing(i, beds),
+                        Math.max(0, now - v.arrivedGameTime()), v.entity() != null, meals));
+            }
+            Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
+            list.add(new SettlementView(summary, beds, food, stockpiles, policies, villagers));
+        }
+        return new AdminSnapshotPayload(true, colony.name(), list, perDay);
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

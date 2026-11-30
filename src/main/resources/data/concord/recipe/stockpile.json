@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "BCB",
+    "PPP"
+  ],
+  "key": {
+    "P": { "tag": "minecraft:planks" },
+    "B": { "item": "minecraft:barrel" },
+    "C": { "item": "minecraft:chest" }
+  },
+  "result": {
+    "id": "concord:stockpile",
+    "count": 1
+  }
+}

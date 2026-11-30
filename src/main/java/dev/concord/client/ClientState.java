@@ -1,0 +1,155 @@
+package dev.concord.client;
+
+import dev.concord.network.ClaimsPayload;
+import dev.concord.network.MarksPayload;
+import dev.concord.network.StockpileViewPayload;
+
+import dev.concord.room.Box;
+import net.minecraft.core.BlockPos;
+import dev.concord.room.RoomBoxes;
+import dev.concord.room.RoomOutline;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.Map;
+
+/** What the client currently knows about claims and marks. Reset on logout. */
+public final class ClientState {
+    public static final int MAP_RADIUS = 8;
+    /** The claim map's current zoom (radius in chunks); remembered between openings. */
+    public static int mapRadius = MAP_RADIUS;
+    /** Claim map layers that are switched on; remembered between openings. */
+    public static boolean layerClaims = true, layerStructures = true;
+    public static final int BORDER_RADIUS = 6;
+    /** Re-request claims this often (ticks) while borders are shown, even without moving chunk. */
+    public static final int BORDER_REFRESH_TICKS = 100;
+
+    /** Kept apart so the border refresh (smaller radius) never replaces what the open map is showing. */
+    private static final ClaimsView mapView = new ClaimsView();
+    private static final ClaimsView borderView = new ClaimsView();
+    private static MarksPayload marks;
+    /** The bound structure's room and its outline, worked out once when marks arrive. */
+    private static Set<Long> room = Set.of();
+    private static List<RoomOutline.Edge> roomEdges = List.of();
+    /** Outline of the draft's working space (room cells inside the draft boxes), cached per draft. */
+    private static List<Box> workingFor;
+    private static List<RoomOutline.Edge> workingEdges = List.of();
+    private static boolean bordersOn;
+    /** Blocks to outline in the world for a few seconds (from the stockpile screen), and until when. */
+    private static List<BlockPos> highlight = List.of();
+    private static boolean highlightRed;
+    private static long highlightUntil;
+    public static final long HIGHLIGHT_MS = 5000;
+
+    public static void highlight(List<BlockPos> blocks, boolean red) {
+        highlight = List.copyOf(blocks);
+        highlightRed = red;
+        highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
+    }
+
+    /** The blocks to outline right now, or empty once the time is up. */
+    public static List<BlockPos> highlighted() {
+        return System.currentTimeMillis() < highlightUntil ? highlight : List.of();
+    }
+
+    public static boolean highlightRed() {
+        return highlightRed;
+    }
+
+    public static float highlightFade() {
+        return Math.min(1f, (highlightUntil - System.currentTimeMillis()) / 1000f);
+    }
+
+    /** The last view of the open stockpile. */
+    private static StockpileViewPayload stockpile;
+
+    public static StockpileViewPayload stockpile() {
+        return stockpile;
+    }
+
+    public static void setStockpile(StockpileViewPayload payload) {
+        stockpile = payload;
+    }
+
+    private ClientState() {
+    }
+
+    public static ClaimsView map() {
+        return mapView;
+    }
+
+    public static ClaimsView borders() {
+        return borderView;
+    }
+
+    public static MarksPayload marks() {
+        return marks;
+    }
+
+    public static void setMarks(MarksPayload payload) {
+        marks = payload;
+        room = new HashSet<>(payload.room());
+        roomEdges = RoomOutline.edges(room);
+        workingFor = null;
+    }
+
+    public static List<RoomOutline.Edge> workingEdges(List<Box> draft) {
+        if (!draft.equals(workingFor)) {
+            workingFor = draft;
+            workingEdges = RoomOutline.edges(RoomBoxes.clip(room, draft));
+        }
+        return workingEdges;
+    }
+
+    public static List<RoomOutline.Edge> roomEdges() {
+        return roomEdges;
+    }
+
+    public static boolean bordersOn() {
+        return bordersOn;
+    }
+
+    public static void setBordersOn(boolean on) {
+        bordersOn = on;
+    }
+
+    public static void reset() {
+        mapView.set(null);
+        borderView.set(null);
+        marks = null;
+        room = Set.of();
+        roomEdges = List.of();
+        workingFor = null;
+        workingEdges = List.of();
+        bordersOn = false;
+        stockpile = null;
+        highlight = List.of();
+    }
+
+    /** One claims snapshot plus a chunk-to-owner index for it. */
+    public static final class ClaimsView {
+        private ClaimsPayload payload;
+        private final Map<Long, Integer> index = new HashMap<>();
+
+        public ClaimsPayload payload() {
+            return payload;
+        }
+
+        public void set(ClaimsPayload p) {
+            payload = p;
+            index.clear();
+            if (p != null) {
+                for (ClaimsPayload.Cell c : p.cells()) {
+                    index.put(c.chunk(), c.owner());
+                }
+            }
+        }
+
+        /** Owner index for a chunk, or -1 if unclaimed (or not in view). */
+        public int ownerIndex(long chunk) {
+            return index.getOrDefault(chunk, -1);
+        }
+    }
+}

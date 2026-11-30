@@ -1,0 +1,357 @@
+package dev.concord.data;
+
+import dev.concord.room.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * All colonies and settlements on the server, saved with the overworld.
+ * Claims and Town Hall positions are indexed for fast lookups and rebuilt on load.
+ */
+public final class ConcordData extends SavedData {
+    private static final String FILE = "concord";
+
+    private final Map<UUID, Colony> colonies = new HashMap<>();
+    private final Map<UUID, Settlement> settlements = new HashMap<>();
+    /** Marked boxes per dimension, per controller position (BlockPos.asLong). */
+    private final Map<String, Map<Long, List<Box>>> marks = new HashMap<>();
+    /** Stockpile filters per dimension: container position (BlockPos.asLong) to the item it holds (count 1). */
+    private final Map<String, Map<Long, ItemStack>> filters = new HashMap<>();
+
+    /** Every villager, by id. */
+    private final Map<UUID, VillagerRecord> villagers = new HashMap<>();
+
+    // Derived indexes (not saved).
+    private final Map<UUID, UUID> colonyByOwner = new HashMap<>();
+    private final Map<String, Map<Long, UUID>> claimIndex = new HashMap<>();
+    private final Map<String, Map<Long, UUID>> hallIndex = new HashMap<>();
+
+    public static ConcordData get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(
+                new SavedData.Factory<>(ConcordData::new, ConcordData::load, null), FILE);
+    }
+
+    // ---- queries ----
+
+    public Optional<Colony> colonyOf(UUID owner) {
+        return Optional.ofNullable(colonyByOwner.get(owner)).map(colonies::get);
+    }
+
+    public Optional<Colony> colony(UUID id) {
+        return Optional.ofNullable(colonies.get(id));
+    }
+
+    public Optional<Settlement> settlement(UUID id) {
+        return Optional.ofNullable(settlements.get(id));
+    }
+
+    public Optional<Settlement> settlementAtHall(String dimension, BlockPos pos) {
+        Map<Long, UUID> halls = hallIndex.get(dimension);
+        return halls == null ? Optional.empty() : Optional.ofNullable(halls.get(pos.asLong())).map(settlements::get);
+    }
+
+    public Optional<Settlement> claimOwner(String dimension, long chunk) {
+        Map<Long, UUID> claims = claimIndex.get(dimension);
+        return claims == null ? Optional.empty() : Optional.ofNullable(claims.get(chunk)).map(settlements::get);
+    }
+
+    public List<Settlement> settlementsOf(Colony colony) {
+        List<Settlement> out = new ArrayList<>();
+        for (UUID id : colony.settlements()) {
+            Settlement s = settlements.get(id);
+            if (s != null) {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    public Collection<Settlement> allSettlements() {
+        return settlements.values();
+    }
+
+    public List<Box> marks(String dimension, BlockPos controller) {
+        Map<Long, List<Box>> dim = marks.get(dimension);
+        List<Box> list = dim == null ? null : dim.get(controller.asLong());
+        return list == null ? List.of() : List.copyOf(list);
+    }
+
+    /** Boxes marked by every controller in this dimension except the given one, within range blocks of it. */
+    public List<Box> otherMarksNear(String dimension, BlockPos controller, int range) {
+        Map<Long, List<Box>> dim = marks.get(dimension);
+        if (dim == null) {
+            return List.of();
+        }
+        Box area = new Box(controller.getX(), controller.getY(), controller.getZ(),
+                controller.getX(), controller.getY(), controller.getZ()).grow(range);
+        List<Box> out = new ArrayList<>();
+        for (Map.Entry<Long, List<Box>> e : dim.entrySet()) {
+            if (e.getKey() == controller.asLong()) {
+                continue;
+            }
+            for (Box b : e.getValue()) {
+                if (b.overlaps(area)) {
+                    out.add(b);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The item a container is assigned to, or empty if it's free. */
+    public ItemStack filter(String dimension, BlockPos container) {
+        Map<Long, ItemStack> dim = filters.get(dimension);
+        ItemStack f = dim == null ? null : dim.get(container.asLong());
+        return f == null ? ItemStack.EMPTY : f;
+    }
+
+    public Optional<VillagerRecord> villager(UUID id) {
+        return Optional.ofNullable(villagers.get(id));
+    }
+
+    /** A settlement's villagers, longest-serving first. */
+    public List<VillagerRecord> villagersOf(Settlement s) {
+        List<VillagerRecord> out = new ArrayList<>();
+        for (VillagerRecord v : villagers.values()) {
+            if (v.settlementId().equals(s.id())) out.add(v);
+        }
+        out.sort(java.util.Comparator.comparingLong(VillagerRecord::arrivedGameTime).thenComparing(VillagerRecord::id));
+        return out;
+    }
+
+    /** Controllers with saved working boundaries in a dimension (block positions). */
+    public List<BlockPos> controllersIn(String dimension) {
+        Map<Long, List<Box>> dim = marks.get(dimension);
+        List<BlockPos> out = new ArrayList<>();
+        if (dim != null) {
+            for (long p : dim.keySet()) out.add(BlockPos.of(p));
+        }
+        return out;
+    }
+
+    // ---- changes ----
+
+    public VillagerRecord addVillager(Settlement s, String name, long gameTime) {
+        VillagerRecord v = new VillagerRecord(UUID.randomUUID(), s.id(), name, gameTime);
+        villagers.put(v.id(), v);
+        setDirty();
+        return v;
+    }
+
+    public void removeVillager(UUID id) {
+        if (villagers.remove(id) != null) setDirty();
+    }
+
+    public void setVillagerEntity(VillagerRecord v, UUID entity) {
+        v.setEntity(entity);
+        setDirty();
+    }
+
+    public void moveVillager(VillagerRecord v, Settlement to, long gameTime) {
+        v.moveTo(to.id(), gameTime);
+        setDirty();
+    }
+
+    public void setVillagerMeals(VillagerRecord v, double[] meals) {
+        v.setMeals(meals);
+        setDirty();
+    }
+
+    public void setPolicy(Settlement s, String id, String option) {
+        s.setPolicy(id, option);
+        setDirty();
+    }
+
+    public void setMealState(Settlement s, long meal, double balance) {
+        s.setLastMeal(meal);
+        s.setFoodBalance(balance);
+        setDirty();
+    }
+
+    /** Assigns a container to an item (any count; stored as one), or frees it with an empty stack. */
+    public void setFilter(String dimension, BlockPos container, ItemStack item) {
+        Map<Long, ItemStack> dim = filters.computeIfAbsent(dimension, k -> new HashMap<>());
+        boolean changed = item.isEmpty() ? dim.remove(container.asLong()) != null
+                : !ItemStack.isSameItemSameComponents(item, filter(dimension, container));
+        if (!item.isEmpty()) {
+            dim.put(container.asLong(), item.copyWithCount(1));
+        }
+        if (changed) {
+            setDirty();
+        }
+    }
+
+    public void setMarks(String dimension, BlockPos controller, List<Box> boxes) {
+        Map<Long, List<Box>> dim = marks.computeIfAbsent(dimension, k -> new HashMap<>());
+        if (boxes.isEmpty()) {
+            dim.remove(controller.asLong());
+        } else {
+            dim.put(controller.asLong(), new ArrayList<>(boxes));
+        }
+        setDirty();
+    }
+
+    public void setEnclosed(Settlement s, boolean enclosed) {
+        if (s.enclosed() != enclosed) {
+            s.setEnclosed(enclosed);
+            setDirty();
+        }
+    }
+
+    public Colony createColony(UUID owner, String name) {
+        Colony colony = new Colony(UUID.randomUUID(), owner, name);
+        colonies.put(colony.id(), colony);
+        colonyByOwner.put(owner, colony.id());
+        setDirty();
+        return colony;
+    }
+
+    public Settlement addSettlement(Colony colony, String name, String dimension, BlockPos hall,
+                                    long gameTime, long[] chunks) {
+        boolean capital = colony.settlements().isEmpty();
+        Settlement s = new Settlement(UUID.randomUUID(), colony.id(), name, dimension, hall, capital, gameTime, chunks);
+        settlements.put(s.id(), s);
+        colony.settlements().add(s.id());
+        index(s);
+        setDirty();
+        return s;
+    }
+
+    /**
+     * Removes a settlement and its claims. If it was the capital, the next oldest settlement
+     * becomes capital; if the colony is left empty, the colony is removed too.
+     */
+    public void removeSettlement(Settlement s) {
+        settlements.remove(s.id());
+        villagers.values().removeIf(v -> v.settlementId().equals(s.id()));
+        unindex(s);
+        Colony colony = colonies.get(s.colonyId());
+        if (colony != null) {
+            colony.settlements().remove(s.id());
+            // The capital is never handed on: disbanding it disbands the colony (see SettlementService).
+            if (colony.settlements().isEmpty()) {
+                colonies.remove(colony.id());
+                colonyByOwner.remove(colony.owner());
+            }
+        }
+        setDirty();
+    }
+
+    private void index(Settlement s) {
+        Map<Long, UUID> claims = claimIndex.computeIfAbsent(s.dimension(), k -> new HashMap<>());
+        for (long c : s.chunks()) {
+            claims.put(c, s.id());
+        }
+        hallIndex.computeIfAbsent(s.dimension(), k -> new HashMap<>()).put(s.townHall().asLong(), s.id());
+    }
+
+    private void unindex(Settlement s) {
+        Map<Long, UUID> claims = claimIndex.get(s.dimension());
+        if (claims != null) {
+            for (long c : s.chunks()) {
+                claims.remove(c, s.id());
+            }
+        }
+        Map<Long, UUID> halls = hallIndex.get(s.dimension());
+        if (halls != null) {
+            halls.remove(s.townHall().asLong(), s.id());
+        }
+    }
+
+    // ---- persistence ----
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag cl = new ListTag();
+        for (Colony c : colonies.values()) {
+            cl.add(c.save());
+        }
+        ListTag sl = new ListTag();
+        for (Settlement s : settlements.values()) {
+            sl.add(s.save());
+        }
+        ListTag ml = new ListTag();
+        for (Map.Entry<String, Map<Long, List<Box>>> dim : marks.entrySet()) {
+            for (Map.Entry<Long, List<Box>> e : dim.getValue().entrySet()) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim.getKey());
+                m.putLong("controller", e.getKey());
+                int[] flat = new int[e.getValue().size() * 6];
+                int i = 0;
+                for (Box b : e.getValue()) {
+                    flat[i++] = b.minX(); flat[i++] = b.minY(); flat[i++] = b.minZ();
+                    flat[i++] = b.maxX(); flat[i++] = b.maxY(); flat[i++] = b.maxZ();
+                }
+                m.putIntArray("boxes", flat);
+                ml.add(m);
+            }
+        }
+        tag.put("colonies", cl);
+        tag.put("settlements", sl);
+        tag.put("marks", ml);
+        ListTag fl = new ListTag();
+        for (Map.Entry<String, Map<Long, ItemStack>> dim : filters.entrySet()) {
+            for (Map.Entry<Long, ItemStack> e : dim.getValue().entrySet()) {
+                CompoundTag f = new CompoundTag();
+                f.putString("dimension", dim.getKey());
+                f.putLong("container", e.getKey());
+                f.put("item", e.getValue().save(registries));
+                fl.add(f);
+            }
+        }
+        tag.put("filters", fl);
+        ListTag vl = new ListTag();
+        for (VillagerRecord v : villagers.values()) vl.add(v.save());
+        tag.put("villagers", vl);
+        return tag;
+    }
+
+    private static ConcordData load(CompoundTag tag, HolderLookup.Provider registries) {
+        ConcordData data = new ConcordData();
+        for (Tag t : tag.getList("colonies", Tag.TAG_COMPOUND)) {
+            Colony c = Colony.load((CompoundTag) t);
+            data.colonies.put(c.id(), c);
+            data.colonyByOwner.put(c.owner(), c.id());
+        }
+        for (Tag t : tag.getList("settlements", Tag.TAG_COMPOUND)) {
+            Settlement s = Settlement.load((CompoundTag) t);
+            data.settlements.put(s.id(), s);
+            data.index(s);
+        }
+        for (Tag t : tag.getList("marks", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            int[] f = m.getIntArray("boxes");
+            List<Box> boxes = new ArrayList<>();
+            for (int i = 0; i + 5 < f.length; i += 6) {
+                boxes.add(new Box(f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 4], f[i + 5]));
+            }
+            data.marks.computeIfAbsent(m.getString("dimension"), k -> new HashMap<>()).put(m.getLong("controller"), boxes);
+        }
+        for (Tag t : tag.getList("villagers", Tag.TAG_COMPOUND)) {
+            VillagerRecord v = VillagerRecord.load((CompoundTag) t);
+            data.villagers.put(v.id(), v);
+        }
+        for (Tag t : tag.getList("filters", Tag.TAG_COMPOUND)) {
+            CompoundTag f = (CompoundTag) t;
+            if (!f.contains("item")) continue;
+            ItemStack.parse(registries, f.get("item")).ifPresent(item ->
+                    data.filters.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>())
+                            .put(f.getLong("container"), item));
+        }
+        return data;
+    }
+}

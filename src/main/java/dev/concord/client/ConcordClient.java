@@ -1,0 +1,130 @@
+package dev.concord.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.concord.Concord;
+import dev.concord.ConcordRegistry;
+import dev.concord.network.ClaimsRequestPayload;
+import dev.concord.network.SaveMarksPayload;
+import dev.concord.network.RequestAdminPayload;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+/** Client-only setup. Never loaded on a dedicated server. */
+@Mod(value = Concord.MODID, dist = Dist.CLIENT)
+public final class ConcordClient {
+    private static final String CATEGORY = "key.categories.concord";
+    public static final KeyMapping OPEN_ADMIN = new KeyMapping("key.concord.admin", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
+    public static final KeyMapping OPEN_MAP = new KeyMapping("key.concord.map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
+    public static final KeyMapping TOGGLE_BORDERS = new KeyMapping("key.concord.borders", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+
+    private static long lastBorderChunk = Long.MIN_VALUE;
+    private static int ticksSinceBorderRequest;
+    private static boolean saveSentThisPress;
+
+    public ConcordClient(IEventBus modBus, ModContainer container) {
+        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        modBus.addListener(ConcordClient::registerKeys);
+        modBus.addListener(ConcordClient::registerScreens);
+        modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
+                e -> e.registerEntityRenderer(ConcordRegistry.VILLAGER.get(), ConcordVillagerRenderer::new));
+        NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(WorldOverlay::onRenderLevel);
+        NeoForge.EVENT_BUS.addListener(ConcordClient::onLogout);
+        NeoForge.EVENT_BUS.addListener(ConcordClient::onClickInput);
+    }
+
+    private static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(OPEN_ADMIN);
+        event.register(OPEN_MAP);
+        event.register(TOGGLE_BORDERS);
+    }
+
+    private static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(ConcordRegistry.STOCKPILE_MENU.get(), StockpileScreen::new);
+    }
+
+    private static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientState.reset();
+        DebugView.reset();
+        lastBorderChunk = Long.MIN_VALUE;
+    }
+
+    /**
+     * Shift + left-click with the marking tool saves its draft instead of hitting anything.
+     * Holding the button fires this every tick, so it only sends once per press.
+     */
+    private static void onClickInput(InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!event.isAttack() || mc.player == null || !mc.player.isShiftKeyDown()
+                || !(mc.player.getMainHandItem().is(ConcordRegistry.MARKING_TOOL.get())
+                || mc.player.getOffhandItem().is(ConcordRegistry.MARKING_TOOL.get()))) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        if (!saveSentThisPress) {
+            saveSentThisPress = true;
+            PacketDistributor.sendToServer(SaveMarksPayload.INSTANCE);
+        }
+    }
+
+    private static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        DevWorld.tick(mc);
+        if (!mc.options.keyAttack.isDown()) {
+            saveSentThisPress = false;
+        }
+        boolean inWorld = mc.player != null && mc.screen == null;
+
+        while (OPEN_ADMIN.consumeClick()) {
+            if (inWorld) PacketDistributor.sendToServer(RequestAdminPayload.INSTANCE);
+        }
+        while (OPEN_MAP.consumeClick()) {
+            if (inWorld) openMap();
+        }
+        while (TOGGLE_BORDERS.consumeClick()) {
+            if (inWorld) toggleBorders();
+        }
+
+        if (mc.player != null && ClientState.bordersOn()) {
+            long chunk = mc.player.chunkPosition().toLong();
+            ticksSinceBorderRequest++;
+            if (chunk != lastBorderChunk || ticksSinceBorderRequest >= ClientState.BORDER_REFRESH_TICKS) {
+                lastBorderChunk = chunk;
+                ticksSinceBorderRequest = 0;
+                PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.BORDER_RADIUS, false));
+            }
+        }
+    }
+
+    public static void openMap() {
+        PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapRadius, true));
+    }
+
+    public static void toggleBorders() {
+        Minecraft mc = Minecraft.getInstance();
+        boolean on = !ClientState.bordersOn();
+        ClientState.setBordersOn(on);
+        lastBorderChunk = Long.MIN_VALUE;
+        if (mc.player != null) {
+            mc.player.displayClientMessage(Component.translatable(on ? "concord.borders.on" : "concord.borders.off"), true);
+        }
+    }
+}

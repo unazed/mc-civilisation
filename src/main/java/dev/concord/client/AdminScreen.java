@@ -1,0 +1,391 @@
+package dev.concord.client;
+
+import dev.concord.network.AdminSnapshotPayload;
+import dev.concord.network.AdminSnapshotPayload.SettlementView;
+import dev.concord.network.AdminSnapshotPayload.VillagerView;
+import dev.concord.network.SetPolicyPayload;
+import dev.concord.sim.Loyalty;
+import dev.concord.sim.Policies;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The administration menu. Tabs: Overview (every settlement at a glance, with alerts),
+ * Settlement (one settlement's numbers and its villagers), Policies (one settlement's rules),
+ * and Map (opens the claim map).
+ */
+public class AdminScreen extends Screen {
+    private enum Tab { OVERVIEW, SETTLEMENT, POLICIES }
+
+    private static final int MAX_WIDTH = 460;
+    /** The settlement tab's left column (numbers and villager list); details sit right of the divider. */
+    private static final int COLUMN = 200;
+    private static final int ROW = 12;
+    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, RED = 0xFFFF6060, GREEN = 0xFF80E080;
+    /** How long the "apply to all" button waits for its confirming second click. */
+    private static final long CONFIRM_MS = 4000;
+
+    private AdminSnapshotPayload snapshot;
+    private Tab tab = Tab.OVERVIEW;
+    private int selected;
+    private int villager = -1;
+    private long confirmUntil;
+
+    public AdminScreen(AdminSnapshotPayload snapshot) {
+        super(Component.translatable("concord.screen.admin.title"));
+        this.snapshot = snapshot;
+    }
+
+    /** New data from the server: keep the tab and selection, rebuild the widgets. */
+    public void update(AdminSnapshotPayload snapshot) {
+        this.snapshot = snapshot;
+        rebuildWidgets();
+    }
+
+    private int panelWidth() {
+        return Math.min(MAX_WIDTH, width - 24);
+    }
+
+    private int left() {
+        return width / 2 - panelWidth() / 2;
+    }
+
+    private SettlementView current() {
+        List<SettlementView> list = snapshot.settlements();
+        if (list.isEmpty()) return null;
+        selected = Math.floorMod(selected, list.size());
+        return list.get(selected);
+    }
+
+    @Override
+    protected void init() {
+        int left = left();
+        int tw = (panelWidth() - 12) / 4;
+        tabButton(Tab.OVERVIEW, "concord.screen.admin.tab.overview", left, tw);
+        tabButton(Tab.SETTLEMENT, "concord.screen.admin.tab.settlement", left + (tw + 4), tw);
+        tabButton(Tab.POLICIES, "concord.screen.admin.tab.policies", left + (tw + 4) * 2, tw);
+        addRenderableWidget(Button.builder(Component.translatable("concord.screen.admin.tab.map"), b -> {
+            onClose();
+            ConcordClient.openMap();
+        }).bounds(left + (tw + 4) * 3, 10, tw, 20).build());
+
+        int bw = 96, by = height - 28;
+        addRenderableWidget(Button.builder(Component.translatable("concord.screen.admin.borders"), b -> {
+            onClose();
+            ConcordClient.toggleBorders();
+        }).bounds(width / 2 - bw - 4, by, bw, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+                .bounds(width / 2 + 4, by, bw, 20).build());
+
+        SettlementView s = current();
+        if (s == null || tab == Tab.OVERVIEW) return;
+
+        // Settlement picker.
+        boolean several = snapshot.settlements().size() > 1;
+        Button prevBtn = Button.builder(Component.literal("<"), b -> pick(-1)).bounds(left, 36, 20, 20).build();
+        Button nextBtn = Button.builder(Component.literal(">"), b -> pick(1)).bounds(left + panelWidth() - 20, 36, 20, 20).build();
+        prevBtn.active = several;
+        nextBtn.active = several;
+        addRenderableWidget(prevBtn);
+        addRenderableWidget(nextBtn);
+
+        if (tab == Tab.SETTLEMENT) {
+            // Opens a screen that confirms and asks where the villagers go.
+            Component label = Component.translatable(s.summary().capital() ? "concord.screen.admin.disband_colony" : "concord.screen.admin.disband");
+            addRenderableWidget(Button.builder(label, b -> minecraft.setScreen(new DisbandScreen(this, snapshot, s)))
+                    .bounds(left, height - 58, COLUMN, 20).build());
+        }
+
+        if (tab == Tab.POLICIES) {
+            int y = 66;
+            for (Policies.Policy p : Policies.ALL) {
+                String chosen = s.policy(p.id());
+                addRenderableWidget(Button.builder(Component.translatable("concord.policy." + p.id() + "." + chosen), b -> {
+                    int i = p.options().indexOf(chosen);
+                    String next = p.options().get((i + 1) % p.options().size());
+                    PacketDistributor.sendToServer(new SetPolicyPayload(s.summary().id(), p.id(), next, false));
+                }).bounds(left + panelWidth() - 150, y, 150, 20).build());
+                y += 44;
+            }
+            boolean confirming = System.currentTimeMillis() < confirmUntil;
+            Component label = confirming
+                    ? Component.translatable("concord.screen.admin.apply_all_confirm", snapshot.settlements().size()).withStyle(ChatFormatting.RED)
+                    : Component.translatable("concord.screen.admin.apply_all");
+            Button apply = Button.builder(label, b -> {
+                if (System.currentTimeMillis() < confirmUntil) {
+                    confirmUntil = 0;
+                    PacketDistributor.sendToServer(new SetPolicyPayload(s.summary().id(), "", "", true));
+                } else {
+                    confirmUntil = System.currentTimeMillis() + CONFIRM_MS;
+                    rebuildWidgets();
+                }
+            }).bounds(left, y + 4, panelWidth(), 20).build();
+            apply.active = snapshot.settlements().size() > 1;
+            addRenderableWidget(apply);
+        }
+    }
+
+    private void tabButton(Tab t, String key, int x, int w) {
+        Button b = Button.builder(Component.translatable(key), btn -> {
+            tab = t;
+            villager = -1;
+            rebuildWidgets();
+        }).bounds(x, 10, w, 20).build();
+        b.active = tab != t;
+        addRenderableWidget(b);
+    }
+
+    private void pick(int step) {
+        selected += step;
+        villager = -1;
+        confirmUntil = 0;
+        rebuildWidgets();
+    }
+
+    @Override
+    public void tick() {
+        // Let the confirm prompt lapse back to the normal button.
+        long now = System.currentTimeMillis();
+        if (confirmUntil != 0 && now >= confirmUntil) {
+            confirmUntil = 0;
+            rebuildWidgets();
+        }
+    }
+
+    // ---- drawing ----
+
+    /** The usual blurred world, plus a dark panel behind the content so text stays readable. */
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        int left = left();
+        g.fill(left - 10, 4, left + panelWidth() + 10, height - 4, 0xC0101010);
+        g.renderOutline(left - 10, 4, panelWidth() + 20, height - 8, 0xFF3A3A3A);
+        if (tab != Tab.OVERVIEW) {
+            g.fill(left - 10, 61, left + panelWidth() + 10, 62, 0xFF3A3A3A); // under the settlement picker
+        }
+        if (tab == Tab.SETTLEMENT && current() != null) {
+            g.fill(left + COLUMN + 6, 62, left + COLUMN + 7, height - 34, 0xFF3A3A3A); // column divider
+        }
+        g.fill(left - 10, height - 34, left + panelWidth() + 10, height - 33, 0xFF3A3A3A); // above the bottom buttons
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        if (!snapshot.hasColony()) {
+            g.drawCenteredString(font, Component.translatable("concord.screen.admin.no_colony"), width / 2, 60, GREY);
+            return;
+        }
+        switch (tab) {
+            case OVERVIEW -> overview(g);
+            case SETTLEMENT -> settlement(g, mouseX, mouseY);
+            case POLICIES -> policies(g);
+        }
+    }
+
+    private void overview(GuiGraphics g) {
+        int left = left(), y = 40;
+        g.drawString(font, Component.translatable("concord.screen.admin.colony", snapshot.colonyName()), left, y, GOLD);
+        y += ROW + 6;
+        for (SettlementView s : snapshot.settlements()) {
+            String name = s.summary().name() + (s.summary().capital() ? " ★" : "");
+            g.drawString(font, name, left, y, WHITE);
+            g.drawString(font, Component.translatable("concord.screen.admin.population", s.villagers().size()), left + 120, y, GREY);
+            if (!s.villagers().isEmpty()) {
+                double loyalty = s.averageLoyalty();
+                g.drawString(font, bandText(loyalty), left + 200, y, bandColour(loyalty));
+            }
+            g.drawString(font, foodText(s), left + 270, y, GREY);
+            y += ROW;
+            for (Component alert : alerts(s)) {
+                g.drawString(font, alert, left + 10, y, RED);
+                y += ROW;
+            }
+            y += 4;
+            if (y > height - 50) break;
+        }
+    }
+
+    private List<Component> alerts(SettlementView s) {
+        java.util.ArrayList<Component> out = new java.util.ArrayList<>();
+        if (!s.summary().enclosed()) out.add(Component.translatable("concord.screen.admin.broken"));
+        if (!s.villagers().isEmpty()) {
+            if (s.stockpiles() == 0) out.add(Component.translatable("concord.screen.admin.alert.no_stockpile"));
+            else if (days(s) < 1) out.add(Component.translatable("concord.screen.admin.alert.food"));
+            if (s.beds() < s.villagers().size()) {
+                out.add(Component.translatable("concord.screen.admin.alert.beds", s.villagers().size() - s.beds()));
+            }
+        }
+        return out;
+    }
+
+    private double days(SettlementView s) {
+        int n = s.villagers().size();
+        return n == 0 ? Double.POSITIVE_INFINITY : s.food() / (n * (double) snapshot.mealsPerDay());
+    }
+
+    private Component foodText(SettlementView s) {
+        double d = days(s);
+        return Double.isInfinite(d)
+                ? Component.translatable("concord.screen.admin.food_meals", fmt(s.food()))
+                : Component.translatable("concord.screen.admin.food_days", fmt(d));
+    }
+
+    private void header(GuiGraphics g, SettlementView s) {
+        String name = s.summary().name() + (s.summary().capital() ? " ★" : "");
+        g.drawCenteredString(font, name, width / 2, 42, GOLD);
+    }
+
+    private void settlement(GuiGraphics g, int mouseX, int mouseY) {
+        SettlementView s = current();
+        if (s == null) return;
+        header(g, s);
+        int left = left(), y = 66;
+        int n = s.villagers().size();
+        g.drawString(font, Component.translatable("concord.screen.admin.population", n), left, y, WHITE);
+        y += ROW;
+        if (n > 0) {
+            double l = s.averageLoyalty();
+            g.drawString(font, Component.translatable("concord.screen.admin.avg_loyalty", Math.round(l), bandText(l)), left, y, bandColour(l));
+            y += ROW;
+        }
+        g.drawString(font, n == 0 ? Component.translatable("concord.screen.admin.food_line_meals", fmt(s.food()))
+                : Component.translatable("concord.screen.admin.food_line", fmt(s.food()), fmt(days(s))), left, y, WHITE);
+        y += ROW;
+        g.drawString(font, Component.translatable("concord.screen.admin.beds", s.beds(), n), left, y, s.beds() < n ? RED : WHITE);
+        y += ROW;
+        g.drawString(font, Component.translatable("concord.screen.admin.stockpiles", s.stockpiles()), left, y, WHITE);
+        y += ROW + 8;
+
+        g.fill(left, y - 5, left + COLUMN, y - 4, 0xFF3A3A3A); // between the numbers and the villager list
+        g.drawString(font, Component.translatable("concord.screen.admin.villagers"), left, y, GOLD);
+        y += ROW;
+        int listTop = y;
+        for (int i = 0; i < n; i++) {
+            VillagerView v = s.villagers().get(i);
+            int ry = listTop + i * ROW;
+            if (ry > height - 72) break; // stop above the disband button
+            boolean hover = mouseX >= left && mouseX < left + COLUMN && mouseY >= ry - 1 && mouseY < ry + ROW - 1;
+            if (i == villager || hover) g.fill(left - 2, ry - 2, left + COLUMN, ry + ROW - 2, i == villager ? 0x60FFFFFF : 0x30FFFFFF);
+            g.drawString(font, v.name(), left, ry, WHITE);
+            String score = String.valueOf(Math.round(v.loyalty()));
+            g.drawString(font, score, left + COLUMN - 4 - font.width(score), ry, bandColour(v.loyalty()));
+        }
+        if (villager >= 0 && villager < n) {
+            villagerDetail(g, s.villagers().get(villager), left + COLUMN + 16, 66);
+        } else if (n > 0) {
+            g.drawString(font, Component.translatable("concord.screen.admin.pick_villager"), left + COLUMN + 16, 66, GREY);
+        }
+    }
+
+    private void villagerDetail(GuiGraphics g, VillagerView v, int x, int y) {
+        g.drawString(font, v.name(), x, y, GOLD);
+        y += ROW;
+        double l = v.loyalty();
+        g.drawString(font, Component.translatable("concord.screen.admin.loyalty", Math.round(l), bandText(l)), x, y, bandColour(l));
+        y += ROW + 4;
+        y = factor(g, x, y, "food", v.food(), Loyalty.FOOD);
+        y = factor(g, x, y, "housing", v.housing(), Loyalty.HOUSING);
+        for (String pending : new String[]{"pay", "work", "amenities"}) {
+            g.drawString(font, Component.translatable("concord.screen.admin.factor." + pending), x, y, GREY);
+            g.drawString(font, Component.translatable("concord.screen.admin.factor.pending"), x + 70, y, 0xFF707070);
+            y += ROW;
+        }
+        y += 4;
+        g.drawString(font, Component.translatable("concord.screen.admin.meals"), x, y, WHITE);
+        // Recent meals as little bars, oldest on the left.
+        int bx = x + 70;
+        if (v.meals().isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.no_meals"), bx, y, GREY);
+        }
+        for (double m : v.meals()) {
+            int h = (int) Math.round(m * 8);
+            g.fill(bx, y + 8 - h, bx + 5, y + 8, m >= 1 ? 0xFF80E080 : m > 0 ? 0xFFE0C060 : 0xFFFF6060);
+            g.fill(bx, y + 8, bx + 5, y + 9, 0xFF606060);
+            bx += 7;
+        }
+        y += ROW + 4;
+        long days = v.tenureTicks() / 24000;
+        g.drawString(font, Component.translatable("concord.screen.admin.tenure", days), x, y, GREY);
+        y += ROW;
+        g.drawString(font, Component.translatable(v.embodied() ? "concord.screen.admin.embodied" : "concord.screen.admin.simulated"), x, y, GREY);
+    }
+
+    private int factor(GuiGraphics g, int x, int y, String key, double value, double weight) {
+        g.drawString(font, Component.translatable("concord.screen.admin.factor." + key), x, y, WHITE);
+        int col = value >= 1 ? GREEN : value > 0 ? 0xFFE0C060 : RED;
+        g.drawString(font, Math.round(value * 100) + "%", x + 70, y, col);
+        g.drawString(font, "+" + fmt(value * weight) + " / " + fmt(weight), x + 110, y, GREY);
+        return y + ROW;
+    }
+
+    private void policies(GuiGraphics g) {
+        SettlementView s = current();
+        if (s == null) return;
+        header(g, s);
+        int left = left(), y = 66;
+        for (Policies.Policy p : Policies.ALL) {
+            String chosen = s.policy(p.id());
+            g.drawString(font, Component.translatable("concord.policy." + p.id()), left, y + 6, WHITE);
+            List<FormattedCharSequence> desc = font.split(
+                    Component.translatable("concord.policy." + p.id() + "." + chosen + ".desc"), panelWidth());
+            int dy = y + 24;
+            for (FormattedCharSequence line : desc) {
+                g.drawString(font, line, left, dy, GREY);
+                dy += 10;
+            }
+            y += 44;
+        }
+        g.drawString(font, Component.translatable("concord.screen.admin.policies_note"), left, y + 30, GREY);
+    }
+
+    private static Component bandText(double loyalty) {
+        return Component.translatable("concord.loyalty." + Loyalty.band(loyalty).name().toLowerCase(Locale.ROOT));
+    }
+
+    private static int bandColour(double loyalty) {
+        return switch (Loyalty.band(loyalty)) {
+            case THRIVING -> 0xFF60E0E0;
+            case CONTENT -> GREEN;
+            case UNSETTLED -> 0xFFE0C060;
+            case RESTLESS -> RED;
+        };
+    }
+
+    private static String fmt(double v) {
+        return v >= 10 || v == Math.floor(v) ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v);
+    }
+
+    // ---- input ----
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        SettlementView s = current();
+        if (tab != Tab.SETTLEMENT || s == null || button != 0) return false;
+        int left = left();
+        int listTop = 66 + ROW * (s.villagers().isEmpty() ? 4 : 5) + 8 + ROW;
+        if (mouseX >= left && mouseX < left + COLUMN && mouseY >= listTop - 1) {
+            int i = (int) ((mouseY - listTop + 1) / ROW);
+            if (i < s.villagers().size()) {
+                villager = i == villager ? -1 : i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

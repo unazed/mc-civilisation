@@ -1,0 +1,123 @@
+package dev.concord;
+
+import com.mojang.serialization.Codec;
+import dev.concord.network.MarksPayload;
+import dev.concord.room.Box;
+import net.minecraft.Util;
+import net.minecraft.network.codec.ByteBufCodecs;
+import java.util.List;
+import java.util.stream.IntStream;
+import dev.concord.block.StockpileBlock;
+import dev.concord.debug.DebugToolItem;
+import dev.concord.entity.ConcordVillager;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraft.world.item.Rarity;
+import dev.concord.block.TownHallBlock;
+import dev.concord.menu.StockpileMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import dev.concord.item.MarkingToolItem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public final class ConcordRegistry {
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Concord.MODID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Concord.MODID);
+    public static final DeferredRegister.DataComponents COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Concord.MODID);
+
+    // ---- data components ----
+
+    private static final Codec<Box> BOX_CODEC = Codec.INT_STREAM.comapFlatMap(
+            s -> Util.fixedSize(s, 6).map(a -> new Box(a[0], a[1], a[2], a[3], a[4], a[5])),
+            b -> IntStream.of(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()));
+
+    /** The controller a marking tool is bound to. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<GlobalPos>> BOUND_CONTROLLER =
+            COMPONENTS.registerComponentType("bound_controller",
+                    b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
+
+    /** The first corner of a box being marked. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> MARK_CORNER =
+            COMPONENTS.registerComponentType("mark_corner",
+                    b -> b.persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC));
+
+    /** The boxes being edited, unsaved until shift + left-click. Starts as the controller's saved boxes. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<Box>>> MARK_DRAFT =
+            COMPONENTS.registerComponentType("mark_draft",
+                    b -> b.persistent(BOX_CODEC.listOf()).networkSynchronized(MarksPayload.BOX_CODEC.apply(ByteBufCodecs.list())));
+
+    // ---- blocks ----
+
+    public static final DeferredBlock<TownHallBlock> TOWN_HALL = BLOCKS.register("town_hall",
+            () -> new TownHallBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    public static final DeferredBlock<StockpileBlock> STOCKPILE = BLOCKS.register("stockpile",
+            () -> new StockpileBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    // ---- items ----
+
+    public static final DeferredItem<BlockItem> TOWN_HALL_ITEM = ITEMS.registerSimpleBlockItem("town_hall", TOWN_HALL);
+
+    public static final DeferredItem<BlockItem> STOCKPILE_ITEM = ITEMS.registerSimpleBlockItem("stockpile", STOCKPILE);
+
+    // ---- entities ----
+
+    public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Concord.MODID);
+
+    public static final DeferredHolder<EntityType<?>, EntityType<ConcordVillager>> VILLAGER = ENTITIES.register("villager",
+            () -> EntityType.Builder.of(ConcordVillager::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(10)
+                    .build("villager"));
+
+    // ---- menus ----
+
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Concord.MODID);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<StockpileMenu>> STOCKPILE_MENU =
+            MENUS.register("stockpile", () -> IMenuTypeExtension.create(StockpileMenu::new));
+
+    public static final DeferredItem<DebugToolItem> DEBUG_TOOL = ITEMS.register("debug_tool",
+            () -> new DebugToolItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final DeferredItem<MarkingToolItem> MARKING_TOOL = ITEMS.register("marking_tool",
+            () -> new MarkingToolItem(new Item.Properties().stacksTo(1)));
+
+    private ConcordRegistry() {
+    }
+
+    static void register(IEventBus modBus) {
+        COMPONENTS.register(modBus);
+        BLOCKS.register(modBus);
+        ITEMS.register(modBus);
+        MENUS.register(modBus);
+        ENTITIES.register(modBus);
+        modBus.addListener(EntityAttributeCreationEvent.class,
+                e -> e.put(VILLAGER.get(), ConcordVillager.createAttributes().build()));
+    }
+}
