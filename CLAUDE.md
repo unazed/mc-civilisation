@@ -9,7 +9,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **GUIs: describe or mock up the layout first** and get a yes before building or changing one.
 - **Build GUIs from the kit in `client/ui`**: `ShellScreen` (sidebar + pages) or `KitScreen` (a plain
   screen), `Page`, `Sidebar`, `Popup`, and `Table` for anything in rows (columns of text or `Cell`s:
-  text, stepper, dropdown, toggle, link, expander; `form()` for a list of labelled controls), `Tree`
+  text, stepper, dropdown, toggle, link, expander, bars; `form()` for a list of labelled controls), `Tabs`
+  (a row of tabs over an area; the open tab is kept per key for the session), `Tree`
   (groups with children as table rows) and `Folds` (fold state; lists that can grow without limit
   start folded, `Folds.closed()`) and `Split` (draggable divider between side-by-side areas,
   remembered for the session) and `Chart` (a time chart: stacked panes by unit sharing one x
@@ -18,7 +19,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Keep GUIs lean.** No obvious or explanatory filler (formulas, "materials come from the stockpiles").
   Tooltips for breakdowns are welcome.
 - **Job-specific information lives in its controller's screen** (e.g. farm labour in the Farm screen),
-  not in the admin menu.
+  not in the admin menu. A villager's own share (their fields and load in People → Work) is fine.
 - Don't turn discussion-only topics into code or docs unless asked.
 - Say when a change needs a fresh world (`-PfreshWorld`) or a new marking tool.
 - Terminology: a **plot** is one farmland block; a **field** is a connected group of plots.
@@ -88,10 +89,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 | `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` and goals (`SleepAtHome`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
-| `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord` (traits, due tick), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
+| `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |
-| `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
+| `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
 | `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Market, Buildings, Policies |
 | `debug` | Debug tool: controller inspect; mob path tracking plus a chat log of goal changes (`PathTracker`) |
 

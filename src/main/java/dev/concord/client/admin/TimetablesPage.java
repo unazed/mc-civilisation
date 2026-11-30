@@ -202,28 +202,7 @@ public final class TimetablesPage implements Page {
                 : Component.translatable("concord.screen.timetables.hours", hours);
         if (naming == null) g.drawString(font, total, e.right() - font.width(total), e.y(), over > 0 ? AMBER : GREY);
 
-        int sy = e.y() + 16, cw = Math.max(1, e.w() / 24);
-        for (int h = 0; h < 24; h++) {
-            int colour = 0xFF303030;
-            for (BlockView bl : t.blocks()) {
-                if (!Timetables.covers(bl.block().mask(), h)) continue;
-                colour = COLOURS.getOrDefault(bl.kind(), GREY);
-                if (!Timetables.covers(v.effective(bl), h)) colour = dim(colour); // outside its window: doesn't count
-            }
-            g.fill(e.x() + h * cw, sy, e.x() + (h + 1) * cw - 1, sy + STRIP_H, colour);
-        }
-        for (AdminSnapshotPayload.MealView m : t.meals()) {
-            int mx = e.x() + m.hour() * cw;
-            g.fill(mx - 1, sy - 4, mx + 2, sy - 1, GREEN);
-            ui.tooltipIf(new Rect(mx - 2, sy - 5, 5, 5), List.of(Component.translatable("concord.screen.timetables.meal",
-                    String.format("%02d:00", m.hour()), Component.translatable("concord.screen.timetables.meal." + m.kind()))));
-        }
-        var level = net.minecraft.client.Minecraft.getInstance().level;
-        if (level != null) {
-            int nx = e.x() + (int) Math.round(Timetables.hours(level.getDayTime()) * cw);
-            g.fill(nx - 1, sy + STRIP_H + 1, nx + 2, sy + STRIP_H + 4, RED);
-        }
-        for (int h = 0; h < 24; h += 6) g.drawString(font, String.format("%02d", h), e.x() + h * cw, sy + STRIP_H + 5, DIM);
+        strip(g, ui, v, t, e.x(), e.y() + 16, Math.max(1, e.w() / 24), false);
 
         blocks.setRows(java.util.stream.IntStream.range(0, t.blocks().size()).boxed().toList());
         blocks.render(g, ui, blocksRect(e));
@@ -239,6 +218,43 @@ public final class TimetablesPage implements Page {
     }
 
     /** A colour at a third of its brightness. */
+    /**
+     * A day as a strip of 24 hours, cw wide each, from y: blocks in their kinds' colours (dimmed
+     * outside their windows), meal marks above, now under it, hour labels below. With tips,
+     * hovering an hour names its block and span. Returns the y under it.
+     */
+    static int strip(GuiGraphics g, UiContext ui, TimetablesView v, TimetableView t, int x, int y, int cw, boolean tips) {
+        for (int h = 0; h < 24; h++) {
+            int colour = 0xFF303030;
+            BlockView at = null;
+            for (BlockView bl : t.blocks()) {
+                if (!Timetables.covers(bl.block().mask(), h)) continue;
+                at = bl;
+                colour = COLOURS.getOrDefault(bl.kind(), GREY);
+                if (!Timetables.covers(v.effective(bl), h)) colour = dim(colour); // outside its window: doesn't count
+            }
+            g.fill(x + h * cw, y, x + (h + 1) * cw - 1, y + STRIP_H, colour);
+            if (tips && at != null) {
+                ui.tooltipIf(new Rect(x + h * cw, y, cw, STRIP_H), List.of(Component.translatable("concord.screen.timetables.tip.block",
+                        Component.translatable("concord.timetable.kind." + at.kind()), String.format("%02d:00", at.start()),
+                        String.format("%02d:00", at.end() % 24))));
+            }
+        }
+        for (AdminSnapshotPayload.MealView m : t.meals()) {
+            int mx = x + m.hour() * cw;
+            g.fill(mx - 1, y - 4, mx + 2, y - 1, GREEN);
+            ui.tooltipIf(new Rect(mx - 2, y - 5, 5, 5), List.of(Component.translatable("concord.screen.timetables.meal",
+                    String.format("%02d:00", m.hour()), Component.translatable("concord.screen.timetables.meal." + m.kind()))));
+        }
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level != null) {
+            int nx = x + (int) Math.round(Timetables.hours(level.getDayTime()) * cw);
+            g.fill(nx - 1, y + STRIP_H + 1, nx + 2, y + STRIP_H + 4, RED);
+        }
+        for (int h = 0; h < 24; h += 6) g.drawString(ui.font(), String.format("%02d", h), x + h * cw, y + STRIP_H + 5, DIM);
+        return y + STRIP_H + 14;
+    }
+
     private static int dim(int c) {
         return 0xFF000000 | ((c >> 16 & 0xFF) / 3) << 16 | ((c >> 8 & 0xFF) / 3) << 8 | (c & 0xFF) / 3;
     }

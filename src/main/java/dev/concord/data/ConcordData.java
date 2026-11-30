@@ -168,6 +168,12 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Records who a newborn's parent is and when it was born. */
+    public void setParent(VillagerRecord child, VillagerRecord parent, long bornAt) {
+        child.setParent(parent.id(), parent.name(), bornAt);
+        setDirty();
+    }
+
     /** The game tick before which a villager can't check for a birth. */
     public void setRestUntil(VillagerRecord v, long tick) {
         v.setRestUntil(tick);

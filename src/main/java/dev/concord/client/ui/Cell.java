@@ -10,7 +10,8 @@ import java.util.function.IntConsumer;
 /**
  * What a Table cell shows and does. Text by default; a stepper ("-  value  +": click either half,
  * shift for a big step), a dropdown ("value ▾": a Popup under the cell), a toggle (yes / no), a
- * link (text that does something) or an expander (folds a Tree group). Kinds can differ row by row, so a table also works as a form.
+ * link (text that does something), an expander (folds a Tree group) or bars (a signal-strength meter: so many of
+ * n rising bars lit). Kinds can differ row by row, so a table also works as a form.
  */
 public interface Cell {
     int WHITE = 0xFFFFFFFF, LINK = 0xFFA0C8FF;
@@ -51,6 +52,29 @@ public interface Cell {
             case RIGHT -> r.right() - 4 - sw;
         };
         Page.text(g, font, s, x, r.y() + (r.h() - 8) / 2, r.w() - 6, colour);
+    }
+
+    /** Signal-strength bars: the first lit of n rising bars in colour, the rest dark. */
+    static Cell bars(int lit, int n, int colour) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                int w = n * 3 - 1, tall = Math.min(r.h() - 2, 2 * n);
+                int x = switch (align) {
+                    case LEFT -> r.x() + 2;
+                    case CENTRE -> r.x() + (r.w() - w) / 2;
+                    case RIGHT -> r.right() - 4 - w;
+                };
+                int base = r.y() + (r.h() + tall) / 2;
+                for (int i = 0; i < n; i++) {
+                    int h = Math.max(1, tall * (i + 1) / n);
+                    g.fill(x + i * 3, base - h, x + i * 3 + 2, base, i < lit ? colour : 0xFF3A3A3A);
+                }
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return n * 3 + 5;
+            }
+        };
     }
 
     static Cell text(String s, int colour) {

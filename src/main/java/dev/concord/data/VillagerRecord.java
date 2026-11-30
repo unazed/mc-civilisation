@@ -37,6 +37,10 @@ public final class VillagerRecord {
     private double foresight, optimism;
     /** The game tick a child is due (-1: not expecting), and the tick they can check for another (newborns, parents). */
     private long due = -1, restUntil;
+    /** For villagers born in the colony: the parent (who may since have died), their name, and the tick of the birth (-1: arrived). */
+    private UUID parent;
+    private String parentName = "";
+    private long bornAt = -1;
 
     public VillagerRecord(UUID id, UUID settlementId, String name, long arrivedGameTime) {
         this.id = id;
@@ -79,6 +83,25 @@ public final class VillagerRecord {
 
     void setRestUntil(long tick) {
         this.restUntil = tick;
+    }
+
+    /** The parent's id, or null for a villager who arrived rather than being born here. */
+    public UUID parent() {
+        return parent;
+    }
+
+    public String parentName() {
+        return parentName;
+    }
+
+    public long bornAt() {
+        return bornAt;
+    }
+
+    void setParent(UUID parent, String parentName, long bornAt) {
+        this.parent = parent;
+        this.parentName = parentName;
+        this.bornAt = bornAt;
     }
 
     public UUID id() {
@@ -244,6 +267,11 @@ public final class VillagerRecord {
         t.putDouble("optimism", optimism);
         if (due >= 0) t.putLong("due", due);
         if (restUntil > 0) t.putLong("restUntil", restUntil);
+        if (parent != null) {
+            t.putUUID("parent", parent);
+            t.putString("parentName", parentName);
+            t.putLong("bornAt", bornAt);
+        }
         return t;
     }
 
@@ -268,6 +296,7 @@ public final class VillagerRecord {
         if (t.contains("foresight")) v.setTraits(t.getDouble("foresight"), t.getDouble("optimism"));
         v.due = t.contains("due") ? t.getLong("due") : -1;
         v.restUntil = t.getLong("restUntil");
+        if (t.hasUUID("parent")) v.setParent(t.getUUID("parent"), t.getString("parentName"), t.getLong("bornAt"));
         return v;
     }
 }

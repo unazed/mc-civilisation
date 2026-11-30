@@ -138,7 +138,7 @@ public class FarmScreen extends KitScreen {
 
     // ---- workers ----
 
-    private static String patch(FarmViewPayload.Worker w) {
+    public static String patch(FarmViewPayload.Worker w) {
         List<String> fs = new ArrayList<>();
         for (String f : w.patch().fields()) {
             fs.add(f.endsWith("*") ? Component.translatable("concord.screen.farm.part", f.substring(0, f.length() - 1)).getString() : f);
@@ -147,7 +147,7 @@ public class FarmScreen extends KitScreen {
         return Component.translatable(fs.size() == 1 ? "concord.screen.farm.patch_one" : "concord.screen.farm.patch_many", String.join(", ", fs)).getString();
     }
 
-    private static List<Component> patchTip(FarmViewPayload.Worker w) {
+    public static List<Component> patchTip(FarmViewPayload.Worker w) {
         List<Component> tip = new ArrayList<>();
         tip.add(Component.translatable("concord.screen.farm.tip.plots", w.patch().plots().size()).withColor(GOLD));
         for (String c : w.patch().crops()) tip.add(Component.literal(c));
@@ -167,13 +167,13 @@ public class FarmScreen extends KitScreen {
         return out;
     }
 
-    private static int statusColour(FarmViewPayload.Worker w) {
+    public static int statusColour(FarmViewPayload.Worker w) {
         String s = w.status();
         return s.equals("waiting") || s.equals("tending") ? GREY : s.equals("off_duty") || s.equals("away") ? DIM : GREEN;
     }
 
     /** "32 × 1.25 skill × 1.10 productivity = 44", leaving out parts that are 1. */
-    private static Component carryTip(FarmViewPayload.Capacity c) {
+    public static Component carryTip(FarmViewPayload.Capacity c) {
         StringBuilder b = new StringBuilder(String.valueOf(Math.round(c.base())));
         part(b, c.skill(), "concord.screen.farm.tip.skill");
         part(b, c.dayShare(), "concord.screen.farm.tip.hours");

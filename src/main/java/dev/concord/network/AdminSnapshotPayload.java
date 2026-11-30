@@ -23,7 +23,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Server to client: everything the administration menu shows. Grows as systems are added. */
@@ -121,14 +123,37 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 PayView::new);
     }
 
-    /** Loyalty factors (0..1, food and pay can pass 1), and time served. */
-    public record Factors(double food, double housing, long tenureTicks, PayView pay) {
+    /** Where a villager sleeps: the bed's head (ZERO: none) and its quality (1 in a House, less makeshift, 0 none). */
+    public record Home(BlockPos bed, double quality) {
+        public static final StreamCodec<ByteBuf, Home> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Home::bed,
+                ByteBufCodecs.DOUBLE, Home::quality,
+                Home::new);
+
+        public boolean has() {
+            return quality > 0;
+        }
+    }
+
+    /** Loyalty factors (0..1, food and pay can pass 1), time served, recent meals (each 0..1) and their bed. */
+    public record Factors(double food, double housing, long tenureTicks, PayView pay, List<Double> meals, Home home) {
         public static final StreamCodec<ByteBuf, Factors> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, Factors::food,
                 ByteBufCodecs.DOUBLE, Factors::housing,
                 ByteBufCodecs.VAR_LONG, Factors::tenureTicks,
                 PayView.STREAM_CODEC, Factors::pay,
+                ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), Factors::meals,
+                Home.STREAM_CODEC, Factors::home,
                 Factors::new);
+    }
+
+    /** Ticks worked as a farmer and as a scholar, and, for a farmer, their patch and load as the Farm screen shows them. */
+    public record Work(long farmed, long studied, java.util.Optional<FarmViewPayload.Worker> farm) {
+        public static final StreamCodec<ByteBuf, Work> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, Work::farmed,
+                ByteBufCodecs.VAR_LONG, Work::studied,
+                ByteBufCodecs.optional(FarmViewPayload.Worker.STREAM_CODEC), Work::farm,
+                Work::new);
     }
 
     /**
@@ -150,33 +175,65 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
-    /** Who a villager is: name, traits (0..1), and ticks until their child is due (-1: not expecting). */
-    public record Who(String name, double foresight, double optimism, long dueIn) {
+    /**
+     * Family: ticks since they were born here (-1: they arrived), their parent's name and id (nil:
+     * none), their children's ids, and whether their rest is coming of age (rather than after a birth).
+     */
+    public record Kin(long bornAgo, String parentName, UUID parent, List<UUID> children, boolean maturing) {
+        public static final UUID NONE = new UUID(0, 0);
+        public static final StreamCodec<ByteBuf, Kin> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, Kin::bornAgo,
+                ByteBufCodecs.STRING_UTF8, Kin::parentName,
+                UUIDUtil.STREAM_CODEC, Kin::parent,
+                UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list()), Kin::children,
+                ByteBufCodecs.BOOL, Kin::maturing,
+                Kin::new);
+
+        public boolean born() {
+            return bornAgo >= 0;
+        }
+    }
+
+    /**
+     * Who a villager is: name, traits (0..1), ticks until their child is due (-1: not expecting),
+     * ticks until they can check for one (-1: not resting), and family.
+     */
+    public record Who(String name, double foresight, double optimism, long dueIn, long restIn, Kin kin) {
         public static final StreamCodec<ByteBuf, Who> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Who::name,
                 ByteBufCodecs.DOUBLE, Who::foresight,
                 ByteBufCodecs.DOUBLE, Who::optimism,
                 ByteBufCodecs.VAR_LONG, Who::dueIn,
+                ByteBufCodecs.VAR_LONG, Who::restIn,
+                Kin.STREAM_CODEC, Who::kin,
                 Who::new);
 
         public boolean expecting() {
             return dueIn >= 0;
         }
+
+        public boolean resting() {
+            return restIn >= 0;
+        }
     }
 
     /** One villager as the menu shows it. */
-    public record VillagerView(UUID id, Who who, Factors factors, Body body, List<Double> meals, Output output) {
+    public record VillagerView(UUID id, Who who, Factors factors, Body body, Work work, Output output) {
         public static final StreamCodec<ByteBuf, VillagerView> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, VillagerView::id,
                 Who.STREAM_CODEC, VillagerView::who,
                 Factors.STREAM_CODEC, VillagerView::factors,
                 Body.STREAM_CODEC, VillagerView::body,
-                ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), VillagerView::meals,
+                Work.STREAM_CODEC, VillagerView::work,
                 Output.STREAM_CODEC, VillagerView::output,
                 VillagerView::new);
 
         public String name() {
             return who.name();
+        }
+
+        public List<Double> meals() {
+            return factors.meals();
         }
 
         public double food() {
@@ -464,6 +521,12 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             return new AdminSnapshotPayload(false, "", List.of(), perDay, ResearchView.EMPTY, TimetablesView.EMPTY);
         }
         List<SettlementView> list = new ArrayList<>();
+        Map<UUID, List<UUID>> children = new HashMap<>();
+        for (Settlement s : data.settlementsOf(colony)) {
+            for (VillagerRecord v : data.villagersOf(s)) {
+                if (v.parent() != null) children.computeIfAbsent(v.parent(), k -> new ArrayList<>()).add(v.id());
+            }
+        }
         for (Settlement s : data.settlementsOf(colony)) {
             ServerLevel level = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(s.dimension())));
             boolean loaded = level != null && level.isLoaded(s.townHall());
@@ -482,18 +545,35 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             List<VillagerView> villagers = new ArrayList<>();
             List<VillagerRecord> records = data.villagersOf(s);
             long now = level == null ? 0 : level.getGameTime();
+            Map<BlockPos, dev.concord.settlement.Labour.Plan> plans = new HashMap<>();
+            Map<BlockPos, List<List<Long>>> fields = new HashMap<>();
             for (int i = 0; i < records.size(); i++) {
                 VillagerRecord v = records.get(i);
                 List<Double> meals = new ArrayList<>();
                 for (double m : v.meals()) meals.add(m);
+                Homes.Bed bed = homes == null ? null : homes.homes().get(v.id());
+                Home home = bed == null ? new Home(BlockPos.ZERO, 0) : new Home(bed.head(), bed.quality());
+                java.util.Optional<FarmViewPayload.Worker> farmer = java.util.Optional.empty();
+                BlockPos farm = loaded ? dev.concord.settlement.Shifts.farmOf(level, data, v) : null;
+                if (farm != null) {
+                    dev.concord.settlement.Labour.Plan plan = plans.computeIfAbsent(farm, f -> dev.concord.settlement.Labour.plan(level, data, s, f));
+                    List<List<Long>> fs = fields.computeIfAbsent(farm, f -> dev.concord.settlement.FarmView.fields(level, data, f));
+                    farmer = java.util.Optional.of(dev.concord.settlement.FarmView.worker(level, v, farm, plan, fs));
+                }
+                Work work = new Work(v.worked(dev.concord.settlement.Jobs.FARMER), v.worked(dev.concord.settlement.Research.SCHOLAR), farmer);
+                Kin kin = new Kin(v.bornAt() < 0 ? -1 : Math.max(0, now - v.bornAt()), v.parentName(),
+                        v.parent() == null ? Kin.NONE : v.parent(), children.getOrDefault(v.id(), List.of()),
+                        dev.concord.settlement.Births.maturing(v, now));
                 var part = dev.concord.settlement.Productivity.of(v);
                 Output output = new Output(dev.concord.settlement.Productivity.work(data, v), part.loyalty(), part.fatigue(),
                         v.fatigue(), v.strainDays(), v.workToday() / 1000.0);
                 var slip = dev.concord.settlement.Economy.slip(player.server, v);
                 PayView pay = new PayView(dev.concord.settlement.Economy.payFactor(player.server, v), slip.going(), slip.meals(), slip.basket());
-                Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now));
+                Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now),
+                        dev.concord.settlement.Births.restIn(v, now), kin);
                 villagers.add(new VillagerView(v.id(), who, new Factors(Loyalty.foodFactor(v.meals()),
-                        homes == null ? 0 : homes.housing(v.id()), Math.max(0, now - v.arrivedGameTime()), pay), body(level, data, v, now), meals, output));
+                        homes == null ? 0 : homes.housing(v.id()), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),
+                        body(level, data, v, now), work, output));
             }
             BirthsView births = dev.concord.settlement.Births.view(player.server, s);
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());

@@ -1,16 +1,22 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ClientState;
+import dev.concord.client.FarmScreen;
+import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Page;
 import dev.concord.client.ui.Popup;
 import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.Table;
+import dev.concord.client.ui.Tabs;
 import dev.concord.client.ui.UiContext;
 import dev.concord.network.AdminSnapshotPayload;
 import dev.concord.network.AdminSnapshotPayload.SettlementView;
 import dev.concord.network.AdminSnapshotPayload.VillagerView;
 import dev.concord.network.AdminSnapshotPayload.WorkplaceView;
+import dev.concord.network.FarmViewPayload;
 import dev.concord.network.JobActionPayload;
 import dev.concord.sim.Loyalty;
+import dev.concord.sim.Techs;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
@@ -18,6 +24,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -25,7 +32,7 @@ import java.util.function.Supplier;
 
 import static dev.concord.client.admin.Admin.*;
 
-/** A settlement's villagers as a table; the selected one's details, pin and assignment on the right. */
+/** A settlement's villagers as a table; the selected one's details on the right, in tabs: Summary, Work (with pin and assignment), Life. */
 public final class PeoplePage implements Page {
     private static final int DETAIL = 180;
     /** Table | details: drag to resize. */
@@ -34,6 +41,9 @@ public final class PeoplePage implements Page {
     private final UUID id;
     private final Table<VillagerView> table;
     private final Links links = new Links();
+    private static final int SUMMARY = 0, WORK = 1, LIFE = 2;
+    private final Tabs tabs = new Tabs("admin:villager", List.of(Component.translatable("concord.screen.admin.tab.summary"),
+            Component.translatable("concord.screen.admin.tab.work"), Component.translatable("concord.screen.admin.tab.life")));
 
     public PeoplePage(Supplier<AdminSnapshotPayload> data, UUID id) {
         this.data = data;
@@ -42,9 +52,10 @@ public final class PeoplePage implements Page {
                 .empty(Component.translatable("concord.screen.admin.no_villagers"))
                 .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.name"), 0, VillagerView::name)
                         .sort(Comparator.comparing(VillagerView::name)))
-                .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.loyalty"), 50,
-                        v -> String.valueOf(Math.round(v.loyalty())))
-                        .colour(v -> bandColour(v.loyalty())).sort(Comparator.comparingDouble(VillagerView::loyalty)).right())
+                .column(Table.Column.<VillagerView>cells(Component.translatable("concord.screen.admin.col.mood"), 0,
+                                v -> Cell.bars(moodBars(v.loyalty()), 5, bandColour(v.loyalty())))
+                        .sort(Comparator.comparingDouble(VillagerView::loyalty)).centre()
+                        .tip(v -> List.of(Component.translatable("concord.screen.admin.tip.mood", Math.round(v.loyalty()), band(v.loyalty())))))
                 .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.job"), 0, this::job)
                         .colour(v -> v.body().job().isEmpty() ? AMBER : GREY).sort(Comparator.comparing(v -> job(v))))
                 .column(new Table.Column<VillagerView>(Component.empty(), 12, v -> v.body().pinned() ? "•" : "")
@@ -59,10 +70,13 @@ public final class PeoplePage implements Page {
     private Rect timetableLink;
     private UUID timetableOf;
 
+    /** The kind of place they work: Farm, Desk, or none. */
     private String job(VillagerView v) {
-        if (v.body().job().isEmpty()) return "-";
+        if (v.body().job().isEmpty()) return Component.translatable("concord.screen.admin.job_kind.none").getString();
         if (current != null) {
-            for (WorkplaceView w : current.jobs()) if (w.pos().equals(v.body().workplace())) return workplace(w);
+            for (WorkplaceView w : current.jobs()) {
+                if (w.pos().equals(v.body().workplace())) return Component.translatable("concord.screen.admin.job_kind." + w.kind()).getString();
+            }
         }
         return v.body().job();
     }
@@ -82,14 +96,14 @@ public final class PeoplePage implements Page {
     @Override
     public String widgetKey() {
         VillagerView v = selected();
-        return v == null ? "" : v.id() + v.body().job() + v.body().pinned();
+        return v == null ? "" : v.id() + v.body().job() + v.body().pinned() + tabs.open();
     }
 
     @Override
     public void init(UiContext ui, Rect a) {
         VillagerView v = selected();
         SettlementView s = settlement(data, id).orElse(null);
-        if (v == null || s == null) return;
+        if (v == null || s == null || tabs.open() != WORK) return;
         Rect d = split.right(a);
         int y = a.bottom() - 20;
         Button pin = ui.add(Button.builder(Component.translatable(v.body().pinned() ? "concord.screen.admin.unpin" : "concord.screen.admin.pin"),
@@ -127,10 +141,15 @@ public final class PeoplePage implements Page {
             if (!s.villagers().isEmpty()) Page.wrapped(g, ui.font(), Component.translatable("concord.screen.admin.pick_villager"), d.x(), d.y() + 2, d.w(), GREY);
             return;
         }
-        detail(g, ui, v, d);
+        Rect in = tabs.render(g, ui, d);
+        switch (tabs.open()) {
+            case WORK -> work(g, ui, v, in);
+            case LIFE -> life(g, ui, v, in);
+            default -> summary(g, ui, v, in);
+        }
     }
 
-    private void detail(GuiGraphics g, UiContext ui, VillagerView v, Rect d) {
+    private void summary(GuiGraphics g, UiContext ui, VillagerView v, Rect d) {
         var font = ui.font();
         int x = d.x(), y = d.y() + 2;
         g.drawString(font, v.name(), x, y, GOLD);
@@ -161,36 +180,7 @@ public final class PeoplePage implements Page {
             bx += 7;
         }
         y += ROW + 4;
-        g.drawString(font, Component.translatable("concord.screen.admin.tenure", v.tenureTicks() / 24000), x, y, GREY);
-        y += ROW;
-        Component traits = Component.translatable("concord.screen.admin.traits", Math.round(v.who().foresight() * 100),
-                Math.round(v.who().optimism() * 100));
-        g.drawString(font, traits, x, y, GREY);
-        ui.tooltipIf(new Rect(x, y - 1, font.width(traits), 10), List.of(Component.translatable("concord.screen.admin.tip.foresight"),
-                Component.translatable("concord.screen.admin.tip.optimism")));
-        y += ROW;
-        if (v.who().expecting()) {
-            g.drawString(font, Component.translatable("concord.screen.admin.due", SummaryPage.dueDays(v)), x, y, GREEN);
-            y += ROW;
-        }
         g.drawString(font, Component.translatable(v.body().embodied() ? "concord.screen.admin.embodied" : "concord.screen.admin.simulated"), x, y, GREY);
-        y += ROW;
-        if (v.body().job().isEmpty()) {
-            g.drawString(font, Component.translatable("concord.screen.admin.unemployed"), x, y, AMBER);
-        } else {
-            links.draw(g, ui, Component.translatable("concord.screen.admin.job", v.body().job()), x, y, LINK,
-                    page(id, "jobs"), String.valueOf(v.body().workplace().asLong()));
-        }
-        AdminSnapshotPayload.TimetablesView tt = data.get().timetables();
-        if (tt.unlocked()) {
-            y += ROW;
-            String name = tt.of(v.id()).name();
-            String shown = (name.isEmpty() ? Component.translatable("concord.screen.timetables.standard").getString() : name) + " ▾";
-            g.drawString(font, Component.translatable("concord.screen.admin.timetable"), x, y, WHITE);
-            g.drawString(font, shown, x + 70, y, LINK);
-            timetableLink = new Rect(x + 70, y - 1, font.width(shown), 10);
-            timetableOf = v.id();
-        }
         if (v.body().stranded()) {
             y += ROW + 4;
             BlockPos at = v.body().strandedAt();
@@ -200,6 +190,153 @@ public final class PeoplePage implements Page {
                 y += 10;
             }
         }
+    }
+
+    /** Their job and what they're doing there, their skills, today's work, and their timetable. */
+    private void work(GuiGraphics g, UiContext ui, VillagerView v, Rect d) {
+        var font = ui.font();
+        int x = d.x(), y = d.y() + 2;
+        if (v.body().job().isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.unemployed"), x, y, AMBER);
+        } else {
+            links.draw(g, ui, Component.translatable("concord.screen.admin.job", v.body().job()), x, y, LINK,
+                    page(id, "jobs"), String.valueOf(v.body().workplace().asLong()));
+        }
+        y += ROW;
+        if (v.work().farm().isPresent()) {
+            FarmViewPayload.Worker w = v.work().farm().get();
+            g.drawString(font, Component.translatable("concord.farmer." + w.status()), x, y, FarmScreen.statusColour(w));
+            y += ROW + 4;
+            Component fields = Component.literal(FarmScreen.patch(w));
+            if (w.patch().plots().isEmpty()) g.drawString(font, fields, x, y, AMBER);
+            else links.act(g, ui, fields, x, y, LINK, () -> ClientState.highlight(w.patch().plots(), false));
+            ui.tooltipIf(new Rect(x, y - 1, font.width(fields), 10), FarmScreen.patchTip(w));
+            y += ROW;
+            Component load = Component.translatable("concord.screen.admin.load", Math.round(w.load()), Math.round(w.capacity()));
+            g.drawString(font, load, x, y, w.load() > w.capacity() + 0.5 ? AMBER : GREY);
+            ui.tooltipIf(new Rect(x, y - 1, font.width(load), 10), List.of(FarmScreen.carryTip(w.carry())));
+            y += ROW;
+        }
+        y += 4;
+        y = skill(g, ui, x, y, "farmer", v.work().farmed());
+        y = skill(g, ui, x, y, "scholar", v.work().studied());
+        y += 4;
+        AdminSnapshotPayload.Output o = v.output();
+        g.drawString(font, Component.translatable("concord.screen.admin.today", fmt(o.hoursToday()), fmt(o.fatigue())), x, y, GREY);
+        y += ROW + 4;
+        AdminSnapshotPayload.TimetablesView tt = data.get().timetables();
+        AdminSnapshotPayload.TimetableView t = tt.of(v.id());
+        String name = t.name().isEmpty() ? Component.translatable("concord.screen.timetables.standard").getString() : t.name();
+        g.drawString(font, Component.translatable("concord.screen.admin.timetable"), x, y, WHITE);
+        if (tt.unlocked()) {
+            String shown = name + " ▾";
+            g.drawString(font, shown, x + 70, y, LINK);
+            timetableLink = new Rect(x + 70, y - 1, font.width(shown), 10);
+            timetableOf = v.id();
+        } else {
+            g.drawString(font, name, x + 70, y, GREY);
+        }
+        y += ROW + 6;
+        TimetablesPage.strip(g, ui, tt, t, x, y, Math.max(1, Math.min(8, d.w() / 24)), true);
+    }
+
+    /** "Farmer  novice", and progress to the next level while there is one. */
+    private static int skill(GuiGraphics g, UiContext ui, int x, int y, String profession, long worked) {
+        var font = ui.font();
+        Techs.Skill level = Techs.skill(worked);
+        g.drawString(font, Component.translatable("concord.profession." + profession), x, y, WHITE);
+        g.drawString(font, Component.translatable("concord.skill." + level.name().toLowerCase(java.util.Locale.ROOT)), x + 70, y, GREY);
+        if (level == Techs.Skill.NOVICE) {
+            int bx = x + 112, bw = 40;
+            double share = Math.min(1, worked / (double) Techs.APPRENTICE_TICKS);
+            g.fill(bx, y + 2, bx + bw, y + 6, 0xFF3A3A3A);
+            g.fill(bx, y + 2, bx + (int) Math.round(bw * share), y + 6, LINK);
+            ui.tooltipIf(new Rect(bx, y - 1, bw, 10), List.of(Component.translatable("concord.screen.admin.tip.to_apprentice",
+                    fmt(worked / 24000.0), fmt(Techs.APPRENTICE_TICKS / 24000.0))));
+        }
+        return y + ROW;
+    }
+
+    /** Traits, births, family, bed and time here. */
+    private void life(GuiGraphics g, UiContext ui, VillagerView v, Rect d) {
+        var font = ui.font();
+        int x = d.x(), y = d.y() + 2;
+        AdminSnapshotPayload.Who who = v.who();
+        Component traits = Component.translatable("concord.screen.admin.traits", Math.round(who.foresight() * 100),
+                Math.round(who.optimism() * 100));
+        g.drawString(font, traits, x, y, GREY);
+        ui.tooltipIf(new Rect(x, y - 1, font.width(traits), 10), List.of(Component.translatable("concord.screen.admin.tip.foresight"),
+                Component.translatable("concord.screen.admin.tip.optimism")));
+        y += ROW + 4;
+        if (who.expecting()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.due", SummaryPage.dueDays(v)), x, y, GREEN);
+            y += ROW + 4;
+        } else if (who.resting()) {
+            String days = fmt(who.restIn() / 24000.0);
+            g.drawString(font, Component.translatable(who.kin().maturing() ? "concord.screen.admin.coming_of_age" : "concord.screen.admin.resting", days),
+                    x, y, GREY);
+            y += ROW + 4;
+        }
+        AdminSnapshotPayload.Kin kin = who.kin();
+        if (kin.born()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.born", fmt(kin.bornAgo() / 24000.0)), x, y, WHITE);
+            y += ROW;
+            g.drawString(font, Component.translatable("concord.screen.admin.parent"), x, y, WHITE);
+            person(g, ui, x + 70, y, kin.parent(), kin.parentName());
+            y += ROW;
+        }
+        if (!kin.children().isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.children"), x, y, WHITE);
+            int cx = x + 70;
+            for (int i = 0; i < kin.children().size(); i++) {
+                UUID c = kin.children().get(i);
+                String n = nameOf(c);
+                if (n == null) continue;
+                String text = n + (i < kin.children().size() - 1 ? "," : "");
+                if (cx > x + 70 && cx + font.width(text) > d.right()) {
+                    cx = x + 70;
+                    y += 10;
+                }
+                person(g, ui, cx, y, c, text);
+                cx += font.width(text + " ");
+            }
+            y += ROW;
+        }
+        if (kin.born() || !kin.children().isEmpty()) y += 4;
+        AdminSnapshotPayload.Home home = v.factors().home();
+        g.drawString(font, Component.translatable("concord.screen.admin.bed"), x, y, WHITE);
+        if (!home.has()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.bed.none"), x + 70, y, RED);
+        } else {
+            boolean house = home.quality() >= 1;
+            Component bed = Component.translatable(house ? "concord.screen.admin.bed.house" : "concord.screen.admin.bed.makeshift");
+            links.act(g, ui, bed, x + 70, y, house ? LINK : AMBER, () -> ClientState.highlight(List.of(home.bed()), false));
+            BlockPos b = home.bed();
+            ui.tooltipIf(new Rect(x + 70, y - 1, font.width(bed), 10), List.of(Component.literal(b.getX() + " " + b.getY() + " " + b.getZ())));
+        }
+        y += ROW;
+        g.drawString(font, Component.translatable("concord.screen.admin.tenure", v.tenureTicks() / 24000), x, y, GREY);
+    }
+
+    /** A villager's name: a link to them while they're alive, grey otherwise. */
+    private void person(GuiGraphics g, UiContext ui, int x, int y, UUID who, String name) {
+        UUID where = settlementOf(who);
+        if (where == null) g.drawString(ui.font(), name, x, y, GREY);
+        else links.draw(g, ui, Component.literal(name), x, y, LINK, page(where, "people"), who.toString());
+    }
+
+    private UUID settlementOf(UUID villager) {
+        for (SettlementView s : data.get().settlements()) {
+            for (VillagerView v : s.villagers()) if (v.id().equals(villager)) return s.summary().id();
+        }
+        return null;
+    }
+
+    private String nameOf(UUID villager) {
+        for (SettlementView s : data.get().settlements()) {
+            for (VillagerView v : s.villagers()) if (v.id().equals(villager)) return v.name();
+        }
+        return null;
     }
 
     /** "Productivity ×1.10", hover for its parts. */
@@ -235,6 +372,10 @@ public final class PeoplePage implements Page {
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
         if (links.click(ui, x, y)) return true;
+        if (selected() != null && tabs.click(ui, split.right(a.below(ROW + 6, 0)), x, y)) {
+            ui.rebuild();
+            return true;
+        }
         if (timetableLink != null && timetableLink.contains(x, y)) {
             AdminSnapshotPayload.TimetablesView tt = data.get().timetables();
             List<String> names = new java.util.ArrayList<>();

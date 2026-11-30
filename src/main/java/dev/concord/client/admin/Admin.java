@@ -58,6 +58,16 @@ public final class Admin {
         return Component.translatable("concord.loyalty." + Loyalty.band(loyalty).name().toLowerCase(Locale.ROOT));
     }
 
+    /** Happiness as 1 to 5 bars: thriving 5, content 4, unsettled 3, restless 2 (1 under 40). */
+    public static int moodBars(double loyalty) {
+        return switch (Loyalty.band(loyalty)) {
+            case THRIVING -> 5;
+            case CONTENT -> 4;
+            case UNSETTLED -> 3;
+            case RESTLESS -> loyalty >= 40 ? 2 : 1;
+        };
+    }
+
     public static int bandColour(double loyalty) {
         return switch (Loyalty.band(loyalty)) {
             case THRIVING -> 0xFF60E0E0;

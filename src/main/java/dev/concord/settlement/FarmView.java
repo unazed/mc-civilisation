@@ -29,6 +29,35 @@ public final class FarmView {
     private FarmView() {
     }
 
+    /** A farm's fields: its plots in connected groups, as the Farm screen numbers them. */
+    public static List<List<Long>> fields(ServerLevel level, ConcordData data, BlockPos farm) {
+        return Farms.fields(Farms.plots(level, data, SettlementService.dimensionId(level), farm));
+    }
+
+    /** One farmer at a farm: their patch (fields, plots, crop shares), load, what they can carry, and what they're doing. */
+    public static FarmViewPayload.Worker worker(ServerLevel level, VillagerRecord v, BlockPos farm, Labour.Plan plan,
+                                                List<List<Long>> fieldPlots) {
+        List<dev.concord.sim.Patches.Plot> patch = plan.patches().getOrDefault(v.id(), List.of());
+        Map<Integer, Integer> perField = new java.util.TreeMap<>();
+        Map<String, Integer> crops = new LinkedHashMap<>();
+        List<BlockPos> at = new ArrayList<>();
+        for (dev.concord.sim.Patches.Plot p : patch) {
+            perField.merge(p.field(), 1, Integer::sum);
+            crops.merge(p.crop(), 1, Integer::sum);
+            at.add(Farms.unpack(p.pos()));
+        }
+        List<String> fieldNames = new ArrayList<>();
+        perField.forEach((f, n) -> fieldNames.add((f + 1) + (f < fieldPlots.size() && n < fieldPlots.get(f).size() ? "*" : "")));
+        List<String> mixText = new ArrayList<>();
+        crops.forEach((crop, n) -> mixText.add((crop.isEmpty() ? Component.translatable("concord.screen.farm.empty_plots").getString()
+                : new ItemStack(Planting.item(crop)).getHoverName().getString()) + " " + Math.round(100.0 * n / patch.size()) + "%"));
+        Labour.Capacity c = plan.why().getOrDefault(v.id(), new Labour.Capacity(0, 1, 0, 1));
+        return new FarmViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(v.worked(Jobs.FARMER)).name().toLowerCase(Locale.ROOT),
+                new FarmViewPayload.Patch(fieldNames, at, mixText), Labour.Plan.load(patch),
+                new FarmViewPayload.Capacity(c.base(), c.skill(), c.dayShare(), c.productivity()),
+                Labour.status(level, v, farm));
+    }
+
     public static FarmViewPayload build(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         String dim = SettlementService.dimensionId(level);
         Set<Long> plots = Farms.plots(level, data, dim, farm);
@@ -46,30 +75,12 @@ public final class FarmView {
         Set<Long> tended = new HashSet<>();
         List<FarmViewPayload.Worker> workers = new ArrayList<>();
         for (VillagerRecord v : Jobs.workersOf(data, s, farm)) {
-            List<dev.concord.sim.Patches.Plot> patch = plan.patches().getOrDefault(v.id(), List.of());
-            Map<Integer, Integer> perField = new java.util.TreeMap<>();
-            Map<String, Integer> crops = new LinkedHashMap<>();
-            List<BlockPos> at = new ArrayList<>();
-            for (dev.concord.sim.Patches.Plot p : patch) {
-                perField.merge(p.field(), 1, Integer::sum);
-                crops.merge(p.crop(), 1, Integer::sum);
-                at.add(Farms.unpack(p.pos()));
+            for (dev.concord.sim.Patches.Plot p : plan.patches().getOrDefault(v.id(), List.of())) {
                 tended.add(p.pos());
-            }
-            List<String> fieldNames = new ArrayList<>();
-            perField.forEach((f, n) -> {
-                fieldNames.add((f + 1) + (n < fieldPlots.get(f).size() ? "*" : ""));
-                List<String> names = tenders.computeIfAbsent(f, k -> new ArrayList<>());
+                List<String> names = tenders.computeIfAbsent(p.field(), k -> new ArrayList<>());
                 if (!names.contains(v.name())) names.add(v.name());
-            });
-            List<String> mixText = new ArrayList<>();
-            crops.forEach((crop, n) -> mixText.add((crop.isEmpty() ? Component.translatable("concord.screen.farm.empty_plots").getString()
-                    : new ItemStack(Planting.item(crop)).getHoverName().getString()) + " " + Math.round(100.0 * n / patch.size()) + "%"));
-            Labour.Capacity c = plan.why().getOrDefault(v.id(), new Labour.Capacity(0, 1, 0, 1));
-            workers.add(new FarmViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(v.worked(Jobs.FARMER)).name().toLowerCase(Locale.ROOT),
-                    new FarmViewPayload.Patch(fieldNames, at, mixText), Labour.Plan.load(patch),
-                    new FarmViewPayload.Capacity(c.base(), c.skill(), c.dayShare(), c.productivity()),
-                    Labour.status(level, v, farm)));
+            }
+            workers.add(worker(level, v, farm, plan, fieldPlots));
         }
 
         // The mix: crops with a target, growing here, or with seeds in the stockpiles.

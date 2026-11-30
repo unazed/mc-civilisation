@@ -71,6 +71,7 @@ public final class Births {
             VillagerRecord child = data.addVillager(s, id, Villagers.randomName(level), now, born.foresight(), born.optimism());
             data.setRestUntil(parent, born.parentRest());
             data.setRestUntil(child, born.childRest());
+            data.setParent(child, parent, now);
             DebugLog.log(level.getServer(), "villager", child.name() + " was born to " + parent.name() + " in " + s.name());
             Villagers.tellOwner(level, data, s, Component.translatable("concord.villager.born", parent.name(), s.name(), child.name())
                     .withStyle(ChatFormatting.GREEN));
@@ -83,6 +84,17 @@ public final class Births {
         if (!r.enabled()) return dev.concord.network.AdminSnapshotPayload.BirthsView.OFF;
         return new dev.concord.network.AdminSnapshotPayload.BirthsView(true, EconomyData.get(server).settlement(s.id()).birthStreak,
                 r.coverDays(), r.streakDays());
+    }
+
+    /** Ticks until a villager can check for a birth (newborns coming of age, parents resting; -1: not resting). */
+    public static long restIn(VillagerRecord v, long now) {
+        return v.restUntil() > now ? v.restUntil() - now : -1;
+    }
+
+    /** Whether a villager is resting because they're still coming of age (not after a birth of their own). */
+    public static boolean maturing(VillagerRecord v, long now) {
+        return v.bornAt() >= 0 && v.restUntil() > now
+                && v.restUntil() <= v.bornAt() + Math.round(ConcordConfig.BIRTHS_MATURITY.get() * BirthModule.DAY);
     }
 
     /** Ticks until a villager's child is due (-1: not expecting). */
