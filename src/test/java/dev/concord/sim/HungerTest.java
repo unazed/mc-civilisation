@@ -61,4 +61,11 @@ class HungerTest {
         // Split shift: 06–10 and 14–18 is one span from 06 to 18.
         assertEquals(List.of(6, 12, 18), Hunger.slots(Timetables.mask(6, 10) | Timetables.mask(14, 18), 6, 18, 10));
     }
+
+    @Test
+    void sittingsSayWhy() {
+        assertEquals(List.of(new Hunger.Sitting(6, "wake"), new Hunger.Sitting(12, "midday"), new Hunger.Sitting(18, "after_work")),
+                Hunger.sittings(Timetables.mask(6, 18), 6, 18, 10));
+        assertEquals(List.of(new Hunger.Sitting(6, "wake"), new Hunger.Sitting(18, "evening")), Hunger.sittings(0, 6, 18, 10));
+    }
 }

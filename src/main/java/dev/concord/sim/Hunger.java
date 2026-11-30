@@ -77,22 +77,33 @@ public final class Hunger {
         return Math.max(0, Math.min(1.2, eaten / wanted));
     }
 
-    /**
-     * Clock hours of a villager's sittings from the hours they work (a 24-bit mask): on waking (when
-     * work starts), after work, and midday if the span is midMealHours or more. Split shifts count
-     * as one span from the start after the longest break. Without work: wake and evening.
-     */
+    /** A sitting: its clock hour and why it's then ("wake", "midday", "after_work", or "evening" without work). */
+    public record Sitting(int hour, String kind) {
+    }
+
+    /** Clock hours of a villager's sittings (see {@link #sittings}). */
     public static List<Integer> slots(int workMask, int wake, int evening, int midMealHours) {
         List<Integer> out = new ArrayList<>();
+        for (Sitting s : sittings(workMask, wake, evening, midMealHours)) out.add(s.hour());
+        return out;
+    }
+
+    /**
+     * A villager's sittings from the hours they work (a 24-bit mask): on waking (when work starts),
+     * after work, and midday if the span is midMealHours or more. Split shifts count as one span
+     * from the start after the longest break. Without work: wake and evening.
+     */
+    public static List<Sitting> sittings(int workMask, int wake, int evening, int midMealHours) {
+        List<Sitting> out = new ArrayList<>();
         if (workMask == 0) {
-            out.add(Math.floorMod(wake, 24));
-            if (Math.floorMod(evening, 24) != Math.floorMod(wake, 24)) out.add(Math.floorMod(evening, 24));
+            out.add(new Sitting(Math.floorMod(wake, 24), "wake"));
+            if (Math.floorMod(evening, 24) != Math.floorMod(wake, 24)) out.add(new Sitting(Math.floorMod(evening, 24), "evening"));
             return out;
         }
         if (Timetables.hours(workMask) >= 24) {
-            out.add(Math.floorMod(wake, 24));
-            out.add(Math.floorMod(wake + 8, 24));
-            out.add(Math.floorMod(wake + 16, 24));
+            out.add(new Sitting(Math.floorMod(wake, 24), "wake"));
+            out.add(new Sitting(Math.floorMod(wake + 8, 24), "midday"));
+            out.add(new Sitting(Math.floorMod(wake + 16, 24), "after_work"));
             return out;
         }
         // The longest run of free hours, cyclically: work starts where it ends.
@@ -109,9 +120,9 @@ public final class Hunger {
         int start = Math.floorMod(bestStart + bestLen, 24);
         int span = 24 - bestLen;
         int end = Math.floorMod(start + span, 24);
-        out.add(start);
-        if (span >= midMealHours) out.add(Math.floorMod(start + span / 2, 24));
-        if (!out.contains(end)) out.add(end);
+        out.add(new Sitting(start, "wake"));
+        if (span >= midMealHours) out.add(new Sitting(Math.floorMod(start + span / 2, 24), "midday"));
+        if (end != start) out.add(new Sitting(end, "after_work"));
         return out;
     }
 }

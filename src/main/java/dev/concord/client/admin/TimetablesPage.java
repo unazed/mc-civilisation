@@ -212,6 +212,12 @@ public final class TimetablesPage implements Page {
             }
             g.fill(e.x() + h * cw, sy, e.x() + (h + 1) * cw - 1, sy + STRIP_H, colour);
         }
+        for (AdminSnapshotPayload.MealView m : t.meals()) {
+            int mx = e.x() + m.hour() * cw;
+            g.fill(mx - 1, sy - 4, mx + 2, sy - 1, GREEN);
+            ui.tooltipIf(new Rect(mx - 2, sy - 5, 5, 5), List.of(Component.translatable("concord.screen.timetables.meal",
+                    String.format("%02d:00", m.hour()), Component.translatable("concord.screen.timetables.meal." + m.kind()))));
+        }
         var level = net.minecraft.client.Minecraft.getInstance().level;
         if (level != null) {
             int nx = e.x() + (int) Math.round(Timetables.hours(level.getDayTime()) * cw);

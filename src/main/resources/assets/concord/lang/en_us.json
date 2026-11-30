@@ -556,5 +556,10 @@
   "concord.screen.admin.tip.unwanted": "Not wanted by this profession: counts at half",
   "concord.screen.admin.tip.pay_none": "No payday yet",
   "concord.screen.admin.tip.pay_going": "Going wage %s h a day",
-  "concord.screen.admin.tip.pay_got": "Last payday: %1$s h (meals %2$s + basket %3$s)"
+  "concord.screen.admin.tip.pay_got": "Last payday: %1$s h (meals %2$s + basket %3$s)",
+  "concord.screen.timetables.meal": "Meal at %1$s (%2$s)",
+  "concord.screen.timetables.meal.wake": "on waking",
+  "concord.screen.timetables.meal.midday": "midday: a long working day",
+  "concord.screen.timetables.meal.after_work": "after work",
+  "concord.screen.timetables.meal.evening": "evening"
 }

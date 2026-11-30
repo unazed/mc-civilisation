@@ -197,6 +197,14 @@ public final class Economy {
         return m;
     }
 
+    /** The sittings a timetable gives whoever keeps it (every block's hours that count, as if they had work for each). */
+    public static List<Hunger.Sitting> sittings(Timetables.Timetable t) {
+        int farm = ConcordConfig.window(Timetables.FARM), study = ConcordConfig.window(Timetables.STUDY);
+        int m = 0;
+        for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, farm, study);
+        return Hunger.sittings(m, ConcordConfig.DAY_START.get(), 18, ConcordConfig.HUNGER_MID_MEAL.get());
+    }
+
     /** Clock hours of their sittings. */
     public static List<Integer> slots(ConcordData data, VillagerRecord v) {
         int wake = ConcordConfig.DAY_START.get();
