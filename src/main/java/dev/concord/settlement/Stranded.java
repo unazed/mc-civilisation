@@ -78,7 +78,7 @@ public final class Stranded {
             // Too far to plan a path isn't the same as stuck; leave it for when they're closer.
             double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
             if (mob.distanceToSqr(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5) > range * range) continue;
-            boolean ok = Access.path(mob, hall) != null;
+            boolean ok = Boolean.TRUE.equals(Access.check(mob, mob.getUUID(), hall));
             if (ok) {
                 FAILS.remove(v.id());
                 if (st != null) {

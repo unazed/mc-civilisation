@@ -46,6 +46,8 @@ public class ConcordVillager extends PathfinderMob {
         setPersistenceRequired();
         if (getNavigation() instanceof GroundPathNavigation nav) {
             nav.setCanOpenDoors(true);
+            // Vanilla allows 16 search nodes per block of follow range: too few for walks round a settlement's walls and doors.
+            nav.setMaxVisitedNodesMultiplier(2.5f);
         }
     }
 

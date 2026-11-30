@@ -73,8 +73,10 @@ public final class Access {
     }
 
     /**
-     * A complete path to the nearest reachable spot of {@code d}, or null. Records the answer for
-     * {@link #reachable}; a destination beyond the mob's follow range isn't judged either way.
+     * A path for the mob to follow to the nearest reachable spot of {@code d}, planned with its own
+     * navigation (so vanilla re-plans it towards the same spot when blocks change along the way),
+     * or null. Records the answer for {@link #reachable}; a destination beyond the mob's follow
+     * range isn't judged either way.
      */
     public static Path path(PathfinderMob mob, Destination d) {
         return path(mob, mob.getUUID(), d);
@@ -88,24 +90,58 @@ public final class Access {
         return mob.onGround() || mob.isInLiquid() || mob.isPassenger();
     }
 
-    /** As {@link #path(PathfinderMob, Destination)}, recording the answer under {@code key}. */
+    /**
+     * As {@link #path(PathfinderMob, Destination)}, recording the answer under {@code key}. When the
+     * mob's own search gives up short (its node budget ran out), a stand-in at its feet settles
+     * whether the spot is reachable, and the mob gets the partial path to start along.
+     */
     public static Path path(PathfinderMob mob, UUID key, Destination d) {
-        if (!canPlan(mob)) return null; // not an answer: nothing recorded
+        List<BlockPos> spots = spots(mob, d);
+        if (spots == null) return null; // not an answer: nothing recorded
+        BlockPos partialAt = null;
+        for (BlockPos c : spots) {
+            Path p = mob.getNavigation().createPath(c, 0);
+            if (p != null && p.canReach()) {
+                record(mob, key, d, true);
+                return p;
+            }
+            if (p != null && partialAt == null) partialAt = c;
+        }
+        PathfinderMob planner = planner(mob);
+        boolean ok = planner != mob && reaches(planner, spots);
+        record(mob, key, d, ok);
+        if (!ok || partialAt == null) return null;
+        return mob.getNavigation().createPath(partialAt, 0); // again, so its navigation's target is this spot
+    }
+
+    /**
+     * Whether the mob can get to {@code d} from where it stands (null: can't tell right now),
+     * planned by a stand-in so the mob's own navigation is never touched. Records the answer.
+     */
+    public static Boolean check(PathfinderMob mob, UUID key, Destination d) {
+        List<BlockPos> spots = spots(mob, d);
+        if (spots == null) return null;
+        boolean ok = reaches(planner(mob), spots);
+        record(mob, key, d, ok);
+        return ok;
+    }
+
+    /** The destination's spots, nearest the mob first; null when no answer can be had (mid-air, out of range). */
+    private static List<BlockPos> spots(PathfinderMob mob, Destination d) {
+        if (!canPlan(mob)) return null;
         double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
         if (mob.distanceToSqr(d.key().getX() + 0.5, d.key().getY(), d.key().getZ() + 0.5) > range * range) return null;
         List<BlockPos> spots = new ArrayList<>(d.spots());
         spots.sort(Comparator.comparingDouble(c -> mob.distanceToSqr(c.getX() + 0.5, c.getY(), c.getZ() + 0.5)));
-        PathfinderMob planner = planner(mob);
-        Path found = null;
+        return spots;
+    }
+
+    private static boolean reaches(PathfinderMob planner, List<BlockPos> spots) {
         for (BlockPos c : spots) {
             Path p = planner.getNavigation().createPath(c, 0);
-            if (p != null && p.canReach()) {
-                found = p;
-                break;
-            }
+            if (p != null && p.canReach()) return true;
         }
-        record(mob, key, d, found != null);
-        return found;
+        return false;
     }
 
     /** Re-checks a destination if the last answer is stale. */
@@ -116,7 +152,7 @@ public final class Access {
     public static void refresh(PathfinderMob mob, UUID key, Destination d) {
         if (!canPlan(mob)) return;
         Known k = known(key, d.key());
-        if (k == null || mob.level().getGameTime() - k.at() > FRESH_TICKS) path(mob, key, d);
+        if (k == null || mob.level().getGameTime() - k.at() > FRESH_TICKS) check(mob, key, d);
     }
 
     /** Whose reach answers stand in for a settlement's villagers that have no loaded body. */
@@ -159,11 +195,11 @@ public final class Access {
     private static final Map<ServerLevel, PathfinderMob> PLANNERS = new java.util.WeakHashMap<>();
 
     /**
-     * Who plans a path for mob: for a villager in the world, the level's stand-in moved to its feet.
-     * Planning with the villager's own navigation went wrong two ways: vanilla hands back the path
-     * it's already following whenever the target matches the last one asked for (so a bed check
-     * could answer with the path to the farm), and its node budget (16 per block of follow range)
-     * runs out on longer walks round walls and doors, so the answer flipped with where it stood.
+     * Who checks reach for mob: for a villager in the world, the level's stand-in moved to its feet.
+     * Checking with the villager's own navigation went wrong: vanilla's createPath sets the target
+     * its navigation re-plans towards whenever a block changes near its path (crops growing along a
+     * farm walk), and hands back the path it's already following when asked for that target again.
+     * The stand-in has its own navigation and the probe's larger range and node budget.
      */
     private static PathfinderMob planner(PathfinderMob mob) {
         if (!(mob.level() instanceof ServerLevel sl) || sl.getEntity(mob.getUUID()) != mob) return mob; // a stand-in already
