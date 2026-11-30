@@ -1,0 +1,24 @@
+{
+  "main": "concord:chalcopyrite",
+  "companions": {
+    "concord:malachite": 0.5,
+    "concord:gold": 0.05,
+    "concord:pyrite": 0.1
+  },
+  "density": [
+    2,
+    4
+  ],
+  "size": [
+    50,
+    150
+  ],
+  "depth": [
+    0,
+    48
+  ],
+  "likelier": {
+    "minecraft:is_mountain": 1.5,
+    "minecraft:is_badlands": 1.5
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "main": "concord:limonite",
+  "companions": {
+    "concord:peat": 0.5
+  },
+  "density": [
+    0,
+    4
+  ],
+  "size": [
+    10,
+    40
+  ],
+  "depth": [
+    0,
+    8
+  ],
+  "only": [
+    "c:is_swamp"
+  ]
+}

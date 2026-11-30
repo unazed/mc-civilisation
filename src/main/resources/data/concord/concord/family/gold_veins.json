@@ -1,0 +1,22 @@
+{
+  "main": "concord:gold",
+  "companions": {
+    "concord:pyrite": 0.2,
+    "concord:quartz": 0.3
+  },
+  "density": [
+    1,
+    2
+  ],
+  "size": [
+    20,
+    60
+  ],
+  "depth": [
+    16,
+    56
+  ],
+  "likelier": {
+    "minecraft:is_mountain": 1.3
+  }
+}

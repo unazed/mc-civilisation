@@ -1,0 +1,23 @@
+{
+  "main": "concord:coal",
+  "companions": {
+    "concord:fireclay": 0.15,
+    "concord:siderite": 0.1
+  },
+  "density": [
+    5,
+    8
+  ],
+  "size": [
+    100,
+    400
+  ],
+  "depth": [
+    0,
+    64
+  ],
+  "likelier": {
+    "c:is_swamp": 1.5,
+    "minecraft:is_river": 1.5
+  }
+}

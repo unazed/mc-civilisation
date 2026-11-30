@@ -1,0 +1,22 @@
+{
+  "main": "concord:placer_gold",
+  "companions": {
+    "concord:cassiterite": 0.5,
+    "concord:garnet": 0.2
+  },
+  "density": [
+    6,
+    10
+  ],
+  "size": [
+    5,
+    20
+  ],
+  "depth": [
+    0,
+    4
+  ],
+  "only": [
+    "minecraft:is_river"
+  ]
+}

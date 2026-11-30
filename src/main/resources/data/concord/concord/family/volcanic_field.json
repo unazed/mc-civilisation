@@ -1,0 +1,24 @@
+{
+  "main": "concord:sulfur",
+  "companions": {
+    "concord:basalt": 0.5,
+    "concord:obsidian": 0.2,
+    "concord:pumice": 0.2,
+    "concord:amethyst": 0.05
+  },
+  "density": [
+    0,
+    2
+  ],
+  "size": [
+    40,
+    150
+  ],
+  "depth": [
+    0,
+    40
+  ],
+  "likelier": {
+    "minecraft:is_mountain": 1.5
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "main": "concord:marble",
+  "companions": {
+    "concord:lazurite": 0.1,
+    "concord:graphite": 0.1
+  },
+  "density": [
+    1,
+    2
+  ],
+  "size": [
+    60,
+    200
+  ],
+  "depth": [
+    0,
+    32
+  ],
+  "likelier": {
+    "minecraft:is_mountain": 1.5,
+    "minecraft:is_jungle": 1.5
+  }
+}

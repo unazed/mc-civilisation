@@ -1,0 +1,23 @@
+{
+  "main": "concord:bauxite",
+  "companions": {
+    "concord:pyrolusite": 0.3,
+    "concord:hematite": 0.2
+  },
+  "density": [
+    0,
+    3
+  ],
+  "size": [
+    50,
+    200
+  ],
+  "depth": [
+    0,
+    16
+  ],
+  "only": [
+    "minecraft:is_jungle",
+    "minecraft:is_savanna"
+  ]
+}

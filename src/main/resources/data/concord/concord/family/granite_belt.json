@@ -1,0 +1,24 @@
+{
+  "main": "concord:cassiterite",
+  "companions": {
+    "concord:wolframite": 0.1,
+    "concord:beryl": 0.03,
+    "concord:mica": 0.1,
+    "concord:kaolin": 0.2
+  },
+  "density": [
+    2,
+    3
+  ],
+  "size": [
+    80,
+    250
+  ],
+  "depth": [
+    0,
+    48
+  ],
+  "likelier": {
+    "minecraft:is_mountain": 1.5
+  }
+}

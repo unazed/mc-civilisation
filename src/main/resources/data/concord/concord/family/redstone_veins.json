@@ -1,0 +1,21 @@
+{
+  "main": "concord:redstone",
+  "companions": {
+    "concord:sulfur": 0.05
+  },
+  "density": [
+    1,
+    3
+  ],
+  "size": [
+    50,
+    150
+  ],
+  "depth": [
+    40,
+    320
+  ],
+  "likelier": {
+    "minecraft:is_mountain": 1.3
+  }
+}

@@ -281,7 +281,7 @@ textarea.answer::placeholder{color:var(--muted)}
 <!-- ============ WORLD ============ -->
 <section class="panel" id="world" data-n="01" data-label="World" data-nav>
   <h2>World: resource layers</h2>
-  <p class="lead">Concord never touches terrain. Over any generator, vanilla or custom, it lays one noise layer per resource family. Layers form large deposits with rich cores and fading, streaky edges, and they overlap freely.</p>
+  <p class="lead">Concord never touches terrain. Over any generator, vanilla or custom, it lays one layer per resource family, worked out from the world seed. Layers form large deposits with rich cores and fading, streaky edges, and they overlap freely.</p>
   <div class="subtabs" role="tablist" aria-label="World sections"></div>
 
 <article class="sub" id="w-layers" data-label="Layers">
@@ -329,11 +329,13 @@ textarea.answer::placeholder{color:var(--muted)}
   </tbody></table></div>
   <ul>
     <li><strong>Families.</strong> A family is a group of resources that occur together in nature, the way magnetite occurs alongside vanadium-bearing magnetite and gold in real ore bodies. Each has its own layer; the main resource is richest in the core, companions appear in smaller shares.</li>
-    <li><strong>Deposit shape.</strong> Low-frequency noise thresholded into blobs. Concentration fades toward the edges, and domain-warped ridged noise cuts low-grade streaks into the surrounding ground.</li>
+    <li><strong>Placement.</strong> The world is split into regions of 64 × 64 chunks (about 1,000 × 1,000 blocks). For each family, the seed decides how many deposits each region gets, within the density above, and where their centres sit. Biome rules apply here: a centre outside an "only in" biome is dropped, and "1.5× as likely" biomes keep their centres more often. Counts are exact this way, and any chunk's abundance can be worked out on its own, generated or not.</li>
+    <li><strong>Deposit shape.</strong> Each deposit gets a size, a stretch and a rotation, so few are round. Noise along the edge makes the outline organic, and ridged noise cuts low-grade streaks into the surrounding ground.</li>
     <li><strong>Size.</strong> Follows real geology: coal and iron 100–400 chunks (cores of 20–60), copper and redstone 50–150, kimberlite pipes 5–20.</li>
     <li><strong>Overlap.</strong> Every family has its own layer, so deposits overlap independently.</li>
     <li><strong>Profile.</strong> A deposit has a flat-topped core (80 to 100% abundance across roughly the inner third of its radius) that falls away smoothly toward the edge, with low-grade streaks beyond.</li>
-    <li><strong>Depletion.</strong> All extraction, including hand mining, subtracts from the chunk's stock down to its trace level. Crops, animals and wood regrow instead.</li>
+    <li><strong>Depth.</strong> Abundance is per chunk; a family's depth band decides which blocks in the chunk belong to it. Outside the band, ore belongs to the background layer.</li>
+    <li><strong>Depletion.</strong> All extraction, including hand mining, subtracts from the chunk's stock down to its trace level. Only what has been taken is saved; starting amounts always come from the seed. Crops, animals and wood regrow instead.</li>
   </ul>
 </article>
 

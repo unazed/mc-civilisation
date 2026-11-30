@@ -1,0 +1,21 @@
+{
+  "main": "concord:limestone",
+  "companions": {
+    "concord:dolomite": 0.5,
+    "concord:galena": 0.1,
+    "concord:sphalerite": 0.08,
+    "concord:fluorite": 0.05
+  },
+  "density": [
+    3,
+    5
+  ],
+  "size": [
+    100,
+    300
+  ],
+  "depth": [
+    0,
+    48
+  ]
+}

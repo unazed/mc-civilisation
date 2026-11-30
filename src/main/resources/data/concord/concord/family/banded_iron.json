@@ -1,0 +1,18 @@
+{
+  "main": "concord:hematite",
+  "companions": {
+    "concord:magnetite": 0.5
+  },
+  "density": [
+    4,
+    6
+  ],
+  "size": [
+    100,
+    400
+  ],
+  "depth": [
+    16,
+    64
+  ]
+}

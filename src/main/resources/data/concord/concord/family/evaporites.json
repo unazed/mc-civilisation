@@ -1,0 +1,26 @@
+{
+  "main": "concord:halite",
+  "companions": {
+    "concord:sylvite": 0.3,
+    "concord:gypsum": 0.3,
+    "concord:borax": 0.1,
+    "concord:nitre": 0.1
+  },
+  "density": [
+    0,
+    4
+  ],
+  "size": [
+    50,
+    200
+  ],
+  "depth": [
+    0,
+    24
+  ],
+  "likelier": {
+    "c:is_desert": 3,
+    "c:is_dry": 3,
+    "c:is_wet": 0.3
+  }
+}
