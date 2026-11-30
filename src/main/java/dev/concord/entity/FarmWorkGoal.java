@@ -22,8 +22,8 @@ import java.util.Set;
 
 /**
  * By day, a farm worker walks to ripe crops on their farm and harvests them (the harvest goes
- * straight into the stockpiles, see Jobs#harvest). After a round, they walk to the nearest
- * stockpile, as if carrying it there, then rest a moment before looking again.
+ * straight into the stockpiles, see Jobs#harvest). After a round, they walk to a container the
+ * harvest went into (else the nearest stockpile), as if carrying it there, then rest a moment.
  */
 public class FarmWorkGoal extends Goal {
     private static final double REACH = 1.9;
@@ -40,6 +40,8 @@ public class FarmWorkGoal extends Goal {
     private Phase phase;
     private Access.Destination target;
     private int harvested;
+    /** A container this round's harvest went into: where the walk after the round goes. */
+    private BlockPos haulTo;
     private int walking;
     private int restUntil;
     private final Map<BlockPos, Integer> skip = new HashMap<>();
@@ -129,15 +131,17 @@ public class FarmWorkGoal extends Goal {
         if (phase == Phase.HARVEST) {
             record(level).flatMap(v -> ConcordData.get(level.getServer()).settlement(v.settlementId())).ifPresent(s -> {
                 Jobs.Result r = Jobs.harvest(level, ConcordData.get(level.getServer()), s, target.key(), villager);
-                if (r == Jobs.Result.DONE) {
+                if (r.done()) {
                     villager.swing(InteractionHand.MAIN_HAND);
                     harvested++;
-                } else if (r == Jobs.Result.NO_ROOM) {
+                    if (r.container() != null) haulTo = r.container();
+                } else if (r.outcome() == Jobs.Outcome.NO_ROOM) {
                     skip.put(target.key(), villager.tickCount + SKIP_TICKS);
                 }
             });
         } else {
             harvested = 0; // hauled
+            haulTo = null;
             restUntil = villager.tickCount + REST_TICKS;
             target = null;
             return;
@@ -199,8 +203,12 @@ public class FarmWorkGoal extends Goal {
         ConcordData data = ConcordData.get(level.getServer());
         Optional<Settlement> s = data.settlement(v.settlementId());
         if (s.isEmpty()) return false;
-        target = Jobs.nearestStockpile(level, data, s.get(), villager.blockPosition());
-        if (target == null) harvested = 0;
+        target = haulTo == null ? null : Jobs.container(level, data, s.get(), haulTo);
+        if (target == null) target = Jobs.nearestStockpile(level, data, s.get(), villager.blockPosition());
+        if (target == null) {
+            harvested = 0;
+            haulTo = null;
+        }
         return target != null;
     }
 }

@@ -45,20 +45,22 @@ public final class Access {
     }
 
     /**
-     * A destination occupying {@code blocks}, usable from standable cells beside any of them that lie
-     * in {@code working}; null if there are none (blocked in, or only reachable from outside the
-     * structure). With {@code fromBelow}, a cell beside and one lower also works (reaching up, e.g. a
-     * top bunk).
+     * A destination occupying {@code blocks}, usable from standable cells inside {@code working}
+     * that are beside any of them, level or one up or down (reaching up to a top bunk or a stacked
+     * chest, or down to a block set into the floor), or right on top of one. Null if there are none
+     * (blocked in, or only reachable from outside the structure).
      */
-    public static Destination destination(Level level, BlockPos key, List<BlockPos> blocks, Set<Long> working, boolean fromBelow) {
+    public static Destination destination(Level level, BlockPos key, List<BlockPos> blocks, Set<Long> working) {
         List<BlockPos> spots = new ArrayList<>();
         for (BlockPos b : blocks) {
+            List<BlockPos> near = new ArrayList<>();
+            near.add(b.above());
             for (Direction d : Direction.Plane.HORIZONTAL) {
-                for (int dy = 0; dy >= (fromBelow ? -1 : 0); dy--) {
-                    BlockPos c = b.relative(d).above(dy);
-                    if (blocks.contains(c) || spots.contains(c)) continue;
-                    if (working.contains(RoomScanner.pack(c.getX(), c.getY(), c.getZ())) && standable(level, c)) spots.add(c.immutable());
-                }
+                for (int dy = -1; dy <= 1; dy++) near.add(b.relative(d).above(dy));
+            }
+            for (BlockPos c : near) {
+                if (blocks.contains(c) || spots.contains(c)) continue;
+                if (working.contains(RoomScanner.pack(c.getX(), c.getY(), c.getZ())) && standable(level, c)) spots.add(c.immutable());
             }
         }
         return spots.isEmpty() ? null : new Destination(key.immutable(), List.copyOf(blocks), List.copyOf(spots));

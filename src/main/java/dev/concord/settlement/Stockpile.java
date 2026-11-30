@@ -322,8 +322,16 @@ public final class Stockpile {
         s.filter = item.copyWithCount(1);
     }
 
+    private BlockPos lastFilled;
+
+    /** The container the last insert put something into. */
+    public BlockPos lastFilled() {
+        return lastFilled;
+    }
+
     private ItemStack fill(Slot s, ItemStack stack) {
         ItemStack left = stack;
+        if (!stack.isEmpty()) lastFilled = s.pos;
         for (int i = 0; i < s.handler.getSlots() && !left.isEmpty(); i++) {
             left = s.handler.insertItem(i, left, false);
         }

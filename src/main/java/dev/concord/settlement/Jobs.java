@@ -111,12 +111,21 @@ public final class Jobs {
                 if (n <= 0) break;
                 if (bad.contains(p)) continue;
                 BlockPos plot = Farms.unpack(p);
-                if (Farms.ripe(level, plot) && harvest(level, data, s, plot, null) == Result.DONE) n--;
+                if (Farms.ripe(level, plot) && harvest(level, data, s, plot, null).done()) n--;
             }
         }
     }
 
-    public enum Result { DONE, NOT_RIPE, NO_ROOM }
+    public enum Outcome { DONE, NOT_RIPE, NO_ROOM }
+
+    /** How a harvest went, and the container that took the most of it (null unless DONE). */
+    public record Result(Outcome outcome, BlockPos container) {
+        static final Result NOT_RIPE = new Result(Outcome.NOT_RIPE, null), NO_ROOM = new Result(Outcome.NO_ROOM, null);
+
+        public boolean done() {
+            return outcome == Outcome.DONE;
+        }
+    }
 
     /**
      * Harvests the crop on a plot: its drops go into the stockpiles (all or nothing), and one seed
@@ -139,11 +148,11 @@ public final class Jobs {
         drops.removeIf(ItemStack::isEmpty);
         List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
         if (!Haul.fits(stockpiles, drops)) return Result.NO_ROOM;
-        Haul.store(stockpiles, drops);
+        BlockPos container = Haul.store(stockpiles, drops);
         level.setBlock(pos, replant ? crop.getStateForAge(0) : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.levelEvent(2001, pos, Block.getId(st)); // break particles and sound
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(by, st));
-        return Result.DONE;
+        return new Result(Outcome.DONE, container);
     }
 
     /** Whether one typical harvest of this crop would fit in the stockpiles right now. */
@@ -154,6 +163,26 @@ public final class Jobs {
         BlockState ripe = crop.getStateForAge(crop.getMaxAge());
         List<ItemStack> drops = new ArrayList<>(Block.getDrops(ripe, level, pos, null));
         return Haul.fits(Meals.stockpiles(level, data, s), drops);
+    }
+
+    /**
+     * Somewhere to stand by a stockpile container (one that took this round's harvest), for the
+     * walk after a round. Null if it's no longer part of a working stockpile.
+     */
+    public static Access.Destination container(ServerLevel level, ConcordData data, Settlement s, BlockPos pos) {
+        String dim = SettlementService.dimensionId(level);
+        for (BlockPos c : data.controllersIn(dim)) {
+            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof StockpileBlock)) continue;
+            if (c.distSqr(pos) > 64 * 64) continue;
+            RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
+            if (!room.ok()) continue;
+            Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(dim, c));
+            long p = RoomScanner.pack(pos.getX(), pos.getY(), pos.getZ());
+            if (working.contains(p) || RoomBoxes.lining(working).contains(p)) {
+                return Access.destination(level, pos, List.of(pos), working);
+            }
+        }
+        return null;
     }
 
     /** Somewhere to stand by the nearest stockpile controller, for the walk after a harvest round. */
@@ -169,7 +198,7 @@ public final class Jobs {
             RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
             if (!room.ok()) continue;
             Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(dim, c));
-            Access.Destination dest = Access.destination(level, c, List.of(c), working, true);
+            Access.Destination dest = Access.destination(level, c, List.of(c), working);
             if (dest != null) {
                 best = dest;
                 bestD = d;

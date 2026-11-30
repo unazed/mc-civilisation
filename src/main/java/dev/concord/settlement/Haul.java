@@ -45,15 +45,24 @@ public final class Haul {
         return true;
     }
 
-    /** Stores the items; call {@link #fits} first. */
-    public static void store(List<Stockpile> stockpiles, List<ItemStack> items) {
+    /** Stores the items (call {@link #fits} first); returns the container that took the most, or null. */
+    public static net.minecraft.core.BlockPos store(List<Stockpile> stockpiles, List<ItemStack> items) {
+        net.minecraft.core.BlockPos most = null;
+        int mostN = 0;
         for (ItemStack it : items) {
             ItemStack left = it;
             for (Stockpile sp : stockpiles) {
                 if (left.isEmpty()) break;
+                int before = left.getCount();
                 left = sp.insert(left);
+                int took = before - left.getCount();
+                if (took > mostN && sp.lastFilled() != null) {
+                    mostN = took;
+                    most = sp.lastFilled();
+                }
             }
         }
+        return most;
     }
 
     private static int indexOf(List<ItemStack> types, ItemStack it) {
