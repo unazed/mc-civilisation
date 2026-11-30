@@ -34,6 +34,8 @@ public final class ConcordData extends SavedData {
 
     /** Every villager, by id. */
     private final Map<UUID, VillagerRecord> villagers = new HashMap<>();
+    /** Each farm's crop mix: dimension, farm position, then seed item id to percent. */
+    private final Map<String, Map<Long, Map<String, Integer>>> cropMix = new HashMap<>();
 
     // Derived indexes (not saved).
     private final Map<UUID, UUID> colonyByOwner = new HashMap<>();
@@ -164,6 +166,29 @@ public final class ConcordData extends SavedData {
     public void addWorked(VillagerRecord v, String profession, long ticks) {
         v.addWorked(profession, ticks);
         setDirty();
+    }
+
+    // ---- farms ----
+
+    /** A farm's target crop mix (seed item id to percent); empty if none is set yet. */
+    public Map<String, Integer> cropMix(String dimension, BlockPos farm) {
+        Map<Long, Map<String, Integer>> dim = cropMix.get(dimension);
+        Map<String, Integer> m = dim == null ? null : dim.get(farm.asLong());
+        return m == null ? Map.of() : java.util.Collections.unmodifiableMap(m);
+    }
+
+    public void setCropMix(String dimension, BlockPos farm, Map<String, Integer> mix) {
+        Map<String, Integer> m = new java.util.LinkedHashMap<>();
+        mix.forEach((k, v) -> {
+            if (v > 0) m.put(k, v);
+        });
+        cropMix.computeIfAbsent(dimension, k -> new HashMap<>()).put(farm.asLong(), m);
+        setDirty();
+    }
+
+    public void forgetCropMix(String dimension, BlockPos farm) {
+        Map<Long, Map<String, Integer>> dim = cropMix.get(dimension);
+        if (dim != null && dim.remove(farm.asLong()) != null) setDirty();
     }
 
     // ---- research ----
@@ -368,6 +393,17 @@ public final class ConcordData extends SavedData {
             }
         }
         tag.put("filters", fl);
+        ListTag cm = new ListTag();
+        cropMix.forEach((dim, farms) -> farms.forEach((pos, mix) -> {
+            CompoundTag f = new CompoundTag();
+            f.putString("dimension", dim);
+            f.putLong("farm", pos);
+            CompoundTag m = new CompoundTag();
+            mix.forEach(m::putInt);
+            f.put("mix", m);
+            cm.add(f);
+        }));
+        tag.put("cropMix", cm);
         ListTag vl = new ListTag();
         for (VillagerRecord v : villagers.values()) vl.add(v.save());
         tag.put("villagers", vl);
@@ -398,6 +434,13 @@ public final class ConcordData extends SavedData {
         for (Tag t : tag.getList("villagers", Tag.TAG_COMPOUND)) {
             VillagerRecord v = VillagerRecord.load((CompoundTag) t);
             data.villagers.put(v.id(), v);
+        }
+        for (Tag t : tag.getList("cropMix", Tag.TAG_COMPOUND)) {
+            CompoundTag f = (CompoundTag) t;
+            Map<String, Integer> mix = new java.util.LinkedHashMap<>();
+            CompoundTag m = f.getCompound("mix");
+            for (String k : m.getAllKeys()) mix.put(k, m.getInt(k));
+            data.cropMix.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>()).put(f.getLong("farm"), mix);
         }
         for (Tag t : tag.getList("filters", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;

@@ -339,5 +339,10 @@
   "concord.screen.admin.tip.no_bed": "%s: no bed",
   "concord.screen.admin.tip.makeshift": "%s: makeshift bed",
   "concord.screen.house.rule_tip": "%1$s m² for the first, +%2$s m² each after",
-  "concord.screen.house.next_tip": "Next resident at %s m²"
+  "concord.screen.house.next_tip": "Next resident at %s m²",
+  "concord.screen.farm.crops": "Crops",
+  "concord.screen.farm.col.target": "target",
+  "concord.screen.farm.col.now": "now",
+  "concord.screen.farm.col.seeds": "seeds",
+  "concord.screen.farm.no_seeds": "no seeds"
 }

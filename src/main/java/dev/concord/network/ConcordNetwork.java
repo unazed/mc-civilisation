@@ -84,6 +84,13 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(FarmMixPayload.TYPE, FarmMixPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Planting.adjust(player, payload.farm(), payload.crop(), payload.step());
+                    }
+                }));
+
         registrar.playToServer(BuildPayload.TYPE, BuildPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {

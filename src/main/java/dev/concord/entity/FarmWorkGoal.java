@@ -6,6 +6,7 @@ import dev.concord.data.VillagerRecord;
 import dev.concord.settlement.Access;
 import dev.concord.settlement.Farms;
 import dev.concord.settlement.Jobs;
+import dev.concord.settlement.Planting;
 import dev.concord.settlement.SettlementService;
 import dev.concord.settlement.Stranded;
 import net.minecraft.core.BlockPos;
@@ -129,8 +130,17 @@ public class FarmWorkGoal extends Goal {
         }
         villager.getNavigation().stop();
         if (phase == Phase.HARVEST) {
-            record(level).flatMap(v -> ConcordData.get(level.getServer()).settlement(v.settlementId())).ifPresent(s -> {
-                Jobs.Result r = Jobs.harvest(level, ConcordData.get(level.getServer()), s, target.key(), villager);
+            Optional<VillagerRecord> rec = record(level);
+            rec.flatMap(v -> ConcordData.get(level.getServer()).settlement(v.settlementId())).ifPresent(s -> {
+                ConcordData data = ConcordData.get(level.getServer());
+                BlockPos farm = rec.get().workplace();
+                if (Planting.empty(level, target.key())) {
+                    // An empty plot: sow it from the stockpiles.
+                    if (Planting.plant(level, data, s, farm, target.key())) villager.swing(InteractionHand.MAIN_HAND);
+                    else skip.put(target.key(), villager.tickCount + SKIP_TICKS);
+                    return;
+                }
+                Jobs.Result r = Jobs.harvest(level, data, s, farm, target.key(), villager);
                 if (r.done()) {
                     villager.swing(InteractionHand.MAIN_HAND);
                     harvested++;
@@ -171,13 +181,14 @@ public class FarmWorkGoal extends Goal {
         return best < reach * reach;
     }
 
-    /** The nearest ripe, reachable crop on this worker's farm that isn't being skipped. */
+    /** The nearest ripe crop or (with seeds to hand) empty plot on this worker's farm that's reachable and not being skipped. */
     private boolean nextCrop(ServerLevel level) {
         VillagerRecord v = record(level).orElse(null);
         if (v == null || v.workplace() == null) return false;
         ConcordData data = ConcordData.get(level.getServer());
         BlockPos farm = v.workplace();
         Set<Long> bad = Farms.unreachable(level, data, farm);
+        boolean sow = data.settlement(v.settlementId()).map(s -> Planting.canPlant(level, data, s, farm)).orElse(false);
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
         for (long p : Farms.plots(level, data, SettlementService.dimensionId(level), farm)) {
@@ -185,7 +196,7 @@ public class FarmWorkGoal extends Goal {
             BlockPos plot = Farms.unpack(p);
             Integer until = skip.get(plot);
             if (until != null && until > villager.tickCount) continue;
-            if (!Farms.ripe(level, plot)) continue;
+            if (!Farms.ripe(level, plot) && !(sow && Planting.empty(level, plot))) continue;
             double d = villager.distanceToSqr(plot.getX() + 0.5, plot.getY() + 1, plot.getZ() + 0.5);
             if (d < bestD) {
                 bestD = d;

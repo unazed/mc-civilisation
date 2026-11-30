@@ -118,11 +118,13 @@ public final class Jobs {
             if (!level.isLoaded(farm) || !Farms.isFarm(level, farm)) continue;
             Set<Long> bad = Farms.unreachable(level, data, farm);
             int n = e.getValue();
+            boolean seeds = Planting.canPlant(level, data, s, farm);
             for (long p : Farms.plots(level, data, dim, farm)) {
                 if (n <= 0) break;
                 if (bad.contains(p)) continue;
                 BlockPos plot = Farms.unpack(p);
-                if (Farms.ripe(level, plot) && harvest(level, data, s, plot, null).done()) n--;
+                if (Farms.ripe(level, plot) && harvest(level, data, s, farm, plot, null).done()) n--;
+                else if (seeds && Planting.empty(level, plot) && Planting.plant(level, data, s, farm, plot)) n--;
             }
         }
     }
@@ -142,27 +144,23 @@ public final class Jobs {
      * Harvests the crop on a plot: its drops go into the stockpiles (all or nothing), and one seed
      * from them replants it. Nothing happens if the stockpiles wouldn't take everything.
      */
-    public static Result harvest(ServerLevel level, ConcordData data, Settlement s, BlockPos plot, Entity by) {
+    /**
+     * Harvests the crop on a plot: all its drops go into the stockpiles (all or nothing), then the
+     * plot is replanted with whatever the farm's mix needs most, from the stockpiles.
+     */
+    public static Result harvest(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Entity by) {
         BlockPos pos = plot.above();
         BlockState st = level.getBlockState(pos);
         if (!(st.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(st)) return Result.NOT_RIPE;
         List<ItemStack> drops = new ArrayList<>(Block.getDrops(st, level, pos, null));
-        ItemStack seed = crop.getCloneItemStack(level, pos, st);
-        boolean replant = false;
-        for (ItemStack d : drops) {
-            if (!seed.isEmpty() && ItemStack.isSameItem(d, seed)) {
-                d.shrink(1);
-                replant = true;
-                break;
-            }
-        }
         drops.removeIf(ItemStack::isEmpty);
         List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
         if (!Haul.fits(stockpiles, drops)) return Result.NO_ROOM;
         BlockPos container = Haul.store(stockpiles, drops);
-        level.setBlock(pos, replant ? crop.getStateForAge(0) : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.levelEvent(2001, pos, Block.getId(st)); // break particles and sound
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(by, st));
+        Planting.plant(level, data, s, farm, plot);
         return new Result(Outcome.DONE, container);
     }
 

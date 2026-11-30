@@ -639,7 +639,8 @@ textarea.answer::placeholder{color:var(--muted)}
   <h3>Farms</h3>
   <ul>
     <li><strong>Staffing.</strong> A farm with a saved working boundary staffs itself from villagers without a job, longest-serving first, one worker per so many plots. Employed villagers meet the work loyalty factor; unemployed ones don't.</li>
-    <li><strong>Harvest.</strong> Workers harvest ripe crops and replant them. Each crop's drops go straight into the settlement's stockpiles; if the stockpiles wouldn't take them, it isn't harvested. When a worker finishes a round, they walk to a stockpile anyway, so it looks like hauling. Workers without a body harvest without walking.</li>
+    <li><strong>Crop mix.</strong> Each farm has a target mix in percent (say 30% wheat, 50% carrots, 20% beetroot). Every empty plot, including one just harvested, is sown with the crop furthest below its share that has seeds in the stockpiles, with a little randomness so crops end up scattered rather than in stripes. Short of a seed, the other crops in the mix fill in; a crop at 0% is never planted; with no seeds for any of them, plots stay empty. Changing the mix rebalances the farm as crops are harvested.</li>
+    <li><strong>Harvest.</strong> Workers harvest ripe crops and replant them from the mix. Each crop's drops go straight into the settlement's stockpiles; if the stockpiles wouldn't take them, it isn't harvested. When a worker finishes a round, they walk to a stockpile anyway, so it looks like hauling. Workers without a body harvest without walking.</li>
     <li><strong>Farm screen.</strong> Each field (a connected group of plots): plots, crop types, how many are ripe, time until each type is ripe, expected yield, and whether every plot is reachable. Problems can be outlined in the world.</li>
   </ul>
   <p>Editing the working boundary with the marking tool:</p>

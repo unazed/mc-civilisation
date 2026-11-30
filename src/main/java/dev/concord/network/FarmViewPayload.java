@@ -14,8 +14,27 @@ import java.util.List;
  * Server to client: open a farm's screen. problem is a translation key ("" if the farm works);
  * workers lists who works it (wanted is how many it staffs); fields are its connected groups of plots.
  */
-public record FarmViewPayload(BlockPos pos, String settlement, String problem, List<String> workers, int wanted, List<Field> fields)
+public record FarmViewPayload(BlockPos pos, String settlement, String problem, Staff staff, List<CropRow> crops, List<Field> fields)
         implements CustomPacketPayload {
+
+    /** Who works the farm, and how many it staffs. */
+    public record Staff(List<String> workers, int wanted) {
+        public static final StreamCodec<ByteBuf, Staff> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Staff::workers,
+                ByteBufCodecs.VAR_INT, Staff::wanted,
+                Staff::new);
+    }
+
+    /** One crop in the mix: seed item id, name, target and actual percent, seeds in the stockpiles. */
+    public record CropRow(String id, String name, int target, int now, long seeds) {
+        public static final StreamCodec<ByteBuf, CropRow> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, CropRow::id,
+                ByteBufCodecs.STRING_UTF8, CropRow::name,
+                ByteBufCodecs.VAR_INT, CropRow::target,
+                ByteBufCodecs.VAR_INT, CropRow::now,
+                ByteBufCodecs.VAR_LONG, CropRow::seeds,
+                CropRow::new);
+    }
 
     /** One crop type in a field: plots, how many are ripe, average ticks until the rest are (-1: can't grow), yield per harvest, whether the stockpiles would take it. */
     public record Crop(String name, int plots, int ripe, int ticksToRipe, String yield, boolean fits) {
@@ -30,11 +49,12 @@ public record FarmViewPayload(BlockPos pos, String settlement, String problem, L
     }
 
     /** A field: its plots (for outlining), the unreachable ones, how many have nothing growing, and its crops. */
-    public record Field(List<BlockPos> plots, List<BlockPos> unreachable, int empty, List<Crop> crops) {
+    public record Field(List<BlockPos> plots, List<BlockPos> unreachable, int empty, boolean noSeeds, List<Crop> crops) {
         public static final StreamCodec<ByteBuf, Field> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::plots,
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::unreachable,
                 ByteBufCodecs.VAR_INT, Field::empty,
+                ByteBufCodecs.BOOL, Field::noSeeds,
                 Crop.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::crops,
                 Field::new);
     }
@@ -46,8 +66,8 @@ public record FarmViewPayload(BlockPos pos, String settlement, String problem, L
             BlockPos.STREAM_CODEC, FarmViewPayload::pos,
             ByteBufCodecs.STRING_UTF8, FarmViewPayload::settlement,
             ByteBufCodecs.STRING_UTF8, FarmViewPayload::problem,
-            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), FarmViewPayload::workers,
-            ByteBufCodecs.VAR_INT, FarmViewPayload::wanted,
+            Staff.STREAM_CODEC, FarmViewPayload::staff,
+            CropRow.STREAM_CODEC.apply(ByteBufCodecs.list()), FarmViewPayload::crops,
             Field.STREAM_CODEC.apply(ByteBufCodecs.list()), FarmViewPayload::fields,
             FarmViewPayload::new);
 

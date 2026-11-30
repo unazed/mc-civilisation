@@ -39,6 +39,23 @@ public final class FarmView {
         List<String> workers = new ArrayList<>();
         for (VillagerRecord v : Jobs.workersOf(data, s, farm)) workers.add(v.name());
 
+        // The mix: crops with a target, growing here, or with seeds in the stockpiles.
+        Map<String, Integer> mix = Planting.mix(level, data, farm);
+        Map<String, Integer> counts = Planting.counts(level, plots);
+        Map<String, Long> seeds = Planting.seeds(Meals.stockpiles(level, data, s));
+        java.util.Set<String> ids = new java.util.LinkedHashSet<>(mix.keySet());
+        ids.addAll(counts.keySet());
+        ids.addAll(seeds.keySet());
+        int growing = counts.values().stream().mapToInt(Integer::intValue).sum();
+        List<FarmViewPayload.CropRow> rows = new ArrayList<>();
+        for (String id : ids) {
+            rows.add(new FarmViewPayload.CropRow(id, new ItemStack(Planting.item(id)).getHoverName().getString(),
+                    mix.getOrDefault(id, 0), dev.concord.sim.CropMix.percent(counts.getOrDefault(id, 0), growing),
+                    seeds.getOrDefault(id, 0L)));
+        }
+        rows.sort(java.util.Comparator.comparing(FarmViewPayload.CropRow::name));
+        boolean noSeeds = mix.keySet().stream().noneMatch(seeds::containsKey);
+
         List<FarmViewPayload.Field> fields = new ArrayList<>();
         Map<Block, String> yields = new LinkedHashMap<>();
         for (List<Long> field : Farms.fields(plots)) {
@@ -73,16 +90,16 @@ public final class FarmView {
                 fits.computeIfAbsent(c, k -> Jobs.wouldFit(level, data, s, plot));
                 yields.computeIfAbsent(c, k -> yieldText(level, plot, c));
             }
-            List<FarmViewPayload.Crop> rows = new ArrayList<>();
+            List<FarmViewPayload.Crop> cropRows = new ArrayList<>();
             crops.forEach((c, n) -> {
                 int unripe = n[0] - n[1];
                 int t = unripe == 0 ? 0 : n[2] == 0 ? -1 : (int) Math.min(Integer.MAX_VALUE, ticks.getOrDefault(c, 0L) / n[2]);
-                rows.add(new FarmViewPayload.Crop(c.getName().getString(), n[0], n[1], t, yields.get(c), fits.get(c)));
+                cropRows.add(new FarmViewPayload.Crop(c.getName().getString(), n[0], n[1], t, yields.get(c), fits.get(c)));
             });
-            fields.add(new FarmViewPayload.Field(all, unreachable, empty, rows));
+            fields.add(new FarmViewPayload.Field(all, unreachable, empty, empty > 0 && noSeeds, cropRows));
         }
         int wanted = Jobs.wanted(plots.size() - bad.size());
-        return new FarmViewPayload(farm, s.name(), problem, workers, wanted, fields);
+        return new FarmViewPayload(farm, s.name(), problem, new FarmViewPayload.Staff(workers, wanted), rows, fields);
     }
 
     /** What one harvest gives on average, after a seed is kept back to replant. */
