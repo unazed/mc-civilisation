@@ -105,7 +105,7 @@ public final class VillagerRecord {
         return workToday;
     }
 
-    long workDay() {
+    public long workDay() {
         return workDay;
     }
 

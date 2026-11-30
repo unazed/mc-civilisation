@@ -23,6 +23,7 @@ import dev.concord.sim.econ.FoodStore;
 import dev.concord.sim.econ.HungerModule;
 import dev.concord.sim.econ.HungerState;
 import dev.concord.sim.econ.LabourModule;
+import dev.concord.sim.econ.LabourValue;
 import dev.concord.sim.econ.MarketModule;
 import dev.concord.sim.econ.PayModule;
 import dev.concord.sim.econ.PayState;
@@ -79,6 +80,11 @@ public final class Economy {
     private static final Map<String, String> MAIN = new HashMap<>(Map.of(
             "minecraft:wheat_seeds", "minecraft:wheat", "minecraft:beetroot_seeds", "minecraft:beetroot",
             "minecraft:carrot", "minecraft:carrot", "minecraft:potato", "minecraft:potato"));
+
+    /** Each crop's seed and the item it's grown for, as learnt so far. */
+    static Map<String, String> mainCrops() {
+        return new HashMap<>(MAIN);
+    }
 
     /** Recipes by what they make (crafting and cooking), built on first use and cleared when recipes reload. */
     private static Map<Item, List<Recipe<?>>> recipes;
@@ -460,7 +466,7 @@ public final class Economy {
     // ---- eating ----
 
     /** Low saturation for its nutrition first, so plain food goes before rich food. */
-    private static double plainness(ItemStack stack) {
+    static double plainness(ItemStack stack) {
         var f = stack.get(net.minecraft.core.component.DataComponents.FOOD);
         return f == null || f.nutrition() == 0 ? 0 : f.saturation() / f.nutrition();
     }
@@ -557,77 +563,46 @@ public final class Economy {
 
     /** Labour-hours per unit: from villagers' work, else what a recipe's inputs took, else a base value. */
     public static double labour(ServerLevel level, ColonyEcon ce, String item) {
-        double v = labour(level, ce, item, new HashSet<>(), 0);
-        return Math.max(0, v);
-    }
-
-    /** Memoised in the colony's cache (cleared when its day closes); -1 for a recipe loop being followed. */
-    private static double labour(ServerLevel level, ColonyEcon ce, String id, Set<String> seen, int depth) {
-        Double cached = ce.cache.get(id);
-        if (cached != null) return cached;
-        if (seen.contains(id)) return -1;
-        double v = computeLabour(level, ce, id, seen, depth);
-        if (v >= 0) ce.cache.put(id, v);
-        return v;
+        return LabourValue.of(ce.labour, ce.cache, new RecipeBook(level), item);
     }
 
     /** Whether villagers' work is anywhere behind an item's labour value (directly or in its recipe's inputs). */
     public static boolean workedChain(ColonyEcon ce, String id) {
-        return worked(ce, id) || ce.cache.containsKey(id + "#worked");
+        return LabourValue.workedChain(ce.labour, ce.cache, id);
     }
 
-    private static double computeLabour(ServerLevel level, ColonyEcon ce, String id, Set<String> seen, int depth) {
-        double[] l = ce.labour.get(id);
-        if (LabourModule.worked(l)) return l[0] / l[1];
-        if (id.equals(RESEARCH)) return 0;
-        Item item = item(id);
-        ItemStack stack = new ItemStack(item);
-        var food = stack.isEmpty() ? null : stack.get(net.minecraft.core.component.DataComponents.FOOD);
-        boolean edible = food != null && Meals.points(level, stack) > 0;
-        // Food nobody here made is worth a base value by its full nutrition (so cooking can't make it cheaper).
-        double base = edible ? food.nutrition() / mealPoints() * ConcordConfig.BASE_MEAL_HOURS.get() : ConcordConfig.BASE_ITEM_HOURS.get();
-        if (depth > 4) return base;
-        seen.add(id);
-        double best = -1;
-        boolean bestWorked = false;
-        for (Recipe<?> r : recipesFor(level).getOrDefault(item, List.of())) {
-            ItemStack out = r.getResultItem(level.registryAccess());
-            if (out.isEmpty()) continue;
-            double sum = 0;
-            boolean ok = true, worked = false;
-            for (Ingredient in : r.getIngredients()) {
-                if (in.isEmpty()) continue;
-                double cheapest = -1;
-                boolean cheapestWorked = false;
-                for (ItemStack opt : in.getItems()) {
-                    String o = id(opt);
-                    double c = labour(level, ce, o, seen, depth + 1);
-                    if (c >= 0 && (cheapest < 0 || c < cheapest)) {
-                        cheapest = c;
-                        cheapestWorked = workedChain(ce, o);
-                    }
+    /** Items as labour values see them: recipes (crafting and cooking), whether villagers eat them, base values. */
+    public record RecipeBook(ServerLevel level) implements LabourValue.Book {
+        @Override
+        public List<LabourValue.Recipe> recipes(String id) {
+            List<LabourValue.Recipe> out = new ArrayList<>();
+            for (Recipe<?> r : recipesFor(level).getOrDefault(item(id), List.of())) {
+                List<List<String>> ins = new ArrayList<>();
+                for (Ingredient in : r.getIngredients()) {
+                    if (in.isEmpty()) continue;
+                    List<String> options = new ArrayList<>();
+                    for (ItemStack opt : in.getItems()) options.add(Economy.id(opt));
+                    ins.add(options);
                 }
-                if (cheapest < 0) {
-                    ok = false;
-                    break;
-                }
-                sum += cheapest;
-                worked |= cheapestWorked;
+                out.add(new LabourValue.Recipe(r.getResultItem(level.registryAccess()).getCount(), ins));
             }
-            if (!ok) continue;
-            double per = sum / out.getCount();
-            if (best < 0 || per < best) {
-                best = per;
-                bestWorked = worked;
-            }
+            return out;
         }
-        seen.remove(id);
-        if (best < 0) return base;
-        if (bestWorked) {
-            ce.cache.put(id + "#worked", 1.0);
-            return best;
+
+        @Override
+        public boolean edible(String id) {
+            ItemStack stack = new ItemStack(item(id));
+            var food = stack.isEmpty() ? null : stack.get(net.minecraft.core.component.DataComponents.FOOD);
+            return food != null && Meals.points(level, stack) > 0;
         }
-        return edible ? Math.max(best, base) : best;
+
+        /** Food nobody here made is worth a base value by its full nutrition (so cooking can't make it cheaper). */
+        @Override
+        public double base(String id) {
+            if (!edible(id)) return ConcordConfig.BASE_ITEM_HOURS.get();
+            var food = new ItemStack(item(id)).get(net.minecraft.core.component.DataComponents.FOOD);
+            return food.nutrition() / mealPoints() * ConcordConfig.BASE_MEAL_HOURS.get();
+        }
     }
 
     private static Map<Item, List<Recipe<?>>> recipesFor(ServerLevel level) {

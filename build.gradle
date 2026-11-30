@@ -201,6 +201,16 @@ tasks.named('test', Test).configure {
     useJUnitPlatform()
 }
 
+// Forecasts outside the game, from a scenario /concord forecast export wrote, e.g.
+// gradlew forecast --args="run/saves/<world>/concord/forecasts/forecast.json --days 60 --runs 50"
+tasks.register('forecast', JavaExec) {
+    group = 'concord'
+    description = 'Runs a forecast scenario: <scenario.json> [--days N] [--runs N] [--seed N] [--events file] [--out folder] [--trace]'
+    classpath = sourceSets.main.output
+    mainClass = 'dev.concord.sim.forecast.Main'
+    workingDir = project.projectDir
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }

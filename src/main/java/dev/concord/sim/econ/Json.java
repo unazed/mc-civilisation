@@ -28,6 +28,55 @@ public final class Json {
         return sb.toString();
     }
 
+    /** Indented, for files people read and edit: objects break over lines, lists of plain values stay on one. */
+    public static String pretty(Object o) {
+        StringBuilder sb = new StringBuilder();
+        pretty(sb, o, 0);
+        return sb.append('\n').toString();
+    }
+
+    private static void pretty(StringBuilder sb, Object o, int indent) {
+        if (o instanceof Record r) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            for (RecordComponent c : r.getClass().getRecordComponents()) {
+                try {
+                    m.put(c.getName(), c.getAccessor().invoke(r));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            o = m;
+        }
+        if (o instanceof Map<?, ?> m && !m.isEmpty()) {
+            sb.append('{');
+            boolean first = true;
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                sb.append(first ? "\n" : ",\n").append("  ".repeat(indent + 1));
+                first = false;
+                string(sb, String.valueOf(e.getKey()));
+                sb.append(": ");
+                pretty(sb, e.getValue(), indent + 1);
+            }
+            sb.append('\n').append("  ".repeat(indent)).append('}');
+        } else if (o instanceof List<?> l && !flat(l)) {
+            sb.append('[');
+            for (int i = 0; i < l.size(); i++) {
+                sb.append(i == 0 ? "\n" : ",\n").append("  ".repeat(indent + 1));
+                pretty(sb, l.get(i), indent + 1);
+            }
+            sb.append('\n').append("  ".repeat(indent)).append(']');
+        } else {
+            write(sb, o);
+        }
+    }
+
+    private static boolean flat(List<?> l) {
+        for (Object e : l) {
+            if (e instanceof Record || e instanceof Map<?, ?> || e instanceof List<?> inner && !flat(inner)) return false;
+        }
+        return true;
+    }
+
     static void write(StringBuilder sb, Object o) {
         if (o == null) sb.append("null");
         else if (o instanceof String s) string(sb, s);

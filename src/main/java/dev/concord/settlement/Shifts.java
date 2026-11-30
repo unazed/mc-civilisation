@@ -54,8 +54,12 @@ public final class Shifts {
 
     /** Where they're working right now, or null if they're off. */
     public static BlockPos workingAt(ServerLevel level, VillagerRecord v) {
+        return workingAt(level, v, hour(level));
+    }
+
+    /** Where they'd be working at this clock hour, or null if they'd be off. */
+    public static BlockPos workingAt(ServerLevel level, VillagerRecord v, int hour) {
         ConcordData data = ConcordData.get(level.getServer());
-        int hour = hour(level);
         List<Timetables.Block> blocks = of(data, v).blocks();
         for (int i = 0; i < blocks.size(); i++) {
             Timetables.Block b = blocks.get(i);

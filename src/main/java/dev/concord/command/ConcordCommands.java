@@ -33,7 +33,8 @@ import java.util.Optional;
 /**
  * /concord ... for operators: research add / remove / list; timetable list / new / add / clear /
  * delete / assign; villager info and fatigue for testing; time set / query in clock time; trace
- * start / stop / status to record the economy's steps (see settlement.Traces).
+ * start / stop / status to record the economy's steps (see settlement.Traces); forecast export / run
+ * (see settlement.Forecasts).
  */
 public final class ConcordCommands {
     private ConcordCommands() {
@@ -93,7 +94,64 @@ public final class ConcordCommands {
                                 .then(Commands.argument("name", StringArgumentType.word())
                                         .executes(ctx -> startTrace(ctx, StringArgumentType.getString(ctx, "name")))))
                         .then(Commands.literal("stop").executes(ConcordCommands::stopTrace))
-                        .then(Commands.literal("status").executes(ConcordCommands::traceStatus))));
+                        .then(Commands.literal("status").executes(ConcordCommands::traceStatus)))
+                .then(Commands.literal("forecast")
+                        .then(Commands.literal("export")
+                                .executes(ctx -> exportForecast(ctx, "forecast"))
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .executes(ctx -> exportForecast(ctx, StringArgumentType.getString(ctx, "name")))))
+                        .then(Commands.literal("run").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(ctx -> runForecast(ctx, 30, 20, 1))
+                                .then(Commands.argument("days", IntegerArgumentType.integer(1, 3650))
+                                        .executes(ctx -> runForecast(ctx, IntegerArgumentType.getInteger(ctx, "days"), 20, 1))
+                                        .then(Commands.argument("runs", IntegerArgumentType.integer(1, 1000))
+                                                .executes(ctx -> runForecast(ctx, IntegerArgumentType.getInteger(ctx, "days"),
+                                                        IntegerArgumentType.getInteger(ctx, "runs"), 1))
+                                                .then(Commands.argument("seed", IntegerArgumentType.integer())
+                                                        .executes(ctx -> runForecast(ctx, IntegerArgumentType.getInteger(ctx, "days"),
+                                                                IntegerArgumentType.getInteger(ctx, "runs"),
+                                                                IntegerArgumentType.getInteger(ctx, "seed"))))))))));
+    }
+
+    // ---- forecasts ----
+
+    private static int exportForecast(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        String safe = name.replaceAll("[^A-Za-z0-9_.-]", "_");
+        try {
+            java.nio.file.Path path = dev.concord.settlement.Forecasts.export(src.getLevel(), c.get(), safe);
+            src.sendSuccess(() -> Component.translatable("concord.command.forecast.exported", path.toString()), true);
+            return 1;
+        } catch (java.io.IOException | RuntimeException e) {
+            src.sendFailure(Component.translatable("concord.command.forecast.failed", String.valueOf(e.getMessage())));
+            return 0;
+        }
+    }
+
+    private static int runForecast(CommandContext<CommandSourceStack> ctx, int days, int runs, long seed) {
+        CommandSourceStack src = ctx.getSource();
+        String name = StringArgumentType.getString(ctx, "name").replaceAll("[^A-Za-z0-9_.-]", "_");
+        if (dev.concord.settlement.Forecasts.running()) {
+            src.sendFailure(Component.translatable("concord.command.forecast.busy"));
+            return 0;
+        }
+        if (!java.nio.file.Files.exists(dev.concord.settlement.Forecasts.scenario(src.getServer(), name))) {
+            src.sendFailure(Component.translatable("concord.command.forecast.missing", name));
+            return 0;
+        }
+        try {
+            dev.concord.settlement.Forecasts.run(src.getServer(), name, new dev.concord.sim.forecast.Forecast.Options(days, runs, seed),
+                    d -> src.sendSuccess(() -> Component.translatable("concord.command.forecast.done", name,
+                            String.format(java.util.Locale.ROOT, "%.1f", d.seconds()), d.events(), d.folder().toString()), true),
+                    msg -> src.sendFailure(Component.translatable("concord.command.forecast.failed", msg)));
+        } catch (java.io.IOException | RuntimeException e) {
+            src.sendFailure(Component.translatable("concord.command.forecast.failed", String.valueOf(e.getMessage())));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable("concord.command.forecast.started", name, days, runs), true);
+        return 1;
     }
 
     // ---- economy traces ----

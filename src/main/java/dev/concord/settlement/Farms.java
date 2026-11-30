@@ -248,6 +248,20 @@ public final class Farms {
 
     /** Vanilla's crop growth speed (CropBlock#getGrowthSpeed): wet farmland and neat rows help. */
     static float growthSpeed(Block block, BlockGetter level, BlockPos pos) {
+        float f = soil(level, pos);
+        boolean ew = level.getBlockState(pos.west()).is(block) || level.getBlockState(pos.east()).is(block);
+        boolean ns = level.getBlockState(pos.north()).is(block) || level.getBlockState(pos.south()).is(block);
+        if (ew && ns) {
+            f /= 2f;
+        } else if (level.getBlockState(pos.west().north()).is(block) || level.getBlockState(pos.east().north()).is(block)
+                || level.getBlockState(pos.east().south()).is(block) || level.getBlockState(pos.west().south()).is(block)) {
+            f /= 2f;
+        }
+        return f;
+    }
+
+    /** The growth speed the farmland under and around a crop at pos gives it, before the row penalty. */
+    public static float soil(BlockGetter level, BlockPos pos) {
         float f = 1f;
         BlockPos below = pos.below();
         for (int i = -1; i <= 1; i++) {
@@ -260,14 +274,6 @@ public final class Farms {
                 if (i != 0 || j != 0) g /= 4f;
                 f += g;
             }
-        }
-        boolean ew = level.getBlockState(pos.west()).is(block) || level.getBlockState(pos.east()).is(block);
-        boolean ns = level.getBlockState(pos.north()).is(block) || level.getBlockState(pos.south()).is(block);
-        if (ew && ns) {
-            f /= 2f;
-        } else if (level.getBlockState(pos.west().north()).is(block) || level.getBlockState(pos.east().north()).is(block)
-                || level.getBlockState(pos.east().south()).is(block) || level.getBlockState(pos.west().south()).is(block)) {
-            f /= 2f;
         }
         return f;
     }
