@@ -57,8 +57,12 @@ public final class Research {
         return out;
     }
 
+    /** Beside the desk, never on it. */
     public static Access.Destination deskDestination(ServerLevel level, ConcordData data, Settlement s, BlockPos desk) {
-        return Access.destination(level, desk, List.of(desk), Accessories.hallWorking(level, data, s));
+        Access.Destination d = Access.destination(level, desk, List.of(desk), Accessories.hallWorking(level, data, s));
+        if (d == null) return null;
+        List<BlockPos> beside = d.spots().stream().filter(c -> !c.equals(desk.above())).toList();
+        return beside.isEmpty() ? null : new Access.Destination(d.key(), d.blocks(), beside);
     }
 
     public static boolean isDesk(ServerLevel level, BlockPos pos) {

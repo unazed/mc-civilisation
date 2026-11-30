@@ -79,9 +79,18 @@ public final class Labour {
         return out;
     }
 
-    /** How many farmers a farm calls for: its load over what a novice can tend; any plots at all get one. */
+    /**
+     * The load a farm is staffed for: its reachable plots at the mix's average load per plot. From
+     * the mix rather than what's growing right now, so it doesn't wobble with every harvest (which
+     * would move farmers on and off the farm).
+     */
+    public static double staffingLoad(ServerLevel level, ConcordData data, BlockPos farm) {
+        return plots(level, data, farm).size() * Patches.expected(Planting.mix(level, data, farm));
+    }
+
+    /** How many farmers a farm calls for: its staffing load over what a novice can tend; any plots at all get one. */
     public static int wanted(ServerLevel level, ConcordData data, BlockPos farm) {
-        double load = Plan.load(plots(level, data, farm));
+        double load = staffingLoad(level, data, farm);
         if (load <= 0) return 0;
         return Math.max(1, (int) Math.ceil(load / ConcordConfig.FARM_PLOTS_PER_WORKER.get() - 1e-9));
     }

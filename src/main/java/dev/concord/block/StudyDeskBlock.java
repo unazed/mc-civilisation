@@ -40,6 +40,11 @@ public class StudyDeskBlock extends Block {
     }
 
     @Override
+    protected boolean isPathfindable(BlockState state, net.minecraft.world.level.pathfinder.PathComputationType type) {
+        return false; // a table isn't a full block, but mobs mustn't walk through or under it
+    }
+
+    @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return TableShape.SHAPE;
     }

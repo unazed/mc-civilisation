@@ -25,6 +25,7 @@ public class StudyGoal extends Goal implements Described {
     private final ConcordVillager villager;
     private Access.Destination desk;
     private int retryAt;
+    private int checkedAt;
 
     public StudyGoal(ConcordVillager villager) {
         this.villager = villager;
@@ -62,7 +63,12 @@ public class StudyGoal extends Goal implements Described {
     @Override
     public boolean canContinueToUse() {
         if (desk == null) return false;
-        if (villager.tickCount % 40 == 0) desk = findDesk(); // still day, still their desk
+        // Still day, still their desk? (Not tickCount % 40: goals are only checked every other
+        // tick, so that could never come up and they'd study on after being moved to another job.)
+        if (villager.tickCount - checkedAt >= 40) {
+            checkedAt = villager.tickCount;
+            desk = findDesk();
+        }
         return desk != null;
     }
 
