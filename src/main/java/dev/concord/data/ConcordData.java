@@ -34,6 +34,8 @@ public final class ConcordData extends SavedData {
 
     /** Every villager, by id. */
     private final Map<UUID, VillagerRecord> villagers = new HashMap<>();
+    /** Per workplace (dimension, position): priority (JobAllocation.LOW/NORMAL/HIGH) and cap (-1 for none). */
+    private final Map<String, Map<Long, int[]>> workplaces = new HashMap<>();
     /** Each farm's crop mix: dimension, farm position, then seed item id to percent. */
     private final Map<String, Map<Long, Map<String, Integer>>> cropMix = new HashMap<>();
 
@@ -168,6 +170,39 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    // ---- jobs ----
+
+    private int[] workplace(String dimension, BlockPos pos) {
+        Map<Long, int[]> dim = workplaces.get(dimension);
+        int[] w = dim == null ? null : dim.get(pos.asLong());
+        return w == null ? new int[]{dev.concord.sim.JobAllocation.NORMAL, -1} : w;
+    }
+
+    public int priority(String dimension, BlockPos pos) {
+        return workplace(dimension, pos)[0];
+    }
+
+    /** At most this many workers, or -1 for no cap. */
+    public int cap(String dimension, BlockPos pos) {
+        return workplace(dimension, pos)[1];
+    }
+
+    public void setWorkplaceSettings(String dimension, BlockPos pos, int priority, int cap) {
+        workplaces.computeIfAbsent(dimension, k -> new HashMap<>()).put(pos.asLong(), new int[]{priority, cap});
+        setDirty();
+    }
+
+    public void forgetWorkplace(String dimension, BlockPos pos) {
+        Map<Long, int[]> dim = workplaces.get(dimension);
+        if (dim != null && dim.remove(pos.asLong()) != null) setDirty();
+    }
+
+    public void setPinned(VillagerRecord v, boolean pinned) {
+        if (v.pinned() == pinned) return;
+        v.setPinned(pinned);
+        setDirty();
+    }
+
     // ---- farms ----
 
     /** A farm's target crop mix (seed item id to percent); empty if none is set yet. */
@@ -241,6 +276,7 @@ public final class ConcordData extends SavedData {
 
     public void moveVillager(VillagerRecord v, Settlement to, long gameTime) {
         v.setWorkplace(null); // a job doesn't move with them
+        v.setPinned(false);
         v.moveTo(to.id(), gameTime);
         setDirty();
     }
@@ -404,6 +440,16 @@ public final class ConcordData extends SavedData {
             cm.add(f);
         }));
         tag.put("cropMix", cm);
+        ListTag wl = new ListTag();
+        workplaces.forEach((dim, map) -> map.forEach((pos, w) -> {
+            CompoundTag t = new CompoundTag();
+            t.putString("dimension", dim);
+            t.putLong("pos", pos);
+            t.putInt("priority", w[0]);
+            t.putInt("cap", w[1]);
+            wl.add(t);
+        }));
+        tag.put("workplaces", wl);
         ListTag vl = new ListTag();
         for (VillagerRecord v : villagers.values()) vl.add(v.save());
         tag.put("villagers", vl);
@@ -434,6 +480,11 @@ public final class ConcordData extends SavedData {
         for (Tag t : tag.getList("villagers", Tag.TAG_COMPOUND)) {
             VillagerRecord v = VillagerRecord.load((CompoundTag) t);
             data.villagers.put(v.id(), v);
+        }
+        for (Tag t : tag.getList("workplaces", Tag.TAG_COMPOUND)) {
+            CompoundTag w = (CompoundTag) t;
+            data.workplaces.computeIfAbsent(w.getString("dimension"), k -> new HashMap<>())
+                    .put(w.getLong("pos"), new int[]{w.getInt("priority"), w.getInt("cap")});
         }
         for (Tag t : tag.getList("cropMix", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;

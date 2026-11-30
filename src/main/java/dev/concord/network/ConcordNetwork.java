@@ -112,6 +112,14 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(JobActionPayload.TYPE, JobActionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Jobs.act(player, payload.settlement(), payload.pos(), payload.villager(), payload.action());
+                        PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
+                    }
+                }));
+
         registrar.playToServer(SetPolicyPayload.TYPE, SetPolicyPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {

@@ -1,0 +1,55 @@
+package dev.concord.settlement;
+
+import dev.concord.block.HouseBlock;
+import dev.concord.block.StockpileBlock;
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.network.AdminSnapshotPayload.BuildingView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * A settlement's structures for the admin menu. Each status is "key|arg|..." for the client to
+ * translate as concord.building.key.
+ */
+public final class Buildings {
+    private Buildings() {
+    }
+
+    public static List<BuildingView> view(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
+        String dim = SettlementService.dimensionId(level);
+        List<BuildingView> out = new ArrayList<>();
+        out.add(new BuildingView(level.getBlockState(s.townHall()).getBlock().getDescriptionId(), s.townHall(),
+                "hall|" + s.chunkCount(), true));
+        List<BlockPos> controllers = new ArrayList<>(data.controllersIn(dim));
+        controllers.sort(Comparator.comparingLong(BlockPos::asLong));
+        for (BlockPos c : controllers) {
+            if (c.equals(s.townHall()) || !level.isLoaded(c)) continue;
+            if (data.claimOwner(dim, ChunkPos.asLong(c)).filter(o -> o.id().equals(s.id())).isEmpty()) continue;
+            Block block = level.getBlockState(c).getBlock();
+            String id = block.getDescriptionId();
+            if (block instanceof HouseBlock) {
+                Homes.House h = homes == null ? null : homes.houses().stream().filter(x -> x.controller().equals(c)).findFirst().orElse(null);
+                if (h == null) out.add(new BuildingView(id, c, "broken", false));
+                else out.add(new BuildingView(id, c, "house|" + h.residents().size() + "|" + h.capacity()
+                        + (h.blocked() > 0 ? "|" + h.blocked() : ""), h.blocked() == 0));
+            } else if (block instanceof StockpileBlock) {
+                boolean ok = Stockpile.open(level, c).isPresent();
+                out.add(new BuildingView(id, c, ok ? "working" : "broken", ok));
+            } else if (Farms.isFarm(level, c)) {
+                Set<Long> plots = Farms.plots(level, data, dim, c);
+                int bad = Farms.unreachable(level, data, c).size();
+                out.add(new BuildingView(id, c, plots.isEmpty() ? "no_plots" : "farm|" + plots.size() + (bad > 0 ? "|" + bad : ""),
+                        !plots.isEmpty() && bad == 0));
+            }
+        }
+        return out;
+    }
+}

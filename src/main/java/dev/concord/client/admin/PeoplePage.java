@@ -1,0 +1,188 @@
+package dev.concord.client.admin;
+
+import dev.concord.client.ui.Page;
+import dev.concord.client.ui.Popup;
+import dev.concord.client.ui.Rect;
+import dev.concord.client.ui.Table;
+import dev.concord.client.ui.UiContext;
+import dev.concord.network.AdminSnapshotPayload;
+import dev.concord.network.AdminSnapshotPayload.SettlementView;
+import dev.concord.network.AdminSnapshotPayload.VillagerView;
+import dev.concord.network.AdminSnapshotPayload.WorkplaceView;
+import dev.concord.network.JobActionPayload;
+import dev.concord.sim.Loyalty;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import static dev.concord.client.admin.Admin.*;
+
+/** A settlement's villagers as a table; the selected one's details, pin and assignment on the right. */
+public final class PeoplePage implements Page {
+    private static final int DETAIL = 180;
+    private final Supplier<AdminSnapshotPayload> data;
+    private final UUID id;
+    private final Table<VillagerView> table;
+    private final Links links = new Links();
+
+    public PeoplePage(Supplier<AdminSnapshotPayload> data, UUID id) {
+        this.data = data;
+        this.id = id;
+        table = new Table<VillagerView>(VillagerView::id)
+                .empty(Component.translatable("concord.screen.admin.no_villagers"))
+                .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.name"), 0, VillagerView::name)
+                        .sort(Comparator.comparing(VillagerView::name)))
+                .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.loyalty"), 50,
+                        v -> String.valueOf(Math.round(v.loyalty())))
+                        .colour(v -> bandColour(v.loyalty())).sort(Comparator.comparingDouble(VillagerView::loyalty)).right())
+                .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.job"), 0, this::job)
+                        .colour(v -> v.body().job().isEmpty() ? AMBER : GREY).sort(Comparator.comparing(v -> job(v))))
+                .column(new Table.Column<VillagerView>(Component.empty(), 12, v -> v.body().pinned() ? "•" : "")
+                        .colour(v -> GOLD).tip(v -> v.body().pinned() ? List.of(Component.translatable("concord.screen.admin.pinned")) : null))
+                .onSelect(v -> {
+                });
+    }
+
+    /** The settlement being drawn, for naming workplaces. */
+    private SettlementView current;
+
+    private String job(VillagerView v) {
+        if (v.body().job().isEmpty()) return "-";
+        if (current != null) {
+            for (WorkplaceView w : current.jobs()) if (w.pos().equals(v.body().workplace())) return workplace(w);
+        }
+        return v.body().job();
+    }
+
+    private VillagerView selected() {
+        return table.selected();
+    }
+
+    @Override
+    public void focus(String focus) {
+        table.select(UUID.fromString(focus));
+    }
+
+    @Override
+    public String widgetKey() {
+        VillagerView v = selected();
+        return v == null ? "" : v.id() + v.body().job() + v.body().pinned();
+    }
+
+    @Override
+    public void init(UiContext ui, Rect a) {
+        VillagerView v = selected();
+        SettlementView s = settlement(data, id).orElse(null);
+        if (v == null || s == null) return;
+        Rect d = a.rightOf(a.w() - DETAIL, 0);
+        int y = a.bottom() - 20;
+        Button pin = ui.add(Button.builder(Component.translatable(v.body().pinned() ? "concord.screen.admin.unpin" : "concord.screen.admin.pin"),
+                b -> send(BlockPos.ZERO, v.id(), v.body().pinned() ? "unpin" : "pin")).bounds(d.x(), y, 70, 20).build());
+        pin.active = !v.body().job().isEmpty();
+        Button assign = ui.add(Button.builder(Component.translatable("concord.screen.admin.assign"), b -> {
+            List<WorkplaceView> jobs = s.jobs();
+            List<Component> names = jobs.stream().map(w -> (Component) Component.literal(workplace(w) + "  " + w.workers().size() + "/" + w.allowed())).toList();
+            int current = -1;
+            for (int i = 0; i < jobs.size(); i++) if (jobs.get(i).pos().equals(v.body().workplace()) && !v.body().job().isEmpty()) current = i;
+            ui.popup(new Popup(b.getX(), b.getY() + 20, names, current, i -> send(jobs.get(i).pos(), v.id(), "assign")));
+        }).bounds(d.x() + 74, y, 90, 20).build());
+        assign.active = !s.jobs().isEmpty();
+    }
+
+    private void send(BlockPos pos, UUID villager, String action) {
+        PacketDistributor.sendToServer(new JobActionPayload(id, pos, villager, action));
+    }
+
+    @Override
+    public void render(GuiGraphics g, UiContext ui, Rect a) {
+        links.clear();
+        SettlementView s = settlement(data, id).orElse(null);
+        if (s == null) return;
+        current = s;
+        g.drawString(ui.font(), name(s), a.x(), a.y(), GOLD);
+        Rect body = a.below(ROW + 6, 0);
+        table.setRows(s.villagers());
+        table.render(g, ui, body.left(body.w() - DETAIL - 10));
+        VillagerView v = selected();
+        Rect d = body.rightOf(body.w() - DETAIL, 0);
+        if (v == null) {
+            if (!s.villagers().isEmpty()) g.drawString(ui.font(), Component.translatable("concord.screen.admin.pick_villager"), d.x(), d.y() + 2, GREY);
+            return;
+        }
+        detail(g, ui, v, d);
+    }
+
+    private void detail(GuiGraphics g, UiContext ui, VillagerView v, Rect d) {
+        var font = ui.font();
+        int x = d.x(), y = d.y() + 2;
+        g.drawString(font, v.name(), x, y, GOLD);
+        y += ROW;
+        double l = v.loyalty();
+        g.drawString(font, Component.translatable("concord.screen.admin.loyalty", Math.round(l), band(l)), x, y, bandColour(l));
+        y += ROW + 4;
+        y = factor(g, ui, x, y, "food", v.food(), Loyalty.FOOD);
+        y = factor(g, ui, x, y, "housing", v.housing(), Loyalty.HOUSING);
+        y = factor(g, ui, x, y, "work", v.body().work(), Loyalty.WORK);
+        y += 4;
+        g.drawString(font, Component.translatable("concord.screen.admin.meals"), x, y, WHITE);
+        int bx = x + 70;
+        if (v.meals().isEmpty()) g.drawString(font, Component.translatable("concord.screen.admin.no_meals"), bx, y, GREY);
+        for (double m : v.meals()) {
+            int h = (int) Math.round(m * 8);
+            g.fill(bx, y + 8 - h, bx + 5, y + 8, m >= 1 ? GREEN : m > 0 ? AMBER : RED);
+            g.fill(bx, y + 8, bx + 5, y + 9, 0xFF606060);
+            bx += 7;
+        }
+        y += ROW + 4;
+        g.drawString(font, Component.translatable("concord.screen.admin.tenure", v.tenureTicks() / 24000), x, y, GREY);
+        y += ROW;
+        g.drawString(font, Component.translatable(v.body().embodied() ? "concord.screen.admin.embodied" : "concord.screen.admin.simulated"), x, y, GREY);
+        y += ROW;
+        if (v.body().job().isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.unemployed"), x, y, AMBER);
+        } else {
+            links.draw(g, ui, Component.translatable("concord.screen.admin.job", v.body().job()), x, y, LINK,
+                    page(id, "jobs"), String.valueOf(v.body().workplace().asLong()));
+        }
+        if (v.body().stranded()) {
+            y += ROW + 4;
+            BlockPos at = v.body().strandedAt();
+            for (FormattedCharSequence line : font.split(Component.translatable("concord.screen.admin.stranded",
+                    at.getX() + " " + at.getY() + " " + at.getZ(), Math.max(1, Math.round(v.body().strandedSeconds() / 60.0))), d.w())) {
+                g.drawString(font, line, x, y, AMBER);
+                y += 10;
+            }
+        }
+    }
+
+    private static int factor(GuiGraphics g, UiContext ui, int x, int y, String key, double value, double weight) {
+        g.drawString(ui.font(), Component.translatable("concord.screen.admin.factor." + key), x, y, WHITE);
+        g.drawString(ui.font(), Math.round(value * 100) + "%", x + 70, y, value >= 1 ? GREEN : value > 0 ? AMBER : RED);
+        g.drawString(ui.font(), "+" + fmt(value * weight) + " / " + fmt(weight), x + 110, y, GREY);
+        return y + ROW;
+    }
+
+    @Override
+    public boolean click(UiContext ui, Rect a, double x, double y, int button) {
+        if (links.click(ui, x, y)) return true;
+        Rect body = a.below(ROW + 6, 0);
+        String before = widgetKey();
+        boolean used = table.click(ui, body.left(body.w() - DETAIL - 10), x, y, button);
+        if (!before.equals(widgetKey())) ui.rebuild();
+        return used;
+    }
+
+    @Override
+    public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
+        Rect body = a.below(ROW + 6, 0);
+        return table.scroll(body.left(body.w() - DETAIL - 10), x, y, amount);
+    }
+}

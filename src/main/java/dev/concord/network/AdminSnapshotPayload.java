@@ -90,17 +90,20 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 Summary::new);
     }
 
-    /** One villager as the menu shows it. food and housing are loyalty factors, 0..1. */
     /**
      * Whether a villager has a body, and if it's stranded, where and for how many more seconds
-     * (else -1); job is where they work ("" if unemployed).
+     * (else -1); job is where they work ("" if unemployed), workplace its position, pinned whether
+     * they're kept there by hand.
      */
-    public record Body(boolean embodied, BlockPos strandedAt, int strandedSeconds, String job) {
+    public record Body(boolean embodied, BlockPos strandedAt, int strandedSeconds, String job, BlockPos workplace,
+                       boolean pinned) {
         public static final StreamCodec<ByteBuf, Body> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Body::embodied,
                 BlockPos.STREAM_CODEC, Body::strandedAt,
                 ByteBufCodecs.VAR_INT, Body::strandedSeconds,
                 ByteBufCodecs.STRING_UTF8, Body::job,
+                BlockPos.STREAM_CODEC, Body::workplace,
+                ByteBufCodecs.BOOL, Body::pinned,
                 Body::new);
 
         public double work() {
@@ -112,19 +115,39 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
-    public record VillagerView(String name, double food, double housing, long tenureTicks, Body body,
-                               List<Double> meals) {
+    /** Loyalty factors (0..1) and time served. */
+    public record Factors(double food, double housing, long tenureTicks) {
+        public static final StreamCodec<ByteBuf, Factors> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Factors::food,
+                ByteBufCodecs.DOUBLE, Factors::housing,
+                ByteBufCodecs.VAR_LONG, Factors::tenureTicks,
+                Factors::new);
+    }
+
+    /** One villager as the menu shows it. */
+    public record VillagerView(UUID id, String name, Factors factors, Body body, List<Double> meals) {
         public static final StreamCodec<ByteBuf, VillagerView> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, VillagerView::id,
                 ByteBufCodecs.STRING_UTF8, VillagerView::name,
-                ByteBufCodecs.DOUBLE, VillagerView::food,
-                ByteBufCodecs.DOUBLE, VillagerView::housing,
-                ByteBufCodecs.VAR_LONG, VillagerView::tenureTicks,
+                Factors.STREAM_CODEC, VillagerView::factors,
                 Body.STREAM_CODEC, VillagerView::body,
                 ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), VillagerView::meals,
                 VillagerView::new);
 
+        public double food() {
+            return factors.food();
+        }
+
+        public double housing() {
+            return factors.housing();
+        }
+
+        public long tenureTicks() {
+            return factors.tenureTicks();
+        }
+
         public double loyalty() {
-            return Loyalty.score(food, housing, body.work());
+            return Loyalty.score(food(), housing(), body.work());
         }
     }
 
@@ -141,20 +164,79 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
+    /** Beds, food in meals (stored food plus leftovers), and working stockpiles. */
+    public record Stats(Beds beds, double food, int stockpiles) {
+        public static final StreamCodec<ByteBuf, Stats> STREAM_CODEC = StreamCodec.composite(
+                Beds.STREAM_CODEC, Stats::beds,
+                ByteBufCodecs.DOUBLE, Stats::food,
+                ByteBufCodecs.VAR_INT, Stats::stockpiles,
+                Stats::new);
+    }
+
     /**
-     * A settlement in the menu. food is in meals (stored food plus leftovers); policies are
-     * "id=option" for every policy, in Policies.ALL order; stockpiles counts working ones.
+     * A workplace: kind is "farm" or "desk"; want is how many it could use before its cap (-1 for
+     * none); priority is JobAllocation.LOW/NORMAL/HIGH; workers are names, pinned ones first.
      */
-    public record SettlementView(Summary summary, Beds beds, double food, int stockpiles, List<String> policies,
-                                 List<VillagerView> villagers) {
+    public record WorkplaceView(BlockPos pos, String kind, int want, int cap, int priority, List<String> workers) {
+        public static final StreamCodec<ByteBuf, WorkplaceView> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, WorkplaceView::pos,
+                ByteBufCodecs.STRING_UTF8, WorkplaceView::kind,
+                ByteBufCodecs.VAR_INT, WorkplaceView::want,
+                ByteBufCodecs.VAR_INT, WorkplaceView::cap,
+                ByteBufCodecs.VAR_INT, WorkplaceView::priority,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), WorkplaceView::workers,
+                WorkplaceView::new);
+
+        /** How many it's allowed: want after the cap. */
+        public int allowed() {
+            return cap < 0 ? want : Math.min(want, cap);
+        }
+    }
+
+    /** A structure: block is its description id, status a short line, ok whether it's working. */
+    public record BuildingView(String block, BlockPos pos, String status, boolean ok) {
+        public static final StreamCodec<ByteBuf, BuildingView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, BuildingView::block,
+                BlockPos.STREAM_CODEC, BuildingView::pos,
+                ByteBufCodecs.STRING_UTF8, BuildingView::status,
+                ByteBufCodecs.BOOL, BuildingView::ok,
+                BuildingView::new);
+    }
+
+    /** A settlement in the menu. policies are "id=option" for every policy, in Policies.ALL order. */
+    public record SettlementView(Summary summary, Stats stats, List<String> policies, List<VillagerView> villagers,
+                                 List<WorkplaceView> jobs, List<BuildingView> buildings) {
         public static final StreamCodec<ByteBuf, SettlementView> STREAM_CODEC = StreamCodec.composite(
                 Summary.STREAM_CODEC, SettlementView::summary,
-                Beds.STREAM_CODEC, SettlementView::beds,
-                ByteBufCodecs.DOUBLE, SettlementView::food,
-                ByteBufCodecs.VAR_INT, SettlementView::stockpiles,
+                Stats.STREAM_CODEC, SettlementView::stats,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), SettlementView::policies,
                 VillagerView.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlementView::villagers,
+                WorkplaceView.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlementView::jobs,
+                BuildingView.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlementView::buildings,
                 SettlementView::new);
+
+        public Beds beds() {
+            return stats.beds();
+        }
+
+        public double food() {
+            return stats.food();
+        }
+
+        public int stockpiles() {
+            return stats.stockpiles();
+        }
+
+        public int unemployed() {
+            return (int) villagers.stream().filter(v -> v.body().job().isEmpty()).count();
+        }
+
+        /** Workers the workplaces are allowed but don't have. */
+        public int shortBy() {
+            int n = 0;
+            for (WorkplaceView w : jobs) n += Math.max(0, w.allowed() - w.workers().size());
+            return n;
+        }
 
         public String policy(String id) {
             for (String p : policies) {
@@ -198,6 +280,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             Beds beds = homes == null ? new Beds(0, 0, 0) : new Beds(homes.proper(), homes.makeshift(), homes.overcrowded());
             double food = (loaded ? Meals.foodPoints(level, data, s) : s.foodBalance()) / ConcordConfig.MEAL_POINTS.get();
             int stockpiles = loaded ? Meals.stockpiles(level, data, s).size() : 0;
+            List<WorkplaceView> jobs = loaded ? dev.concord.settlement.Jobs.view(level, data, s) : List.of();
+            List<BuildingView> buildings = loaded ? dev.concord.settlement.Buildings.view(level, data, s, homes) : List.of();
             List<String> policies = new ArrayList<>();
             for (Policies.Policy p : Policies.ALL) {
                 policies.add(p.id() + "=" + Policies.get(s.policies(), p));
@@ -209,11 +293,11 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 VillagerRecord v = records.get(i);
                 List<Double> meals = new ArrayList<>();
                 for (double m : v.meals()) meals.add(m);
-                villagers.add(new VillagerView(v.name(), Loyalty.foodFactor(v.meals()), homes == null ? 0 : homes.housing(v.id()),
-                        Math.max(0, now - v.arrivedGameTime()), body(level, v, now), meals));
+                villagers.add(new VillagerView(v.id(), v.name(), new Factors(Loyalty.foodFactor(v.meals()),
+                        homes == null ? 0 : homes.housing(v.id()), Math.max(0, now - v.arrivedGameTime())), body(level, v, now), meals));
             }
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
-            list.add(new SettlementView(summary, beds, food, stockpiles, policies, villagers));
+            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles), policies, villagers, jobs, buildings));
         }
         return new AdminSnapshotPayload(true, colony.name(), list, perDay,
                 dev.concord.settlement.Research.view(player.server, data, colony));
@@ -234,7 +318,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             job = desk ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Research.SCHOLAR)).name().toLowerCase() : where;
         }
         final String label = job;
-        return st.map(x -> new Body(true, x.at(), (int) (dev.concord.settlement.Stranded.ticksLeft(x, now) / 20), label))
-                .orElse(new Body(v.entity() != null, BlockPos.ZERO, -1, label));
+        BlockPos at = v.workplace() == null ? BlockPos.ZERO : v.workplace();
+        return st.map(x -> new Body(true, x.at(), (int) (dev.concord.settlement.Stranded.ticksLeft(x, now) / 20), label, at, v.pinned()))
+                .orElse(new Body(v.entity() != null, BlockPos.ZERO, -1, label, at, v.pinned()));
     }
 }

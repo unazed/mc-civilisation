@@ -603,13 +603,18 @@ textarea.answer::placeholder{color:var(--muted)}
     <li><span><strong>Then expand.</strong> Mines, quarries, a stockpile, and whatever the land offers, while research ticks along in the background.</span></li>
   </ol>
   <h3>Administration</h3>
-  <p>A keybind, or using any controller in a settlement, opens the administration menu: everything about your colony, its settlements, people, structures, research and trade. Clicking a structure's controller shows that structure's production in detail. It's organised in tabs, built so later systems slot in as rows rather than new screens:</p>
+  <p>A keybind, or using any controller in a settlement, opens the administration menu: everything about your colony, its settlements, people, structures, research and trade. Clicking a structure's controller shows that structure's production in detail. It fills the screen: a sidebar tree on the left (the colony's pages, then a foldable group per settlement) and the open page on the right. Lists are sortable tables with the selected row's details beside them, and pages link to each other (an alert opens the page that fixes it, a villager's job opens that workplace). The same shell, tables and links are meant to be reused for structures with heavier logistics later.</p>
   <ul>
-    <li><strong>Overview.</strong> Every settlement at a glance (population, loyalty, days of food) with alerts underneath.</li>
-    <li><strong>Settlement.</strong> One settlement's numbers, then its villagers; selecting one shows their loyalty factor by factor, recent meals, tenure and whether they're in the world or simulated.</li>
-    <li><strong>Policies.</strong> One settlement's rules, one row each with its tradeoff. Policies are per settlement; "apply to all settlements" needs a second click to confirm.</li>
-    <li><strong>Map.</strong> The claim map.</li>
+    <li><strong>Colony: Overview.</strong> Research at a glance, then every settlement (population, loyalty, days of food) with alerts underneath.</li>
+    <li><strong>Colony: Research, Map.</strong> The research web's open techs, and the claim map.</li>
+    <li><strong>Settlement: Summary.</strong> Its numbers, and disbanding.</li>
+    <li><strong>Settlement: People.</strong> Its villagers; selecting one shows their loyalty factor by factor, recent meals, tenure and job, with Pin and Assign.</li>
+    <li><strong>Settlement: Jobs.</strong> Its workplaces with workers against what each is allowed, a priority (high, normal, low) and an optional cap, and who's unemployed or missing.</li>
+    <li><strong>Settlement: Buildings.</strong> Its structures and whether each works.</li>
+    <li><strong>Settlement: Policies.</strong> Its rules, one row each with its tradeoff; "apply to all settlements" needs a second click to confirm.</li>
   </ul>
+  <h3>Job allocation</h3>
+  <p>Jobs fill themselves; you only steer. Every workplace wants a number of workers (a desk one, a farm one per 32 reachable plots), lowered by its cap. Workplaces fill by priority, food before research on a tie. For each opening the best free villager is the one with the most experience in that profession, then the longest-serving. If nobody is free, a higher-priority workplace takes the newest worker from the lowest-priority one below it. Nobody moves without a reason: a worker stays put unless their workplace is gone, over its cap, or a higher priority needs them. A pinned villager never moves (assigning one by hand pins them).</p>
   <h3>Meals</h3>
   <p>Villagers don't eat one by one. Twice a day the settlement needs villagers × 5 hunger points, using vanilla nutrition, so a farm's value depends on what it grows; uncooked food (anything that smelts into a better food) counts half and harmful food not at all. Points are drawn from the stockpiles in the settlement's food order, and leftovers (a steak is 1.6 meals) carry to the next meal. If there isn't enough, the portioning policy decides who goes short. Each villager remembers their last 6 meals; the average is their food loyalty factor. A settlement whose Town Hall isn't loaded skips its meals: its time stands still.</p>
 

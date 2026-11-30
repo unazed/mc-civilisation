@@ -18,6 +18,8 @@ public final class VillagerRecord {
     private double[] meals = new double[0];
     /** Where this villager works (a farm controller, in its settlement's dimension), or null if unemployed. */
     private net.minecraft.core.BlockPos workplace;
+    /** Kept at their workplace by hand: job allocation never moves them. */
+    private boolean pinned;
     /** Game ticks worked per profession ("scholar", "farmer"): where skill comes from. */
     private final java.util.Map<String, Long> worked = new java.util.HashMap<>();
     /** The entity acting as this villager's body, or null if it has none. */
@@ -65,6 +67,14 @@ public final class VillagerRecord {
         return workplace;
     }
 
+    public boolean pinned() {
+        return pinned;
+    }
+
+    void setPinned(boolean pinned) {
+        this.pinned = pinned;
+    }
+
     void setWorkplace(net.minecraft.core.BlockPos workplace) {
         this.workplace = workplace == null ? null : workplace.immutable();
     }
@@ -100,6 +110,7 @@ public final class VillagerRecord {
         t.put("meals", m);
         if (entity != null) t.putUUID("entity", entity);
         if (workplace != null) t.putLong("workplace", workplace.asLong());
+        if (pinned) t.putBoolean("pinned", true);
         CompoundTag w = new CompoundTag();
         worked.forEach(w::putLong);
         t.put("worked", w);
@@ -114,6 +125,7 @@ public final class VillagerRecord {
         v.meals = meals;
         if (t.hasUUID("entity")) v.entity = t.getUUID("entity");
         if (t.contains("workplace")) v.workplace = net.minecraft.core.BlockPos.of(t.getLong("workplace"));
+        v.pinned = t.getBoolean("pinned");
         CompoundTag w = t.getCompound("worked");
         for (String k : w.getAllKeys()) v.worked.put(k, w.getLong(k));
         return v;

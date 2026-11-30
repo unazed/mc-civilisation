@@ -47,41 +47,38 @@ public final class Jobs {
     }
 
     /** Called from Meals' periodic pass for a loaded settlement: staffing, then work for villagers without a body. */
-    public static void tick(ServerLevel level, ConcordData data, Settlement s) {
+    /** A workplace's kind: farms (food) fill before desks on equal priority. */
+    public static String kind(ServerLevel level, BlockPos pos) {
+        return Research.isDesk(level, pos) ? "desk" : "farm";
+    }
+
+    /** The settlement's workplaces and how many each could use, before caps: farms, then desks. */
+    public static Map<BlockPos, Integer> wants(ServerLevel level, ConcordData data, Settlement s) {
         String dim = SettlementService.dimensionId(level);
         Map<BlockPos, Integer> want = new java.util.LinkedHashMap<>();
-        for (BlockPos d : Research.desks(level, data, s)) want.put(d, 1);
         for (BlockPos f : Farms.farmsOf(level, data, s)) {
             want.put(f, wanted(Farms.plots(level, data, dim, f).size() - Farms.unreachable(level, data, f).size()));
         }
-        List<VillagerRecord> villagers = data.villagersOf(s);
-        // Drop jobs at farms that are gone, empty or overstaffed (newest workers go first).
-        Map<BlockPos, Integer> kept = new HashMap<>();
-        for (VillagerRecord v : villagers) {
-            BlockPos w = v.workplace();
-            if (w == null) continue;
-            if (level.isLoaded(w) && !want.containsKey(w)) {
-                quit(level, data, v, "workplace gone");
-            } else if (want.containsKey(w)) {
-                int n = kept.merge(w, 1, Integer::sum);
-                if (n > want.get(w)) quit(level, data, v, "farm needs fewer workers");
-            }
-        }
-        // Then fill open places, longest-serving first.
-        for (VillagerRecord v : villagers) {
-            if (v.workplace() != null) continue;
-            for (Map.Entry<BlockPos, Integer> e : want.entrySet()) {
-                if (kept.getOrDefault(e.getKey(), 0) < e.getValue()) {
-                    kept.merge(e.getKey(), 1, Integer::sum);
-                    data.setWorkplace(v, e.getKey());
-                    DebugLog.log(level.getServer(), "jobs", v.name() + " now works the "
-                            + (Research.isDesk(level, e.getKey()) ? "Study Desk" : "farm") + " at " + e.getKey().toShortString());
-                    break;
-                }
-            }
-        }
+        for (BlockPos d : Research.desks(level, data, s)) want.put(d, 1);
+        return want;
+    }
+
+    /** The settlement's workplaces and how many each is allowed (after its cap). */
+    public static Map<BlockPos, Integer> demand(ServerLevel level, ConcordData data, Settlement s) {
+        String dim = SettlementService.dimensionId(level);
+        Map<BlockPos, Integer> want = wants(level, data, s);
+        want.replaceAll((pos, n) -> {
+            int cap = data.cap(dim, pos);
+            return cap < 0 ? n : Math.min(n, cap);
+        });
+        return want;
+    }
+
+    /** Called from Meals' periodic pass for a loaded settlement: allocation, then work for villagers without a body. */
+    public static void tick(ServerLevel level, ConcordData data, Settlement s) {
+        Map<BlockPos, Integer> want = allocate(level, data, s);
         if (level.isDay()) {
-            for (VillagerRecord v : villagers) {
+            for (VillagerRecord v : data.villagersOf(s)) {
                 if (v.workplace() != null && want.containsKey(v.workplace()) && Farms.isFarm(level, v.workplace())) {
                     data.addWorked(v, FARMER, 100);
                 }
@@ -90,12 +87,96 @@ public final class Jobs {
         simulate(level, data, s);
     }
 
-    public static final String FARMER = "farmer";
-
-    private static void quit(ServerLevel level, ConcordData data, VillagerRecord v, String why) {
-        DebugLog.log(level.getServer(), "jobs", v.name() + " left their job at " + v.workplace().toShortString() + " (" + why + ")");
-        data.setWorkplace(v, null);
+    /** Moves villagers between jobs as JobAllocation decides. Returns what each workplace is allowed. */
+    public static Map<BlockPos, Integer> allocate(ServerLevel level, ConcordData data, Settlement s) {
+        String dim = SettlementService.dimensionId(level);
+        Map<BlockPos, Integer> want = demand(level, data, s);
+        List<VillagerRecord> villagers = data.villagersOf(s);
+        // Workplaces whose chunk isn't loaded can't be judged: their workers stay put and out of the allocation.
+        List<dev.concord.sim.JobAllocation.Workplace> places = new ArrayList<>();
+        for (Map.Entry<BlockPos, Integer> e : want.entrySet()) {
+            String kind = kind(level, e.getKey());
+            places.add(new dev.concord.sim.JobAllocation.Workplace(String.valueOf(e.getKey().asLong()), e.getValue(),
+                    data.priority(dim, e.getKey()), kind.equals("farm") ? 0 : 1, kind.equals("farm") ? FARMER : Research.SCHOLAR));
+        }
+        List<dev.concord.sim.JobAllocation.Worker> workers = new ArrayList<>();
+        for (VillagerRecord v : villagers) {
+            BlockPos w = v.workplace();
+            if (w != null && !level.isLoaded(w)) continue;
+            workers.add(new dev.concord.sim.JobAllocation.Worker(v.id().toString(), v.arrivedGameTime(),
+                    Map.of(FARMER, v.worked(FARMER), Research.SCHOLAR, v.worked(Research.SCHOLAR)),
+                    w == null ? null : String.valueOf(w.asLong()), v.pinned() && w != null && want.containsKey(w)));
+        }
+        Map<String, String> result = dev.concord.sim.JobAllocation.allocate(places, workers);
+        for (VillagerRecord v : villagers) {
+            if (!result.containsKey(v.id().toString())) continue;
+            String key = result.get(v.id().toString());
+            BlockPos next = key == null ? null : BlockPos.of(Long.parseLong(key));
+            if (java.util.Objects.equals(next, v.workplace())) continue;
+            if (v.workplace() != null) {
+                DebugLog.log(level.getServer(), "jobs", v.name() + " left the " + kind(level, v.workplace()) + " at " + v.workplace().toShortString());
+            }
+            if (next == null && v.pinned()) data.setPinned(v, false); // their workplace is gone
+            data.setWorkplace(v, next);
+            if (next != null) {
+                DebugLog.log(level.getServer(), "jobs", v.name() + " now works the " + kind(level, next) + " at " + next.toShortString());
+            }
+        }
+        return want;
     }
+
+    /** The settlement's workplaces for the admin menu. */
+    public static List<dev.concord.network.AdminSnapshotPayload.WorkplaceView> view(ServerLevel level, ConcordData data, Settlement s) {
+        String dim = SettlementService.dimensionId(level);
+        List<dev.concord.network.AdminSnapshotPayload.WorkplaceView> out = new ArrayList<>();
+        List<VillagerRecord> villagers = data.villagersOf(s);
+        for (Map.Entry<BlockPos, Integer> e : wants(level, data, s).entrySet()) {
+            BlockPos pos = e.getKey();
+            List<String> names = new ArrayList<>();
+            for (VillagerRecord v : villagers) if (pos.equals(v.workplace()) && v.pinned()) names.add(v.name());
+            for (VillagerRecord v : villagers) if (pos.equals(v.workplace()) && !v.pinned()) names.add(v.name());
+            out.add(new dev.concord.network.AdminSnapshotPayload.WorkplaceView(pos, kind(level, pos), e.getValue(),
+                    data.cap(dim, pos), data.priority(dim, pos), names));
+        }
+        return out;
+    }
+
+    /**
+     * A change from the admin menu's Jobs or People page. Actions: "priority:N", "cap+", "cap-"
+     * (on pos); "pin", "unpin" (on the villager at their workplace); "assign" (the villager to pos, pinned).
+     */
+    public static void act(net.minecraft.server.level.ServerPlayer player, java.util.UUID settlement, BlockPos pos,
+                           java.util.UUID villager, String action) {
+        ServerLevel level = player.serverLevel();
+        ConcordData data = ConcordData.get(level.getServer());
+        Settlement s = data.settlement(settlement).orElse(null);
+        if (s == null || !s.dimension().equals(SettlementService.dimensionId(level))
+                || !data.colony(s.colonyId()).map(c -> c.owner().equals(player.getUUID())).orElse(false)) return;
+        String dim = s.dimension();
+        Map<BlockPos, Integer> wants = wants(level, data, s);
+        VillagerRecord v = data.villager(villager).filter(r -> r.settlementId().equals(s.id())).orElse(null);
+        if (action.startsWith("priority:") && wants.containsKey(pos)) {
+            int p = Math.max(dev.concord.sim.JobAllocation.LOW, Math.min(dev.concord.sim.JobAllocation.HIGH,
+                    Integer.parseInt(action.substring(9))));
+            data.setWorkplaceSettings(dim, pos, p, data.cap(dim, pos));
+        } else if ((action.equals("cap+") || action.equals("cap-")) && wants.containsKey(pos)) {
+            int want = wants.get(pos), cap = data.cap(dim, pos);
+            int next;
+            if (action.equals("cap-")) next = Math.max(0, (cap < 0 ? want : Math.min(cap, want)) - 1);
+            else next = cap < 0 || cap + 1 >= want ? -1 : cap + 1;
+            data.setWorkplaceSettings(dim, pos, data.priority(dim, pos), next);
+        } else if (v != null && (action.equals("pin") || action.equals("unpin"))) {
+            data.setPinned(v, action.equals("pin") && v.workplace() != null);
+        } else if (v != null && action.equals("assign") && wants.containsKey(pos)) {
+            data.setWorkplace(v, pos);
+            data.setPinned(v, true);
+        } else {
+            return;
+        }
+        allocate(level, data, s);
+    }
+
+    public static final String FARMER = "farmer";
 
     /** Whether this worker tends their farm in person (a loaded, unstranded body). */
     public static boolean inPerson(ServerLevel level, VillagerRecord v) {
