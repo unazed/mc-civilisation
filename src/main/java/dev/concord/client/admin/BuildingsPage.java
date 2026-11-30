@@ -41,7 +41,7 @@ public final class BuildingsPage implements Page {
     }
 
     private static String kind(BuildingView b) {
-        return Component.translatable(b.block()).getString();
+        return b.name().isEmpty() ? Component.translatable(b.block()).getString() : b.name();
     }
 
     /** "key|arg|..." as concord.building.key (with a _bad variant when there's an extra problem count). */

@@ -29,6 +29,8 @@ public final class ConcordData extends SavedData {
     private final Map<UUID, Settlement> settlements = new HashMap<>();
     /** Marked boxes per dimension, per controller position (BlockPos.asLong). */
     private final Map<String, Map<Long, List<Box>>> marks = new HashMap<>();
+    /** Names the player gave structures, by dimension and controller position. */
+    private final Map<String, Map<Long, String>> names = new HashMap<>();
     /** Stockpile filters per dimension: container position (BlockPos.asLong) to the item it holds (count 1). */
     private final Map<String, Map<Long, ItemStack>> filters = new HashMap<>();
 
@@ -409,6 +411,28 @@ public final class ConcordData extends SavedData {
         }
     }
 
+    /** The name given to a structure, or "" for none (it goes by its kind). */
+    public String structureName(String dimension, BlockPos controller) {
+        Map<Long, String> dim = names.get(dimension);
+        return dim == null ? "" : dim.getOrDefault(controller.asLong(), "");
+    }
+
+    /** Names a structure; a blank name forgets it. */
+    public void setStructureName(String dimension, BlockPos controller, String name) {
+        if (name.isBlank()) {
+            Map<Long, String> dim = names.get(dimension);
+            if (dim != null && dim.remove(controller.asLong()) != null) setDirty();
+            return;
+        }
+        names.computeIfAbsent(dimension, k -> new HashMap<>()).put(controller.asLong(), name);
+        setDirty();
+    }
+
+    public void renameVillager(VillagerRecord v, String name) {
+        v.setName(name);
+        setDirty();
+    }
+
     public void setMarks(String dimension, BlockPos controller, List<Box> boxes) {
         Map<Long, List<Box>> dim = marks.computeIfAbsent(dimension, k -> new HashMap<>());
         if (boxes.isEmpty()) {
@@ -517,6 +541,15 @@ public final class ConcordData extends SavedData {
         tag.put("colonies", cl);
         tag.put("settlements", sl);
         tag.put("marks", ml);
+        ListTag nl = new ListTag();
+        names.forEach((dim, byPos) -> byPos.forEach((pos, name) -> {
+            CompoundTag n = new CompoundTag();
+            n.putString("dimension", dim);
+            n.putLong("controller", pos);
+            n.putString("name", name);
+            nl.add(n);
+        }));
+        tag.put("names", nl);
         ListTag fl = new ListTag();
         for (Map.Entry<String, Map<Long, ItemStack>> dim : filters.entrySet()) {
             for (Map.Entry<Long, ItemStack> e : dim.getValue().entrySet()) {
@@ -575,6 +608,10 @@ public final class ConcordData extends SavedData {
                 boxes.add(new Box(f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 4], f[i + 5]));
             }
             data.marks.computeIfAbsent(m.getString("dimension"), k -> new HashMap<>()).put(m.getLong("controller"), boxes);
+        }
+        for (Tag t : tag.getList("names", Tag.TAG_COMPOUND)) {
+            CompoundTag n = (CompoundTag) t;
+            data.names.computeIfAbsent(n.getString("dimension"), k -> new HashMap<>()).put(n.getLong("controller"), n.getString("name"));
         }
         for (Tag t : tag.getList("villagers", Tag.TAG_COMPOUND)) {
             VillagerRecord v = VillagerRecord.load((CompoundTag) t);

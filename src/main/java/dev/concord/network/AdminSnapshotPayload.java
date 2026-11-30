@@ -345,12 +345,13 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
     }
 
     /** A structure: block is its description id, status a short line, ok whether it's working. */
-    public record BuildingView(String block, BlockPos pos, String status, boolean ok) {
+    public record BuildingView(String block, BlockPos pos, String status, boolean ok, String name) {
         public static final StreamCodec<ByteBuf, BuildingView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, BuildingView::block,
                 BlockPos.STREAM_CODEC, BuildingView::pos,
                 ByteBufCodecs.STRING_UTF8, BuildingView::status,
                 ByteBufCodecs.BOOL, BuildingView::ok,
+                ByteBufCodecs.STRING_UTF8, BuildingView::name,
                 BuildingView::new);
     }
 
@@ -596,7 +597,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         if (first != null) {
             BlockPos w = first;
             boolean desk = level != null && dev.concord.settlement.Research.isDesk(level, w);
-            String where = (desk ? "Study Desk " : "Farm ") + w.getX() + " " + w.getY() + " " + w.getZ();
+            String named = level == null ? "" : data.structureName(dev.concord.settlement.SettlementService.dimensionId(level), w);
+            String where = !named.isEmpty() ? named : (desk ? "Study Desk " : "Farm ") + w.getX() + " " + w.getY() + " " + w.getZ();
             job = desk ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Research.SCHOLAR)).name().toLowerCase() : where;
             if (places.size() > 1) job += " +" + (places.size() - 1);
         }

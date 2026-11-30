@@ -117,6 +117,7 @@ public class AdminScreen extends ShellScreen {
 
     @Override
     public void removed() {
+        dev.concord.client.ui.TitleEdit.stop();
         if (path() != null) lastPath = path();
         ClientState.closed("admin", net.minecraft.core.BlockPos.ZERO);
     }

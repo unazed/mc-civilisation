@@ -11,8 +11,16 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 /** Server to client: open a House's screen with its floor, capacity rule and every bed. */
-public record HouseViewPayload(BlockPos pos, String settlement, int floorArea, int capacity, Rule rule,
+public record HouseViewPayload(BlockPos pos, FarmViewPayload.Place place, int floorArea, int capacity, Rule rule,
                                List<Slot> slots) implements CustomPacketPayload {
+
+    public String settlement() {
+        return place.settlement();
+    }
+
+    public String name() {
+        return place.name();
+    }
 
     /** The space rule: floor for the first resident, and for each one after. */
     public record Rule(double first, double extra) {
@@ -37,7 +45,7 @@ public record HouseViewPayload(BlockPos pos, String settlement, int floorArea, i
 
     public static final StreamCodec<ByteBuf, HouseViewPayload> STREAM_CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, HouseViewPayload::pos,
-            ByteBufCodecs.STRING_UTF8, HouseViewPayload::settlement,
+            FarmViewPayload.Place.STREAM_CODEC, HouseViewPayload::place,
             ByteBufCodecs.VAR_INT, HouseViewPayload::floorArea,
             ByteBufCodecs.VAR_INT, HouseViewPayload::capacity,
             Rule.STREAM_CODEC, HouseViewPayload::rule,

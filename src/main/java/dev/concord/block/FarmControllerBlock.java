@@ -91,6 +91,7 @@ public class FarmControllerBlock extends Block implements ControllerBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel sl) {
             ConcordData.get(sl.getServer()).setMarks(SettlementService.dimensionId(sl), pos, List.of());
+            ConcordData.get(sl.getServer()).setStructureName(SettlementService.dimensionId(sl), pos, "");
             Farms.forget(sl, pos);
             ConcordData.get(sl.getServer()).forgetCropMix(SettlementService.dimensionId(sl), pos);
             DebugLog.log(sl.getServer(), "controller", "Farm removed at " + pos.toShortString());

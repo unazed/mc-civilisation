@@ -38,6 +38,8 @@ public class FarmScreen extends KitScreen {
     private final Folds folds = Folds.closed();
     /** The crop mix and workers sections, folded until opened. */
     private final Folds sections = Folds.closed();
+    /** The farm's name in the title: click to rename it. */
+    private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(140);
 
     private final Table<FarmViewPayload.CropRow> mix = new Table<FarmViewPayload.CropRow>(FarmViewPayload.CropRow::id)
             .unselectable()
@@ -115,6 +117,7 @@ public class FarmScreen extends KitScreen {
 
     @Override
     public void removed() {
+        dev.concord.client.ui.TitleEdit.stop();
         ClientState.closed("farm", view.pos());
     }
 
@@ -346,7 +349,8 @@ public class FarmScreen extends KitScreen {
     @Override
     protected void draw(GuiGraphics g) {
         int left = left();
-        g.drawCenteredString(font, Component.translatable("concord.screen.farm.title", view.settlement()), width / 2, 10, GOLD);
+        Component title = ClientState.title(view.name(), "concord.screen.farm.title", view.settlement());
+        nameEdit.render(g, font, title, width / 2 - font.width(title) / 2, 10, GOLD, mouseX(), mouseY());
         setRows();
         Layout l = layout();
         scroll = Math.max(0, Math.min(scroll, Math.max(0, l.height() - (bottom() - TOP))));
@@ -391,6 +395,8 @@ public class FarmScreen extends KitScreen {
 
     @Override
     protected boolean pressed(double x, double y, int button) {
+        if (button == 0 && nameEdit.click(font, x, y, view.name(), Component.translatable("concord.structure.farm"), ClientState.NAME_MAX,
+                n -> ClientState.renameStructure(view.pos(), n))) return true;
         if (y < TOP - 2 || y >= bottom() || button != 0) return false;
         Layout l = layout();
         if (headingRect(l.mixY(), sections.label("crops", Component.translatable("concord.screen.farm.crops").getString())).contains(x, y)) {

@@ -117,7 +117,7 @@ public class HouseBlock extends Block implements ControllerBlock {
             List<HouseViewPayload.Slot> slots = h.slots().stream()
                     .map(sl2 -> new HouseViewPayload.Slot(sl2.head(), sl2.foot(), sl2.state().ordinal(), sl2.resident()))
                     .toList();
-            PacketDistributor.sendToPlayer(sp, new HouseViewPayload(pos, s.get().name(), h.floorArea(), h.capacity(),
+            PacketDistributor.sendToPlayer(sp, new HouseViewPayload(pos, dev.concord.settlement.Naming.place(sl, pos), h.floorArea(), h.capacity(),
                     new HouseViewPayload.Rule(ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get()), slots));
         }
     }
@@ -126,6 +126,7 @@ public class HouseBlock extends Block implements ControllerBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel sl) {
             ConcordData.get(sl.getServer()).setMarks(SettlementService.dimensionId(sl), pos, List.of());
+            ConcordData.get(sl.getServer()).setStructureName(SettlementService.dimensionId(sl), pos, "");
             DebugLog.log(sl.getServer(), "controller", "House removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);

@@ -88,7 +88,7 @@ public class StockpileMenu extends AbstractContainerMenu {
 
     public void sendView(Stockpile sp) {
         if (player instanceof ServerPlayer sp2) {
-            PacketDistributor.sendToPlayer(sp2, sp.view());
+            PacketDistributor.sendToPlayer(sp2, sp.view().at(dev.concord.settlement.Naming.place(sp2.serverLevel(), controller())));
         }
     }
 

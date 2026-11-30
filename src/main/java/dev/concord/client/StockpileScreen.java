@@ -56,6 +56,23 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
         }
     }
 
+    /** The stockpile's name in the title: click to rename it. Until the server's view catches up, what was typed. */
+    private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(110).flat();
+    private String typed;
+
+    private String currentName() {
+        if (typed != null) return typed;
+        StockpileViewPayload view = ClientState.stockpile();
+        return view == null ? null : view.name();
+    }
+
+    private Component shownTitle() {
+        String name = currentName();
+        StockpileViewPayload view = ClientState.stockpile();
+        if (name == null || view == null) return title;
+        return name.isEmpty() ? Component.translatable("concord.screen.stockpile.title", view.settlement()) : Component.literal(name);
+    }
+
     public StockpileScreen(StockpileMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 194;
@@ -225,6 +242,8 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
+        nameEdit.render(g, font, Component.literal(font.plainSubstrByWidth(shownTitle().getString(), 84)), leftPos + titleLabelX,
+                topPos + titleLabelY, 0xFF404040, mouseX, mouseY);
         List<Cell> cells = cells();
         int i = cellAt(mouseX, mouseY, cells.size());
         if (i >= 0) {
@@ -275,6 +294,12 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        String name = currentName();
+        if (button == 0 && name != null && nameEdit.click(font, mouseX, mouseY, name, Component.translatable("concord.structure.stockpile"),
+                ClientState.NAME_MAX, n -> {
+                    typed = n;
+                    ClientState.renameStructure(menu.controller(), n);
+                })) return true;
         List<Cell> cells = cells();
         int i = cellAt(mouseX, mouseY, cells.size());
         if (i == -2 || (button != 0 && button != 1)) {
@@ -351,6 +376,7 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (dev.concord.client.ui.TitleEdit.key(keyCode, scanCode, modifiers)) return true;
         // While typing a search, keys go to the box (so E doesn't close the screen). Escape still closes.
         if (search.isFocused() && keyCode != 256) {
             return search.keyPressed(keyCode, scanCode, modifiers) || true;
@@ -359,8 +385,19 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
     }
 
     @Override
+    public boolean charTyped(char c, int mods) {
+        if (dev.concord.client.ui.TitleEdit.typed(c, mods)) return true;
+        return super.charTyped(c, mods);
+    }
+
+    @Override
+    public void removed() {
+        dev.concord.client.ui.TitleEdit.stop();
+        super.removed();
+    }
+
+    @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, font.plainSubstrByWidth(title.getString(), 84), titleLabelX, titleLabelY, 0xFF404040, false);
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFF404040, false);
     }
 }

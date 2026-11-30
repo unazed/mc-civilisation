@@ -130,11 +130,18 @@ public abstract class KitScreen extends Screen implements UiContext {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (TitleEdit.key(key, scan, mods)) return true;
         if (popup != null && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
             popup = null;
             return true;
         }
         return super.keyPressed(key, scan, mods);
+    }
+
+    @Override
+    public boolean charTyped(char c, int mods) {
+        if (TitleEdit.typed(c, mods)) return true;
+        return super.charTyped(c, mods);
     }
 
     @Override

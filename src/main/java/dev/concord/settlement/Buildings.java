@@ -27,7 +27,7 @@ public final class Buildings {
         String dim = SettlementService.dimensionId(level);
         List<BuildingView> out = new ArrayList<>();
         out.add(new BuildingView(level.getBlockState(s.townHall()).getBlock().getDescriptionId(), s.townHall(),
-                "hall|" + s.chunkCount(), true));
+                "hall|" + s.chunkCount(), true, data.structureName(dim, s.townHall())));
         List<BlockPos> controllers = new ArrayList<>(data.controllersIn(dim));
         controllers.sort(Comparator.comparingLong(BlockPos::asLong));
         for (BlockPos c : controllers) {
@@ -37,17 +37,17 @@ public final class Buildings {
             String id = block.getDescriptionId();
             if (block instanceof HouseBlock) {
                 Homes.House h = homes == null ? null : homes.houses().stream().filter(x -> x.controller().equals(c)).findFirst().orElse(null);
-                if (h == null) out.add(new BuildingView(id, c, "broken", false));
+                if (h == null) out.add(new BuildingView(id, c, "broken", false, data.structureName(dim, c)));
                 else out.add(new BuildingView(id, c, "house|" + h.residents().size() + "|" + h.capacity()
-                        + (h.blocked() > 0 ? "|" + h.blocked() : ""), h.blocked() == 0));
+                        + (h.blocked() > 0 ? "|" + h.blocked() : ""), h.blocked() == 0, data.structureName(dim, c)));
             } else if (block instanceof StockpileBlock) {
                 boolean ok = Stockpile.open(level, c).isPresent();
-                out.add(new BuildingView(id, c, ok ? "working" : "broken", ok));
+                out.add(new BuildingView(id, c, ok ? "working" : "broken", ok, data.structureName(dim, c)));
             } else if (Farms.isFarm(level, c)) {
                 Set<Long> plots = Farms.plots(level, data, dim, c);
                 int bad = Farms.unreachable(level, data, c).size();
                 out.add(new BuildingView(id, c, plots.isEmpty() ? "no_plots" : "farm|" + plots.size() + (bad > 0 ? "|" + bad : ""),
-                        !plots.isEmpty() && bad == 0));
+                        !plots.isEmpty() && bad == 0, data.structureName(dim, c)));
             }
         }
         return out;

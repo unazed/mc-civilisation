@@ -51,6 +51,8 @@ public final class Admin {
     }
 
     public static String workplace(String kind, BlockPos pos) {
+        String named = dev.concord.client.ClientState.nameOf(pos);
+        if (!named.isEmpty()) return named;
         return Component.translatable("concord.workplace." + kind, pos.getX() + " " + pos.getZ()).getString();
     }
 

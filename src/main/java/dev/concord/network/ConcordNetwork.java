@@ -159,6 +159,17 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(RenamePayload.TYPE, RenamePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Naming.rename(player, payload);
+                        // Villagers are renamed from the admin menu: show it straight away.
+                        if (!payload.villager().equals(RenamePayload.NONE)) {
+                            PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
+                        }
+                    }
+                }));
+
         registrar.playToServer(SetPolicyPayload.TYPE, SetPolicyPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {

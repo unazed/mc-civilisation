@@ -41,6 +41,8 @@ public final class PeoplePage implements Page {
     private final UUID id;
     private final Table<VillagerView> table;
     private final Links links = new Links();
+    /** The selected villager's name on Summary: click to rename them. */
+    private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(140);
     private static final int SUMMARY = 0, WORK = 1, LIFE = 2;
     private final Tabs tabs = new Tabs("admin:villager", List.of(Component.translatable("concord.screen.admin.tab.summary"),
             Component.translatable("concord.screen.admin.tab.work"), Component.translatable("concord.screen.admin.tab.life")));
@@ -152,7 +154,7 @@ public final class PeoplePage implements Page {
     private void summary(GuiGraphics g, UiContext ui, VillagerView v, Rect d) {
         var font = ui.font();
         int x = d.x(), y = d.y() + 2;
-        g.drawString(font, v.name(), x, y, GOLD);
+        nameEdit.render(g, font, Component.literal(v.name()), x, y, GOLD, ui.mouseX(), ui.mouseY());
         y += ROW;
         double l = v.loyalty();
         g.drawString(font, Component.translatable("concord.screen.admin.loyalty", Math.round(l), band(l)), x, y, bandColour(l));
@@ -371,6 +373,11 @@ public final class PeoplePage implements Page {
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
+        VillagerView chosen = selected();
+        if (button == 0 && chosen != null && tabs.open() == SUMMARY && nameEdit.click(ui.font(), x, y, chosen.name(),
+                Component.literal(chosen.name()), dev.concord.client.ClientState.NAME_MAX, n -> {
+                    if (!n.isEmpty()) PacketDistributor.sendToServer(dev.concord.network.RenamePayload.villager(chosen.id(), n));
+                })) return true;
         if (links.click(ui, x, y)) return true;
         if (selected() != null && tabs.click(ui, split.right(a.below(ROW + 6, 0)), x, y)) {
             ui.rebuild();

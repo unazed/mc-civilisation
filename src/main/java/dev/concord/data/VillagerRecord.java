@@ -13,7 +13,7 @@ import java.util.UUID;
 public final class VillagerRecord {
     private final UUID id;
     private UUID settlementId;
-    private final String name;
+    private String name;
     private long arrivedGameTime;
     private double[] meals = new double[0];
     /** Where this villager works (a farm controller, in its settlement's dimension), or null if unemployed. */
@@ -114,6 +114,10 @@ public final class VillagerRecord {
 
     public String name() {
         return name;
+    }
+
+    void setName(String name) {
+        this.name = name;
     }
 
     public long arrivedGameTime() {

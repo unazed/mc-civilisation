@@ -97,7 +97,7 @@ public class StockpileBlock extends Block implements ControllerBlock {
             return InteractionResult.CONSUME;
         }
         sp.openMenu(new SimpleMenuProvider((id, inv, p) -> new StockpileMenu(id, inv, pos),
-                Component.translatable("concord.screen.stockpile.title", s.get().name())), pos);
+                dev.concord.settlement.Naming.title(sl, pos, "concord.screen.stockpile.title")), pos);
         if (sp.containerMenu instanceof StockpileMenu menu) {
             Stockpile.open(sl, pos).ifPresent(menu::sendView);
         }
@@ -108,6 +108,7 @@ public class StockpileBlock extends Block implements ControllerBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel sl) {
             ConcordData.get(sl.getServer()).setMarks(SettlementService.dimensionId(sl), pos, List.of());
+            ConcordData.get(sl.getServer()).setStructureName(SettlementService.dimensionId(sl), pos, "");
             DebugLog.log(sl.getServer(), "controller", "Stockpile removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);

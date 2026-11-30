@@ -209,7 +209,7 @@ public final class Stockpile {
             }
         }
         entries.sort(Comparator.comparing(e -> e.item().getHoverName().getString()));
-        return new StockpileViewPayload(entries, mixed, free);
+        return new StockpileViewPayload(entries, mixed, free, new dev.concord.network.FarmViewPayload.Place("", ""));
     }
 
     /** Each item type in a container, with its total count. */

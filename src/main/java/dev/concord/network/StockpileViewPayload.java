@@ -17,8 +17,21 @@ import java.util.List;
  * containers; then the containers left out for holding mixed items; then the free containers.
  * Container positions are included so they can be highlighted in the world.
  */
-public record StockpileViewPayload(List<Entry> entries, List<Mixed> mixed, List<BlockPos> free)
+public record StockpileViewPayload(List<Entry> entries, List<Mixed> mixed, List<BlockPos> free, FarmViewPayload.Place place)
         implements CustomPacketPayload {
+
+    public String name() {
+        return place.name();
+    }
+
+    public String settlement() {
+        return place.settlement();
+    }
+
+    /** The same view, named for its stockpile. */
+    public StockpileViewPayload at(FarmViewPayload.Place place) {
+        return new StockpileViewPayload(entries, mixed, free, place);
+    }
 
     private static final StreamCodec<ByteBuf, List<BlockPos>> POSITIONS = BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list());
 
@@ -55,6 +68,7 @@ public record StockpileViewPayload(List<Entry> entries, List<Mixed> mixed, List<
             Entry.STREAM_CODEC.apply(ByteBufCodecs.list()), StockpileViewPayload::entries,
             Mixed.STREAM_CODEC.apply(ByteBufCodecs.list()), StockpileViewPayload::mixed,
             POSITIONS, StockpileViewPayload::free,
+            FarmViewPayload.Place.STREAM_CODEC.cast(), StockpileViewPayload::place,
             StockpileViewPayload::new);
 
     @Override

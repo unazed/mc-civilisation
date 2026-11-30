@@ -14,8 +14,24 @@ import java.util.List;
  * Server to client: open a farm's screen. problem is a translation key ("" if the farm works);
  * workers lists who works it (wanted is how many it staffs); fields are its connected groups of plots.
  */
-public record FarmViewPayload(BlockPos pos, String settlement, String problem, Staff staff, List<CropRow> crops, List<Field> fields)
+public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff staff, List<CropRow> crops, List<Field> fields)
         implements CustomPacketPayload {
+
+    /** Where a structure is: its settlement's name, and the structure's own name ("" if it has none). */
+    public record Place(String settlement, String name) {
+        public static final StreamCodec<ByteBuf, Place> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Place::settlement,
+                ByteBufCodecs.STRING_UTF8, Place::name,
+                Place::new);
+    }
+
+    public String settlement() {
+        return place.settlement();
+    }
+
+    public String name() {
+        return place.name();
+    }
 
     /**
      * A farmer's patch: the fields it covers ("2", or "3*" for part of field 3), its plots (for
@@ -132,7 +148,7 @@ public record FarmViewPayload(BlockPos pos, String settlement, String problem, S
 
     public static final StreamCodec<ByteBuf, FarmViewPayload> STREAM_CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, FarmViewPayload::pos,
-            ByteBufCodecs.STRING_UTF8, FarmViewPayload::settlement,
+            Place.STREAM_CODEC, FarmViewPayload::place,
             ByteBufCodecs.STRING_UTF8, FarmViewPayload::problem,
             Staff.STREAM_CODEC, FarmViewPayload::staff,
             CropRow.STREAM_CODEC.apply(ByteBufCodecs.list()), FarmViewPayload::crops,

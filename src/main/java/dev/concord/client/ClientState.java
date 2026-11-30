@@ -17,6 +17,34 @@ import java.util.Map;
 
 /** What the client currently knows about claims and marks. Reset on logout. */
 public final class ClientState {
+    /** Names given to structures, by controller position (from the admin snapshot). */
+    private static final java.util.Map<Long, String> NAMES = new java.util.HashMap<>();
+    /** Client-side cap on a typed name; the server cuts to its own limit. */
+    public static final int NAME_MAX = 32;
+
+    public static void names(dev.concord.network.AdminSnapshotPayload snapshot) {
+        NAMES.clear();
+        for (var s : snapshot.settlements()) {
+            for (var b : s.buildings()) if (!b.name().isEmpty()) NAMES.put(b.pos().asLong(), b.name());
+        }
+    }
+
+    /** A structure's name, or "". */
+    public static String nameOf(net.minecraft.core.BlockPos pos) {
+        return NAMES.getOrDefault(pos.asLong(), "");
+    }
+
+    /** A structure screen's title: "Name · Settlement", or the default title when it has no name. */
+    public static net.minecraft.network.chat.Component title(String name, String defaultKey, String settlement) {
+        return name.isEmpty() ? net.minecraft.network.chat.Component.translatable(defaultKey, settlement)
+                : net.minecraft.network.chat.Component.translatable("concord.screen.named_title", name, settlement);
+    }
+
+    /** Asks the server to rename the structure at pos (blank: back to its kind). */
+    public static void renameStructure(net.minecraft.core.BlockPos pos, String name) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(dev.concord.network.RenamePayload.structure(pos, name));
+    }
+
     /** The last commodity history the server sent (Market page). */
     public static dev.concord.network.MarketPayload market;
 

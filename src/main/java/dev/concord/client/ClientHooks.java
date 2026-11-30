@@ -25,6 +25,7 @@ public final class ClientHooks {
     /** Opens the admin menu, or refreshes it in place (keeping the tab) if it's already open. */
     public static void openAdmin(AdminSnapshotPayload payload) {
         Minecraft mc = Minecraft.getInstance();
+        ClientState.names(payload);
         if (mc.screen instanceof AdminScreen open) {
             open.update(payload);
         } else if (!ClientState.lateRefresh("admin", net.minecraft.core.BlockPos.ZERO)) {

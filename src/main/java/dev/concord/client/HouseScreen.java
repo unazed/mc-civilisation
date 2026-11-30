@@ -17,6 +17,8 @@ import java.util.Locale;
  * count. Click a bed to see it in the world (red if it has a problem). Refreshes every second.
  */
 public class HouseScreen extends Screen {
+    /** The house's name in the title: click to rename it. */
+    private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(140);
     private static final int WIDTH = 340, ROW = 12, LIST_TOP = 74;
     private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, RED = 0xFFFF6060,
             GREEN = 0xFF80E080, YELLOW = 0xFFE0C060;
@@ -93,7 +95,8 @@ public class HouseScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         int left = left(), vx = left + 110;
-        g.drawCenteredString(font, Component.translatable("concord.screen.house.title", view.settlement()), width / 2, 14, GOLD);
+        Component title = ClientState.title(view.name(), "concord.screen.house.title", view.settlement());
+        nameEdit.render(g, font, title, width / 2 - font.width(title) / 2, 14, GOLD, mouseX, mouseY);
 
         int y = 34;
         row(g, left, vx, y, "floor", Component.translatable("concord.screen.house.m2", view.floorArea()), WHITE);
@@ -139,6 +142,8 @@ public class HouseScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && nameEdit.click(font, mouseX, mouseY, view.name(), Component.translatable("concord.structure.house"),
+                ClientState.NAME_MAX, n -> ClientState.renameStructure(view.pos(), n))) return true;
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         int left = left();
         if (button != 0 || mouseX < left || mouseX >= left + WIDTH || mouseY < LIST_TOP - 1) return false;
@@ -151,12 +156,25 @@ public class HouseScreen extends Screen {
         return true;
     }
 
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        if (dev.concord.client.ui.TitleEdit.key(key, scan, mods)) return true;
+        return super.keyPressed(key, scan, mods);
+    }
+
+    @Override
+    public boolean charTyped(char c, int mods) {
+        if (dev.concord.client.ui.TitleEdit.typed(c, mods)) return true;
+        return super.charTyped(c, mods);
+    }
+
     private static String fmt(double v) {
         return v == Math.floor(v) ? String.valueOf((long) v) : String.format(Locale.ROOT, "%.1f", v);
     }
 
     @Override
     public void removed() {
+        dev.concord.client.ui.TitleEdit.stop();
         ClientState.closed("house", view.pos());
     }
 
