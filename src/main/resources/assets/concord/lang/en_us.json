@@ -225,7 +225,6 @@
   "concord.house.outside": "A House only works inside one of your settlements.",
   "concord.house.broken": "This House's room isn't enclosed, so it isn't working.",
   "concord.house.placed": "House added to %1$s: %2$s m² of floor, room for %3$s resident(s). Beds lining its working space are homes.",
-  "concord.house.status": "House: %1$s m² of floor, room for %2$s · %3$s bed(s) · living here: %4$s",
   "concord.villager.makeshift": "makeshift bed",
   "concord.structure.floor": "Floor:",
   "concord.structure.floor_value": "%1$s m², room for %2$s",
@@ -248,5 +247,19 @@
   "concord.screen.admin.row.stockpiles": "Stockpiles",
   "concord.screen.admin.no_villagers": "No villagers here.",
   "concord.screen.admin.population": "%s villager(s)",
-  "concord.house.blocked": " · %s bed(s) with no floor beside them"
+  "concord.screen.house.title": "House · %s",
+  "concord.screen.house.row.floor": "Floor",
+  "concord.screen.house.row.capacity": "Room for",
+  "concord.screen.house.row.rule": "Space rule",
+  "concord.screen.house.row.next": "Next resident at",
+  "concord.screen.house.m2": "%s m²",
+  "concord.screen.house.rule_value": "%1$s m² first, +%2$s m² each after",
+  "concord.screen.house.beds": "Beds (%s)",
+  "concord.screen.house.no_beds": "No beds in this House's working space.",
+  "concord.screen.house.state.free": "Free",
+  "concord.screen.house.state.over_capacity": "Over capacity (not enough floor)",
+  "concord.screen.house.state.no_floor": "No free floor beside it",
+  "concord.screen.house.state.unreachable": "Can't be reached from the Town Hall",
+  "concord.screen.house.show_problems": "Show problem beds",
+  "concord.screen.house.note": "A bed counts if it has free floor beside it inside the working space and villagers can walk to it. Click a bed to see it in the world."
 }

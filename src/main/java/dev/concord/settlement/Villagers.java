@@ -100,6 +100,17 @@ public final class Villagers {
     }
 
     /** Where a villager can stand beside a settlement's Town Hall, if it's loaded and its room works. */
+    /** Somewhere to stand in the Town Hall's working space (its room if that has none), for reach checks. */
+    public static Optional<Long> hallSpot(ServerLevel level, ConcordData data, Settlement s) {
+        if (!level.isLoaded(s.townHall())) return Optional.empty();
+        RoomScanner.Result room = RoomCheck.around(level, s.townHall(), ConcordConfig.MAX_ROOM_VOLUME.get());
+        if (!room.ok()) return Optional.empty();
+        BlockPos hall = s.townHall();
+        java.util.Set<Long> working = dev.concord.room.RoomBoxes.clip(room.cells(), data.marks(SettlementService.dimensionId(level), hall));
+        Optional<Long> spot = StandSpot.nearest(working, hall.getX(), hall.getY(), hall.getZ());
+        return spot.isPresent() ? spot : StandSpot.nearest(room.cells(), hall.getX(), hall.getY(), hall.getZ());
+    }
+
     private static Optional<Long> standSpot(ServerLevel level, Settlement s) {
         if (!level.isLoaded(s.townHall())) return Optional.empty();
         RoomScanner.Result room = RoomCheck.around(level, s.townHall(), ConcordConfig.MAX_ROOM_VOLUME.get());

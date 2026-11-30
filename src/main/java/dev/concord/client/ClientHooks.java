@@ -4,6 +4,7 @@ import dev.concord.network.AdminSnapshotPayload;
 import dev.concord.network.ClaimsPayload;
 import dev.concord.network.DebugPathPayload;
 import dev.concord.network.DebugShowPayload;
+import dev.concord.network.HouseViewPayload;
 import dev.concord.network.MarksPayload;
 import dev.concord.network.OpenFoundingScreenPayload;
 import dev.concord.network.StockpileViewPayload;
@@ -27,6 +28,10 @@ public final class ClientHooks {
         } else {
             mc.setScreen(new AdminScreen(payload));
         }
+    }
+
+    public static void openHouse(HouseViewPayload payload) {
+        Minecraft.getInstance().setScreen(new HouseScreen(payload));
     }
 
     public static void onClaims(ClaimsPayload payload) {

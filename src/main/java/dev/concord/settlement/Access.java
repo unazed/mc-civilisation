@@ -25,7 +25,8 @@ import java.util.UUID;
  * Two checks. Structurally, a {@link Destination} is usable only if it has somewhere to stand next
  * to it inside the structure's working space; that needs no villager. Per villager, whether they
  * can actually walk there from where they are, found with a real path and remembered for a while,
- * so a bed a villager can't reach doesn't count as their home.
+ * so a bed a villager can't reach doesn't count as their home. Villagers without a loaded body are
+ * judged from the Town Hall: a stand-in walks from its working space ({@link #fromHall}).
  */
 public final class Access {
     /** Something to walk to: the block(s) it occupies and the cells you'd stand in to use it. */
@@ -70,6 +71,11 @@ public final class Access {
      * {@link #reachable}; a destination beyond the mob's follow range isn't judged either way.
      */
     public static Path path(PathfinderMob mob, Destination d) {
+        return path(mob, mob.getUUID(), d);
+    }
+
+    /** As {@link #path(PathfinderMob, Destination)}, recording the answer under {@code key}. */
+    public static Path path(PathfinderMob mob, UUID key, Destination d) {
         double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
         if (mob.distanceToSqr(d.key().getX() + 0.5, d.key().getY(), d.key().getZ() + 0.5) > range * range) return null;
         List<BlockPos> spots = new ArrayList<>(d.spots());
@@ -82,15 +88,50 @@ public final class Access {
                 break;
             }
         }
-        record(mob, d, found != null);
+        record(mob, key, d, found != null);
         return found;
     }
 
     /** Re-checks a destination if the last answer is stale. */
     public static void refresh(PathfinderMob mob, Destination d) {
-        Known k = known(mob.getUUID(), d.key());
-        if (k == null || mob.level().getGameTime() - k.at() > FRESH_TICKS) path(mob, d);
+        refresh(mob, mob.getUUID(), d);
     }
+
+    public static void refresh(PathfinderMob mob, UUID key, Destination d) {
+        Known k = known(key, d.key());
+        if (k == null || mob.level().getGameTime() - k.at() > FRESH_TICKS) path(mob, key, d);
+    }
+
+    /** Whose reach answers stand in for a settlement's villagers that have no loaded body. */
+    public static UUID hallKey(UUID settlement) {
+        return UUID.nameUUIDFromBytes(("concord:hall:" + settlement).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** The recorded answer, if any: true/false, or null when unknown or stale. */
+    public static Boolean answer(UUID key, BlockPos target, long now) {
+        Known k = known(key, target);
+        return k == null || now - k.at() > FRESH_TICKS * 2 ? null : k.reachable();
+    }
+
+    /**
+     * A villager that's never added to the world, standing at {@code x, y, z} (the Town Hall's
+     * working space), used only to plan paths. Its range covers a whole settlement.
+     */
+    public static PathfinderMob fromHall(ServerLevel level, double x, double y, double z) {
+        dev.concord.entity.ConcordVillager probe = dev.concord.ConcordRegistry.VILLAGER.get().create(level);
+        if (probe == null) return null;
+        var range = probe.getAttribute(Attributes.FOLLOW_RANGE);
+        if (range != null) {
+            // The pathfinder's node budget was sized from the default range when the mob was made; scale it up to match.
+            probe.getNavigation().setMaxVisitedNodesMultiplier((float) (PROBE_RANGE / range.getBaseValue()));
+            range.setBaseValue(PROBE_RANGE);
+        }
+        probe.setPos(x, y, z);
+        probe.setOnGround(true); // ground navigation won't plan for a mob in the air
+        return probe;
+    }
+
+    private static final double PROBE_RANGE = 128;
 
     /** False only if this villager's body was recently found unable to get there; unknown counts as reachable. */
     public static boolean reachable(UUID body, BlockPos key, long now) {
@@ -107,11 +148,12 @@ public final class Access {
         return m == null ? null : m.get(key);
     }
 
-    private static void record(PathfinderMob mob, Destination d, boolean ok) {
-        Known before = REACH.computeIfAbsent(mob.getUUID(), u -> new HashMap<>())
+    private static void record(PathfinderMob mob, UUID key, Destination d, boolean ok) {
+        Known before = REACH.computeIfAbsent(key, u -> new HashMap<>())
                 .put(d.key(), new Known(ok, mob.level().getGameTime()));
         if ((before == null ? !ok : before.reachable() != ok) && mob.level() instanceof ServerLevel sl) {
-            DebugLog.log(sl.getServer(), "reach", mob.getName().getString() + (ok ? " can reach " : " can't reach ")
+            String who = key.equals(mob.getUUID()) ? mob.getName().getString() : "Town Hall";
+            DebugLog.log(sl.getServer(), "reach", who + (ok ? " can reach " : " can't reach ")
                     + d.key().toShortString());
         }
     }

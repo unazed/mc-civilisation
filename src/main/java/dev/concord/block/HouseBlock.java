@@ -28,6 +28,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.List;
+import dev.concord.network.HouseViewPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.Set;
 import java.util.Optional;
 
@@ -97,14 +99,19 @@ public class HouseBlock extends Block implements ControllerBlock {
             return InteractionResult.CONSUME;
         }
         Homes.Result homes = Homes.refresh(sl, data, s.get());
+        // Check reach from the Town Hall now (if stale) so the screen is current, then work it out again.
+        Homes.checkFromHall(sl, data, s.get(), homes.usable());
+        homes = Homes.refresh(sl, data, s.get());
         Optional<Homes.House> house = homes.houses().stream().filter(h -> h.controller().equals(pos)).findFirst();
         if (house.isEmpty()) {
             sp.displayClientMessage(Component.translatable("concord.house.broken"), true);
         } else {
             Homes.House h = house.get();
-            sp.displayClientMessage(Component.translatable("concord.house.status", h.floorArea(), h.capacity(), h.beds(),
-                    h.residents().isEmpty() ? "-" : String.join(", ", h.residents()))
-                    .append(h.blocked() > 0 ? Component.translatable("concord.house.blocked", h.blocked()) : Component.empty()), true);
+            List<HouseViewPayload.Slot> slots = h.slots().stream()
+                    .map(sl2 -> new HouseViewPayload.Slot(sl2.head(), sl2.foot(), sl2.state().ordinal(), sl2.resident()))
+                    .toList();
+            PacketDistributor.sendToPlayer(sp, new HouseViewPayload(s.get().name(), h.floorArea(), h.capacity(),
+                    ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get(), slots));
         }
         return InteractionResult.CONSUME;
     }

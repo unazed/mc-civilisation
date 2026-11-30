@@ -113,6 +113,9 @@ public final class ConcordNetwork {
         registrar.playToClient(StructureInfoPayload.TYPE, StructureInfoPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onStructureInfo(payload)));
 
+        registrar.playToClient(HouseViewPayload.TYPE, HouseViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openHouse(payload)));
+
         registrar.playToClient(MarksPayload.TYPE, MarksPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onMarks(payload)));
     }
