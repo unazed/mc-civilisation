@@ -95,9 +95,10 @@ public final class Access {
         if (mob.distanceToSqr(d.key().getX() + 0.5, d.key().getY(), d.key().getZ() + 0.5) > range * range) return null;
         List<BlockPos> spots = new ArrayList<>(d.spots());
         spots.sort(Comparator.comparingDouble(c -> mob.distanceToSqr(c.getX() + 0.5, c.getY(), c.getZ() + 0.5)));
+        PathfinderMob planner = planner(mob);
         Path found = null;
         for (BlockPos c : spots) {
-            Path p = mob.getNavigation().createPath(c, 0);
+            Path p = planner.getNavigation().createPath(c, 0);
             if (p != null && p.canReach()) {
                 found = p;
                 break;
@@ -153,6 +154,25 @@ public final class Access {
     }
 
     private static final double PROBE_RANGE = 128;
+
+    /** One stand-in per level that plans on behalf of villagers in the world. */
+    private static final Map<ServerLevel, PathfinderMob> PLANNERS = new java.util.WeakHashMap<>();
+
+    /**
+     * Who plans a path for mob: for a villager in the world, the level's stand-in moved to its feet.
+     * Planning with the villager's own navigation went wrong two ways: vanilla hands back the path
+     * it's already following whenever the target matches the last one asked for (so a bed check
+     * could answer with the path to the farm), and its node budget (16 per block of follow range)
+     * runs out on longer walks round walls and doors, so the answer flipped with where it stood.
+     */
+    private static PathfinderMob planner(PathfinderMob mob) {
+        if (!(mob.level() instanceof ServerLevel sl) || sl.getEntity(mob.getUUID()) != mob) return mob; // a stand-in already
+        PathfinderMob p = PLANNERS.computeIfAbsent(sl, l -> probe(l, mob.getX(), mob.getY(), mob.getZ()));
+        if (p == null) return mob;
+        p.setPos(mob.getX(), mob.getY(), mob.getZ());
+        p.setOnGround(true);
+        return p;
+    }
 
     /** False only if this villager's body was recently found unable to get there; unknown counts as reachable. */
     public static boolean reachable(UUID body, BlockPos key, long now) {
