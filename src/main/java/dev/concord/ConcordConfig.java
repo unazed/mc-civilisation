@@ -144,8 +144,13 @@ public final class ConcordConfig {
             .defineInRange("rangeVertical", 16, 2, 64);
 
     public static final ModConfigSpec.IntValue FARM_PLOTS_PER_WORKER = BUILDER
-            .comment("Plots (farmland blocks) per worker a farm staffs itself with; any plots at all get one worker.")
+            .comment("Load a novice farmer can tend (a plot of wheat or beetroot is 1, carrots or potatoes 2; skill raises it).",
+                    "A farm staffs itself with its load over this; any plots at all get one worker.")
             .defineInRange("plotsPerWorker", 32, 1, 1024);
+
+    public static final ModConfigSpec.DoubleValue FARM_TENDING = BUILDER
+            .comment("How much faster crops grow in a farmer's patch while they're at the farm by day.")
+            .defineInRange("tendingBoost", 1.5, 1.0, 10.0);
 
     public static final ModConfigSpec.IntValue FARM_SIMULATED_HARVESTS = BUILDER
             .comment("Ripe crops a worker without a loaded body harvests every 5 seconds.")

@@ -109,6 +109,17 @@ public class ConcordVillager extends PathfinderMob {
             if (level().isDay()) stopSleeping();
         }
         if (tickCount % 40 == 0 && level() instanceof ServerLevel sl) anchor(sl);
+        if (tickCount % 20 == 0 && recordId != null && level() instanceof ServerLevel sl && sl.isDay() && !isSleeping()) {
+            // Tending: at their farm by day, their patch grows faster.
+            ConcordData.get(sl.getServer()).villager(recordId).ifPresent(v -> {
+                net.minecraft.core.BlockPos w = v.workplace();
+                int range = dev.concord.ConcordConfig.FARM_RANGE.get();
+                if (w != null && sl.isLoaded(w) && dev.concord.settlement.Farms.isFarm(sl, w)
+                        && !dev.concord.settlement.Stranded.is(v.id()) && blockPosition().distSqr(w) <= (double) range * range) {
+                    dev.concord.settlement.Labour.tend(sl, v);
+                }
+            });
+        }
         if (tickCount % 100 == 0 && recordId != null && level() instanceof ServerLevel sl) {
             // Gone if the villager no longer exists, or now has a different body (it moved settlement while this one was unloaded).
             Optional<VillagerRecord> v = ConcordData.get(sl.getServer()).villager(recordId);

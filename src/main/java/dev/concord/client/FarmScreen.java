@@ -13,8 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A farm: who works it, then each field (connected plots) with its crops: how many are ripe and
- * when the rest will be (hover for the yield). Click a field to outline it in the world (its
+ * A farm: its crop mix, its farmers (skill, patch, load against capacity, what they're doing),
+ * then each field (connected plots) with its crops: how many are ripe and when the rest will be
+ * (hover for the yield). Click a farmer or a field to outline it in the world (a field's
  * unreachable plots in red, if any). Scrolls; refreshes every second.
  */
 public class FarmScreen extends Screen {
@@ -22,8 +23,23 @@ public class FarmScreen extends Screen {
     private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, RED = 0xFFFF6060,
             GREEN = 0xFF80E080, YELLOW = 0xFFE0C060;
 
-    /** One drawn line: field it belongs to (-1 none), whether it's the field's (clickable) header, and a hover tooltip. */
-    private record Line(Component text, int colour, int indent, int field, boolean header, List<Component> tip) {
+    /**
+     * One drawn line: field it belongs to (-1 none), whether it's the field's (clickable) header, a
+     * hover tooltip, extra columns (at x offsets, may be null), and plots to outline when clicked.
+     */
+    private record Line(Component text, int colour, int indent, int field, boolean header, List<Component> tip,
+                        List<Col> cols, List<BlockPos> outline) {
+        Line(Component text, int colour, int indent, int field, boolean header, List<Component> tip) {
+            this(text, colour, indent, field, header, tip, null, null);
+        }
+
+        boolean clickable() {
+            return header || outline != null;
+        }
+    }
+
+    /** A column: text at x (right-aligned to x if right). */
+    private record Col(Component text, int x, int colour, boolean right) {
     }
 
     private FarmViewPayload view;
@@ -98,11 +114,7 @@ public class FarmScreen extends Screen {
             lines.add(new Line(Component.translatable(view.problem()), RED, 0, -1, false, null));
             lines.add(new Line(Component.empty(), WHITE, 0, -1, false, null));
         }
-        List<String> workers = view.staff().workers();
-        lines.add(new Line(Component.translatable("concord.screen.farm.workers", workers.size(), view.staff().wanted()), GOLD, 0, -1, false, null));
-        lines.add(new Line(workers.isEmpty()
-                ? Component.translatable("concord.screen.farm.no_workers")
-                : Component.literal(String.join(", ", workers)), workers.isEmpty() ? YELLOW : WHITE, 8, -1, false, null));
+        workers();
         lines.add(new Line(Component.empty(), WHITE, 0, -1, false, null));
         if (view.fields().isEmpty()) {
             lines.add(new Line(Component.translatable("concord.screen.farm.no_fields"), GREY, 0, -1, false, null));
@@ -115,6 +127,7 @@ public class FarmScreen extends Screen {
             if (!f.unreachable().isEmpty()) {
                 head = head.copy().append(" · ").append(Component.translatable("concord.screen.farm.unreachable", f.unreachable().size()).withColor(RED));
             }
+            if (!f.tenders().isEmpty()) head = head.copy().append(Component.literal(" · " + String.join(", ", f.tenders())).withColor(GREY));
             lines.add(new Line(head, GOLD, 0, i, true, null));
             for (Crop c : f.crops()) {
                 Component eta = c.ticksToRipe() == 0 ? Component.translatable("concord.screen.farm.eta_ready")
@@ -127,6 +140,39 @@ public class FarmScreen extends Screen {
                 if (!c.fits()) lines.add(new Line(Component.translatable("concord.screen.farm.no_room"), RED, 16, i, false, null));
             }
             lines.add(new Line(Component.empty(), WHITE, 0, -1, false, null));
+        }
+    }
+
+    private static final int SKILL_X = 70, PATCH_X = 140, LOAD_X = 292, STATUS_X = 300;
+
+    /** The workers table: who, how skilled, their patch, its load against what they can carry, and what they're doing. */
+    private void workers() {
+        FarmViewPayload.Staff staff = view.staff();
+        double load = staff.load(), capacity = staff.capacity();
+        Component loadText = Component.translatable("concord.screen.farm.load", Math.round(load), Math.round(capacity));
+        lines.add(new Line(Component.translatable("concord.screen.farm.workers", staff.workers().size(), staff.wanted()), GOLD, 0, -1, false, null,
+                List.of(new Col(loadText, WIDTH, load > capacity + 0.5 ? RED : GREY, true)), null));
+        if (staff.workers().isEmpty()) {
+            lines.add(new Line(Component.translatable("concord.screen.farm.no_workers"), YELLOW, 8, -1, false, null));
+            return;
+        }
+        for (FarmViewPayload.Worker w : staff.workers()) {
+            List<String> fields = new ArrayList<>();
+            for (String f : w.patch().fields()) {
+                fields.add(f.endsWith("*") ? Component.translatable("concord.screen.farm.part", f.substring(0, f.length() - 1)).getString() : f);
+            }
+            Component patch = fields.isEmpty() ? Component.translatable("concord.screen.farm.no_patch")
+                    : Component.translatable(fields.size() == 1 ? "concord.screen.farm.patch_one" : "concord.screen.farm.patch_many", String.join(", ", fields));
+            List<Component> tip = new ArrayList<>();
+            tip.add(Component.translatable("concord.screen.farm.tip.plots", w.patch().plots().size()).withColor(GOLD));
+            for (String c : w.patch().crops()) tip.add(Component.literal(c));
+            lines.add(new Line(Component.literal(w.name()), WHITE, 8, -1, false, tip, List.of(
+                    new Col(Component.translatable("concord.skill." + w.skill()), SKILL_X, GREY, false),
+                    new Col(patch, PATCH_X, fields.isEmpty() ? YELLOW : WHITE, false),
+                    new Col(Component.literal(Math.round(w.load()) + " / " + Math.round(w.capacity())), LOAD_X, GREY, true),
+                    new Col(Component.translatable("concord.farmer." + w.status()), STATUS_X,
+                            w.status().equals("waiting") || w.status().equals("tending") ? GREY : w.status().equals("off_duty") || w.status().equals("away") ? 0xFF707070 : GREEN, false)),
+                    w.patch().plots().isEmpty() ? null : w.patch().plots()));
         }
     }
 
@@ -203,8 +249,11 @@ public class FarmScreen extends Screen {
         int y = top();
         for (int i = scroll; i < lines.size() && y + ROW <= bottom(); i++, y += ROW) {
             Line l = lines.get(i);
-            if (l.header() && i == hovered) g.fill(left - 2, y - 2, left + WIDTH, y + ROW - 2, 0x30FFFFFF);
+            if (l.clickable() && i == hovered) g.fill(left - 2, y - 2, left + WIDTH, y + ROW - 2, 0x30FFFFFF);
             g.drawString(font, l.text(), left + l.indent(), y, l.colour());
+            if (l.cols() != null) {
+                for (Col c : l.cols()) g.drawString(font, c.text(), left + c.x() - (c.right() ? font.width(c.text()) : 0), y, c.colour());
+            }
         }
         if (lines.size() > visibleRows()) {
             int track = bottom() - top(), h = Math.max(10, track * visibleRows() / lines.size());
@@ -214,7 +263,7 @@ public class FarmScreen extends Screen {
         }
         if (hovered >= 0) {
             Line l = lines.get(hovered);
-            if (l.tip() != null && mouseX < left + l.indent() + font.width(l.text())) {
+            if (l.tip() != null && (l.cols() != null || mouseX < left + l.indent() + font.width(l.text()))) {
                 g.renderComponentTooltip(font, l.tip(), mouseX, mouseY);
             }
         }
@@ -238,7 +287,12 @@ public class FarmScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         int i = rowAt(mouseX, mouseY);
-        if (button != 0 || i < 0 || !lines.get(i).header()) return false;
+        if (button != 0 || i < 0 || !lines.get(i).clickable()) return false;
+        if (lines.get(i).outline() != null) { // a farmer's patch
+            ClientState.highlight(lines.get(i).outline(), false);
+            onClose();
+            return true;
+        }
         Field f = view.fields().get(lines.get(i).field());
         // Show it (its unreachable plots, if any), then step out of the way so it can be seen.
         ClientState.highlight(f.unreachable().isEmpty() ? f.plots() : f.unreachable(), !f.unreachable().isEmpty());

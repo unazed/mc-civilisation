@@ -18,7 +18,7 @@ import java.util.Optional;
  * By day, a scholar walks to their Study Desk and stays there, looking at it. The research
  * itself doesn't depend on it (villagers without a body research too); this is what it looks like.
  */
-public class StudyGoal extends Goal {
+public class StudyGoal extends Goal implements Described {
     private static final double REACH = 1.9;
     private static final int RETRY_TICKS = 200;
 
@@ -44,6 +44,11 @@ public class StudyGoal extends Goal {
         ConcordData data = ConcordData.get(level.getServer());
         Optional<Settlement> s = data.settlement(v.get().settlementId());
         return s.map(st -> Research.deskDestination(level, data, st, w)).orElse(null);
+    }
+
+    @Override
+    public String describe() {
+        return desk == null ? "study" : "study at " + desk.key().toShortString();
     }
 
     @Override

@@ -22,11 +22,12 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * By day, a farm worker walks to ripe crops on their farm and harvests them (the harvest goes
- * straight into the stockpiles, see Jobs#harvest). After a round, they walk to a container the
- * harvest went into (else the nearest stockpile), as if carrying it there, then rest a moment.
+ * By day, a farm worker walks to ripe crops and empty plots, their own patch first, then anywhere
+ * on the farm, and harvests or sows them (the harvest goes straight into the stockpiles, see
+ * Jobs#harvest). After a round, they walk to a container the harvest went into (else the nearest
+ * stockpile), as if carrying it there. With nothing to do, they walk their patch (tending it).
  */
-public class FarmWorkGoal extends Goal {
+public class FarmWorkGoal extends Goal implements Described {
     private static final double REACH = 1.9;
     /** Between rounds, and after finding nothing to do. */
     private static final int REST_TICKS = 100;
@@ -35,7 +36,10 @@ public class FarmWorkGoal extends Goal {
     /** Give up on a walk that takes longer than this. */
     private static final int WALK_LIMIT = 400;
 
-    private enum Phase { HARVEST, HAUL }
+    /** How long they stand at a plot they're tending. */
+    private static final int TEND_TICKS = 60;
+
+    private enum Phase { HARVEST, HAUL, TEND }
 
     private final ConcordVillager villager;
     private Phase phase;
@@ -45,6 +49,7 @@ public class FarmWorkGoal extends Goal {
     private BlockPos haulTo;
     private int walking;
     private int restUntil;
+    private int tending;
     private final Map<BlockPos, Integer> skip = new HashMap<>();
 
     public FarmWorkGoal(ConcordVillager villager) {
@@ -80,8 +85,25 @@ public class FarmWorkGoal extends Goal {
             phase = Phase.HAUL;
             return true;
         }
+        if (nextTend(sl.get())) {
+            phase = Phase.TEND;
+            return true;
+        }
         restUntil = villager.tickCount + REST_TICKS;
         return false;
+    }
+
+    @Override
+    public String describe() {
+        if (target == null || phase == null) return "farm work";
+        BlockPos at = target.key();
+        return "farm work: " + status() + " at " + at.toShortString();
+    }
+
+    private String status() {
+        if (phase == Phase.HAUL) return "hauling";
+        if (phase == Phase.TEND) return "tending";
+        return target != null && villager.level() instanceof ServerLevel sl && Planting.empty(sl, target.key()) ? "sowing" : "harvesting";
     }
 
     @Override
@@ -92,11 +114,14 @@ public class FarmWorkGoal extends Goal {
     @Override
     public void start() {
         walking = 0;
+        tending = 0;
+        villager.recordId().ifPresent(id -> dev.concord.settlement.Labour.setStatus(id, status()));
     }
 
     @Override
     public void stop() {
         target = null;
+        villager.recordId().ifPresent(id -> dev.concord.settlement.Labour.setStatus(id, null));
         villager.getNavigation().stop();
     }
 
@@ -129,6 +154,12 @@ public class FarmWorkGoal extends Goal {
             return;
         }
         villager.getNavigation().stop();
+        if (phase == Phase.TEND) {
+            if (++tending < TEND_TICKS) return;
+            target = null; // one plot at a time, then a breather
+            restUntil = villager.tickCount + REST_TICKS;
+            return;
+        }
         if (phase == Phase.HARVEST) {
             Optional<VillagerRecord> rec = record(level);
             rec.flatMap(v -> ConcordData.get(level.getServer()).settlement(v.settlementId())).ifPresent(s -> {
@@ -162,6 +193,7 @@ public class FarmWorkGoal extends Goal {
     /** Picks the next thing to walk to, or ends the goal (target null) if there's nothing. */
     private void next(ServerLevel level) {
         walking = 0;
+        tending = 0;
         villager.getNavigation().stop();
         if (onDuty(level) && nextCrop(level)) {
             phase = Phase.HARVEST;
@@ -170,6 +202,21 @@ public class FarmWorkGoal extends Goal {
         } else {
             target = null;
         }
+        if (target != null) villager.recordId().ifPresent(id -> dev.concord.settlement.Labour.setStatus(id, status()));
+    }
+
+    /** A random plot in their patch to walk to and tend. */
+    private boolean nextTend(ServerLevel level) {
+        VillagerRecord v = record(level).orElse(null);
+        if (v == null) return false;
+        java.util.List<Long> patch = new java.util.ArrayList<>(dev.concord.settlement.Labour.patchOf(level, ConcordData.get(level.getServer()), v));
+        patch.removeIf(p -> {
+            Integer until = skip.get(Farms.unpack(p));
+            return until != null && until > villager.tickCount;
+        });
+        if (patch.isEmpty()) return false;
+        target = Farms.destination(level, Farms.unpack(patch.get(villager.getRandom().nextInt(patch.size()))));
+        return target != null;
     }
 
     private boolean near(Access.Destination d) {
@@ -189,18 +236,23 @@ public class FarmWorkGoal extends Goal {
         BlockPos farm = v.workplace();
         Set<Long> bad = Farms.unreachable(level, data, farm);
         boolean sow = data.settlement(v.settlementId()).map(s -> Planting.canPlant(level, data, s, farm)).orElse(false);
+        Set<Long> mine = dev.concord.settlement.Labour.patchOf(level, data, v);
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
+        boolean bestMine = false;
         for (long p : Farms.plots(level, data, SettlementService.dimensionId(level), farm)) {
             if (bad.contains(p)) continue;
+            boolean own = mine.contains(p);
+            if (bestMine && !own) continue; // their own patch first, then help elsewhere
             BlockPos plot = Farms.unpack(p);
             Integer until = skip.get(plot);
             if (until != null && until > villager.tickCount) continue;
             if (!Farms.ripe(level, plot) && !(sow && Planting.empty(level, plot))) continue;
             double d = villager.distanceToSqr(plot.getX() + 0.5, plot.getY() + 1, plot.getZ() + 0.5);
-            if (d < bestD) {
+            if (d < bestD || own && !bestMine) {
                 bestD = d;
                 best = plot;
+                bestMine = own;
             }
         }
         if (best == null) return false;

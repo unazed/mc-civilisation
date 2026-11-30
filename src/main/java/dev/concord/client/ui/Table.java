@@ -112,6 +112,11 @@ public final class Table<T> {
         return null;
     }
 
+    /** The selected row's key (it may not be among the rows yet, if new data hasn't been drawn). */
+    public Object selectedKey() {
+        return selected;
+    }
+
     public void select(Object rowKey) {
         selected = rowKey;
         scrollTo(rowKey);

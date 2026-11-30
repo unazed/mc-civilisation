@@ -21,7 +21,7 @@ import java.util.UUID;
  * wall it's against. With no complete path the villager gives up for a while, and Homes may give
  * the bed to someone who can reach it.
  */
-public class SleepAtHomeGoal extends Goal {
+public class SleepAtHomeGoal extends Goal implements Described {
     /** From the middle of either half: covers beside it, diagonally, and one block lower (a top bunk). */
     private static final double SLEEP_REACH = 1.9; // beside+below is 1.8; through a wall from outside is over 2
     private final ConcordVillager villager;
@@ -34,6 +34,12 @@ public class SleepAtHomeGoal extends Goal {
     public SleepAtHomeGoal(ConcordVillager villager) {
         this.villager = villager;
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+    }
+
+    @Override
+    public String describe() {
+        if (bed == null) return "sleep";
+        return (villager.isSleeping() ? "asleep at " : "going to bed at ") + bed.toShortString();
     }
 
     private Homes.Bed home() {

@@ -32,12 +32,6 @@ public final class Jobs {
     private Jobs() {
     }
 
-    /** How many workers a farm with this many plots wants. */
-    public static int wanted(int plots) {
-        if (plots <= 0) return 0;
-        return Math.max(1, (int) Math.ceil(plots / (double) ConcordConfig.FARM_PLOTS_PER_WORKER.get()));
-    }
-
     public static List<VillagerRecord> workersOf(ConcordData data, Settlement s, BlockPos farm) {
         List<VillagerRecord> out = new ArrayList<>();
         for (VillagerRecord v : data.villagersOf(s)) {
@@ -57,7 +51,7 @@ public final class Jobs {
         String dim = SettlementService.dimensionId(level);
         Map<BlockPos, Integer> want = new java.util.LinkedHashMap<>();
         for (BlockPos f : Farms.farmsOf(level, data, s)) {
-            want.put(f, wanted(Farms.plots(level, data, dim, f).size() - Farms.unreachable(level, data, f).size()));
+            want.put(f, Labour.wanted(level, data, f));
         }
         for (BlockPos d : Research.desks(level, data, s)) want.put(d, 1);
         return want;

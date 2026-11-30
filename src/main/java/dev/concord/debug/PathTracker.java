@@ -23,23 +23,32 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/** Mobs whose paths a player is watching with the debug tool. Sends each path a few times a second. */
+/**
+ * Mobs whose paths a player is watching with the debug tool. Sends each path a few times a second,
+ * and says in chat whenever what the mob is doing (its running goals) changes.
+ */
 public final class PathTracker {
     private static final int SEND_EVERY = 4;
     private static final Map<UUID, Set<Integer>> WATCHING = new HashMap<>();
     private static int ticks;
+    /** The last goals said for each watcher and mob ("player|mob id"). */
+    private static final Map<String, String> GOALS = new HashMap<>();
 
     private PathTracker() {
     }
 
     public static void register(IEventBus bus) {
         bus.addListener(ServerTickEvent.Post.class, e -> tick(e.getServer()));
-        bus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> WATCHING.remove(e.getEntity().getUUID()));
+        bus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> {
+            WATCHING.remove(e.getEntity().getUUID());
+            GOALS.keySet().removeIf(k -> k.startsWith(e.getEntity().getUUID() + "|"));
+        });
     }
 
     /** Starts or stops watching a mob's path. */
     public static void toggle(ServerPlayer player, Mob mob) {
         Set<Integer> set = WATCHING.computeIfAbsent(player.getUUID(), k -> new HashSet<>());
+        GOALS.remove(player.getUUID() + "|" + mob.getId());
         if (set.remove(mob.getId())) {
             PacketDistributor.sendToPlayer(player, DebugPathPayload.stop(mob.getId()));
             ControllerDebug.header(player, "Stopped tracking " + mob.getName().getString() + "'s path");
@@ -52,6 +61,7 @@ public final class PathTracker {
                 + (mob.getNavigation().isInProgress() ? ", moving" : ", idle"));
         ControllerDebug.line(player, "Speed", String.format(java.util.Locale.ROOT, "%.3f", mob.getSpeed()));
         send(player, mob);
+        goals(player, mob);
     }
 
     private static void tick(MinecraftServer server) {
@@ -72,8 +82,35 @@ public final class PathTracker {
                     continue;
                 }
                 send(player, mob);
+                goals(player, mob);
             }
         }
+    }
+
+    /** Prints the mob's running goals if they've changed since last said. */
+    private static void goals(ServerPlayer player, Mob mob) {
+        List<String> running = new ArrayList<>();
+        for (net.minecraft.world.entity.ai.goal.WrappedGoal w : mob.goalSelector.getAvailableGoals()) {
+            if (!w.isRunning()) continue;
+            String d = describe(w.getGoal());
+            if (d != null) running.add(d);
+        }
+        String now = running.isEmpty() ? "idle" : String.join(" + ", running);
+        String key = player.getUUID() + "|" + mob.getId();
+        if (now.equals(GOALS.put(key, now))) return;
+        ControllerDebug.line(player, mob.getName().getString(), now);
+    }
+
+    /** A goal in words, or null for ones that run all the time and say nothing (looking around, doors, floating). */
+    private static String describe(net.minecraft.world.entity.ai.goal.Goal goal) {
+        if (goal instanceof dev.concord.entity.Described d) return d.describe();
+        if (goal instanceof net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal) return "back towards home area";
+        if (goal instanceof net.minecraft.world.entity.ai.goal.RandomStrollGoal) return "wandering";
+        if (goal instanceof net.minecraft.world.entity.ai.goal.LookAtPlayerGoal
+                || goal instanceof net.minecraft.world.entity.ai.goal.RandomLookAroundGoal
+                || goal instanceof net.minecraft.world.entity.ai.goal.OpenDoorGoal
+                || goal instanceof net.minecraft.world.entity.ai.goal.FloatGoal) return null;
+        return goal.getClass().getSimpleName();
     }
 
     private static void send(ServerPlayer player, Mob mob) {

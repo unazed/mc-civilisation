@@ -5,6 +5,7 @@ import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.network.FarmViewPayload;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -12,6 +13,8 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -36,8 +39,36 @@ public final class FarmView {
             problem = "concord.screen.farm.problem.top_blocked";
         else if (Meals.stockpiles(level, data, s).isEmpty()) problem = "concord.screen.farm.problem.no_stockpile";
 
-        List<String> workers = new ArrayList<>();
-        for (VillagerRecord v : Jobs.workersOf(data, s, farm)) workers.add(v.name());
+        // Each farmer's patch, and who tends each field.
+        Labour.Plan plan = Labour.plan(level, data, s, farm);
+        List<List<Long>> fieldPlots = Farms.fields(plots);
+        Map<Integer, List<String>> tenders = new HashMap<>();
+        Set<Long> tended = new HashSet<>();
+        List<FarmViewPayload.Worker> workers = new ArrayList<>();
+        for (VillagerRecord v : Jobs.workersOf(data, s, farm)) {
+            List<dev.concord.sim.Patches.Plot> patch = plan.patches().getOrDefault(v.id(), List.of());
+            Map<Integer, Integer> perField = new java.util.TreeMap<>();
+            Map<String, Integer> crops = new LinkedHashMap<>();
+            List<BlockPos> at = new ArrayList<>();
+            for (dev.concord.sim.Patches.Plot p : patch) {
+                perField.merge(p.field(), 1, Integer::sum);
+                crops.merge(p.crop(), 1, Integer::sum);
+                at.add(Farms.unpack(p.pos()));
+                tended.add(p.pos());
+            }
+            List<String> fieldNames = new ArrayList<>();
+            perField.forEach((f, n) -> {
+                fieldNames.add((f + 1) + (n < fieldPlots.get(f).size() ? "*" : ""));
+                List<String> names = tenders.computeIfAbsent(f, k -> new ArrayList<>());
+                if (!names.contains(v.name())) names.add(v.name());
+            });
+            List<String> mixText = new ArrayList<>();
+            crops.forEach((crop, n) -> mixText.add((crop.isEmpty() ? Component.translatable("concord.screen.farm.empty_plots").getString()
+                    : new ItemStack(Planting.item(crop)).getHoverName().getString()) + " " + Math.round(100.0 * n / patch.size()) + "%"));
+            workers.add(new FarmViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(v.worked(Jobs.FARMER)).name().toLowerCase(Locale.ROOT),
+                    new FarmViewPayload.Patch(fieldNames, at, mixText), Labour.Plan.load(patch), plan.capacity().getOrDefault(v.id(), 0.0),
+                    Labour.status(level, v)));
+        }
 
         // The mix: crops with a target, growing here, or with seeds in the stockpiles.
         Map<String, Integer> mix = Planting.mix(level, data, farm);
@@ -58,7 +89,9 @@ public final class FarmView {
 
         List<FarmViewPayload.Field> fields = new ArrayList<>();
         Map<Block, String> yields = new LinkedHashMap<>();
-        for (List<Long> field : Farms.fields(plots)) {
+        double boost = (dev.concord.ConcordConfig.FARM_TENDING.get() + 1) / 2; // on average over a day, tended
+        for (int fi = 0; fi < fieldPlots.size(); fi++) {
+            List<Long> field = fieldPlots.get(fi);
             List<BlockPos> all = new ArrayList<>();
             List<BlockPos> unreachable = new ArrayList<>();
             int empty = 0;
@@ -80,6 +113,7 @@ public final class FarmView {
                     n[1]++;
                 } else {
                     long t = Farms.ticksToRipe(level, plot);
+                    if (t > 0 && tended.contains(p)) t = Math.round(t / boost);
                     if (t < 0) {
                         n[3]++;
                     } else {
@@ -96,10 +130,11 @@ public final class FarmView {
                 int t = unripe == 0 ? 0 : n[2] == 0 ? -1 : (int) Math.min(Integer.MAX_VALUE, ticks.getOrDefault(c, 0L) / n[2]);
                 cropRows.add(new FarmViewPayload.Crop(c.getName().getString(), n[0], n[1], t, yields.get(c), fits.get(c)));
             });
-            fields.add(new FarmViewPayload.Field(all, unreachable, empty, empty > 0 && noSeeds, cropRows));
+            fields.add(new FarmViewPayload.Field(all, unreachable, empty, empty > 0 && noSeeds, cropRows,
+                    tenders.getOrDefault(fi, List.of())));
         }
-        int wanted = Jobs.wanted(plots.size() - bad.size());
-        return new FarmViewPayload(farm, s.name(), problem, new FarmViewPayload.Staff(workers, wanted), rows, fields);
+        int wanted = Labour.wanted(level, data, farm);
+        return new FarmViewPayload(farm, s.name(), problem, new FarmViewPayload.Staff(workers, wanted, plan.load()), rows, fields);
     }
 
     /** What one harvest gives on average, after a seed is kept back to replant. */

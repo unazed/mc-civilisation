@@ -17,12 +17,41 @@ import java.util.List;
 public record FarmViewPayload(BlockPos pos, String settlement, String problem, Staff staff, List<CropRow> crops, List<Field> fields)
         implements CustomPacketPayload {
 
-    /** Who works the farm, and how many it staffs. */
-    public record Staff(List<String> workers, int wanted) {
+    /**
+     * A farmer's patch: the fields it covers ("2", or "3*" for part of field 3), its plots (for
+     * outlining), and what grows there ("Wheat 60%").
+     */
+    public record Patch(List<String> fields, List<BlockPos> plots, List<String> crops) {
+        public static final StreamCodec<ByteBuf, Patch> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Patch::fields,
+                BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Patch::plots,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Patch::crops,
+                Patch::new);
+    }
+
+    /** A farmer: name, skill (lower-case id), patch, its load against what they can carry, and what they're doing (see Labour#status). */
+    public record Worker(String name, String skill, Patch patch, double load, double capacity, String status) {
+        public static final StreamCodec<ByteBuf, Worker> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Worker::name,
+                ByteBufCodecs.STRING_UTF8, Worker::skill,
+                Patch.STREAM_CODEC, Worker::patch,
+                ByteBufCodecs.DOUBLE, Worker::load,
+                ByteBufCodecs.DOUBLE, Worker::capacity,
+                ByteBufCodecs.STRING_UTF8, Worker::status,
+                Worker::new);
+    }
+
+    /** Who works the farm, how many it staffs, and its total load. */
+    public record Staff(List<Worker> workers, int wanted, double load) {
         public static final StreamCodec<ByteBuf, Staff> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Staff::workers,
+                Worker.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::workers,
                 ByteBufCodecs.VAR_INT, Staff::wanted,
+                ByteBufCodecs.DOUBLE, Staff::load,
                 Staff::new);
+
+        public double capacity() {
+            return workers.stream().mapToDouble(Worker::capacity).sum();
+        }
     }
 
     /** One crop in the mix: seed item id, name, target and actual percent, seeds in the stockpiles. */
@@ -48,14 +77,16 @@ public record FarmViewPayload(BlockPos pos, String settlement, String problem, S
                 Crop::new);
     }
 
-    /** A field: its plots (for outlining), the unreachable ones, how many have nothing growing, and its crops. */
-    public record Field(List<BlockPos> plots, List<BlockPos> unreachable, int empty, boolean noSeeds, List<Crop> crops) {
+    /** A field: its plots (for outlining), the unreachable ones, how many have nothing growing, its crops, and who tends it. */
+    public record Field(List<BlockPos> plots, List<BlockPos> unreachable, int empty, boolean noSeeds, List<Crop> crops,
+                        List<String> tenders) {
         public static final StreamCodec<ByteBuf, Field> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::plots,
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::unreachable,
                 ByteBufCodecs.VAR_INT, Field::empty,
                 ByteBufCodecs.BOOL, Field::noSeeds,
                 Crop.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::crops,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Field::tenders,
                 Field::new);
     }
 

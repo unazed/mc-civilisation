@@ -62,8 +62,11 @@ public final class PeoplePage implements Page {
         return v.body().job();
     }
 
+    /** The selected villager, from the latest data (the table's rows only update when drawn). */
     private VillagerView selected() {
-        return table.selected();
+        Object key = table.selectedKey();
+        if (key == null) return null;
+        return settlement(data, id).flatMap(s -> s.villagers().stream().filter(v -> v.id().equals(key)).findFirst()).orElse(null);
     }
 
     @Override
