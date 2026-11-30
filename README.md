@@ -111,7 +111,8 @@ All keys are rebindable under Controls → Concord.
 You need **JDK 21** (for example Eclipse Temurin 21). The Gradle wrapper fetches everything else.
 
 ```
-gradlew.bat runClient    # start a dev client straight into a fresh creative flat world
+gradlew.bat runClient    # start a dev client straight into the dev world (a creative flat world kept between runs)
+gradlew.bat runClient -PfreshWorld       # replace the dev world with a new one
 gradlew.bat runClient -PdevWorld=false   # start at the title screen instead
 gradlew.bat runClient -PdebugChat=false  # without the debug event log in chat
 gradlew.bat test         # run unit tests (room scanner, outline, box rules)

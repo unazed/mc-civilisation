@@ -64,8 +64,10 @@ neoForge {
             client()
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-            // Open a fresh creative flat world on launch (see DevWorld). Skip it with -PdevWorld=false.
+            // Open the dev creative flat world on launch (see DevWorld). Skip it with -PdevWorld=false.
             systemProperty 'concord.devWorld', (project.findProperty('devWorld') ?: 'true').toString()
+            // Keep the dev world between runs; -PfreshWorld replaces it with a new one.
+            systemProperty 'concord.freshWorld', (project.hasProperty('freshWorld') && project.findProperty('freshWorld') != 'false').toString()
             // Print Concord's events (founding, meals, villagers...) to operators' chat. Off with -PdebugChat=false.
             systemProperty 'concord.debugChat', (project.findProperty('debugChat') ?: 'true').toString()
         }
