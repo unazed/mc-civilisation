@@ -60,6 +60,8 @@ public final class EconomyData extends SavedData {
         public final Map<String, double[]> demand = new HashMap<>();
         /** Market history: hourly for a week, daily for economy.history.days. */
         public final dev.concord.sim.History history = new dev.concord.sim.History(dev.concord.ConcordConfig.HISTORY_DAYS.get());
+        /** Stock per item averaged over about the last day (updated hourly): what scarcity is judged on. */
+        public final Map<String, Double> stockAvg = new HashMap<>();
         /** Not saved: drawn so far today, per item and kind. */
         public final Map<String, double[]> today = new HashMap<>();
         /** Servings left over from the last sitting (with their nutrition in Settlement.foodBalance); -1: not started. */
@@ -184,6 +186,9 @@ public final class EconomyData extends SavedData {
             t.put("wages", w);
             t.put("demand", doubles(s.demand));
             t.put("market", saveHistory(s.history));
+            CompoundTag avg = new CompoundTag();
+            s.stockAvg.forEach(avg::putDouble);
+            t.put("stockAvg", avg);
             t.putDouble("carry", s.carryServings);
             t.putLong("hour", s.hourIndex);
             t.putLong("day", s.day);
@@ -293,6 +298,8 @@ public final class EconomyData extends SavedData {
             }
             doubles(t.getCompound("demand"), s.demand);
             loadHistory(t.getCompound("market"), s.history);
+            CompoundTag avg = t.getCompound("stockAvg");
+            for (String item : avg.getAllKeys()) s.stockAvg.put(item, avg.getDouble(item));
             s.carryServings = t.contains("carry") ? t.getDouble("carry") : -1;
             s.hourIndex = t.contains("hour") ? t.getLong("hour") : Long.MIN_VALUE;
             s.day = t.contains("day") ? t.getLong("day") : -1;

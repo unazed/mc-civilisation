@@ -66,4 +66,17 @@ class HistoryTest {
         h.prune(10);
         assertTrue(h.tracks.isEmpty());
     }
+
+    @Test
+    void dayMeanAveragesItsHours() {
+        History h = new History(30);
+        History.Track t = null;
+        for (long hr = 48; hr < 72; hr++) {
+            h.startHour(hr);
+            if (t == null) t = h.track("carrot", 2, 10);
+            h.putHour(t, v(hr < 60 ? 0 : 10)); // half the day empty, half at 10
+        }
+        assertEquals(5, h.dayMean("carrot", 2)[History.STOCK], 1e-6);
+        assertTrue(h.dayMean("carrot", 1) == null);
+    }
 }

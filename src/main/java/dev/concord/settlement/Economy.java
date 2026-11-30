@@ -473,9 +473,32 @@ public final class Economy {
         return d[0] + d[1] + d[2];
     }
 
+    /** Stock as scarcity sees it: averaged over about a day, so meal times don't swing prices (the count now until there's an average). */
+    public static double smoothedStock(SettlementEcon se, Map<String, Long> stock, String item) {
+        Double avg = se.stockAvg.get(item);
+        return avg != null ? avg : stock.getOrDefault(item, 0L);
+    }
+
     public static double scarcity(SettlementEcon se, Map<String, Long> stock, String item) {
         if (item.equals(RESEARCH)) return 1;
-        return Market.scarcity(stock.getOrDefault(item, 0L), demandPerDay(se, item), ConcordConfig.market());
+        return Market.scarcity(smoothedStock(se, stock, item), demandPerDay(se, item), ConcordConfig.market());
+    }
+
+    /** Hourly: rolls each item's average stock on (an exponential average over about 24 hours). */
+    private static void averageStock(SettlementEcon se, Map<String, Long> stock) {
+        double w = 2.0 / (24 + 1);
+        Set<String> items = new HashSet<>(se.stockAvg.keySet());
+        stock.forEach((k, n) -> {
+            if (n > 0) items.add(k);
+        });
+        items.addAll(se.demand.keySet());
+        for (String k : items) {
+            double now = stock.getOrDefault(k, 0L);
+            Double avg = se.stockAvg.get(k);
+            double next = avg == null ? now : Market.blend(avg, now, w, false);
+            if (next < 0.01 && now <= 0 && !se.demand.containsKey(k)) se.stockAvg.remove(k);
+            else se.stockAvg.put(k, next);
+        }
     }
 
     /** An item's value in labour-hours: its labour per unit times its scarcity here. */
@@ -708,6 +731,7 @@ public final class Economy {
     private static void sampleHour(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
         ColonyEcon ce = eco.colony(s.colonyId());
         Map<String, Long> stock = stock(level, data, s);
+        averageStock(se, stock);
         dev.concord.sim.History h = se.history;
         h.setDays(ConcordConfig.HISTORY_DAYS.get());
         Set<String> items = new HashSet<>(h.tracks.keySet());
@@ -724,7 +748,7 @@ public final class Economy {
         eco.setDirty();
     }
 
-    /** The daily sample, at the day's close, for every tracked item; items idle for the whole history drop out. */
+    /** The daily point, at the day's close: each tracked item's mean over the day's hourly samples. Items idle for the whole history drop out. */
     private static void record(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
         ColonyEcon ce = eco.colony(s.colonyId());
         Map<String, Long> stock = stock(level, data, s);
@@ -732,7 +756,8 @@ public final class Economy {
         h.setDays(ConcordConfig.HISTORY_DAYS.get());
         if (!h.startDay(se.day)) return;
         for (Map.Entry<String, dev.concord.sim.History.Track> e : h.tracks.entrySet()) {
-            h.putDay(e.getValue(), sample(level, ce, se, stock, e.getKey()));
+            float[] mean = h.dayMean(e.getKey(), se.day); // how the day went, not how its close looked
+            h.putDay(e.getValue(), mean != null ? mean : sample(level, ce, se, stock, e.getKey()));
         }
         h.prune(se.day);
         eco.setDirty();

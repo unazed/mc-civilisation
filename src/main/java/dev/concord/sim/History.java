@@ -102,6 +102,33 @@ public final class History {
         System.arraycopy(values, 0, t.daily, (int) Math.floorMod(lastDay, (long) days) * STATS, STATS);
     }
 
+    /**
+     * The mean of each statistic over a day's 24 hours (hours day×24 to day×24+23), skipping blanks;
+     * null if the hourly ring holds none of that day. A statistic blank all day stays NaN.
+     */
+    public float[] dayMean(String item, long day) {
+        Track t = tracks.get(item);
+        if (t == null || lastHour == Long.MIN_VALUE) return null;
+        double[] sum = new double[STATS];
+        int[] n = new int[STATS];
+        boolean any = false;
+        for (long h = day * 24; h < day * 24 + 24; h++) {
+            if (h > lastHour || h <= lastHour - HOURS) continue;
+            int s = (int) Math.floorMod(h, (long) HOURS) * STATS;
+            for (int i = 0; i < STATS; i++) {
+                float v = t.hourly[s + i];
+                if (Float.isNaN(v)) continue;
+                sum[i] += v;
+                n[i]++;
+                any = true;
+            }
+        }
+        if (!any) return null;
+        float[] out = new float[STATS];
+        for (int i = 0; i < STATS; i++) out[i] = n[i] == 0 ? Float.NaN : (float) (sum[i] / n[i]);
+        return out;
+    }
+
     /** Drops items that haven't moved for as many days as are kept. */
     public void prune(long day) {
         tracks.values().removeIf(t -> t.lastActive < day - days);

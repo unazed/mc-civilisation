@@ -68,7 +68,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Loyalty = 30·food + 25·housing + 25·pay + 10·work + 10 (pending amenities).
 - **Economy:** hunger builds by activity (farm 1/8, study 1/10, free 1/16 meals an hour); sittings at
   wake / after work / midday by timetable (game-time fallback with the daylight cycle off). Value =
-  colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of cover).
+  colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of cover,
+  on stock averaged over ~24 h). Daily history points are the day's mean of its hourly samples.
   Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
   Day closes are staggered by id (colonies in the first 100 ticks, settlements the next 200).
   Economy reads stock through a 10 s cache (`Economy.stock`): never scan stockpiles on a hot path.
