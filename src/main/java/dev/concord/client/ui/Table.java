@@ -209,8 +209,11 @@ public final class Table<T> {
         int[] w = widths(r.w());
         int x = r.x(), col = -1;
         for (int i = 0; i < w.length; i++) {
-            if (mx >= x && mx < x + w[i]) col = i;
-            if (col < 0) x += w[i];
+            if (mx >= x && mx < x + w[i]) {
+                col = i;
+                break; // x stays at this column's left edge
+            }
+            x += w[i];
         }
         if (my < r.y() + HEADER) {
             if (col >= 0 && columns.get(col).sort != null) {
