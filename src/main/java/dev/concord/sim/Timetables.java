@@ -62,6 +62,27 @@ public final class Timetables {
         return (int) ((Math.floorMod(dayTime, 24000L) / 1000 + 6) % 24);
     }
 
+    /** The clock time of a level's day time as a fraction of hours (0 to 24). Sunrise is 06:00, sunset about 18:00 to 19:00. */
+    public static double hours(long dayTime) {
+        return (Math.floorMod(dayTime, 24000L) / 1000.0 + 6) % 24;
+    }
+
+    /** "14:35". */
+    public static String clock(long dayTime) {
+        int minutes = (int) (hours(dayTime) * 60);
+        return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
+    }
+
+    /** The hours a block actually counts: its own, inside the window of its kind (a job block: any workplace's). */
+    public static int effective(Block b, int farmWindow, int studyWindow) {
+        int window = switch (b.kind()) {
+            case FARM -> farmWindow;
+            case STUDY -> studyWindow;
+            default -> farmWindow | studyWindow;
+        };
+        return b.mask() & window;
+    }
+
     /** One block over a day's worth of default work hours from `start`. */
     public static Timetable standard(int start, double hours) {
         int h = (int) Math.max(1, Math.min(24, Math.round(hours)));

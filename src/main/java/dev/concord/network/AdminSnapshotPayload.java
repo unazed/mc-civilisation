@@ -310,15 +310,33 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
-    /** Whether the colony has Timekeeping, the standard day, its timetables, and the standard day's length in hours. */
-    public record TimetablesView(boolean unlocked, TimetableView standard, List<TimetableView> list, double dayHours) {
-        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of()), List.of(), 8);
+    /**
+     * Whether the colony has Timekeeping, the standard day, its timetables, the standard day's
+     * length in hours, and the hours farms and desks can be worked (masks).
+     */
+    public record TimetablesView(boolean unlocked, TimetableView standard, List<TimetableView> list, double dayHours,
+                                 int farmWindow, int studyWindow) {
+        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of()), List.of(), 8, 0, 0);
         public static final StreamCodec<ByteBuf, TimetablesView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, TimetablesView::unlocked,
                 TimetableView.STREAM_CODEC, TimetablesView::standard,
                 TimetableView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetablesView::list,
                 ByteBufCodecs.DOUBLE, TimetablesView::dayHours,
+                ByteBufCodecs.VAR_INT, TimetablesView::farmWindow,
+                ByteBufCodecs.VAR_INT, TimetablesView::studyWindow,
                 TimetablesView::new);
+
+        /** The hours of this block that count. */
+        public int effective(BlockView b) {
+            return dev.concord.sim.Timetables.effective(b.block(), farmWindow, studyWindow);
+        }
+
+        /** Hours of a timetable that count. */
+        public int hours(TimetableView t) {
+            int m = 0;
+            for (BlockView b : t.blocks()) m |= effective(b);
+            return dev.concord.sim.Timetables.hours(m);
+        }
 
         /** The timetable this villager keeps: the one listing them, else the standard day. */
         public TimetableView of(UUID villager) {
@@ -338,7 +356,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             list.add(new TimetableView(t.name(), blocks(t), members));
         }
         return new TimetablesView(unlocked, new TimetableView("", blocks(dev.concord.settlement.Shifts.standard()), List.of()), list,
-                ConcordConfig.FATIGUE_BASELINE.get());
+                ConcordConfig.FATIGUE_BASELINE.get(), ConcordConfig.window(dev.concord.sim.Timetables.FARM),
+                ConcordConfig.window(dev.concord.sim.Timetables.STUDY));
     }
 
     private static List<BlockView> blocks(dev.concord.sim.Timetables.Timetable t) {

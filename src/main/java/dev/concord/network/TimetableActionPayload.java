@@ -13,6 +13,7 @@ import java.util.UUID;
 /**
  * Client to server: a change from the Timetables page or the People page. Actions on timetable:
  * "new" and "rename" (to value), "delete", "add_block", and on its block at index "kind" (cycle),
+ * "kind:job", "kind:farm", "kind:study",
  * "start+", "start-", "end+", "end-", "remove". "assign" puts villager on timetable ("" for the
  * standard day).
  */

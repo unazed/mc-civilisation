@@ -68,6 +68,7 @@ public final class Timetabling {
         if (action.equals("remove")) return Optional.of(new Timetables.Timetable(t.name(), List.copyOf(blocks)));
         Timetables.Block next = switch (action) {
             case "kind" -> nextKind(blocks, b);
+            case "kind:job", "kind:farm", "kind:study" -> new Timetables.Block(action.substring(5), b.start(), b.end());
             case "start+" -> new Timetables.Block(b.kind(), (b.start() + 1) % 24, b.end());
             case "start-" -> new Timetables.Block(b.kind(), (b.start() + 23) % 24, b.end());
             case "end+" -> new Timetables.Block(b.kind(), b.start(), b.end() % 24 + 1);

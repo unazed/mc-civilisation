@@ -318,6 +318,9 @@ public class ClaimMapScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         g.drawString(font, title, panelX + 10, panelY + 8, 0xFFFFD27F);
+        if (minecraft != null && minecraft.level != null) {
+            g.drawString(font, dev.concord.sim.Timetables.clock(minecraft.level.getDayTime()), panelX + 18 + font.width(title), panelY + 8, 0xFF909090);
+        }
 
         ClaimsPayload claims = ClientState.map().payload();
         if (claims == null) {
