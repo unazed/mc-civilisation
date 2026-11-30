@@ -112,6 +112,14 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(TimetableActionPayload.TYPE, TimetableActionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Timetabling.act(player, payload);
+                        PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
+                    }
+                }));
+
         registrar.playToServer(JobActionPayload.TYPE, JobActionPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {

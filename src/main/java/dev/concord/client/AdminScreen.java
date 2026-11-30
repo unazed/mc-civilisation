@@ -8,6 +8,7 @@ import dev.concord.client.admin.PeoplePage;
 import dev.concord.client.admin.PoliciesPage;
 import dev.concord.client.admin.ResearchPage;
 import dev.concord.client.admin.SummaryPage;
+import dev.concord.client.admin.TimetablesPage;
 import dev.concord.client.ui.Page;
 import dev.concord.client.ui.ShellScreen;
 import dev.concord.client.ui.Sidebar;
@@ -55,6 +56,9 @@ public class AdminScreen extends ShellScreen {
         out.add(Sidebar.Node.group("colony", Component.literal(snapshot.colonyName())));
         out.add(Sidebar.Node.page(Admin.overview(), Component.translatable("concord.screen.admin.tab.overview"), "colony"));
         out.add(Sidebar.Node.page(Admin.research(), Component.translatable("concord.screen.admin.tab.research"), "colony"));
+        if (snapshot.timetables().unlocked()) {
+            out.add(Sidebar.Node.page(Admin.timetables(), Component.translatable("concord.screen.admin.tab.timetables"), "colony"));
+        }
         out.add(Sidebar.Node.action(Component.translatable("concord.screen.admin.tab.map"), "colony", () -> {
             onClose();
             ConcordClient.openMap();
@@ -76,6 +80,7 @@ public class AdminScreen extends ShellScreen {
     protected Page createPage(String path) {
         if (path.equals(Admin.overview())) return new OverviewPage(() -> snapshot);
         if (path.equals(Admin.research())) return new ResearchPage(() -> snapshot);
+        if (path.equals(Admin.timetables())) return new TimetablesPage(() -> snapshot);
         int slash = path.indexOf('/');
         UUID id = UUID.fromString(path.substring(0, slash));
         return switch (path.substring(slash + 1)) {

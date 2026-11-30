@@ -53,6 +53,9 @@ public final class PeoplePage implements Page {
 
     /** The settlement being drawn, for naming workplaces. */
     private SettlementView current;
+    /** Where the selected villager's timetable is drawn (click for the picker), or null. */
+    private Rect timetableLink;
+    private UUID timetableOf;
 
     private String job(VillagerView v) {
         if (v.body().job().isEmpty()) return "-";
@@ -107,6 +110,7 @@ public final class PeoplePage implements Page {
     @Override
     public void render(GuiGraphics g, UiContext ui, Rect a) {
         links.clear();
+        timetableLink = null;
         SettlementView s = settlement(data, id).orElse(null);
         if (s == null) return;
         current = s;
@@ -156,6 +160,16 @@ public final class PeoplePage implements Page {
             links.draw(g, ui, Component.translatable("concord.screen.admin.job", v.body().job()), x, y, LINK,
                     page(id, "jobs"), String.valueOf(v.body().workplace().asLong()));
         }
+        AdminSnapshotPayload.TimetablesView tt = data.get().timetables();
+        if (tt.unlocked()) {
+            y += ROW;
+            String name = tt.of(v.id()).name();
+            String shown = (name.isEmpty() ? Component.translatable("concord.screen.timetables.standard").getString() : name) + " ▾";
+            g.drawString(font, Component.translatable("concord.screen.admin.timetable"), x, y, WHITE);
+            g.drawString(font, shown, x + 70, y, LINK);
+            timetableLink = new Rect(x + 70, y - 1, font.width(shown), 10);
+            timetableOf = v.id();
+        }
         if (v.body().stranded()) {
             y += ROW + 4;
             BlockPos at = v.body().strandedAt();
@@ -196,6 +210,18 @@ public final class PeoplePage implements Page {
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
         if (links.click(ui, x, y)) return true;
+        if (timetableLink != null && timetableLink.contains(x, y)) {
+            AdminSnapshotPayload.TimetablesView tt = data.get().timetables();
+            List<String> names = new java.util.ArrayList<>();
+            names.add("");
+            tt.list().forEach(t -> names.add(t.name()));
+            List<Component> labels = names.stream().map(n -> n.isEmpty()
+                    ? Component.translatable("concord.screen.timetables.standard") : (Component) Component.literal(n)).toList();
+            UUID villager = timetableOf;
+            ui.popup(new Popup(timetableLink.x(), timetableLink.bottom() + 2, labels, names.indexOf(tt.of(villager).name()),
+                    i -> PacketDistributor.sendToServer(new dev.concord.network.TimetableActionPayload(names.get(i), "assign", 0, "", villager))));
+            return true;
+        }
         Rect body = a.below(ROW + 6, 0);
         String before = widgetKey();
         boolean used = table.click(ui, body.left(body.w() - DETAIL - 10), x, y, button);

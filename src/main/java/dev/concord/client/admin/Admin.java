@@ -29,6 +29,10 @@ public final class Admin {
         return "colony/research";
     }
 
+    public static String timetables() {
+        return "colony/timetables";
+    }
+
     /** A settlement page's path: summary, people, jobs, buildings or policies. */
     public static String page(UUID settlement, String page) {
         return settlement + "/" + page;

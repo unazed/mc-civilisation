@@ -1,0 +1,36 @@
+package dev.concord.network;
+
+import dev.concord.Concord;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.UUID;
+
+/**
+ * Client to server: a change from the Timetables page or the People page. Actions on timetable:
+ * "new" and "rename" (to value), "delete", "add_block", and on its block at index "kind" (cycle),
+ * "start+", "start-", "end+", "end-", "remove". "assign" puts villager on timetable ("" for the
+ * standard day).
+ */
+public record TimetableActionPayload(String timetable, String action, int index, String value, UUID villager)
+        implements CustomPacketPayload {
+    public static final Type<TimetableActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "timetable_action"));
+
+    public static final StreamCodec<ByteBuf, TimetableActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, TimetableActionPayload::timetable,
+            ByteBufCodecs.STRING_UTF8, TimetableActionPayload::action,
+            ByteBufCodecs.VAR_INT, TimetableActionPayload::index,
+            ByteBufCodecs.STRING_UTF8, TimetableActionPayload::value,
+            UUIDUtil.STREAM_CODEC, TimetableActionPayload::villager,
+            TimetableActionPayload::new);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}
