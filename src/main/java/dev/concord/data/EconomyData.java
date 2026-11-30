@@ -35,7 +35,7 @@ public final class EconomyData extends SavedData {
         public static final Payslip NONE = new Payslip(0, 0, 0);
     }
 
-    public static final class VillagerEcon {
+    public static final class VillagerEcon implements dev.concord.sim.econ.HungerState {
         /** Meals of hunger owed (negative: still full), and hunger built since their last sitting. */
         public double hunger, accrued;
         /** Game time hunger was last brought up to date (-1: never), and their farm/study ticks then. */
@@ -49,6 +49,58 @@ public final class EconomyData extends SavedData {
         public Payslip slip = Payslip.NONE;
         /** Not saved: value made so far today (hours), and research points made today. */
         public double valueToday, pointsToday;
+
+        @Override
+        public double hunger() {
+            return hunger;
+        }
+
+        @Override
+        public void setHunger(double hunger) {
+            this.hunger = hunger;
+        }
+
+        @Override
+        public double accrued() {
+            return accrued;
+        }
+
+        @Override
+        public void setAccrued(double accrued) {
+            this.accrued = accrued;
+        }
+
+        @Override
+        public long updated() {
+            return updated;
+        }
+
+        @Override
+        public long farmMark() {
+            return farmMark;
+        }
+
+        @Override
+        public long studyMark() {
+            return studyMark;
+        }
+
+        @Override
+        public void mark(long updated, long farmMark, long studyMark) {
+            this.updated = updated;
+            this.farmMark = farmMark;
+            this.studyMark = studyMark;
+        }
+
+        @Override
+        public long lastSitting() {
+            return lastSitting;
+        }
+
+        @Override
+        public void setLastSitting(long time) {
+            lastSitting = time;
+        }
     }
 
     public static final class SettlementEcon {

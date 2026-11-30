@@ -20,8 +20,14 @@ import dev.concord.sim.Policies;
 import dev.concord.sim.Portioning;
 import dev.concord.sim.Techs;
 import dev.concord.sim.Timetables;
+import dev.concord.sim.econ.FoodStore;
+import dev.concord.sim.econ.HungerModule;
+import dev.concord.sim.econ.HungerState;
 import dev.concord.sim.econ.Probe;
+import dev.concord.sim.econ.SettlementMeals;
+import dev.concord.sim.econ.Sittings;
 import dev.concord.sim.econ.Trace;
+import dev.concord.sim.econ.VillagerAccess;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -201,29 +207,10 @@ public final class Economy {
         Hunger.Params p = ConcordConfig.hunger();
         long now = level.getGameTime();
         Probe probe = Traces.probe();
+        String sid = probe.enabled() ? s.id().toString() : null;
         for (VillagerRecord v : data.villagersOf(s)) {
-            VillagerEcon ve = eco.villager(v.id());
-            long farm = v.worked(Jobs.FARMER), study = v.worked(Research.SCHOLAR);
-            long updated0 = ve.updated, farmMark0 = ve.farmMark, studyMark0 = ve.studyMark;
-            double hunger0 = ve.hunger, accrued0 = ve.accrued;
-            if (ve.updated >= 0 && now - ve.updated <= 2000 && now > ve.updated) {
-                long elapsed = now - ve.updated;
-                long df = Math.max(0, Math.min(elapsed, farm - ve.farmMark));
-                long ds = Math.max(0, Math.min(elapsed - df, study - ve.studyMark));
-                long free = elapsed - df - ds;
-                double more = Hunger.amount(df / 1000.0, ds / 1000.0, free / 1000.0,
-                        Techs.skill(farm).multiplier, Techs.skill(study).multiplier, p);
-                ve.hunger = Hunger.bound(ve.hunger + more, p);
-                ve.accrued = Math.min(p.cap(), ve.accrued + more);
-            }
-            // A first look, or the Town Hall was unloaded (time stood still): start counting from now.
-            ve.updated = now;
-            ve.farmMark = farm;
-            ve.studyMark = study;
-            if (probe.enabled()) {
-                probe.emit(new Trace.HungerStep(now, s.id().toString(), v.id().toString(), updated0, farm, farmMark0, study,
-                        studyMark0, hunger0, accrued0, ve.hunger, ve.accrued));
-            }
+            HungerModule.accrue(eco.villager(v.id()), now, v.worked(Jobs.FARMER), v.worked(Research.SCHOLAR), p, probe, sid,
+                    probe.enabled() ? v.id().toString() : null);
         }
         eco.setDirty();
     }
@@ -290,54 +277,155 @@ public final class Economy {
 
     /** Who eats now: sittings whose clock hour has come round, or (with the clock stopped) everyone on a timer. */
     private static List<VillagerRecord> due(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se, long now) {
-        List<VillagerRecord> villagers = data.villagersOf(s);
-        List<VillagerRecord> out = new ArrayList<>();
-        long idx = Math.floorDiv(level.getDayTime(), 1000L);
-        long before = se.hourIndex;
+        boolean daylight = level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT);
+        Sittings.Clock clock = new Sittings.Clock(Math.floorDiv(level.getDayTime(), 1000L), now, daylight,
+                ConcordConfig.HUNGER_FALLBACK.get(), ConcordConfig.DAY_START.get(), ConcordConfig.HUNGER_MID_MEAL.get());
         Probe probe = Traces.probe();
-        Map<UUID, Long> lastSat = null;
-        if (probe.enabled()) {
-            lastSat = new HashMap<>();
-            for (VillagerRecord v : villagers) lastSat.put(v.id(), eco.villager(v.id()).lastSitting);
+        List<VillagerRecord> out = Sittings.due(new MealsOf(data, eco, s, se), clock, data.villagersOf(s), new Records(data, eco),
+                probe, probe.enabled() ? s.id().toString() : null);
+        if (!daylight) eco.setDirty(); // the still-clock timer may have started for someone
+        return out;
+    }
+
+    // ---- the modules' view of the game ----
+
+    /** Villager records as the economy's modules see them. */
+    private record Records(ConcordData data, EconomyData eco) implements VillagerAccess<VillagerRecord> {
+        @Override
+        public String id(VillagerRecord v) {
+            return v.id().toString();
         }
-        if (se.hourIndex == Long.MIN_VALUE || idx < se.hourIndex) {
-            se.hourIndex = idx;
+
+        @Override
+        public long arrived(VillagerRecord v) {
+            return v.arrivedGameTime();
+        }
+
+        @Override
+        public HungerState hunger(VillagerRecord v) {
+            return eco.villager(v.id());
+        }
+
+        @Override
+        public int workMask(VillagerRecord v) {
+            return Economy.workMask(data, v);
+        }
+
+        @Override
+        public double[] meals(VillagerRecord v) {
+            return v.meals();
+        }
+
+        @Override
+        public void setMeals(VillagerRecord v, double[] meals) {
+            data.setVillagerMeals(v, meals);
+        }
+    }
+
+    /** A settlement's sitting clock, carry-over and policies. */
+    private record MealsOf(ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) implements SettlementMeals {
+        @Override
+        public long hourIndex() {
+            return se.hourIndex;
+        }
+
+        @Override
+        public void setHourIndex(long index) {
+            se.hourIndex = index;
             eco.setDirty();
-        } else if (idx > se.hourIndex) {
-            Set<Integer> hours = new HashSet<>();
-            for (long i = Math.max(se.hourIndex + 1, idx - 23); i <= idx; i++) hours.add((int) Math.floorMod(i + 6, 24L));
-            se.hourIndex = idx;
-            eco.setDirty();
-            for (VillagerRecord v : villagers) {
-                for (int h : slots(data, v)) {
-                    if (hours.contains(h)) {
-                        out.add(v);
-                        break;
+        }
+
+        @Override
+        public double carryServings() {
+            return se.carryServings;
+        }
+
+        @Override
+        public void setCarryServings(double servings) {
+            se.carryServings = servings;
+        }
+
+        @Override
+        public double carryPoints() {
+            return s.foodBalance();
+        }
+
+        @Override
+        public void setCarryPoints(double points) {
+            data.setMealState(s, s.lastMeal(), points);
+        }
+
+        @Override
+        public String portioning() {
+            return Policies.get(s.policies(), Policies.PORTIONING);
+        }
+
+        @Override
+        public String foodOrder() {
+            return Policies.get(s.policies(), Policies.FOOD_ORDER);
+        }
+    }
+
+    /**
+     * The settlement's stockpiles as a sitting's food: found when first asked for, then taken from.
+     * A take logs the draw, then values it for the day's meal value, as eating always has.
+     */
+    private static final class Pantry implements FoodStore {
+        private record Lot(Stockpile from, ItemStack item, double points, double portion) {
+        }
+
+        private final ServerLevel level;
+        private final ConcordData data;
+        private final EconomyData eco;
+        private final Settlement s;
+        private final SettlementEcon se;
+        private final List<Lot> lots = new ArrayList<>();
+        private Map<String, Long> stock;
+        private ColonyEcon ce;
+        final StringBuilder ate = new StringBuilder();
+
+        Pantry(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
+            this.level = level;
+            this.data = data;
+            this.eco = eco;
+            this.s = s;
+            this.se = se;
+        }
+
+        @Override
+        public List<Trace.Food> lots() {
+            List<Trace.Food> out = new ArrayList<>();
+            int index = 0;
+            for (Stockpile sp : Meals.stockpiles(level, data, s)) {
+                for (StockpileViewPayload.Entry e : sp.view().entries()) {
+                    double pts = Meals.points(level, e.item());
+                    if (e.count() > 0 && pts > 0) {
+                        double portion = portion(level, data, s, e.item());
+                        lots.add(new Lot(sp, e.item(), pts, portion));
+                        out.add(new Trace.Food(index, id(e.item()), e.count(), pts, portion, plainness(e.item())));
                     }
                 }
+                index++;
             }
+            stock = stock(level, data, s);
+            ce = eco.colony(s.colonyId());
+            return out;
         }
-        boolean daylight = level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT);
-        if (!daylight) {
-            int every = ConcordConfig.HUNGER_FALLBACK.get();
-            for (VillagerRecord v : villagers) {
-                VillagerEcon ve = eco.villager(v.id());
-                if (ve.lastSitting < 0 || ve.lastSitting > now) {
-                    ve.lastSitting = now;
-                    eco.setDirty();
-                } else if (now - ve.lastSitting >= every && !out.contains(v)) {
-                    out.add(v);
-                }
-            }
+
+        @Override
+        public Taken take(int i, int n) {
+            Lot lot = lots.get(i);
+            ItemStack got = lot.from().extract(lot.item(), n);
+            int k = got.getCount();
+            if (k <= 0) return new Taken(k, Double.NaN);
+            drew(level.getServer(), s, lot.item(), k, EconomyData.MEAL);
+            double each = value(level, data, ce, s, stock, id(lot.item()));
+            se.mealValue += k * each;
+            se.mealMeals += k * lot.points() / mealPoints();
+            if (ate.length() > 0) ate.append(", ");
+            ate.append(k).append(" ").append(got.getHoverName().getString()).append(" (").append(fmt(lot.portion())).append("/serving)");
+            return new Taken(k, each);
         }
-        if (probe.enabled() && (idx != before || !out.isEmpty())) {
-            List<Trace.Candidate> cands = new ArrayList<>();
-            for (VillagerRecord v : villagers) {
-                cands.add(new Trace.Candidate(v.id().toString(), workMask(data, v), slots(data, v), lastSat.get(v.id()), out.contains(v)));
-            }
-            probe.emit(new Trace.Due(now, s.id().toString(), before, se.hourIndex, daylight, ConcordConfig.HUNGER_FALLBACK.get(), cands));
-        }
-        return out;
     }
 
     // ---- portions ----
@@ -368,9 +456,6 @@ public final class Economy {
 
     // ---- eating ----
 
-    private record Food(Stockpile from, int index, ItemStack item, long count, double points, double portion) {
-    }
-
     /** Low saturation for its nutrition first, so plain food goes before rich food. */
     private static double plainness(ItemStack stack) {
         var f = stack.get(net.minecraft.core.component.DataComponents.FOOD);
@@ -379,154 +464,32 @@ public final class Economy {
 
     private static void sitting(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se,
                                 List<VillagerRecord> due) {
-        Hunger.Params p = ConcordConfig.hunger();
-        long now = level.getGameTime();
-        Probe probe = Traces.probe();
-        boolean tracing = probe.enabled();
-        List<double[]> dinerBefore = tracing ? new ArrayList<>() : null; // accrued, want, accrued after, hunger
-        List<VillagerRecord> eaters = new ArrayList<>();
-        List<Double> wantList = new ArrayList<>();
-        for (VillagerRecord v : due) {
-            VillagerEcon ve = eco.villager(v.id());
-            ve.lastSitting = now;
-            double accrued0 = ve.accrued;
-            double w = Hunger.servings(ve.accrued, p);
-            if (tracing) dinerBefore.add(new double[]{accrued0, w, w <= 0 ? accrued0 : Math.max(-0.5, accrued0 - w), ve.hunger});
-            if (w <= 0) continue;
-            ve.accrued = Math.max(-0.5, ve.accrued - w);
-            eaters.add(v);
-            wantList.add(w);
-        }
+        Pantry pantry = new Pantry(level, data, eco, s, se);
+        Trace.Sitting t = Sittings.sit(new MealsOf(data, eco, s, se),
+                new Sittings.Rules(level.getGameTime(), ConcordConfig.hunger(), mealPoints(), ConcordConfig.MEAL_HISTORY.get()),
+                due, new Records(data, eco), pantry, Traces.probe(), s.id().toString());
         eco.setDirty();
-        if (eaters.isEmpty()) {
-            if (tracing) probe.emit(new Trace.Sitting(now, s.id().toString(), Policies.get(s.policies(), Policies.PORTIONING),
-                    Policies.get(s.policies(), Policies.FOOD_ORDER), se.carryServings, se.carryServings, s.foodBalance(),
-                    diners(eco, due, dinerBefore, List.of(), null, null, null, null, now), List.of(), List.of(), 0, 0, 0, 0));
-            return;
-        }
-        double[] wants = new double[eaters.size()];
-        double total = 0;
-        for (int i = 0; i < wants.length; i++) {
-            wants[i] = wantList.get(i);
-            total += wants[i];
-        }
-
-        double carryRaw = se.carryServings;
-        if (se.carryServings < 0) se.carryServings = s.foodBalance() / mealPoints();
-        double servings = se.carryServings, points = s.foodBalance();
-        double carried = servings, carryPoints = points;
-
-        List<Food> foods = new ArrayList<>();
-        int spIndex = 0;
-        for (Stockpile sp : Meals.stockpiles(level, data, s)) {
-            for (StockpileViewPayload.Entry e : sp.view().entries()) {
-                double pts = Meals.points(level, e.item());
-                if (e.count() > 0 && pts > 0) foods.add(new Food(sp, spIndex, e.item(), e.count(), pts, portion(level, data, s, e.item())));
-            }
-            spIndex++;
-        }
-        List<Trace.Food> scanned = null;
-        if (tracing) {
-            scanned = new ArrayList<>();
-            for (Food f : foods) scanned.add(new Trace.Food(f.index(), id(f.item()), f.count(), f.points(), f.portion(), plainness(f.item())));
-        }
-        List<Trace.Draw> draws = tracing ? new ArrayList<>() : null;
-        boolean filling = Policies.get(s.policies(), Policies.FOOD_ORDER).equals("filling");
-        foods.sort(filling
-                ? Comparator.comparingDouble((Food f) -> -f.points())
-                : Comparator.comparingDouble((Food f) -> plainness(f.item())).thenComparingDouble(Food::points));
-
-        Map<String, Long> stock = stock(level, data, s);
-        ColonyEcon ce = eco.colony(s.colonyId());
-        StringBuilder ate = new StringBuilder();
-        for (Food f : foods) {
-            if (servings >= total - 1e-9) break;
-            int need = (int) Math.min(f.count(), Math.ceil((total - servings) * f.portion() - 1e-9));
-            if (need <= 0) continue;
-            ItemStack got = f.from().extract(f.item(), need);
-            int n = got.getCount();
-            if (n <= 0) {
-                if (tracing) draws.add(new Trace.Draw(f.index(), id(f.item()), need, n, Double.NaN));
-                continue;
-            }
-            servings += n / f.portion();
-            points += n * f.points();
-            drew(level.getServer(), s, f.item(), n, EconomyData.MEAL);
-            double each = value(level, data, ce, s, stock, id(f.item()));
-            if (tracing) draws.add(new Trace.Draw(f.index(), id(f.item()), need, n, each));
-            se.mealValue += n * each;
-            se.mealMeals += n * f.points() / mealPoints();
-            if (ate.length() > 0) ate.append(", ");
-            ate.append(n).append(" ").append(got.getHoverName().getString()).append(" (").append(fmt(f.portion())).append("/serving)");
-        }
-
-        long[] tenure = new long[eaters.size()];
-        double[] fed = new double[eaters.size()];
-        for (int i = 0; i < eaters.size(); i++) {
-            tenure[i] = now - eaters.get(i).arrivedGameTime();
-            fed[i] = Loyalty.foodFactor(eaters.get(i).meals());
-        }
-        double[] share = Portioning.splitWants(Policies.get(s.policies(), Policies.PORTIONING), tenure, fed, wants, servings);
-        double perServing = servings > 0 ? points / servings : 0;
-        double given = 0;
-        boolean short_ = false;
-        StringBuilder shares = new StringBuilder();
-        double[] mealsOut = new double[eaters.size()], scores = new double[eaters.size()];
-        for (int i = 0; i < eaters.size(); i++) {
-            VillagerRecord v = eaters.get(i);
-            VillagerEcon ve = eco.villager(v.id());
-            double meals = share[i] * perServing / mealPoints();
-            ve.hunger = Math.max(p.floor(), ve.hunger - meals);
-            double score = Hunger.fed(meals, wants[i]);
-            mealsOut[i] = meals;
-            scores[i] = score;
-            data.setVillagerMeals(v, Loyalty.remember(v.meals(), score, ConcordConfig.MEAL_HISTORY.get()));
-            given += share[i];
-            if (share[i] < wants[i] - 1e-6) short_ = true;
-            if (i > 0) shares.append(", ");
-            shares.append(v.name()).append(" ").append(fmt(share[i])).append("/").append(fmt(wants[i])).append(" (")
-                    .append(Math.round(score * 100)).append("%)");
-        }
-        double left = Math.max(0, servings - given);
-        se.carryServings = left;
-        data.setMealState(s, s.lastMeal(), left * perServing);
-        eco.setDirty();
-        if (tracing) {
-            probe.emit(new Trace.Sitting(now, s.id().toString(), Policies.get(s.policies(), Policies.PORTIONING),
-                    Policies.get(s.policies(), Policies.FOOD_ORDER), carryRaw, carried, carryPoints,
-                    diners(eco, due, dinerBefore, eaters, share, mealsOut, scores, fed, now), scanned, draws, servings, points, left,
-                    left * perServing));
-        }
+        double total = Sittings.wanted(t);
+        if (total <= 0) return; // nobody was hungry enough to sit down
         if (DebugLog.ENABLED) {
-            DebugLog.log(level.getServer(), "meal", s.name() + ": " + fmt(total) + " servings for " + eaters.size()
-                    + ", had " + fmt(carried) + " carried + ate " + (ate.length() == 0 ? "nothing" : ate)
-                    + "; " + Policies.get(s.policies(), Policies.PORTIONING) + " → " + shares
-                    + "; " + fmt(left) + " servings carried over");
-        }
-        if (short_) {
-            Villagers.tellOwner(level, data, s, Component.translatable("concord.meals.short", s.name(),
-                    Math.round(Math.min(1, given / total) * 100)).withStyle(ChatFormatting.GOLD));
-        }
-    }
-
-    /** The trace's view of a sitting's diners: everyone due, with what they wanted and (eaters) what they got. */
-    private static List<Trace.Diner> diners(EconomyData eco, List<VillagerRecord> due, List<double[]> before, List<VillagerRecord> eaters,
-                                            double[] share, double[] meals, double[] scores, double[] fed, long now) {
-        List<Trace.Diner> out = new ArrayList<>();
-        for (int i = 0; i < due.size(); i++) {
-            VillagerRecord v = due.get(i);
-            double[] b = before.get(i);
-            int e = eaters.indexOf(v);
-            long tenure = now - v.arrivedGameTime();
-            if (e < 0) {
-                out.add(new Trace.Diner(v.id().toString(), b[0], b[1], b[2], tenure, Loyalty.foodFactor(v.meals()), b[3], 0, 0,
-                        Double.NaN, b[3]));
-            } else {
-                out.add(new Trace.Diner(v.id().toString(), b[0], b[1], b[2], tenure, fed[e], b[3], share[e], meals[e], scores[e],
-                        eco.villager(v.id()).hunger));
+            Map<String, String> names = new HashMap<>();
+            for (VillagerRecord v : due) names.put(v.id().toString(), v.name());
+            StringBuilder shares = new StringBuilder();
+            int eaters = 0;
+            for (Trace.Diner d : t.diners()) {
+                if (d.want() <= 0) continue;
+                if (eaters++ > 0) shares.append(", ");
+                shares.append(names.get(d.villager())).append(" ").append(fmt(d.share())).append("/").append(fmt(d.want())).append(" (")
+                        .append(Math.round(d.score() * 100)).append("%)");
             }
+            DebugLog.log(level.getServer(), "meal", s.name() + ": " + fmt(total) + " servings for " + eaters
+                    + ", had " + fmt(t.carryServings()) + " carried + ate " + (pantry.ate.length() == 0 ? "nothing" : pantry.ate)
+                    + "; " + t.portioning() + " → " + shares + "; " + fmt(t.leftServings()) + " servings carried over");
         }
-        return out;
+        if (Sittings.wentShort(t)) {
+            Villagers.tellOwner(level, data, s, Component.translatable("concord.meals.short", s.name(),
+                    Math.round(Math.min(1, Sittings.given(t) / total) * 100)).withStyle(ChatFormatting.GOLD));
+        }
     }
 
     // ---- stock, demand, value ----

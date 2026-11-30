@@ -44,9 +44,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `sim/econ` modules, with no behaviour change. Guarded by golden traces: `/concord trace` records
   every step's inputs and outputs (`sim/econ/Trace`), `Replay` (test side) recomputes them. Every
   stage must keep the golden traces replaying with no problems. Stage 1 (done): Probe, traces,
-  recorder, replayer. Next: hunger/sittings into modules, then market/wages/loyalty, then a
-  forecast runner (scenarios, events, seeds, CSV), then sweeps. State interfaces arrive with the
-  first module that reads them.
+  recorder, replayer. Stage 2 (done): hunger (`HungerModule`), who's due and sittings (`Sittings`)
+  over state interfaces (`HungerState`, `VillagerAccess<V>`, `SettlementMeals`, `FoodStore`); the
+  game implements them once in `Economy` (`Records`, `MealsOf`, `Pantry`; `VillagerEcon` is a
+  `HungerState`), and modules emit their own traces. Replay drives moved steps through the modules
+  and compares the emitted line to the recorded one byte for byte. Next: market/wages/loyalty,
+  then a forecast runner (scenarios, events, seeds, CSV), then sweeps.
+- **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
+  line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
+  `SittingsTest`). Golden traces must be recorded on the build before the move, never after.
 - **Compile check stubs** worth keeping: brigadier (`CommandDispatcher`, builders, argument types,
   `CommandContext`, `CommandSyntaxException`, suggestions) makes `ConcordCommands` checkable too.
 - **Commits** (check `git status` first):
@@ -60,7 +66,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 | Package | What's there |
 | --- | --- |
 | `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec` |
+| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule` and `Sittings`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` and goals (`SleepAtHome`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord`, `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |

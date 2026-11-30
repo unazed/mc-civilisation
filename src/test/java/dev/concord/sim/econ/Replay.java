@@ -3,7 +3,6 @@ package dev.concord.sim.econ;
 import dev.concord.sim.Hunger;
 import dev.concord.sim.Loyalty;
 import dev.concord.sim.Market;
-import dev.concord.sim.Portioning;
 import dev.concord.sim.Techs;
 
 import java.util.ArrayList;
@@ -75,112 +74,101 @@ final class Replay {
     // ---- hunger ----
 
     private void hunger(Trace.HungerStep h) {
-        Hunger.Params p = set.hunger();
-        double hunger = h.hunger(), accrued = h.accrued();
-        if (h.updated() >= 0 && h.time() - h.updated() <= 2000 && h.time() > h.updated()) {
-            long elapsed = h.time() - h.updated();
-            long df = Math.max(0, Math.min(elapsed, h.farm() - h.farmMark()));
-            long ds = Math.max(0, Math.min(elapsed - df, h.study() - h.studyMark()));
-            long free = elapsed - df - ds;
-            double more = Hunger.amount(df / 1000.0, ds / 1000.0, free / 1000.0,
-                    Techs.skill(h.farm()).multiplier, Techs.skill(h.study()).multiplier, p);
-            hunger = Hunger.bound(hunger + more, p);
-            accrued = Math.min(p.cap(), accrued + more);
-        }
-        same(h, h.villager() + " hunger", hunger, h.hungerAfter());
-        same(h, h.villager() + " accrued", accrued, h.accruedAfter());
+        State st = new State(h.hunger(), h.accrued(), h.updated(), h.farmMark(), h.studyMark(), -1);
+        Capture c = new Capture();
+        HungerModule.accrue(st, h.time(), h.farm(), h.study(), set.hunger(), c, h.settlement(), h.villager());
+        exact(h, c.only());
     }
 
     // ---- sittings ----
 
     private void due(Trace.Due d) {
-        Set<Integer> hours = new HashSet<>();
-        if (d.hourBefore() != Long.MIN_VALUE && d.hourAfter() > d.hourBefore()) {
-            for (long i = Math.max(d.hourBefore() + 1, d.hourAfter() - 23); i <= d.hourAfter(); i++) {
-                hours.add((int) Math.floorMod(i + 6, 24L));
+        Meals meals = new Meals(d.hourBefore(), -1, 0, "fair", "cheapest");
+        Map<Trace.Candidate, State> states = new HashMap<>();
+        for (Trace.Candidate c : d.villagers()) states.put(c, new State(0, 0, -1, 0, 0, c.lastSitting()));
+        VillagerAccess<Trace.Candidate> access = new VillagerAccess<>() {
+            public String id(Trace.Candidate c) {
+                return c.villager();
             }
-        }
-        for (Trace.Candidate c : d.villagers()) {
-            List<Integer> slots = Hunger.slots(c.workMask(), set.dayStart(), 18, set.midMealHours());
-            if (!slots.equals(c.slots())) problem(d, c.villager() + " slots: expected " + slots + ", recorded " + c.slots());
-            boolean due = false;
-            for (int s : slots) due |= hours.contains(s);
-            if (!d.daylight() && c.lastSitting() >= 0 && c.lastSitting() <= d.time() && d.time() - c.lastSitting() >= d.every()) {
-                due = true;
+
+            public long arrived(Trace.Candidate c) {
+                return 0;
             }
-            if (due != c.due()) problem(d, c.villager() + " due: expected " + due + ", recorded " + c.due());
-        }
+
+            public HungerState hunger(Trace.Candidate c) {
+                return states.get(c);
+            }
+
+            public int workMask(Trace.Candidate c) {
+                return c.workMask();
+            }
+
+            public double[] meals(Trace.Candidate c) {
+                return new double[0];
+            }
+
+            public void setMeals(Trace.Candidate c, double[] m) {
+            }
+        };
+        Capture cap = new Capture();
+        Sittings.due(meals, new Sittings.Clock(d.hourAfter(), d.time(), d.daylight(), d.every(), set.dayStart(), set.midMealHours()),
+                d.villagers(), access, cap, d.settlement());
+        exact(d, cap.only());
     }
 
     private void sitting(Trace.Sitting s) {
-        Hunger.Params p = set.hunger();
-        List<Trace.Diner> eaters = new ArrayList<>();
-        for (Trace.Diner d : s.diners()) {
-            double want = Hunger.servings(d.accrued(), p);
-            same(s, d.villager() + " want", want, d.want());
-            same(s, d.villager() + " accrued after", want <= 0 ? d.accrued() : Math.max(-0.5, d.accrued() - want), d.accruedAfter());
-            if (want > 0) eaters.add(d);
-        }
-        if (eaters.isEmpty()) {
-            if (!s.draws().isEmpty()) problem(s, "nobody ate but food was drawn");
-            return;
-        }
-        double total = 0;
-        double[] wants = new double[eaters.size()];
-        long[] tenure = new long[eaters.size()];
-        double[] fed = new double[eaters.size()];
-        for (int i = 0; i < eaters.size(); i++) {
-            wants[i] = eaters.get(i).want();
-            tenure[i] = eaters.get(i).tenure();
-            fed[i] = eaters.get(i).fedAvg();
-            total += wants[i];
-        }
-        double servings = s.carryRaw() < 0 ? s.carryPoints() / set.mealPoints() : s.carryRaw();
-        same(s, "carried servings", servings, s.carryServings());
-        double points = s.carryPoints();
-
-        List<Trace.Food> foods = new ArrayList<>(s.foods());
-        foods.sort(s.foodOrder().equals("filling")
-                ? Comparator.comparingDouble((Trace.Food f) -> -f.points())
-                : Comparator.comparingDouble(Trace.Food::plainness).thenComparingDouble(Trace.Food::points));
-        int k = 0;
-        for (Trace.Food f : foods) {
-            if (servings >= total - 1e-9) break;
-            int need = (int) Math.min(f.count(), Math.ceil((total - servings) * f.portion() - 1e-9));
-            if (need <= 0) continue;
-            if (k >= s.draws().size()) {
-                problem(s, "expected a draw of " + need + " " + f.item() + " from stockpile " + f.stockpile() + ", none recorded");
-                return;
+        Meals meals = new Meals(0, s.carryRaw(), s.carryPoints(), s.portioning(), s.foodOrder());
+        Map<Trace.Diner, State> states = new HashMap<>();
+        for (Trace.Diner d : s.diners()) states.put(d, new State(d.hunger(), d.accrued(), -1, 0, 0, -1));
+        VillagerAccess<Trace.Diner> access = new VillagerAccess<>() {
+            public String id(Trace.Diner d) {
+                return d.villager();
             }
-            Trace.Draw dr = s.draws().get(k++);
-            if (dr.stockpile() != f.stockpile() || !dr.item().equals(f.item()) || dr.need() != need) {
-                problem(s, "draw " + (k - 1) + ": expected " + need + " " + f.item() + " from stockpile " + f.stockpile()
-                        + ", recorded " + dr.need() + " " + dr.item() + " from stockpile " + dr.stockpile());
-                return;
-            }
-            if (dr.got() <= 0) continue;
-            servings += dr.got() / f.portion();
-            points += dr.got() * f.points();
-        }
-        if (k != s.draws().size()) problem(s, "expected " + k + " draws, recorded " + s.draws().size());
-        same(s, "servings", servings, s.servings());
-        same(s, "points", points, s.points());
 
-        double[] share = Portioning.splitWants(s.portioning(), tenure, fed, wants, servings);
-        double perServing = servings > 0 ? points / servings : 0;
-        double given = 0;
-        for (int i = 0; i < eaters.size(); i++) {
-            Trace.Diner d = eaters.get(i);
-            double meals = share[i] * perServing / set.mealPoints();
-            same(s, d.villager() + " share", share[i], d.share());
-            same(s, d.villager() + " meals", meals, d.meals());
-            same(s, d.villager() + " score", Hunger.fed(meals, wants[i]), d.score());
-            same(s, d.villager() + " hunger after", Math.max(p.floor(), d.hunger() - meals), d.hungerAfter());
-            given += share[i];
-        }
-        double left = Math.max(0, servings - given);
-        same(s, "left servings", left, s.leftServings());
-        same(s, "left points", left * perServing, s.leftPoints());
+            public long arrived(Trace.Diner d) {
+                return s.time() - d.tenure();
+            }
+
+            public HungerState hunger(Trace.Diner d) {
+                return states.get(d);
+            }
+
+            public int workMask(Trace.Diner d) {
+                return 0;
+            }
+
+            public double[] meals(Trace.Diner d) {
+                return new double[]{d.fedAvg()}; // a history whose average is what the sitting saw
+            }
+
+            public void setMeals(Trace.Diner d, double[] m) {
+            }
+        };
+        FoodStore store = new FoodStore() {
+            int next;
+
+            public List<Trace.Food> lots() {
+                return s.foods();
+            }
+
+            public Taken take(int lot, int n) {
+                Trace.Food f = s.foods().get(lot);
+                if (next >= s.draws().size()) {
+                    problem(s, "a draw of " + n + " " + f.item() + " that wasn't recorded");
+                    return new Taken(0, Double.NaN);
+                }
+                Trace.Draw dr = s.draws().get(next++);
+                if (dr.stockpile() != f.stockpile() || !dr.item().equals(f.item()) || dr.need() != n) {
+                    problem(s, "drew " + n + " " + f.item() + " from stockpile " + f.stockpile() + ", recorded " + dr.need() + " "
+                            + dr.item() + " from stockpile " + dr.stockpile());
+                }
+                return new Taken(dr.got(), dr.value());
+            }
+        };
+        Capture cap = new Capture();
+        Sittings.sit(meals, new Sittings.Rules(s.time(), set.hunger(), set.mealPoints(), set.mealHistory()), s.diners(), access, store,
+                cap, s.settlement());
+        exact(s, cap.only());
     }
 
     private void harvest(Trace.Harvest h) {
@@ -190,6 +178,160 @@ final class Replay {
         List<String> counted = new ArrayList<>();
         for (Trace.Weighted w : h.counted()) counted.add(w.key());
         if (!expected.equals(counted)) problem(h, "counted: expected " + expected + ", recorded " + counted);
+    }
+
+    // ---- replaying through the modules ----
+
+    /** A villager's hunger, standing in for the game's. */
+    static final class State implements HungerState {
+        double hunger, accrued;
+        long updated, farmMark, studyMark, lastSitting;
+
+        State(double hunger, double accrued, long updated, long farmMark, long studyMark, long lastSitting) {
+            this.hunger = hunger;
+            this.accrued = accrued;
+            this.updated = updated;
+            this.farmMark = farmMark;
+            this.studyMark = studyMark;
+            this.lastSitting = lastSitting;
+        }
+
+        public double hunger() {
+            return hunger;
+        }
+
+        public void setHunger(double h) {
+            hunger = h;
+        }
+
+        public double accrued() {
+            return accrued;
+        }
+
+        public void setAccrued(double a) {
+            accrued = a;
+        }
+
+        public long updated() {
+            return updated;
+        }
+
+        public long farmMark() {
+            return farmMark;
+        }
+
+        public long studyMark() {
+            return studyMark;
+        }
+
+        public void mark(long u, long f, long s) {
+            updated = u;
+            farmMark = f;
+            studyMark = s;
+        }
+
+        public long lastSitting() {
+            return lastSitting;
+        }
+
+        public void setLastSitting(long t) {
+            lastSitting = t;
+        }
+    }
+
+    /** A settlement's meal state, standing in for the game's. */
+    static final class Meals implements SettlementMeals {
+        long hourIndex;
+        double carryServings, carryPoints;
+        final String portioning, foodOrder;
+
+        Meals(long hourIndex, double carryServings, double carryPoints, String portioning, String foodOrder) {
+            this.hourIndex = hourIndex;
+            this.carryServings = carryServings;
+            this.carryPoints = carryPoints;
+            this.portioning = portioning;
+            this.foodOrder = foodOrder;
+        }
+
+        public long hourIndex() {
+            return hourIndex;
+        }
+
+        public void setHourIndex(long i) {
+            hourIndex = i;
+        }
+
+        public double carryServings() {
+            return carryServings;
+        }
+
+        public void setCarryServings(double s) {
+            carryServings = s;
+        }
+
+        public double carryPoints() {
+            return carryPoints;
+        }
+
+        public void setCarryPoints(double p) {
+            carryPoints = p;
+        }
+
+        public String portioning() {
+            return portioning;
+        }
+
+        public String foodOrder() {
+            return foodOrder;
+        }
+    }
+
+    /** Keeps what a module emitted. */
+    static final class Capture implements Probe {
+        final List<Trace> traces = new ArrayList<>();
+
+        public boolean enabled() {
+            return true;
+        }
+
+        public void emit(Trace t) {
+            traces.add(t);
+        }
+
+        Trace only() {
+            return traces.size() == 1 ? traces.get(0) : null;
+        }
+    }
+
+    /** The module must have emitted exactly the recorded step, to the bit. */
+    private void exact(Trace recorded, Trace produced) {
+        if (produced == null) {
+            problem(recorded, "the module emitted nothing (or more than one record)");
+            return;
+        }
+        String a = TraceCodec.line(recorded), b = TraceCodec.line(produced);
+        if (a.equals(b)) return;
+        problem(recorded, "differs at " + firstDifference("", Json.parse(a), Json.parse(b)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String firstDifference(String path, Object a, Object b) {
+        if (a instanceof Map<?, ?> ma && b instanceof Map<?, ?> mb) {
+            for (Object k : ma.keySet()) {
+                String d = firstDifference(path + "." + k, ma.get(k), mb.get(k));
+                if (d != null) return d;
+            }
+            return null;
+        }
+        if (a instanceof List<?> la && b instanceof List<?> lb) {
+            for (int i = 0; i < Math.max(la.size(), lb.size()); i++) {
+                if (i >= la.size() || i >= lb.size()) return path + "[" + i + "]: lengths " + la.size() + " vs " + lb.size();
+                String d = firstDifference(path + "[" + i + "]", la.get(i), lb.get(i));
+                if (d != null) return d;
+            }
+            return null;
+        }
+        return java.util.Objects.equals(a, b) ? null : path + ": recorded " + a + ", module " + b;
     }
 
     // ---- days closing ----
