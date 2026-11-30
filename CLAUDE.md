@@ -19,23 +19,19 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 ## Workflow
 
-- Repo: `D:\Projects\mc-civilisation` on the owner's PC (device shell: `$HOME/mnt/Projects/mc-civilisation`).
-  The device shell has `java` but no `javac`, and the Gradle cache folder was denied: don't ask again.
-  The owner builds and runs (`runClient`) himself.
-- **Edit on the device in place** (small python read-modify-write via the device shell) where possible.
-  If working on a cloud copy, stage the device file first and diff before committing it back:
-  an out-of-date cloud copy once silently dropped a lang key. Files more than 7 folders deep
-  (`client/ui`, `client/admin`) can't be staged: patch those on the device.
-- **Compile check (cloud):** javac against the NeoForge jar from `build/moddev/artifacts`, with small
-  stubs for libraries not on that classpath (GLFW constants, slf4j `Logger`, JEI). Two passes: with
-  JEI sources (1 library error expected), and without `compat/jei` (must be 0 errors).
-- **Tests:** pure-Java classes in `sim/`, `world/`, `room/` with JUnit-style tests under `src/test`.
-  Run them with a tiny JUnit stub runner; put the compiled main classes first on the classpath.
-- **Commits** (check `git status` first):
-  `git -c user.name="Mindaugas Taujanskas" -c user.email="mindaugas@users.noreply.local" commit`,
+- **GitHub is the shared copy:** `unazed/mc-civilisation` (private). Clone it in the cloud session,
+  work there, and push a branch (`claude/<topic>`); the owner pulls or merges it on his PC
+  (`D:\Projects\mc-civilisation`) and builds and runs (`runClient`) himself. Don't push to `main`
+  unless asked. Pull first if the owner says he's committed something.
+- **Checks:** `tools/check/check.sh <neoforge jar>` compiles `src/main` (minus `compat/jei`) against
+  the NeoForge jar with small stubs for the libraries it lacks, then runs the unit tests with a tiny
+  JUnit stand-in. The jar isn't in git: stage `build/moddev/artifacts/neoforge-21.1.268.jar` from the
+  owner's PC (device folder `D:\Projects\mc-civilisation`) when the session has it, or ask him to
+  attach it. If a stub is missing for a new API, add it under `tools/check/stubs`.
+- The device shell (if connected) has `java` but no `javac`; the Gradle cache folder was denied:
+  don't ask again. Prefer git over copying files to and from the device.
+- **Commits:** `git -c user.name="Mindaugas Taujanskas" -c user.email="mindaugas@users.noreply.local" commit`,
   with the session's attribution lines at the end of the message.
-  Git can't delete its lock files from the device shell: afterwards, `mv` any
-  `.git/HEAD.lock`, `.git/index.lock`, `.git/objects/maintenance.lock` to `.git/stale-*`.
 
 ## Code map (`src/main/java/dev/concord/`)
 
@@ -77,7 +73,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `isPathfindable(...) = false`.
 - Screens refresh every second via `RefreshPayload`. Decide whether to rebuild widgets from the
   *new* data, not from state that only updates when drawn.
-- Lambdas need effectively final locals (a Gradle build once failed on this; the no-JEI compile pass catches it).
+- Lambdas need effectively final locals (a Gradle build once failed on this; `check.sh` catches it).
+- `build/` isn't committed, so anything generated there (the NeoForge jar) has to come from the owner.
 
 ## Discussed but not built (don't start without being asked)
 
