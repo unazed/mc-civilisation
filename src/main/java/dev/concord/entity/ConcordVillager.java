@@ -136,6 +136,23 @@ public class ConcordVillager extends PathfinderMob {
         return false;
     }
 
+    /** Players and villagers pass through villagers, so two of them in a doorway don't shove each other off their paths. */
+    private static boolean passes(net.minecraft.world.entity.Entity other) {
+        return other instanceof Player || other instanceof ConcordVillager;
+    }
+
+    /** Being pushed: anything else still pushes (and is pushed by) a villager. */
+    @Override
+    public void push(net.minecraft.world.entity.Entity other) {
+        if (!passes(other)) super.push(other);
+    }
+
+    /** Pushing: the villager's own push on what it overlaps. */
+    @Override
+    protected void doPush(net.minecraft.world.entity.Entity other) {
+        if (!passes(other)) super.doPush(other);
+    }
+
     /** Right-click for a quick status line. */
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
