@@ -78,8 +78,17 @@ public final class Access {
         return path(mob, mob.getUUID(), d);
     }
 
+    /**
+     * Whether a path planned from where the mob is right now means anything. Vanilla won't plan for
+     * a mob in mid-air (stepping up a stair, jumping), so asking then gets a false "can't reach".
+     */
+    public static boolean canPlan(PathfinderMob mob) {
+        return mob.onGround() || mob.isInLiquid() || mob.isPassenger();
+    }
+
     /** As {@link #path(PathfinderMob, Destination)}, recording the answer under {@code key}. */
     public static Path path(PathfinderMob mob, UUID key, Destination d) {
+        if (!canPlan(mob)) return null; // not an answer: nothing recorded
         double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
         if (mob.distanceToSqr(d.key().getX() + 0.5, d.key().getY(), d.key().getZ() + 0.5) > range * range) return null;
         List<BlockPos> spots = new ArrayList<>(d.spots());
@@ -102,6 +111,7 @@ public final class Access {
     }
 
     public static void refresh(PathfinderMob mob, UUID key, Destination d) {
+        if (!canPlan(mob)) return;
         Known k = known(key, d.key());
         if (k == null || mob.level().getGameTime() - k.at() > FRESH_TICKS) path(mob, key, d);
     }

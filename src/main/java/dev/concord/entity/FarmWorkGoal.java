@@ -114,7 +114,7 @@ public class FarmWorkGoal extends Goal {
             return;
         }
         if (!near(target)) {
-            if (villager.getNavigation().isDone()) {
+            if (villager.getNavigation().isDone() && Access.canPlan(villager)) {
                 Path p = Access.path(villager, target);
                 if (p == null) {
                     skip.put(target.key(), villager.tickCount + SKIP_TICKS);
