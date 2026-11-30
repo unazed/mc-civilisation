@@ -32,7 +32,8 @@ import java.util.Optional;
 
 /**
  * /concord ... for operators: research add / remove / list; timetable list / new / add / clear /
- * delete / assign; villager info and fatigue for testing; time set / query in clock time.
+ * delete / assign; villager info and fatigue for testing; time set / query in clock time; trace
+ * start / stop / status to record the economy's steps (see settlement.Traces).
  */
 public final class ConcordCommands {
     private ConcordCommands() {
@@ -85,7 +86,53 @@ public final class ConcordCommands {
                         .then(Commands.literal("fatigue").then(Commands.argument("fatigue", DoubleArgumentType.doubleArg(0))
                                 .executes(ctx -> setFatigue(ctx, 0))
                                 .then(Commands.argument("strain", IntegerArgumentType.integer(0))
-                                        .executes(ctx -> setFatigue(ctx, IntegerArgumentType.getInteger(ctx, "strain")))))))));
+                                        .executes(ctx -> setFatigue(ctx, IntegerArgumentType.getInteger(ctx, "strain"))))))))
+                .then(Commands.literal("trace")
+                        .then(Commands.literal("start")
+                                .executes(ctx -> startTrace(ctx, "trace"))
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .executes(ctx -> startTrace(ctx, StringArgumentType.getString(ctx, "name")))))
+                        .then(Commands.literal("stop").executes(ConcordCommands::stopTrace))
+                        .then(Commands.literal("status").executes(ConcordCommands::traceStatus))));
+    }
+
+    // ---- economy traces ----
+
+    private static int startTrace(CommandContext<CommandSourceStack> ctx, String name) {
+        CommandSourceStack src = ctx.getSource();
+        String safe = name.replaceAll("[^A-Za-z0-9_.-]", "_");
+        try {
+            java.nio.file.Path path = dev.concord.settlement.Traces.start(src.getServer(), safe);
+            src.sendSuccess(() -> Component.translatable("concord.command.trace.started", path.toString()), true);
+            return 1;
+        } catch (java.io.IOException e) {
+            src.sendFailure(Component.translatable("concord.command.trace.failed", e.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int stopTrace(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack src = ctx.getSource();
+        java.nio.file.Path path = dev.concord.settlement.Traces.path();
+        long n = dev.concord.settlement.Traces.stop();
+        if (n < 0) {
+            src.sendFailure(Component.translatable("concord.command.trace.none"));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable("concord.command.trace.stopped", n, String.valueOf(path)), true);
+        return (int) Math.min(Integer.MAX_VALUE, n);
+    }
+
+    private static int traceStatus(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack src = ctx.getSource();
+        if (!dev.concord.settlement.Traces.recording()) {
+            src.sendSuccess(() -> Component.translatable("concord.command.trace.none"), false);
+            return 0;
+        }
+        long n = dev.concord.settlement.Traces.count();
+        src.sendSuccess(() -> Component.translatable("concord.command.trace.status", n,
+                String.valueOf(dev.concord.settlement.Traces.path())), false);
+        return 1;
     }
 
     // ---- time ----

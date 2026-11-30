@@ -573,5 +573,10 @@
   "concord.screen.market.loading": "Loading…",
   "concord.screen.market.zoom.all": "all",
   "concord.screen.market.zoom.week": "7 d",
-  "concord.screen.market.zoom.day": "1 d"
+  "concord.screen.market.zoom.day": "1 d",
+  "concord.command.trace.started": "Recording economy trace to %s",
+  "concord.command.trace.stopped": "Economy trace stopped: %1$s records in %2$s",
+  "concord.command.trace.status": "Recording economy trace: %1$s records so far in %2$s",
+  "concord.command.trace.none": "No economy trace is recording",
+  "concord.command.trace.failed": "Couldn't start the economy trace: %s"
 }

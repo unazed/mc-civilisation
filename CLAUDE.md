@@ -37,8 +37,18 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Compile check (cloud):** javac against the NeoForge jar from `build/moddev/artifacts`, with small
   stubs for libraries not on that classpath (GLFW constants, slf4j `Logger`, JEI). Two passes: with
   JEI sources (1 library error expected), and without `compat/jei` (must be 0 errors).
-- **Tests:** pure-Java classes in `sim/`, `world/`, `room/` with JUnit-style tests under `src/test`.
-  Run them with a tiny JUnit stub runner; put the compiled main classes first on the classpath.
+- **Tests:** pure-Java classes in `sim/` (and `sim/econ`), `world/`, `room/` with JUnit-style tests under
+  `src/test`. Run them with a tiny JUnit stub runner; put the compiled main classes first on the classpath.
+  Run tests from the repo root: `ReplayTest` reads golden traces from `src/test/resources/traces`.
+- **Economy refactor (in stages):** the economy's logic is moving from `settlement/Economy` into pure
+  `sim/econ` modules, with no behaviour change. Guarded by golden traces: `/concord trace` records
+  every step's inputs and outputs (`sim/econ/Trace`), `Replay` (test side) recomputes them. Every
+  stage must keep the golden traces replaying with no problems. Stage 1 (done): Probe, traces,
+  recorder, replayer. Next: hunger/sittings into modules, then market/wages/loyalty, then a
+  forecast runner (scenarios, events, seeds, CSV), then sweeps. State interfaces arrive with the
+  first module that reads them.
+- **Compile check stubs** worth keeping: brigadier (`CommandDispatcher`, builders, argument types,
+  `CommandContext`, `CommandSyntaxException`, suggestions) makes `ConcordCommands` checkable too.
 - **Commits** (check `git status` first):
   `git -c user.name="Mindaugas Taujanskas" -c user.email="mindaugas@users.noreply.local" commit`,
   with the session's attribution lines at the end of the message.
@@ -49,8 +59,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item) |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `Deposits`, `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` and goals (`SleepAtHome`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord`, `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |

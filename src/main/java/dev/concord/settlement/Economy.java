@@ -20,6 +20,8 @@ import dev.concord.sim.Policies;
 import dev.concord.sim.Portioning;
 import dev.concord.sim.Techs;
 import dev.concord.sim.Timetables;
+import dev.concord.sim.econ.Probe;
+import dev.concord.sim.econ.Trace;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -104,6 +106,8 @@ public final class Economy {
         if (count <= 0 || item.isEmpty()) return;
         EconomyData.get(server).settlement(s.id()).today.computeIfAbsent(id(item), k -> new double[3])[kind] += count;
         nudge(s, id(item), -count);
+        Probe probe = Traces.probe();
+        if (probe.enabled()) probe.emit(new Trace.Drew(server.overworld().getGameTime(), s.id().toString(), id(item), count, kind));
     }
 
     /** A farmer worked a farm for some ticks. */
@@ -119,7 +123,12 @@ public final class Economy {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (ItemStack d : drops) if (!d.isEmpty()) counts.merge(id(d), d.getCount(), Integer::sum);
         counts.forEach((item, n) -> nudge(s, item, n));
+        Probe probe = Traces.probe();
+        List<Trace.Weighted> dropped = probe.enabled() ? weighted(counts) : null;
         if (counts.size() > 1) counts.remove(seed); // the seeds are a by-product unless it's all there is
+        if (probe.enabled()) {
+            probe.emit(new Trace.Harvest(server.overworld().getGameTime(), s.id().toString(), farm.asLong(), seed, dropped, weighted(counts)));
+        }
         if (counts.isEmpty()) return;
         MAIN.putIfAbsent(seed, counts.keySet().iterator().next());
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(farm.asLong(), k -> new FarmDay());
@@ -129,6 +138,12 @@ public final class Economy {
             c[0] += load;
             c[1] += n;
         });
+    }
+
+    private static List<Trace.Weighted> weighted(Map<String, ? extends Number> m) {
+        List<Trace.Weighted> out = new ArrayList<>();
+        m.forEach((k, n) -> out.add(new Trace.Weighted(k, n.doubleValue())));
+        return out;
     }
 
     /** A scholar studied for some ticks, making these points. */
@@ -185,9 +200,12 @@ public final class Economy {
     private static void accrue(ServerLevel level, ConcordData data, EconomyData eco, Settlement s) {
         Hunger.Params p = ConcordConfig.hunger();
         long now = level.getGameTime();
+        Probe probe = Traces.probe();
         for (VillagerRecord v : data.villagersOf(s)) {
             VillagerEcon ve = eco.villager(v.id());
             long farm = v.worked(Jobs.FARMER), study = v.worked(Research.SCHOLAR);
+            long updated0 = ve.updated, farmMark0 = ve.farmMark, studyMark0 = ve.studyMark;
+            double hunger0 = ve.hunger, accrued0 = ve.accrued;
             if (ve.updated >= 0 && now - ve.updated <= 2000 && now > ve.updated) {
                 long elapsed = now - ve.updated;
                 long df = Math.max(0, Math.min(elapsed, farm - ve.farmMark));
@@ -202,6 +220,10 @@ public final class Economy {
             ve.updated = now;
             ve.farmMark = farm;
             ve.studyMark = study;
+            if (probe.enabled()) {
+                probe.emit(new Trace.HungerStep(now, s.id().toString(), v.id().toString(), updated0, farm, farmMark0, study,
+                        studyMark0, hunger0, accrued0, ve.hunger, ve.accrued));
+            }
         }
         eco.setDirty();
     }
@@ -231,6 +253,13 @@ public final class Economy {
 
     /** Meals a day their timetable costs them. */
     public static double mealsPerDay(ServerLevel level, ConcordData data, VillagerRecord v) {
+        double[] h = workHours(level, data, v);
+        return Hunger.perDay(h[0], h[1], Techs.skill(v.worked(Jobs.FARMER)).multiplier,
+                Techs.skill(v.worked(Research.SCHOLAR)).multiplier, ConcordConfig.hunger());
+    }
+
+    /** Hours a day their timetable has them farming and studying (job blocks count as their workplace's kind). */
+    static double[] workHours(ServerLevel level, ConcordData data, VillagerRecord v) {
         double farm = 0, study = 0;
         if (Shifts.employed(data, v)) {
             int fw = ConcordConfig.window(Timetables.FARM), sw = ConcordConfig.window(Timetables.STUDY);
@@ -246,8 +275,7 @@ public final class Economy {
                 else farm += hours;
             }
         }
-        return Hunger.perDay(farm, study, Techs.skill(v.worked(Jobs.FARMER)).multiplier,
-                Techs.skill(v.worked(Research.SCHOLAR)).multiplier, ConcordConfig.hunger());
+        return new double[]{farm, study};
     }
 
     public static double mealsPerDay(ServerLevel level, ConcordData data, Settlement s) {
@@ -265,6 +293,13 @@ public final class Economy {
         List<VillagerRecord> villagers = data.villagersOf(s);
         List<VillagerRecord> out = new ArrayList<>();
         long idx = Math.floorDiv(level.getDayTime(), 1000L);
+        long before = se.hourIndex;
+        Probe probe = Traces.probe();
+        Map<UUID, Long> lastSat = null;
+        if (probe.enabled()) {
+            lastSat = new HashMap<>();
+            for (VillagerRecord v : villagers) lastSat.put(v.id(), eco.villager(v.id()).lastSitting);
+        }
         if (se.hourIndex == Long.MIN_VALUE || idx < se.hourIndex) {
             se.hourIndex = idx;
             eco.setDirty();
@@ -282,7 +317,8 @@ public final class Economy {
                 }
             }
         }
-        if (!level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT)) {
+        boolean daylight = level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT);
+        if (!daylight) {
             int every = ConcordConfig.HUNGER_FALLBACK.get();
             for (VillagerRecord v : villagers) {
                 VillagerEcon ve = eco.villager(v.id());
@@ -293,6 +329,13 @@ public final class Economy {
                     out.add(v);
                 }
             }
+        }
+        if (probe.enabled() && (idx != before || !out.isEmpty())) {
+            List<Trace.Candidate> cands = new ArrayList<>();
+            for (VillagerRecord v : villagers) {
+                cands.add(new Trace.Candidate(v.id().toString(), workMask(data, v), slots(data, v), lastSat.get(v.id()), out.contains(v)));
+            }
+            probe.emit(new Trace.Due(now, s.id().toString(), before, se.hourIndex, daylight, ConcordConfig.HUNGER_FALLBACK.get(), cands));
         }
         return out;
     }
@@ -325,7 +368,7 @@ public final class Economy {
 
     // ---- eating ----
 
-    private record Food(Stockpile from, ItemStack item, long count, double points, double portion) {
+    private record Food(Stockpile from, int index, ItemStack item, long count, double points, double portion) {
     }
 
     /** Low saturation for its nutrition first, so plain food goes before rich food. */
@@ -338,19 +381,29 @@ public final class Economy {
                                 List<VillagerRecord> due) {
         Hunger.Params p = ConcordConfig.hunger();
         long now = level.getGameTime();
+        Probe probe = Traces.probe();
+        boolean tracing = probe.enabled();
+        List<double[]> dinerBefore = tracing ? new ArrayList<>() : null; // accrued, want, accrued after, hunger
         List<VillagerRecord> eaters = new ArrayList<>();
         List<Double> wantList = new ArrayList<>();
         for (VillagerRecord v : due) {
             VillagerEcon ve = eco.villager(v.id());
             ve.lastSitting = now;
+            double accrued0 = ve.accrued;
             double w = Hunger.servings(ve.accrued, p);
+            if (tracing) dinerBefore.add(new double[]{accrued0, w, w <= 0 ? accrued0 : Math.max(-0.5, accrued0 - w), ve.hunger});
             if (w <= 0) continue;
             ve.accrued = Math.max(-0.5, ve.accrued - w);
             eaters.add(v);
             wantList.add(w);
         }
         eco.setDirty();
-        if (eaters.isEmpty()) return;
+        if (eaters.isEmpty()) {
+            if (tracing) probe.emit(new Trace.Sitting(now, s.id().toString(), Policies.get(s.policies(), Policies.PORTIONING),
+                    Policies.get(s.policies(), Policies.FOOD_ORDER), se.carryServings, se.carryServings, s.foodBalance(),
+                    diners(eco, due, dinerBefore, List.of(), null, null, null, null, now), List.of(), List.of(), 0, 0, 0, 0));
+            return;
+        }
         double[] wants = new double[eaters.size()];
         double total = 0;
         for (int i = 0; i < wants.length; i++) {
@@ -358,17 +411,26 @@ public final class Economy {
             total += wants[i];
         }
 
+        double carryRaw = se.carryServings;
         if (se.carryServings < 0) se.carryServings = s.foodBalance() / mealPoints();
         double servings = se.carryServings, points = s.foodBalance();
-        double carried = servings;
+        double carried = servings, carryPoints = points;
 
         List<Food> foods = new ArrayList<>();
+        int spIndex = 0;
         for (Stockpile sp : Meals.stockpiles(level, data, s)) {
             for (StockpileViewPayload.Entry e : sp.view().entries()) {
                 double pts = Meals.points(level, e.item());
-                if (e.count() > 0 && pts > 0) foods.add(new Food(sp, e.item(), e.count(), pts, portion(level, data, s, e.item())));
+                if (e.count() > 0 && pts > 0) foods.add(new Food(sp, spIndex, e.item(), e.count(), pts, portion(level, data, s, e.item())));
             }
+            spIndex++;
         }
+        List<Trace.Food> scanned = null;
+        if (tracing) {
+            scanned = new ArrayList<>();
+            for (Food f : foods) scanned.add(new Trace.Food(f.index(), id(f.item()), f.count(), f.points(), f.portion(), plainness(f.item())));
+        }
+        List<Trace.Draw> draws = tracing ? new ArrayList<>() : null;
         boolean filling = Policies.get(s.policies(), Policies.FOOD_ORDER).equals("filling");
         foods.sort(filling
                 ? Comparator.comparingDouble((Food f) -> -f.points())
@@ -383,11 +445,16 @@ public final class Economy {
             if (need <= 0) continue;
             ItemStack got = f.from().extract(f.item(), need);
             int n = got.getCount();
-            if (n <= 0) continue;
+            if (n <= 0) {
+                if (tracing) draws.add(new Trace.Draw(f.index(), id(f.item()), need, n, Double.NaN));
+                continue;
+            }
             servings += n / f.portion();
             points += n * f.points();
             drew(level.getServer(), s, f.item(), n, EconomyData.MEAL);
-            se.mealValue += n * value(level, data, ce, s, stock, id(f.item()));
+            double each = value(level, data, ce, s, stock, id(f.item()));
+            if (tracing) draws.add(new Trace.Draw(f.index(), id(f.item()), need, n, each));
+            se.mealValue += n * each;
             se.mealMeals += n * f.points() / mealPoints();
             if (ate.length() > 0) ate.append(", ");
             ate.append(n).append(" ").append(got.getHoverName().getString()).append(" (").append(fmt(f.portion())).append("/serving)");
@@ -404,12 +471,15 @@ public final class Economy {
         double given = 0;
         boolean short_ = false;
         StringBuilder shares = new StringBuilder();
+        double[] mealsOut = new double[eaters.size()], scores = new double[eaters.size()];
         for (int i = 0; i < eaters.size(); i++) {
             VillagerRecord v = eaters.get(i);
             VillagerEcon ve = eco.villager(v.id());
             double meals = share[i] * perServing / mealPoints();
             ve.hunger = Math.max(p.floor(), ve.hunger - meals);
             double score = Hunger.fed(meals, wants[i]);
+            mealsOut[i] = meals;
+            scores[i] = score;
             data.setVillagerMeals(v, Loyalty.remember(v.meals(), score, ConcordConfig.MEAL_HISTORY.get()));
             given += share[i];
             if (share[i] < wants[i] - 1e-6) short_ = true;
@@ -421,6 +491,12 @@ public final class Economy {
         se.carryServings = left;
         data.setMealState(s, s.lastMeal(), left * perServing);
         eco.setDirty();
+        if (tracing) {
+            probe.emit(new Trace.Sitting(now, s.id().toString(), Policies.get(s.policies(), Policies.PORTIONING),
+                    Policies.get(s.policies(), Policies.FOOD_ORDER), carryRaw, carried, carryPoints,
+                    diners(eco, due, dinerBefore, eaters, share, mealsOut, scores, fed, now), scanned, draws, servings, points, left,
+                    left * perServing));
+        }
         if (DebugLog.ENABLED) {
             DebugLog.log(level.getServer(), "meal", s.name() + ": " + fmt(total) + " servings for " + eaters.size()
                     + ", had " + fmt(carried) + " carried + ate " + (ate.length() == 0 ? "nothing" : ate)
@@ -431,6 +507,26 @@ public final class Economy {
             Villagers.tellOwner(level, data, s, Component.translatable("concord.meals.short", s.name(),
                     Math.round(Math.min(1, given / total) * 100)).withStyle(ChatFormatting.GOLD));
         }
+    }
+
+    /** The trace's view of a sitting's diners: everyone due, with what they wanted and (eaters) what they got. */
+    private static List<Trace.Diner> diners(EconomyData eco, List<VillagerRecord> due, List<double[]> before, List<VillagerRecord> eaters,
+                                            double[] share, double[] meals, double[] scores, double[] fed, long now) {
+        List<Trace.Diner> out = new ArrayList<>();
+        for (int i = 0; i < due.size(); i++) {
+            VillagerRecord v = due.get(i);
+            double[] b = before.get(i);
+            int e = eaters.indexOf(v);
+            long tenure = now - v.arrivedGameTime();
+            if (e < 0) {
+                out.add(new Trace.Diner(v.id().toString(), b[0], b[1], b[2], tenure, Loyalty.foodFactor(v.meals()), b[3], 0, 0,
+                        Double.NaN, b[3]));
+            } else {
+                out.add(new Trace.Diner(v.id().toString(), b[0], b[1], b[2], tenure, fed[e], b[3], share[e], meals[e], scores[e],
+                        eco.villager(v.id()).hunger));
+            }
+        }
+        return out;
     }
 
     // ---- stock, demand, value ----
@@ -485,7 +581,7 @@ public final class Economy {
     }
 
     /** Hourly: rolls each item's average stock on (an exponential average over about 24 hours). */
-    private static void averageStock(SettlementEcon se, Map<String, Long> stock) {
+    private static void averageStock(SettlementEcon se, Map<String, Long> stock, List<Trace.AvgRow> rows) {
         double w = 2.0 / (24 + 1);
         Set<String> items = new HashSet<>(se.stockAvg.keySet());
         stock.forEach((k, n) -> {
@@ -496,8 +592,11 @@ public final class Economy {
             double now = stock.getOrDefault(k, 0L);
             Double avg = se.stockAvg.get(k);
             double next = avg == null ? now : Market.blend(avg, now, w, false);
-            if (next < 0.01 && now <= 0 && !se.demand.containsKey(k)) se.stockAvg.remove(k);
+            boolean demanded = se.demand.containsKey(k);
+            boolean drop = next < 0.01 && now <= 0 && !demanded;
+            if (drop) se.stockAvg.remove(k);
             else se.stockAvg.put(k, next);
+            if (rows != null) rows.add(new Trace.AvgRow(k, avg == null ? Double.NaN : avg, now, demanded, drop ? Double.NaN : next));
         }
     }
 
@@ -627,11 +726,19 @@ public final class Economy {
         boolean first = ce.day < 0;
         ce.day = day;
         eco.setDirty();
+        Probe probe = Traces.probe();
+        boolean tracing = probe.enabled();
+        long time = server.overworld().getGameTime();
         if (first) {
             ce.today.clear();
             ce.farms.clear();
+            if (tracing) {
+                probe.emit(new Trace.ColonyClose(time, c.id().toString(), day, true, ConcordConfig.DEMAND_WEIGHT.get(), List.of(),
+                        List.of(), 0, List.of()));
+            }
             return;
         }
+        Map<Long, Map<String, Double>> farmShares = tracing ? new HashMap<>() : null;
         // Farm hours go to the crops by the mix (load share), so hours spent growing count even without a harvest today.
         for (Map.Entry<Long, FarmDay> e : ce.farms.entrySet()) {
             FarmDay f = e.getValue();
@@ -646,41 +753,66 @@ public final class Economy {
                 break;
             }
             if (shares.isEmpty()) f.crops.forEach((item, cr) -> shares.put(item, cr[0]));
+            if (tracing) farmShares.put(e.getKey(), new LinkedHashMap<>(shares));
             double total = shares.values().stream().mapToDouble(Double::doubleValue).sum();
             if (total > 0) shares.forEach((item, w) -> ce.today.computeIfAbsent(item, k -> new double[2])[0] += hours * w / total);
             f.crops.forEach((item, cr) -> ce.today.computeIfAbsent(item, k -> new double[2])[1] += cr[1]);
         }
         double w = ConcordConfig.DEMAND_WEIGHT.get();
+        List<Trace.LabourRow> labourRows = tracing ? new ArrayList<>() : null;
         Set<String> keys = new HashSet<>(ce.labour.keySet());
         keys.addAll(ce.today.keySet());
         for (String k : keys) {
             double[] avg = ce.labour.get(k);
             double[] t = ce.today.getOrDefault(k, new double[2]);
             double[] next = avg == null ? t.clone() : new double[]{Market.blend(avg[0], t[0], w, false), Market.blend(avg[1], t[1], w, false)};
-            if (next[0] < 1e-4 && next[1] < 1e-4) ce.labour.remove(k);
+            boolean drop = next[0] < 1e-4 && next[1] < 1e-4;
+            if (drop) ce.labour.remove(k);
             else ce.labour.put(k, next);
+            if (tracing) {
+                double[] today = ce.today.get(k);
+                labourRows.add(new Trace.LabourRow(k, avg == null ? null : avg.clone(), today == null ? null : today.clone(),
+                        drop ? null : next.clone()));
+            }
         }
         ce.cache.clear();
 
         // Value made today: a farm's output at its labour value, shared by its workers' weighted hours; research likewise.
         ServerLevel any = server.overworld();
-        for (FarmDay f : ce.farms.values()) {
+        List<Trace.FarmDay> farmRows = tracing ? new ArrayList<>() : null;
+        for (Map.Entry<Long, FarmDay> fe : ce.farms.entrySet()) {
+            FarmDay f = fe.getValue();
             double value = 0;
-            for (Map.Entry<String, double[]> cr : f.crops.entrySet()) value += cr.getValue()[1] * labour(any, ce, cr.getKey());
+            List<Trace.CropRow> cropRows = tracing ? new ArrayList<>() : null;
+            for (Map.Entry<String, double[]> cr : f.crops.entrySet()) {
+                double lab = labour(any, ce, cr.getKey());
+                value += cr.getValue()[1] * lab;
+                if (tracing) cropRows.add(new Trace.CropRow(cr.getKey(), cr.getValue()[0], cr.getValue()[1], lab));
+            }
+            if (tracing) {
+                List<Trace.Weighted> workers = new ArrayList<>();
+                f.weight.forEach((id, wt) -> workers.add(new Trace.Weighted(id.toString(), wt)));
+                farmRows.add(new Trace.FarmDay(fe.getKey(), f.ticks, weighted(farmShares.getOrDefault(fe.getKey(), Map.of())), cropRows,
+                        workers, value));
+            }
             double weights = f.weight.values().stream().mapToDouble(Double::doubleValue).sum();
             if (weights <= 0) continue;
             for (Map.Entry<UUID, Double> wt : f.weight.entrySet()) eco.villager(wt.getKey()).valueToday += value * wt.getValue() / weights;
         }
         double perPoint = labour(any, ce, RESEARCH);
+        List<Trace.ValueRow> valueRows = tracing ? new ArrayList<>() : null;
         for (Settlement s : data.settlementsOf(c)) {
             for (VillagerRecord v : data.villagersOf(s)) {
                 VillagerEcon ve = eco.villager(v.id());
+                double before = ve.valueMade, fromFarms = ve.valueToday, points = ve.pointsToday;
                 ve.valueToday += ve.pointsToday * perPoint;
                 ve.valueMade = Market.blend(ve.valueMade, ve.valueToday, w, ve.valueMade < 0);
                 ve.valueToday = 0;
                 ve.pointsToday = 0;
+                if (tracing) valueRows.add(new Trace.ValueRow(v.id().toString(), before, fromFarms, points, ve.valueMade));
             }
         }
+        if (tracing) probe.emit(new Trace.ColonyClose(time, c.id().toString(), day, false, w, farmRows, labourRows, perPoint, valueRows));
         ce.today.clear();
         ce.farms.clear();
     }
@@ -688,6 +820,8 @@ public final class Economy {
     /** A settlement's day closes: demand rolls on, then payday. */
     private static void closeDay(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se, boolean payday) {
         double w = ConcordConfig.DEMAND_WEIGHT.get();
+        Probe probe = Traces.probe();
+        List<Trace.DemandRow> rows = probe.enabled() ? new ArrayList<>() : null;
         Set<String> keys = new HashSet<>(se.demand.keySet());
         keys.addAll(se.today.keySet());
         for (String k : keys) {
@@ -695,9 +829,16 @@ public final class Economy {
             double[] t = se.today.getOrDefault(k, new double[3]);
             double[] next = new double[3];
             for (int i = 0; i < 3; i++) next[i] = avg == null ? t[i] : Market.blend(avg[i], t[i], w, false);
-            if (next[0] + next[1] + next[2] < 1e-3) se.demand.remove(k);
+            boolean drop = next[0] + next[1] + next[2] < 1e-3;
+            if (drop) se.demand.remove(k);
             else se.demand.put(k, next);
+            if (rows != null) {
+                double[] today = se.today.get(k);
+                rows.add(new Trace.DemandRow(k, avg == null ? null : avg.clone(), today == null ? null : today.clone(),
+                        drop ? null : next.clone()));
+            }
         }
+        if (rows != null) probe.emit(new Trace.DemandClose(level.getGameTime(), s.id().toString(), se.day, w, rows));
         if (payday) {
             record(level, data, eco, s, se);
             payday(level, data, eco, s, se);
@@ -731,7 +872,10 @@ public final class Economy {
     private static void sampleHour(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
         ColonyEcon ce = eco.colony(s.colonyId());
         Map<String, Long> stock = stock(level, data, s);
-        averageStock(se, stock);
+        Probe probe = Traces.probe();
+        List<Trace.AvgRow> avgRows = probe.enabled() ? new ArrayList<>() : null;
+        List<Trace.SampleRow> sampleRows = probe.enabled() ? new ArrayList<>() : null;
+        averageStock(se, stock, avgRows);
         dev.concord.sim.History h = se.history;
         h.setDays(ConcordConfig.HISTORY_DAYS.get());
         Set<String> items = new HashSet<>(h.tracks.keySet());
@@ -744,8 +888,15 @@ public final class Economy {
             if (t == null) continue;
             if (moving(ce, se, item)) t.lastActive = se.day;
             h.putHour(t, sample(level, ce, se, stock, item));
+            if (sampleRows != null) {
+                sampleRows.add(new Trace.SampleRow(item, stock.getOrDefault(item, 0L), smoothedStock(se, stock, item),
+                        demandPerDay(se, item), labour(level, ce, item), scarcity(se, stock, item)));
+            }
         }
         eco.setDirty();
+        if (probe.enabled()) {
+            probe.emit(new Trace.StockHour(level.getGameTime(), s.id().toString(), h.lastHour, 2.0 / (24 + 1), avgRows, sampleRows));
+        }
     }
 
     /** The daily point, at the day's close: each tracked item's mean over the day's hourly samples. Items idle for the whole history drop out. */
@@ -791,7 +942,11 @@ public final class Economy {
     }
 
     private static void payday(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
+        Probe probe = Traces.probe();
+        boolean tracing = probe.enabled();
+        double drawnValue = se.mealValue, drawnMeals = se.mealMeals;
         double mv = mealValue(level, data, s);
+        List<Trace.Pay> pays = tracing ? new ArrayList<>() : null;
         ColonyEcon ce = eco.colony(s.colonyId());
         Map<String, Long> stock = stock(level, data, s);
         List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
@@ -800,9 +955,11 @@ public final class Economy {
         StringBuilder log = new StringBuilder();
         for (VillagerRecord v : villagers) {
             VillagerEcon ve = eco.villager(v.id());
+            double[] payBefore = tracing ? ve.pay.clone() : null, mealsHad = tracing ? v.meals() : null;
             Owed o = owed(level, data, v, mv);
             String prof = profession(level, data, v);
             double basket = 0;
+            List<Trace.BasketLine> lines = tracing ? new ArrayList<>() : null;
             if (prof != null) {
                 for (EconomyData.WageLine line : se.wages.getOrDefault(prof, List.of())) {
                     ItemStack want = new ItemStack(item(line.item()));
@@ -814,17 +971,29 @@ public final class Economy {
                     }
                     int got = line.count() - left;
                     drew(level.getServer(), s, want, got, EconomyData.WAGE);
-                    basket += got * value(level, data, ce, s, stock, line.item())
-                            * (wanted(prof, want) ? 1 : ConcordConfig.WAGE_UNWANTED.get());
+                    double each = value(level, data, ce, s, stock, line.item());
+                    boolean isWanted = wanted(prof, want);
+                    basket += got * each * (isWanted ? 1 : ConcordConfig.WAGE_UNWANTED.get());
+                    if (tracing) lines.add(new Trace.BasketLine(line.item(), line.count(), got, each, isWanted));
                 }
             }
             double ratio = Market.payRatio(o.meals() + basket, o.going(), ConcordConfig.PAY_CAP.get());
             ve.pay = Loyalty.remember(ve.pay, ratio, ConcordConfig.PAY_HISTORY.get());
             ve.slip = new EconomyData.Payslip(o.going(), o.meals(), basket);
+            if (tracing) {
+                double[] h = workHours(level, data, v);
+                pays.add(new Trace.Pay(v.id().toString(), v.arrivedGameTime(), prof, h[0], h[1], v.worked(Jobs.FARMER),
+                        v.worked(Research.SCHOLAR), ve.valueMade, mealsHad, o.perDay(), o.subsistence(), o.going(), o.meals(),
+                        lines, basket, ratio, payBefore, ve.pay.clone()));
+            }
             if (log.length() > 0) log.append(", ");
             log.append(v.name()).append(" ").append(fmt(o.meals() + basket)).append("/").append(fmt(o.going())).append(" h");
         }
         eco.setDirty();
+        if (tracing) {
+            probe.emit(new Trace.Payday(level.getGameTime(), s.id().toString(),
+                    new Trace.MealValue(drawnValue, drawnMeals, !(drawnMeals > 0.05), mv), pays));
+        }
         DebugLog.log(level.getServer(), "pay", s.name() + ": payday (meal worth " + fmt(mv) + " h) → " + log);
     }
 
