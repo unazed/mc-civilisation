@@ -115,6 +115,23 @@ public final class ConcordConfig {
 
     static {
         BUILDER.pop();
+        BUILDER.push("research");
+    }
+
+    public static final ModConfigSpec.DoubleValue RESEARCH_BASE = BUILDER
+            .comment("Research points a colony makes per Minecraft day without any desks.")
+            .defineInRange("basePerDay", 20.0, 0.0, 10000.0);
+
+    public static final ModConfigSpec.DoubleValue RESEARCH_DESK = BUILDER
+            .comment("Research points one worked Study Desk adds per Minecraft day (made in daylight), times the scholar's skill.")
+            .defineInRange("deskPerDay", 100.0, 0.0, 10000.0);
+
+    public static final ModConfigSpec.DoubleValue SAMPLE_BOOST = BUILDER
+            .comment("How much faster a tech researches once its samples have been taken.")
+            .defineInRange("sampleBoost", 1.5, 1.0, 10.0);
+
+    static {
+        BUILDER.pop();
         BUILDER.push("farms");
     }
 

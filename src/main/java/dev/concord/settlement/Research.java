@@ -1,0 +1,248 @@
+package dev.concord.settlement;
+
+import dev.concord.ConcordConfig;
+import dev.concord.block.StudyDeskBlock;
+import dev.concord.data.Colony;
+import dev.concord.data.ConcordData;
+import dev.concord.data.ResearchState;
+import dev.concord.data.Settlement;
+import dev.concord.data.VillagerRecord;
+import dev.concord.debug.DebugLog;
+import dev.concord.network.AdminSnapshotPayload;
+import dev.concord.sim.Techs;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Colony research: points from a base rate plus worked Study Desks (by day, times the scholar's
+ * skill), split between available techs by share, sped up by samples where switched on. Runs
+ * every 100 ticks.
+ */
+public final class Research {
+    public static final String SCHOLAR = "scholar";
+    private static final int PASS = 100;
+
+    private Research() {
+    }
+
+    // ---- desks ----
+
+    /** Study Desks in a settlement's Town Hall working space that have somewhere to stand. */
+    public static List<BlockPos> desks(ServerLevel level, ConcordData data, Settlement s) {
+        List<BlockPos> out = new ArrayList<>();
+        if (!level.isLoaded(s.townHall())) return out;
+        Set<Long> working = Accessories.hallWorking(level, data, s);
+        for (long p : working) {
+            BlockPos pos = Farms.unpack(p);
+            if (level.getBlockState(pos).getBlock() instanceof StudyDeskBlock
+                    && Access.destination(level, pos, List.of(pos), working) != null) {
+                out.add(pos);
+            }
+        }
+        out.sort(java.util.Comparator.comparingLong(BlockPos::asLong));
+        return out;
+    }
+
+    public static Access.Destination deskDestination(ServerLevel level, ConcordData data, Settlement s, BlockPos desk) {
+        return Access.destination(level, desk, List.of(desk), Accessories.hallWorking(level, data, s));
+    }
+
+    public static boolean isDesk(ServerLevel level, BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof StudyDeskBlock;
+    }
+
+    /** A scholar's points per day at a desk. */
+    public static double deskRate(VillagerRecord v) {
+        return ConcordConfig.RESEARCH_DESK.get() * Techs.skill(v.worked(SCHOLAR)).multiplier;
+    }
+
+    /** Right-clicking a desk: who works it, their skill, and their rate. */
+    public static Component deskStatus(ServerLevel level, ConcordData data, BlockPos desk) {
+        Optional<Settlement> s = Accessories.hallOf(level, data, desk);
+        if (s.isEmpty()) {
+            return Component.translatable("concord.accessory.outside_hall", Component.translatable("block.concord.study_desk"));
+        }
+        for (VillagerRecord v : data.villagersOf(s.get())) {
+            if (desk.equals(v.workplace())) {
+                Techs.Skill skill = Techs.skill(v.worked(SCHOLAR));
+                return Component.translatable("concord.desk.status", v.name(),
+                        Component.translatable("concord.skill." + skill.name().toLowerCase()), Math.round(deskRate(v)));
+            }
+        }
+        return Component.translatable("concord.desk.unstaffed");
+    }
+
+    // ---- the tick ----
+
+    /** Called every tick for the overworld; does a pass every 100 ticks. */
+    public static void tick(MinecraftServer server, long gameTime) {
+        if (gameTime % PASS != 0) return;
+        ConcordData data = ConcordData.get(server);
+        for (Colony c : List.copyOf(data.allColonies())) {
+            double points = ConcordConfig.RESEARCH_BASE.get() * PASS / 24000.0;
+            for (Settlement s : data.settlementsOf(c)) {
+                ServerLevel level = Villagers.levelOf(server, s.dimension());
+                // A Town Hall that isn't loaded stands still, like its meals; desks only work by day.
+                if (level == null || !level.isLoaded(s.townHall()) || !level.isDay()) continue;
+                Set<BlockPos> desks = Set.copyOf(desks(level, data, s));
+                for (VillagerRecord v : data.villagersOf(s)) {
+                    if (v.workplace() == null || !desks.contains(v.workplace())) continue;
+                    points += deskRate(v) * PASS / 12000.0; // a day's rate over the ~12000 ticks of daylight
+                    data.addWorked(v, SCHOLAR, PASS);
+                }
+            }
+            spend(server, data, c, points);
+        }
+    }
+
+    private static void spend(MinecraftServer server, ConcordData data, Colony c, double points) {
+        ResearchState r = c.research();
+        List<String> open = Techs.available(r.done()).stream().map(Techs.Tech::id).toList();
+        double total = points + r.pool();
+        Map<String, Double> split = Techs.split(total, open, r.shares());
+        if (split.isEmpty()) {
+            data.setResearchPool(c, total);
+            return;
+        }
+        double overflow = 0;
+        for (Map.Entry<String, Double> e : split.entrySet()) {
+            Techs.Tech tech = Techs.get(e.getKey()).orElseThrow();
+            double pts = e.getValue();
+            if (r.usesSamples(tech.id()) && !r.samplesTaken(tech.id()) && takeSamples(server, data, c, tech)) {
+                data.markSamplesTaken(c, tech.id());
+                DebugLog.log(server, "research", c.name() + " took samples for " + tech.id());
+            }
+            if (r.samplesTaken(tech.id())) pts *= ConcordConfig.SAMPLE_BOOST.get();
+            data.addResearch(c, tech.id(), pts);
+            if (r.progress(tech.id()) >= tech.cost()) {
+                overflow += r.progress(tech.id()) - tech.cost();
+                data.finishResearch(c, tech.id());
+                announce(server, c, tech);
+            }
+        }
+        data.setResearchPool(c, overflow);
+    }
+
+    /** Takes a tech's samples from the colony's stockpiles, all or nothing. */
+    private static boolean takeSamples(MinecraftServer server, ConcordData data, Colony c, Techs.Tech tech) {
+        List<Stockpile> stockpiles = new ArrayList<>();
+        for (Settlement s : data.settlementsOf(c)) {
+            ServerLevel level = Villagers.levelOf(server, s.dimension());
+            if (level != null && level.isLoaded(s.townHall())) stockpiles.addAll(Meals.stockpiles(level, data, s));
+        }
+        for (Techs.Sample sm : tech.samples()) {
+            if (count(stockpiles, sm) < sm.count()) return false;
+        }
+        for (Techs.Sample sm : tech.samples()) {
+            int left = sm.count();
+            ItemStack item = stack(sm);
+            for (Stockpile sp : stockpiles) {
+                if (left <= 0) break;
+                left -= sp.extract(item, left).getCount();
+            }
+        }
+        return true;
+    }
+
+    static ItemStack stack(Techs.Sample sm) {
+        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(sm.item())));
+    }
+
+    static long count(List<Stockpile> stockpiles, Techs.Sample sm) {
+        ItemStack item = stack(sm);
+        long n = 0;
+        for (Stockpile sp : stockpiles) {
+            for (var e : sp.view().entries()) {
+                if (ItemStack.isSameItem(e.item(), item)) n += e.count();
+            }
+        }
+        return n;
+    }
+
+    private static void announce(MinecraftServer server, Colony c, Techs.Tech tech) {
+        DebugLog.log(server, "research", c.name() + " researched " + tech.id());
+        ServerPlayer owner = server.getPlayerList().getPlayer(c.owner());
+        if (owner == null) return;
+        List<String> names = new ArrayList<>();
+        for (String b : tech.unlocks()) {
+            names.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(b)).getDescription().getString());
+        }
+        owner.sendSystemMessage(Component.translatable("concord.research.done", Component.translatable("concord.tech." + tech.id()),
+                names.isEmpty() ? "-" : String.join(", ", names)).withStyle(ChatFormatting.GREEN));
+    }
+
+    // ---- the admin menu ----
+
+    public static double pointsPerDay(MinecraftServer server, ConcordData data, Colony c) {
+        double d = ConcordConfig.RESEARCH_BASE.get();
+        for (Settlement s : data.settlementsOf(c)) {
+            ServerLevel level = Villagers.levelOf(server, s.dimension());
+            if (level == null || !level.isLoaded(s.townHall())) continue;
+            Set<BlockPos> desks = Set.copyOf(desks(level, data, s));
+            for (VillagerRecord v : data.villagersOf(s)) {
+                if (v.workplace() != null && desks.contains(v.workplace())) d += deskRate(v);
+            }
+        }
+        return d;
+    }
+
+    public static AdminSnapshotPayload.ResearchView view(MinecraftServer server, ConcordData data, Colony c) {
+        ResearchState r = c.research();
+        List<Stockpile> stockpiles = new ArrayList<>();
+        int desks = 0, scholars = 0;
+        for (Settlement s : data.settlementsOf(c)) {
+            ServerLevel level = Villagers.levelOf(server, s.dimension());
+            if (level == null || !level.isLoaded(s.townHall())) continue;
+            stockpiles.addAll(Meals.stockpiles(level, data, s));
+            Set<BlockPos> ds = Set.copyOf(desks(level, data, s));
+            desks += ds.size();
+            for (VillagerRecord v : data.villagersOf(s)) if (v.workplace() != null && ds.contains(v.workplace())) scholars++;
+        }
+        Set<String> done = r.done();
+        List<AdminSnapshotPayload.TechView> techs = new ArrayList<>();
+        for (Techs.Tech t : Techs.ALL) {
+            int state = done.contains(t.id()) ? 0 : done.containsAll(t.requires()) ? 1 : 2;
+            List<String> parts = new ArrayList<>();
+            boolean have = true;
+            for (Techs.Sample sm : t.samples()) {
+                parts.add(sm.count() + " " + stack(sm).getHoverName().getString());
+                if (state == 1 && count(stockpiles, sm) < sm.count()) have = false;
+            }
+            techs.add(new AdminSnapshotPayload.TechView(t.id(), state, String.join(",", t.requires()),
+                    new AdminSnapshotPayload.Progress(r.progress(t.id()), t.cost(), r.share(t.id())),
+                    new AdminSnapshotPayload.Samples(r.usesSamples(t.id()), r.samplesTaken(t.id()), String.join(", ", parts), have)));
+        }
+        return new AdminSnapshotPayload.ResearchView(techs, pointsPerDay(server, data, c), r.pool(), desks, scholars);
+    }
+
+    /** A change from the research tab: "more", "less" (share) or "samples" (toggle). */
+    public static void act(ServerPlayer player, String tech, String action) {
+        ConcordData data = ConcordData.get(player.server);
+        Optional<Colony> c = data.colonyOf(player.getUUID());
+        if (c.isEmpty() || Techs.get(tech).isEmpty() || c.get().research().done().contains(tech)) return;
+        ResearchState r = c.get().research();
+        switch (action) {
+            case "more" -> data.setResearchShare(c.get(), tech, Math.min(10, r.share(tech) + 1));
+            case "less" -> data.setResearchShare(c.get(), tech, Math.max(0, r.share(tech) - 1));
+            case "samples" -> data.setUseSamples(c.get(), tech, !r.usesSamples(tech));
+            default -> {
+                return;
+            }
+        }
+        PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
+    }
+}

@@ -1,0 +1,157 @@
+package dev.concord.settlement;
+
+import dev.concord.data.Colony;
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.debug.DebugLog;
+import dev.concord.network.StockpileViewPayload;
+import dev.concord.network.WorkbenchViewPayload;
+import dev.concord.sim.Techs;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The Workbench's menu: settlement blocks made from the stockpiles once their tech is researched.
+ * Costs are the materials a block is made of; nothing for labour (the player builds it).
+ */
+public final class Construction {
+    /** One material: an item ("minecraft:composter") or any item in a tag ("#minecraft:planks"). */
+    public record Cost(String what, int count) {
+        boolean matches(ItemStack stack) {
+            if (what.startsWith("#")) {
+                return stack.is(TagKey.create(Registries.ITEM, ResourceLocation.parse(what.substring(1))));
+            }
+            return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(what);
+        }
+
+        /** What to call it: the item's name, or "any …" for a tag. */
+        String label() {
+            if (what.startsWith("#")) return "concord.tag." + what.substring(1).replace(':', '.').replace('/', '.');
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(what));
+            return item.getDescriptionId();
+        }
+    }
+
+    public record Recipe(String block, List<Cost> costs) {
+    }
+
+    public static final List<Recipe> RECIPES = List.of(
+            new Recipe("concord:house", List.of(new Cost("#minecraft:planks", 7), new Cost("#minecraft:wooden_doors", 1),
+                    new Cost("#minecraft:beds", 1))),
+            new Recipe("concord:farm", List.of(new Cost("#minecraft:planks", 7), new Cost("#minecraft:hoes", 1),
+                    new Cost("minecraft:composter", 1))));
+
+    private Construction() {
+    }
+
+    /** Right-clicking a Workbench: checks it's usable and opens its menu. */
+    public static void open(ServerPlayer player, ServerLevel level, BlockPos bench) {
+        ConcordData data = ConcordData.get(level.getServer());
+        Optional<Settlement> s = usable(player, level, data, bench);
+        s.ifPresent(st -> PacketDistributor.sendToPlayer(player, view(level, data, st, bench)));
+    }
+
+    private static Optional<Settlement> usable(ServerPlayer player, ServerLevel level, ConcordData data, BlockPos bench) {
+        Optional<Settlement> s = Accessories.hallOf(level, data, bench);
+        if (s.isEmpty()) {
+            player.displayClientMessage(Component.translatable("concord.accessory.outside_hall",
+                    Component.translatable("block.concord.workbench")), true);
+            return Optional.empty();
+        }
+        if (!SettlementService.canBuild(player, data, s.get())) {
+            player.displayClientMessage(Component.translatable("concord.claim.protected", s.get().name()), true);
+            return Optional.empty();
+        }
+        if (!researched(data, s.get(), Techs.WORKBENCH.id())) {
+            player.displayClientMessage(Component.translatable("concord.workbench.not_researched"), true);
+            return Optional.empty();
+        }
+        return s;
+    }
+
+    static boolean researched(ConcordData data, Settlement s, String tech) {
+        return data.colony(s.colonyId()).map(c -> c.research().done().contains(tech)).orElse(false);
+    }
+
+    public static WorkbenchViewPayload view(ServerLevel level, ConcordData data, Settlement s, BlockPos bench) {
+        List<StockpileViewPayload.Entry> stock = stock(level, data, s);
+        Colony colony = data.colony(s.colonyId()).orElse(null);
+        List<WorkbenchViewPayload.Option> options = new ArrayList<>();
+        for (Recipe r : RECIPES) {
+            String tech = Techs.unlocking(r.block()).map(Techs.Tech::id).orElse("");
+            boolean unlocked = tech.isEmpty() || (colony != null && colony.research().done().contains(tech));
+            List<WorkbenchViewPayload.Need> needs = new ArrayList<>();
+            for (Cost c : r.costs()) needs.add(new WorkbenchViewPayload.Need(c.label(), c.count(), have(stock, c)));
+            ItemStack icon = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(r.block())));
+            options.add(new WorkbenchViewPayload.Option(r.block(), icon, unlocked, tech, needs));
+        }
+        return new WorkbenchViewPayload(bench, s.name(), options);
+    }
+
+    private static List<StockpileViewPayload.Entry> stock(ServerLevel level, ConcordData data, Settlement s) {
+        List<StockpileViewPayload.Entry> out = new ArrayList<>();
+        for (Stockpile sp : Meals.stockpiles(level, data, s)) out.addAll(sp.view().entries());
+        return out;
+    }
+
+    private static long have(List<StockpileViewPayload.Entry> stock, Cost c) {
+        long n = 0;
+        for (StockpileViewPayload.Entry e : stock) {
+            if (c.matches(e.item())) n += e.count();
+        }
+        return n;
+    }
+
+    /** Makes one block: checks everything again, takes the materials from the stockpiles, gives the item. */
+    public static void build(ServerPlayer player, BlockPos bench, String block) {
+        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(bench.getCenter()) > 64) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        Optional<Settlement> s = usable(player, level, data, bench);
+        if (s.isEmpty()) return;
+        Optional<Recipe> recipe = RECIPES.stream().filter(r -> r.block().equals(block)).findFirst();
+        if (recipe.isEmpty()) return;
+        String tech = Techs.unlocking(block).map(Techs.Tech::id).orElse("");
+        if (!tech.isEmpty() && !researched(data, s.get(), tech)) {
+            player.displayClientMessage(Component.translatable("concord.workbench.locked",
+                    Component.translatable("concord.tech." + tech)), true);
+            return;
+        }
+        List<StockpileViewPayload.Entry> stock = stock(level, data, s.get());
+        for (Cost c : recipe.get().costs()) {
+            if (have(stock, c) < c.count()) {
+                player.displayClientMessage(Component.translatable("concord.workbench.missing",
+                        c.count(), Component.translatable(c.label())), true);
+                return;
+            }
+        }
+        List<Stockpile> stockpiles = Meals.stockpiles(level, data, s.get());
+        for (Cost c : recipe.get().costs()) {
+            int left = c.count();
+            for (StockpileViewPayload.Entry e : stock) {
+                if (left <= 0) break;
+                if (!c.matches(e.item())) continue;
+                for (Stockpile sp : stockpiles) {
+                    if (left <= 0) break;
+                    left -= sp.extract(e.item(), left).getCount();
+                }
+            }
+        }
+        ItemStack made = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(block)));
+        if (!player.getInventory().add(made)) player.drop(made, false);
+        DebugLog.log(level.getServer(), "build", player.getName().getString() + " made " + block + " at the Workbench in " + s.get().name());
+        PacketDistributor.sendToPlayer(player, view(level, data, s.get(), bench));
+    }
+}

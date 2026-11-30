@@ -36,6 +36,16 @@ public final class ClientHooks {
         Minecraft.getInstance().setScreen(new HouseScreen(payload));
     }
 
+    /** Opens the Workbench, or refreshes it in place after building something. */
+    public static void openWorkbench(dev.concord.network.WorkbenchViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof WorkbenchScreen open) {
+            open.update(payload);
+        } else {
+            mc.setScreen(new WorkbenchScreen(payload));
+        }
+    }
+
     public static void openFarm(FarmViewPayload payload) {
         Minecraft.getInstance().setScreen(new FarmScreen(payload));
     }

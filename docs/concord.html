@@ -232,7 +232,7 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Visibility</td><td>Resources stay invisible until research reveals them.</td></tr>
     <tr><td>Markets</td><td>Anything can be sold; sellers set their own asks.</td></tr>
     <tr><td>Above-ground resources</td><td>Staples, luxuries, enablers. Luxuries are sparse, so settlements become known for one. Working them needs research; affluent villagers buy premium goods from their own pay, which lets loyalty factors exceed 1. No military uses yet.</td></tr>
-    <tr><td>Progression</td><td>Research web, no ages or gates; branches can be skipped.</td></tr>
+    <tr><td>Progression</td><td>Research web, no ages; one shared root (the Workbench), after which branches can be skipped.</td></tr>
     <tr><td>Automation</td><td>Fewer, more skilled workers, trained through education; wages follow scarcity and output value.</td></tr>
     <tr><td>PvP</td><td>Off by default. No game over.</td></tr>
     <tr><td>Server size</td><td>1 to many players on identical rules.</td></tr>
@@ -593,9 +593,9 @@ textarea.answer::placeholder{color:var(--muted)}
 <article class="sub" id="s-first" data-label="First hours">
   <h3>The first hours</h3>
   <ol class="steps">
-    <li><span><strong>Build a Town Hall.</strong> Craft the Town Hall controller (the only settlement block made at a normal crafting table) and place it in any enclosed space with a door. This founds the settlement, claims its first 3 × 3 chunks, and asks you to name your colony and the settlement. Every later settlement is founded under that colony.</span></li>
-    <li><span><strong>Two villagers arrive.</strong> The Town Hall holds a few days of food so they don't starve before the first harvest.</span></li>
-    <li><span><strong>Houses.</strong> A bed and a door each, mob-proof.</span></li>
+    <li><span><strong>Build a Town Hall.</strong> Craft the Town Hall controller (made at a normal crafting table, like the Study Desk, Workbench and Stockpile; every other settlement block comes from the Workbench once researched) and place it in any enclosed space with a door. This founds the settlement, claims its first 3 × 3 chunks, and asks you to name your colony and the settlement. Every later settlement is founded under that colony.</span></li>
+    <li><span><strong>Two villagers arrive.</strong> No starting food: stock the stockpile yourself. Makeshift beds in the Town Hall do until there are Houses.</span></li>
+    <li><span><strong>Research.</strong> A Study Desk in the Town Hall, worked by a villager, researches the Workbench first, then Agriculture (the Farm) and Houses come from the Workbench.</span></li>
     <li><span><strong>A farm.</strong> Once its structure is verified and inside the settlement's claims, it staffs itself automatically if there are free villagers. Workers can also be pinned or moved by hand.</span></li>
     <li><span><strong>Then expand.</strong> Mines, quarries, a stockpile, and whatever the land offers, while research ticks along in the background.</span></li>
   </ol>
@@ -612,9 +612,15 @@ textarea.answer::placeholder{color:var(--muted)}
 
   <p>Every controller must be reachable by a villager from somewhere within a 3 × 3 × 3 space around it, so a controller can be tucked behind a wall or under a floor if it isn't nice to look at.</p>
   <h3>Research</h3>
-  <p>Research always advances at a small fixed base rate, from the moment the settlement exists. Buildings that produce research add to it. The base rate never stops, but past the early game it's too slow to matter for anyone who doesn't invest in research.</p>
+  <p>Research belongs to the colony and is shared by all its settlements. It always advances at a small fixed base rate, from the moment the colony exists; past the early game that's too slow to matter for anyone who doesn't invest in research.</p>
+  <ul>
+    <li><strong>Study Desks.</strong> A Town Hall accessory: it works only inside a Town Hall's working boundary. Each desk is one job; its worker adds a fixed amount of research a day, times their skill. Days at the desk raise a scholar's skill (novice to apprentice after 3 days of work), and higher levels come from the guild and academy later.</li>
+    <li><strong>Splitting.</strong> Every tech whose prerequisites are researched can be worked on at once. You give each a share, and the day's points are split by share. Points with nowhere to go wait in a pool.</li>
+    <li><strong>Samples.</strong> Each tech names a few items from its field. With its samples switched on (per tech, in the research screen), they're taken from the stockpile once and the tech researches half again as fast from then on. Switched off, nothing is used and it researches at the plain rate.</li>
+    <li><strong>The root.</strong> The web has one shared starting point, the Workbench; everything else needs it.</li>
+  </ul>
   <h3>Settlement construction</h3>
-  <p>Apart from the Town Hall, settlement blocks (controllers, house blocks, structure parts) are made through a separate construction menu that draws on the settlement's stockpile, not your inventory. Each costs the materials it's made of plus some food (wheat, for example), standing for the builders' labour. Dismantling refunds the materials but not the food: the builders already ate it.</p>
+  <p>The Town Hall, Study Desk, Workbench and Stockpile are made at a normal crafting table. Every other settlement block (controllers, house blocks, structure parts) is made at the Workbench, a Town Hall accessory, once the tech that unlocks it is researched. It lists the unlocked blocks and what each needs, and draws the materials from the settlement's stockpiles, not your inventory. There's no extra cost for labour: you are the builder.</p>
   <h3>Structural and working boundaries</h3>
   <p>Every structure has two boundaries:</p>
   <ul>
@@ -981,7 +987,7 @@ textarea.answer::placeholder{color:var(--muted)}
 <!-- ============ PROGRESSION ============ -->
 <section class="panel" id="progression" data-n="06" data-label="Progression" data-nav>
   <h2>Progression: the research web</h2>
-  <p class="lead">No ages or gated unlocks. Each tech is an idea (how fire works, how smelting works) that unlocks processes. You can be advanced in one branch and skip another entirely.</p>
+  <p class="lead">No ages. Past one shared root (the Workbench), nothing is gated: each tech is an idea (how fire works, how smelting works) that unlocks processes. You can be advanced in one branch and skip another entirely.</p>
   <div class="subtabs" role="tablist" aria-label="Progression sections"></div>
 
 <article class="sub" id="p-web" data-label="Research web">
@@ -1015,7 +1021,7 @@ textarea.answer::placeholder{color:var(--muted)}
   </div>
   <p class="caption">Research web · early slice; this player casts bronze but has no ironworking, so they buy iron</p>
   <ul>
-    <li><strong>Researching.</strong> At a study desk with physical samples and experiments; librarians speed it up. Research belongs to the player or team, shared across their settlements.</li>
+    <li><strong>Researching.</strong> At Study Desks in a Town Hall, worked by villagers, optionally using physical samples; skilled scholars (later librarians) speed it up. Points can be split across every tech that's available. Research belongs to the player or team, shared across their settlements.</li>
     <li><strong>Discovery boosts.</strong> Related work boosts a tech: smelting copper speeds up Ironworking.</li>
     <li><strong>Learning from trade.</strong> Buying an item made with a tech you lack gives a smaller boost.</li>
     <li><strong>Tech diffusion.</strong> A tech gets cheaper for each settlement that already knows it.</li>

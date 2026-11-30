@@ -53,6 +53,9 @@ public final class Meals {
     }
 
     private static void tick(ServerLevel level) {
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            Research.tick(level.getServer(), level.getGameTime());
+        }
         long meal = level.getGameTime() / ConcordConfig.MEAL_INTERVAL.get();
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);

@@ -1,0 +1,89 @@
+package dev.concord.sim;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * The research web: each tech, what it needs first, what it costs in points, its samples, and
+ * the settlement blocks it unlocks at the Workbench. Plus how a day's points are split between
+ * the techs being worked on. Plain Java, unit tested.
+ */
+public final class Techs {
+    /** An item (registry id) and how many a tech's samples take. */
+    public record Sample(String item, int count) {
+    }
+
+    public record Tech(String id, List<String> requires, double cost, List<Sample> samples, List<String> unlocks) {
+    }
+
+    /** The root: everything else needs it. Unlocks the Workbench's menu, and Houses in it. */
+    public static final Tech WORKBENCH = new Tech("workbench", List.of(), 100,
+            List.of(new Sample("minecraft:crafting_table", 1), new Sample("minecraft:stick", 8)),
+            List.of("concord:house"));
+
+    public static final Tech AGRICULTURE = new Tech("agriculture", List.of("workbench"), 200,
+            List.of(new Sample("minecraft:wheat_seeds", 8), new Sample("minecraft:wheat", 4)),
+            List.of("concord:farm"));
+
+    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE);
+
+    private Techs() {
+    }
+
+    public static Optional<Tech> get(String id) {
+        return ALL.stream().filter(t -> t.id().equals(id)).findFirst();
+    }
+
+    /** Techs not researched yet whose prerequisites all are. */
+    public static List<Tech> available(Set<String> done) {
+        List<Tech> out = new ArrayList<>();
+        for (Tech t : ALL) {
+            if (!done.contains(t.id()) && done.containsAll(t.requires())) out.add(t);
+        }
+        return out;
+    }
+
+    /** The tech that unlocks a block at the Workbench, if any. */
+    public static Optional<Tech> unlocking(String block) {
+        return ALL.stream().filter(t -> t.unlocks().contains(block)).findFirst();
+    }
+
+    /**
+     * Splits points between techs by share. Techs with share 0 get nothing; if every share is 0
+     * the result is empty (the caller keeps the points).
+     */
+    public static Map<String, Double> split(double points, Collection<String> techs, Map<String, Integer> shares) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        int total = 0;
+        for (String t : techs) total += Math.max(0, shares.getOrDefault(t, 1));
+        if (total == 0 || points <= 0) return out;
+        for (String t : techs) {
+            int s = Math.max(0, shares.getOrDefault(t, 1));
+            if (s > 0) out.put(t, points * s / total);
+        }
+        return out;
+    }
+
+    /** Skill levels as in the design doc. Only novice and apprentice can be reached so far. */
+    public enum Skill {
+        NOVICE(1.0), APPRENTICE(1.25), JOURNEYMAN(1.5), EXPERT(1.8), MASTER(2.2);
+
+        public final double multiplier;
+
+        Skill(double multiplier) {
+            this.multiplier = multiplier;
+        }
+    }
+
+    /** Game ticks of work (24000 a day) that make a novice an apprentice: 3 days. */
+    public static final long APPRENTICE_TICKS = 3 * 24000L;
+
+    public static Skill skill(long ticksWorked) {
+        return ticksWorked >= APPRENTICE_TICKS ? Skill.APPRENTICE : Skill.NOVICE;
+    }
+}

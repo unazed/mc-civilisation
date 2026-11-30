@@ -4,6 +4,8 @@
     "concord:town_hall",
     "concord:stockpile",
     "concord:house",
-    "concord:farm"
+    "concord:farm",
+    "concord:study_desk",
+    "concord:workbench"
   ]
 }

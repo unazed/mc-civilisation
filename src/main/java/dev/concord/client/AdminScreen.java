@@ -24,7 +24,9 @@ import java.util.Locale;
  * and Map (opens the claim map).
  */
 public class AdminScreen extends Screen {
-    private enum Tab { OVERVIEW, SETTLEMENT, POLICIES }
+    private enum Tab { OVERVIEW, SETTLEMENT, POLICIES, RESEARCH }
+    /** Height of one available tech's block on the research tab. */
+    private static final int TECH_ROW = 38;
 
     private static final int MAX_WIDTH = 460;
     /** The settlement tab's left column (numbers and villager list); details sit right of the divider. */
@@ -73,14 +75,15 @@ public class AdminScreen extends Screen {
     @Override
     protected void init() {
         int left = left();
-        int tw = (panelWidth() - 12) / 4;
+        int tw = (panelWidth() - 16) / 5;
         tabButton(Tab.OVERVIEW, "concord.screen.admin.tab.overview", left, tw);
         tabButton(Tab.SETTLEMENT, "concord.screen.admin.tab.settlement", left + (tw + 4), tw);
         tabButton(Tab.POLICIES, "concord.screen.admin.tab.policies", left + (tw + 4) * 2, tw);
+        tabButton(Tab.RESEARCH, "concord.screen.admin.tab.research", left + (tw + 4) * 3, tw);
         addRenderableWidget(Button.builder(Component.translatable("concord.screen.admin.tab.map"), b -> {
             onClose();
             ConcordClient.openMap();
-        }).bounds(left + (tw + 4) * 3, 10, tw, 20).build());
+        }).bounds(left + (tw + 4) * 4, 10, tw, 20).build());
 
         int bw = 96, by = height - 28;
         addRenderableWidget(Button.builder(Component.translatable("concord.screen.admin.borders"), b -> {
@@ -90,6 +93,10 @@ public class AdminScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
                 .bounds(width / 2 + 4, by, bw, 20).build());
 
+        if (tab == Tab.RESEARCH) {
+            researchWidgets();
+            return;
+        }
         SettlementView s = current();
         if (s == null || tab == Tab.OVERVIEW) return;
 
@@ -189,7 +196,7 @@ public class AdminScreen extends Screen {
         int left = left();
         g.fill(left - 10, 4, left + panelWidth() + 10, height - 4, 0xC0101010);
         g.renderOutline(left - 10, 4, panelWidth() + 20, height - 8, 0xFF3A3A3A);
-        if (tab != Tab.OVERVIEW) {
+        if (tab != Tab.OVERVIEW && tab != Tab.RESEARCH) {
             g.fill(left - 10, 61, left + panelWidth() + 10, 62, 0xFF3A3A3A); // under the settlement picker
         }
         if (tab == Tab.SETTLEMENT && current() != null && villagersPage) {
@@ -209,6 +216,86 @@ public class AdminScreen extends Screen {
             case OVERVIEW -> overview(g);
             case SETTLEMENT -> settlement(g, mouseX, mouseY);
             case POLICIES -> policies(g);
+            case RESEARCH -> research(g);
+        }
+    }
+
+    // ---- research ----
+
+    private List<AdminSnapshotPayload.TechView> techs(int state) {
+        return snapshot.research().techs().stream().filter(t -> t.state() == state).toList();
+    }
+
+    /** Share -/+ and the samples toggle for each available tech. */
+    private void researchWidgets() {
+        int left = left(), y = 66;
+        for (AdminSnapshotPayload.TechView t : techs(1)) {
+            int right = left + panelWidth();
+            addRenderableWidget(Button.builder(Component.literal("-"), b -> act(t.id(), "less"))
+                    .bounds(right - 150, y + 12, 16, 16).build()).active = t.progress().share() > 0;
+            addRenderableWidget(Button.builder(Component.literal("+"), b -> act(t.id(), "more"))
+                    .bounds(right - 108, y + 12, 16, 16).build()).active = t.progress().share() < 10;
+            Button samples = Button.builder(Component.translatable(t.samples().taken() ? "concord.screen.research.samples_taken"
+                            : t.samples().use() ? "concord.screen.research.samples_on" : "concord.screen.research.samples_off"),
+                    b -> act(t.id(), "samples")).bounds(right - 86, y + 12, 86, 16).build();
+            samples.active = !t.samples().taken();
+            addRenderableWidget(samples);
+            y += TECH_ROW;
+        }
+    }
+
+    private void act(String tech, String action) {
+        PacketDistributor.sendToServer(new dev.concord.network.ResearchActionPayload(tech, action));
+    }
+
+    private static String techName(String id) {
+        return Component.translatable("concord.tech." + id).getString();
+    }
+
+    private void research(GuiGraphics g) {
+        AdminSnapshotPayload.ResearchView r = snapshot.research();
+        int left = left(), w = panelWidth(), y = 40;
+        g.drawString(font, Component.translatable("concord.screen.research.rate", fmt(r.perDay()), r.scholars(), r.desks()), left, y, WHITE);
+        if (r.pool() > 0.05) {
+            g.drawString(font, Component.translatable("concord.screen.research.pool", fmt(r.pool())), left + w - 140, y, 0xFFE0C060);
+        }
+        y = 66;
+        List<AdminSnapshotPayload.TechView> open = techs(1);
+        int shares = open.stream().mapToInt(t -> t.progress().share()).sum();
+        if (open.isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.research.nothing_open"), left, y, GREY);
+            y += ROW + 6;
+        }
+        for (AdminSnapshotPayload.TechView t : open) {
+            AdminSnapshotPayload.Progress p = t.progress();
+            g.drawString(font, techName(t.id()), left, y, GOLD);
+            String pts = fmt(p.done()) + " / " + fmt(p.cost());
+            g.drawString(font, pts, left + 150 - font.width(pts), y, GREY);
+            // Progress bar.
+            int bx = left + 156, bw = w - 156, fill = (int) Math.round(bw * Math.min(1, p.done() / p.cost()));
+            g.fill(bx, y + 1, bx + bw, y + 8, 0xFF303030);
+            g.fill(bx, y + 1, bx + fill, y + 8, 0xFF60A0E0);
+            // Share and what it gets.
+            int pct = shares == 0 ? 0 : Math.round(100f * p.share() / shares);
+            g.drawString(font, Component.translatable("concord.screen.research.share", p.share(), pct), left, y + 16, WHITE);
+            String share = String.valueOf(p.share());
+            g.drawString(font, share, left + w - 121 - font.width(share) / 2, y + 16, WHITE);
+            g.drawString(font, Component.translatable("concord.screen.research.samples", t.samples().text()), left + 8, y + 27,
+                    t.samples().available() || t.samples().taken() ? GREY : 0xFFB07070);
+            y += TECH_ROW;
+        }
+        y += 4;
+        List<AdminSnapshotPayload.TechView> done = techs(0);
+        if (!done.isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.research.done",
+                    String.join(", ", done.stream().map(t -> techName(t.id())).toList())), left, y, GREEN);
+            y += ROW;
+        }
+        for (AdminSnapshotPayload.TechView t : techs(2)) {
+            List<String> needs = new java.util.ArrayList<>();
+            for (String id : t.requires().split(",")) if (!id.isEmpty()) needs.add(techName(id));
+            g.drawString(font, Component.translatable("concord.screen.research.locked", techName(t.id()), String.join(", ", needs)), left, y, 0xFF707070);
+            y += ROW;
         }
     }
 

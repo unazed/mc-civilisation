@@ -65,6 +65,20 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(BuildPayload.TYPE, BuildPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Construction.build(player, payload.workbench(), payload.block());
+                    }
+                }));
+
+        registrar.playToServer(ResearchActionPayload.TYPE, ResearchActionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Research.act(player, payload.tech(), payload.action());
+                    }
+                }));
+
         registrar.playToServer(SetPolicyPayload.TYPE, SetPolicyPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
@@ -115,6 +129,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(HouseViewPayload.TYPE, HouseViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openHouse(payload)));
+
+        registrar.playToClient(WorkbenchViewPayload.TYPE, WorkbenchViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openWorkbench(payload)));
 
         registrar.playToClient(FarmViewPayload.TYPE, FarmViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openFarm(payload)));

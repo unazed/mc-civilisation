@@ -27,8 +27,51 @@ import java.util.List;
 import java.util.UUID;
 
 /** Server to client: everything the administration menu shows. Grows as systems are added. */
-public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<SettlementView> settlements, int mealsPerDay)
+public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<SettlementView> settlements, int mealsPerDay,
+                                   ResearchView research)
         implements CustomPacketPayload {
+
+    /** A tech's progress in points, its cost, and its share of each day's points. */
+    public record Progress(double done, double cost, int share) {
+        public static final StreamCodec<ByteBuf, Progress> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Progress::done,
+                ByteBufCodecs.DOUBLE, Progress::cost,
+                ByteBufCodecs.VAR_INT, Progress::share,
+                Progress::new);
+    }
+
+    /** A tech's samples: switched on, already taken, what they are, and whether the stockpiles have them. */
+    public record Samples(boolean use, boolean taken, String text, boolean available) {
+        public static final StreamCodec<ByteBuf, Samples> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Samples::use,
+                ByteBufCodecs.BOOL, Samples::taken,
+                ByteBufCodecs.STRING_UTF8, Samples::text,
+                ByteBufCodecs.BOOL, Samples::available,
+                Samples::new);
+    }
+
+    /** state: 0 researched, 1 available, 2 locked (requires is a comma-separated list of tech ids). */
+    public record TechView(String id, int state, String requires, Progress progress, Samples samples) {
+        public static final StreamCodec<ByteBuf, TechView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, TechView::id,
+                ByteBufCodecs.VAR_INT, TechView::state,
+                ByteBufCodecs.STRING_UTF8, TechView::requires,
+                Progress.STREAM_CODEC, TechView::progress,
+                Samples.STREAM_CODEC, TechView::samples,
+                TechView::new);
+    }
+
+    /** The colony's research: every tech, points per day, the unspent pool, desks and how many are worked. */
+    public record ResearchView(List<TechView> techs, double perDay, double pool, int desks, int scholars) {
+        public static final ResearchView EMPTY = new ResearchView(List.of(), 0, 0, 0, 0);
+        public static final StreamCodec<ByteBuf, ResearchView> STREAM_CODEC = StreamCodec.composite(
+                TechView.STREAM_CODEC.apply(ByteBufCodecs.list()), ResearchView::techs,
+                ByteBufCodecs.DOUBLE, ResearchView::perDay,
+                ByteBufCodecs.DOUBLE, ResearchView::pool,
+                ByteBufCodecs.VAR_INT, ResearchView::desks,
+                ByteBufCodecs.VAR_INT, ResearchView::scholars,
+                ResearchView::new);
+    }
 
     /** Where a settlement is and its state. */
     public record Summary(UUID id, String name, BlockPos townHall, boolean capital, int chunks, boolean enclosed) {
@@ -132,6 +175,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             ByteBufCodecs.STRING_UTF8, AdminSnapshotPayload::colonyName,
             SettlementView.STREAM_CODEC.apply(ByteBufCodecs.list()), AdminSnapshotPayload::settlements,
             ByteBufCodecs.VAR_INT, AdminSnapshotPayload::mealsPerDay,
+            ResearchView.STREAM_CODEC, AdminSnapshotPayload::research,
             AdminSnapshotPayload::new);
 
     public static AdminSnapshotPayload forPlayer(ServerPlayer player) {
@@ -139,7 +183,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         int perDay = Math.max(1, 24000 / ConcordConfig.MEAL_INTERVAL.get());
         Colony colony = data.colonyOf(player.getUUID()).orElse(null);
         if (colony == null) {
-            return new AdminSnapshotPayload(false, "", List.of(), perDay);
+            return new AdminSnapshotPayload(false, "", List.of(), perDay, ResearchView.EMPTY);
         }
         List<SettlementView> list = new ArrayList<>();
         for (Settlement s : data.settlementsOf(colony)) {
@@ -161,12 +205,13 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 List<Double> meals = new ArrayList<>();
                 for (double m : v.meals()) meals.add(m);
                 villagers.add(new VillagerView(v.name(), Loyalty.foodFactor(v.meals()), homes == null ? 0 : homes.housing(v.id()),
-                        Math.max(0, now - v.arrivedGameTime()), body(v, now), meals));
+                        Math.max(0, now - v.arrivedGameTime()), body(level, v, now), meals));
             }
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
             list.add(new SettlementView(summary, beds, food, stockpiles, policies, villagers));
         }
-        return new AdminSnapshotPayload(true, colony.name(), list, perDay);
+        return new AdminSnapshotPayload(true, colony.name(), list, perDay,
+                dev.concord.settlement.Research.view(player.server, data, colony));
     }
 
     @Override
@@ -174,9 +219,15 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         return TYPE;
     }
 
-    private static Body body(VillagerRecord v, long now) {
+    private static Body body(ServerLevel level, VillagerRecord v, long now) {
         var st = dev.concord.settlement.Stranded.state(v.id());
-        String job = v.workplace() == null ? "" : "Farm " + v.workplace().getX() + " " + v.workplace().getY() + " " + v.workplace().getZ();
+        String job = "";
+        if (v.workplace() != null) {
+            BlockPos w = v.workplace();
+            boolean desk = level != null && dev.concord.settlement.Research.isDesk(level, w);
+            String where = (desk ? "Study Desk " : "Farm ") + w.getX() + " " + w.getY() + " " + w.getZ();
+            job = desk ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Research.SCHOLAR)).name().toLowerCase() : where;
+        }
         return st.map(x -> new Body(true, x.at(), (int) (dev.concord.settlement.Stranded.ticksLeft(x, now) / 20), job))
                 .orElse(new Body(v.entity() != null, BlockPos.ZERO, -1, job));
     }

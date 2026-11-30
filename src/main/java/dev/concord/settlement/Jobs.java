@@ -24,8 +24,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Who works where, and the work itself. Farms staff themselves from villagers without a job,
- * longest-serving first, one worker per so many plots. Harvesting puts a crop's drops straight
+ * Who works where, and the work itself. Study Desks (one worker each) and farms (one per so many
+ * plots) staff themselves from villagers without a job, longest-serving first, desks first. Harvesting puts a crop's drops straight
  * into the stockpiles (all or nothing) and replants it from them.
  */
 public final class Jobs {
@@ -50,6 +50,7 @@ public final class Jobs {
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         String dim = SettlementService.dimensionId(level);
         Map<BlockPos, Integer> want = new java.util.LinkedHashMap<>();
+        for (BlockPos d : Research.desks(level, data, s)) want.put(d, 1);
         for (BlockPos f : Farms.farmsOf(level, data, s)) {
             want.put(f, wanted(Farms.plots(level, data, dim, f).size() - Farms.unreachable(level, data, f).size()));
         }
@@ -60,7 +61,7 @@ public final class Jobs {
             BlockPos w = v.workplace();
             if (w == null) continue;
             if (level.isLoaded(w) && !want.containsKey(w)) {
-                quit(level, data, v, "farm gone");
+                quit(level, data, v, "workplace gone");
             } else if (want.containsKey(w)) {
                 int n = kept.merge(w, 1, Integer::sum);
                 if (n > want.get(w)) quit(level, data, v, "farm needs fewer workers");
@@ -73,16 +74,26 @@ public final class Jobs {
                 if (kept.getOrDefault(e.getKey(), 0) < e.getValue()) {
                     kept.merge(e.getKey(), 1, Integer::sum);
                     data.setWorkplace(v, e.getKey());
-                    DebugLog.log(level.getServer(), "jobs", v.name() + " now works the farm at " + e.getKey().toShortString());
+                    DebugLog.log(level.getServer(), "jobs", v.name() + " now works the "
+                            + (Research.isDesk(level, e.getKey()) ? "Study Desk" : "farm") + " at " + e.getKey().toShortString());
                     break;
+                }
+            }
+        }
+        if (level.isDay()) {
+            for (VillagerRecord v : villagers) {
+                if (v.workplace() != null && want.containsKey(v.workplace()) && Farms.isFarm(level, v.workplace())) {
+                    data.addWorked(v, FARMER, 100);
                 }
             }
         }
         simulate(level, data, s);
     }
 
+    public static final String FARMER = "farmer";
+
     private static void quit(ServerLevel level, ConcordData data, VillagerRecord v, String why) {
-        DebugLog.log(level.getServer(), "jobs", v.name() + " left the farm at " + v.workplace().toShortString() + " (" + why + ")");
+        DebugLog.log(level.getServer(), "jobs", v.name() + " left their job at " + v.workplace().toShortString() + " (" + why + ")");
         data.setWorkplace(v, null);
     }
 

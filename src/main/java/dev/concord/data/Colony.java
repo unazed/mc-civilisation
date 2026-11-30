@@ -15,6 +15,7 @@ public final class Colony {
     private final UUID owner;
     private String name;
     private final List<UUID> settlements = new ArrayList<>();
+    private ResearchState research = new ResearchState();
 
     public Colony(UUID id, UUID owner, String name) {
         this.id = id;
@@ -38,6 +39,10 @@ public final class Colony {
         this.name = name;
     }
 
+    public ResearchState research() {
+        return research;
+    }
+
     /** Settlement ids in founding order. */
     public List<UUID> settlements() {
         return settlements;
@@ -53,6 +58,7 @@ public final class Colony {
             list.add(NbtUtils.createUUID(s));
         }
         tag.put("settlements", list);
+        tag.put("research", research.save());
         return tag;
     }
 
@@ -61,6 +67,7 @@ public final class Colony {
         for (Tag t : tag.getList("settlements", Tag.TAG_INT_ARRAY)) {
             c.settlements.add(NbtUtils.loadUUID(t));
         }
+        if (tag.contains("research")) c.research = ResearchState.load(tag.getCompound("research"));
         return c;
     }
 }

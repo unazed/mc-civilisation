@@ -35,7 +35,7 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
 
 ### Housing
 
-- **House** block (planks around a door on top and a bed in the middle: `PDP / PBP / PPP`). Place it in an enclosed room with a door inside your settlement; like the Stockpile, its working boundary starts as the free part of the room.
+- **House** block, made at the Workbench once the Workbench is researched (7 planks, a wooden door, a bed, from the stockpiles). Place it in an enclosed room with a door inside your settlement; like the Stockpile, its working boundary starts as the free part of the room.
 - Each **bed** lining its working space is a home, as many as its **walkable floor** allows (standing spots with headroom, 1 block = 1 m²). The rule comes from the UK statutory space standard: 6.5 m² for the first resident and about 3.7 m² for each more (two people at 10.2 m²); a 5 × 5 floor sleeps 6. Beds beyond that don't count and the admin menu says how many. All configurable under `housing`.
 - Beds lining **any other structure** (e.g. the Town Hall's room) are **makeshift**: housing 0.5 instead of 1.
 - A bed only counts if there's free floor beside it **inside the working space**, and villagers can walk to it. A villager with a loaded body is checked from where it stands; one without is checked from the Town Hall's working space (a stand-in villager plans the path). Checks are redone every 5 s when over 30 s old, and by the sleep goal. A bed nobody can reach houses nobody, so housing, and with it loyalty, drops. With `-PdebugChat`, reach changes show in chat.
@@ -43,9 +43,18 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
 - **Stranded villagers.** Every 15 s each awake body checks it has a full path back to the Town Hall's working space. Three fails in a row (about 45 s) and it's stranded: the colony owner gets a chat message, it shows in the villager's status line and in G → Settlement (plus an Overview alert), and it stops trying to walk home. If it's freed it says so; if not, after `strandedGraceTicks` (default 12000, half a day) it makes its own way back (teleports to the Town Hall). No loyalty cost: while stranded, its bed is judged from the Town Hall like a simulated villager's.
 - Right-click a House for its screen: floor area, capacity and the space rule, then every bed with its resident or what's wrong with it (over capacity, no floor beside it, can't be reached from the Town Hall). Click a bed to outline it in the world through walls (red if it has a problem), or **Show problem beds** for all of them at once. The map's structure panel has a summary. G → Settlement → Summary shows beds in Houses vs makeshift; Villagers lists everyone with their loyalty breakdown (a makeshift bed just shows as 50% housing).
 
+### Research and the Workbench
+
+- Made at a crafting table: Town Hall, **Study Desk** (3 books over 2 logs: `BBB / L L`), **Workbench** (2 crafting tables over 2 logs: `CC / LL`) and Stockpile. Everything else comes from the Workbench.
+- Study Desk and Workbench are **Town Hall accessories**: they only work inside a Town Hall's working boundary. They're tables, so they count as furniture (part of the space).
+- Research belongs to the colony. It makes 20 points a day on its own (`research.basePerDay`), plus 100 a day per worked Study Desk (`research.deskPerDay`), counted in daylight, times the scholar's skill. Each desk is a job (filled before farms); right-click a desk to see who works it. A scholar becomes an apprentice (×1.25) after 3 days at the desk.
+- **G → Research:** points a day, then every tech you can research now with its progress, a share (-/+, 0–10; points split by share), and a samples toggle. With samples on, they're taken from the stockpiles once (all at once, when they're all there) and that tech researches 1.5× as fast from then on (`research.sampleBoost`). Points with nowhere to go wait in a pool. Researched and locked techs are listed below.
+- Techs: **Workbench** (100 points; samples: a crafting table and 8 sticks) unlocks the Workbench's menu and Houses in it. **Agriculture** (200; 8 wheat seeds, 4 wheat) needs it and unlocks the Farm. The owner gets a chat message when one finishes.
+- **Workbench:** right-click for the blocks you can make, what each needs against what the stockpiles hold, and a Make button. The materials come out of the stockpiles; the block goes into your inventory. No extra labour cost: you're the builder.
+
 ### Farms
 
-- **Farm** block (planks around a hoe on top and a composter in the middle: `PHP / PCP / PPP`). Place it anywhere in your settlement: farms are open-air, so there's no room. Instead it has a **range boundary**: 32 blocks sideways and 16 up or down from the block (config `farms.range`, `farms.rangeVertical`), drawn as a thin green box when the marking tool is bound.
+- **Farm** block, made at the Workbench once Agriculture is researched (7 planks, a hoe, a composter, from the stockpiles). Place it anywhere in your settlement: farms are open-air, so there's no room. Instead it has a **range boundary**: 32 blocks sideways and 16 up or down from the block (config `farms.range`, `farms.rangeVertical`), drawn as a thin green box when the marking tool is bound.
 - It does nothing until you mark its **plots**: bind the marking tool to it, draw boxes over tilled farmland, shift + left-click to save. Only farmland counts (outlined in green when bound); farmland tilled inside a saved box later counts too. Saving is refused, with the offending plots outlined in red, unless every plot can be walked to from the **top of the farm block** (keep it clear).
 - **Staffing:** a farm with plots takes villagers without a job, longest-serving first, one per 32 reachable plots (`farms.plotsPerWorker`). Jobs show in G → Settlement → Villagers and the right-click status line. Unemployed villagers lose the 10 work points of loyalty.
 - **Work:** by day, workers walk to ripe crops, harvest them and replant from the seeds. The harvest goes **straight into the stockpiles**; if they wouldn't take all of it (no free or matching container), that crop isn't harvested. After a round the worker walks to a container the harvest went into (or the nearest stockpile block), as if carrying it. Beds, containers and controllers can be used from beside them level, one block up or down (bunks, stacked chests, a block set into the floor), or from on top. Workers without a body (or stranded) harvest 2 ripe crops every 5 s without walking (`farms.simulatedHarvests`). Empty plots aren't planted yet: plant the first crop yourself.
@@ -142,7 +151,7 @@ The first run downloads Minecraft and NeoForge, so it takes a few minutes.
 
 ## Not done yet
 
-- Farms don't plant empty plots, and there are no professions or skill yet (any job counts as work).
+- Farms don't plant empty plots; skill only reaches apprentice, and only scholars use it so far.
 - Births and immigration, and what loyalty actually does
 - Claim growth, border push-back and access levels (visitor, market only)
 - Structures beyond the Town Hall and Stockpile; settlement construction drawing from the stockpile

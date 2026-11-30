@@ -161,6 +161,53 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    public void addWorked(VillagerRecord v, String profession, long ticks) {
+        v.addWorked(profession, ticks);
+        setDirty();
+    }
+
+    // ---- research ----
+
+    public void addResearch(Colony c, String tech, double points) {
+        c.research().progress.merge(tech, points, Double::sum);
+        setDirty();
+    }
+
+    public void finishResearch(Colony c, String tech) {
+        ResearchState r = c.research();
+        r.done.add(tech);
+        r.progress.remove(tech);
+        r.shares.remove(tech);
+        r.useSamples.remove(tech);
+        r.samplesTaken.remove(tech);
+        setDirty();
+    }
+
+    public void setResearchShare(Colony c, String tech, int share) {
+        c.research().shares.put(tech, Math.max(0, share));
+        setDirty();
+    }
+
+    public void setUseSamples(Colony c, String tech, boolean use) {
+        if (use) c.research().useSamples.add(tech);
+        else c.research().useSamples.remove(tech);
+        setDirty();
+    }
+
+    public void markSamplesTaken(Colony c, String tech) {
+        c.research().samplesTaken.add(tech);
+        setDirty();
+    }
+
+    public void setResearchPool(Colony c, double pool) {
+        c.research().pool = pool;
+        setDirty();
+    }
+
+    public java.util.Collection<Colony> allColonies() {
+        return java.util.Collections.unmodifiableCollection(colonies.values());
+    }
+
     public void setWorkplace(VillagerRecord v, net.minecraft.core.BlockPos workplace) {
         if (java.util.Objects.equals(v.workplace(), workplace)) return;
         v.setWorkplace(workplace);
