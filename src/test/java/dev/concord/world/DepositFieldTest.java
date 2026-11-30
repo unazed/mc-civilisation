@@ -77,6 +77,38 @@ class DepositFieldTest {
     }
 
     @Test
+    void everyShapeStaysWithinReachOfItsRegion() {
+        for (Family.Shape shape : Family.Shape.values()) {
+            Family f = new Family("t_" + shape, "x", Map.of(), new double[]{6, 6}, new double[]{400, 400},
+                    new int[]{0, 64}, List.of(), Map.of(), shape, List.of());
+            for (DepositField.Deposit d : new DepositField(9, BiomeProbe.NONE).deposits(f, 0, 0)) {
+                assertTrue(d.reach() <= DepositField.REGION, shape + " reach " + d.reach());
+                double c = d.at(d.cx(), d.cz());
+                // Blobs and sheets are rich at the centre (belts and veins bend away from it).
+                if (shape == Family.Shape.BLOB || shape == Family.Shape.SHEET) assertTrue(c >= 0.6, shape + " centre " + c);
+            }
+        }
+    }
+
+    @Test
+    void followedBiomesBoundTheDeposit() {
+        // Rivers along x = 0..2 (chunks): a placer deposit can only be there or right beside.
+        BiomeProbe river = (x, z) -> Math.floorDiv(x, 16) >= 0 && Math.floorDiv(x, 16) <= 2 ? Set.of("minecraft:is_river") : Set.of();
+        Family f = new Family("placers", "x", Map.of(), new double[]{5, 5}, new double[]{60, 60},
+                new int[]{0, 4}, List.of("minecraft:is_river"), Map.of(), Family.Shape.BLOB, List.of("minecraft:is_river"));
+        DepositField field = new DepositField(3, river);
+        boolean any = false;
+        for (int x = -10; x < 14; x++) {
+            for (int z = -20; z < 84; z++) {
+                double a = field.abundance(f, x, z);
+                if (x < -1 || x > 3) assertTrue(a == 0, "off the river at " + x);
+                any |= a > 0;
+            }
+        }
+        assertTrue(any);
+    }
+
+    @Test
     void readsDataFiles() {
         Object o = Json.parse("{\"main\": \"concord:limonite\", \"companions\": {\"concord:peat\": 0.5}, "
                 + "\"density\": [0, 4], \"size\": [10, 40], \"depth\": [0, 8], \"only\": [\"c:is_swamp\"]}");

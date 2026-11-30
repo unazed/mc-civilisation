@@ -20,5 +20,6 @@
   ],
   "likelier": {
     "minecraft:is_mountain": 1.5
-  }
+  },
+  "shape": "blob"
 }

@@ -17,5 +17,6 @@
   ],
   "likelier": {
     "minecraft:is_mountain": 1.3
-  }
+  },
+  "shape": "veins"
 }

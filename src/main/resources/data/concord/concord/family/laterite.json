@@ -19,5 +19,6 @@
   "only": [
     "minecraft:is_jungle",
     "minecraft:is_savanna"
-  ]
+  ],
+  "shape": "sheet"
 }

@@ -19,5 +19,6 @@
   "likelier": {
     "c:is_swamp": 1.5,
     "minecraft:is_river": 1.5
-  }
+  },
+  "shape": "sheet"
 }

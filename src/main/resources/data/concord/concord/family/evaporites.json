@@ -22,5 +22,6 @@
     "c:is_desert": 3,
     "c:is_dry": 3,
     "c:is_wet": 0.3
-  }
+  },
+  "shape": "sheet"
 }

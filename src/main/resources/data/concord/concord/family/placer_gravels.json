@@ -9,14 +9,18 @@
     10
   ],
   "size": [
-    5,
-    20
+    60,
+    200
   ],
   "depth": [
     0,
     4
   ],
   "only": [
+    "minecraft:is_river"
+  ],
+  "shape": "blob",
+  "follow": [
     "minecraft:is_river"
   ]
 }

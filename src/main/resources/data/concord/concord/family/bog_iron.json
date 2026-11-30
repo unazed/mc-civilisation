@@ -17,5 +17,9 @@
   ],
   "only": [
     "c:is_swamp"
+  ],
+  "shape": "blob",
+  "follow": [
+    "c:is_swamp"
   ]
 }

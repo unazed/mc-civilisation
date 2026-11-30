@@ -81,7 +81,7 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
 
 ### Resource deposits (debug view)
 
-- Each mineral family (data files in `data/concord/concord/family/`) has deposits placed from the world seed: per 64 × 64-chunk region, a number within the family's density, centred at random, kept or dropped by biome rules, shaped as stretched, warped blobs with a rich core, a fade and thin streaks. Nothing is saved; nothing in the world changes yet.
+- Each mineral family (data files in `data/concord/concord/family/`) has deposits placed from the world seed: per 64 × 64-chunk region, a number within the family's density, centred at random, kept or dropped by biome rules, shaped per family as sheets (coal, iron...), belts (granite...), veins (gold, redstone) or blobs (copper, kimberlite), each with a rich core, a fade and thin streaks. Placer gravels hug rivers and bog iron swamps (`follow` in the data file). Nothing is saved; nothing in the world changes yet.
 - **Map → Deposits** (operators, creative, or with the debug log): tints the map with one family's abundance, darker = richer; ◂ ▸ steps through families. With it on, the map zooms out to 257 × 257 chunks (about 4,000 blocks), deposits shown even where you haven't been. Hover a chunk for the abundance and the heights the family covers there (or its depth below ground if the chunk isn't loaded).
 - The flat dev world is all plains, so biome rules don't show; use a normal world (`runClient -PdevWorld=false`) to see swamp-only bog iron, river placers, mountain-heavy copper and so on.
 
