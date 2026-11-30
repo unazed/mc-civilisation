@@ -18,7 +18,8 @@ import java.util.function.ToIntFunction;
  * Columns hold text or Cells (steppers, dropdowns, toggles, links), and form() drops the header
  * and selection, so a table also lays out a list of labelled controls. Columns size to their
  * content; interactive columns, and everything left of the first, are always shown in full.
- * Text cut short with an ellipsis shows in full in the cell's tooltip.
+ * Text cut short with an ellipsis shows in full in the cell's tooltip. If the columns still
+ * don't fit, the table scrolls sideways (shift + wheel), with a bar along its bottom.
  */
 public final class Table<T> {
     public static final int ROW = 12, HEADER = 14;
@@ -113,6 +114,10 @@ public final class Table<T> {
     private int sortColumn = -1;
     private boolean descending;
     private int scroll;
+    /** Sideways scroll, and whether the columns were wider than the table when last drawn. */
+    private int hscroll;
+    private boolean wide;
+    private static final int HBAR = 4;
     private Component empty = Component.empty();
     private boolean headed = true, selectable = true;
     private int row = ROW;
@@ -162,9 +167,23 @@ public final class Table<T> {
         return headed ? HEADER : 0;
     }
 
-    /** Height of the header and every row (for sizing a form). */
+    /** Height of the header and every row (for sizing a form), and the sideways bar if it's showing. */
     public int height() {
-        return header() + rows.size() * row;
+        return header() + rows.size() * row + (wide ? HBAR : 0);
+    }
+
+    private static int sum(int[] w) {
+        int s = 0;
+        for (int v : w) s += v;
+        return s;
+    }
+
+    /** Where column 0 starts, after sideways scroll. */
+    private int startX(Rect r, int[] w) {
+        int content = sum(w);
+        wide = content > r.w();
+        hscroll = wide ? Math.max(0, Math.min(hscroll, content - r.w())) : 0;
+        return r.x() - hscroll;
     }
 
     public void setRows(List<T> rows) {
@@ -296,19 +315,25 @@ public final class Table<T> {
     public void render(GuiGraphics g, UiContext ui, Rect r) {
         var font = ui.font();
         int[] w = widths(r.w(), font);
-        int x = r.x();
+        int x0 = startX(r, w);
+        int x = x0;
         if (headed) {
+            g.enableScissor(r.x(), r.y(), r.right(), r.y() + HEADER);
             for (int i = 0; i < columns.size(); i++) {
                 Column<T> c = columns.get(i);
                 String h = c.header.getString() + (i == sortColumn ? (descending ? " ▾" : " ▴") : "");
                 boolean over = new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY());
                 Cell.draw(g, ui, new Rect(x, r.y(), w[i], ROW), c.align(), h, c.sort != null && over ? WHITE : GREY);
-                if (over) tip(ui, c.headerTip, font.width(h) > w[i] - 6 ? c.header.getString() : null);
+                if (over && ui.mouseX() >= r.x() && ui.mouseX() < r.right()) {
+                    tip(ui, c.headerTip, font.width(h) > w[i] - 6 ? c.header.getString() : null);
+                }
                 x += w[i];
             }
+            g.disableScissor();
             g.fill(r.x(), r.y() + HEADER - 2, r.right(), r.y() + HEADER - 1, 0xFF3A3A3A);
         }
         Rect body = r.below(header(), 0);
+        if (wide) body = new Rect(body.x(), body.y(), body.w(), Math.max(0, body.h() - HBAR));
         if (rows.isEmpty()) {
             g.drawString(font, empty, body.x() + 2, body.y() + 3, GREY);
             return;
@@ -322,7 +347,7 @@ public final class Table<T> {
             boolean sel = selectable && Objects.equals(key.apply(row), selected);
             boolean hover = selectable && body.contains(ui.mouseX(), ui.mouseY()) && ui.mouseY() >= y && ui.mouseY() < y + this.row;
             if (sel || hover) g.fill(body.x(), y, body.right(), y + this.row, sel ? 0x50FFFFFF : 0x28FFFFFF);
-            x = r.x();
+            x = x0;
             for (int i = 0; i < columns.size(); i++) {
                 Column<T> c = columns.get(i);
                 Rect cell = new Rect(x, y, w[i], this.row);
@@ -349,6 +374,13 @@ public final class Table<T> {
             }
         }
         g.disableScissor();
+        if (wide) { // sideways scroll bar
+            int content = sum(w);
+            int bar = Math.max(10, r.w() * r.w() / content);
+            int bx = r.x() + (r.w() - bar) * hscroll / Math.max(1, content - r.w());
+            g.fill(r.x(), body.bottom() + 1, r.right(), body.bottom() + 2, 0xFF303030);
+            g.fill(bx, body.bottom() + 1, bx + bar, body.bottom() + 3, 0x80FFFFFF);
+        }
         if (rows.size() * row > body.h()) { // scroll bar
             int bar = Math.max(10, body.h() * body.h() / (rows.size() * row));
             int by = body.y() + (body.h() - bar) * scroll / Math.max(1, rows.size() * row - body.h());
@@ -371,7 +403,7 @@ public final class Table<T> {
     public boolean click(UiContext ui, Rect r, double mx, double my, int button) {
         if (!r.contains(mx, my)) return false;
         int[] w = widths(r.w(), ui.font());
-        int x = r.x(), col = -1;
+        int x = startX(r, w), col = -1;
         for (int i = 0; i < w.length; i++) {
             if (mx >= x && mx < x + w[i]) {
                 col = i;
@@ -412,8 +444,15 @@ public final class Table<T> {
         return true;
     }
 
+    /** The wheel: up and down, or sideways with shift when the columns don't fit. False if there's nothing to scroll. */
     public boolean scroll(Rect r, double mx, double my, double amount) {
         if (!r.contains(mx, my)) return false;
+        if (net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+            if (!wide) return false;
+            hscroll = Math.max(0, hscroll - (int) Math.round(amount * 24));
+            return true;
+        }
+        if (rows.size() * row <= r.h() - header()) return false;
         scroll = Math.max(0, scroll - (int) Math.round(amount * row * 2));
         return true;
     }

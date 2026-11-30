@@ -409,6 +409,12 @@ public class FarmScreen extends KitScreen {
 
     @Override
     protected boolean scrolled(double x, double y, double amount) {
+        if (hasShiftDown()) { // sideways, for a table too wide to fit
+            Layout l = layout();
+            return (sections.isOpen("crops") && mix.scroll(l.mix(), x, y, amount))
+                    || (sections.isOpen("workers") && workers.scroll(l.workers(), x, y, amount))
+                    || fields.scroll(l.fields(), x, y, amount);
+        }
         scroll = Math.max(0, scroll - (int) Math.round(amount * 24));
         return true;
     }

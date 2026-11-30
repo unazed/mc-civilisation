@@ -132,6 +132,11 @@ public class VillagerDebugScreen extends KitScreen {
     }
 
     @Override
+    protected boolean scrolled(double x, double y, double amount) {
+        return form.scroll(formRect(), x, y, amount);
+    }
+
+    @Override
     protected boolean pressed(double x, double y, int button) {
         return form.click(this, formRect(), x, y, button);
     }

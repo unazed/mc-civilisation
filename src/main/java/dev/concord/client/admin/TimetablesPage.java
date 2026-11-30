@@ -315,6 +315,11 @@ public final class TimetablesPage implements Page {
     }
 
     @Override
+    public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
+        return current() != null && blocks.scroll(blocksRect(editor(a)), x, y, amount);
+    }
+
+    @Override
     public void focus(String focus) {
         if (focus != null) Optional.of(focus).filter(f -> f.isEmpty() || view().list().stream().anyMatch(t -> t.name().equals(f)))
                 .ifPresent(f -> selected = f);
