@@ -30,6 +30,15 @@ public interface Page {
         return "";
     }
 
+    /** Draws text wrapped to width; returns the y under it. */
+    static int wrapped(GuiGraphics g, net.minecraft.client.gui.Font font, net.minecraft.network.chat.Component text, int x, int y, int width, int colour) {
+        for (net.minecraft.util.FormattedCharSequence line : font.split(text, width)) {
+            g.drawString(font, line, x, y, colour);
+            y += 10;
+        }
+        return y;
+    }
+
     /** Draws text cut to fit width, with an ellipsis. */
     static void text(GuiGraphics g, net.minecraft.client.gui.Font font, String s, int x, int y, int width, int colour) {
         if (font.width(s) > width) s = font.plainSubstrByWidth(s, Math.max(0, width - font.width("…"))) + "…";

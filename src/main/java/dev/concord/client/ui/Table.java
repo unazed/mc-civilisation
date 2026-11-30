@@ -33,7 +33,7 @@ public final class Table<T> {
         Comparator<T> sort;
         Function<T, List<Component>> tip;
         Click<T> click;
-        boolean right;
+        boolean right, centre;
 
         public Column(Component header, int width, Function<T, String> text) {
             this.header = header;
@@ -59,6 +59,12 @@ public final class Table<T> {
         /** Clicking the cell does this instead of selecting the row. */
         public Column<T> click(Click<T> click) {
             this.click = click;
+            return this;
+        }
+
+        /** Centred in its cell (for a cell split into left and right click halves, say). */
+        public Column<T> centre() {
+            this.centre = true;
             return this;
         }
 
@@ -150,7 +156,7 @@ public final class Table<T> {
         for (int i = 0; i < columns.size(); i++) {
             Column<T> c = columns.get(i);
             String h = c.header.getString() + (i == sortColumn ? (descending ? " ▾" : " ▴") : "");
-            int tx = c.right ? x + w[i] - 4 - font.width(h) : x + 2;
+            int tx = c.right ? x + w[i] - 4 - font.width(h) : c.centre ? x + (w[i] - font.width(h)) / 2 : x + 2;
             g.drawString(font, h, tx, r.y() + 2, c.sort != null && new Rect(x, r.y(), w[i], HEADER).contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
             x += w[i];
         }
@@ -177,6 +183,9 @@ public final class Table<T> {
                 if (c.right) {
                     int sw = Math.min(font.width(s), w[i] - 6);
                     Page.text(g, font, s, x + w[i] - 4 - sw, y + 2, w[i] - 6, colour);
+                } else if (c.centre) {
+                    int sw = Math.min(font.width(s), w[i] - 6);
+                    Page.text(g, font, s, x + (w[i] - sw) / 2, y + 2, w[i] - 6, colour);
                 } else {
                     Page.text(g, font, s, x + 2, y + 2, w[i] - 6, colour);
                 }

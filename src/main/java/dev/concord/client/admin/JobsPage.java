@@ -54,7 +54,7 @@ public final class JobsPage implements Page {
                 .column(new Table.Column<WorkplaceView>(Component.translatable("concord.screen.admin.col.cap"), 56,
                         w -> "- " + (w.cap() < 0 ? "–" : String.valueOf(w.cap())) + " +")
                         .colour(w -> w.cap() < 0 ? GREY : WHITE)
-                        .tip(w -> List.of(Component.translatable("concord.screen.admin.tip.cap", w.want())))
+                        .tip(w -> List.of(Component.translatable("concord.screen.admin.tip.cap", w.want()))).centre()
                         .click((w, cell, mx, button) -> send(w.pos(), mx < cell.x() + cell.w() / 2.0 ? "cap-" : "cap+")))
                 .onSelect(w -> {
                     if (w != null) ClientState.highlight(List.of(w.pos()), false);
@@ -106,7 +106,7 @@ public final class JobsPage implements Page {
         Rect d = body.rightOf(body.w() - DETAIL, 0);
         WorkplaceView w = table.selected();
         if (w == null) {
-            if (!s.jobs().isEmpty()) g.drawString(font, Component.translatable("concord.screen.admin.pick_workplace"), d.x(), d.y() + 2, GREY);
+            if (!s.jobs().isEmpty()) Page.wrapped(g, font, Component.translatable("concord.screen.admin.pick_workplace"), d.x(), d.y() + 2, d.w(), GREY);
             return;
         }
         int y = d.y() + 2;

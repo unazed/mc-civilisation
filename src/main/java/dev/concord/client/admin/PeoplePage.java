@@ -117,7 +117,7 @@ public final class PeoplePage implements Page {
         VillagerView v = selected();
         Rect d = body.rightOf(body.w() - DETAIL, 0);
         if (v == null) {
-            if (!s.villagers().isEmpty()) g.drawString(ui.font(), Component.translatable("concord.screen.admin.pick_villager"), d.x(), d.y() + 2, GREY);
+            if (!s.villagers().isEmpty()) Page.wrapped(g, ui.font(), Component.translatable("concord.screen.admin.pick_villager"), d.x(), d.y() + 2, d.w(), GREY);
             return;
         }
         detail(g, ui, v, d);
