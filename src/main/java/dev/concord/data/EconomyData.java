@@ -26,6 +26,17 @@ public final class EconomyData extends SavedData {
     /** Demand kinds, as indexes into a demand array. */
     public static final int MEAL = 0, WAGE = 1, USE = 2;
 
+    /** Days of market history kept per item. */
+    public static final int HISTORY_DAYS = 7;
+
+    /**
+     * One closed day of an item's market here: the game day, then stock, demand a day, days of cover
+     * (-1: no demand), labour per unit (hours), scarcity and value (hours).
+     */
+    public record DayStats(long day, double[] values) {
+        public static final int STOCK = 0, DEMAND = 1, COVER = 2, LABOUR = 3, SCARCITY = 4, VALUE = 5, COUNT = 6;
+    }
+
     /** A wage basket line: an item (registry id) and how many a worker gets a day. */
     public record WageLine(String item, int count) {
     }
@@ -58,6 +69,8 @@ public final class EconomyData extends SavedData {
         public final Map<String, List<WageLine>> wages = new HashMap<>();
         /** Daily demand per item (rolling average): meal, wage, use. */
         public final Map<String, double[]> demand = new HashMap<>();
+        /** Each item's last closed days, oldest first (at most HISTORY_DAYS). */
+        public final Map<String, java.util.ArrayDeque<DayStats>> history = new HashMap<>();
         /** Not saved: drawn so far today, per item and kind. */
         public final Map<String, double[]> today = new HashMap<>();
         /** Servings left over from the last sitting (with their nutrition in Settlement.foodBalance); -1: not started. */
@@ -181,6 +194,18 @@ public final class EconomyData extends SavedData {
             });
             t.put("wages", w);
             t.put("demand", doubles(s.demand));
+            CompoundTag h = new CompoundTag();
+            s.history.forEach((item, days) -> {
+                ListTag l = new ListTag();
+                for (DayStats d : days) {
+                    CompoundTag e = new CompoundTag();
+                    e.putLong("day", d.day());
+                    e.put("v", doublesList(d.values()));
+                    l.add(e);
+                }
+                h.put(item, l);
+            });
+            t.put("history", h);
             t.putDouble("carry", s.carryServings);
             t.putLong("hour", s.hourIndex);
             t.putLong("day", s.day);
@@ -243,6 +268,18 @@ public final class EconomyData extends SavedData {
                 s.wages.put(prof, lines);
             }
             doubles(t.getCompound("demand"), s.demand);
+            CompoundTag h = t.getCompound("history");
+            for (String item : h.getAllKeys()) {
+                java.util.ArrayDeque<DayStats> days = new java.util.ArrayDeque<>();
+                for (Tag e : h.getList(item, Tag.TAG_COMPOUND)) {
+                    CompoundTag c = (CompoundTag) e;
+                    ListTag vl = c.getList("v", Tag.TAG_COMPOUND);
+                    double[] v = new double[DayStats.COUNT];
+                    for (int i = 0; i < v.length && i < vl.size(); i++) v[i] = vl.getCompound(i).getDouble("v");
+                    days.add(new DayStats(c.getLong("day"), v));
+                }
+                s.history.put(item, days);
+            }
             s.carryServings = t.contains("carry") ? t.getDouble("carry") : -1;
             s.hourIndex = t.contains("hour") ? t.getLong("hour") : Long.MIN_VALUE;
             s.day = t.contains("day") ? t.getLong("day") : -1;

@@ -12,7 +12,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   text, stepper, dropdown, toggle, link, expander; `form()` for a list of labelled controls), `Tree`
   (groups with children as table rows) and `Folds` (fold state; lists that can grow without limit
   start folded, `Folds.closed()`) and `Split` (draggable divider between side-by-side areas,
-  remembered for the session). Only design a new
+  remembered for the session) and `Chart` (lines over a few columns, each series on its own
+  scale, legend with ranges, hover tooltip per column). Only design a new
   component when something is sufficiently different, then add it to the kit and to this list.
 - **Keep GUIs lean.** No obvious or explanatory filler (formulas, "materials come from the stockpiles").
   Tooltips for breakdowns are welcome.
@@ -55,8 +56,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord`, `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |
-| `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
-| `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Buildings, Policies |
+| `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
+| `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Market, Buildings, Policies |
 | `debug` | Debug tool: controller inspect; mob path tracking plus a chat log of goal changes (`PathTracker`) |
 
 ## How the main systems work (short)

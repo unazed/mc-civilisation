@@ -641,10 +641,42 @@ public final class Economy {
             if (next[0] + next[1] + next[2] < 1e-3) se.demand.remove(k);
             else se.demand.put(k, next);
         }
-        if (payday) payday(level, data, eco, s, se);
+        if (payday) {
+            record(level, data, eco, s, se);
+            payday(level, data, eco, s, se);
+        }
         se.today.clear();
         se.mealValue = 0;
         se.mealMeals = 0;
+    }
+
+    /** Writes down the day just closed for every item stored or in demand here, keeping the last few days. */
+    private static void record(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
+        ColonyEcon ce = eco.colony(s.colonyId());
+        Map<String, Long> stock = stock(level, data, s);
+        Set<String> items = new HashSet<>();
+        stock.forEach((k, n) -> {
+            if (n > 0) items.add(k);
+        });
+        items.addAll(se.demand.keySet());
+        long day = se.day;
+        for (String item : items) {
+            double[] v = new double[EconomyData.DayStats.COUNT];
+            double have = stock.getOrDefault(item, 0L);
+            double perDay = demandPerDay(se, item);
+            v[EconomyData.DayStats.STOCK] = have;
+            v[EconomyData.DayStats.DEMAND] = perDay;
+            v[EconomyData.DayStats.COVER] = perDay > 0 ? Market.cover(have, perDay) : -1;
+            v[EconomyData.DayStats.LABOUR] = labour(level, ce, item);
+            v[EconomyData.DayStats.SCARCITY] = scarcity(se, stock, item);
+            v[EconomyData.DayStats.VALUE] = v[EconomyData.DayStats.LABOUR] * v[EconomyData.DayStats.SCARCITY];
+            java.util.ArrayDeque<EconomyData.DayStats> days = se.history.computeIfAbsent(item, k -> new java.util.ArrayDeque<>());
+            days.addLast(new EconomyData.DayStats(day, v));
+            while (days.size() > EconomyData.HISTORY_DAYS) days.removeFirst();
+        }
+        // Items gone from here for a whole week drop out.
+        se.history.values().removeIf(d -> d.isEmpty() || d.peekLast().day() < day - EconomyData.HISTORY_DAYS);
+        eco.setDirty();
     }
 
     /** Their profession, from where they work: "farmer", "scholar", or null without work. */
