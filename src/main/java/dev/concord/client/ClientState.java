@@ -21,7 +21,10 @@ public final class ClientState {
     /** The claim map's current zoom (radius in chunks); remembered between openings. */
     public static int mapRadius = MAP_RADIUS;
     /** Claim map layers that are switched on; remembered between openings. */
-    public static boolean layerClaims = true, layerStructures = true;
+    public static boolean layerClaims = true, layerStructures = true, layerDeposits;
+    /** The family shown by the deposit layer (index into the server's list), and its latest map. */
+    public static int depositFamily;
+    public static dev.concord.network.DepositMapPayload deposits;
     public static final int BORDER_RADIUS = 6;
     /** Re-request claims this often (ticks) while borders are shown, even without moving chunk. */
     public static final int BORDER_REFRESH_TICKS = 100;

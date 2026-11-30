@@ -43,6 +43,13 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(DepositMapRequestPayload.TYPE, DepositMapRequestPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
+                        PacketDistributor.sendToPlayer(player, depositMap(player, payload.family(), payload.radius()));
+                    }
+                }));
+
         registrar.playToServer(SaveMarksPayload.TYPE, SaveMarksPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
@@ -165,7 +172,33 @@ public final class ConcordNetwork {
         registrar.playToClient(HighlightPayload.TYPE, HighlightPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onHighlight(payload)));
 
+        registrar.playToClient(DepositMapPayload.TYPE, DepositMapPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onDepositMap(payload)));
+
         registrar.playToClient(MarksPayload.TYPE, MarksPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onMarks(payload)));
+    }
+
+    /** One family's abundance over the square around the player. */
+    private static DepositMapPayload depositMap(ServerPlayer player, int family, int radius) {
+        java.util.List<dev.concord.world.Family> families = dev.concord.settlement.Deposits.families();
+        java.util.List<String> ids = families.stream().map(dev.concord.world.Family::id).toList();
+        int r = net.minecraft.util.Mth.clamp(radius, 1, ClaimsPayload.DEPOSIT_RADIUS);
+        net.minecraft.world.level.ChunkPos centre = player.chunkPosition();
+        if (families.isEmpty()) {
+            return new DepositMapPayload(ids, 0, centre.toLong(), r, new byte[(2 * r + 1) * (2 * r + 1)], new DepositMapPayload.Band(0, 0));
+        }
+        int f = Math.floorMod(family, families.size());
+        dev.concord.world.Family fam = families.get(f);
+        dev.concord.world.DepositField field = dev.concord.settlement.Deposits.field(player.serverLevel());
+        int n = 2 * r + 1;
+        byte[] values = new byte[n * n];
+        for (int dz = 0; dz < n; dz++) {
+            for (int dx = 0; dx < n; dx++) {
+                double a = field.abundance(fam, centre.x - r + dx, centre.z - r + dz);
+                values[dz * n + dx] = (byte) Math.round(a * 255);
+            }
+        }
+        return new DepositMapPayload(ids, f, centre.toLong(), r, values, new DepositMapPayload.Band(fam.depth()[0], fam.depth()[1]));
     }
 }

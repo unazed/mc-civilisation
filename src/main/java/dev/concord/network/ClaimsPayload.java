@@ -114,8 +114,13 @@ public record ClaimsPayload(String dimension, long centre, int radius, List<Owne
             Extra.STREAM_CODEC, ClaimsPayload::extra,
             ClaimsPayload::new);
 
+    /** Furthest the map zooms out with the deposit layer on, in chunks. */
+    public static final int DEPOSIT_RADIUS = 128;
+
     public static ClaimsPayload around(ServerPlayer player, int requestedRadius, boolean openMap) {
-        int r = Mth.clamp(requestedRadius, 1, ConcordConfig.MAX_VIEW_RADIUS.get());
+        // Wider for the deposit layer, which those allowed to see it can zoom far out on.
+        int max = dev.concord.settlement.Deposits.canView(player) ? DEPOSIT_RADIUS : ConcordConfig.MAX_VIEW_RADIUS.get();
+        int r = Mth.clamp(requestedRadius, 1, Math.max(max, ConcordConfig.MAX_VIEW_RADIUS.get()));
         ConcordData data = ConcordData.get(player.server);
         String dim = SettlementService.dimensionId(player.level());
         ChunkPos centre = player.chunkPosition();

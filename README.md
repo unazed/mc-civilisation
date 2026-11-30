@@ -79,6 +79,12 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
   - Items are taken from containers in a fixed order (by position) and stored into containers already holding that item first, then free ones.
 - Capacity per container is its slots × the item's stack size (a chest holds 1,728 cobblestone or 432 ender pearls). A chest half counts on its own, so a double chest is two containers.
 
+### Resource deposits (debug view)
+
+- Each mineral family (data files in `data/concord/concord/family/`) has deposits placed from the world seed: per 64 × 64-chunk region, a number within the family's density, centred at random, kept or dropped by biome rules, shaped as stretched, warped blobs with a rich core, a fade and thin streaks. Nothing is saved; nothing in the world changes yet.
+- **Map → Deposits** (operators, creative, or with the debug log): tints the map with one family's abundance, darker = richer; ◂ ▸ steps through families. With it on, the map zooms out to 257 × 257 chunks (about 4,000 blocks), deposits shown even where you haven't been. Hover a chunk for the abundance and the heights the family covers there (or its depth below ground if the chunk isn't loaded).
+- The flat dev world is all plains, so biome rules don't show; use a normal world (`runClient -PdevWorld=false`) to see swamp-only bog iron, river placers, mountain-heavy copper and so on.
+
 ### Debug tool
 
 - **Concord Debug Tool** (creative menu only, operators only). For development.

@@ -42,11 +42,16 @@ import java.util.Map;
  */
 public class ClaimMapScreen extends Screen {
     private static final ResourceLocation TERRAIN = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_terrain");
+    private static final ResourceLocation DEPOSITS = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_deposits");
     private static final int MIN_RADIUS = 2, MAX_RADIUS = 16;
+    /** Deposit layer key: abundance steps and their labels. */
+    private static final double[] KEY = {0.85, 0.6, 0.35, 0.15};
     private static final int LEGEND = 170;
     private static final int PANEL_BG = 0xC0101010, LINE = 0xFF3A3A3A, UNEXPLORED = 0xFF1C1C1C;
 
-    private DynamicTexture terrain;
+    private DynamicTexture terrain, depositTexture;
+    private int depositSize;
+    private dev.concord.network.DepositMapPayload depositsBuilt;
     private int terrainSize;
     /** The view the terrain texture was built for, so it's rebuilt when the data changes. */
     private ClaimsPayload built;
@@ -93,6 +98,17 @@ public class ClaimMapScreen extends Screen {
         pollution.active = false;
         appeal.setTooltip(Tooltip.create(Component.translatable("concord.screen.map.layer.later")));
         pollution.setTooltip(Tooltip.create(Component.translatable("concord.screen.map.layer.later")));
+        if (canSeeDeposits()) {
+            layerButton("deposits", lx, ly + 36, LEGEND - 10, ClientState.layerDeposits, () -> {
+                ClientState.layerDeposits = !ClientState.layerDeposits;
+                if (!ClientState.layerDeposits && ClientState.mapRadius > MAX_RADIUS) ClientState.mapRadius = MAX_RADIUS;
+                request();
+            });
+            if (ClientState.layerDeposits) {
+                addRenderableWidget(Button.builder(Component.literal("◂"), b -> family(-1)).bounds(lx, ly + 54, 16, 16).build());
+                addRenderableWidget(Button.builder(Component.literal("▸"), b -> family(1)).bounds(lx + LEGEND - 26, ly + 54, 16, 16).build());
+            }
+        }
 
         if (selected != null) {
             int py = panelY + panelH - 62;
@@ -132,8 +148,26 @@ public class ClaimMapScreen extends Screen {
         }
     }
 
+    /** The deposit layer is for operators, creative players and debug runs until surveying exists (the server checks too). */
+    private boolean canSeeDeposits() {
+        return minecraft.player != null && (minecraft.player.hasPermissions(2) || minecraft.player.isCreative()
+                || Boolean.getBoolean("concord.debugChat"));
+    }
+
+    private int maxRadius() {
+        return ClientState.layerDeposits ? ClaimsPayload.DEPOSIT_RADIUS : MAX_RADIUS;
+    }
+
+    private void family(int step) {
+        int count = ClientState.deposits == null ? 1 : Math.max(1, ClientState.deposits.families().size());
+        ClientState.depositFamily = Math.floorMod(ClientState.depositFamily + step, count);
+        PacketDistributor.sendToServer(new dev.concord.network.DepositMapRequestPayload(ClientState.depositFamily, ClientState.mapRadius));
+    }
+
     private void zoom(int step) {
-        int r = Mth.clamp(ClientState.mapRadius + step, MIN_RADIUS, MAX_RADIUS);
+        // Bigger steps further out, so the wide deposit view doesn't take forty clicks.
+        int by = Math.max(1, ClientState.mapRadius / 8);
+        int r = Mth.clamp(ClientState.mapRadius + step * by, MIN_RADIUS, maxRadius());
         if (r != ClientState.mapRadius) {
             ClientState.mapRadius = r;
             request();
@@ -142,12 +176,15 @@ public class ClaimMapScreen extends Screen {
 
     private static void request() {
         PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapRadius, true));
+        if (ClientState.layerDeposits) {
+            PacketDistributor.sendToServer(new dev.concord.network.DepositMapRequestPayload(ClientState.depositFamily, ClientState.mapRadius));
+        }
     }
 
     private void layout(ClaimsPayload claims) {
         n = 2 * claims.radius() + 1;
         int mapArea = Math.min(panelH - 70, panelW - LEGEND - 30);
-        cell = Math.max(2, mapArea / n);
+        cell = Math.max(1, mapArea / n);
         gridX = panelX + 12;
         gridY = panelY + 30 + (mapArea - n * cell) / 2;
     }
@@ -160,7 +197,9 @@ public class ClaimMapScreen extends Screen {
      */
     private void buildTerrain(ClaimsPayload claims) {
         ClientLevel level = minecraft.level;
-        int size = n * 16;
+        // One pixel per block up close; fewer far out, so the texture stays small.
+        int ppc = Mth.clamp(1024 / n, 1, 16);
+        int size = n * ppc;
         if (terrain == null || terrainSize != size) {
             if (terrain != null) minecraft.getTextureManager().release(TERRAIN);
             terrain = new DynamicTexture(new NativeImage(size, size, true));
@@ -173,13 +212,15 @@ public class ClaimMapScreen extends Screen {
         int r = claims.radius();
         int x0 = (centre.x - r) * 16, z0 = (centre.z - r) * 16;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int step = 16 / ppc;
         for (int cx = 0; cx < n; cx++) {
             for (int cz = 0; cz < n; cz++) {
                 boolean loaded = level.getChunkSource().hasChunk(centre.x - r + cx, centre.z - r + cz);
-                for (int bx = 0; bx < 16; bx++) {
-                    for (int bz = 0; bz < 16; bz++) {
-                        int px = cx * 16 + bx, pz = cz * 16 + bz;
-                        img.setPixelRGBA(px, pz, loaded ? colourAt(level, p, x0 + px, z0 + pz) : UNEXPLORED);
+                for (int bx = 0; bx < ppc; bx++) {
+                    for (int bz = 0; bz < ppc; bz++) {
+                        int px = cx * ppc + bx, pz = cz * ppc + bz;
+                        int wx = x0 + cx * 16 + bx * step + step / 2, wz = z0 + cz * 16 + bz * step + step / 2;
+                        img.setPixelRGBA(px, pz, loaded ? colourAt(level, p, wx, wz) : UNEXPLORED);
                     }
                 }
             }
@@ -212,11 +253,48 @@ public class ClaimMapScreen extends Screen {
         return colour.calculateRGBColor(b);
     }
 
+    /** The family's colour (RGB): spread round the colour wheel by its index. */
+    private static int familyColour(int index) {
+        float hue = (index * 0.618034f) % 1f;
+        return java.awt.Color.HSBtoRGB(hue, 0.85f, 0.95f) & 0xFFFFFF;
+    }
+
+    /** ABGR pixel for an abundance: clear when there's none, more opaque the richer. */
+    private static int depositPixel(int rgb, double a) {
+        if (a < 0.02) return 0;
+        int alpha = (int) (70 + 175 * a);
+        int r = (rgb >> 16) & 0xFF, gr = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+        return alpha << 24 | b << 16 | gr << 8 | r;
+    }
+
+    /** One pixel per chunk, the family's colour, opacity by abundance. */
+    private void buildDeposits(dev.concord.network.DepositMapPayload d) {
+        int size = 2 * d.radius() + 1;
+        if (depositTexture == null || depositSize != size) {
+            if (depositTexture != null) minecraft.getTextureManager().release(DEPOSITS);
+            depositTexture = new DynamicTexture(new NativeImage(size, size, true));
+            depositSize = size;
+            minecraft.getTextureManager().register(DEPOSITS, depositTexture);
+        }
+        NativeImage img = depositTexture.getPixels();
+        if (img == null) return;
+        int rgb = familyColour(d.family());
+        for (int z = 0; z < size; z++) {
+            for (int x = 0; x < size; x++) img.setPixelRGBA(x, z, depositPixel(rgb, d.at(x, z)));
+        }
+        depositTexture.upload();
+        depositsBuilt = d;
+    }
+
     @Override
     public void removed() {
         if (terrain != null) {
             minecraft.getTextureManager().release(TERRAIN);
             terrain = null;
+        }
+        if (depositTexture != null) {
+            minecraft.getTextureManager().release(DEPOSITS);
+            depositTexture = null;
         }
         super.removed();
     }
@@ -257,6 +335,14 @@ public class ClaimMapScreen extends Screen {
         g.fill(gridX, gridY, gridX + size, gridY + size, UNEXPLORED);
         if (terrain != null) {
             g.blit(TERRAIN, gridX, gridY, size, size, 0, 0, terrainSize, terrainSize, terrainSize, terrainSize);
+        }
+
+        // Deposits, when they're for this view.
+        dev.concord.network.DepositMapPayload dep = ClientState.layerDeposits ? ClientState.deposits : null;
+        if (dep != null && (dep.centre() != claims.centre() || dep.radius() != r)) dep = null;
+        if (dep != null) {
+            if (depositsBuilt != dep) buildDeposits(dep);
+            g.blit(DEPOSITS, gridX, gridY, size, size, 0, 0, depositSize, depositSize, depositSize, depositSize);
         }
 
         // Faint chunk grid, then claims: a tint and a solid edge where the owner changes.
@@ -334,6 +420,7 @@ public class ClaimMapScreen extends Screen {
         g.drawString(font, "E", gridX + size + 3, gridY + size / 2 - 4, 0xFF909090);
 
         hoveredRow = null;
+        drawDepositKey(g);
         if (selected != null) {
             drawInfo(g);
         } else {
@@ -363,6 +450,19 @@ public class ClaimMapScreen extends Screen {
                 lines.add(Component.literal(o.settlement() + (o.capital() ? " ★" : "")).withStyle(ChatFormatting.WHITE));
                 lines.add(Component.translatable("concord.screen.map.colony", o.colony()).withStyle(ChatFormatting.GRAY));
             }
+            if (dep != null) {
+                double a = dep.at(hover % n, hover / n);
+                String fam = Component.translatable(familyKey(dep)).getString();
+                Component band;
+                if (minecraft.level != null && minecraft.level.getChunkSource().hasChunk(cx, cz)) {
+                    int ground = minecraft.level.getHeight(Heightmap.Types.WORLD_SURFACE, cx * 16 + 8, cz * 16 + 8);
+                    band = Component.translatable("concord.screen.map.deposit_y", ground - dep.band().max(), ground - dep.band().min());
+                } else {
+                    band = Component.translatable("concord.screen.map.deposit_depth", dep.band().min(), dep.band().max());
+                }
+                lines.add(Component.literal(fam + " " + Math.round(a * 100) + "% · ").append(band)
+                        .withColor(0xFF000000 | familyColour(dep.family())));
+            }
             lines.add(Component.translatable("concord.screen.map.chunk", cx, cz, cx * 16, cz * 16).withStyle(ChatFormatting.DARK_GRAY));
             g.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
@@ -380,8 +480,41 @@ public class ClaimMapScreen extends Screen {
         g.fill(-2, 1, 3, 2, 0xFFFFFFFF);
     }
 
+    private static String familyKey(dev.concord.network.DepositMapPayload d) {
+        if (d.families().isEmpty()) return "concord.screen.map.no_families";
+        return "concord.family." + d.families().get(d.family()).replace(':', '.');
+    }
+
+    /** Where the legend starts: under the layer buttons, and the deposit picker and key when shown. */
+    private int legendTop() {
+        int y = panelY + 70;
+        if (canSeeDeposits()) y += 18;
+        if (canSeeDeposits() && ClientState.layerDeposits) y += 38;
+        return y;
+    }
+
+    /** The deposit picker's name and the abundance key, under the Deposits button. */
+    private void drawDepositKey(GuiGraphics g) {
+        if (!canSeeDeposits() || !ClientState.layerDeposits) return;
+        int lx = panelX + panelW - LEGEND, ly = panelY + 28;
+        dev.concord.network.DepositMapPayload d = ClientState.deposits;
+        String name = d == null ? "…" : Component.translatable(familyKey(d)).getString();
+        name = font.plainSubstrByWidth(name, LEGEND - 50);
+        g.drawCenteredString(font, name, lx + (LEGEND - 10) / 2, ly + 58, 0xFFFFFFFF);
+        int rgb = d == null ? 0xFFFFFF : familyColour(d.family());
+        int kx = lx, ky = ly + 76, w = (LEGEND - 10) / KEY.length;
+        for (double k : KEY) {
+            int abgr = depositPixel(rgb, k);
+            int argb = (abgr & 0xFF00FF00) | ((abgr & 0xFF) << 16) | ((abgr >> 16) & 0xFF);
+            g.fill(kx, ky, kx + 8, ky + 8, UNEXPLORED);
+            g.fill(kx, ky, kx + 8, ky + 8, argb);
+            g.drawString(font, Math.round(k * 100) + "%", kx + 10, ky, 0xFF909090);
+            kx += w;
+        }
+    }
+
     private void drawLegend(GuiGraphics g, ClaimsPayload claims, int mouseX, int mouseY) {
-        int x = panelX + panelW - LEGEND, y = panelY + 70;
+        int x = panelX + panelW - LEGEND, y = legendTop();
         legendRows.clear();
         int bottom = panelY + panelH - 44;
         if (claims.owners().isEmpty()) {
@@ -485,7 +618,7 @@ public class ClaimMapScreen extends Screen {
 
     /** The selected structure's details, in place of the legend. */
     private void drawInfo(GuiGraphics g) {
-        int x = panelX + panelW - LEGEND, y = panelY + 70;
+        int x = panelX + panelW - LEGEND, y = legendTop();
         if (info == null) {
             g.drawString(font, Component.translatable("concord.screen.map.loading"), x, y, 0xFF909090);
             return;

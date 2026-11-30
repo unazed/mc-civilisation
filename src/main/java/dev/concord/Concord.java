@@ -36,6 +36,7 @@ public final class Concord {
         dev.concord.settlement.ChunkLoading.registerGameBus(NeoForge.EVENT_BUS);
         dev.concord.settlement.SettlementService.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Meals.register(NeoForge.EVENT_BUS);
+        dev.concord.settlement.Deposits.register(NeoForge.EVENT_BUS);
         PathTracker.register(NeoForge.EVENT_BUS);
     }
 

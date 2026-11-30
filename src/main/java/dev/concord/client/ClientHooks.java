@@ -64,6 +64,11 @@ public final class ClientHooks {
         ClientState.highlight(payload.blocks(), payload.red());
     }
 
+    public static void onDepositMap(dev.concord.network.DepositMapPayload payload) {
+        ClientState.deposits = payload;
+        ClientState.depositFamily = payload.family();
+    }
+
     public static void onClaims(ClaimsPayload payload) {
         if (!payload.openMap()) {
             ClientState.borders().set(payload);
