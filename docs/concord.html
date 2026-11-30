@@ -250,6 +250,8 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Buildings</td><td>A fixed core behind a door, mob-proof, reachable by its villagers; no space minimums, facade entirely the player's.</td></tr>
     <tr><td>Amenities</td><td>Capacity and reach; spare capacity serves people further away at reduced value. Each villager sums amenities largest first, each next counting half. Only green space affects tile appeal. Pollution lowers amenity value.</td></tr>
     <tr><td>Loyalty</td><td>0 to 110 score: food 30, housing 25, pay 25, work 10, amenities 10, plus tenure.</td></tr>
+    <tr><td>Work hours</td><td>Clock time: sunrise 06:00, sunset about 18:00 to 19:00. A standard 8-hour day by default; with Timekeeping, colony timetables of job, farm and study blocks let villagers work several jobs and longer hours. Each kind of work has a window (farms by day, desks into the evening, mines around the clock later). Overwork is always a deliberate choice, never the default.</td></tr>
+    <tr><td>Productivity</td><td>One multiplier on everything a villager's work makes, on top of skill: loyalty band × fatigue (× owner activity later). Fatigue builds from hours over the standard day and rests off; short bursts pay, sustained overwork loses output and then loyalty. Working less gives no bonus.</td></tr>
     <tr><td>Takeovers</td><td>Triggered when population falls below 20% of its start within 30 days; the top receiver takes over if its share is 15+ points above the average of the others; otherwise abandoned.</td></tr>
     <tr><td>Inactive owners</td><td>Counted in real days: 10% productivity penalty per day offline, capped at 50%; no growth while offline.</td></tr>
     <tr><td>Time</td><td>In-game day is the base unit, durations kept short; server-chosen simulation speed scales them. Pacing target: ~50 h solo or ~10 h for a trading group of 5 to reach Bessemer steel (mid-game).</td></tr>
@@ -273,6 +275,8 @@ textarea.answer::placeholder{color:var(--muted)}
     <li>How many claimed chunks a settlement may hold per villager. <span class="tag open">open</span></li>
     <li>Capital versus other settlements: what exactly is relaxed, once a normal villager count is set. <span class="tag open">open</span></li>
     <li>Appeal strength: revisit once loyalty's consequences are developed further. <span class="tag parked">pinned</span></li>
+    <li>Where Timekeeping sits in the research web; for now it's outside it, granted by command. <span class="tag open">open</span></li>
+    <li>Traits that make some villagers suit some hours (night owls, early risers). <span class="tag parked">parked</span></li>
     <li>Changing a policy should cost some loyalty (villagers dislike rule changes), which also stops policies being flipped every meal. How much, and for how long? <span class="tag parked">pinned</span></li>
   </ul>
 </article>
@@ -603,18 +607,19 @@ textarea.answer::placeholder{color:var(--muted)}
     <li><span><strong>Then expand.</strong> Mines, quarries, a stockpile, and whatever the land offers, while research ticks along in the background.</span></li>
   </ol>
   <h3>Administration</h3>
-  <p>A keybind, or using any controller in a settlement, opens the administration menu: everything about your colony, its settlements, people, structures, research and trade. Clicking a structure's controller shows that structure's production in detail. It fills the screen: a sidebar tree on the left (the colony's pages, then a foldable group per settlement) and the open page on the right. Lists are sortable tables with the selected row's details beside them, and pages link to each other (an alert opens the page that fixes it, a villager's job opens that workplace). The same shell, tables and links are meant to be reused for structures with heavier logistics later.</p>
+  <p>A keybind, or using any controller in a settlement, opens the administration menu: everything about your colony, its settlements, people, structures, research and trade. Clicking a structure's controller shows that structure's production in detail. It fills the screen: a sidebar tree on the left (the colony's pages, then a foldable group per settlement) and the open page on the right. Lists are sortable tables with the selected row's details beside them, and pages link to each other (an alert opens the page that fixes it, a villager's job opens that workplace). The same shell, tables and links are meant to be reused for structures with heavier logistics later: every screen is built from one kit (tables with steppers, dropdowns and foldable groups, resizable dividers, popups), and lists that can grow without limit start folded.</p>
   <ul>
     <li><strong>Colony: Overview.</strong> Research at a glance, then every settlement (population, loyalty, days of food) with alerts underneath.</li>
     <li><strong>Colony: Research, Map.</strong> The research web's open techs, and the claim map.</li>
+    <li><strong>Colony: Timetables.</strong> With Timekeeping: the colony's timetables, each a 24-hour strip of blocks (see Work hours).</li>
     <li><strong>Settlement: Summary.</strong> Its numbers, and disbanding.</li>
-    <li><strong>Settlement: People.</strong> Its villagers; selecting one shows their loyalty factor by factor, recent meals, tenure and job, with Pin and Assign.</li>
+    <li><strong>Settlement: People.</strong> Its villagers; selecting one shows their loyalty factor by factor, productivity, recent meals, tenure, job and timetable, with Pin and Assign.</li>
     <li><strong>Settlement: Jobs.</strong> Its workplaces with workers against what each is allowed, a priority (high, normal, low) and an optional cap, and who's unemployed or missing.</li>
     <li><strong>Settlement: Buildings.</strong> Its structures and whether each works.</li>
     <li><strong>Settlement: Policies.</strong> Its rules, one row each with its tradeoff; "apply to all settlements" needs a second click to confirm.</li>
   </ul>
   <h3>Job allocation</h3>
-  <p>Jobs fill themselves; you only steer. Every workplace wants a number of workers (a desk one, a farm one per 32 load: see Staffing below), lowered by its cap. Workplaces fill by priority, food before research on a tie. For each opening the best free villager is the one with the most experience in that profession, then the longest-serving. If nobody is free, a higher-priority workplace takes the newest worker from the lowest-priority one below it. Nobody moves without a reason: a worker stays put unless their workplace is gone, over its cap, or a higher priority needs them. A pinned villager never moves (assigning one by hand pins them).</p>
+  <p>Jobs fill themselves; you only steer. Every workplace wants a number of workers (a desk one, a farm one per 32 load: see Staffing below), lowered by its cap, each for a standard day: staffing counts worker-hours. Timetable blocks of a set kind (farm, study) are placed first, at the workplace of that kind they help most; a desk seats one at a time. Job allocation then fills what's left. Workplaces fill by priority, food before research on a tie. For each opening the best free villager is the one with the most experience in that profession, then the longest-serving. If nobody is free, a higher-priority workplace takes the newest worker from the lowest-priority one below it. Nobody moves without a reason: a worker stays put unless their workplace is gone, over its cap, or a higher priority needs them. A pinned villager never moves (assigning one by hand pins them).</p>
   <h3>Meals</h3>
   <p>Villagers don't eat one by one. Twice a day the settlement needs villagers × 5 hunger points, using vanilla nutrition, so a farm's value depends on what it grows; uncooked food (anything that smelts into a better food) counts half and harmful food not at all. Points are drawn from the stockpiles in the settlement's food order, and leftovers (a steak is 1.6 meals) carry to the next meal. If there isn't enough, the portioning policy decides who goes short. Each villager remembers their last 6 meals; the average is their food loyalty factor. A settlement whose Town Hall isn't loaded skips its meals: its time stands still.</p>
 
@@ -622,10 +627,11 @@ textarea.answer::placeholder{color:var(--muted)}
   <h3>Research</h3>
   <p>Research belongs to the colony and is shared by all its settlements. It always advances at a small fixed base rate, from the moment the colony exists; past the early game that's too slow to matter for anyone who doesn't invest in research.</p>
   <ul>
-    <li><strong>Study Desks.</strong> A Town Hall accessory: it works only inside a Town Hall's working boundary. Each desk is one job; its worker adds a fixed amount of research a day, times their skill. Days at the desk raise a scholar's skill (novice to apprentice after 3 days of work), and higher levels come from the guild and academy later.</li>
+    <li><strong>Study Desks.</strong> A Town Hall accessory: it works only inside a Town Hall's working boundary. Each desk is one job; its worker adds a fixed amount of research per standard day worked there, times their skill and productivity. Days at the desk raise a scholar's skill (novice to apprentice after 3 days of work), and higher levels come from the guild and academy later.</li>
     <li><strong>Splitting.</strong> Every tech whose prerequisites are researched can be worked on at once. You give each a share, and the day's points are split by share. Points with nowhere to go wait in a pool.</li>
     <li><strong>Samples.</strong> Each tech names a few items from its field. With its samples switched on (per tech, in the research screen), they're taken from the stockpile once and the tech researches half again as fast from then on. Switched off, nothing is used and it researches at the plain rate.</li>
     <li><strong>The root.</strong> The web has one shared starting point, the Workbench; everything else needs it.</li>
+    <li><strong>Timekeeping.</strong> Unlocks timetables. Outside the web for now (granted by command) until it has a place in it.</li>
   </ul>
   <h3>Settlement construction</h3>
   <p>The Town Hall, Study Desk, Workbench and Stockpile are made at a normal crafting table. Every other settlement block (controllers, house blocks, structure parts) is made at the Workbench, a Town Hall accessory, once the tech that unlocks it is researched. It lists the unlocked blocks and what each needs, and draws the materials from the settlement's stockpiles, not your inventory. There's no extra cost for labour: you are the builder.</p>
@@ -646,12 +652,12 @@ textarea.answer::placeholder{color:var(--muted)}
   <p>Every rule about using something is a path rule, not a distance rule. A bed, a crop or (later) a workstation counts only if there's free floor beside it inside its structure's working boundary, and villagers only follow complete paths: a partial one would end against a wall. Each villager's body is checked from where it stands; a villager without a loaded body is checked from the Town Hall's working boundary, so simulated villagers play by the same rules. A body that can't walk back to the Town Hall is stranded: its owner is told, and after a grace period it makes its own way back, with no loyalty cost.</p>
   <h3>Farms</h3>
   <ul>
-    <li><strong>Staffing.</strong> Each reachable plot has a load: 1 for wheat and beetroot, 2 for carrots and potatoes, and an empty plot the average of its mix. A novice farmer carries 32, more with skill. A farm asks for its load over 32 workers (see Job allocation). Employed villagers meet the work loyalty factor; unemployed ones don't.</li>
+    <li><strong>Staffing.</strong> Each reachable plot has a load: 1 for wheat and beetroot, 2 for carrots and potatoes, and an empty plot the average of its mix. A novice farmer carries 32 over a standard day, more with skill, in proportion to their hours there, and times their productivity. A farm asks for its load over 32 workers (see Job allocation). Employed villagers meet the work loyalty factor; unemployed ones don't.</li>
     <li><strong>Patches.</strong> Each farmer gets a patch, worked out automatically: fields are ranked by how much of them grows the mix's largest crop, and the most capable farmer takes the best fields first, up to what they can carry, then the next; a field is split where one runs out. Load nobody can carry is untended. Farmers harvest and sow their own patch first, then help anywhere on the farm.</li>
-    <li><strong>Tending.</strong> With nothing to harvest or sow, a farmer walks their patch. While they're at the farm by day, crops in their patch grow 1.5× as fast.</li>
+    <li><strong>Tending.</strong> With nothing to harvest or sow, a farmer walks their patch. While they're at the farm on shift, crops in their patch grow 1.5× as fast.</li>
     <li><strong>Crop mix.</strong> Each farm has a target mix in percent (say 30% wheat, 50% carrots, 20% beetroot). Every empty plot, including one just harvested, is sown with the crop furthest below its share that has seeds in the stockpiles, with a little randomness so crops end up scattered rather than in stripes. Short of a seed, the other crops in the mix fill in; a crop at 0% is never planted; with no seeds for any of them, plots stay empty. Changing the mix rebalances the farm as crops are harvested.</li>
     <li><strong>Harvest.</strong> Workers harvest ripe crops and replant them from the mix. Each crop's drops go straight into the settlement's stockpiles; if the stockpiles wouldn't take them, it isn't harvested. When a worker finishes a round, they walk to a stockpile anyway, so it looks like hauling. Workers without a body harvest without walking.</li>
-    <li><strong>Farm screen.</strong> Its farmers (skill, patch, load against what they can carry, what they're doing), then each field (a connected group of plots): who tends it, plots, crop types, how many are ripe, time until each type is ripe, expected yield, and whether every plot is reachable. Patches, fields and problems can be outlined in the world.</li>
+    <li><strong>Farm screen.</strong> Its crop mix, its farmers (skill, patch, load against what they can carry a day, what they're doing), then each field (a connected group of plots), folded to a summary until opened: plots, how many are ripe, when the next crop will be; unfolded, its crop types with growth stages, time until ripe (exact on hover) and expected yield. Who tends it and any problems (unreachable plots, no seeds, a harvest the stockpiles won't take) are on hover. Patches, fields and problems can be outlined in the world.</li>
   </ul>
   <p>Editing the working boundary with the marking tool:</p>
   <ol class="steps">
@@ -992,6 +998,25 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Starving, homeless, paid 1.25×</td><td class="num">51</td><td class="bad">Restless</td></tr>
   </tbody></table></div>
   <div class="note">The last row is the point of the weights: money can't make up for missing food and shelter, so a rich neighbour can't drain a settlement that looks after its people.</div>
+</article>
+
+<article class="sub" id="v-hours" data-label="Work hours">
+  <h3>Work hours and timetables</h3>
+  <p>Time is told by the clock: day time 0 is 06:00, so sunrise is 06:00 and sunset about 18:00 to 19:00. Everyone works a standard day, one job block from 06:00 for 8 hours, unless their colony has Timekeeping and puts them on a timetable. A timetable belongs to the colony and is a list of blocks over clock hours: a job block (whatever job allocation gives them), or a farm or study block (placed at a workplace of that kind), so one villager can farm in the morning and study in the afternoon. Each kind of work can only be done in its window: farms by day (06–18), desks into the evening (06–22), mines and quarries around the clock later. Hours outside a block's window don't count, and a villager off shift idles or sleeps.</p>
+  <h3>Fatigue and strain</h3>
+  <p>Overwork is a choice: the standard day never builds fatigue. Each day's hours over the standard day add fatigue; a day at or under it rests some off. Past a threshold, fatigue cuts output, down to a floor. Kept up, it becomes strain: days in a row ending over the threshold, and past a few of those the work loyalty factor falls. Working less than the standard day gives no bonus.</p>
+  <div class="eq">F<sub>next</sub> = clamp( F + (h − 8) if h &gt; 8, else F − 4 − 0.5 (8 − h);  0 … 40 )</div>
+  <div class="eq">efficiency = 1 if F ≤ 8, else max( 0.4, 1 − 0.04 (F − 8) )</div>
+  <div class="table"><table><thead><tr><th>Days of 12 hours</th><th>Fatigue at the start</th><th>Efficiency</th><th>Output (hours × efficiency)</th></tr></thead><tbody>
+    <tr><td class="num">1</td><td class="num">0</td><td class="num">1.00</td><td class="num">12.0</td></tr>
+    <tr><td class="num">3</td><td class="num">8</td><td class="num">1.00</td><td class="num">12.0</td></tr>
+    <tr><td class="num">5</td><td class="num">16</td><td class="num">0.68</td><td class="num">8.2</td></tr>
+    <tr><td class="num">7</td><td class="num">24</td><td class="num">0.40</td><td class="num">4.8</td></tr>
+  </tbody></table></div>
+  <p>A standard day's output is 8, so a sprint of a few long days pays and a week of them doesn't. Past 3 strained days, each further one takes a quarter off the work factor (10 loyalty points in all).</p>
+  <h3>Productivity</h3>
+  <div class="eq">P = loyalty band × fatigue efficiency (× owner activity, later)</div>
+  <p>P multiplies everything a villager's work makes, on top of skill: research at a desk, what a farmer can tend, crops harvested by villagers without a body. The loyalty bands' effects are in the table above.</p>
 </article>
 </section>
 
