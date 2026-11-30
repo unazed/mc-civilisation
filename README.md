@@ -39,7 +39,7 @@ A NeoForge mod for Minecraft 1.21.1. The design lives in `docs/concord.html`; th
 - Each **bed** lining its working space is a home, as many as its **walkable floor** allows (standing spots with headroom, 1 block = 1 m²). The rule comes from the UK statutory space standard: 6.5 m² for the first resident and about 3.7 m² for each more (two people at 10.2 m²); a 5 × 5 floor sleeps 6. Beds beyond that don't count and the admin menu says how many. All configurable under `housing`.
 - Beds lining **any other structure** (e.g. the Town Hall's room) are **makeshift**: housing 0.5 instead of 1.
 - Villagers get beds **longest-serving first**, House beds before makeshift ones. At **night** they walk to their own bed and sleep in it, and get up in the morning (`/time set night` to see it; the dev world's clock doesn't run on its own).
-- Right-click a House for its floor area, capacity, beds and residents; the map's structure panel shows the same. G → Settlement shows beds in Houses vs makeshift, and a villager's housing factor says when it's makeshift.
+- Right-click a House for its floor area, capacity, beds and residents; the map's structure panel shows the same. G → Settlement → Summary shows beds in Houses vs makeshift; Villagers lists everyone with their loyalty breakdown (a makeshift bed just shows as 50% housing).
 
 ### Stockpile
 
@@ -69,8 +69,9 @@ Dev runs (`runClient`, `runServer`) print Concord's events to operators' chat an
 ### Utility tools
 
 - **Marking Tool** (stick + string + white dye, shapeless). It edits a structure's **working space**: the part of its room it actually uses.
-  - The **structural room** is the enclosed space the flood fill finds (the same check as founding). It's the hard limit, drawn as a thin green outline, and only changes when you change the walls.
-  - The **working space** is the room cells covered by the controller's saved boxes, drawn thick (and faintly through walls). When a Town Hall is founded it's the whole room, split into as few boxes as fit. Boxes can poke into walls; only room cells count.
+  - The **structural room** is the enclosed space the flood fill finds (the same check as founding), plus the furniture in it: beds, chests, anything with a block entity or that isn't a full block, and the controller itself. It's the hard limit, drawn as a thin green outline, and only changes when you change the walls.
+  - The **working space** is the room cells covered by the controller's saved boxes, drawn thick. When a Town Hall is founded it's the whole room, split into as few boxes as fit. Boxes can poke into walls; only room cells count.
+  - All marking outlines draw through walls, so you can see what you're selecting.
   - Right-click a working controller (founded, room enclosed) to bind. This loads its saved boxes into the tool's draft; right-click it again any time to throw away unsaved edits.
   - Right-click two blocks to add a box to the draft (each corner is the space in front of the face you click). Sneak + right-click removes the box you're looking at (outlined in orange while you sneak, within 32 blocks); with a half-drawn box it cancels that instead.
   - Edits only change the draft, so it can be invalid for a while. **Shift + left-click** checks and saves it. On save, the covered space is re-split into as few boxes as fit, so adjacent boxes join and parts poking into walls are trimmed. It's refused if the draft is empty, a box lies wholly outside the room, a box shares room cells with another controller's space, or a box is over 32 blocks on a side. Saving also refuses if the room has stopped being enclosed.

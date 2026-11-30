@@ -146,7 +146,7 @@ public final class SettlementService {
                 level.getGameTime(), startingClaim(hall));
         // The working space starts as the whole room; the marking tool can shrink it later.
         RoomScanner.Result room = RoomCheck.around(level, hall, ConcordConfig.MAX_ROOM_VOLUME.get());
-        data.setMarks(dimensionId(level), hall, Marking.defaultWorking(level, hall, room.cells()));
+        data.setMarks(dimensionId(level), hall, Marking.defaultWorking(level, hall, RoomCheck.space(level, room)));
         DebugLog.log(level.getServer(), "settlement", "Founded " + s.name() + (s.capital() ? " (capital)" : "") + " at "
                 + hall.toShortString() + ": " + s.chunkCount() + " chunks, room " + room.volume() + " cells, "
                 + data.marks(dimensionId(level), hall).size() + " working box(es)");

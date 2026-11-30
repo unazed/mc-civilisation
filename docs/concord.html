@@ -197,7 +197,7 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Policies</td><td>Per settlement, changed in the administration menu, with a guarded "apply to all settlements". First ones: food portioning (fair share, longest-serving first, hungriest first) and food order (plainest first, most filling first).</td></tr>
     <tr><td>Villagers</td><td>Records in the settlement's data; up to 16 per settlement have a body in the world, the rest are simulated. Custom entity, not vanilla villagers.</td></tr>
     <tr><td>Stockpile</td><td>Settlement storage; what settlement construction draws from.</td></tr>
-    <tr><td>Structural boundary</td><td>The enclosed, accessible space a controller sits in, found by flood fill. It decides whether the structure works at all, and only changes when its walls do.</td></tr>
+    <tr><td>Structural boundary</td><td>The enclosed, accessible space a controller sits in, found by flood fill, plus the furniture in it (beds, chests, workstations, the controller). It decides whether the structure works at all, and only changes when its walls do.</td></tr>
     <tr><td>Working boundary</td><td>The part of the structural boundary a structure actually uses, set with the marking tool. It starts as the whole structural boundary and can be shrunk, never grown past it.</td></tr>
   </tbody></table></div>
 </article>
@@ -616,7 +616,7 @@ textarea.answer::placeholder{color:var(--muted)}
   <h3>Structural and working boundaries</h3>
   <p>Every structure has two boundaries:</p>
   <ul>
-    <li><strong>Structural boundary.</strong> The enclosed, accessible space the controller sits in, found by flood fill. It's the hard constraint: if it isn't enclosed and reachable, the structure doesn't work. It changes only when the walls change.</li>
+    <li><strong>Structural boundary.</strong> The enclosed, accessible space the controller sits in, found by flood fill. Furniture in it (anything that isn't a plain full block, or has an inventory or similar) counts as part of the space, so a bed or chest sits inside the outline rather than leaving a hole. It's the hard constraint: if it isn't enclosed and reachable, the structure doesn't work. It changes only when the walls change.</li>
     <li><strong>Working boundary.</strong> The part of that space the structure actually uses. It starts as the whole structural boundary and can be shrunk with the marking tool, but never extends past it. Accessories (the Ledger, shelves, workstations) must be placed inside it.</li>
   </ul>
   <p>Editing the working boundary with the marking tool:</p>

@@ -61,4 +61,27 @@ public final class RoomCheck {
         // At or above the highest solid block in this column means outdoors, not a big cave.
         return pos.getY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) ? Cell.SKY : Cell.OPEN;
     }
+
+    /**
+     * A structure's space: the room's open cells plus the furniture in it (beds, chests, anything
+     * with a block entity or that isn't a full block, and controllers). Walls, floors and ceilings
+     * of plain full blocks aren't part of it. Working boundaries are drawn from this, so a bed or a
+     * chest sits inside the outline instead of carving a hole in it.
+     */
+    public static java.util.Set<Long> space(Level level, RoomScanner.Result room) {
+        if (!room.ok()) return java.util.Set.of();
+        java.util.Set<Long> out = new java.util.HashSet<>(room.cells());
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (long c : dev.concord.room.RoomBoxes.lining(room.cells())) {
+            p.set(dev.concord.room.RoomScanner.unpackX(c), dev.concord.room.RoomScanner.unpackY(c), dev.concord.room.RoomScanner.unpackZ(c));
+            if (isFurniture(level, p, level.getBlockState(p))) out.add(c);
+        }
+        return out;
+    }
+
+    private static boolean isFurniture(Level level, BlockPos pos, BlockState state) {
+        if (state.isAir() || state.getBlock() instanceof DoorBlock) return false;
+        if (state.getBlock() instanceof dev.concord.block.ControllerBlock || level.getBlockEntity(pos) != null) return true;
+        return !net.minecraft.world.level.block.Block.isShapeFullBlock(state.getCollisionShape(level, pos));
+    }
 }

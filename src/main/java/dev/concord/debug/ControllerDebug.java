@@ -63,8 +63,9 @@ public final class ControllerDebug {
         line(player, "Room", room.outcome() + ", " + room.volume() + " cells, " + room.doors() + " door(s), scan " + ms(scanUs));
 
         List<Box> boxes = data.marks(dim, pos);
-        Set<Long> working = RoomBoxes.clip(room.cells(), boxes);
-        line(player, "Working", boxes.size() + " box(es), " + working.size() + " of " + room.cells().size() + " room cells");
+        Set<Long> space = RoomCheck.space(level, room);
+        Set<Long> working = RoomBoxes.clip(space, boxes);
+        line(player, "Working", boxes.size() + " box(es), " + working.size() + " of " + space.size() + " cells (room + furniture)");
         for (int i = 0; i < Math.min(boxes.size(), 8); i++) {
             Box b = boxes.get(i);
             line(player, "  box " + (i + 1), b.minX() + " " + b.minY() + " " + b.minZ() + " → "
@@ -99,7 +100,7 @@ public final class ControllerDebug {
             }
         }
 
-        List<Long> roomList = new ArrayList<>(room.cells());
+        List<Long> roomList = new ArrayList<>(space);
         List<Long> workingList = new ArrayList<>(working);
         PacketDistributor.sendToPlayer(player, new DebugShowPayload(dim, pos, roomList, workingList, containers, mixed));
     }

@@ -66,7 +66,7 @@ public final class Marking {
     }
 
     /**
-     * The room of a working (well-formed) controller, or empty after telling the player why it isn't one.
+     * The space (room plus furniture) of a working (well-formed) controller, or empty after telling the player why it isn't one.
      * Working means its room is enclosed; a Town Hall must also have founded its settlement.
      */
     private static Optional<Set<Long>> room(ServerPlayer player, ServerLevel level, BlockPos controller) {
@@ -86,7 +86,7 @@ public final class Marking {
                     Component.translatable("concord.integrity.reason." + r.outcome().name().toLowerCase())), true);
             return Optional.empty();
         }
-        return Optional.of(r.cells());
+        return Optional.of(RoomCheck.space(level, r));
     }
 
     private static List<Box> draft(ItemStack tool) {

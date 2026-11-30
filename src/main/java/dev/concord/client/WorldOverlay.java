@@ -136,7 +136,7 @@ public final class WorldOverlay {
     /**
      * Drawn in passes so lines that land on the same edge always stack the same way instead of
      * flickering: thin green room first, then the thick working space over it, then raw boxes
-     * (pushed slightly outward). The working space also shows faintly through walls.
+     * (pushed slightly outward). Everything draws through walls so furniture and corners stay visible.
      * Colours: yellow controller, green room (the limit), blue saved working space, cyan when the
      * draft differs from what's saved, orange the box sneak + right-click would remove, white the
      * box being drawn.
@@ -155,16 +155,12 @@ public final class WorldOverlay {
         float wr = unsaved ? 0.2f : 0.3f, wg = unsaved ? 1f : 0.6f, wb = 1f;
 
         if (known) {
-            VertexConsumer xray = buffers.getBuffer(ConcordRenderTypes.XRAY);
-            edges(pose, xray, ClientState.workingEdges(draft), wr, wg, wb, 0.25f);
-            buffers.endBatch(ConcordRenderTypes.XRAY);
-
-            VertexConsumer thin = buffers.getBuffer(ConcordRenderTypes.THIN);
+            VertexConsumer thin = buffers.getBuffer(ConcordRenderTypes.XRAY);
             edges(pose, thin, ClientState.roomEdges(), 0.35f, 1f, 0.45f, 0.8f);
-            buffers.endBatch(ConcordRenderTypes.THIN);
+            buffers.endBatch(ConcordRenderTypes.XRAY);
         }
 
-        VertexConsumer thick = buffers.getBuffer(ConcordRenderTypes.THICK);
+        VertexConsumer thick = buffers.getBuffer(ConcordRenderTypes.XRAY_THICK);
         if (known) {
             edges(pose, thick, ClientState.workingEdges(draft), wr, wg, wb, 1f);
         }
@@ -186,7 +182,7 @@ public final class WorldOverlay {
                 LevelRenderer.renderLineBox(pose, thick, aabb(draft.get(i)).inflate(0.06), 1f, 0.6f, 0.1f, 1f);
             }
         }
-        buffers.endBatch(ConcordRenderTypes.THICK);
+        buffers.endBatch(ConcordRenderTypes.XRAY_THICK);
     }
 
     /**

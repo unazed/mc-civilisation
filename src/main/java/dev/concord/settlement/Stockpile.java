@@ -95,10 +95,13 @@ public final class Stockpile {
         String dim = SettlementService.dimensionId(level);
         RoomScanner.Result room = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
         List<Box> boxes = data.marks(dim, controller);
-        Set<Long> working = RoomBoxes.clip(room.cells(), boxes);
+        Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), boxes);
 
+        // Containers inside the working space (furniture is part of it) or lining its edge.
+        Set<Long> candidates = new java.util.HashSet<>(working);
+        candidates.addAll(RoomBoxes.lining(working));
         List<Slot> slots = new ArrayList<>();
-        for (long p : RoomBoxes.lining(working)) {
+        for (long p : candidates) {
             BlockPos pos = new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p));
             IItemHandler handler = handlerAt(level, pos);
             if (handler == null || handler.getSlots() == 0) {

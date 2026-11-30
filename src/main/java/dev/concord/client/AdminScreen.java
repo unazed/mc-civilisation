@@ -37,6 +37,10 @@ public class AdminScreen extends Screen {
     private Tab tab = Tab.OVERVIEW;
     private int selected;
     private int villager = -1;
+    /** Settlement tab: the villager list instead of the summary. */
+    private boolean villagersPage;
+    /** Where settlement-tab content starts, under the picker and the page buttons. */
+    private static final int CONTENT_TOP = 94;
     private long confirmUntil;
 
     public AdminScreen(AdminSnapshotPayload snapshot) {
@@ -98,10 +102,20 @@ public class AdminScreen extends Screen {
         addRenderableWidget(nextBtn);
 
         if (tab == Tab.SETTLEMENT) {
-            // Opens a screen that confirms and asks where the villagers go.
-            Component label = Component.translatable(s.summary().capital() ? "concord.screen.admin.disband_colony" : "concord.screen.admin.disband");
-            addRenderableWidget(Button.builder(label, b -> minecraft.setScreen(new DisbandScreen(this, snapshot, s)))
-                    .bounds(left, height - 58, COLUMN, 20).build());
+            Button summary = Button.builder(Component.translatable("concord.screen.admin.page.summary"), b -> page(false))
+                    .bounds(left, 66, 90, 18).build();
+            Button people = Button.builder(Component.translatable("concord.screen.admin.page.villagers", s.villagers().size()), b -> page(true))
+                    .bounds(left + 94, 66, 90, 18).build();
+            summary.active = villagersPage;
+            people.active = !villagersPage;
+            addRenderableWidget(summary);
+            addRenderableWidget(people);
+            if (!villagersPage) {
+                // Opens a screen that confirms and asks where the villagers go.
+                Component label = Component.translatable(s.summary().capital() ? "concord.screen.admin.disband_colony" : "concord.screen.admin.disband");
+                addRenderableWidget(Button.builder(label, b -> minecraft.setScreen(new DisbandScreen(this, snapshot, s)))
+                        .bounds(left, height - 58, COLUMN, 20).build());
+            }
         }
 
         if (tab == Tab.POLICIES) {
@@ -143,6 +157,11 @@ public class AdminScreen extends Screen {
         addRenderableWidget(b);
     }
 
+    private void page(boolean villagers) {
+        villagersPage = villagers;
+        rebuildWidgets();
+    }
+
     private void pick(int step) {
         selected += step;
         villager = -1;
@@ -172,8 +191,8 @@ public class AdminScreen extends Screen {
         if (tab != Tab.OVERVIEW) {
             g.fill(left - 10, 61, left + panelWidth() + 10, 62, 0xFF3A3A3A); // under the settlement picker
         }
-        if (tab == Tab.SETTLEMENT && current() != null) {
-            g.fill(left + COLUMN + 6, 62, left + COLUMN + 7, height - 34, 0xFF3A3A3A); // column divider
+        if (tab == Tab.SETTLEMENT && current() != null && villagersPage) {
+            g.fill(left + COLUMN + 6, CONTENT_TOP - 4, left + COLUMN + 7, height - 34, 0xFF3A3A3A); // column divider
         }
         g.fill(left - 10, height - 34, left + panelWidth() + 10, height - 33, 0xFF3A3A3A); // above the bottom buttons
     }
@@ -249,36 +268,47 @@ public class AdminScreen extends Screen {
         SettlementView s = current();
         if (s == null) return;
         header(g, s);
-        int left = left(), y = 66;
+        if (villagersPage) {
+            villagerList(g, s, mouseX, mouseY);
+        } else {
+            summary(g, s);
+        }
+    }
+
+    /** Label on the left, value in a second column, one fact per row. */
+    private void summary(GuiGraphics g, SettlementView s) {
+        int left = left(), y = CONTENT_TOP, vx = left + 130;
         int n = s.villagers().size();
-        g.drawString(font, Component.translatable("concord.screen.admin.population", n), left, y, WHITE);
-        y += ROW;
+        y = row(g, left, vx, y, "population", Component.literal(String.valueOf(n)), WHITE);
         if (n > 0) {
             double l = s.averageLoyalty();
-            g.drawString(font, Component.translatable("concord.screen.admin.avg_loyalty", Math.round(l), bandText(l)), left, y, bandColour(l));
-            y += ROW;
+            y = row(g, left, vx, y, "loyalty", Component.literal(Math.round(l) + " (").append(bandText(l)).append(")"), bandColour(l));
         }
-        g.drawString(font, n == 0 ? Component.translatable("concord.screen.admin.food_line_meals", fmt(s.food()))
-                : Component.translatable("concord.screen.admin.food_line", fmt(s.food()), fmt(days(s))), left, y, WHITE);
-        y += ROW;
-        g.drawString(font, Component.translatable("concord.screen.admin.beds", s.beds().proper(), s.beds().makeshift(), n),
-                left, y, s.beds().total() < n ? RED : WHITE);
+        y = row(g, left, vx, y, "food", foodText(s), WHITE);
+        y += 6;
+        int beds = s.beds().total();
+        y = row(g, left, vx, y, "house_beds", Component.literal(String.valueOf(s.beds().proper())), WHITE);
+        y = row(g, left, vx, y, "makeshift_beds", Component.literal(String.valueOf(s.beds().makeshift())), WHITE);
+        y = row(g, left, vx, y, "beds_needed", Component.literal(beds + " / " + n), beds < n ? RED : GREEN);
         if (s.beds().overcrowded() > 0) {
-            y += ROW;
-            g.drawString(font, Component.translatable("concord.screen.admin.overcrowded", s.beds().overcrowded()), left + 8, y, 0xFFE0C060);
+            y = row(g, left, vx, y, "overcrowded", Component.literal(String.valueOf(s.beds().overcrowded())), 0xFFE0C060);
         }
-        y += ROW;
-        g.drawString(font, Component.translatable("concord.screen.admin.stockpiles", s.stockpiles()), left, y, WHITE);
-        y += ROW + 8;
+        y += 6;
+        row(g, left, vx, y, "stockpiles", Component.literal(String.valueOf(s.stockpiles())), WHITE);
+    }
 
-        g.fill(left, y - 5, left + COLUMN, y - 4, 0xFF3A3A3A); // between the numbers and the villager list
-        g.drawString(font, Component.translatable("concord.screen.admin.villagers"), left, y, GOLD);
-        y += ROW;
-        int listTop = y;
+    private int row(GuiGraphics g, int x, int vx, int y, String key, Component value, int colour) {
+        g.drawString(font, Component.translatable("concord.screen.admin.row." + key), x, y, GREY);
+        g.drawString(font, value, vx, y, colour);
+        return y + ROW;
+    }
+
+    private void villagerList(GuiGraphics g, SettlementView s, int mouseX, int mouseY) {
+        int left = left(), n = s.villagers().size();
         for (int i = 0; i < n; i++) {
             VillagerView v = s.villagers().get(i);
-            int ry = listTop + i * ROW;
-            if (ry > height - 72) break; // stop above the disband button
+            int ry = CONTENT_TOP + i * ROW;
+            if (ry > height - 48) break; // stop above the bottom buttons
             boolean hover = mouseX >= left && mouseX < left + COLUMN && mouseY >= ry - 1 && mouseY < ry + ROW - 1;
             if (i == villager || hover) g.fill(left - 2, ry - 2, left + COLUMN, ry + ROW - 2, i == villager ? 0x60FFFFFF : 0x30FFFFFF);
             g.drawString(font, v.name(), left, ry, WHITE);
@@ -286,9 +316,11 @@ public class AdminScreen extends Screen {
             g.drawString(font, score, left + COLUMN - 4 - font.width(score), ry, bandColour(v.loyalty()));
         }
         if (villager >= 0 && villager < n) {
-            villagerDetail(g, s.villagers().get(villager), left + COLUMN + 16, 66);
+            villagerDetail(g, s.villagers().get(villager), left + COLUMN + 16, CONTENT_TOP);
         } else if (n > 0) {
-            g.drawString(font, Component.translatable("concord.screen.admin.pick_villager"), left + COLUMN + 16, 66, GREY);
+            g.drawString(font, Component.translatable("concord.screen.admin.pick_villager"), left + COLUMN + 16, CONTENT_TOP, GREY);
+        } else {
+            g.drawString(font, Component.translatable("concord.screen.admin.no_villagers"), left, CONTENT_TOP, GREY);
         }
     }
 
@@ -299,7 +331,7 @@ public class AdminScreen extends Screen {
         g.drawString(font, Component.translatable("concord.screen.admin.loyalty", Math.round(l), bandText(l)), x, y, bandColour(l));
         y += ROW + 4;
         y = factor(g, x, y, "food", v.food(), Loyalty.FOOD);
-        y = factor(g, x, y, v.housing() > 0 && v.housing() < 1 ? "housing_makeshift" : "housing", v.housing(), Loyalty.HOUSING);
+        y = factor(g, x, y, "housing", v.housing(), Loyalty.HOUSING);
         for (String pending : new String[]{"pay", "work", "amenities"}) {
             g.drawString(font, Component.translatable("concord.screen.admin.factor." + pending), x, y, GREY);
             g.drawString(font, Component.translatable("concord.screen.admin.factor.pending"), x + 70, y, 0xFF707070);
@@ -376,9 +408,9 @@ public class AdminScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         SettlementView s = current();
-        if (tab != Tab.SETTLEMENT || s == null || button != 0) return false;
+        if (tab != Tab.SETTLEMENT || !villagersPage || s == null || button != 0) return false;
         int left = left();
-        int listTop = 66 + ROW * ((s.villagers().isEmpty() ? 4 : 5) + (s.beds().overcrowded() > 0 ? 1 : 0)) + 8 + ROW;
+        int listTop = CONTENT_TOP;
         if (mouseX >= left && mouseX < left + COLUMN && mouseY >= listTop - 1) {
             int i = (int) ((mouseY - listTop + 1) / ROW);
             if (i < s.villagers().size()) {

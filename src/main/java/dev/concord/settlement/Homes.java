@@ -90,9 +90,12 @@ public final class Homes {
         for (BlockPos c : controllers) {
             RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
             if (!room.ok()) continue;
-            Set<Long> working = RoomBoxes.clip(room.cells(), data.marks(dim, c));
+            Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(dim, c));
             List<BlockPos> beds = new ArrayList<>();
-            for (long p : RoomBoxes.lining(working)) {
+            // Beds inside the working space (furniture is part of it) or lining its edge.
+            Set<Long> candidates = new java.util.HashSet<>(working);
+            candidates.addAll(RoomBoxes.lining(working));
+            for (long p : candidates) {
                 BlockPos head = bedHead(level, new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p)));
                 if (head != null && seen.add(head)) beds.add(head);
             }

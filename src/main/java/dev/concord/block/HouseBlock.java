@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 /**
@@ -64,11 +65,12 @@ public class HouseBlock extends Block implements ControllerBlock {
             player.sendSystemMessage(Component.translatable("concord.house.broken"));
             return;
         }
-        List<Box> working = Marking.defaultWorking(sl, pos, room.cells());
+        Set<Long> space = RoomCheck.space(sl, room);
+        List<Box> working = Marking.defaultWorking(sl, pos, space);
         data.setMarks(SettlementService.dimensionId(sl), pos, working);
         DebugLog.log(sl.getServer(), "controller", "House placed at " + pos.toShortString() + " in " + s.get().name()
                 + ": " + working.size() + " working box(es) from a room of " + room.volume() + " cells");
-        int floor = RoomBoxes.floorArea(RoomBoxes.clip(room.cells(), working));
+        int floor = RoomBoxes.floorArea(RoomBoxes.clip(space, working));
         player.sendSystemMessage(working.isEmpty()
                 ? Component.translatable("concord.stockpile.no_space", s.get().name())
                 : Component.translatable("concord.house.placed", s.get().name(), floor,

@@ -23,6 +23,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Answers a click on a structure in the claim map with its details. */
 public final class StructureInfo {
@@ -64,8 +65,9 @@ public final class StructureInfo {
                 : Component.translatable("concord.structure.room_broken",
                 Component.translatable("concord.integrity.reason." + room.outcome().name().toLowerCase())).withStyle(ChatFormatting.RED));
         if (room.ok()) {
-            int working = RoomBoxes.clip(room.cells(), data.marks(dim, pos)).size();
-            lines.add(line("working", Component.translatable("concord.structure.working_value", working, room.volume()).getString()));
+            Set<Long> space = RoomCheck.space(level, room);
+            int working = RoomBoxes.clip(space, data.marks(dim, pos)).size();
+            lines.add(line("working", Component.translatable("concord.structure.working_value", working, space.size()).getString()));
         }
 
         boolean travel = false;

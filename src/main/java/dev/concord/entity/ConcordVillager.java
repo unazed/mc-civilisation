@@ -78,6 +78,12 @@ public class ConcordVillager extends PathfinderMob {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        // Asleep villagers stay put, and wake by day even if the sleep goal somehow didn't end.
+        // (Not via isImmobile(): that skips the whole AI step, so the goal could never wake them.)
+        if (isSleeping()) {
+            getNavigation().stop();
+            if (level().isDay()) stopSleeping();
+        }
         if (tickCount % 100 == 0 && recordId != null && level() instanceof ServerLevel sl) {
             // Gone if the villager no longer exists, or now has a different body (it moved settlement while this one was unloaded).
             Optional<VillagerRecord> v = ConcordData.get(sl.getServer()).villager(recordId);
@@ -87,11 +93,6 @@ public class ConcordVillager extends PathfinderMob {
         }
     }
 
-    /** Asleep villagers stay put. */
-    @Override
-    protected boolean isImmobile() {
-        return super.isImmobile() || isSleeping();
-    }
 
     @Override
     public boolean removeWhenFarAway(double distance) {
