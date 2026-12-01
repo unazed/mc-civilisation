@@ -9,12 +9,13 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
-/** Client to server: show where a villager is. Their body glows through walls for a while. */
-public record LocatePayload(UUID villager) implements CustomPacketPayload {
+/** Client to server: show where a villager is (their body glows through walls for a while), or stop showing it. */
+public record LocatePayload(UUID villager, boolean show) implements CustomPacketPayload {
     public static final Type<LocatePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "locate"));
 
     public static final StreamCodec<ByteBuf, LocatePayload> STREAM_CODEC =
-            StreamCodec.composite(UUIDUtil.STREAM_CODEC, LocatePayload::villager, LocatePayload::new);
+            StreamCodec.composite(UUIDUtil.STREAM_CODEC, LocatePayload::villager,
+                    net.minecraft.network.codec.ByteBufCodecs.BOOL, LocatePayload::show, LocatePayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

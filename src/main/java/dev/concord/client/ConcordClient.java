@@ -53,7 +53,10 @@ public final class ConcordClient {
 
     /** A walk drawn in the world goes when one of the mod's screens is opened. */
     private static void onScreenOpening(net.neoforged.neoforge.client.event.ScreenEvent.Opening event) {
-        if (event.getNewScreen() != null && event.getNewScreen().getClass().getName().startsWith("dev.concord.")) ClientState.clearTrace();
+        if (event.getNewScreen() != null && event.getNewScreen().getClass().getName().startsWith("dev.concord.")) {
+            ClientState.clearTrace();
+            ClientState.clearLocated();
+        }
     }
 
     private static void registerKeys(RegisterKeyMappingsEvent event) {

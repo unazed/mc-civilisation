@@ -226,14 +226,21 @@ public final class Villagers {
     /** How long a villager picked out in the People list glows (ticks). */
     private static final int LOCATE_TICKS = 600;
 
-    /** A villager picked out in the People list: their body glows through walls for 30 s, for those who may run the settlement. */
-    public static void locate(net.minecraft.server.level.ServerPlayer player, java.util.UUID villager) {
+    /**
+     * A villager picked out in the People list: their body glows through walls for 30 s, or until
+     * one of the mod's screens is opened again (show false). For those who may run the settlement.
+     */
+    public static void locate(net.minecraft.server.level.ServerPlayer player, java.util.UUID villager, boolean show) {
         ServerLevel level = player.serverLevel();
         ConcordData data = ConcordData.get(level.getServer());
         VillagerRecord v = data.villager(villager).orElse(null);
         Settlement s = v == null ? null : data.settlement(v.settlementId()).orElse(null);
         if (s == null || !SettlementService.canBuild(player, data, s) || v.entity() == null) return;
         if (level.getEntity(v.entity()) instanceof ConcordVillager body) {
+            if (!show) {
+                body.removeEffect(net.minecraft.world.effect.MobEffects.GLOWING);
+                return;
+            }
             body.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING,
                     LOCATE_TICKS, 0, false, false));
         }

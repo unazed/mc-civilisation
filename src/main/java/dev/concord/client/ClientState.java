@@ -107,6 +107,25 @@ public final class ClientState {
         net.minecraft.client.Minecraft.getInstance().setScreen(null);
     }
 
+    /** The villager made to glow from the People list, until one of the mod's screens opens again. */
+    private static java.util.UUID located;
+
+    /** Shows where a villager is: the menu closes and their body glows. */
+    public static void locate(java.util.UUID villager) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.LocatePayload(villager, true));
+        net.minecraft.client.Minecraft.getInstance().setScreen(null);
+        located = villager; // after the menu's gone: closing it mustn't clear this
+    }
+
+    /** One of the mod's screens opened: a villager still glowing stops. */
+    public static void clearLocated() {
+        if (located == null) return;
+        if (net.minecraft.client.Minecraft.getInstance().getConnection() != null) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.LocatePayload(located, false));
+        }
+        located = null;
+    }
+
     /** When a screen last asked for fresh data, by screen kind and block. */
     private static final java.util.Map<String, Long> REFRESHES = new java.util.HashMap<>();
 
@@ -216,6 +235,7 @@ public final class ClientState {
 
     public static void reset() {
         mapView.set(null);
+        located = null;
         borderView.set(null);
         marks = null;
         room = Set.of();

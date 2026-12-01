@@ -309,7 +309,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   it off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`). `Sleep.wantsRest`:
   off shift and night, or a nap past the threshold when not at a sitting. Bodies: housed (a bed from
   `Homes.homeOf`) sleep in it with the old walking code; unhoused lie down (`Pose.SLEEPING` only, no
-  sleeping pos) at `roughSleep`. Without a body: counted by the same rule. The forecast still rests by
+  sleeping pos): the hours count the same, each block takes `roughSleep` (0.75) of `restPerSleep` off. Without a body: counted by the same rule. The forecast still rests by
   the day (`Fatigue.afterDay`, `restPerDay`).
 - **Everything is path-based.** A `Destination` is blocks plus stand spots; only complete paths count.
   Unloaded villagers are judged from the Town Hall's working space (`Access.hallKey`).
@@ -359,7 +359,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `SettlementIntegrity`'s block events). A bed marked occupied with nobody asleep in it is unmarked by
   its owner's sleep goal, and a body removed for good gets up first (`ConcordVillager.remove`).
 - **Finding a villager:** right-clicking a row in People closes the menu and makes their body glow
-  through walls for 30 s (`LocatePayload` → `Villagers.locate`, the vanilla glowing effect; nothing for one without a body).
+  through walls for 30 s, or until one of the mod's screens opens again (`LocatePayload` → `Villagers.locate`,
+  the vanilla glowing effect; `ClientState.locate`/`clearLocated`; nothing for one without a body).
 - **Names:** villagers are renamed in People → Summary; Farms, Bakehouses, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.

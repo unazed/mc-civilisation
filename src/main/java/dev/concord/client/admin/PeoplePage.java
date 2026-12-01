@@ -483,8 +483,7 @@ public final class PeoplePage implements Page {
             VillagerView v = table.rowAt(split.left(body), x, y);
             if (v == null) return false;
             if (v.body().embodied()) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.LocatePayload(v.id()));
-                net.minecraft.client.Minecraft.getInstance().setScreen(null);
+                ClientState.locate(v.id());
             }
             return true;
         }

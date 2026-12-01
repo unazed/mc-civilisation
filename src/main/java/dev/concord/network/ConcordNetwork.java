@@ -118,7 +118,7 @@ public final class ConcordNetwork {
         registrar.playToServer(LocatePayload.TYPE, LocatePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
-                        dev.concord.settlement.Villagers.locate(player, payload.villager());
+                        dev.concord.settlement.Villagers.locate(player, payload.villager(), payload.show());
                     }
                 }));
 
