@@ -35,16 +35,34 @@ class FatigueTest {
     @Test
     void workOnlyAddsOvertimeAndNeverRests() {
         // An hour of work adds gainPerHour × how tiring it is, × the night factor in antisocial hours.
-        assertEquals(8, Fatigue.afterWorking(0, 8, 1, false, 1.5, P), 1e-9);
-        assertEquals(4.8, Fatigue.afterWorking(0, 8, 0.6, false, 1.5, P), 1e-9);
-        assertEquals(12, Fatigue.afterWorking(0, 8, 1, true, 1.5, P), 1e-9);
-        assertEquals(10.5, Fatigue.afterWorking(10, 0.5, 1, false, 1.5, P), 1e-9);
-        assertEquals(10, Fatigue.afterWorking(10, -3, 1, true, 1.5, P), 1e-9);
-        assertEquals(10, Fatigue.afterWorking(10, 3, -1, true, 1.5, P), 1e-9);
-        assertEquals(10, Fatigue.afterWorking(10, 3, 1, true, -2, P), 1e-9);
-        assertEquals(40, Fatigue.afterWorking(39, 24, 1, false, 1.5, P), 1e-9);
+        assertEquals(8, Fatigue.afterWorking(0, 0, 8, 1, false, 1.5, 0.25, P), 1e-9);
+        assertEquals(4.8, Fatigue.afterWorking(0, 0, 8, 0.6, false, 1.5, 0.25, P), 1e-9);
+        assertEquals(12, Fatigue.afterWorking(0, 0, 8, 1, true, 1.5, 0.25, P), 1e-9);
+        assertEquals(10.5, Fatigue.afterWorking(10, 2, 0.5, 1, false, 1.5, 0.25, P), 1e-9);
+        assertEquals(10, Fatigue.afterWorking(10, 0, -3, 1, true, 1.5, 0.25, P), 1e-9);
+        assertEquals(10, Fatigue.afterWorking(10, 0, 3, -1, true, 1.5, 0.25, P), 1e-9);
+        assertEquals(10, Fatigue.afterWorking(10, 0, 3, 1, true, -2, 0.25, P), 1e-9);
+        assertEquals(40, Fatigue.afterWorking(39, 0, 24, 1, false, 1.5, 0.25, P), 1e-9);
         Fatigue.Params half = new Fatigue.Params(8, 0.5, 4, 0.5, 8, 0.04, 0.4, 40, 3, 0.25, 0.5);
-        assertEquals(4, Fatigue.afterWorking(0, 8, 1, false, 1.5, half), 1e-9);
+        assertEquals(4, Fatigue.afterWorking(0, 0, 8, 1, false, 1.5, 0.25, half), 1e-9);
+        // Past the baseline since they last slept it gets harder: hour 9 at 1.125 on average, hour 10 at 1.375.
+        assertEquals(1.125, Fatigue.afterWorking(0, 8, 1, 1, false, 1.5, 0.25, P), 1e-9);
+        assertEquals(1.375, Fatigue.afterWorking(0, 9, 1, 1, false, 1.5, 0.25, P), 1e-9);
+        assertEquals(10.5, Fatigue.afterWorking(0, 0, 10, 1, false, 1.5, 0.25, P), 1e-9);
+        assertEquals(10.5, Fatigue.afterWorking(0, -4, 10, 1, false, 1.5, 0.25, P), 1e-9);
+        assertEquals(10, Fatigue.afterWorking(0, 0, 10, 1, false, 1.5, -1, P), 1e-9);
+        assertEquals(2.125, Fatigue.afterWorking(0, 7, 2, 1, false, 1.5, 0.25, P), 1e-9);
+    }
+
+    @Test
+    void effortIsPlainHoursUpToTheBaselineThenGrows() {
+        assertEquals(0, Fatigue.effort(3, 3, 8, 0.25), 1e-9);
+        assertEquals(0, Fatigue.effort(5, 3, 8, 0.25), 1e-9);
+        assertEquals(3, Fatigue.effort(2, 5, 8, 0.25), 1e-9);
+        assertEquals(1.125, Fatigue.effort(8, 9, 8, 0.25), 1e-9);
+        assertEquals(2.125, Fatigue.effort(7, 9, 8, 0.25), 1e-9);
+        assertEquals(1.375, Fatigue.effort(9, 10, 8, 0.25), 1e-9);
+        assertEquals(2, Fatigue.effort(8, 10, 8, 0), 1e-9);
     }
 
     @Test
@@ -88,6 +106,11 @@ class FatigueTest {
     @Test
     void strainBuildsOverTheThresholdAndCostsWorkAfterTheGrace() {
         assertEquals(1, Fatigue.strainAfterDay(0, 9, P));
+        assertEquals(0, Fatigue.strainAfterDay(1, 8.8, 1, P));
+        assertEquals(0, Fatigue.strainAfterDay(1, 9, 1, P));
+        assertEquals(2, Fatigue.strainAfterDay(1, 9.1, 1, P));
+        assertEquals(2, Fatigue.strainAfterDay(1, 8.1, -3, P));
+        assertEquals(0, Fatigue.strainAfterDay(1, 7, -3, P));
         assertEquals(0, Fatigue.strainAfterDay(1, 8, P));
         assertEquals(0, Fatigue.strainAfterDay(0, 0, P));
         assertEquals(1, Fatigue.workFactor(3, P), 1e-9);

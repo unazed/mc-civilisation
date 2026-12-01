@@ -256,8 +256,16 @@ public final class ConcordConfig {
             .defineList("nightHours", java.util.List.of(22, 6), () -> 22, o -> o instanceof Integer i && i >= 0 && i <= 24);
 
     public static final ModConfigSpec.DoubleValue NIGHT_FACTOR = BUILDER
-            .comment("How much more tiring an hour of work in the night's antisocial hours is (1.25 = a quarter as much again).")
-            .defineInRange("nightFactor", 1.25, 0.0, 10.0);
+            .comment("How much more tiring an hour of work in the night's antisocial hours is (1.1 = a tenth as much again).")
+            .defineInRange("nightFactor", 1.1, 0.0, 10.0);
+
+    public static final ModConfigSpec.DoubleValue OVERTIME_GROWTH = BUILDER
+            .comment("Past baselineHours worked since they last slept, how much harder each hour gets than the one before (0.25 = a quarter).")
+            .defineInRange("overtimeGrowth", 0.25, 0.0, 10.0);
+
+    public static final ModConfigSpec.DoubleValue STRAIN_SLACK = BUILDER
+            .comment("How far past the threshold a day's fatigue can peak and still not count as a strained day.")
+            .defineInRange("strainSlack", 1.0, 0.0, 1000.0);
 
     /** Whether a clock hour is one of the night's antisocial hours. */
     public static boolean antisocial(int hour) {
@@ -267,7 +275,7 @@ public final class ConcordConfig {
 
     public static final ModConfigSpec.DoubleValue FATIGUE_THRESHOLD = BUILDER
             .comment("Fatigue a villager carries before their output drops.")
-            .defineInRange("threshold", 10.0, 0.0, 1000.0);
+            .defineInRange("threshold", 8.0, 0.0, 1000.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_SLOPE = BUILDER
             .comment("Output lost per point of fatigue past the threshold (0.04 = 4%).")

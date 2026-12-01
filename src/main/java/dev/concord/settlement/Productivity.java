@@ -54,11 +54,15 @@ public final class Productivity {
         tire(level, data, v, ticks, ConcordConfig.tiring(p));
     }
 
-    /** Some ticks of work (or of walking for it) tire a villager: tiring an hour, more in the night's antisocial hours. */
+    /**
+     * Some ticks of work tire a villager: tiring an hour, more in the night's antisocial hours, and
+     * harder past the baseline since they last slept.
+     */
     public static void tire(ServerLevel level, ConcordData data, VillagerRecord v, long ticks, double tiring) {
         if (ticks <= 0) return;
-        double f = Fatigue.afterWorking(v.fatigue(), ticks / 1000.0, tiring, ConcordConfig.antisocial(Shifts.hour(level)),
-                ConcordConfig.NIGHT_FACTOR.get(), ConcordConfig.fatigue());
+        double f = Fatigue.afterWorking(v.fatigue(), v.awake() / 1000.0, ticks / 1000.0, tiring, ConcordConfig.antisocial(Shifts.hour(level)),
+                ConcordConfig.NIGHT_FACTOR.get(), ConcordConfig.OVERTIME_GROWTH.get(), ConcordConfig.fatigue());
+        data.setAwake(v, v.awake() + ticks);
         if (f != v.fatigue()) data.rested(v, f);
     }
 

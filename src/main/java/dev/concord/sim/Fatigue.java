@@ -28,11 +28,28 @@ public final class Fatigue {
 
     /**
      * Fatigue after so many hours of work: gainPerHour an hour, times how tiring the work is
-     * (tiring), times nightFactor if it's in the night's antisocial hours. Capped at max.
+     * (tiring), times nightFactor if it's in the night's antisocial hours, and harder going past
+     * the baseline since they last slept (see {@link #effort}; before: hours worked since then).
+     * Capped at max.
      */
-    public static double afterWorking(double fatigue, double hours, double tiring, boolean night, double nightFactor, Params p) {
-        double add = Math.max(0, hours) * Math.max(0, tiring) * p.gainPerHour() * (night ? Math.max(0, nightFactor) : 1);
+    public static double afterWorking(double fatigue, double before, double hours, double tiring, boolean night, double nightFactor,
+                                      double growth, Params p) {
+        double h = Math.max(0, hours), from = Math.max(0, before);
+        double add = effort(from, from + h, p.baselineHours(), growth) * Math.max(0, tiring) * p.gainPerHour()
+                * (night ? Math.max(0, nightFactor) : 1);
         return Math.max(0, Math.min(p.max(), fatigue + add));
+    }
+
+    /**
+     * How hard the hours from a to b (hours worked since they last slept) are, in plain hours: one
+     * each up to the baseline, then each hour past it harder by growth for every hour already
+     * past it (the 1st hour over at 1 + growth/2 on average, the 2nd at 1 + 1.5 growth, ...).
+     */
+    public static double effort(double a, double b, double baseline, double growth) {
+        if (b <= a) return 0;
+        double g = Math.max(0, growth);
+        double from = Math.max(a, baseline), past = Math.max(0, b - from);
+        return (b - a) + g / 2 * ((b - baseline) * (b - baseline) - (from - baseline) * (from - baseline)) * (past > 0 ? 1 : 0);
     }
 
     /**
@@ -62,9 +79,14 @@ public final class Fatigue {
         return Math.max(0, Math.min(p.max(), f));
     }
 
-    /** Strained days after a day that peaked at this fatigue: up one if it went over the threshold, else down one. */
+    /** Strained days after a day ending with this fatigue: up one while over the threshold, else down one (the forecast's). */
     public static int strainAfterDay(int strain, double fatigue, Params p) {
-        return fatigue > p.threshold() ? strain + 1 : Math.max(0, strain - 1);
+        return strainAfterDay(strain, fatigue, 0, p);
+    }
+
+    /** Strained days after a day that peaked at this fatigue: up one if it went past the threshold by more than slack, else down one. */
+    public static int strainAfterDay(int strain, double peak, double slack, Params p) {
+        return peak > p.threshold() + Math.max(0, slack) ? strain + 1 : Math.max(0, strain - 1);
     }
 
     /** Loyalty's work factor for an employed villager: 1, less for each strained day past the grace. */

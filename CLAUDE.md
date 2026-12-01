@@ -305,13 +305,17 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Births pick a second parent (`Births.otherParent`); traits still come from the expecting parent so
   birth traces replay. `Births.age` gives each villager a birthday and lifespan once
   (`villagers.lifespanDays` ± `lifespanSpread`) and `Villagers.oldAge` ends them. The forecast doesn't age.
-- **Fatigue** builds as villagers work (the owner's design): every pass worked adds ticks/1000 ×
-  `gainPerHour` × the profession's tiring (`Professions.Profession.tiring`, config `<block>Fatigue`:
-  farm 1, bake 1, study 0.6) × `nightFactor` (1.25) in the antisocial `nightHours` (22–06)
-  (`Productivity.worked`/`tire` → `Fatigue.afterWorking`, called where experience is added); walking
-  outside work hours tires at 1. A standard 8 h day adds 8, a night's sleep takes ~10 off. The day roll
-  only settles strain, from the day's peak (`VillagerRecord.peak`, saved) over `threshold` (10). The
-  forecast still uses `Fatigue.afterDay`.
+- **Fatigue** builds as villagers work (the owner's design): every pass worked adds `gainPerHour` ×
+  the profession's tiring (`Professions.Profession.tiring`, config `<block>Fatigue`: farm 1, bake 1,
+  study 0.6) × `nightFactor` (1.1) in the antisocial `nightHours` (22–06), and past `baselineHours`
+  worked since they last slept each hour is harder (`Fatigue.effort`, `overtimeGrowth` 0.25: the 9th
+  hour 1.125×, the 10th 1.375×; `VillagerRecord.awake`, saved, reset by a whole block of sleep)
+  (`Productivity.worked`/`tire` → `Fatigue.afterWorking`, called where experience is added). Walking
+  doesn't tire (the owner's call; it still counts for hunger). A standard 8 h day adds 8 and a
+  night's sleep takes ~10 off. Output drops past `threshold` (8). The day roll only settles strain:
+  a day whose peak (`VillagerRecord.peak`, saved) went past threshold + `strainSlack` (1). So a night
+  shift (8.8) costs a little output and no loyalty; overtime strains. The forecast still uses
+  `Fatigue.afterDay`.
 - **Sleep** (`settlement/Sleep`): sleep takes fatigue off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`; 1 fatigue an hour by default, the owner's call). `Sleep.wantsRest`:
   off shift and night, or by day when not at a sitting: night workers (timetable touches `nightHours`) until rested, others a nap past the threshold. Bodies: housed (a bed from
   `Homes.homeOf`) sleep in it with the old walking code; unhoused lie down (`Pose.SLEEPING` only, no

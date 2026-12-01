@@ -32,6 +32,8 @@ public final class VillagerRecord {
     private int strainDays;
     /** The most fatigue they've carried this work day: a day that peaks over the threshold counts towards strain. */
     private double peak;
+    /** Ticks worked since they last slept (a whole sleepHours): past the baseline, work gets harder. */
+    private long awake;
     /** The colony timetable they keep ("" for the standard day), and where each of its farm/study blocks goes. */
     private String timetable = "";
     private final java.util.Map<Integer, net.minecraft.core.BlockPos> shiftPlaces = new java.util.HashMap<>();
@@ -290,6 +292,14 @@ public final class VillagerRecord {
         });
     }
 
+    public long awake() {
+        return awake;
+    }
+
+    void setAwake(long ticks) {
+        awake = Math.max(0, ticks);
+    }
+
     public double peak() {
         return Math.max(peak, fatigue);
     }
@@ -332,6 +342,7 @@ public final class VillagerRecord {
         t.put("worked", w);
         if (fatigue > 0) t.putDouble("fatigue", fatigue);
         if (peak > 0) t.putDouble("peak", peak);
+        if (awake > 0) t.putLong("awake", awake);
         if (workToday > 0) t.putLong("workToday", workToday);
         if (workDay >= 0) t.putLong("workDay", workDay);
         if (strainDays > 0) t.putInt("strain", strainDays);
@@ -376,6 +387,7 @@ public final class VillagerRecord {
         for (String k : w.getAllKeys()) v.worked.put(k, w.getLong(k));
         v.fatigue = t.getDouble("fatigue");
         v.peak = t.getDouble("peak");
+        v.awake = t.getLong("awake");
         v.workToday = t.getLong("workToday");
         v.workDay = t.contains("workDay") ? t.getLong("workDay") : -1;
         v.strainDays = t.getInt("strain");

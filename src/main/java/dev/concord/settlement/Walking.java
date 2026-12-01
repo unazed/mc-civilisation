@@ -284,8 +284,7 @@ public final class Walking {
             double owed = OWED.getOrDefault(v.id(), 0.0) + t.outside() * 100 / 24000.0;
             long whole = (long) owed;
             OWED.put(v.id(), owed - whole);
-            data.addWalked(v, whole);
-            Productivity.tire(level, data, v, whole, 1); // walking to and from work tires like ordinary work
+            data.addWalked(v, whole); // hunger counts it; fatigue doesn't (the owner's call: the walk to work isn't overwork)
         }
     }
 

@@ -261,7 +261,8 @@ public final class ConcordData extends SavedData {
             v.startWorkDay(day, v.fatigue(), v.strainDays());
         } else {
             // Fatigue builds as they work and comes off as they sleep (Productivity.tire, Sleep): the day only settles strain.
-            v.startWorkDay(day, v.fatigue(), dev.concord.sim.Fatigue.strainAfterDay(v.strainDays(), v.peak(), p));
+            v.startWorkDay(day, v.fatigue(), dev.concord.sim.Fatigue.strainAfterDay(v.strainDays(), v.peak(),
+                    dev.concord.ConcordConfig.STRAIN_SLACK.get(), p));
         }
         setDirty();
     }
@@ -288,6 +289,13 @@ public final class ConcordData extends SavedData {
     public void setBed(VillagerRecord v, net.minecraft.core.BlockPos bed) {
         if (java.util.Objects.equals(v.bed(), bed)) return;
         v.setBed(bed);
+        setDirty();
+    }
+
+    /** Ticks a villager has worked since they last slept. */
+    public void setAwake(VillagerRecord v, long ticks) {
+        if (v.awake() == ticks) return;
+        v.setAwake(ticks);
         setDirty();
     }
 
