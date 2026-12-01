@@ -119,6 +119,10 @@ public class FarmWorkGoal extends Goal implements Described {
     private boolean choose(ServerLevel level) {
         boolean duty = onDuty(level);
         boolean carrying = villager.carriedCount() > 0;
+        // A baker's load is their batch: off the farm, it's the bake goal's to carry.
+        if (!duty && record(level).map(v -> dev.concord.settlement.Bakehouses.of(level, ConcordData.get(level.getServer()), v) != null).orElse(false)) {
+            return false;
+        }
         if (!carrying) {
             laden = false;
             stops.clear();

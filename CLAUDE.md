@@ -170,9 +170,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   any furnace fuel on the bakehouse's allow-list (`ConcordData.fuels`; coal and charcoal until the
   chief chooses, in part 3's screen), the longest-burning first, 200 ticks of burn a loaf; what a
   fuel burns past the need stays as the bakehouse's heat (`ConcordData.heat`, saved). `Logistics`
-  treats farms and bakehouses alike as worked structures (links, goods, rules, the page). For now
-  bakers with a body in the world are worked by the pass too and just idle. Part 2b: the baker in
-  the world (fetch, mill, bake, haul; the takes-from link walked). Part 3: the Bakehouse screen (mock first). Part 4: flour's and bread's labour
+  treats farms and bakehouses alike as worked structures (links, goods, rules, the page). Part 2b
+  (done): the baker in the world (`entity/BakeWorkGoal`), and the pass only works for bakers without
+  a body. A batch on foot: `Bakehouses.fetch` plans stops at the stockpiles it takes from (wheat or
+  flour, and the fuel the heat doesn't cover), `pickUp` takes them into the hands; a quern held with
+  `Bakehouses.station` (one baker a station, a claim renewed with `hold`), stood at for the milling's
+  ticks (skill × productivity a tick), wheat in hand becomes flour; an oven the same for the share
+  `Logistics.toBake` keeps, burning fuel from the hands into the bakehouse's heat; then the haul, as a
+  farmer's (`Logistics.round`, its own copy of the stop-to-stop code for now). Off shift, what's held
+  is carried to the stockpiles as it is. `FarmWorkGoal` leaves a baker's load alone. Part 3: the Bakehouse screen (mock first). Part 4: flour's and bread's labour
   value, and the chains page's steps to built (see Discussed but not built for what's settled). Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
@@ -197,7 +203,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 | `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, and its work by the pass), `Deposits`, `Marking`, `StructureInfo` |
 | `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Baking` (a bakehouse's batches and fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
-| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
+| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `BakeWork`, `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |

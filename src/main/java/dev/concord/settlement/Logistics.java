@@ -100,6 +100,12 @@ public final class Logistics {
         return out;
     }
 
+    /** The controllers of the stockpiles a structure takes from, in order: those on its list, else all of the settlement's. */
+    public static List<BlockPos> sourcePlaces(ServerLevel level, ConcordData data, Settlement s, BlockPos structure) {
+        List<BlockPos> list = listed(level, data, s, structure, ConcordData.LINK_FROM);
+        return list != null ? list : stores(level, data, s);
+    }
+
     /** The stockpiles a farm delivers to, in order; null while it has no list (then the nearest by path, or any). */
     public static List<BlockPos> deliveries(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         return listed(level, data, s, farm, ConcordData.LINK_TO);

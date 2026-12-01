@@ -68,6 +68,7 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         goalSelector.addGoal(1, new EatGoal(this));
         goalSelector.addGoal(2, new FarmWorkGoal(this));
         goalSelector.addGoal(2, new StudyGoal(this));
+        goalSelector.addGoal(2, new BakeWorkGoal(this));
         goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 0.6));
         goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 0.5));
         goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 6f));

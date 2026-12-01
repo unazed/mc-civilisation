@@ -40,8 +40,10 @@ import java.util.Set;
  *
  * <p>The work (sim.Baking) goes a batch at a time: wheat (and fuel) from the stockpiles the
  * bakehouse takes from, milled, the share its rules for flour keep baked, and the flour and bread
- * shared out by its rules (Logistics). For now every baker's work is done by the pass, as time
- * saved up until there's enough for a batch, whether or not they have a body in the world.
+ * shared out by its rules (Logistics). A baker in the world walks it (entity.BakeWorkGoal): to
+ * the stockpiles for the inputs, to a quern, to an oven, then round the stockpiles with what was
+ * made. For bakers without a body it's done by the pass, as time saved up until there's enough
+ * for a whole batch.
  */
 public final class Bakehouses {
     private Bakehouses() {
@@ -202,36 +204,162 @@ public final class Bakehouses {
         for (; n > 0; n -= max) out.add(new ItemStack(item, (int) Math.min(n, max)));
     }
 
-    /**
-     * Works one batch if there's one to work and the stockpiles would take any of what it makes:
-     * takes the wheat (or flour) and whatever fuel the ovens' heat doesn't cover, and shares out
-     * the flour and bread. The work it took, or -1 if nothing was done.
-     */
-    private static double batch(ServerLevel level, ConcordData data, Settlement s, BlockPos controller, Stations st, double ticks) {
-        String dim = SettlementService.dimensionId(level);
+    /** A batch as planned from what's in the stockpiles right now: the batch, the fuel to take for it, and the heat already there. */
+    private record Planned(Baking.Batch batch, List<Baking.Burnt> fuel, long heat) {
+    }
+
+    /** The batch a bakehouse would work now, or null: nothing to work, or the stockpiles would take none of what it makes. */
+    private static Planned plan(ServerLevel level, ConcordData data, Settlement s, BlockPos controller, Stations st) {
         Baking.Rules r = Baking.STANDARD;
         List<Stockpile> stores = Logistics.sources(level, data, s, controller);
-        Item wheat = Items.WHEAT, flour = Planting.item(FLOUR), bread = Planting.item(BREAD);
         List<Baking.Fuel> fuel = fuelIn(level, data, controller, stores);
-        long heat = data.heat(dim, controller), burn = heat;
+        long heat = data.heat(SettlementService.dimensionId(level), controller), burn = heat;
         for (Baking.Fuel f : fuel) burn += f.burn() * f.count();
-        Baking.Batch b = Baking.batch(carry(), new Baking.Supply(count(stores, wheat), count(stores, flour), burn),
+        Baking.Batch b = Baking.batch(carry(), new Baking.Supply(count(stores, Items.WHEAT), count(stores, Planting.item(FLOUR)), burn),
                 !st.querns().isEmpty(), !st.ovens().isEmpty(), n -> Logistics.toBake(level, data, s, controller, n, !st.ovens().isEmpty()), r);
-        if (b.empty() || ticks < b.ticks()) return -1;
+        if (b.empty()) return null;
         List<ItemStack> made = new ArrayList<>();
-        add(made, flour, b.flourOut());
-        add(made, bread, b.loaves());
-        if (!Logistics.takes(level, data, s, controller, made)) return -1;
-        if (take(level, s, stores, wheat, b.wheat()) < b.wheat() || take(level, s, stores, flour, b.flourIn()) < b.flourIn()) {
+        add(made, Planting.item(FLOUR), b.flourOut());
+        add(made, Planting.item(BREAD), b.loaves());
+        if (!Logistics.takes(level, data, s, controller, made)) return null;
+        return new Planned(b, Baking.fuel(b.burn(r) - heat, fuel), heat);
+    }
+
+    /**
+     * Works one batch by the pass, if there's one to work and time for all of it: takes the wheat
+     * (or flour) and whatever fuel the ovens' heat doesn't cover, and shares out the flour and
+     * bread. The work it took, or -1 if nothing was done.
+     */
+    private static double batch(ServerLevel level, ConcordData data, Settlement s, BlockPos controller, Stations st, double ticks) {
+        Planned p = plan(level, data, s, controller, st);
+        if (p == null || ticks < p.batch().ticks()) return -1;
+        Baking.Batch b = p.batch();
+        Baking.Rules r = Baking.STANDARD;
+        List<Stockpile> stores = Logistics.sources(level, data, s, controller);
+        if (take(level, s, stores, Items.WHEAT, b.wheat()) < b.wheat() || take(level, s, stores, Planting.item(FLOUR), b.flourIn()) < b.flourIn()) {
             DebugLog.log(level.getServer(), "bakehouse", "A batch at " + controller.toShortString() + " came up short of what was counted");
         }
-        for (Baking.Burnt use : Baking.fuel(b.burn(r) - heat, fuel)) {
+        long heat = p.heat();
+        for (Baking.Burnt use : p.fuel()) {
             Item item = Planting.item(use.item());
             heat += take(level, s, stores, item, use.count()) * burn(item);
         }
-        data.setHeat(dim, controller, heat - b.burn(r));
+        data.setHeat(SettlementService.dimensionId(level), controller, heat - b.burn(r));
+        List<ItemStack> made = new ArrayList<>();
+        add(made, Planting.item(FLOUR), b.flourOut());
+        add(made, Planting.item(BREAD), b.loaves());
         Logistics.deliver(level, data, s, controller, made);
         return b.ticks();
+    }
+
+    // ---- a baker in the world ----
+
+    /** One stop of a fetch: a stockpile, where to stand by it, and what to take. */
+    public record Fetch(BlockPos store, Access.Destination at, Map<Item, Integer> take) {
+    }
+
+    /**
+     * Where a baker goes for a batch's inputs: each stockpile the bakehouse takes from that holds
+     * some of them and can be stood by, in order, and what to take there. Empty when there's no
+     * batch to work.
+     */
+    public static List<Fetch> fetch(ServerLevel level, ConcordData data, Settlement s, BlockPos controller) {
+        Planned p = plan(level, data, s, controller, stations(level, controller));
+        if (p == null) return List.of();
+        Map<Item, Long> need = new java.util.LinkedHashMap<>();
+        if (p.batch().wheat() > 0) need.put(Items.WHEAT, p.batch().wheat());
+        if (p.batch().flourIn() > 0) need.put(Planting.item(FLOUR), p.batch().flourIn());
+        for (Baking.Burnt f : p.fuel()) need.put(Planting.item(f.item()), f.count());
+        List<Fetch> out = new ArrayList<>();
+        for (BlockPos c : Logistics.sourcePlaces(level, data, s, controller)) {
+            Optional<Stockpile> sp = Stockpile.open(level, c);
+            Access.Destination at = sp.isEmpty() ? null : Jobs.stockpileDestination(level, data, s, c);
+            if (at == null) continue;
+            Map<Item, Integer> take = new java.util.LinkedHashMap<>();
+            for (Map.Entry<Item, Long> e : need.entrySet()) {
+                long n = Math.min(e.getValue(), count(List.of(sp.get()), e.getKey()));
+                if (n <= 0) continue;
+                take.put(e.getKey(), (int) n);
+                e.setValue(e.getValue() - n);
+            }
+            if (!take.isEmpty()) out.add(new Fetch(c, at, take));
+        }
+        return out;
+    }
+
+    /** At a fetch's stop: takes what was planned out of the stockpile (a draw for use), as far as it's still there. */
+    public static void pickUp(ServerLevel level, Settlement s, dev.concord.entity.ConcordVillager baker, Fetch fetch) {
+        Optional<Stockpile> sp = Stockpile.open(level, fetch.store());
+        if (sp.isEmpty()) return;
+        fetch.take().forEach((item, n) -> {
+            ItemStack out = sp.get().extract(new ItemStack(item), n);
+            if (out.isEmpty()) return;
+            Economy.drew(level.getServer(), s, out, out.getCount(), dev.concord.data.EconomyData.USE);
+            baker.carry(List.of(out));
+        });
+    }
+
+    /** Stations in use: who's at each, and until when the claim holds without being renewed. */
+    private record Claim(java.util.UUID by, long until) {
+    }
+
+    private static final Map<String, Claim> CLAIMS = new HashMap<>();
+
+    /**
+     * A station of a bakehouse for this baker to work at: the one they already hold, else the
+     * nearest nobody holds that can be stood by. Holding it lasts 10 s unless asked for again.
+     * Null if there's none.
+     */
+    public static Access.Destination station(ServerLevel level, ConcordData data, BlockPos controller, boolean quern,
+                                             dev.concord.entity.ConcordVillager baker) {
+        String dim = SettlementService.dimensionId(level);
+        long now = level.getGameTime();
+        Stations st = stations(level, controller);
+        RoomScanner.Result room = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
+        if (!room.ok()) return null;
+        Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(dim, controller));
+        List<BlockPos> order = new ArrayList<>(quern ? st.querns() : st.ovens());
+        order.sort(Comparator.comparingDouble(p -> p.distSqr(baker.blockPosition())));
+        BlockPos mine = null;
+        for (BlockPos p : order) {
+            Claim c = CLAIMS.get(dim + "@" + p.asLong());
+            if (c != null && c.until() > now && c.by().equals(baker.getUUID())) mine = p;
+        }
+        if (mine != null) {
+            order.remove(mine);
+            order.add(0, mine);
+        }
+        for (BlockPos p : order) {
+            Claim c = CLAIMS.get(dim + "@" + p.asLong());
+            if (c != null && c.until() > now && !c.by().equals(baker.getUUID())) continue;
+            Access.Destination at = Access.destination(level, p, List.of(p), working);
+            if (at == null) continue;
+            CLAIMS.put(dim + "@" + p.asLong(), new Claim(baker.getUUID(), now + 200));
+            return at;
+        }
+        return null;
+    }
+
+    /** Keeps a station held by the baker working (or walking to) it; nothing if someone else has it. */
+    public static void hold(ServerLevel level, BlockPos station, dev.concord.entity.ConcordVillager baker) {
+        String key = SettlementService.dimensionId(level) + "@" + station.asLong();
+        Claim c = CLAIMS.get(key);
+        long now = level.getGameTime();
+        if (c == null || c.until() <= now || c.by().equals(baker.getUUID())) CLAIMS.put(key, new Claim(baker.getUUID(), now + 200));
+    }
+
+    /** A bakehouse's heat taken up or added to, as a baker burns fuel and bakes. */
+    public static void heat(ServerLevel level, ConcordData data, BlockPos controller, long change) {
+        String dim = SettlementService.dimensionId(level);
+        data.setHeat(dim, controller, data.heat(dim, controller) + change);
+    }
+
+    /** The bakehouse a villager is working now, else the first they're down for, or null. */
+    public static BlockPos of(ServerLevel level, ConcordData data, VillagerRecord v) {
+        BlockPos now = Shifts.workingAt(level, v);
+        if (now != null && isBakehouse(level, now)) return now;
+        for (BlockPos p : Shifts.placesOf(data, v)) if (isBakehouse(level, p)) return p;
+        return null;
     }
 
     /** Each pass: every bakehouse's bakers at work add their time, and batches are worked as there's time for them. */
@@ -243,6 +371,7 @@ public final class Bakehouses {
             BlockPos w = Shifts.workingAt(level, v);
             if (w == null || !houses.contains(w)) continue;
             data.addWorked(v, BAKER, 100);
+            if (Jobs.inPerson(level, v)) continue; // a baker in the world works their own batches (BakeWorkGoal)
             worked.merge(w, 100 * Productivity.multiplier(v) * Techs.skill(v.worked(BAKER)).multiplier * Walking.workShare(level, data, s, v, w),
                     Double::sum);
         }
