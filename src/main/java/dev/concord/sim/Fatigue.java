@@ -37,7 +37,7 @@ public final class Fatigue {
 
     /**
      * Sleep: so many hours asleep in one stretch so far. Each whole block of blockHours takes
-     * perBlock off (less of it sleeping rough: the caller scales perBlock). Returns the blocks completed
+     * perBlock off. Returns the blocks completed
      * between before and after hours of the stretch.
      */
     public static int blocksSlept(double before, double after, double blockHours) {

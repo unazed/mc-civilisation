@@ -17,10 +17,9 @@ import java.util.UUID;
  * Sleep, which is what takes fatigue off. Villagers rest at night when they aren't on shift, and
  * by day too (a nap) while their fatigue is past the threshold and they've nothing on: off shift,
  * and not at a sitting hour. Each whole block of sleepHours asleep in one stretch takes
- * restPerSleep off; waking starts the count again. In a bed that's the whole of it; sleeping rough
- * each block takes roughSleep's share of it off (the hours count the same, so a night rough is as
- * many blocks as a night in bed). A body counts while it's lying down; a villager without one (or stranded)
- * counts whenever they'd rest, in their own bed if they have one.
+ * restPerSleep off; waking starts the count again. A bed or the bare ground rests them the same (the
+ * owner's call: what sleeping rough costs is housing, in loyalty). A body counts while it's lying
+ * down; a villager without one (or stranded) counts whenever they'd rest.
  */
 public final class Sleep {
     private Sleep() {
@@ -37,17 +36,14 @@ public final class Sleep {
         return !Economy.slots(data, v).contains(Shifts.hour(level));
     }
 
-    /** How well a villager is resting right now: 1 in a bed, the rough share without one, 0 awake. */
+    /** Whether a villager is asleep right now (1) or not (0): in a bed or lying rough, it rests them the same. */
     private static double rate(ServerLevel level, ConcordData data, VillagerRecord v) {
-        double rough = ConcordConfig.SLEEP_ROUGH.get();
         boolean body = v.entity() != null && !Stranded.is(v.id()) && level.getEntity(v.entity()) instanceof ConcordVillager;
         if (body) {
             ConcordVillager c = (ConcordVillager) level.getEntity(v.entity());
-            if (c.isSleeping()) return 1; // in a bed
-            return c.hasPose(Pose.SLEEPING) ? rough : 0; // lying down where they are
+            return c.isSleeping() || c.hasPose(Pose.SLEEPING) ? 1 : 0; // in a bed, or lying down where they are
         }
-        if (!wantsRest(level, data, v)) return 0;
-        return Homes.homeOf(v.id()) != null ? 1 : rough;
+        return wantsRest(level, data, v) ? 1 : 0;
     }
 
     /** Every pass (100 ticks): each villager's sleep counts on, and whole blocks of it take fatigue off. */
@@ -59,7 +55,6 @@ public final class Sleep {
                 STRETCH.remove(v.id()); // awake: only whole blocks in one stretch count
                 continue;
             }
-            // The stretch counts real hours, bed or not; what a block takes off is scaled by how well they're sleeping.
             double before = STRETCH.getOrDefault(v.id(), 0.0), after = before + 100 / 1000.0;
             STRETCH.put(v.id(), after);
             int blocks = Fatigue.blocksSlept(before, after, block);

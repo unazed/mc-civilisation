@@ -251,10 +251,6 @@ public final class ConcordConfig {
             .comment("Hours asleep, in one stretch, that take restPerSleep off.")
             .defineInRange("sleepHours", 4.0, 0.1, 24.0);
 
-    public static final ModConfigSpec.DoubleValue SLEEP_ROUGH = BUILDER
-            .comment("How much of restPerSleep a block of sleep takes off without a bed (0.75 = three quarters).")
-            .defineInRange("roughSleep", 0.75, 0.0, 1.0);
-
     public static final ModConfigSpec.DoubleValue FATIGUE_THRESHOLD = BUILDER
             .comment("Fatigue a villager carries before their output drops.")
             .defineInRange("threshold", 8.0, 0.0, 1000.0);

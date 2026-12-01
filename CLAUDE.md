@@ -309,7 +309,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   it off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`). `Sleep.wantsRest`:
   off shift and night, or a nap past the threshold when not at a sitting. Bodies: housed (a bed from
   `Homes.homeOf`) sleep in it with the old walking code; unhoused lie down (`Pose.SLEEPING` only, no
-  sleeping pos): the hours count the same, each block takes `roughSleep` (0.75) of `restPerSleep` off. Without a body: counted by the same rule. The forecast still rests by
+  sleeping pos): it rests them exactly as a bed does (the owner's call; `roughSleep` is gone). Without a body: counted by the same rule. The forecast still rests by
   the day (`Fatigue.afterDay`, `restPerDay`).
 - **Everything is path-based.** A `Destination` is blocks plus stand spots; only complete paths count.
   Unloaded villagers are judged from the Town Hall's working space (`Access.hallKey`).
