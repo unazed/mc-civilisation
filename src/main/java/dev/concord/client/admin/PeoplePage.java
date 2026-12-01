@@ -220,7 +220,7 @@ public final class PeoplePage implements Page {
             y += ROW;
         }
         if (v.work().walk().isPresent()) {
-            y = walking(g, ui, x, y, v.work().walk().get());
+            y = walking(g, ui, x, y, v.id(), v.work().walk().get());
         }
         y += 4;
         y = skill(g, ui, x, y, "farmer", v.work().farmed());
@@ -245,13 +245,14 @@ public final class PeoplePage implements Page {
         TimetablesPage.strip(g, ui, tt, t, x, y, Math.max(1, Math.min(8, d.w() / 24)), true);
     }
 
-    /** "Walking  1.4 h a day" (amber when it takes over a tenth of the shift), hover for the legs. */
-    private static int walking(GuiGraphics g, UiContext ui, int x, int y, AdminSnapshotPayload.WalkView w) {
+    /** "Walking  1.4 h a day" (amber when it takes over a tenth of the shift): hover for the legs, click to see them walked in the world. */
+    private int walking(GuiGraphics g, UiContext ui, int x, int y, UUID villager, AdminSnapshotPayload.WalkView w) {
         var font = ui.font();
         Component value = Component.translatable("concord.screen.admin.walking_day", fmt((w.inWork() + w.outside()) / 1000.0));
         g.drawString(font, Component.translatable("concord.screen.admin.walking"), x, y, WHITE);
         boolean heavy = w.shift() > 0 && w.inWork() > 0.1 * w.shift();
-        g.drawString(font, value, x + 70, y, heavy ? AMBER : GREY);
+        links.act(g, ui, value, x + 70, y, heavy ? AMBER : LINK,
+                () -> ClientState.showWalk(java.util.Optional.of(villager), BlockPos.ZERO, BlockPos.ZERO));
         List<Component> tip = new ArrayList<>();
         tip.add(Component.translatable("concord.screen.admin.tip.walk_split", fmt(w.inWork() / 1000.0), fmt(w.outside() / 1000.0)).withColor(GOLD));
         String[] keys = {"home_hall", "hall_work"};

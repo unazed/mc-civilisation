@@ -320,7 +320,12 @@ public final class LogisticsPage implements Page {
             int room = Math.max(0, r.w() - lw - cut - 6);
             if (ui.font().width(name) > room) name = ui.font().plainSubstrByWidth(name, Math.max(0, room - ui.font().width("…"))) + "…";
             links.act(g, ui, Component.literal(name), r.x(), y, LINK, () -> graph.select(other));
-            g.drawString(ui.font(), length, r.right() - lw - cut, y, GREY);
+            if (l.carried() && !Double.isNaN(l.blocks())) {
+                links.act(g, ui, Component.literal(length), r.right() - lw - cut, y, LINK,
+                        () -> ClientState.showWalk(java.util.Optional.empty(), l.from(), l.to()));
+            } else {
+                g.drawString(ui.font(), length, r.right() - lw - cut, y, GREY);
+            }
             if (editable) {
                 // A carried link is the farm's to drop; a drawn one belongs to whoever takes from the stockpile.
                 BuildingView structure = byId.get(key(l.carried() ? l.from() : l.to())), store = byId.get(key(l.carried() ? l.to() : l.from()));

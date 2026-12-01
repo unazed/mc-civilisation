@@ -84,6 +84,10 @@ public final class ClientHooks {
         ClientState.market = payload;
     }
 
+    public static void onWalkTrace(dev.concord.network.WalkTracePayload payload) {
+        ClientState.trace(payload.legs());
+    }
+
     public static void onHighlight(HighlightPayload payload) {
         ClientState.highlight(payload.blocks(), payload.red());
     }

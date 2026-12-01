@@ -88,15 +88,61 @@ public final class Walking {
         long now = level.getGameTime();
         Known k = LENGTHS.get(key);
         if (k != null && now - k.at() < FRESH) return k.blocks();
-        double blocks = Double.NaN;
-        PathfinderMob probe = Access.probe(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
-        Set<BlockPos> spots = around(level, to);
-        if (probe != null && !spots.isEmpty()) {
-            Path p = probe.getNavigation().createPath(spots, 0);
-            if (p != null && p.canReach()) blocks = length(p);
-        }
+        Path p = plan(level, from, to);
+        double blocks = p == null ? Double.NaN : length(p);
         LENGTHS.put(key, new Known(blocks, now));
         return blocks;
+    }
+
+    /** The whole path from a stand spot to the space around a block, or null. */
+    private static Path plan(ServerLevel level, BlockPos from, BlockPos to) {
+        PathfinderMob probe = Access.probe(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
+        Set<BlockPos> spots = around(level, to);
+        if (probe == null || spots.isEmpty()) return null;
+        Path p = probe.getNavigation().createPath(spots, 0);
+        return p != null && p.canReach() ? p : null;
+    }
+
+    /** One walk for showing in the world: planned now, the way its length was measured. Nothing is added when there's no path. */
+    private static void leg(ServerLevel level, List<dev.concord.network.WalkTracePayload.Leg> out, int kind, BlockPos from, BlockPos to) {
+        Path p = from == null || to == null ? null : plan(level, from, to);
+        if (p == null) return;
+        List<BlockPos> nodes = new java.util.ArrayList<>();
+        for (int i = 0; i < p.getNodeCount(); i++) nodes.add(p.getNode(i).asBlockPos());
+        out.add(new dev.concord.network.WalkTracePayload.Leg(kind, nodes));
+    }
+
+    /**
+     * Sends the paths behind a walking figure, for drawing in the world: a villager's day (home to
+     * the Hall, the Hall to work, and a farmer's walk to the stockpile), or one farm's walk to a
+     * stockpile. Only for someone who may build in the settlement, in its dimension.
+     */
+    public static void trace(net.minecraft.server.level.ServerPlayer player, dev.concord.network.WalkRequestPayload request) {
+        ServerLevel level = player.serverLevel();
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        List<dev.concord.network.WalkTracePayload.Leg> legs = new java.util.ArrayList<>();
+        if (request.villager().isPresent()) {
+            VillagerRecord v = data.villager(request.villager().get()).orElse(null);
+            Settlement s = v == null ? null : data.settlement(v.settlementId()).orElse(null);
+            if (s == null || !s.dimension().equals(dim) || !SettlementService.canBuild(player, data, s)) return;
+            List<BlockPos> places = Shifts.placesOf(data, v);
+            BlockPos hall = hallSpot(level, data, s);
+            if (places.isEmpty() || hall == null || !level.isLoaded(places.get(0))) return;
+            BlockPos work = places.get(0), home = homeSpot(level, data, s, v);
+            if (home != null && !home.equals(hall)) leg(level, legs, dev.concord.network.WalkTracePayload.HOME_TO_HALL, home, s.townHall());
+            leg(level, legs, dev.concord.network.WalkTracePayload.HALL_TO_WORK, hall, work);
+            if (Farms.isFarm(level, work)) {
+                leg(level, legs, dev.concord.network.WalkTracePayload.WORK_TO_STOCKPILE, standNear(level, work), stockpileFor(level, data, s, work));
+            }
+        } else {
+            if (!level.isLoaded(request.from()) || !level.isLoaded(request.to()) || !Farms.isFarm(level, request.from())) return;
+            Settlement s = data.claimOwner(dim, ChunkPos.asLong(request.from())).orElse(null);
+            if (s == null || !SettlementService.canBuild(player, data, s) || !Logistics.stores(level, data, s).contains(request.to())) return;
+            leg(level, legs, dev.concord.network.WalkTracePayload.WORK_TO_STOCKPILE, standNear(level, request.from()), request.to());
+        }
+        if (legs.isEmpty()) player.displayClientMessage(net.minecraft.network.chat.Component.translatable("concord.walk.no_path"), true);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new dev.concord.network.WalkTracePayload(legs));
     }
 
     /** The standable cells in the 3 × 3 × 3 around a block (the block's own cell too, when it's one). */

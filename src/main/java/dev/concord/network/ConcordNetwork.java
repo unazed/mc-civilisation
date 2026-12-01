@@ -114,6 +114,13 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(WalkRequestPayload.TYPE, WalkRequestPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Walking.trace(player, payload);
+                    }
+                }));
+
         registrar.playToServer(LinkPayload.TYPE, LinkPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
@@ -247,6 +254,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(FarmViewPayload.TYPE, FarmViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openFarm(payload)));
+
+        registrar.playToClient(WalkTracePayload.TYPE, WalkTracePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onWalkTrace(payload)));
 
         registrar.playToClient(HighlightPayload.TYPE, HighlightPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onHighlight(payload)));

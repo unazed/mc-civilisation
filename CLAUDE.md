@@ -205,7 +205,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   the shift (bodiless harvests as a tick budget, desk research); outside it counts as work
   (`VillagerRecord.walked`, fed into hunger and fatigue). Farmers in the world carry harvests
   (`ConcordVillager.carried`, `farms.carry`) to the stockpile; `EatGoal` walks them to the Hall
-  at each sitting. Traces `TravelDay`. Not in the forecast yet.
+  at each sitting. Traces `TravelDay`. Not in the forecast yet. Clicking a walking figure (People →
+  Work's "h a day", a carried link's length on the Logistics page) closes the menu and draws the
+  paths in the world for 30 s, or until one of the mod's screens opens (`WalkRequestPayload` →
+  `Walking.trace` plans them again → `WalkTracePayload`, `WorldOverlay.drawTrace`).
 - **Names:** villagers are renamed in People → Summary; Farms, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.

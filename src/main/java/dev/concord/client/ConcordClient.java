@@ -48,6 +48,12 @@ public final class ConcordClient {
         NeoForge.EVENT_BUS.addListener(WorldOverlay::onRenderLevel);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onLogout);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClickInput);
+        NeoForge.EVENT_BUS.addListener(ConcordClient::onScreenOpening);
+    }
+
+    /** A walk drawn in the world goes when one of the mod's screens is opened. */
+    private static void onScreenOpening(net.neoforged.neoforge.client.event.ScreenEvent.Opening event) {
+        if (event.getNewScreen() != null && event.getNewScreen().getClass().getName().startsWith("dev.concord.")) ClientState.clearTrace();
     }
 
     private static void registerKeys(RegisterKeyMappingsEvent event) {

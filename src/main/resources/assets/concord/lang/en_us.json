@@ -282,6 +282,7 @@
   "concord.screen.admin.today": "Today %s h · fatigue %s",
   "concord.screen.admin.walking": "Walking",
   "concord.screen.admin.walking_day": "%s h a day",
+  "concord.walk.no_path": "No path to show",
   "concord.screen.admin.coming_of_age": "Comes of age in %s d",
   "concord.screen.admin.resting": "Resting, %s d",
   "concord.screen.admin.born": "Born %s d ago",

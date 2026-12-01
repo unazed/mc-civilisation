@@ -64,6 +64,7 @@ public final class WorldOverlay {
                 drawMarks(pose, buffers, tool, dim, mc);
             }
             drawHighlight(pose, buffers);
+            drawTrace(pose, buffers);
         } else if (ClientState.bordersOn() && ClientState.borders().payload() != null
                 && ClientState.borders().payload().dimension().equals(dim)) {
             drawBorders(pose, buffers.getBuffer(RenderType.lines()), ClientState.borders().payload(),
@@ -218,6 +219,38 @@ public final class WorldOverlay {
         float r = 1f, g = ClientState.highlightRed() ? 0.25f : 0.85f, b = ClientState.highlightRed() ? 0.25f : 0.2f;
         VertexConsumer v = buffers.getBuffer(ConcordRenderTypes.XRAY_THICK);
         edges(pose, v, ClientState.highlightEdges(), r, g, b, a);
+        buffers.endBatch(ConcordRenderTypes.XRAY_THICK);
+    }
+
+    /** Home to the Hall, the Hall to work, work to the stockpile. */
+    private static final float[][] TRACE = {{0.45f, 0.7f, 1f}, {1f, 0.85f, 0.2f}, {0.45f, 1f, 0.55f}};
+
+    /**
+     * Walks asked for from a walking figure: a line along the ground from block to block, a small
+     * box where each starts and the block where it ends. Each walk has its colour and its own
+     * height, so two along the same ground both show.
+     */
+    private static void drawTrace(PoseStack pose, MultiBufferSource.BufferSource buffers) {
+        List<dev.concord.network.WalkTracePayload.Leg> legs = ClientState.traced();
+        if (legs.isEmpty()) {
+            return;
+        }
+        float a = ClientState.traceFade();
+        VertexConsumer v = buffers.getBuffer(ConcordRenderTypes.XRAY_THICK);
+        for (dev.concord.network.WalkTracePayload.Leg leg : legs) {
+            List<BlockPos> n = leg.nodes();
+            if (n.isEmpty()) continue;
+            float[] c = TRACE[Math.max(0, Math.min(TRACE.length - 1, leg.kind()))];
+            float up = 0.1f + 0.08f * leg.kind();
+            for (int i = 0; i + 1 < n.size(); i++) {
+                BlockPos p = n.get(i), q = n.get(i + 1);
+                line(pose, v, p.getX() + 0.5f, p.getY() + up, p.getZ() + 0.5f, q.getX() + 0.5f, q.getY() + up, q.getZ() + 0.5f, c[0], c[1], c[2], a);
+            }
+            BlockPos first = n.get(0), last = n.get(n.size() - 1);
+            LevelRenderer.renderLineBox(pose, v, new AABB(first.getX() + 0.3, first.getY(), first.getZ() + 0.3,
+                    first.getX() + 0.7, first.getY() + 0.4, first.getZ() + 0.7), c[0], c[1], c[2], a);
+            LevelRenderer.renderLineBox(pose, v, new AABB(last).deflate(0.05 + 0.03 * leg.kind()), c[0], c[1], c[2], a);
+        }
         buffers.endBatch(ConcordRenderTypes.XRAY_THICK);
     }
 

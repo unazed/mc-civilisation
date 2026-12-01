@@ -77,6 +77,35 @@ public final class ClientState {
     private static boolean highlightRed;
     private static long highlightUntil;
     public static final long HIGHLIGHT_MS = 5000;
+    /** Walks drawn in the world (from a walking figure that was clicked), and until when. */
+    private static List<dev.concord.network.WalkTracePayload.Leg> trace = List.of();
+    private static long traceUntil;
+    public static final long TRACE_MS = 30000;
+
+    public static void trace(List<dev.concord.network.WalkTracePayload.Leg> legs) {
+        trace = List.copyOf(legs);
+        traceUntil = System.currentTimeMillis() + TRACE_MS;
+    }
+
+    /** The walks to draw right now, or none once the time is up (or one of the mod's screens was opened). */
+    public static List<dev.concord.network.WalkTracePayload.Leg> traced() {
+        return System.currentTimeMillis() < traceUntil ? trace : List.of();
+    }
+
+    public static float traceFade() {
+        return Math.min(1f, (traceUntil - System.currentTimeMillis()) / 1000f);
+    }
+
+    public static void clearTrace() {
+        trace = List.of();
+        traceUntil = 0;
+    }
+
+    /** Asks for a walk to be shown, and steps out of the menu so it can be seen. */
+    public static void showWalk(java.util.Optional<java.util.UUID> villager, BlockPos from, BlockPos to) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.WalkRequestPayload(villager, from, to));
+        net.minecraft.client.Minecraft.getInstance().setScreen(null);
+    }
 
     /** When a screen last asked for fresh data, by screen kind and block. */
     private static final java.util.Map<String, Long> REFRESHES = new java.util.HashMap<>();
@@ -197,6 +226,7 @@ public final class ClientState {
         stockpile = null;
         highlight = List.of();
         highlightEdges = List.of();
+        clearTrace();
     }
 
     /** One claims snapshot plus a chunk-to-owner index for it. */
