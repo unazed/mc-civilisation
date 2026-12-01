@@ -358,6 +358,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   breaking a bed on a settlement's ground re-runs housing on the next tick (`Homes.touched`, from
   `SettlementIntegrity`'s block events). A bed marked occupied with nobody asleep in it is unmarked by
   its owner's sleep goal, and a body removed for good gets up first (`ConcordVillager.remove`).
+- **Finding a villager:** right-clicking a row in People closes the menu and makes their body glow
+  through walls for 30 s (`LocatePayload` → `Villagers.locate`, the vanilla glowing effect; nothing for one without a body).
 - **Names:** villagers are renamed in People → Summary; Farms, Bakehouses, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.

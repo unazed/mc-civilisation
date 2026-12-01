@@ -444,6 +444,13 @@ public final class Table<T> {
         return true;
     }
 
+    /** The row under the mouse, or null (the header, below the last row, outside). */
+    public T rowAt(Rect r, double mx, double my) {
+        if (!r.contains(mx, my) || my < r.y() + header()) return null;
+        int n = (int) Math.floor((my - r.y() - header() + scroll) / this.row);
+        return n < 0 || n >= rows.size() ? null : rows.get(n);
+    }
+
     /** The wheel: up and down, or sideways with shift when the columns don't fit. False if there's nothing to scroll. */
     public boolean scroll(Rect r, double mx, double my, double amount) {
         if (!r.contains(mx, my)) return false;

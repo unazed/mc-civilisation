@@ -479,6 +479,15 @@ public final class PeoplePage implements Page {
             if (!split.dragging()) ui.rebuild();
             return true;
         }
+        if (button == 1) { // right-click a name: the menu closes and their body glows for a while
+            VillagerView v = table.rowAt(split.left(body), x, y);
+            if (v == null) return false;
+            if (v.body().embodied()) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.LocatePayload(v.id()));
+                net.minecraft.client.Minecraft.getInstance().setScreen(null);
+            }
+            return true;
+        }
         String before = widgetKey();
         boolean used = table.click(ui, split.left(body), x, y, button);
         if (!before.equals(widgetKey())) ui.rebuild();
