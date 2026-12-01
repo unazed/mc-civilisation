@@ -195,7 +195,7 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
     }
 
     /** The standard container background: black outline, white top-left bevel, dark bottom-right bevel. */
-    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+    static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x + 1, y, x + w - 1, y + 1, 0xFF000000);
         g.fill(x + 1, y + h - 1, x + w - 1, y + h, 0xFF000000);
         g.fill(x, y + 1, x + 1, y + h - 1, 0xFF000000);
@@ -211,7 +211,7 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
     }
 
     /** A sunken area (dark top-left, white bottom-right), like a slot. */
-    private static void inset(GuiGraphics g, int x, int y, int w, int h) {
+    static void inset(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, SLOT_LIGHT);
         g.fill(x, y, x + w - 1, y + h - 1, SLOT_DARK);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, SLOT);

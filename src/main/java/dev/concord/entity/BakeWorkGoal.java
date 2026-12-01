@@ -10,7 +10,8 @@ import dev.concord.settlement.Planting;
 import dev.concord.settlement.Productivity;
 import dev.concord.settlement.Shifts;
 import dev.concord.settlement.Stranded;
-import dev.concord.sim.Baking;
+import dev.concord.block.OvenBlockEntity;
+import dev.concord.block.QuernBlockEntity;
 import dev.concord.sim.Techs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -32,28 +33,33 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * A baker works a batch through, on foot: to the stockpiles their bakehouse takes from for wheat
- * (or flour) and fuel, to a quern to mill, to an oven to bake the share the bakehouse keeps, then
- * round the stockpiles its rules send the flour and bread to. Milling and baking take the work's
- * time, stood at the station, quicker with skill. One baker holds a station at a time. Off shift,
- * whatever they're holding is carried to the stockpiles as it is.
+ * A baker at work, on foot. With empty hands: to the stockpiles their bakehouse takes from, for
+ * wheat for a free quern and the fuel the ovens are short of. The wheat goes into the quern and is
+ * milled stood there (quicker with skill), one baker a quern. Of the flour, the share the
+ * bakehouse's rules keep goes into an oven with the fuel, where it bakes by itself; the rest, and
+ * whatever bread the oven had ready, is carried round the stockpiles the rules send it to. A
+ * baker with no quern to work sees to the others' flour and the ovens the same way. When the
+ * shift ends what's in the querns and ovens stays there, and what's in the hands is carried to
+ * the stockpiles as it is.
  */
 public class BakeWorkGoal extends Goal implements Described {
     private static final double REACH = 2.5;
     private static final int REST_TICKS = 100, SKIP_TICKS = 600, WALK_LIMIT = 400;
 
-    private enum Phase { FETCH, MILL, BAKE, HAUL }
+    private enum Phase { FETCH, QUERN, OVEN, HAUL }
 
     private final ConcordVillager villager;
     private Phase phase;
     private Access.Destination target;
-    private int walking, restUntil;
-    /** Work done at the station so far, and what the job there takes (ticks). */
-    private double done, needed;
-    /** Loaves the bake under way makes. */
-    private long loaves;
-    /** This batch's flour has had its share baked (or there was nothing to bake it with): what's left leaves as flour. */
-    private boolean baked;
+    /** The quern or oven being walked to or worked at. */
+    private BlockPos station;
+    /** The quern held for the wheat being fetched. */
+    private BlockPos quern;
+    private int walking, restUntil, swings;
+    /** Flour in hand that's for the ovens; the rest of it leaves. */
+    private int toOven;
+    /** Whether the visit to a station under way has put anything in or taken anything out. */
+    private boolean moved;
     private final ArrayDeque<Bakehouses.Fetch> fetches = new ArrayDeque<>();
     private final ArrayDeque<Logistics.Stop> stops = new ArrayDeque<>();
     private final Set<BlockPos> visited = new HashSet<>();
@@ -98,11 +104,22 @@ public class BakeWorkGoal extends Goal implements Described {
         return Planting.item(Bakehouses.FLOUR);
     }
 
-    /** Burn they could give an oven: its heat, and the fuel in their hands. */
-    private long burn(ServerLevel level, BlockPos house) {
-        long burn = ConcordData.get(level.getServer()).heat(dev.concord.settlement.SettlementService.dimensionId(level), house);
-        for (ItemStack s : villager.carried()) burn += (long) Bakehouses.burn(s.getItem()) * s.getCount();
-        return burn;
+    private boolean holdingFuel() {
+        for (ItemStack s : villager.carried()) if (Bakehouses.burn(s.getItem()) > 0) return true;
+        return false;
+    }
+
+    private int handsFree() {
+        return Math.max(0, Bakehouses.carryLimit() - villager.carriedCount());
+    }
+
+    /** Places that couldn't be walked to a while ago. */
+    private Set<BlockPos> skipped() {
+        Set<BlockPos> out = new HashSet<>();
+        skip.forEach((pos, until) -> {
+            if (until > villager.tickCount) out.add(pos);
+        });
+        return out;
     }
 
     @Override
@@ -117,9 +134,10 @@ public class BakeWorkGoal extends Goal implements Described {
     }
 
     /**
-     * What to do next, and where: a haul or a fetch under way first; then, on shift, the batch in
-     * hand (mill its wheat, bake its flour's share), then carry what's made, then fetch another.
-     * Off shift, only carrying what's held.
+     * What to do next, and where. A haul or a fetch under way goes on. On shift: wheat in hand
+     * goes to a quern; flour for baking and fuel go to an oven; anything else in hand is carried
+     * out. With empty hands: a quern that needs seeing to, an oven with bread to take, and then
+     * the stockpiles for more. Off shift, only carrying what's held.
      */
     private boolean choose(ServerLevel level) {
         VillagerRecord v = record(level).orElse(null);
@@ -132,48 +150,53 @@ public class BakeWorkGoal extends Goal implements Described {
             stops.clear();
             visited.clear();
             spilled = false;
-            baked = false;
         }
         BlockPos house = onShiftAt(level);
-        if (house == null) fetches.clear();
+        if (house == null) {
+            fetches.clear();
+            quern = null;
+            toOven = 0;
+        }
+        toOven = Math.min(toOven, holding(flour()));
         BlockPos job = house != null ? house : Bakehouses.of(level, data, v);
         if (job == null) return false; // not a baker: anything they hold is the farm goal's to carry
         if (carrying && !stops.isEmpty() && planned(level, data, s, job)) return go(Phase.HAUL);
-        if (house != null && !fetches.isEmpty()) {
+        if (house == null) return carrying && planned(level, data, s, job) && go(Phase.HAUL);
+        if (!fetches.isEmpty()) {
             target = fetches.peek().at();
             return go(Phase.FETCH);
         }
-        if (house != null) {
-            Bakehouses.Stations st = Bakehouses.stations(level, house);
-            int wheat = holding(Items.WHEAT), flour = holding(flour());
-            if (wheat > 0 && !st.querns().isEmpty()) {
-                target = Bakehouses.station(level, data, house, true, villager);
-                if (target == null) return wait("waiting_quern");
-                needed = wheat * Baking.STANDARD.millTicks();
-                return go(Phase.MILL);
-            }
-            if (flour > 0 && !baked) {
-                Baking.Rules r = Baking.STANDARD;
-                long keep = Logistics.toBake(level, data, s, house, flour, !st.ovens().isEmpty());
-                loaves = Math.min(Math.min(keep, flour) / r.flourPerLoaf(), burn(level, house) / r.burnPerLoaf());
-                if (loaves > 0) {
-                    target = Bakehouses.station(level, data, house, false, villager);
-                    if (target == null) return wait("waiting_oven");
-                    needed = loaves * r.bakeTicks();
-                    return go(Phase.BAKE);
-                }
-                baked = true;
-            }
-            if (carrying) return planned(level, data, s, house) && go(Phase.HAUL);
-            fetches.addAll(Bakehouses.fetch(level, data, s, house));
-            if (fetches.isEmpty()) return false;
-            target = fetches.peek().at();
-            return go(Phase.FETCH);
+        quern = null;
+        Set<BlockPos> skipped = skipped();
+        if (holding(Items.WHEAT) > 0 && !Bakehouses.stations(level, house).querns().isEmpty()) {
+            Bakehouses.Place q = Bakehouses.quernFor(level, data, s, house, villager, true, skipped);
+            return q == null ? wait("waiting_quern") : at(q, Phase.QUERN);
         }
-        return carrying && planned(level, data, s, job) && go(Phase.HAUL);
+        if (toOven > 0 || holdingFuel()) {
+            Bakehouses.Place o = Bakehouses.ovenFor(level, data, house, villager, toOven > 0, skipped);
+            if (o != null) return at(o, Phase.OVEN);
+            if (toOven > 0) return wait("waiting_oven");
+        }
+        if (carrying) return planned(level, data, s, house) && go(Phase.HAUL);
+        Bakehouses.Place q = Bakehouses.quernFor(level, data, s, house, villager, false, skipped);
+        if (q != null) return at(q, Phase.QUERN);
+        Bakehouses.Place o = Bakehouses.ovenWithBread(level, data, s, house, skipped);
+        if (o != null) return at(o, Phase.OVEN);
+        Bakehouses.Trip trip = Bakehouses.fetch(level, data, s, house, villager, skipped);
+        if (trip.stops().isEmpty()) return false;
+        fetches.addAll(trip.stops());
+        quern = trip.quern();
+        target = fetches.peek().at();
+        return go(Phase.FETCH);
     }
 
-    /** Every station of the kind is taken (or can't be stood by): nothing to do but wait for one. */
+    private boolean at(Bakehouses.Place place, Phase to) {
+        station = place.pos();
+        target = place.at();
+        return go(to);
+    }
+
+    /** Every station of the kind is taken, full or out of reach: nothing to do but wait for one. */
     private boolean wait(String status) {
         waiting = status;
         return false;
@@ -182,7 +205,7 @@ public class BakeWorkGoal extends Goal implements Described {
     private boolean go(Phase to) {
         phase = to;
         villager.recordId().ifPresent(id -> Bakehouses.setStatus(id,
-                to == Phase.FETCH ? "fetching" : to == Phase.MILL ? "milling" : to == Phase.BAKE ? "baking" : "hauling"));
+                to == Phase.FETCH ? "fetching" : to == Phase.QUERN ? "milling" : to == Phase.OVEN ? "baking" : "hauling"));
         return true;
     }
 
@@ -199,7 +222,6 @@ public class BakeWorkGoal extends Goal implements Described {
     @Override
     public void start() {
         walking = 0;
-        done = 0;
     }
 
     @Override
@@ -226,7 +248,8 @@ public class BakeWorkGoal extends Goal implements Described {
         if (level == null || target == null) return;
         BlockPos look = target.blocks().get(target.blocks().size() - 1);
         villager.getLookControl().setLookAt(look.getX() + 0.5, look.getY() + 0.5, look.getZ() + 0.5);
-        if (phase == Phase.MILL || phase == Phase.BAKE) Bakehouses.hold(level, target.key(), villager);
+        if (phase == Phase.QUERN) Bakehouses.hold(level, station, villager);
+        if (phase == Phase.FETCH && quern != null) Bakehouses.hold(level, quern, villager);
         if (!near(target)) {
             if (++walking > WALK_LIMIT) {
                 giveUp(level);
@@ -251,17 +274,19 @@ public class BakeWorkGoal extends Goal implements Described {
                 if (f != null) Bakehouses.pickUp(level, s, villager, f);
                 villager.swing(InteractionHand.MAIN_HAND);
             }
-            case MILL, BAKE -> {
+            case QUERN -> {
                 BlockPos house = onShiftAt(level);
-                if (house == null) { // the shift ended at the station: what's held is carried as it is
-                    next(level);
-                    return;
-                }
-                done += Techs.skill(v.worked(Bakehouses.BAKER)).multiplier * Productivity.multiplier(v);
-                if ((int) done % 20 == 0) villager.swing(InteractionHand.MAIN_HAND);
-                if (done < needed) return;
-                if (phase == Phase.MILL) mill();
-                else bake(level, data, house);
+                QuernBlockEntity q = house == null ? null : Bakehouses.quern(level, station);
+                moved = false;
+                if (q != null && mill(level, data, s, v, house, q)) return;
+                if (q != null && !moved) skip.put(station, villager.tickCount + SKIP_TICKS); // nothing to do there after all
+            }
+            case OVEN -> {
+                OvenBlockEntity o = Bakehouses.oven(level, station);
+                moved = false;
+                if (o != null) tend(level, data, s, o);
+                if (o != null && !moved) skip.put(station, villager.tickCount + SKIP_TICKS);
+                villager.swing(InteractionHand.MAIN_HAND);
             }
             case HAUL -> {
                 deliver(level, data, s, v);
@@ -275,39 +300,72 @@ public class BakeWorkGoal extends Goal implements Described {
         next(level);
     }
 
-    /** The wheat in hand becomes flour. */
-    private void mill() {
-        int n = 0;
-        for (ItemStack s : villager.uncarry(Items.WHEAT, Integer.MAX_VALUE)) n += s.getCount();
-        carry(flour(), n);
-    }
-
-    /** The loaves planned are baked: fuel in hand is burnt as far as the oven's heat doesn't cover them, and three flour a loaf becomes bread. */
-    private void bake(ServerLevel level, ConcordData data, BlockPos house) {
-        Baking.Rules r = Baking.STANDARD;
-        String dim = dev.concord.settlement.SettlementService.dimensionId(level);
-        loaves = Math.min(loaves, Math.min(holding(flour()) / r.flourPerLoaf(), burn(level, house) / r.burnPerLoaf()));
-        List<Baking.Fuel> held = new ArrayList<>();
-        Map<String, Integer> counts = new HashMap<>();
-        for (ItemStack s : villager.carried()) if (Bakehouses.burn(s.getItem()) > 0) counts.merge(Planting.id(s.getItem()), s.getCount(), Integer::sum);
-        counts.forEach((id, n) -> held.add(new Baking.Fuel(id, Bakehouses.burn(Planting.item(id)), n)));
-        for (Baking.Burnt use : Baking.fuel(loaves * r.burnPerLoaf() - data.heat(dim, house), held)) {
-            Item item = Planting.item(use.item());
-            int burnt = 0;
-            for (ItemStack s : villager.uncarry(item, (int) use.count())) burnt += s.getCount();
-            Bakehouses.heat(level, data, house, (long) burnt * Bakehouses.burn(item));
+    /**
+     * At a quern: the wheat in hand goes in, and while there's milling to do the baker stands and
+     * turns it (true: staying). Once there isn't, the flour is shared out by the bakehouse's
+     * rules and taken: what leaves, and as much of what's to bake as the ovens have room for.
+     */
+    private boolean mill(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos house, QuernBlockEntity q) {
+        int wheat = holding(Items.WHEAT);
+        if (wheat > 0) moved |= !villager.uncarry(Items.WHEAT, q.put(QuernBlockEntity.WHEAT, new ItemStack(Items.WHEAT, wheat))).isEmpty();
+        if (q.milling()) {
+            q.work(Techs.skill(v.worked(Bakehouses.BAKER)).multiplier * Productivity.multiplier(v), v.name());
+            if (++swings % 20 == 0) villager.swing(InteractionHand.MAIN_HAND);
+            return true;
         }
-        villager.uncarry(flour(), (int) (loaves * r.flourPerLoaf()));
-        Bakehouses.heat(level, data, house, -loaves * r.burnPerLoaf());
-        carry(Planting.item(Bakehouses.BREAD), (int) loaves);
-        baked = true;
+        Bakehouses.Stations st = Bakehouses.stations(level, house);
+        int fresh = q.unsorted();
+        if (fresh > 0) {
+            q.sort(fresh, (int) Math.min(fresh, Logistics.toBake(level, data, s, house, fresh, !st.ovens().isEmpty())));
+            moved = true;
+        }
+        if (q.leaving() > 0 && handsFree() > 0 && Bakehouses.sells(level, data, s, house, flour())) {
+            villager.carry(List.of(q.takeLeaving(handsFree())));
+            moved = true;
+        }
+        int room = Math.min(handsFree(), Bakehouses.ovenRoom(level, st) - toOven);
+        if (q.baking() > 0 && room > 0) {
+            ItemStack out = q.takeBaking(room);
+            toOven += out.getCount();
+            villager.carry(List.of(out));
+            moved = true;
+        }
+        villager.swing(InteractionHand.MAIN_HAND);
+        return false;
     }
 
-    private void carry(Item item, int n) {
-        List<ItemStack> out = new ArrayList<>();
-        int max = new ItemStack(item).getMaxStackSize();
-        for (; n > 0; n -= max) out.add(new ItemStack(item, Math.min(n, max)));
-        villager.carry(out);
+    /**
+     * At an oven: the flour for baking goes in, then fuel (the longest-burning first; a weaker
+     * fuel in a short oven is taken out for it), and the bread comes out, if the stockpiles would
+     * take it.
+     */
+    private void tend(ServerLevel level, ConcordData data, Settlement s, OvenBlockEntity o) {
+        if (toOven > 0) {
+            int in = o.put(OvenBlockEntity.FLOUR, new ItemStack(flour(), Math.min(toOven, holding(flour()))));
+            villager.uncarry(flour(), in);
+            toOven -= in;
+            moved |= in > 0;
+        }
+        Map<Item, Integer> fuels = new HashMap<>();
+        for (ItemStack it : villager.carried()) if (Bakehouses.burn(it.getItem()) > 0) fuels.merge(it.getItem(), it.getCount(), Integer::sum);
+        List<Item> order = new ArrayList<>(fuels.keySet());
+        order.sort((a, b) -> Integer.compare(Bakehouses.burn(b), Bakehouses.burn(a)));
+        for (Item fuel : order) {
+            ItemStack mine = new ItemStack(fuel, fuels.get(fuel));
+            if (!Bakehouses.fuels(o, mine)) continue;
+            ItemStack in = o.stack(OvenBlockEntity.FUEL);
+            if (!in.isEmpty() && !in.is(fuel)) {
+                if (in.getCount() > handsFree() + mine.getCount()) continue;
+                villager.carry(List.of(o.take(OvenBlockEntity.FUEL, in.getCount())));
+            }
+            moved |= !villager.uncarry(fuel, o.put(OvenBlockEntity.FUEL, mine)).isEmpty();
+        }
+        BlockPos house = onShiftAt(level);
+        if (house != null && o.count(OvenBlockEntity.BREAD) > 0 && handsFree() > 0
+                && Bakehouses.sells(level, data, s, house, Planting.item(Bakehouses.BREAD))) {
+            villager.carry(List.of(o.take(OvenBlockEntity.BREAD, handsFree())));
+            moved = true;
+        }
     }
 
     /** A walk that can't be made: the place is left alone for a while, and a stop there is dropped. */
@@ -315,14 +373,13 @@ public class BakeWorkGoal extends Goal implements Described {
         skip.put(target.key(), villager.tickCount + SKIP_TICKS);
         if (phase == Phase.HAUL) stops.poll();
         if (phase == Phase.FETCH) fetches.poll();
-        if (phase == Phase.MILL || phase == Phase.BAKE) restUntil = villager.tickCount + REST_TICKS;
+        if (phase == Phase.QUERN || phase == Phase.OVEN) restUntil = villager.tickCount + REST_TICKS;
         next(level);
     }
 
     /** Picks the next thing to walk to, or ends the goal (target null) if there's nothing. */
     private void next(ServerLevel level) {
         walking = 0;
-        done = 0;
         villager.getNavigation().stop();
         if (villager.tickCount < restUntil || !choose(level)) {
             target = null;

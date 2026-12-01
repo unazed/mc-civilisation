@@ -175,6 +175,27 @@ public final class ConcordRegistry {
     public static final DeferredHolder<MenuType<?>, MenuType<StockpileMenu>> STOCKPILE_MENU =
             MENUS.register("stockpile", () -> IMenuTypeExtension.create(StockpileMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> QUERN_MENU = MENUS.register("quern",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.QUERN, id, inv, extra)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> OVEN_MENU = MENUS.register("oven",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.OVEN, id, inv, extra)));
+
+    // ---- block entities ----
+
+    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Concord.MODID);
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.QuernBlockEntity>> QUERN_ENTITY =
+            BLOCK_ENTITIES.register("quern", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.QuernBlockEntity::new, QUERN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OvenBlockEntity>> OVEN_ENTITY =
+            BLOCK_ENTITIES.register("oven", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.OvenBlockEntity::new, OVEN.get()).build(null));
+
     public static final DeferredItem<DebugToolItem> DEBUG_TOOL = ITEMS.register("debug_tool",
             () -> new DebugToolItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 
@@ -189,6 +210,7 @@ public final class ConcordRegistry {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         MENUS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
         ENTITIES.register(modBus);
         modBus.addListener(EntityAttributeCreationEvent.class,
                 e -> e.put(VILLAGER.get(), ConcordVillager.createAttributes().build()));

@@ -141,13 +141,21 @@ public final class Economy {
         return out;
     }
 
+    /** What's out of the stockpiles but still the settlement's: in its villagers' hands, and in its bakehouses' querns and ovens. */
+    public static Map<String, Long> inWork(ServerLevel level, ConcordData data, Settlement s) {
+        Map<String, Long> out = carried(level, data, s);
+        Bakehouses.inside(level, data, s).forEach((item, n) -> out.merge(item, n, Long::sum));
+        return out;
+    }
+
     /**
-     * Everything the settlement has for the market's purposes: what its stockpiles hold and what
-     * its villagers are carrying. Meals, wages and the granary go by the stockpiles alone (stock).
+     * Everything the settlement has for the market's purposes: what its stockpiles hold, what its
+     * villagers are carrying and what's being worked in its bakehouses. Meals, wages and the
+     * granary go by the stockpiles alone (stock).
      */
     public static Map<String, Long> held(ServerLevel level, ConcordData data, Settlement s) {
         Map<String, Long> out = new HashMap<>(stock(level, data, s));
-        carried(level, data, s).forEach((item, n) -> out.merge(item, n, Long::sum));
+        inWork(level, data, s).forEach((item, n) -> out.merge(item, n, Long::sum));
         return out;
     }
 

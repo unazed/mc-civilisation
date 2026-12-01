@@ -1,0 +1,187 @@
+package dev.concord.menu;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.block.MachineBlockEntity;
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.settlement.Bakehouses;
+import dev.concord.settlement.SettlementService;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+
+import java.util.Optional;
+import java.util.function.Predicate;
+
+/**
+ * A Quern's or an Oven's menu, laid out like a furnace's. On its own the machine is its user's:
+ * the slots take and give, with the inventory below. As a bakehouse's station it's locked: the
+ * same slots to look at, nothing to move, and no inventory.
+ */
+public class MachineMenu extends AbstractContainerMenu {
+    public enum Kind { QUERN, OVEN }
+
+    private final Kind kind;
+    private final BlockPos pos;
+    private final boolean locked;
+    private final ContainerData data;
+    private final MachineBlockEntity machine;
+    private final int machineSlots;
+
+    private class MachineSlot extends Slot {
+        private final Predicate<ItemStack> takes;
+
+        MachineSlot(Container container, int slot, int x, int y, Predicate<ItemStack> takes) {
+            super(container, slot, x, y);
+            this.takes = takes;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return !locked && takes.test(stack);
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return !locked;
+        }
+    }
+
+    private static MenuType<?> type(Kind kind) {
+        return kind == Kind.QUERN ? ConcordRegistry.QUERN_MENU.get() : ConcordRegistry.OVEN_MENU.get();
+    }
+
+    /** The client's side: opened from what {@link #open} wrote. */
+    public MachineMenu(Kind kind, int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
+        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.QUERN ? 2 : 3),
+                new SimpleContainerData(kind == Kind.QUERN ? 1 : 3), null);
+    }
+
+    private MachineMenu(Kind kind, int id, Inventory inventory, BlockPos pos, boolean locked, Container slots, ContainerData data,
+                        MachineBlockEntity machine) {
+        super(type(kind), id);
+        this.kind = kind;
+        this.pos = pos;
+        this.locked = locked;
+        this.data = data;
+        this.machine = machine;
+        if (kind == Kind.QUERN) {
+            addSlot(new MachineSlot(slots, 0, 56, 35, s -> s.is(Items.WHEAT)));
+        } else {
+            addSlot(new MachineSlot(slots, 0, 56, 17, s -> s.is(ConcordRegistry.FLOUR.get())));
+            addSlot(new MachineSlot(slots, 1, 56, 53, s -> Bakehouses.burn(s.getItem()) > 0));
+        }
+        addSlot(new MachineSlot(slots, kind == Kind.QUERN ? 1 : 2, 116, 35, s -> false));
+        machineSlots = this.slots.size();
+        if (!locked) {
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+            }
+            for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 8 + col * 18, 142));
+        }
+        addDataSlots(data);
+    }
+
+    /**
+     * Opens a machine's screen for a player. One that's a bakehouse's station opens locked, for
+     * anyone; on its own, inside a settlement, only for those who may build there.
+     */
+    public static void open(ServerPlayer player, MachineBlockEntity machine, Kind kind) {
+        boolean locked = machine.attached();
+        BlockPos pos = machine.getBlockPos();
+        if (!locked) {
+            ConcordData data = ConcordData.get(player.server);
+            Optional<Settlement> owner = data.claimOwner(SettlementService.dimensionId(player.serverLevel()), ChunkPos.asLong(pos));
+            if (owner.isPresent() && !SettlementService.canBuild(player, data, owner.get())) {
+                player.displayClientMessage(Component.translatable("concord.claim.protected", owner.get().name()), true);
+                return;
+            }
+        }
+        player.openMenu(new SimpleMenuProvider(
+                        (id, inventory, p) -> new MachineMenu(kind, id, inventory, pos, locked, machine.slots(), machine.data(), machine),
+                        machine.getBlockState().getBlock().getName()),
+                buf -> {
+                    buf.writeBlockPos(pos);
+                    buf.writeBoolean(locked);
+                });
+    }
+
+    public Kind kind() {
+        return kind;
+    }
+
+    public BlockPos pos() {
+        return pos;
+    }
+
+    /** A bakehouse's station: to look at only. */
+    public boolean locked() {
+        return locked;
+    }
+
+    /** The slot the machine's product comes out of. */
+    public Slot output() {
+        return slots.get(machineSlots - 1);
+    }
+
+    public int machineSlots() {
+        return machineSlots;
+    }
+
+    /** How far the thing being worked is along, 0 to 1. */
+    public float progress() {
+        return Math.clamp(data.get(0) / 1000f, 0f, 1f);
+    }
+
+    /** An oven's heat against the fuel last lit, 0 to 1. */
+    public float flame() {
+        return kind == Kind.OVEN ? Math.clamp(data.get(1) / 1000f, 0f, 1f) : 0f;
+    }
+
+    /** Loaves an oven's heat is still good for. */
+    public int loaves() {
+        return kind == Kind.OVEN ? data.get(2) : 0;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        if (machine == null) return true;
+        return !machine.isRemoved() && machine.attached() == locked
+                && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64;
+    }
+
+    /** Shift-click: out of the machine into the inventory, or into the slot that takes it. */
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = slots.get(index);
+        if (locked || !slot.hasItem()) return ItemStack.EMPTY;
+        ItemStack stack = slot.getItem();
+        ItemStack before = stack.copy();
+        if (index < machineSlots) {
+            if (!moveItemStackTo(stack, machineSlots, slots.size(), true)) return ItemStack.EMPTY;
+        } else {
+            for (int i = 0; i < machineSlots && !stack.isEmpty(); i++) {
+                if (slots.get(i).mayPlace(stack)) moveItemStackTo(stack, i, i + 1, false);
+            }
+        }
+        if (stack.getCount() == before.getCount()) return ItemStack.EMPTY;
+        if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
+        else slot.setChanged();
+        slot.onTake(player, stack);
+        return before;
+    }
+}

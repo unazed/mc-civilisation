@@ -116,4 +116,134 @@ public final class Baking {
         }
         return out;
     }
+
+    // ---- the machines ----
+
+    /** A quern: wheat waiting, flour made, and the work done on the wheat being milled (ticks). */
+    public record Quern(int wheat, int flour, double progress) {
+    }
+
+    /**
+     * A quern worked for so many ticks: a wheat at a time becomes a flour, while there's wheat and
+     * the flour has room (holds: what its slot takes). Work on nothing is lost.
+     */
+    public static Quern mill(Quern q, int holds, double work, Rules r) {
+        int wheat = q.wheat(), flour = q.flour();
+        double progress = q.progress();
+        while (work > EPS) {
+            if (wheat <= 0 || flour >= holds) {
+                progress = 0;
+                break;
+            }
+            double step = Math.min(work, r.millTicks() - progress);
+            progress += step;
+            work -= step;
+            if (progress >= r.millTicks() - EPS) {
+                progress = 0;
+                wheat--;
+                flour++;
+            }
+        }
+        return new Quern(wheat, flour, progress);
+    }
+
+    /** An oven: flour waiting, fuel items waiting, bread made, heat left (ticks of burn), and the work done on the loaf in it (ticks). */
+    public record Oven(int flour, int fuel, int bread, double burn, double progress) {
+    }
+
+    /**
+     * An oven left to bake for so many ticks: a loaf at a time, taking its flour when it's done,
+     * while there's flour for one and the bread has room. Baking uses heat as it goes (a loaf's
+     * burn over a loaf's time); short of heat it lights a fuel item (fuelBurn: what one burns
+     * for), and with none it waits as it is. Heat is only used while something bakes.
+     */
+    public static Oven bake(Oven o, int fuelBurn, int holds, double work, Rules r) {
+        int flour = o.flour(), fuel = o.fuel(), bread = o.bread();
+        double burn = Math.max(0, o.burn()), progress = o.progress();
+        double rate = r.bakeTicks() <= 0 ? 0 : r.burnPerLoaf() / r.bakeTicks();
+        while (work > EPS) {
+            if (flour < r.flourPerLoaf() || bread >= holds) {
+                progress = 0;
+                break;
+            }
+            double step = Math.min(work, r.bakeTicks() - progress);
+            if (burn < step * rate - EPS) {
+                if (fuel > 0 && fuelBurn > 0) {
+                    fuel--;
+                    burn += fuelBurn;
+                    continue;
+                }
+                step = burn / rate;
+                if (step <= EPS) break;
+            }
+            burn = Math.max(0, burn - step * rate);
+            progress += step;
+            work -= step;
+            if (progress >= r.bakeTicks() - EPS) {
+                progress = 0;
+                flour -= r.flourPerLoaf();
+                bread++;
+            }
+        }
+        return new Oven(flour, fuel, bread, burn, progress);
+    }
+
+    private static final double EPS = 1e-9;
+
+    /** An oven as the baker fuelling it sees it: flour waiting, room for more, and the burn to hand (heat left and the fuel in it). */
+    public record Fire(int flour, int room, double burn) {
+    }
+
+    /**
+     * The burn a bakehouse's ovens are short of: for the flour in each, and for so much more on
+     * its way to the one with the most room (where it'll be put, with its fuel; all of it counts,
+     * as the oven bakes room for it meanwhile). Heat isn't shared between ovens.
+     */
+    public static long shortfall(List<Fire> ovens, long coming, Rules r) {
+        int to = -1;
+        for (int i = 0; i < ovens.size(); i++) if (to < 0 || ovens.get(i).room() > ovens.get(to).room()) to = i;
+        long need = 0;
+        for (int i = 0; i < ovens.size(); i++) {
+            Fire f = ovens.get(i);
+            long loaves = (f.flour() + (i == to ? Math.max(0, coming) : 0)) / r.flourPerLoaf();
+            need += Math.max(0, (long) Math.ceil(loaves * (double) r.burnPerLoaf() - f.burn() - EPS));
+        }
+        return need;
+    }
+
+    /** What a baker fetches: wheat for a quern and fuel for the ovens. */
+    public record Fetch(long wheat, List<Burnt> fuel) {
+        public long items() {
+            long n = wheat;
+            for (Burnt f : fuel) n += f.count();
+            return n;
+        }
+
+        public boolean empty() {
+            return items() == 0;
+        }
+    }
+
+    /**
+     * A baker's fetch: as much wheat as they can carry of what there is to mill (wheat: what's to
+     * be had and a free quern has room for; none without one), with the fuel the ovens are short
+     * of for their flour and for this wheat's share to bake, all of it fitting in the hands
+     * together. With no wheat to fetch it's the fuel alone.
+     */
+    public static Fetch fetch(int carry, long wheat, LongUnaryOperator toBake, List<Fire> ovens, List<Fuel> fuels, Rules r) {
+        for (long room = Math.min(carry, Math.max(0, wheat)); room > 0; room--) {
+            long coming = ovens.isEmpty() ? 0 : Math.min(Math.max(0, toBake.applyAsLong(room)), room);
+            Fetch f = new Fetch(room, fuel(shortfall(ovens, coming, r), fuels));
+            if (f.items() <= carry) return f;
+        }
+        List<Burnt> out = new ArrayList<>();
+        long left = carry;
+        for (Burnt b : fuel(shortfall(ovens, 0, r), fuels)) {
+            if (left <= 0) break;
+            long n = Math.min(left, b.count());
+            out.add(new Burnt(b.item(), n));
+            left -= n;
+        }
+        return new Fetch(0, out);
+    }
 }

@@ -31,7 +31,7 @@ public final class MarketHistory {
         MarketPayload.Now now = new MarketPayload.Now(0, 0);
         net.minecraft.server.level.ServerLevel level = player.serverLevel();
         if (!pick.isEmpty() && s.dimension().equals(SettlementService.dimensionId(level)) && level.isLoaded(s.townHall())) {
-            now = new MarketPayload.Now(Economy.stock(level, data, s).getOrDefault(pick, 0L), Economy.carried(level, data, s).getOrDefault(pick, 0L));
+            now = new MarketPayload.Now(Economy.stock(level, data, s).getOrDefault(pick, 0L), Economy.inWork(level, data, s).getOrDefault(pick, 0L));
         }
         PacketDistributor.sendToPlayer(player, new MarketPayload(s.id(), items, pick, hours, days, now));
     }

@@ -1,0 +1,103 @@
+package dev.concord.block;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.settlement.Bakehouses;
+import dev.concord.sim.Baking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * An oven's stock and work: flour and fuel in, bread out. Once it has both it bakes by itself,
+ * on its own or as a bakehouse's station. Its heat is its own: what a fuel burns past the loaf
+ * it was lit for stays for the next.
+ */
+public class OvenBlockEntity extends MachineBlockEntity {
+    public static final int FLOUR = 0, FUEL = 1, BREAD = 2;
+
+    private double burn, progress;
+    /** What the fuel last lit burns for: the flame's full height. */
+    private int lit;
+
+    private final ContainerData data = new ContainerData() {
+        @Override
+        public int get(int index) {
+            return switch (index) {
+                case 0 -> (int) Math.round(1000 * progress / Baking.STANDARD.bakeTicks());
+                case 1 -> burn <= 0 ? 0 : (int) Math.round(1000 * Math.min(1, burn / (lit > 0 ? lit : burn)));
+                default -> (int) Math.min(Short.MAX_VALUE, Math.floor(burn / Baking.STANDARD.burnPerLoaf()));
+            };
+        }
+
+        @Override
+        public void set(int index, int value) {
+        }
+
+        @Override
+        public int getCount() {
+            return 3;
+        }
+    };
+
+    public OvenBlockEntity(BlockPos pos, BlockState state) {
+        super(ConcordRegistry.OVEN_ENTITY.get(), pos, state, 3);
+    }
+
+    @Override
+    public ContainerData data() {
+        return data;
+    }
+
+    void serverTick() {
+        ItemStack fuel = stack(FUEL);
+        Baking.Oven was = new Baking.Oven(count(FLOUR), fuel.getCount(), count(BREAD), burn, progress);
+        int fuelBurn = fuel.isEmpty() ? 0 : Bakehouses.burn(fuel.getItem());
+        Baking.Oven now = Baking.bake(was, fuelBurn, HOLDS, 1, Baking.STANDARD);
+        if (now.equals(was)) return;
+        if (now.fuel() < was.fuel()) {
+            take(FUEL, was.fuel() - now.fuel());
+            lit = fuelBurn;
+        }
+        hold(FLOUR, ConcordRegistry.FLOUR.get(), now.flour());
+        hold(BREAD, Items.BREAD, now.bread());
+        burn = now.burn();
+        progress = now.progress();
+        setChanged();
+    }
+
+    /** The burn it has to hand: its heat, and what the fuel in it would give. */
+    public double fire() {
+        ItemStack fuel = stack(FUEL);
+        return burn + (fuel.isEmpty() ? 0 : (double) Bakehouses.burn(fuel.getItem()) * fuel.getCount());
+    }
+
+    /** Heat left (ticks of burn). */
+    public double burn() {
+        return burn;
+    }
+
+    /** As a baker fuelling it sees it. */
+    public Baking.Fire asFire() {
+        return new Baking.Fire(count(FLOUR), HOLDS - count(FLOUR), fire());
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putDouble("burn", burn);
+        tag.putDouble("progress", progress);
+        tag.putInt("lit", lit);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        burn = tag.getDouble("burn");
+        progress = tag.getDouble("progress");
+        lit = tag.getInt("lit");
+    }
+}

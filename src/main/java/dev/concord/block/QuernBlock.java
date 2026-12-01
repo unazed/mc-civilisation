@@ -17,10 +17,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * A bakehouse station: one baker's place, where a batch is worked (it mills wheat into flour).
- * Works only inside a Bakehouse's working space, or lining it.
+ * A Quern: it mills wheat into flour, and holds what it's working on (QuernBlockEntity). Inside a
+ * Bakehouse's working space, or lining it, it's one of the bakehouse's stations, worked by its
+ * bakers and only to be looked at; anywhere else it's its user's own, like a furnace.
  */
-public class QuernBlock extends Block {
+public class QuernBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
     public static final MapCodec<QuernBlock> CODEC = simpleCodec(QuernBlock::new);
 
     public QuernBlock(Properties properties) {
@@ -40,13 +41,38 @@ public class QuernBlock extends Block {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
+        Bakehouses.changed();
         if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) player.sendSystemMessage(where(sl, pos));
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        if (player instanceof ServerPlayer sp && level instanceof ServerLevel sl) sp.displayClientMessage(where(sl, pos), true);
+        if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof QuernBlockEntity machine) {
+            dev.concord.menu.MachineMenu.open(sp, machine, dev.concord.menu.MachineMenu.Kind.QUERN);
+        }
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new QuernBlockEntity(pos, state);
+    }
+
+    @Override
+    public <T extends net.minecraft.world.level.block.entity.BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        if (level.isClientSide || type != dev.concord.ConcordRegistry.QUERN_ENTITY.get()) return null;
+        return (l, p, s, machine) -> ((QuernBlockEntity) machine).serverTick();
+    }
+
+    /** Broken: what it held falls out. */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+            net.minecraft.world.Containers.dropContents(level, pos, machine.contents());
+        }
+        if (!state.is(newState.getBlock())) Bakehouses.changed();
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }
