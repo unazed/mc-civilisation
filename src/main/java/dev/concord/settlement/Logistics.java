@@ -323,6 +323,7 @@ public final class Logistics {
         }
         if (next != now) data.setRules(dim, p.farm(), p.good(), next);
         dev.concord.block.FarmControllerBlock.sendView(player, level, p.farm(), true);
+        dev.concord.block.BakehouseBlock.sendView(player, level, p.farm(), true);
     }
 
     // ---- hauls ----

@@ -36,7 +36,7 @@ public final class Naming {
 
     public static boolean nameable(ServerLevel level, BlockPos pos) {
         Block b = level.getBlockState(pos).getBlock();
-        return b instanceof HouseBlock || b instanceof StockpileBlock || Farms.isFarm(level, pos);
+        return b instanceof HouseBlock || b instanceof StockpileBlock || b instanceof dev.concord.block.BakehouseBlock || Farms.isFarm(level, pos);
     }
 
     /** A structure's own name, or "". */

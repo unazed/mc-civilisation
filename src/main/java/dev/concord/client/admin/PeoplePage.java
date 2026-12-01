@@ -225,6 +225,17 @@ public final class PeoplePage implements Page {
                 y += ROW;
             }
         }
+        if (v.work().baker().isPresent()) {
+            dev.concord.network.BakehouseViewPayload.Worker w = v.work().baker().get();
+            g.drawString(font, Component.translatable("concord.baker." + w.status()), x, y, dev.concord.client.BakehouseScreen.statusColour(w.status()));
+            y += ROW;
+            List<Component> carrying = FarmScreen.carryingTip(w.hands());
+            if (carrying != null) {
+                g.drawString(font, carrying.get(0).copy().withColor(GREY), x, y, GREY);
+                ui.tooltipIf(new Rect(x, y - 1, font.width(carrying.get(0)), 10), carrying.subList(1, carrying.size()));
+                y += ROW;
+            }
+        }
         if (v.work().walk().isPresent()) {
             y = walking(g, ui, x, y, v.id(), v.work().walk().get());
         }

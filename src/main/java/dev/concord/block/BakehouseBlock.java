@@ -69,23 +69,28 @@ public class BakehouseBlock extends Block implements ControllerBlock {
                 working.isEmpty() ? "concord.bakehouse.no_space" : "concord.bakehouse.placed", s.get().name()));
     }
 
-    /** Until it has a screen: what it is right now, above the hotbar. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) return InteractionResult.PASS;
+        sendView(sp, sl, pos, false);
+        return InteractionResult.CONSUME;
+    }
+
+    /** Sends the bakehouse screen's data; quiet (a refresh of an open screen) skips the chat messages. */
+    public static void sendView(ServerPlayer sp, ServerLevel sl, BlockPos pos, boolean quiet) {
+        if (!Bakehouses.isBakehouse(sl, pos)) return;
         ConcordData data = ConcordData.get(sl.getServer());
         Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(sl), ChunkPos.asLong(pos));
-        Optional<String> problem = Bakehouses.problem(sl, pos);
         if (s.isEmpty()) {
-            sp.displayClientMessage(Component.translatable("concord.bakehouse.outside"), true);
-        } else if (problem.isPresent()) {
-            sp.displayClientMessage(Component.translatable(problem.get(), s.get().name()), true);
-        } else {
-            Bakehouses.Stations st = Bakehouses.stations(sl, pos);
-            sp.displayClientMessage(Component.translatable("concord.bakehouse.status", st.querns().size(), st.ovens().size()), true);
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.bakehouse.outside"), true);
+            return;
         }
-        return InteractionResult.CONSUME;
+        if (!SettlementService.canBuild(sp, data, s.get())) {
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.claim.protected", s.get().name()), true);
+            return;
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, Bakehouses.view(sl, data, s.get(), pos));
     }
 
     @Override

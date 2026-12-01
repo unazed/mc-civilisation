@@ -31,8 +31,6 @@ public class FarmScreen extends KitScreen {
     private static final int WIDTH = 360, TOP = 28, HEADING = 14, GAP = 8;
     private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, RED = 0xFFFF6060,
             GREEN = 0xFF80E080, YELLOW = 0xFFE0C060;
-    private static final String SELF = dev.concord.sim.logistics.Distribution.SELF;
-    private static final List<String> KINDS = List.of("MAX", "REST", "AMOUNT", "SHARE");
 
     private FarmViewPayload view;
     private Button show;
@@ -57,33 +55,8 @@ public class FarmScreen extends KitScreen {
                     .colour(c -> c.seeds() + c.carried() == 0 && c.target() > 0 ? RED : GREY).right()
                     .tip(c -> c.carried() == 0 ? null : List.of(Component.translatable("concord.stock.split", c.seeds(), c.carried()))));
 
-    /** A row of the Distribution table: a good's heading (index -1), one of its rules, or its "+ destination" (index past the last rule). */
-    private record Line(FarmViewPayload.Good good, int index) {
-        boolean heading() {
-            return index < 0;
-        }
-
-        boolean adder() {
-            return index >= good.rules().size();
-        }
-
-        FarmViewPayload.Rule rule() {
-            return good.rules().get(index);
-        }
-    }
-
-    /** A rule's typed amount: a text box over its cell. */
-    private final dev.concord.client.ui.TitleEdit amountEdit = new dev.concord.client.ui.TitleEdit(48);
-
-    private final Table<Line> sharing = new Table<Line>(l -> l.good().id() + "#" + l.index())
-            .unselectable()
-            .column(Table.Column.<Line>cells(Component.translatable("concord.screen.farm.col.to"), 0, this::toCell))
-            .column(Table.Column.<Line>cells(Component.translatable("concord.screen.farm.col.amount"), 84, this::amountCell)
-                    .tip(l -> l.heading() && l.good().leaves() ? List.of(Component.translatable("concord.screen.farm.share.tip.no_rest")) : null))
-            .column(Table.Column.<Line>cells(Component.empty(), 14, l -> moveCell(l, -1)).centre())
-            .column(Table.Column.<Line>cells(Component.empty(), 14, l -> moveCell(l, 1)).centre())
-            .column(Table.Column.<Line>cells(Component.empty(), 14,
-                    l -> l.heading() || l.adder() ? Cell.text("", WHITE) : Cell.link("×", Cell.LINK, () -> rule(l, "remove", ""))).centre());
+    /** How the farm shares out each good: the Distribution section. */
+    private final DistributionList distribution = new DistributionList(() -> view.pos(), () -> view.sharing(), "concord.screen.farm.share.self");
 
     private final Table<FarmViewPayload.Worker> workers = new Table<FarmViewPayload.Worker>(FarmViewPayload.Worker::name)
             .empty(Component.translatable("concord.screen.farm.no_workers"))
@@ -173,166 +146,6 @@ public class FarmScreen extends KitScreen {
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.FarmMixPayload(view.pos(), crop, step));
     }
 
-    // ---- distribution ----
-
-    private void rule(Line l, String action, String arg) {
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                new dev.concord.network.RulePayload(view.pos(), l.good().id(), Math.max(0, l.index()), action, arg));
-    }
-
-    private static String goodName(String id) {
-        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)).getDescription().getString();
-    }
-
-    /** A destination's name: the farm itself, a stockpile's own name, or "Stockpile x z". */
-    private String placeName(String id) {
-        if (id.equals(SELF)) return Component.translatable("concord.screen.farm.share.self").getString();
-        for (FarmViewPayload.Dest d : view.sharing().places()) {
-            if (!d.id().equals(id)) continue;
-            if (!d.name().isEmpty()) return d.name();
-            BlockPos at = BlockPos.of(Long.parseLong(id));
-            return Component.translatable("block.concord.stockpile").getString() + " " + at.getX() + " " + at.getZ();
-        }
-        return Component.translatable("concord.screen.farm.share.gone").getString();
-    }
-
-    /** Destinations a good's list doesn't send to yet, and keep (may be null) as well. */
-    private List<FarmViewPayload.Dest> free(FarmViewPayload.Good good, String keep) {
-        List<FarmViewPayload.Dest> out = new ArrayList<>();
-        for (FarmViewPayload.Dest d : view.sharing().places()) {
-            if (d.id().equals(keep) || good.rules().stream().noneMatch(r -> r.to().equals(d.id()))) out.add(d);
-        }
-        return out;
-    }
-
-    private List<Component> names(List<FarmViewPayload.Dest> places) {
-        List<Component> out = new ArrayList<>();
-        for (FarmViewPayload.Dest d : places) out.add(Component.literal(placeName(d.id())));
-        return out;
-    }
-
-    private Cell toCell(Line l) {
-        if (l.heading()) return Cell.text(goodName(l.good().id()), GOLD);
-        if (l.adder()) {
-            List<FarmViewPayload.Dest> options = free(l.good(), null);
-            String label = Component.translatable("concord.screen.farm.share.add").getString();
-            return new Cell() {
-                public void render(GuiGraphics g, dev.concord.client.ui.UiContext ui, Rect r, Align align) {
-                    Cell.draw(g, ui, r, align, label, Cell.LINK);
-                }
-
-                public int width(net.minecraft.client.gui.Font font) {
-                    return font.width(label) + 6;
-                }
-
-                public boolean interactive() {
-                    return true;
-                }
-
-                public void click(dev.concord.client.ui.UiContext ui, Rect r, double mx, int button) {
-                    ui.popup(new dev.concord.client.ui.Popup(r.x(), r.bottom(), names(options), -1, i -> rule(l, "add", options.get(i).id())));
-                }
-            };
-        }
-        String to = l.rule().to();
-        List<FarmViewPayload.Dest> options = free(l.good(), to);
-        int current = -1;
-        for (int i = 0; i < options.size(); i++) if (options.get(i).id().equals(to)) current = i;
-        Cell pick = Cell.dropdown(placeName(to), current < 0 ? RED : WHITE, names(options), current, i -> rule(l, "to", options.get(i).id()));
-        String n = String.valueOf(l.index() + 1);
-        return new Cell() { // the rule's place in the order, then where it sends to
-            private Rect inner(Rect r) {
-                return r.rightOf(12, 0);
-            }
-
-            public void render(GuiGraphics g, dev.concord.client.ui.UiContext ui, Rect r, Align align) {
-                g.drawString(ui.font(), n, r.x() + 2, r.y() + (r.h() - 8) / 2, GREY);
-                pick.render(g, ui, inner(r), align);
-            }
-
-            public int width(net.minecraft.client.gui.Font font) {
-                return 12 + pick.width(font);
-            }
-
-            public String full() {
-                return pick.full();
-            }
-
-            public boolean interactive() {
-                return true;
-            }
-
-            public void click(dev.concord.client.ui.UiContext ui, Rect r, double mx, int button) {
-                pick.click(ui, inner(r), mx, button);
-            }
-        };
-    }
-
-    /** "max ▾", "rest ▾", "16 a day ▾", "50% ▾": the ▾ switches kind, a number is typed over by clicking it. */
-    private Cell amountCell(Line l) {
-        if (l.heading()) {
-            return Cell.text(l.good().leaves() ? Component.translatable("concord.screen.farm.share.no_rest").getString() : "", YELLOW);
-        }
-        if (l.adder()) return Cell.text("", WHITE);
-        FarmViewPayload.Rule rule = l.rule();
-        boolean typed = rule.kind().equals("AMOUNT") || rule.kind().equals("SHARE");
-        String number = rule.kind().equals("SHARE") ? String.valueOf(Math.round(rule.value() * 100)) : String.valueOf((long) rule.value());
-        String value = switch (rule.kind()) {
-            case "AMOUNT" -> Component.translatable("concord.screen.farm.share.a_day", number).getString();
-            case "SHARE" -> number + "%";
-            case "REST" -> Component.translatable("concord.screen.farm.share.rest").getString();
-            default -> Component.translatable("concord.screen.farm.share.max").getString();
-        };
-        List<Component> kinds = new ArrayList<>();
-        for (String k : KINDS) kinds.add(Component.translatable("concord.screen.farm.share.kind." + k.toLowerCase(Locale.ROOT)));
-        return new Cell() {
-            public void render(GuiGraphics g, dev.concord.client.ui.UiContext ui, Rect r, Align align) {
-                Cell.draw(g, ui, r, align, value + " ▾", WHITE);
-            }
-
-            public int width(net.minecraft.client.gui.Font font) {
-                return font.width(value + " ▾") + 6;
-            }
-
-            public boolean interactive() {
-                return true;
-            }
-
-            public void click(dev.concord.client.ui.UiContext ui, Rect r, double mx, int button) {
-                if (typed && mx < r.x() + 2 + ui.font().width(value)) {
-                    amountEdit.open(ui.font(), r, number, 7, text -> {
-                        try {
-                            double v = Double.parseDouble(text.replace("%", "").strip());
-                            rule(l, "value", String.valueOf(rule.kind().equals("SHARE") ? v / 100 : v));
-                        } catch (NumberFormatException e) {
-                            // not a number: the rule stays as it was
-                        }
-                    });
-                    return;
-                }
-                ui.popup(new dev.concord.client.ui.Popup(r.x(), r.bottom(), kinds, KINDS.indexOf(rule.kind()), i -> rule(l, "kind", KINDS.get(i))));
-            }
-        };
-    }
-
-    /** ▲ or ▼ for a rule that can move that way. */
-    private Cell moveCell(Line l, int dir) {
-        if (l.heading() || l.adder()) return Cell.text("", WHITE);
-        boolean can = dir < 0 ? l.index() > 0 : l.index() < l.good().rules().size() - 1;
-        String arrow = dir < 0 ? "▲" : "▼";
-        return can ? Cell.link(arrow, Cell.LINK, () -> rule(l, dir < 0 ? "up" : "down", "")) : Cell.text(arrow, 0xFF404040);
-    }
-
-    private List<Line> lines() {
-        List<Line> out = new ArrayList<>();
-        for (FarmViewPayload.Good good : view.sharing().goods()) {
-            out.add(new Line(good, -1));
-            for (int i = 0; i < good.rules().size(); i++) out.add(new Line(good, i));
-            if (!free(good, null).isEmpty()) out.add(new Line(good, good.rules().size()));
-        }
-        return out;
-    }
-
     // ---- workers ----
 
     public static String patch(FarmViewPayload.Worker w) {
@@ -366,11 +179,14 @@ public class FarmScreen extends KitScreen {
 
     /** What a farmer has on them: "Carrying 20 / 64", then each item; null with empty hands. */
     public static List<Component> carryingTip(FarmViewPayload.Worker w) {
-        FarmViewPayload.Hands hands = w.carry().hands();
+        return carryingTip(w.carry().hands());
+    }
+
+    public static List<Component> carryingTip(FarmViewPayload.Hands hands) {
         if (hands.held().isEmpty()) return null;
         List<Component> out = new ArrayList<>();
         out.add(Component.translatable("concord.screen.admin.carrying", hands.count(), hands.limit()).withColor(GOLD));
-        for (FarmViewPayload.Held h : hands.held()) out.add(Component.literal(h.count() + " " + goodName(h.item())));
+        for (FarmViewPayload.Held h : hands.held()) out.add(Component.literal(h.count() + " " + DistributionList.goodName(h.item())));
         return out;
     }
 
@@ -518,7 +334,7 @@ public class FarmScreen extends KitScreen {
         Rect sh = new Rect(left, y, WIDTH, 0);
         if (view.sharing().shown()) {
             y += HEADING;
-            sh = new Rect(left, y, WIDTH, sections.isOpen("sharing") ? sharing.height() : 0);
+            sh = new Rect(left, y, WIDTH, sections.isOpen("sharing") ? distribution.height() : 0);
             y += sh.h() + GAP;
         }
         int fy = y;
@@ -531,7 +347,7 @@ public class FarmScreen extends KitScreen {
     private void setRows() {
         mix.setRows(view.crops());
         workers.setRows(view.staff().workers());
-        sharing.setRows(lines());
+        distribution.setRows();
         fields.setRows(Tree.rows(IntStream.range(0, view.fields().size()).boxed().toList(), i -> i,
                 i -> view.fields().get(i).crops(), folds));
     }
@@ -585,13 +401,13 @@ public class FarmScreen extends KitScreen {
 
         if (view.sharing().shown()) {
             heading(g, l.shareY(), "sharing", Component.translatable("concord.screen.farm.distribution").getString());
-            if (sections.isOpen("sharing")) sharing.render(g, this, l.share());
+            if (sections.isOpen("sharing")) distribution.render(g, this, l.share());
         }
 
         g.drawString(font, Component.translatable("concord.screen.farm.fields"), left, l.fieldsY() + 2, GOLD);
         fields.render(g, this, l.fields());
         g.disableScissor();
-        amountEdit.renderOpen(g, mouseX(), mouseY());
+        distribution.renderEdit(g, mouseX(), mouseY());
 
         int shown = bottom() - TOP;
         if (l.height() > shown) { // scroll bar
@@ -615,8 +431,7 @@ public class FarmScreen extends KitScreen {
     @Override
     protected boolean pressed(double x, double y, int button) {
         // An amount being typed: a click in its box goes to the box, one anywhere else drops it and carries on.
-        if (amountEdit.editing() && amountEdit.click(font, x, y, "", Component.empty(), 0, v -> {
-        })) return true;
+        if (distribution.editClick(font, x, y)) return true;
         if (button == 0 && nameEdit.click(font, x, y, view.name(), Component.translatable("concord.structure.farm"), ClientState.NAME_MAX,
                 n -> ClientState.renameStructure(view.pos(), n))) return true;
         if (y < TOP - 2 || y >= bottom() || button != 0) return false;
@@ -639,7 +454,7 @@ public class FarmScreen extends KitScreen {
         }
         return (sections.isOpen("crops") && mix.click(this, l.mix(), x, y, button))
                 || (sections.isOpen("workers") && workers.click(this, l.workers(), x, y, button))
-                || (view.sharing().shown() && sections.isOpen("sharing") && sharing.click(this, l.share(), x, y, button))
+                || (view.sharing().shown() && sections.isOpen("sharing") && distribution.click(this, l.share(), x, y, button))
                 || fields.click(this, l.fields(), x, y, button);
     }
 
@@ -649,7 +464,7 @@ public class FarmScreen extends KitScreen {
             Layout l = layout();
             return (sections.isOpen("crops") && mix.scroll(l.mix(), x, y, amount))
                     || (sections.isOpen("workers") && workers.scroll(l.workers(), x, y, amount))
-                    || (view.sharing().shown() && sections.isOpen("sharing") && sharing.scroll(l.share(), x, y, amount))
+                    || (view.sharing().shown() && sections.isOpen("sharing") && distribution.scroll(l.share(), x, y, amount))
                     || fields.scroll(l.fields(), x, y, amount);
         }
         dev.concord.client.ui.TitleEdit.stop(); // a box being typed in would be left behind

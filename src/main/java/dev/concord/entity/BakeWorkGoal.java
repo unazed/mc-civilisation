@@ -171,6 +171,8 @@ public class BakeWorkGoal extends Goal implements Described {
 
     private boolean go(Phase to) {
         phase = to;
+        villager.recordId().ifPresent(id -> Bakehouses.setStatus(id,
+                to == Phase.FETCH ? "fetching" : to == Phase.MILL ? "milling" : to == Phase.BAKE ? "baking" : "hauling"));
         return true;
     }
 
@@ -193,6 +195,7 @@ public class BakeWorkGoal extends Goal implements Described {
     @Override
     public void stop() {
         target = null;
+        villager.recordId().ifPresent(id -> Bakehouses.setStatus(id, null));
         villager.getNavigation().stop();
     }
 

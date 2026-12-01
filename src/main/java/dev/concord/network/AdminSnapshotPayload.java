@@ -176,12 +176,14 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
     }
 
     /** Ticks worked as a farmer, a scholar and a baker, for a farmer their patch and load as the Farm screen shows them, and today's walking. */
-    public record Work(long farmed, long studied, long baked, java.util.Optional<FarmViewPayload.Worker> farm, java.util.Optional<WalkView> walk) {
+    public record Work(long farmed, long studied, long baked, java.util.Optional<FarmViewPayload.Worker> farm,
+                       java.util.Optional<BakehouseViewPayload.Worker> baker, java.util.Optional<WalkView> walk) {
         public static final StreamCodec<ByteBuf, Work> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, Work::farmed,
                 ByteBufCodecs.VAR_LONG, Work::studied,
                 ByteBufCodecs.VAR_LONG, Work::baked,
                 ByteBufCodecs.optional(FarmViewPayload.Worker.STREAM_CODEC), Work::farm,
+                ByteBufCodecs.optional(BakehouseViewPayload.Worker.STREAM_CODEC), Work::baker,
                 ByteBufCodecs.optional(WalkView.STREAM_CODEC), Work::walk,
                 Work::new);
     }
@@ -660,6 +662,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 }
                 Work work = new Work(v.worked(dev.concord.settlement.Jobs.FARMER), v.worked(dev.concord.settlement.Research.SCHOLAR),
                         v.worked(dev.concord.settlement.Bakehouses.BAKER), farmer,
+                        java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Bakehouses.of(level, data, v) : null)
+                                .map(house -> dev.concord.settlement.Bakehouses.worker(level, v, house)),
                         loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty());
                 Kin kin = new Kin(v.bornAt() < 0 ? -1 : Math.max(0, now - v.bornAt()), v.parentName(),
                         v.parent() == null ? Kin.NONE : v.parent(), children.getOrDefault(v.id(), List.of()),

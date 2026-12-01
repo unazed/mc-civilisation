@@ -178,7 +178,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   ticks (skill × productivity a tick), wheat in hand becomes flour; an oven the same for the share
   `Logistics.toBake` keeps, burning fuel from the hands into the bakehouse's heat; then the haul, as a
   farmer's (`Logistics.round`, its own copy of the stop-to-stop code for now). Off shift, what's held
-  is carried to the stockpiles as it is. `FarmWorkGoal` leaves a baker's load alone. Part 3: the Bakehouse screen (mock first). Part 4: flour's and bread's labour
+  is carried to the stockpiles as it is. `FarmWorkGoal` leaves a baker's load alone. Part 3 (done):
+  the Bakehouse screen (`client/BakehouseScreen`, `BakehouseViewPayload` from `Bakehouses.view`;
+  right-click the controller): a stations line with the heat left as loaves, Workers (skill, what
+  they're doing from `Bakehouses.status`, hover for their load), Fuel (every burnable thing in the
+  stockpiles it takes from and every allowed fuel, longest-burning first, each a yes/no:
+  `FuelPayload` → `Bakehouses.allow`), and Distribution for flour and bread. That list is now its own
+  class shared with the Farm screen (`client/DistributionList`). It can be renamed from its title.
+  People → Work shows a baker's status and load like a farmer's. Part 4: flour's and bread's labour
   value, and the chains page's steps to built (see Discussed but not built for what's settled). Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
@@ -206,7 +213,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 | `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `BakeWork`, `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
-| `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |
+| `client` | Screens (`FarmScreen`, `BakehouseScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `DistributionList` (a worked structure's rules per good, in its screen), `ClientState` |
 | `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Graph` (Logistics page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
 | `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Market, Buildings, Logistics, Policies |
 | `debug` | Debug tool: controller inspect; mob path tracking plus a chat log of goal changes (`PathTracker`) |
@@ -245,7 +252,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Work's "h a day", a carried link's length on the Logistics page) closes the menu and draws the
   paths in the world for 30 s, or until one of the mod's screens opens (`WalkRequestPayload` →
   `Walking.trace` plans them again → `WalkTracePayload`, `WorldOverlay.drawTrace`).
-- **Names:** villagers are renamed in People → Summary; Farms, Houses and Stockpiles in their own
+- **Names:** villagers are renamed in People → Summary; Farms, Bakehouses, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.
 - **Jobs:** `JobAllocation` fills workplaces by priority (farms, then bakehouses, then desks on a tie). Each opening
@@ -312,7 +319,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   a loaf, so 1 charcoal for 8 loaves), longest-burning first, leftover heat kept; stocked by hand
   until a kiln exists. A
   batch is what one baker can carry. Staffing: one baker a station (a quern or an oven), so more
-  stations just make more; capped on the Jobs page like a farm. Not designed yet: the screen. Meals
+  stations just make more; capped on the Jobs page like a farm. Meals
   may later move from the Town Hall to canteens or homes.
 - Field crates: temporary stockpiles in a farm (a block entity holding 64 of one resource) aggregated
   into stockpiles at the end of the workday; maybe a research unlock.

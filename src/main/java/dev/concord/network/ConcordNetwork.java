@@ -85,6 +85,7 @@ public final class ConcordNetwork {
                     switch (payload.screen()) {
                         case "workbench" -> dev.concord.settlement.Construction.refresh(player, level, payload.pos());
                         case "farm" -> dev.concord.block.FarmControllerBlock.sendView(player, level, payload.pos(), true);
+                        case "bakehouse" -> dev.concord.block.BakehouseBlock.sendView(player, level, payload.pos(), true);
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
                         case "granary" -> dev.concord.settlement.Granary.refresh(player, level, payload.pos());
                         default -> {
@@ -127,6 +128,11 @@ public final class ConcordNetwork {
                         dev.concord.settlement.Logistics.act(player, payload);
                         PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
                     }
+                }));
+
+        registrar.playToServer(FuelPayload.TYPE, FuelPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Bakehouses.allow(player, payload);
                 }));
 
         registrar.playToServer(RulePayload.TYPE, RulePayload.STREAM_CODEC,
@@ -251,6 +257,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(GranaryViewPayload.TYPE, GranaryViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openGranary(payload)));
+
+        registrar.playToClient(BakehouseViewPayload.TYPE, BakehouseViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openBakehouse(payload)));
 
         registrar.playToClient(FarmViewPayload.TYPE, FarmViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openFarm(payload)));

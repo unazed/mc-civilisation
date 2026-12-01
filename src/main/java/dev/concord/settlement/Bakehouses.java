@@ -354,6 +354,85 @@ public final class Bakehouses {
         data.setHeat(dim, controller, data.heat(dim, controller) + change);
     }
 
+    private static final Map<java.util.UUID, String> STATUS = new HashMap<>();
+
+    /** What a baker in the world is doing right now (from their goal), or null for nothing. */
+    public static void setStatus(java.util.UUID villager, String status) {
+        if (status == null) STATUS.remove(villager);
+        else STATUS.put(villager, status);
+    }
+
+    /** One of fetching, milling, baking, hauling, waiting, off_duty (off shift here, stranded) or away (no body). */
+    public static String status(ServerLevel level, VillagerRecord v, BlockPos controller) {
+        if (v.entity() == null) return "away";
+        if (!controller.equals(Shifts.workingAt(level, v)) || Stranded.is(v.id())) return "off_duty";
+        return STATUS.getOrDefault(v.id(), "waiting");
+    }
+
+    /** A baker as their bakehouse's screen and the People page show them. */
+    public static dev.concord.network.BakehouseViewPayload.Worker worker(ServerLevel level, VillagerRecord v, BlockPos controller) {
+        Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+        for (ItemStack it : Logistics.carried(level, v)) counts.merge(Planting.id(it.getItem()), it.getCount(), Integer::sum);
+        List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
+        counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
+        held.sort(Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
+        return new dev.concord.network.BakehouseViewPayload.Worker(v.name(), Techs.skill(v.worked(BAKER)).name().toLowerCase(java.util.Locale.ROOT),
+                status(level, v, controller), new dev.concord.network.FarmViewPayload.Hands(carry(), held));
+    }
+
+    /** The bakehouse screen's data. */
+    public static dev.concord.network.BakehouseViewPayload view(ServerLevel level, ConcordData data, Settlement s, BlockPos controller) {
+        String dim = SettlementService.dimensionId(level);
+        String problem = problem(level, controller).orElse("");
+        Stations st = problem.isEmpty() ? stations(level, controller) : new Stations(List.of(), List.of());
+        List<dev.concord.network.BakehouseViewPayload.Worker> workers = new ArrayList<>();
+        for (VillagerRecord v : data.villagersOf(s)) {
+            if (Shifts.placesOf(data, v).contains(controller)) workers.add(worker(level, v, controller));
+        }
+        // Every fuel it's allowed, and every burnable thing in the stockpiles it takes from: the longest-burning first.
+        Set<String> allowed = fuels(level, data, controller);
+        Map<String, Long> stock = new java.util.TreeMap<>();
+        for (String id : allowed) stock.put(id, 0L);
+        for (Stockpile sp : Logistics.sources(level, data, s, controller)) {
+            for (StockpileViewPayload.Entry e : sp.view().entries()) {
+                if (e.count() > 0 && burn(e.item().getItem()) > 0) stock.merge(Planting.id(e.item().getItem()), e.count(), Long::sum);
+            }
+        }
+        double perLoaf = Baking.STANDARD.burnPerLoaf();
+        List<dev.concord.network.BakehouseViewPayload.Fuel> fuels = new ArrayList<>();
+        stock.forEach((id, n) -> {
+            int burn = burn(Planting.item(id));
+            if (burn > 0) fuels.add(new dev.concord.network.BakehouseViewPayload.Fuel(id, burn / perLoaf, n, allowed.contains(id)));
+        });
+        fuels.sort(Comparator.comparingDouble(dev.concord.network.BakehouseViewPayload.Fuel::loaves).reversed()
+                .thenComparing(dev.concord.network.BakehouseViewPayload.Fuel::item));
+        return new dev.concord.network.BakehouseViewPayload(controller, Naming.place(level, controller), problem,
+                new dev.concord.network.BakehouseViewPayload.Staff(workers, st.count()),
+                new dev.concord.network.BakehouseViewPayload.Works(st.querns().size(), st.ovens().size(), data.heat(dim, controller) / perLoaf, fuels),
+                Logistics.sharing(level, data, s, controller));
+    }
+
+    /** The settlement whose bakehouse this is, if this player may run it; nothing otherwise. */
+    private static Optional<Settlement> mine(dev.concord.network.FuelPayload p, net.minecraft.server.level.ServerPlayer player, ServerLevel level) {
+        if (!isBakehouse(level, p.bakehouse()) || player.distanceToSqr(p.bakehouse().getCenter()) > 16 * 16) return Optional.empty();
+        ConcordData data = ConcordData.get(level.getServer());
+        return data.claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(p.bakehouse()))
+                .filter(s -> SettlementService.canBuild(player, data, s));
+    }
+
+    /** A fuel ticked or unticked in the bakehouse's screen. The first change turns the standard fuels into its own list. */
+    public static void allow(net.minecraft.server.level.ServerPlayer player, dev.concord.network.FuelPayload p) {
+        if (!(player.level() instanceof ServerLevel level)) return;
+        Optional<Settlement> s = mine(p, player, level);
+        net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(p.item());
+        if (s.isEmpty() || id == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id)) return;
+        if (p.allow() && burn(Planting.item(p.item())) <= 0) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        Set<String> next = new java.util.TreeSet<>(fuels(level, data, p.bakehouse()));
+        if (p.allow() ? next.add(p.item()) : next.remove(p.item())) data.setFuels(SettlementService.dimensionId(level), p.bakehouse(), next);
+        dev.concord.block.BakehouseBlock.sendView(player, level, p.bakehouse(), true);
+    }
+
     /** The bakehouse a villager is working now, else the first they're down for, or null. */
     public static BlockPos of(ServerLevel level, ConcordData data, VillagerRecord v) {
         BlockPos now = Shifts.workingAt(level, v);

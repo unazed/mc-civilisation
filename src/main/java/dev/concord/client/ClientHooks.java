@@ -71,6 +71,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openBakehouse(dev.concord.network.BakehouseViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof BakehouseScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("bakehouse", payload.pos())) {
+            mc.setScreen(new BakehouseScreen(payload));
+        }
+    }
+
     public static void openGranary(dev.concord.network.GranaryViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof GranaryScreen open && open.pos().equals(payload.pos())) {
