@@ -106,6 +106,18 @@ public final class Homes {
         return r;
     }
 
+    /**
+     * Whether a bed counts as within a villager's reach: what their own body last found, and where
+     * that isn't known (never tried, or too long ago) what the Town Hall's check found. Unknown to
+     * both counts as reachable. So someone who's lost a bed isn't handed the next one nobody can
+     * get to, nor the same one back once their own failed walk is forgotten.
+     */
+    private static boolean inReach(UUID who, UUID hall, BlockPos bed, long now) {
+        Boolean a = Access.answer(who, bed, now);
+        if (a == null && !who.equals(hall)) a = Access.answer(hall, bed, now);
+        return a == null || a;
+    }
+
     /** How long a villager's own bed can be out of their reach before it stops being theirs (ticks). */
     private static final long LOST_AFTER = 200;
     /** Since when each villager has been found unable to walk to their own bed. */
@@ -214,7 +226,7 @@ public final class Homes {
             for (int i = 0; i < free.size(); i++) {
                 Bed b = free.get(i);
                 if (!b.head().equals(v.bed())) continue;
-                if (stillTheirs(v.id(), Access.reachable(judge.apply(v), b.head(), now), now)) {
+                if (stillTheirs(v.id(), inReach(judge.apply(v), hall, b.head(), now), now)) {
                     homes.put(v.id(), b);
                     residentOf.put(b.head(), v.name());
                     free.remove(i);
@@ -229,7 +241,7 @@ public final class Homes {
                 UUID who = judge.apply(v);
                 for (int i = 0; i < free.size(); i++) {
                     Bed b = free.get(i);
-                    if (pass == 0 && owned.contains(b.head()) || !Access.reachable(who, b.head(), now)) continue;
+                    if (pass == 0 && owned.contains(b.head()) || !inReach(who, hall, b.head(), now)) continue;
                     homes.put(v.id(), b);
                     residentOf.put(b.head(), v.name());
                     free.remove(i);
