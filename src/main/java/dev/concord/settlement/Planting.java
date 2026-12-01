@@ -104,7 +104,7 @@ public final class Planting {
 
     /** Whether any crop in the farm's mix has seeds to plant. */
     public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
-        Map<String, Long> seeds = seeds(Meals.stockpiles(level, data, s));
+        Map<String, Long> seeds = seeds(Logistics.sources(level, data, s, farm));
         return mix(level, data, farm).keySet().stream().anyMatch(seeds::containsKey);
     }
 
@@ -140,7 +140,7 @@ public final class Planting {
     public static boolean plant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot) {
         if (!empty(level, plot)) return false;
         String dim = SettlementService.dimensionId(level);
-        List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
+        List<Stockpile> stockpiles = Logistics.sources(level, data, s, farm);
         Map<String, Long> seeds = seeds(stockpiles);
         Set<Long> plots = Farms.plots(level, data, dim, farm);
         String crop = CropMix.choose(mix(level, data, farm), counts(level, plots), plots.size(), seeds.keySet(), RANDOM);

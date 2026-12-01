@@ -413,7 +413,7 @@ public final class Economy {
         public List<Trace.Food> lots() {
             List<Trace.Food> out = new ArrayList<>();
             int index = 0;
-            for (Stockpile sp : Meals.stockpiles(level, data, s)) {
+            for (Stockpile sp : Logistics.sources(level, data, s, s.townHall())) {
                 for (StockpileViewPayload.Entry e : sp.view().entries()) {
                     double pts = Meals.points(level, e.item());
                     if (e.count() > 0 && pts > 0) {
@@ -529,6 +529,30 @@ public final class Economy {
         }
         STOCK.put(s.id(), new StockCache(now, out));
         return out;
+    }
+
+    private static final Map<UUID, StockCache> PANTRY = new HashMap<>();
+
+    /**
+     * What the stockpiles the Town Hall takes from hold: all the settlement's stock while they act
+     * as one, else just those on the Hall's list (scanned at most every STOCK_TTL ticks).
+     */
+    public static Map<String, Long> pantry(ServerLevel level, ConcordData data, Settlement s) {
+        if (Logistics.pooled(level, data, s.townHall())) return stock(level, data, s);
+        long now = level.getGameTime();
+        StockCache c = PANTRY.get(s.id());
+        if (c != null && now >= c.at() && now - c.at() < STOCK_TTL) return c.counts();
+        Map<String, Long> out = new HashMap<>();
+        for (Stockpile sp : Logistics.sources(level, data, s, s.townHall())) {
+            for (StockpileViewPayload.Entry e : sp.view().entries()) out.merge(id(e.item()), e.count(), Long::sum);
+        }
+        PANTRY.put(s.id(), new StockCache(now, out));
+        return out;
+    }
+
+    /** The Hall's links changed: count its stock afresh. */
+    static void forgetPantry(Settlement s) {
+        PANTRY.remove(s.id());
     }
 
     private static void nudge(Settlement s, String item, long delta) {
@@ -809,7 +833,8 @@ public final class Economy {
     }
 
     private static void payday(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
-        Paying p = new Paying(level, data, eco, s, se, eco.colony(s.colonyId()), stock(level, data, s), Meals.stockpiles(level, data, s));
+        Paying p = new Paying(level, data, eco, s, se, eco.colony(s.colonyId()), stock(level, data, s),
+                Logistics.sources(level, data, s, s.townHall()));
         Trace.Payday pd = PayModule.payday(p, payRules(), level.getGameTime(), s.id().toString(), Traces.probe());
         eco.setDirty();
         StringBuilder log = new StringBuilder();
@@ -918,7 +943,7 @@ public final class Economy {
     public static double servingsInStore(ServerLevel level, ConcordData data, Settlement s) {
         SettlementEcon se = EconomyData.get(level.getServer()).settlement(s.id());
         double total = se.carryServings < 0 ? s.foodBalance() / mealPoints() : se.carryServings;
-        for (Map.Entry<String, Long> e : stock(level, data, s).entrySet()) {
+        for (Map.Entry<String, Long> e : pantry(level, data, s).entrySet()) {
             if (e.getValue() <= 0) continue;
             double portion = portion(level, data, s, new ItemStack(item(e.getKey())));
             if (portion > 0) total += e.getValue() / portion;

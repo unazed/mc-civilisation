@@ -114,7 +114,7 @@ public final class Construction {
 
     private static List<StockpileViewPayload.Entry> stock(ServerLevel level, ConcordData data, Settlement s) {
         List<StockpileViewPayload.Entry> out = new ArrayList<>();
-        for (Stockpile sp : Meals.stockpiles(level, data, s)) out.addAll(sp.view().entries());
+        for (Stockpile sp : Logistics.sources(level, data, s, s.townHall())) out.addAll(sp.view().entries());
         return out;
     }
 
@@ -148,7 +148,7 @@ public final class Construction {
                 return;
             }
         }
-        List<Stockpile> stockpiles = Meals.stockpiles(level, data, s.get());
+        List<Stockpile> stockpiles = Logistics.sources(level, data, s.get(), s.get().townHall());
         for (Cost c : recipe.get().costs()) {
             int left = c.count();
             for (StockpileViewPayload.Entry e : stock) {

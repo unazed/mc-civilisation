@@ -8,13 +8,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 /**
  * Boxes on a grid with lines between them. Nodes sit in cells, edges follow their routes (see
  * Routes: half cells, lanes for lines that share a stretch) and end in an arrow, or one at each end. Drag to move the
  * picture about (kept by key for the session), click a node to select it: its lines go white and
- * the rest dim. The picture starts centred.
+ * the rest dim. The picture starts centred. With linking on, dragging from a node pulls a line out
+ * of it instead: the nodes it may be dropped on light up, and a drop on one calls back.
  */
 public final class Graph {
     /** filled: drawn solid (hollow otherwise). note: a line under the node in amber, which also outlines it (null for none). */
@@ -27,7 +30,8 @@ public final class Graph {
 
     public static final int NODE_W = 72, NODE_H = 24;
     private static final int STEP_X = 56, STEP_Y = 32, LANE = 3, CLICK = 3;
-    private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060, FILL = 0xFF3A3A3A, BACK = 0x40000000;
+    private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060, FILL = 0xFF3A3A3A, BACK = 0x40000000,
+            LINK = 0xFFA0C8FF;
     private static final Map<String, int[]> PAN = new HashMap<>();
 
     private final String key;
@@ -38,6 +42,12 @@ public final class Graph {
     };
     private boolean pressed, moved;
     private double pressX, pressY, lastX, lastY;
+    private boolean linking;
+    private BiPredicate<String, String> canLink = (a, b) -> false;
+    private BiConsumer<String, String> onLink = (a, b) -> {
+    };
+    /** The node a link is being pulled out of, while one is. */
+    private String linkFrom;
 
     public Graph(String key) {
         this.key = key;
@@ -46,6 +56,19 @@ public final class Graph {
     public Graph onSelect(Consumer<String> onSelect) {
         this.onSelect = onSelect;
         return this;
+    }
+
+    /** Which pairs of nodes (from, to) a pulled line may join, and what a drop does. */
+    public Graph links(BiPredicate<String, String> canLink, BiConsumer<String, String> onLink) {
+        this.canLink = canLink;
+        this.onLink = onLink;
+        return this;
+    }
+
+    /** Whether dragging from a node pulls out a link (it moves the picture otherwise). */
+    public void linking(boolean on) {
+        linking = on;
+        if (!on) linkFrom = null;
     }
 
     /** New nodes and edges; the selection stays if its node is still there. */
@@ -110,6 +133,8 @@ public final class Graph {
         moved = false;
         pressX = lastX = x;
         pressY = lastY = y;
+        Node n = linking ? at(r, x, y) : null;
+        linkFrom = n == null ? null : n.id();
         return true;
     }
 
@@ -117,6 +142,11 @@ public final class Graph {
         if (!pressed) return false;
         if (!moved && Math.abs(x - pressX) < CLICK && Math.abs(y - pressY) < CLICK) return true;
         moved = true;
+        if (linkFrom != null) {
+            lastX = x;
+            lastY = y;
+            return true;
+        }
         int[] pan = pan();
         int mx = (int) Math.round(x - lastX), my = (int) Math.round(y - lastY);
         pan[0] += mx;
@@ -130,9 +160,14 @@ public final class Graph {
     public boolean release(Rect r) {
         if (!pressed) return false;
         pressed = false;
+        String from = linkFrom;
+        linkFrom = null;
         if (!moved) {
             Node n = at(r, pressX, pressY);
             select(n == null ? null : n.id());
+        } else if (from != null) {
+            Node n = at(r, lastX, lastY);
+            if (n != null && !n.id().equals(from) && canLink.test(from, n.id())) onLink.accept(from, n.id());
         }
         return true;
     }
@@ -171,13 +206,22 @@ public final class Graph {
             labels.add(at);
             g.drawString(font, e.label(), at.x() + 1, at.y() + 1, colour(e));
         }
-        Node hover = pressed && moved ? null : at(r, ui.mouseX(), ui.mouseY());
+        boolean pulling = pressed && moved && linkFrom != null;
+        Node hover = pressed && moved && !pulling ? null : at(r, ui.mouseX(), ui.mouseY());
+        if (pulling && node(linkFrom) != null) {
+            // The line being pulled: across from its node's middle, then down to the mouse.
+            Rect b = box(o, node(linkFrom));
+            int sx = b.x() + b.w() / 2, sy = b.y() + b.h() / 2;
+            line(g, sx, sy, ui.mouseX(), sy, false, LINK);
+            line(g, ui.mouseX(), sy, ui.mouseX(), ui.mouseY(), false, LINK);
+        }
         for (Node n : nodes) {
             Rect b = box(o, n);
+            boolean target = pulling && !n.id().equals(linkFrom) && canLink.test(linkFrom, n.id());
             if (n.filled()) g.fill(b.x(), b.y(), b.right(), b.bottom(), FILL);
-            if (n == hover) g.fill(b.x(), b.y(), b.right(), b.bottom(), 0x30FFFFFF);
+            if (n == hover && (!pulling || target)) g.fill(b.x(), b.y(), b.right(), b.bottom(), 0x30FFFFFF);
             boolean chosen = n.id().equals(selected);
-            g.renderOutline(b.x(), b.y(), b.w(), b.h(), chosen ? WHITE : n.note() != null ? AMBER : n.filled() ? GREY : DIM);
+            g.renderOutline(b.x(), b.y(), b.w(), b.h(), target ? LINK : chosen ? WHITE : n.note() != null ? AMBER : n.filled() ? GREY : DIM);
             if (chosen) g.renderOutline(b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, WHITE);
             Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, WHITE);
             Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, GREY);

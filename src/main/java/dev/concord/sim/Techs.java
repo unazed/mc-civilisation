@@ -39,10 +39,14 @@ public final class Techs {
             List.of(new Sample("minecraft:bread", 4), new Sample("minecraft:hay_block", 1)),
             List.of("concord:granary"));
 
+    /** Logistics: choosing which stockpiles each structure takes from and delivers to. Until then they all act as one. */
+    public static final Tech LOGISTICS = new Tech("logistics", List.of("agriculture"), 200,
+            List.of(new Sample("minecraft:chest", 2), new Sample("minecraft:barrel", 2)), List.of());
+
     /** Work timetables and overwork. On its own outside the web until it has a place in it. */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);
 
-    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, TIMEKEEPING);
+    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, LOGISTICS, TIMEKEEPING);
 
     private Techs() {
     }

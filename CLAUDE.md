@@ -103,11 +103,22 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   wired in yet; `Layout`: real positions snapped to a grid, empty rows and columns dropped; `Routes`:
   right-angled lines in half cells with lanes), the kit's `Graph`, and a read-only Logistics page
   showing what the game does today (`settlement/Logistics.view`, sent as `Structures.links` in the
-  admin snapshot). Slice 2: saved links and rules, consumers reading their linked stores (every draw
-  goes through `Meals.stockpiles` today), drawing links (drag a node onto another, a popup lists the
-  goods the pair can trade; remove and redraw to change one), a Distribution section in each worked
-  structure's screen, the research. Slice 3: stock held inside structures (self-supply), then the
-  bakehouse. Mock-ups of the page, the Distribution list and the popup were approved in chat.
+  admin snapshot). Slice 2a (done): the Logistics tech (after Agriculture; its cost and samples are
+  placeholders), and links the chief can edit. Until a structure is given a list of its own, the
+  settlement's stockpiles act as one (the owner's call: nobody should be caught out by splitting stock
+  across several), so nothing changes without an edit. `ConcordData.links` keeps, per structure, the
+  stockpiles it takes from and (a farm) delivers to, in order; `Logistics.sources` and
+  `Logistics.deliveries` answer for them, and every taker asks there instead of `Meals.stockpiles`:
+  the Town Hall's list covers meals, wages, the Workbench and samples, a farm's covers its seed.
+  `Economy.pantry` counts food in the Hall's stockpiles for days of cover; value and scarcity still
+  see every stockpile. On the page, pulling a line from one node onto another links them (a farm asks
+  which way: harvest to, seed from, or both), and × beside a link in the side panel removes it
+  (`LinkPayload`, `Logistics.act`); the first edit turns what a structure was doing into its list.
+  A farm's harvest goes to the first stockpile on its list it can stand by, and overflows into the
+  others without the walk. Slice 2b: per-good lists with amounts (`Distribution` is still not wired
+  in), the Distribution section in each worked structure's screen, the popup listing goods. Slice 3:
+  stock held inside structures (self-supply), then the bakehouse. Mock-ups of the page, the
+  Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
@@ -127,11 +138,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (links between structures, for the logistics page), `Deposits`, `Marking`, `StructureInfo` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to; the logistics page's links and edits), `Deposits`, `Marking`, `StructureInfo` |
 | `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution`, `Layout`, `Routes` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
-| `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
+| `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |
 | `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Graph` (Logistics page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
@@ -179,7 +190,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   mix's load, so it's stable across harvests. Patches go best-fit (best farmer to the fields growing
   most of the mix's main crop). Tending makes a patch grow 1.5× while its farmer is there by day.
 - **Research:** colony-wide, a base rate plus Study Desks × skill. Points split by share; samples
-  are optional per tech. Workbench → Agriculture.
+  are optional per tech. Workbench → Agriculture → Granary, Logistics. `/concord research add <tech>` grants one.
 
 ## Gotchas learnt the hard way
 

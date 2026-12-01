@@ -141,8 +141,15 @@ public final class Walking {
         return hallSpot(level, data, s);
     }
 
-    /** The stockpile controller nearest a farm by path, or null. */
+    /** The stockpile a farm's workers carry to: the first on its own list if it has one, else the nearest by path; or null. */
     public static BlockPos stockpileFor(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
+        List<BlockPos> listed = Logistics.deliveries(level, data, s, farm);
+        if (listed != null) return listed.isEmpty() ? null : listed.get(0);
+        return nearestStockpile(level, data, s, farm);
+    }
+
+    /** The stockpile controller nearest a farm by path, or null. */
+    public static BlockPos nearestStockpile(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         BlockPos from = standNear(level, farm);
         if (from == null) return null;
         String dim = SettlementService.dimensionId(level);

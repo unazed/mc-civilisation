@@ -40,6 +40,12 @@ public final class ConcordData extends SavedData {
     private final Map<String, Map<Long, int[]>> workplaces = new HashMap<>();
     /** Each farm's crop mix: dimension, farm position, then seed item id to percent. */
     private final Map<String, Map<Long, Map<String, Integer>>> cropMix = new HashMap<>();
+    /**
+     * The stockpiles a structure is linked to, by dimension and controller position: {takes from,
+     * delivers to}, each a list of stockpile positions in order, or null while it hasn't been set
+     * (the structure then uses every stockpile, and delivers to the nearest).
+     */
+    private final Map<String, Map<Long, long[][]>> links = new HashMap<>();
 
     // Derived indexes (not saved).
     private final Map<UUID, UUID> colonyByOwner = new HashMap<>();
@@ -323,6 +329,31 @@ public final class ConcordData extends SavedData {
         if (dim != null && dim.remove(farm.asLong()) != null) setDirty();
     }
 
+    // ---- logistics ----
+
+    public static final int LINK_FROM = 0, LINK_TO = 1;
+
+    /** The stockpiles a structure takes from (LINK_FROM) or delivers to (LINK_TO), in order; null while that hasn't been set. */
+    public List<BlockPos> links(String dimension, BlockPos structure, int side) {
+        Map<Long, long[][]> dim = links.get(dimension);
+        long[][] l = dim == null ? null : dim.get(structure.asLong());
+        if (l == null || l[side] == null) return null;
+        List<BlockPos> out = new java.util.ArrayList<>();
+        for (long p : l[side]) out.add(BlockPos.of(p));
+        return out;
+    }
+
+    public void setLinks(String dimension, BlockPos structure, int side, List<BlockPos> stockpiles) {
+        long[][] l = links.computeIfAbsent(dimension, k -> new HashMap<>()).computeIfAbsent(structure.asLong(), k -> new long[2][]);
+        l[side] = stockpiles.stream().mapToLong(BlockPos::asLong).distinct().toArray();
+        setDirty();
+    }
+
+    public void forgetLinks(String dimension, BlockPos structure) {
+        Map<Long, long[][]> dim = links.get(dimension);
+        if (dim != null && dim.remove(structure.asLong()) != null) setDirty();
+    }
+
     // ---- research ----
 
     public void addResearch(Colony c, String tech, double points) {
@@ -579,6 +610,16 @@ public final class ConcordData extends SavedData {
             cm.add(f);
         }));
         tag.put("cropMix", cm);
+        ListTag ll = new ListTag();
+        links.forEach((dim, byPos) -> byPos.forEach((pos, l) -> {
+            CompoundTag f = new CompoundTag();
+            f.putString("dimension", dim);
+            f.putLong("structure", pos);
+            if (l[LINK_FROM] != null) f.putLongArray("from", l[LINK_FROM]);
+            if (l[LINK_TO] != null) f.putLongArray("to", l[LINK_TO]);
+            ll.add(f);
+        }));
+        tag.put("links", ll);
         ListTag wl = new ListTag();
         workplaces.forEach((dim, map) -> map.forEach((pos, w) -> {
             CompoundTag t = new CompoundTag();
@@ -635,6 +676,13 @@ public final class ConcordData extends SavedData {
             CompoundTag m = f.getCompound("mix");
             for (String k : m.getAllKeys()) mix.put(k, m.getInt(k));
             data.cropMix.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>()).put(f.getLong("farm"), mix);
+        }
+        for (Tag t : tag.getList("links", Tag.TAG_COMPOUND)) {
+            CompoundTag f = (CompoundTag) t;
+            long[][] l = new long[2][];
+            if (f.contains("from")) l[LINK_FROM] = f.getLongArray("from");
+            if (f.contains("to")) l[LINK_TO] = f.getLongArray("to");
+            data.links.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>()).put(f.getLong("structure"), l);
         }
         for (Tag t : tag.getList("filters", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;

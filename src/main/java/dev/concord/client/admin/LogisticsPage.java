@@ -3,6 +3,7 @@ package dev.concord.client.admin;
 import dev.concord.client.ClientState;
 import dev.concord.client.ui.Graph;
 import dev.concord.client.ui.Page;
+import dev.concord.client.ui.Popup;
 import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.Split;
 import dev.concord.client.ui.UiContext;
@@ -10,6 +11,7 @@ import dev.concord.network.AdminSnapshotPayload;
 import dev.concord.network.AdminSnapshotPayload.BuildingView;
 import dev.concord.network.AdminSnapshotPayload.LinkView;
 import dev.concord.network.AdminSnapshotPayload.SettlementView;
+import dev.concord.network.LinkPayload;
 import dev.concord.sim.logistics.Layout;
 import dev.concord.sim.logistics.Routes;
 import net.minecraft.client.gui.GuiGraphics;
@@ -36,7 +38,8 @@ public final class LogisticsPage implements Page {
     /** Blocks to a grid cell: about a chunk, so neighbours usually land in neighbouring cells. */
     private static final int CELL = 16;
     private static final int PANEL = 150, LEGEND = 14;
-    private static final String FARM = "block.concord.farm", HOUSE = "block.concord.house", HALL = "block.concord.town_hall";
+    private static final String FARM = "block.concord.farm", HOUSE = "block.concord.house", HALL = "block.concord.town_hall",
+            STOCKPILE = "block.concord.stockpile";
 
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
@@ -45,6 +48,8 @@ public final class LogisticsPage implements Page {
     private final Links links = new Links();
     private final Map<String, BuildingView> byId = new LinkedHashMap<>();
     private String shape = "";
+    private UiContext ui;
+    private boolean editable;
 
     public LogisticsPage(Supplier<AdminSnapshotPayload> data, UUID id) {
         this.data = data;
@@ -53,7 +58,37 @@ public final class LogisticsPage implements Page {
         this.graph = new Graph("admin:logistics:" + id).onSelect(node -> {
             BuildingView b = node == null ? null : byId.get(node);
             if (b != null) ClientState.highlight(List.of(b.pos()), false);
-        });
+        }).links(this::canLink, this::link);
+    }
+
+    /** A link joins a stockpile and a farm or the Town Hall, pulled from either end. */
+    private boolean canLink(String a, String b) {
+        BuildingView x = byId.get(a), y = byId.get(b);
+        if (x == null || y == null || x.block().equals(STOCKPILE) == y.block().equals(STOCKPILE)) return false;
+        BuildingView other = x.block().equals(STOCKPILE) ? y : x;
+        return other.block().equals(FARM) || other.block().equals(HALL);
+    }
+
+    /** A link was dropped: the Town Hall just takes from the stockpile; for a farm, ask which way the goods go. */
+    private void link(String a, String b) {
+        BuildingView x = byId.get(a), y = byId.get(b);
+        if (ui == null || !canLink(a, b)) return;
+        BuildingView store = x.block().equals(STOCKPILE) ? x : y, other = store == x ? y : x;
+        if (!other.block().equals(FARM)) {
+            send(other, store, "draw");
+            return;
+        }
+        List<Component> options = List.of(Component.translatable("concord.screen.logistics.link.deliver", title(store)),
+                Component.translatable("concord.screen.logistics.link.draw", title(store)),
+                Component.translatable("concord.screen.logistics.link.both"));
+        ui.popup(new Popup(ui.mouseX(), ui.mouseY(), options, -1, i -> {
+            if (i != 1) send(other, store, "deliver");
+            if (i != 0) send(other, store, "draw");
+        }));
+    }
+
+    private static void send(BuildingView structure, BuildingView store, String action) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new LinkPayload(structure.pos(), store.pos(), action));
     }
 
     /** The links between two structures: drawn from the first one seen, both ways if any goes back, solid if any is carried. */
@@ -146,6 +181,9 @@ public final class LogisticsPage implements Page {
     public void render(GuiGraphics g, UiContext ui, Rect a) {
         SettlementView s = settlement(data, id).orElse(null);
         if (s == null) return;
+        this.ui = ui;
+        editable = s.structures().editable();
+        graph.linking(editable);
         links.clear();
         g.drawString(ui.font(), name(s), a.x(), a.y(), GOLD);
         build(s);
@@ -204,12 +242,18 @@ public final class LogisticsPage implements Page {
             String other = key(in ? l.from() : l.to());
             String length = !l.carried() ? Component.translatable("concord.screen.logistics.drawn").getString()
                     : Double.isNaN(l.blocks()) ? "" : metres(l.blocks());
-            int lw = ui.font().width(length);
+            int lw = ui.font().width(length), cut = editable ? ui.font().width("×") + 6 : 0;
             String name = title(byId.get(other));
-            int room = Math.max(0, r.w() - lw - 6);
+            int room = Math.max(0, r.w() - lw - cut - 6);
             if (ui.font().width(name) > room) name = ui.font().plainSubstrByWidth(name, Math.max(0, room - ui.font().width("…"))) + "…";
             links.act(g, ui, Component.literal(name), r.x(), y, LINK, () -> graph.select(other));
-            g.drawString(ui.font(), length, r.right() - lw, y, GREY);
+            g.drawString(ui.font(), length, r.right() - lw - cut, y, GREY);
+            if (editable) {
+                // A carried link is the farm's to drop; a drawn one belongs to whoever takes from the stockpile.
+                BuildingView structure = byId.get(key(l.carried() ? l.from() : l.to())), store = byId.get(key(l.carried() ? l.to() : l.from()));
+                links.act(g, ui, Component.literal("×"), r.right() - ui.font().width("×"), y, LINK,
+                        () -> send(structure, store, l.carried() ? "undeliver" : "undraw"));
+            }
             y += ROW;
         }
         return y;
@@ -217,6 +261,7 @@ public final class LogisticsPage implements Page {
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
+        this.ui = ui;
         if (links.click(ui, x, y)) return true;
         if (button != 0) return false;
         if (split.press(body(a), x, y)) {

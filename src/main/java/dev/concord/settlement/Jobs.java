@@ -322,7 +322,7 @@ public final class Jobs {
             Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
             carrier.carry(drops);
         } else {
-            List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
+            List<Stockpile> stockpiles = Logistics.deliveryStores(level, data, s, farm);
             if (!Haul.fits(stockpiles, drops)) return Result.NO_ROOM;
             Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
             container = Haul.store(stockpiles, drops);
@@ -334,14 +334,14 @@ public final class Jobs {
         return new Result(Outcome.DONE, container, items);
     }
 
-    /** Whether one typical harvest of this crop would fit in the stockpiles right now. */
-    public static boolean wouldFit(ServerLevel level, ConcordData data, Settlement s, BlockPos plot) {
+    /** Whether one typical harvest of this crop would fit in the stockpiles the farm delivers to right now. */
+    public static boolean wouldFit(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot) {
         BlockPos pos = plot.above();
         BlockState st = level.getBlockState(pos);
         if (!(st.getBlock() instanceof CropBlock crop)) return true;
         BlockState ripe = crop.getStateForAge(crop.getMaxAge());
         List<ItemStack> drops = new ArrayList<>(Block.getDrops(ripe, level, pos, null));
-        return Haul.fits(Meals.stockpiles(level, data, s), drops);
+        return Haul.fits(Logistics.deliveryStores(level, data, s, farm), drops);
     }
 
     /**

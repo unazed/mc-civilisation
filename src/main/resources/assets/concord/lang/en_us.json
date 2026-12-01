@@ -648,5 +648,9 @@
   "concord.screen.logistics.legend.worked": "worked",
   "concord.screen.logistics.legend.passive": "passive",
   "concord.screen.logistics.legend.carried": "carried",
-  "concord.screen.logistics.legend.drawn": "drawn"
+  "concord.screen.logistics.legend.drawn": "drawn",
+  "concord.screen.logistics.link.deliver": "Harvest to %s",
+  "concord.screen.logistics.link.draw": "Seed from %s",
+  "concord.screen.logistics.link.both": "Both",
+  "concord.tech.logistics": "Logistics"
 }

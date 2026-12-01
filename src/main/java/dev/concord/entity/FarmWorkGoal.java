@@ -296,6 +296,16 @@ public class FarmWorkGoal extends Goal implements Described {
         Optional<Settlement> s = data.settlement(v.settlementId());
         if (s.isEmpty()) return false;
         BlockPos farm = Shifts.farmOf(level, data, v);
+        java.util.List<BlockPos> listed = farm == null ? null : dev.concord.settlement.Logistics.deliveries(level, data, s.get(), farm);
+        if (listed != null) {
+            // A farm with its own list delivers only there: the first of them that can be stood by.
+            target = null;
+            for (BlockPos c : listed) {
+                target = Jobs.stockpileDestination(level, data, s.get(), c);
+                if (target != null) break;
+            }
+            return target != null;
+        }
         BlockPos stock = farm == null ? null : dev.concord.settlement.Walking.stockpileFor(level, data, s.get(), farm);
         target = stock == null ? null : Jobs.stockpileDestination(level, data, s.get(), stock);
         if (target == null) target = Jobs.nearestStockpile(level, data, s.get(), villager.blockPosition());
@@ -313,7 +323,9 @@ public class FarmWorkGoal extends Goal implements Described {
         if (s.isEmpty() || villager.carriedCount() == 0) return;
         java.util.List<net.minecraft.world.item.ItemStack> items = villager.carried();
         java.util.List<dev.concord.settlement.Stockpile> here = dev.concord.settlement.Stockpile.open(level, target.key()).stream().toList();
-        java.util.List<dev.concord.settlement.Stockpile> all = dev.concord.settlement.Meals.stockpiles(level, data, s.get());
+        BlockPos farm = Shifts.farmOf(level, data, v);
+        java.util.List<dev.concord.settlement.Stockpile> all = farm == null ? dev.concord.settlement.Meals.stockpiles(level, data, s.get())
+                : dev.concord.settlement.Logistics.deliveryStores(level, data, s.get(), farm);
         java.util.List<dev.concord.settlement.Stockpile> into = !here.isEmpty() && dev.concord.settlement.Haul.fits(here, items) ? here
                 : dev.concord.settlement.Haul.fits(all, items) ? all : null;
         if (into == null) {

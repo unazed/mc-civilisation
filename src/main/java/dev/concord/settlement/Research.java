@@ -152,7 +152,7 @@ public final class Research {
         List<Stockpile> stockpiles = new ArrayList<>();
         for (Settlement s : data.settlementsOf(c)) {
             ServerLevel level = Villagers.levelOf(server, s.dimension());
-            if (level != null && level.isLoaded(s.townHall())) stockpiles.addAll(Meals.stockpiles(level, data, s));
+            if (level != null && level.isLoaded(s.townHall())) stockpiles.addAll(Logistics.sources(level, data, s, s.townHall()));
         }
         for (Techs.Sample sm : tech.samples()) {
             if (count(stockpiles, sm) < sm.count()) return false;
@@ -247,7 +247,7 @@ public final class Research {
         for (Settlement s : data.settlementsOf(c)) {
             ServerLevel level = Villagers.levelOf(server, s.dimension());
             if (level == null || !level.isLoaded(s.townHall())) continue;
-            stockpiles.addAll(Meals.stockpiles(level, data, s));
+            stockpiles.addAll(Logistics.sources(level, data, s, s.townHall()));
             Set<BlockPos> ds = Set.copyOf(desks(level, data, s));
             desks += ds.size();
             double day = ConcordConfig.FATIGUE_BASELINE.get();
