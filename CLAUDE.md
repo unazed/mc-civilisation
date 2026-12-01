@@ -15,8 +15,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (groups with children as table rows) and `Folds` (fold state; lists that can grow without limit
   start folded, `Folds.closed()`) and `Split` (draggable divider between side-by-side areas,
   remembered for the session) and `Chart` (a time chart: stacked panes by unit sharing one x
-  axis, y fixed over all data, wheel zoom and drag pan, hover tooltip). Only design a new
-  component when something is sufficiently different, then add it to the kit and to this list.
+  axis, y fixed over all data, wheel zoom and drag pan, hover tooltip) and `Graph` (boxes on a grid
+  joined by routed lines with arrows: drag to pan, click a box to select it and light its lines).
+  Only design a new component when something is sufficiently different, then add it to the kit and
+  to this list.
 - **Keep GUIs lean.** No obvious or explanatory filler (formulas, "materials come from the stockpiles").
   Tooltips for breakdowns are welcome.
 - **Job-specific information lives in its controller's screen** (e.g. farm labour in the Farm screen),
@@ -46,7 +48,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Before creating a file, check the name isn't taken** (a Write once replaced the teleport `Travel.java`).
 - **Compile check (cloud):** `tools/check/check.sh <neoforge jar>` (the jar from `build/moddev/artifacts`;
   stage it once). javac against the jar plus `tools/check/stubs` (brigadier, DFU, serialization, netty,
-  event bus, slf4j, annotations), past errors through flow analysis. 37 errors are expected (GLFW in
+  event bus, FML events, JOML, slf4j, annotations), past errors through flow analysis. 37 errors are expected (GLFW in
   `Concord`, `ConcordClient`, `KitScreen`, `ShellScreen`; JEI in `compat/jei`); anything else is printed
   and real, exit 0 means clean. The jar also holds vanilla/NeoForge `.java` sources: javac reports
   errors inside them (ignored by the script), and they're handy to unzip and read vanilla behaviour.
@@ -86,6 +88,26 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Nutrition and base hours come from `balance/vanilla.tables.json`. `ChainsTest` fails when the committed
   page is out of date: regenerate after changing the JSON or the generator. Planned steps' hours and fuel
   amounts are placeholders until their structures are designed.
+- **Logistics (in slices).** Agreed design: every structure imports and exports goods. Worked
+  structures (farms, later bakehouses) carry; passive ones (Stockpiles, the Town Hall as the place
+  meals are eaten) never do. A link is permission, not a pipe: the worked end's workers walk it (the
+  exporter delivers when both ends are worked; farmers at the end of the day), and a passive consumer
+  draws from its linked store in place. A link isn't its own object: each exporter keeps, per good, a
+  list of destinations in priority order, each with an amount: max (what the destination asks for),
+  rest, a number a day (typed, never scrolled), or a share of the batch. "Itself" is a destination,
+  so a structure covers its own imports first. An import is a good plus how much the structure wants
+  on hand, worked out by the structure (a farm: enough to resow; a stockpile: its free space), so the
+  logistics layer knows nothing structure-specific. Value and scarcity stay settlement-wide, and stock
+  held inside structures must count. By default everything links to the first Stockpile; a Logistics
+  research unlocks editing. Slice 1 (done): `sim/logistics` (`Distribution`: the rule cascade, not
+  wired in yet; `Layout`: real positions snapped to a grid, empty rows and columns dropped; `Routes`:
+  right-angled lines in half cells with lanes), the kit's `Graph`, and a read-only Logistics page
+  showing what the game does today (`settlement/Logistics.view`, sent as `Structures.links` in the
+  admin snapshot). Slice 2: saved links and rules, consumers reading their linked stores (every draw
+  goes through `Meals.stockpiles` today), drawing links (drag a node onto another, a popup lists the
+  goods the pair can trade; remove and redraw to change one), a Distribution section in each worked
+  structure's screen, the research. Slice 3: stock held inside structures (self-supply), then the
+  bakehouse. Mock-ups of the page, the Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
@@ -105,15 +127,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page) |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (links between structures, for the logistics page), `Deposits`, `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution`, `Layout`, `Routes` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |
-| `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
-| `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Market, Buildings, Policies |
+| `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Graph` (Logistics page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
+| `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Market, Buildings, Logistics, Policies |
 | `debug` | Debug tool: controller inspect; mob path tracking plus a chat log of goal changes (`PathTracker`) |
 
 ## How the main systems work (short)
@@ -186,6 +208,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - Timekeeping tech (work hours and overwork costs) off the Workbench branch.
 - Freezing or versioning the deposit layout so updates don't change existing worlds (declined for now).
 - Zoning: marking internal job zones (where to eat, etc.).
+- Bakehouse: one building for milling and baking with its own stock. Its workstations give it its
+  ports (a quern takes wheat and gives flour, an oven takes flour and fuel and gives bread), so one
+  with only querns is a mill and one with only ovens bakes bought flour. How much of an intermediate
+  leaves is a distribution rule on it, as a share of the input. Meals may later move from the Town
+  Hall to canteens or homes.
 - Field crates: temporary stockpiles in a farm (a block entity holding 64 of one resource) aggregated
   into stockpiles at the end of the workday; maybe a research unlock.
 - A settlement walk graph (cached Hall/home/work/stockpile distances) for when hauling and logistics grow.

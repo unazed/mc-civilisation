@@ -409,17 +409,43 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 BuildingView::new);
     }
 
+    /** Goods going from one structure to another: carried by workers (blocks is the path's length, NaN if unknown) or drawn in place. */
+    public record LinkView(BlockPos from, BlockPos to, boolean carried, double blocks) {
+        public static final StreamCodec<ByteBuf, LinkView> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, LinkView::from,
+                BlockPos.STREAM_CODEC, LinkView::to,
+                ByteBufCodecs.BOOL, LinkView::carried,
+                ByteBufCodecs.DOUBLE, LinkView::blocks,
+                LinkView::new);
+    }
+
+    /** A settlement's structures and the links between them. */
+    public record Structures(List<BuildingView> buildings, List<LinkView> links) {
+        public static final StreamCodec<ByteBuf, Structures> STREAM_CODEC = StreamCodec.composite(
+                BuildingView.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::buildings,
+                LinkView.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::links,
+                Structures::new);
+    }
+
     /** A settlement in the menu. policies are "id=option" for every policy, in Policies.ALL order. */
     public record SettlementView(Summary summary, Stats stats, List<String> policies, List<VillagerView> villagers,
-                                 List<WorkplaceView> jobs, List<BuildingView> buildings) {
+                                 List<WorkplaceView> jobs, Structures structures) {
         public static final StreamCodec<ByteBuf, SettlementView> STREAM_CODEC = StreamCodec.composite(
                 Summary.STREAM_CODEC, SettlementView::summary,
                 Stats.STREAM_CODEC, SettlementView::stats,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), SettlementView::policies,
                 VillagerView.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlementView::villagers,
                 WorkplaceView.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlementView::jobs,
-                BuildingView.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlementView::buildings,
+                Structures.STREAM_CODEC, SettlementView::structures,
                 SettlementView::new);
+
+        public List<BuildingView> buildings() {
+            return structures.buildings();
+        }
+
+        public List<LinkView> links() {
+            return structures.links();
+        }
 
         public Beds beds() {
             return stats.beds();
@@ -639,7 +665,9 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             }
             BirthsView births = dev.concord.settlement.Births.view(player.server, s);
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
-            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages, births), policies, villagers, jobs, buildings));
+            List<LinkView> links = loaded ? dev.concord.settlement.Logistics.view(level, data, s) : List.of();
+            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages, births), policies, villagers, jobs,
+                    new Structures(buildings, links)));
         }
         return new AdminSnapshotPayload(true, colony.name(), list, perDay,
                 dev.concord.settlement.Research.view(player.server, data, colony), timetables(data, colony));

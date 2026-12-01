@@ -1,0 +1,224 @@
+package dev.concord.client.admin;
+
+import dev.concord.client.ClientState;
+import dev.concord.client.ui.Graph;
+import dev.concord.client.ui.Page;
+import dev.concord.client.ui.Rect;
+import dev.concord.client.ui.Split;
+import dev.concord.client.ui.UiContext;
+import dev.concord.network.AdminSnapshotPayload;
+import dev.concord.network.AdminSnapshotPayload.BuildingView;
+import dev.concord.network.AdminSnapshotPayload.LinkView;
+import dev.concord.network.AdminSnapshotPayload.SettlementView;
+import dev.concord.sim.logistics.Layout;
+import dev.concord.sim.logistics.Routes;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import static dev.concord.client.admin.Admin.*;
+
+/**
+ * A settlement's structures and the links between them, as a network: who carries what where
+ * (with the path's length) and who draws on which store. The selected structure's links are
+ * listed beside it, and it's outlined in the world.
+ */
+public final class LogisticsPage implements Page {
+    /** Blocks to a grid cell: about a chunk, so neighbours usually land in neighbouring cells. */
+    private static final int CELL = 16;
+    private static final int PANEL = 150, LEGEND = 14;
+    private static final String FARM = "block.concord.farm", HOUSE = "block.concord.house", HALL = "block.concord.town_hall";
+
+    private final Supplier<AdminSnapshotPayload> data;
+    private final UUID id;
+    private final Graph graph;
+    private final Split split;
+    private final Links links = new Links();
+    private final Map<String, BuildingView> byId = new LinkedHashMap<>();
+    private String shape = "";
+
+    public LogisticsPage(Supplier<AdminSnapshotPayload> data, UUID id) {
+        this.data = data;
+        this.id = id;
+        this.split = new Split("admin:logistics", Split.Keep.RIGHT, PANEL, 120, 110, 10);
+        this.graph = new Graph("admin:logistics:" + id).onSelect(node -> {
+            BuildingView b = node == null ? null : byId.get(node);
+            if (b != null) ClientState.highlight(List.of(b.pos()), false);
+        });
+    }
+
+    private static String key(BlockPos pos) {
+        return Long.toString(pos.asLong());
+    }
+
+    private static String kind(BuildingView b) {
+        return Component.translatable(b.block()).getString();
+    }
+
+    private static String title(BuildingView b) {
+        return b.name().isEmpty() ? kind(b) : b.name();
+    }
+
+    private static String metres(double blocks) {
+        return Component.translatable("concord.screen.logistics.metres", Math.round(blocks)).getString();
+    }
+
+    /** Lays the network out again when its structures or links have changed, and only then. */
+    private void build(SettlementView s) {
+        StringBuilder sb = new StringBuilder();
+        for (BuildingView b : s.buildings()) sb.append(b.block()).append(b.pos().asLong()).append(b.name()).append(';');
+        for (LinkView l : s.links()) sb.append(l.from().asLong()).append('>').append(l.to().asLong()).append(l.carried()).append(Math.round(l.blocks())).append(';');
+        if (sb.toString().equals(shape)) return;
+        shape = sb.toString();
+        byId.clear();
+        List<Layout.Site> sites = new ArrayList<>();
+        for (BuildingView b : s.buildings()) {
+            if (b.block().equals(HOUSE)) continue;
+            byId.put(key(b.pos()), b);
+            sites.add(new Layout.Site(key(b.pos()), b.pos().getX(), b.pos().getZ()));
+        }
+        Map<String, Layout.Cell> cells = Layout.place(sites, CELL);
+        List<LinkView> shown = new ArrayList<>();
+        List<Routes.Link> pairs = new ArrayList<>();
+        Set<String> supplied = new HashSet<>();
+        for (LinkView l : s.links()) {
+            if (!byId.containsKey(key(l.from())) || !byId.containsKey(key(l.to()))) continue;
+            shown.add(l);
+            pairs.add(new Routes.Link(key(l.from()), key(l.to())));
+            supplied.add(key(l.to()));
+        }
+        List<Routes.Route> routes = Routes.route(cells, pairs);
+        List<Graph.Edge> edges = new ArrayList<>();
+        for (int i = 0; i < shown.size(); i++) {
+            LinkView l = shown.get(i);
+            String label = l.carried() && !Double.isNaN(l.blocks()) ? metres(l.blocks()) : null;
+            edges.add(new Graph.Edge(key(l.from()), key(l.to()), !l.carried(), label, routes.get(i)));
+        }
+        String missing = Component.translatable("concord.screen.logistics.missing").getString();
+        List<Graph.Node> nodes = new ArrayList<>();
+        for (Map.Entry<String, BuildingView> e : byId.entrySet()) {
+            BuildingView b = e.getValue();
+            Layout.Cell c = cells.get(e.getKey());
+            boolean imports = b.block().equals(FARM) || b.block().equals(HALL);
+            nodes.add(new Graph.Node(e.getKey(), c.col(), c.row(), title(b), b.name().isEmpty() ? b.pos().getX() + " " + b.pos().getZ() : kind(b),
+                    b.block().equals(FARM), imports && !supplied.contains(e.getKey()) ? missing : null));
+        }
+        graph.set(nodes, edges);
+    }
+
+    private Rect body(Rect a) {
+        return a.below(ROW + 6, 0);
+    }
+
+    private Rect graphRect(Rect a) {
+        Rect left = split.left(body(a));
+        return left.top(left.h() - LEGEND);
+    }
+
+    @Override
+    public void render(GuiGraphics g, UiContext ui, Rect a) {
+        SettlementView s = settlement(data, id).orElse(null);
+        if (s == null) return;
+        links.clear();
+        g.drawString(ui.font(), name(s), a.x(), a.y(), GOLD);
+        build(s);
+        Rect body = body(a), area = graphRect(a);
+        graph.render(g, ui, area);
+        legend(g, ui, area.x(), area.bottom() + 4);
+        split.render(g, body, ui.mouseX(), ui.mouseY());
+        panel(g, ui, split.right(body), s);
+    }
+
+    private static void legend(GuiGraphics g, UiContext ui, int x, int y) {
+        g.fill(x, y + 1, x + 8, y + 7, 0xFF3A3A3A);
+        g.renderOutline(x, y + 1, 8, 6, GREY);
+        x = word(g, ui, "worked", x + 11, y);
+        g.renderOutline(x, y + 1, 8, 6, DIM);
+        x = word(g, ui, "passive", x + 11, y);
+        g.fill(x, y + 4, x + 10, y + 5, GREY);
+        x = word(g, ui, "carried", x + 13, y);
+        for (int i = 0; i < 10; i += 4) g.fill(x + i, y + 4, x + i + 2, y + 5, GREY);
+        word(g, ui, "drawn", x + 13, y);
+    }
+
+    private static int word(GuiGraphics g, UiContext ui, String key, int x, int y) {
+        Component c = Component.translatable("concord.screen.logistics.legend." + key);
+        g.drawString(ui.font(), c, x, y, GREY);
+        return x + ui.font().width(c) + 10;
+    }
+
+    /** The selected structure: what it is, then where its goods come from and go to. */
+    private void panel(GuiGraphics g, UiContext ui, Rect r, SettlementView s) {
+        BuildingView b = graph.selected() == null ? null : byId.get(graph.selected());
+        if (b == null) return;
+        int y = r.y();
+        Page.text(g, ui.font(), title(b), r.x(), y, r.w(), GOLD);
+        y += ROW;
+        if (!b.name().isEmpty()) {
+            Page.text(g, ui.font(), kind(b), r.x(), y, r.w(), GREY);
+            y += ROW;
+        }
+        y = ends(g, ui, r, y + 4, s, b, true);
+        ends(g, ui, r, y + 4, s, b, false);
+    }
+
+    /** The links into (or out of) a structure: the other end's name, which selects it, and a carried link's length. */
+    private int ends(GuiGraphics g, UiContext ui, Rect r, int y, SettlementView s, BuildingView b, boolean in) {
+        List<LinkView> list = new ArrayList<>();
+        for (LinkView l : s.links()) {
+            BlockPos here = in ? l.to() : l.from(), there = in ? l.from() : l.to();
+            if (here.equals(b.pos()) && byId.containsKey(key(there))) list.add(l);
+        }
+        if (list.isEmpty()) return y;
+        g.drawString(ui.font(), Component.translatable(in ? "concord.screen.logistics.from" : "concord.screen.logistics.to"), r.x(), y, GREY);
+        g.fill(r.x(), y + ROW - 2, r.right(), y + ROW - 1, 0xFF3A3A3A);
+        y += ROW + 2;
+        for (LinkView l : list) {
+            String other = key(in ? l.from() : l.to());
+            String length = !l.carried() ? Component.translatable("concord.screen.logistics.drawn").getString()
+                    : Double.isNaN(l.blocks()) ? "" : metres(l.blocks());
+            int lw = ui.font().width(length);
+            String name = title(byId.get(other));
+            int room = Math.max(0, r.w() - lw - 6);
+            if (ui.font().width(name) > room) name = ui.font().plainSubstrByWidth(name, Math.max(0, room - ui.font().width("…"))) + "…";
+            links.act(g, ui, Component.literal(name), r.x(), y, LINK, () -> graph.select(other));
+            g.drawString(ui.font(), length, r.right() - lw, y, GREY);
+            y += ROW;
+        }
+        return y;
+    }
+
+    @Override
+    public boolean click(UiContext ui, Rect a, double x, double y, int button) {
+        if (links.click(ui, x, y)) return true;
+        if (button != 0) return false;
+        if (split.press(body(a), x, y)) {
+            if (!split.dragging()) ui.rebuild();
+            return true;
+        }
+        return graph.press(graphRect(a), x, y);
+    }
+
+    @Override
+    public boolean drag(UiContext ui, Rect a, double x, double y) {
+        return split.drag(body(a), x) || graph.drag(graphRect(a), x, y);
+    }
+
+    @Override
+    public boolean release(UiContext ui, Rect a) {
+        if (split.release()) {
+            ui.rebuild();
+            return true;
+        }
+        return graph.release(graphRect(a));
+    }
+}

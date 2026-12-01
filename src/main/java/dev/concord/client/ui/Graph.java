@@ -1,0 +1,224 @@
+package dev.concord.client.ui;
+
+import dev.concord.sim.logistics.Routes;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Boxes on a grid with lines between them. Nodes sit in cells, edges follow their routes (see
+ * Routes: half cells, lanes for lines that share a stretch) and end in an arrow. Drag to move the
+ * picture about (kept by key for the session), click a node to select it: its lines go white and
+ * the rest dim. The picture starts centred.
+ */
+public final class Graph {
+    /** filled: drawn solid (hollow otherwise). note: a line under the node in amber, which also outlines it (null for none). */
+    public record Node(String id, int col, int row, String title, String sub, boolean filled, String note) {
+    }
+
+    /** label is drawn beside the edge's longest stretch (null for none). */
+    public record Edge(String from, String to, boolean dashed, String label, Routes.Route route) {
+    }
+
+    public static final int NODE_W = 72, NODE_H = 24;
+    private static final int STEP_X = 56, STEP_Y = 32, LANE = 3, CLICK = 3;
+    private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060, FILL = 0xFF3A3A3A, BACK = 0x40000000;
+    private static final Map<String, int[]> PAN = new HashMap<>();
+
+    private final String key;
+    private List<Node> nodes = List.of();
+    private List<Edge> edges = List.of();
+    private String selected;
+    private Consumer<String> onSelect = id -> {
+    };
+    private boolean pressed, moved;
+    private double pressX, pressY, lastX, lastY;
+
+    public Graph(String key) {
+        this.key = key;
+    }
+
+    public Graph onSelect(Consumer<String> onSelect) {
+        this.onSelect = onSelect;
+        return this;
+    }
+
+    /** New nodes and edges; the selection stays if its node is still there. */
+    public void set(List<Node> nodes, List<Edge> edges) {
+        this.nodes = nodes;
+        this.edges = edges;
+        if (selected != null && node(selected) == null) select(null);
+    }
+
+    public String selected() {
+        return selected;
+    }
+
+    public void select(String id) {
+        if (java.util.Objects.equals(id, selected)) return;
+        selected = id;
+        onSelect.accept(id);
+    }
+
+    private Node node(String id) {
+        for (Node n : nodes) if (n.id().equals(id)) return n;
+        return null;
+    }
+
+    // ---- geometry ----
+
+    private int[] pan() {
+        return PAN.computeIfAbsent(key, k -> new int[2]);
+    }
+
+    /** Where half cell (0, 0) is drawn: the picture centred in r, moved by the pan. */
+    private int[] origin(Rect r) {
+        int cols = 0, rows = 0;
+        for (Node n : nodes) {
+            cols = Math.max(cols, n.col() + 1);
+            rows = Math.max(rows, n.row() + 1);
+        }
+        int[] pan = pan();
+        int maxX = cols * STEP_X + r.w() / 2 - NODE_W / 2, maxY = rows * STEP_Y + r.h() / 2 - NODE_H / 2;
+        pan[0] = Math.max(-maxX, Math.min(maxX, pan[0]));
+        pan[1] = Math.max(-maxY, Math.min(maxY, pan[1]));
+        return new int[]{r.x() + r.w() / 2 - cols * STEP_X + pan[0], r.y() + r.h() / 2 - rows * STEP_Y + pan[1]};
+    }
+
+    private static Rect box(int[] o, Node n) {
+        return new Rect(o[0] + (2 * n.col() + 1) * STEP_X - NODE_W / 2, o[1] + (2 * n.row() + 1) * STEP_Y - NODE_H / 2, NODE_W, NODE_H);
+    }
+
+    private Node at(Rect r, double x, double y) {
+        if (!r.contains(x, y)) return null;
+        int[] o = origin(r);
+        for (Node n : nodes) if (box(o, n).contains(x, y)) return n;
+        return null;
+    }
+
+    // ---- input ----
+
+    /** A press inside r starts a drag of the picture (or a click, if it doesn't move). */
+    public boolean press(Rect r, double x, double y) {
+        if (!r.contains(x, y)) return false;
+        pressed = true;
+        moved = false;
+        pressX = lastX = x;
+        pressY = lastY = y;
+        return true;
+    }
+
+    public boolean drag(Rect r, double x, double y) {
+        if (!pressed) return false;
+        if (!moved && Math.abs(x - pressX) < CLICK && Math.abs(y - pressY) < CLICK) return true;
+        moved = true;
+        int[] pan = pan();
+        int mx = (int) Math.round(x - lastX), my = (int) Math.round(y - lastY);
+        pan[0] += mx;
+        pan[1] += my;
+        lastX += mx;
+        lastY += my;
+        return true;
+    }
+
+    /** Ends a press; one that didn't move selects the node under it, or nothing. */
+    public boolean release(Rect r) {
+        if (!pressed) return false;
+        pressed = false;
+        if (!moved) {
+            Node n = at(r, pressX, pressY);
+            select(n == null ? null : n.id());
+        }
+        return true;
+    }
+
+    // ---- drawing ----
+
+    public void render(GuiGraphics g, UiContext ui, Rect r) {
+        g.fill(r.x(), r.y(), r.right(), r.bottom(), BACK);
+        g.enableScissor(r.x(), r.y(), r.right(), r.bottom());
+        int[] o = origin(r);
+        Font font = ui.font();
+        for (Edge e : edges) if (!touches(e)) edge(g, font, o, e, selected == null ? GREY : DIM);
+        for (Edge e : edges) if (touches(e)) edge(g, font, o, e, WHITE);
+        Node hover = pressed && moved ? null : at(r, ui.mouseX(), ui.mouseY());
+        for (Node n : nodes) {
+            Rect b = box(o, n);
+            if (n.filled()) g.fill(b.x(), b.y(), b.right(), b.bottom(), FILL);
+            if (n == hover) g.fill(b.x(), b.y(), b.right(), b.bottom(), 0x30FFFFFF);
+            boolean chosen = n.id().equals(selected);
+            g.renderOutline(b.x(), b.y(), b.w(), b.h(), chosen ? WHITE : n.note() != null ? AMBER : n.filled() ? GREY : DIM);
+            if (chosen) g.renderOutline(b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, WHITE);
+            Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, WHITE);
+            Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, GREY);
+            if (n.note() != null) g.drawString(font, n.note(), b.x() + b.w() / 2 - font.width(n.note()) / 2, b.bottom() + 2, AMBER);
+        }
+        g.disableScissor();
+    }
+
+    private boolean touches(Edge e) {
+        return selected != null && (e.from().equals(selected) || e.to().equals(selected));
+    }
+
+    private void edge(GuiGraphics g, Font font, int[] o, Edge e, int colour) {
+        Routes.Route route = e.route();
+        if (route == null) return;
+        int n = route.xs().length;
+        int[] xs = new int[n], ys = new int[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = o[0] + route.xs()[i] * STEP_X;
+            ys[i] = o[1] + route.ys()[i] * STEP_Y;
+            // A stretch in a lane moves sideways, so each corner takes the lanes of the stretches that meet there.
+            for (int s = Math.max(0, i - 1); s <= Math.min(n - 2, i); s++) {
+                if (route.ys()[s] == route.ys()[s + 1]) ys[i] += route.lanes()[s] * LANE;
+                else xs[i] += route.lanes()[s] * LANE;
+            }
+        }
+        // The ends stop at the boxes' edges.
+        if (route.ys()[0] == route.ys()[1]) xs[0] += Integer.signum(xs[1] - xs[0]) * NODE_W / 2;
+        else ys[0] += Integer.signum(ys[1] - ys[0]) * NODE_H / 2;
+        if (route.ys()[n - 1] == route.ys()[n - 2]) xs[n - 1] -= Integer.signum(xs[n - 1] - xs[n - 2]) * NODE_W / 2;
+        else ys[n - 1] -= Integer.signum(ys[n - 1] - ys[n - 2]) * NODE_H / 2;
+        int longest = 0;
+        for (int i = 0; i + 1 < n; i++) {
+            line(g, xs[i], ys[i], xs[i + 1], ys[i + 1], e.dashed(), colour);
+            if (length(xs, ys, i) > length(xs, ys, longest)) longest = i;
+        }
+        arrow(g, xs[n - 1], ys[n - 1], Integer.signum(xs[n - 1] - xs[n - 2]), Integer.signum(ys[n - 1] - ys[n - 2]), colour);
+        if (e.label() != null) {
+            int mx = (xs[longest] + xs[longest + 1]) / 2, my = (ys[longest] + ys[longest + 1]) / 2;
+            if (ys[longest] == ys[longest + 1]) g.drawString(font, e.label(), mx - font.width(e.label()) / 2, my - 10, colour);
+            else g.drawString(font, e.label(), mx + 4, my - 4, colour);
+        }
+    }
+
+    private static int length(int[] xs, int[] ys, int i) {
+        return Math.abs(xs[i + 1] - xs[i]) + Math.abs(ys[i + 1] - ys[i]);
+    }
+
+    /** A one pixel line along a row or a column; dashed is two on, two off. */
+    private static void line(GuiGraphics g, int x1, int y1, int x2, int y2, boolean dashed, int colour) {
+        int dx = Integer.signum(x2 - x1), dy = Integer.signum(y2 - y1), len = Math.abs(x2 - x1) + Math.abs(y2 - y1);
+        if (!dashed) {
+            g.fill(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2) + 1, Math.max(y1, y2) + 1, colour);
+            return;
+        }
+        for (int i = 0; i <= len; i += 4) {
+            int ax = x1 + dx * i, ay = y1 + dy * i, bx = x1 + dx * Math.min(len, i + 1), by = y1 + dy * Math.min(len, i + 1);
+            g.fill(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx) + 1, Math.max(ay, by) + 1, colour);
+        }
+    }
+
+    /** A small head with its point at (x, y), facing (dx, dy). */
+    private static void arrow(GuiGraphics g, int x, int y, int dx, int dy, int colour) {
+        for (int k = 1; k <= 3; k++) {
+            int cx = x - dx * k, cy = y - dy * k;
+            if (dx != 0) g.fill(cx, cy - k, cx + 1, cy + k + 1, colour);
+            else g.fill(cx - k, cy, cx + k + 1, cy + 1, colour);
+        }
+    }
+}

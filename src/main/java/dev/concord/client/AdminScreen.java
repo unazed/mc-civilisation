@@ -24,7 +24,7 @@ import java.util.UUID;
 
 /**
  * The administration menu: the colony's pages, then each settlement's (summary, people, jobs,
- * buildings, policies) in the sidebar. Remembers the open page between visits.
+ * buildings, logistics, policies) in the sidebar. Remembers the open page between visits.
  */
 public class AdminScreen extends ShellScreen {
     private static String lastPath = Admin.overview();
@@ -66,7 +66,7 @@ public class AdminScreen extends ShellScreen {
         for (SettlementView s : snapshot.settlements()) {
             String g = s.summary().id().toString();
             out.add(Sidebar.Node.group(g, Component.literal(Admin.name(s))));
-            for (String p : new String[]{"summary", "people", "jobs", "wages", "market", "buildings", "policies"}) {
+            for (String p : new String[]{"summary", "people", "jobs", "wages", "market", "buildings", "logistics", "policies"}) {
                 Component label = p.equals("people")
                         ? Component.translatable("concord.screen.admin.page.people", s.villagers().size())
                         : Component.translatable("concord.screen.admin.page." + p);
@@ -90,6 +90,7 @@ public class AdminScreen extends ShellScreen {
             case "wages" -> new dev.concord.client.admin.WagesPage(() -> snapshot, id);
             case "market" -> new dev.concord.client.admin.MarketPage(() -> snapshot, id);
             case "buildings" -> new BuildingsPage(() -> snapshot, id);
+            case "logistics" -> new dev.concord.client.admin.LogisticsPage(() -> snapshot, id);
             case "policies" -> new PoliciesPage(() -> snapshot, id);
             default -> null;
         };

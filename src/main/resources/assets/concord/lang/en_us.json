@@ -638,5 +638,15 @@
   "concord.command.forecast.done_events": "Forecast %1$s done in %2$s s, with %3$s events: %4$s",
   "concord.command.forecast.busy": "A forecast is already running",
   "concord.command.forecast.missing": "No forecast scenario called %s: export one first",
-  "concord.command.forecast.failed": "Forecast failed: %s"
+  "concord.command.forecast.failed": "Forecast failed: %s",
+  "concord.screen.admin.page.logistics": "Logistics",
+  "concord.screen.logistics.metres": "%s m",
+  "concord.screen.logistics.missing": "missing imports",
+  "concord.screen.logistics.from": "From",
+  "concord.screen.logistics.to": "To",
+  "concord.screen.logistics.drawn": "drawn",
+  "concord.screen.logistics.legend.worked": "worked",
+  "concord.screen.logistics.legend.passive": "passive",
+  "concord.screen.logistics.legend.carried": "carried",
+  "concord.screen.logistics.legend.drawn": "drawn"
 }
