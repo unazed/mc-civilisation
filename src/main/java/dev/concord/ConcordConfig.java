@@ -259,6 +259,14 @@ public final class ConcordConfig {
             .comment("How much more tiring an hour of work in the night's antisocial hours is (1.1 = a tenth as much again).")
             .defineInRange("nightFactor", 1.1, 0.0, 10.0);
 
+    public static final ModConfigSpec.DoubleValue NIGHT_LOYALTY = BUILDER
+            .comment("Loyalty's work factor lost by someone whose work hours all fall in the night's antisocial hours (0.5 = half); less as fewer do.")
+            .defineInRange("nightWorkLoss", 0.5, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue DAY_SLEEP = BUILDER
+            .comment("How much of restPerSleep an hour of sleep by day takes off (0.75 = three quarters).")
+            .defineInRange("daySleep", 0.75, 0.0, 1.0);
+
     public static final ModConfigSpec.DoubleValue OVERTIME_GROWTH = BUILDER
             .comment("Past baselineHours worked since they last slept, how much harder each hour gets than the one before (0.25 = a quarter).")
             .defineInRange("overtimeGrowth", 0.25, 0.0, 10.0);

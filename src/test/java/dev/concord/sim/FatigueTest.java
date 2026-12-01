@@ -55,6 +55,18 @@ class FatigueTest {
     }
 
     @Test
+    void nightWorkTakesFromTheWorkFactorByItsShare() {
+        assertEquals(1, Fatigue.workFactor(0, 0, 0.5, P), 1e-9);
+        assertEquals(0.5, Fatigue.workFactor(0, 1, 0.5, P), 1e-9);
+        assertEquals(0.625, Fatigue.workFactor(0, 0.75, 0.5, P), 1e-9);
+        assertEquals(0.25, Fatigue.workFactor(5, 1, 0.5, P), 1e-9);
+        assertEquals(0.5, Fatigue.workFactor(0, 3, 0.5, P), 1e-9);
+        assertEquals(1, Fatigue.workFactor(0, -1, 0.5, P), 1e-9);
+        assertEquals(1, Fatigue.workFactor(0, 1, -2, P), 1e-9);
+        assertEquals(0, Fatigue.workFactor(0, 1, 3, P), 1e-9);
+    }
+
+    @Test
     void effortIsPlainHoursUpToTheBaselineThenGrows() {
         assertEquals(0, Fatigue.effort(3, 3, 8, 0.25), 1e-9);
         assertEquals(0, Fatigue.effort(5, 3, 8, 0.25), 1e-9);

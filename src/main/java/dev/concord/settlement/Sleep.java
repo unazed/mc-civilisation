@@ -71,7 +71,8 @@ public final class Sleep {
             STRETCH.put(v.id(), after);
             int blocks = Fatigue.blocksSlept(before, after, block);
             if (blocks > 0) data.setAwake(v, 0); // slept: the next shift starts fresh
-            if (blocks > 0 && v.fatigue() > 0) data.rested(v, Fatigue.afterSleep(v.fatigue(), blocks, per));
+            double rest = level.isNight() ? per : per * ConcordConfig.DAY_SLEEP.get(); // sleep by day rests less
+            if (blocks > 0 && v.fatigue() > 0) data.rested(v, Fatigue.afterSleep(v.fatigue(), blocks, rest));
         }
     }
 }

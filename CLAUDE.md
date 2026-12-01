@@ -313,8 +313,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (`Productivity.worked`/`tire` → `Fatigue.afterWorking`, called where experience is added). Walking
   doesn't tire (the owner's call; it still counts for hunger). A standard 8 h day adds 8 and a
   night's sleep takes ~10 off. Output drops past `threshold` (8). The day roll only settles strain:
-  a day whose peak (`VillagerRecord.peak`, saved) went past threshold + `strainSlack` (1). So a night
-  shift (8.8) costs a little output and no loyalty; overtime strains. The forecast still uses
+  a day whose peak (`VillagerRecord.peak`, saved) went past threshold + `strainSlack` (1). Overtime strains.
+  Night work (the owner's call, both): loyalty's work factor × (1 − `nightWorkLoss` 0.5 × the share
+  of their work hours in `nightHours`; `Productivity.nightShare`, `Fatigue.workFactor` with night),
+  and sleep by day (`!level.isNight()`) takes `daySleep` (0.75) of `restPerSleep` off an hour. The forecast still uses
   `Fatigue.afterDay`.
 - **Sleep** (`settlement/Sleep`): sleep takes fatigue off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`; 1 fatigue an hour by default, the owner's call). `Sleep.wantsRest`:
   off shift and night, or by day when not at a sitting: night workers (timetable touches `nightHours`) until rested, others a nap past the threshold. Bodies: housed (a bed from

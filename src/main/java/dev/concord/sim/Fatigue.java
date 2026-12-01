@@ -94,6 +94,15 @@ public final class Fatigue {
         return Math.max(0, 1 - Math.max(0, strain - p.strainGrace()) * p.strainLoss());
     }
 
+    /**
+     * Loyalty's work factor, with antisocial hours: what strain leaves, less nightLoss times the
+     * share of their work hours that falls in the night (0 to 1).
+     */
+    public static double workFactor(int strain, double nightShare, double nightLoss, Params p) {
+        double night = Math.max(0, Math.min(1, nightShare)) * Math.max(0, nightLoss);
+        return workFactor(strain, p) * Math.max(0, 1 - night);
+    }
+
     public static double efficiency(double fatigue, Params p) {
         if (fatigue <= p.threshold()) return 1;
         return Math.max(p.floor(), 1 - p.slope() * (fatigue - p.threshold()));

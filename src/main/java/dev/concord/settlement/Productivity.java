@@ -40,9 +40,21 @@ public final class Productivity {
         return of(v).total();
     }
 
-    /** Loyalty's work factor: 0 without work, else 1 less what sustained overwork (strain) costs. */
+    /** Loyalty's work factor: 0 without work, else 1 less what sustained overwork (strain) and night work cost. */
     public static double work(ConcordData data, VillagerRecord v) {
-        return Shifts.employed(data, v) ? Fatigue.workFactor(v.strainDays(), ConcordConfig.fatigue()) : 0;
+        if (!Shifts.employed(data, v)) return 0;
+        return Fatigue.workFactor(v.strainDays(), nightShare(data, v), ConcordConfig.NIGHT_LOYALTY.get(), ConcordConfig.fatigue());
+    }
+
+    /** The share of their work hours that falls in the night's antisocial hours (0 to 1). */
+    public static double nightShare(ConcordData data, VillagerRecord v) {
+        int mask = Economy.workMask(data, v), all = 0, night = 0;
+        for (int h = 0; h < 24; h++) {
+            if ((mask >> h & 1) == 0) continue;
+            all++;
+            if (ConcordConfig.antisocial(h)) night++;
+        }
+        return all == 0 ? 0 : (double) night / all;
     }
 
     /**
