@@ -412,31 +412,97 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 BuildingView::new);
     }
 
-    /** Goods going from one structure to another: carried by workers (blocks is the path's length, NaN if unknown) or drawn in place. */
-    public record LinkView(BlockPos from, BlockPos to, boolean carried, double blocks) {
+    /**
+     * Goods going from one structure to another: carried by workers (blocks is the path's length,
+     * NaN if unknown) or drawn in place. goods: the only goods a drawn link provides, or empty for
+     * everything the structure wants. lines: what goes along it, for its tooltip.
+     */
+    public record LinkView(BlockPos from, BlockPos to, boolean carried, double blocks, List<String> goods, List<LinkLine> lines) {
         public static final StreamCodec<ByteBuf, LinkView> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, LinkView::from,
                 BlockPos.STREAM_CODEC, LinkView::to,
                 ByteBufCodecs.BOOL, LinkView::carried,
                 ByteBufCodecs.DOUBLE, LinkView::blocks,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), LinkView::goods,
+                LinkLine.STREAM_CODEC.apply(ByteBufCodecs.list()), LinkView::lines,
                 LinkView::new);
     }
 
-    /** The goods (item ids) a worked structure gives, for choosing which a new link carries. */
-    public record Exports(BlockPos structure, List<String> goods) {
+    /**
+     * One good on a link. Carried: kind is its rule there (MAX, REST, AMOUNT with value a day,
+     * SHARE with value a fraction) and count what's gone there today. Drawn: kind is HELD (count
+     * the stockpile holds of an import, an item id or Logistics.FUEL / FOOD) or PART (one of the
+     * largest items under the FOOD line before it).
+     */
+    public record LinkLine(String good, String kind, double value, long count) {
+        public static final StreamCodec<ByteBuf, LinkLine> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, LinkLine::good,
+                ByteBufCodecs.STRING_UTF8, LinkLine::kind,
+                ByteBufCodecs.DOUBLE, LinkLine::value,
+                ByteBufCodecs.VAR_LONG, LinkLine::count,
+                LinkLine::new);
+    }
+
+    /**
+     * The goods (item ids) a worked structure gives, for choosing which a new link carries; and
+     * its imports, for choosing which a new draw gives.
+     */
+    public record Exports(BlockPos structure, List<String> goods, List<String> imports, List<Offer> offers) {
         public static final StreamCodec<ByteBuf, Exports> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Exports::structure,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Exports::goods,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Exports::imports,
+                Offer.STREAM_CODEC.apply(ByteBufCodecs.list()), Exports::offers,
                 Exports::new);
     }
 
+    /** Another structure this one could carry straight to, and the goods that could go (its goods the other imports). */
+    public record Offer(BlockPos to, List<String> goods) {
+        public static final StreamCodec<ByteBuf, Offer> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Offer::to,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Offer::goods,
+                Offer::new);
+    }
+
+    /**
+     * One import of a structure: how much it wants (unit: "items", fuel counted in its longest-burning
+     * allowed fuel; or "servings" a day), and the stockpiles or structures that could supply some now.
+     */
+    public record Want(String good, double amount, String unit, List<BlockPos> from) {
+        public static final StreamCodec<ByteBuf, Want> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Want::good,
+                ByteBufCodecs.DOUBLE, Want::amount,
+                ByteBufCodecs.STRING_UTF8, Want::unit,
+                BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Want::from,
+                Want::new);
+    }
+
+    /** One export of a structure, and how many have gone out along its links today. */
+    public record Made(String good, long today) {
+        public static final StreamCodec<ByteBuf, Made> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Made::good,
+                ByteBufCodecs.VAR_LONG, Made::today,
+                Made::new);
+    }
+
+    /** A structure's imports and exports, for the logistics page's side panel. */
+    public record Node(BlockPos structure, List<Want> imports, List<Made> exports) {
+        public static final StreamCodec<ByteBuf, Node> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Node::structure,
+                Want.STREAM_CODEC.apply(ByteBufCodecs.list()), Node::imports,
+                Made.STREAM_CODEC.apply(ByteBufCodecs.list()), Node::exports,
+                Node::new);
+    }
+
     /** A settlement's structures and the links between them; editable once Logistics is researched. */
-    public record Structures(List<BuildingView> buildings, List<LinkView> links, boolean editable, List<Exports> exports) {
+    public record Structures(List<BuildingView> buildings, List<LinkView> links, boolean editable, List<Exports> exports,
+                             List<Node> nodes) {
         public static final StreamCodec<ByteBuf, Structures> STREAM_CODEC = StreamCodec.composite(
                 BuildingView.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::buildings,
                 LinkView.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::links,
                 ByteBufCodecs.BOOL, Structures::editable,
                 Exports.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::exports,
+                Node.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::nodes,
                 Structures::new);
     }
 
@@ -684,7 +750,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             List<LinkView> links = loaded ? dev.concord.settlement.Logistics.view(level, data, s) : List.of();
             list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages, births), policies, villagers, jobs,
                     new Structures(buildings, links, dev.concord.settlement.Logistics.unlocked(data, s),
-                            loaded ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of())));
+                            loaded ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of(),
+                            loaded ? dev.concord.settlement.Logistics.nodes(level, data, s) : List.of())));
         }
         return new AdminSnapshotPayload(true, colony.name(), list, perDay,
                 dev.concord.settlement.Research.view(player.server, data, colony), timetables(data, colony));

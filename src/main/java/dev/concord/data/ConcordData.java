@@ -46,6 +46,11 @@ public final class ConcordData extends SavedData {
      * (the structure then uses every stockpile, and delivers to the nearest).
      */
     private final Map<String, Map<Long, long[][]>> links = new HashMap<>();
+    /**
+     * The goods a structure draws from each stockpile it takes from (by dimension, structure,
+     * stockpile), where the chief has chosen; a link with no entry provides everything it wants.
+     */
+    private final Map<String, Map<Long, Map<Long, java.util.Set<String>>>> draws = new HashMap<>();
     /** A structure's own rules for sharing out a good (by dimension, controller, good); none: the default. */
     private final Map<String, Map<Long, Map<String, List<dev.concord.sim.logistics.Distribution.Rule>>>> rules = new HashMap<>();
 
@@ -362,9 +367,34 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** The goods a structure draws from a stockpile, or null: everything it wants. */
+    public java.util.Set<String> draws(String dimension, BlockPos structure, BlockPos stockpile) {
+        Map<Long, Map<Long, java.util.Set<String>>> dim = draws.get(dimension);
+        Map<Long, java.util.Set<String>> by = dim == null ? null : dim.get(structure.asLong());
+        return by == null ? null : by.get(stockpile.asLong());
+    }
+
+    /** Sets the goods a structure draws from a stockpile; null: everything. */
+    public void setDraws(String dimension, BlockPos structure, BlockPos stockpile, java.util.Set<String> goods) {
+        if (goods == null) {
+            Map<Long, Map<Long, java.util.Set<String>>> dim = draws.get(dimension);
+            Map<Long, java.util.Set<String>> by = dim == null ? null : dim.get(structure.asLong());
+            if (by != null && by.remove(stockpile.asLong()) != null) {
+                if (by.isEmpty()) dim.remove(structure.asLong());
+                setDirty();
+            }
+            return;
+        }
+        draws.computeIfAbsent(dimension, k -> new HashMap<>()).computeIfAbsent(structure.asLong(), k -> new HashMap<>())
+                .put(stockpile.asLong(), new java.util.TreeSet<>(goods));
+        setDirty();
+    }
+
     public void forgetLinks(String dimension, BlockPos structure) {
         Map<Long, long[][]> dim = links.get(dimension);
         if (dim != null && dim.remove(structure.asLong()) != null) setDirty();
+        Map<Long, Map<Long, java.util.Set<String>>> d = draws.get(dimension);
+        if (d != null && d.remove(structure.asLong()) != null) setDirty();
         Map<Long, Map<String, List<dev.concord.sim.logistics.Distribution.Rule>>> r = rules.get(dimension);
         if (r != null && r.remove(structure.asLong()) != null) setDirty();
         Map<Long, Sent> t = sent.get(dimension);
@@ -425,6 +455,26 @@ public final class ConcordData extends SavedData {
             setDirty();
         }
         return s.goods.computeIfAbsent(good, k -> new dev.concord.sim.logistics.Distribution.Tally());
+    }
+
+    /** How many of a good a structure has sent to a destination on a day, without touching the tallies (0 for another day). */
+    public long sentOn(String dimension, BlockPos structure, String good, String to, long day) {
+        Map<Long, Sent> dim = sent.get(dimension);
+        Sent s = dim == null ? null : dim.get(structure.asLong());
+        if (s == null || s.day != day) return 0;
+        dev.concord.sim.logistics.Distribution.Tally t = s.goods.get(good);
+        return t == null ? 0 : t.sent(to);
+    }
+
+    /** How many of a good a structure has sent anywhere on a day, without touching the tallies. */
+    public long sentTotal(String dimension, BlockPos structure, String good, long day) {
+        Map<Long, Sent> dim = sent.get(dimension);
+        Sent s = dim == null ? null : dim.get(structure.asLong());
+        if (s == null || s.day != day) return 0;
+        dev.concord.sim.logistics.Distribution.Tally t = s.goods.get(good);
+        long n = 0;
+        if (t != null) for (long v : t.sentToday().values()) n += v;
+        return n;
     }
 
     public void sentChanged() {
@@ -697,6 +747,18 @@ public final class ConcordData extends SavedData {
             ll.add(f);
         }));
         tag.put("links", ll);
+        ListTag dl = new ListTag();
+        draws.forEach((dim, byPos) -> byPos.forEach((pos, byStore) -> byStore.forEach((store, goods) -> {
+            CompoundTag f = new CompoundTag();
+            f.putString("dimension", dim);
+            f.putLong("structure", pos);
+            f.putLong("stockpile", store);
+            ListTag items = new ListTag();
+            for (String good : goods) items.add(net.minecraft.nbt.StringTag.valueOf(good));
+            f.put("goods", items);
+            dl.add(f);
+        })));
+        tag.put("linkDraws", dl);
         ListTag rl = new ListTag();
         rules.forEach((dim, byPos) -> byPos.forEach((pos, byGood) -> byGood.forEach((good, list) -> {
             CompoundTag f = new CompoundTag();
@@ -815,6 +877,13 @@ public final class ConcordData extends SavedData {
             if (f.contains("from")) l[LINK_FROM] = f.getLongArray("from");
             if (f.contains("to")) l[LINK_TO] = f.getLongArray("to");
             data.links.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>()).put(f.getLong("structure"), l);
+        }
+        for (Tag t : tag.getList("linkDraws", Tag.TAG_COMPOUND)) {
+            CompoundTag f = (CompoundTag) t;
+            java.util.Set<String> goods = new java.util.TreeSet<>();
+            for (Tag item : f.getList("goods", Tag.TAG_STRING)) goods.add(item.getAsString());
+            data.draws.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>())
+                    .computeIfAbsent(f.getLong("structure"), k -> new HashMap<>()).put(f.getLong("stockpile"), goods);
         }
         for (Tag t : tag.getList("linkRules", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;

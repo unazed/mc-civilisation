@@ -170,4 +170,22 @@ class BakingTest {
         // A share that asks for more than there is counts as all of it.
         assertEquals(19, Baking.fetch(20, 500, w -> w * 9, cold, coal, R).wheat());
     }
+
+    @Test
+    void flourIsFetchedForTheOvensOnlyWithNoWheat() {
+        List<Fuel> coal = List.of(new Fuel("coal", 1600, 50));
+        List<Fire> cold = List.of(new Fire(0, 64, 0));
+        // Wheat goes first: flour to be had changes nothing.
+        assertEquals(Baking.fetch(64, 500, w -> w, cold, coal, R), Baking.fetch(64, 500, 300, w -> w, cold, coal, R));
+        // No wheat: the flour, with the fuel to bake it.
+        assertEquals(new Fetch(0, 30, List.of(new Burnt("coal", 2))), Baking.fetch(64, 0, 30, w -> w, cold, coal, R));
+        // All of it fits in the hands with its fuel.
+        Fetch f = Baking.fetch(64, 0, 500, w -> w, cold, coal, R);
+        assertEquals(new Fetch(0, 61, List.of(new Burnt("coal", 3))), f);
+        assertEquals(64, f.items());
+        // No ovens: no flour.
+        assertTrue(Baking.fetch(64, 0, 500, w -> w, List.of(), coal, R).empty());
+        // No fuel to be had: the flour alone (the ovens wait for fuel).
+        assertEquals(new Fetch(0, 64, List.of()), Baking.fetch(64, 0, 500, w -> w, cold, List.of(), R));
+    }
 }

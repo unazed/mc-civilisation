@@ -74,7 +74,10 @@ public final class Logistics {
         return out;
     }
 
-    /** A structure's own list for one side, cut down to stockpiles that still work here; null while it has none. */
+    /**
+     * A structure's own list for one side, cut down to stockpiles that still work here, and (what
+     * it delivers to) structures that still take some of what it makes; null while it has none.
+     */
     private static List<BlockPos> listed(ServerLevel level, ConcordData data, Settlement s, BlockPos structure, int side) {
         String dim = SettlementService.dimensionId(level);
         List<BlockPos> list = data.links(dim, structure, side);
@@ -82,8 +85,45 @@ public final class Logistics {
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos c : list) {
             if (storeOf(level, data, s, dim, c) && Stockpile.open(level, c).isPresent()) out.add(c);
+            else if (side == ConcordData.LINK_TO && !offer(level, data, s, structure, c).isEmpty()) out.add(c);
         }
         return out;
+    }
+
+    // ---- structures linked to each other ----
+
+    /** Whether goods can be put into a structure itself (a bakehouse's machines); farms and the Town Hall hold nothing. */
+    public static boolean holds(ServerLevel level, BlockPos structure) {
+        return level.isLoaded(structure) && Bakehouses.isBakehouse(level, structure);
+    }
+
+    /**
+     * What one structure can carry straight to another: the goods it makes that the other imports,
+     * where the other can hold goods and both are the settlement's. Empty: no link between them.
+     */
+    public static List<String> offer(ServerLevel level, ConcordData data, Settlement s, BlockPos from, BlockPos to) {
+        if (from.equals(to) || !holds(level, to) || !level.isLoaded(from)) return List.of();
+        String dim = SettlementService.dimensionId(level);
+        if (data.claimOwner(dim, ChunkPos.asLong(to)).filter(o -> o.id().equals(s.id())).isEmpty()) return List.of();
+        if (!Farms.isFarm(level, from) && !Bakehouses.isBakehouse(level, from)) return List.of();
+        List<String> out = new ArrayList<>();
+        for (String good : goods(level, data, from)) if (importOf(level, data, to, good) != null) out.add(good);
+        return out;
+    }
+
+    /** Whether a structure takes a good brought straight to it (it's one of its imports). */
+    private static boolean importsGood(ServerLevel level, ConcordData data, BlockPos structure, String good) {
+        return holds(level, structure) && importOf(level, data, structure, good) != null;
+    }
+
+    /** Room a structure has for a good brought in. */
+    private static long roomIn(ServerLevel level, ConcordData data, BlockPos structure, ItemStack item) {
+        return importsGood(level, data, structure, Planting.id(item.getItem())) ? Bakehouses.roomFor(level, data, structure, item.getItem()) : 0;
+    }
+
+    /** Puts goods into a structure; what didn't fit. */
+    private static ItemStack putIn(ServerLevel level, ConcordData data, BlockPos structure, ItemStack stack) {
+        return importsGood(level, data, structure, Planting.id(stack.getItem())) ? Bakehouses.putIn(level, data, structure, stack) : stack;
     }
 
     /** Whether a structure takes from every stockpile (it has no list of its own). */
@@ -91,19 +131,126 @@ public final class Logistics {
         return data.links(SettlementService.dimensionId(level), structure, ConcordData.LINK_FROM) == null;
     }
 
-    /** The stockpiles a structure takes from: those on its list, in its order, else all of the settlement's. */
+    /**
+     * The stockpiles a structure takes from: those on its list, in its order, else all of the
+     * settlement's nearest first, so each good comes from the nearest stockpile that has it.
+     */
     public static List<Stockpile> sources(ServerLevel level, ConcordData data, Settlement s, BlockPos structure) {
-        List<BlockPos> list = listed(level, data, s, structure, ConcordData.LINK_FROM);
-        if (list == null) return Meals.stockpiles(level, data, s);
         List<Stockpile> out = new ArrayList<>();
-        for (BlockPos c : list) Stockpile.open(level, c).ifPresent(out::add);
+        for (BlockPos c : sourcePlaces(level, data, s, structure)) Stockpile.open(level, c).ifPresent(out::add);
         return out;
     }
 
-    /** The controllers of the stockpiles a structure takes from, in order: those on its list, else all of the settlement's. */
+    /** The controllers of the stockpiles a structure takes from, in order: those on its list, else all of the settlement's, nearest first. */
     public static List<BlockPos> sourcePlaces(ServerLevel level, ConcordData data, Settlement s, BlockPos structure) {
         List<BlockPos> list = listed(level, data, s, structure, ConcordData.LINK_FROM);
-        return list != null ? list : stores(level, data, s);
+        return list != null ? list : byDistance(level, data, s, structure);
+    }
+
+    private record Order(List<BlockPos> stores, long at) {
+    }
+
+    private static final Map<String, Order> ORDERS = new HashMap<>();
+
+    /**
+     * The settlement's stockpiles by the walk from a structure, nearest first; those that can't be
+     * walked to after, by straight distance. Worked out at most every five seconds.
+     */
+    public static List<BlockPos> byDistance(ServerLevel level, ConcordData data, Settlement s, BlockPos structure) {
+        String key = SettlementService.dimensionId(level) + "@" + structure.asLong();
+        long now = level.getGameTime();
+        Order o = ORDERS.get(key);
+        if (o != null && now >= o.at() && now - o.at() < FRESH) return o.stores();
+        BlockPos at = Walking.standNear(level, structure);
+        Map<BlockPos, Double> walk = new HashMap<>();
+        List<BlockPos> out = new ArrayList<>(stores(level, data, s));
+        for (BlockPos c : out) walk.put(c, at == null ? Double.NaN : Walking.length(level, at, c));
+        out.sort(Comparator.comparing((BlockPos c) -> Double.isNaN(walk.get(c)))
+                .thenComparingDouble(c -> Double.isNaN(walk.get(c)) ? c.distSqr(structure) : walk.get(c))
+                .thenComparingLong(BlockPos::asLong));
+        List<BlockPos> done = List.copyOf(out);
+        ORDERS.put(key, new Order(done, now));
+        return done;
+    }
+
+    /**
+     * The stockpiles a structure with no list of its own is shown drawing from: for each of its
+     * imports the nearest that has some, else (none has any of them, or it imports nothing listed)
+     * the nearest one.
+     */
+    private static List<BlockPos> nearestByImport(ServerLevel level, ConcordData data, Settlement s, BlockPos structure) {
+        List<BlockPos> order = byDistance(level, data, s, structure);
+        if (order.isEmpty()) return List.of();
+        java.util.Set<String> wanted = new java.util.HashSet<>(imports(level, data, structure));
+        java.util.LinkedHashSet<BlockPos> out = new java.util.LinkedHashSet<>();
+        for (BlockPos c : order) {
+            if (wanted.isEmpty()) break;
+            Optional<Stockpile> sp = Stockpile.open(level, c);
+            if (sp.isEmpty()) continue;
+            for (dev.concord.network.StockpileViewPayload.Entry e : sp.get().view().entries()) {
+                if (e.count() <= 0) continue;
+                String key = importOf(level, data, structure, Planting.id(e.item().getItem()));
+                if (key != null && wanted.remove(key)) out.add(c);
+            }
+        }
+        if (out.isEmpty()) out.add(order.get(0));
+        return List.copyOf(out);
+    }
+
+    /** Imports standing for every fuel a bakehouse is allowed, and for anything villagers eat. */
+    public static final String FUEL = "fuel", FOOD = "food";
+
+    /**
+     * A structure's imports, each of which a draw link can be given or not: a bakehouse's wheat,
+     * flour and fuel (its allowed fuels as one), a farm's seeds in its mix, the Town Hall's food
+     * (for meals). Anything else a structure draws (the Hall's wages, samples and building
+     * materials) isn't an import: any link it has gives it.
+     */
+    public static List<String> imports(ServerLevel level, ConcordData data, BlockPos structure) {
+        if (Bakehouses.isBakehouse(level, structure)) return List.of(Bakehouses.WHEAT, Bakehouses.FLOUR, FUEL);
+        if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock) return List.of(FOOD);
+        if (Farms.isFarm(level, structure)) {
+            List<String> out = new ArrayList<>();
+            Planting.mix(level, data, structure).forEach((seed, pct) -> {
+                if (pct > 0) out.add(seed);
+            });
+            return out;
+        }
+        return List.of();
+    }
+
+    /** The import an item is drawn as by a structure, or null: not one of its imports (any link gives it). */
+    private static String importOf(ServerLevel level, ConcordData data, BlockPos structure, String item) {
+        if (Bakehouses.isBakehouse(level, structure)) {
+            if (item.equals(Bakehouses.WHEAT) || item.equals(Bakehouses.FLOUR)) return item;
+            return Bakehouses.fuels(level, data, structure).contains(item) ? FUEL : null;
+        }
+        if (Farms.isFarm(level, structure) && Planting.isSeed(item)) return item;
+        if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock
+                && Meals.points(level, new ItemStack(Planting.item(item))) > 0) return FOOD;
+        return null;
+    }
+
+    /** Whether a structure draws an item from a stockpile it takes from: everything, unless the link was given only some imports. */
+    public static boolean provides(ServerLevel level, ConcordData data, BlockPos structure, BlockPos stockpile, String item) {
+        java.util.Set<String> only = data.draws(SettlementService.dimensionId(level), structure, stockpile);
+        if (only == null) return true;
+        String key = importOf(level, data, structure, item);
+        return key == null || only.contains(key);
+    }
+
+    /** The stockpiles a structure draws a good from, in order. */
+    public static List<BlockPos> sourcePlaces(ServerLevel level, ConcordData data, Settlement s, BlockPos structure, String good) {
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos c : sourcePlaces(level, data, s, structure)) if (provides(level, data, structure, c, good)) out.add(c);
+        return out;
+    }
+
+    /** The stockpiles a structure draws a good from, opened, in order. */
+    public static List<Stockpile> sources(ServerLevel level, ConcordData data, Settlement s, BlockPos structure, String good) {
+        List<Stockpile> out = new ArrayList<>();
+        for (BlockPos c : sourcePlaces(level, data, s, structure, good)) Stockpile.open(level, c).ifPresent(out::add);
+        return out;
     }
 
     /** The stockpiles a farm delivers to, in order; null while it has no list (then the nearest by path, or any). */
@@ -189,11 +336,15 @@ public final class Logistics {
     /** Every farm's goods, for the logistics page. */
     public static List<dev.concord.network.AdminSnapshotPayload.Exports> exports(ServerLevel level, ConcordData data, Settlement s) {
         List<dev.concord.network.AdminSnapshotPayload.Exports> out = new ArrayList<>();
-        for (BlockPos farm : Farms.farmsOf(level, data, s)) {
-            out.add(new dev.concord.network.AdminSnapshotPayload.Exports(farm, goods(level, data, farm)));
-        }
-        for (BlockPos house : Bakehouses.bakehousesOf(level, data, s)) {
-            out.add(new dev.concord.network.AdminSnapshotPayload.Exports(house, goods(level, data, house)));
+        List<BlockPos> worked = new ArrayList<>(Farms.farmsOf(level, data, s));
+        worked.addAll(Bakehouses.bakehousesOf(level, data, s));
+        for (BlockPos from : worked) {
+            List<dev.concord.network.AdminSnapshotPayload.Offer> offers = new ArrayList<>();
+            for (BlockPos to : worked) {
+                List<String> goods = offer(level, data, s, from, to);
+                if (!goods.isEmpty()) offers.add(new dev.concord.network.AdminSnapshotPayload.Offer(to, goods));
+            }
+            out.add(new dev.concord.network.AdminSnapshotPayload.Exports(from, goods(level, data, from), imports(level, data, from), offers));
         }
         return out;
     }
@@ -218,6 +369,23 @@ public final class Logistics {
         return out;
     }
 
+    /**
+     * As above where the order may hold structures linked to: each that imports the good asks for
+     * what it has room for (max), after the structure itself and before the stockpiles; one that
+     * doesn't import it is left out.
+     */
+    private static List<Distribution.Rule> defaults(ServerLevel level, ConcordData data, boolean self, String good, List<BlockPos> order) {
+        List<BlockPos> stores = new ArrayList<>();
+        List<Distribution.Rule> out = new ArrayList<>();
+        if (self) out.add(new Distribution.Rule(SELF, Distribution.Kind.MAX, 0));
+        for (BlockPos c : order) {
+            if (!holds(level, c)) stores.add(c);
+            else if (importsGood(level, data, c, good)) out.add(new Distribution.Rule(id(c), Distribution.Kind.MAX, 0));
+        }
+        for (BlockPos c : stores) out.add(new Distribution.Rule(id(c), Distribution.Kind.REST, 0));
+        return out;
+    }
+
     /** A farm's rules for a good: its own list, else the default over the stockpiles it delivers to. */
     public static List<Distribution.Rule> rules(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, String good) {
         return rules(level, data, s, farm, good, deliveryOrder(level, data, s, farm, farm));
@@ -226,7 +394,7 @@ public final class Logistics {
     /** As above, with the farm's delivery order already worked out (it costs a look at every stockpile). */
     private static List<Distribution.Rule> rules(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, String good, List<BlockPos> order) {
         List<Distribution.Rule> own = data.rules(SettlementService.dimensionId(level), farm, good);
-        return own != null ? own : defaults(wantsOwn(level, data, s, farm, good), good, order);
+        return own != null ? own : defaults(level, data, wantsOwn(level, data, s, farm, good), good, order);
     }
 
     /**
@@ -305,7 +473,7 @@ public final class Logistics {
         List<Distribution.Rule> now = rules(level, data, s, p.farm(), p.good(), order);
         java.util.Set<String> places = new java.util.HashSet<>();
         places.add(SELF);
-        for (BlockPos c : order) places.add(id(c));
+        for (BlockPos c : order) if (!holds(level, c) || importsGood(level, data, c, p.good())) places.add(id(c));
         List<Distribution.Rule> next = now;
         try {
             next = switch (p.action()) {
@@ -378,10 +546,22 @@ public final class Logistics {
         }
         List<BlockPos> order = deliveryOrder(level, data, s, farm, from);
         Map<String, Stockpile> open = new LinkedHashMap<>();
+        Map<String, BlockPos> inside = new HashMap<>();
         Map<String, Stop> places = new HashMap<>();
         boolean unseen = false;
         for (BlockPos c : order) {
             if (done.contains(c)) continue;
+            if (holds(level, c)) {
+                // A structure linked to: goods go into it, handed in by one of its stations.
+                Access.Destination at = blocked.contains(c) || !hands ? null : Bakehouses.dropAt(level, data, c);
+                if (at == null && hands) {
+                    unseen = true;
+                    continue;
+                }
+                inside.put(id(c), c);
+                places.put(id(c), new Stop(c, at, new LinkedHashMap<>(), farm));
+                continue;
+            }
             Access.Destination at = blocked.contains(c) ? null : Jobs.stockpileDestination(level, data, s, c);
             Optional<Stockpile> sp = at == null ? Optional.empty() : Stockpile.open(level, c);
             if (sp.isEmpty()) {
@@ -404,6 +584,11 @@ public final class Logistics {
                     if (to.equals(SELF)) {
                         long n = keep.getOrDefault(good, 0L);
                         return new Distribution.Taker(n, n);
+                    }
+                    BlockPos in = inside.get(to);
+                    if (in != null) {
+                        long room = roomIn(level, data, in, kinds.get(good));
+                        return new Distribution.Taker(room, room);
                     }
                     Stockpile sp = open.get(to);
                     if (sp == null) return null;
@@ -445,8 +630,10 @@ public final class Logistics {
     private static void sent(ServerLevel level, Stop stop, Item item, int n) {
         if (n <= 0) return;
         ConcordData data = ConcordData.get(level.getServer());
-        data.claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(stop.store()))
-                .ifPresent(owner -> Economy.stored(owner, new ItemStack(item), n));
+        if (!holds(level, stop.store())) {
+            data.claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(stop.store()))
+                    .ifPresent(owner -> Economy.stored(owner, new ItemStack(item), n));
+        }
         if (stop.farm() == null) return;
         data.sent(SettlementService.dimensionId(level), stop.farm(), Planting.id(item), day(level)).add(id(stop.store()), n);
         data.sentChanged();
@@ -457,15 +644,17 @@ public final class Logistics {
      * stays with them: how much that was.
      */
     public static int unload(ServerLevel level, dev.concord.entity.ConcordVillager carrier, Stop stop) {
-        Optional<Stockpile> sp = Stockpile.open(level, stop.store());
+        boolean into = holds(level, stop.store());
+        ConcordData data = ConcordData.get(level.getServer());
+        Optional<Stockpile> sp = into ? Optional.empty() : Stockpile.open(level, stop.store());
         int back = 0;
         for (Map.Entry<Item, Integer> e : stop.goods().entrySet()) {
-            if (sp.isEmpty()) {
+            if (sp.isEmpty() && !into) {
                 back += e.getValue();
                 continue;
             }
             for (ItemStack part : carrier.uncarry(e.getKey(), e.getValue())) {
-                ItemStack left = sp.get().insert(part);
+                ItemStack left = into ? putIn(level, data, stop.store(), part) : sp.get().insert(part);
                 back += left.getCount();
                 sent(level, stop, e.getKey(), part.getCount() - left.getCount());
                 if (!left.isEmpty()) carrier.carry(List.of(left));
@@ -490,8 +679,9 @@ public final class Logistics {
      */
     public static void deliver(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, List<ItemStack> drops) {
         for (Stop stop : plan(level, data, s, farm, farm, drops, Set.of(), Set.of(), false, true).stops()) {
-            Optional<Stockpile> sp = Stockpile.open(level, stop.store());
-            if (sp.isEmpty()) continue;
+            boolean into = holds(level, stop.store());
+            Optional<Stockpile> sp = into ? Optional.empty() : Stockpile.open(level, stop.store());
+            if (sp.isEmpty() && !into) continue;
             stop.goods().forEach((item, n) -> {
                 int want = n;
                 for (ItemStack d : drops) {
@@ -499,7 +689,7 @@ public final class Logistics {
                     if (d.isEmpty() || !d.is(item)) continue;
                     ItemStack part = d.split(want);
                     want -= part.getCount();
-                    ItemStack left = sp.get().insert(part);
+                    ItemStack left = into ? putIn(level, data, stop.store(), part) : sp.get().insert(part);
                     sent(level, stop, item, part.getCount() - left.getCount());
                 }
             });
@@ -515,15 +705,101 @@ public final class Logistics {
         return d == null ? null : d.key();
     }
 
-    /** A settlement's links for the logistics page, worked out at most every five seconds. */
+    /** Each structure's imports (what it wants, and what could supply it now) and exports (sent today), for the logistics page. */
+    private record KnownNodes(List<dev.concord.network.AdminSnapshotPayload.Node> nodes, long at) {
+    }
+
+    private static final Map<UUID, KnownNodes> NODES = new HashMap<>();
+
+    public static List<dev.concord.network.AdminSnapshotPayload.Node> nodes(ServerLevel level, ConcordData data, Settlement s) {
+        long now = level.getGameTime();
+        KnownNodes k = NODES.get(s.id());
+        if (k != null && now >= k.at() && now - k.at() < FRESH) return k.nodes();
+        List<dev.concord.network.AdminSnapshotPayload.Node> out = new ArrayList<>();
+        String dim = SettlementService.dimensionId(level);
+        long day = day(level);
+        List<BlockPos> worked = new ArrayList<>(Farms.farmsOf(level, data, s));
+        worked.addAll(Bakehouses.bakehousesOf(level, data, s));
+        List<BlockPos> all = new ArrayList<>(worked);
+        if (level.isLoaded(s.townHall())) all.add(0, s.townHall());
+        for (BlockPos c : all) {
+            List<dev.concord.network.AdminSnapshotPayload.Want> wants = new ArrayList<>();
+            Map<String, Long> seeds = Farms.isFarm(level, c)
+                    ? Planting.wanted(level, data, c, new java.util.HashSet<>(Planting.mix(level, data, c).keySet())) : Map.of();
+            for (String good : imports(level, data, c)) {
+                double amount;
+                String unit = "items";
+                if (good.equals(FOOD)) {
+                    amount = Economy.mealsPerDay(level, data, s);
+                    unit = "servings";
+                } else if (good.equals(FUEL)) {
+                    amount = Bakehouses.fuelShort(level, data, c);
+                } else if (good.equals(Bakehouses.FLOUR)) {
+                    amount = Bakehouses.ovenRoom(level, Bakehouses.stations(level, c));
+                } else if (good.equals(Bakehouses.WHEAT)) {
+                    amount = Bakehouses.roomFor(level, data, c, net.minecraft.world.item.Items.WHEAT);
+                } else {
+                    amount = seeds.getOrDefault(good, 0L);
+                }
+                wants.add(new dev.concord.network.AdminSnapshotPayload.Want(good, amount, unit, suppliers(level, data, s, c, good, worked)));
+            }
+            List<dev.concord.network.AdminSnapshotPayload.Made> made = new ArrayList<>();
+            if (!c.equals(s.townHall())) {
+                for (String good : goods(level, data, c)) {
+                    made.add(new dev.concord.network.AdminSnapshotPayload.Made(good, data.sentTotal(dim, c, good, day)));
+                }
+            }
+            out.add(new dev.concord.network.AdminSnapshotPayload.Node(c, wants, made));
+        }
+        NODES.put(s.id(), new KnownNodes(List.copyOf(out), now));
+        return out;
+    }
+
+    /**
+     * What could supply one of a structure's imports now: the stockpiles it takes from whose links
+     * give it and that hold some, and the structures carrying it straight there.
+     */
+    private static List<BlockPos> suppliers(ServerLevel level, ConcordData data, Settlement s, BlockPos structure, String key,
+                                            List<BlockPos> worked) {
+        String dim = SettlementService.dimensionId(level);
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos c : sourcePlaces(level, data, s, structure)) {
+            java.util.Set<String> only = data.draws(dim, structure, c);
+            if (only != null && !only.contains(key)) continue;
+            Optional<Stockpile> sp = Stockpile.open(level, c);
+            if (sp.isEmpty()) continue;
+            for (dev.concord.network.StockpileViewPayload.Entry e : sp.get().view().entries()) {
+                if (e.count() > 0 && key.equals(importOf(level, data, structure, Planting.id(e.item().getItem())))) {
+                    out.add(c);
+                    break;
+                }
+            }
+        }
+        for (BlockPos w : worked) {
+            List<BlockPos> to = listed(level, data, s, w, ConcordData.LINK_TO);
+            if (to == null || !to.contains(structure)) continue;
+            for (String good : offer(level, data, s, w, structure)) {
+                if (key.equals(importOf(level, data, structure, good))) {
+                    out.add(w);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A settlement's links for the logistics page, with what goes along each, worked out at most every five seconds. */
     public static List<LinkView> view(ServerLevel level, ConcordData data, Settlement s) {
         long now = level.getGameTime();
         Known k = VIEWS.get(s.id());
         if (k != null && now >= k.at() && now - k.at() < FRESH) return k.links();
-        List<BlockPos> stores = stores(level, data, s);
         List<LinkView> out = new ArrayList<>();
+        Map<BlockPos, List<dev.concord.network.StockpileViewPayload.Entry>> held = new HashMap<>();
         List<BlockPos> hall = listed(level, data, s, s.townHall(), ConcordData.LINK_FROM);
-        for (BlockPos store : hall == null ? stores : hall) out.add(new LinkView(store, s.townHall(), false, Double.NaN));
+        List<String> hallImports = imports(level, data, s.townHall());
+        for (BlockPos store : hall == null ? nearestByImport(level, data, s, s.townHall()) : hall) {
+            out.add(drawn(level, data, s.townHall(), store, hallImports, held));
+        }
         List<BlockPos> worked = new ArrayList<>(Farms.farmsOf(level, data, s));
         worked.addAll(Bakehouses.bakehousesOf(level, data, s));
         for (BlockPos farm : worked) {
@@ -533,12 +809,81 @@ public final class Logistics {
                 to = nearest == null ? List.of() : List.of(nearest);
             }
             BlockPos at = Walking.standNear(level, farm);
-            for (BlockPos store : to) out.add(new LinkView(farm, store, true, Walking.length(level, at, store)));
+            List<BlockPos> order = deliveryOrder(level, data, s, farm, farm);
+            List<String> goods = goods(level, data, farm);
+            for (BlockPos store : to) {
+                out.add(new LinkView(farm, store, true, Walking.length(level, at, store), List.of(), carriedLines(level, data, s, farm, store, goods, order)));
+            }
             List<BlockPos> from = listed(level, data, s, farm, ConcordData.LINK_FROM);
-            for (BlockPos store : from == null ? stores : from) out.add(new LinkView(store, farm, false, Double.NaN));
+            List<String> imports = imports(level, data, farm);
+            for (BlockPos store : from == null ? nearestByImport(level, data, s, farm) : from) {
+                out.add(drawn(level, data, farm, store, imports, held));
+            }
         }
         VIEWS.put(s.id(), new Known(List.copyOf(out), now));
         return out;
+    }
+
+    /** Each good a structure sends to a stockpile by its rules: the rule there and how many have gone there today. */
+    private static List<dev.concord.network.AdminSnapshotPayload.LinkLine> carriedLines(ServerLevel level, ConcordData data, Settlement s,
+                                                                                        BlockPos farm, BlockPos store, List<String> goods,
+                                                                                        List<BlockPos> order) {
+        String dim = SettlementService.dimensionId(level), to = id(store);
+        long day = day(level);
+        List<dev.concord.network.AdminSnapshotPayload.LinkLine> out = new ArrayList<>();
+        for (String good : goods) {
+            for (Distribution.Rule r : rules(level, data, s, farm, good, order)) {
+                if (!r.to().equals(to)) continue;
+                long sent = data.sentOn(dim, farm, good, to, day);
+                out.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(good, r.kind().name(), r.value(), sent));
+                break;
+            }
+        }
+        return out;
+    }
+
+    /** How many of the food items shown under a draw link's food line. */
+    private static final int LARGEST = 3;
+
+    /** A draw link: the imports it gives (all of them: no goods named) and how much of each the stockpile holds. */
+    private static LinkView drawn(ServerLevel level, ConcordData data, BlockPos structure, BlockPos store, List<String> imports,
+                                  Map<BlockPos, List<dev.concord.network.StockpileViewPayload.Entry>> held) {
+        java.util.Set<String> given = data.draws(SettlementService.dimensionId(level), structure, store);
+        List<String> only = new ArrayList<>();
+        for (String good : imports) if (given == null || given.contains(good)) only.add(good);
+        List<dev.concord.network.StockpileViewPayload.Entry> there = held.computeIfAbsent(store,
+                c -> Stockpile.open(level, c).map(sp -> sp.view().entries()).orElse(List.of()));
+        List<dev.concord.network.AdminSnapshotPayload.LinkLine> lines = new ArrayList<>();
+        for (String good : only) {
+            if (good.equals(FUEL)) {
+                java.util.Set<String> allowed = Bakehouses.fuels(level, data, structure);
+                int before = lines.size();
+                for (dev.concord.network.StockpileViewPayload.Entry e : there) {
+                    String item = Planting.id(e.item().getItem());
+                    if (e.count() > 0 && allowed.contains(item)) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(item, "HELD", 0, e.count()));
+                }
+                if (lines.size() == before) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(FUEL, "HELD", 0, 0));
+            } else if (good.equals(FOOD)) {
+                List<dev.concord.network.StockpileViewPayload.Entry> food = new ArrayList<>();
+                long total = 0;
+                for (dev.concord.network.StockpileViewPayload.Entry e : there) {
+                    if (e.count() > 0 && Meals.points(level, e.item()) > 0) {
+                        food.add(e);
+                        total += e.count();
+                    }
+                }
+                lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(FOOD, "HELD", 0, total));
+                food.sort(Comparator.comparingLong(dev.concord.network.StockpileViewPayload.Entry::count).reversed());
+                for (dev.concord.network.StockpileViewPayload.Entry e : food.subList(0, Math.min(LARGEST, food.size()))) {
+                    lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(Planting.id(e.item().getItem()), "PART", 0, e.count()));
+                }
+            } else {
+                long n = 0;
+                for (dev.concord.network.StockpileViewPayload.Entry e : there) if (Planting.id(e.item().getItem()).equals(good)) n += e.count();
+                lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(good, "HELD", 0, n));
+            }
+        }
+        return new LinkView(store, structure, false, Double.NaN, only.size() == imports.size() ? List.of() : List.copyOf(only), lines);
     }
 
     /**
@@ -555,11 +900,14 @@ public final class Logistics {
         // A worked structure (a farm, a bakehouse) takes from stockpiles and carries to them; the Town Hall only takes.
         boolean farm = Farms.isFarm(level, p.structure()) || Bakehouses.isBakehouse(level, p.structure());
         if (!farm && !p.structure().equals(s.townHall())) return;
-        if (!storeOf(level, data, s, dim, p.stockpile())) return;
         boolean deliver = p.action().equals("deliver") || p.action().equals("undeliver");
         boolean add = p.action().equals("deliver") || p.action().equals("draw");
         if (!add && !p.action().equals("undeliver") && !p.action().equals("undraw")) return;
         if (deliver && !farm) return;
+        // The far end is a stockpile, or (carrying only) a structure that takes some of what this one makes.
+        List<String> offered = deliver ? offer(level, data, s, p.structure(), p.stockpile()) : List.of();
+        boolean toStructure = deliver && holds(level, p.stockpile());
+        if (toStructure ? add && offered.isEmpty() : !storeOf(level, data, s, dim, p.stockpile())) return;
         int side = deliver ? ConcordData.LINK_TO : ConcordData.LINK_FROM;
         List<BlockPos> list = data.links(dim, p.structure(), side);
         if (list == null) {
@@ -568,7 +916,7 @@ public final class Logistics {
                 BlockPos nearest = nearest(level, data, s, p.structure());
                 if (nearest != null) list.add(nearest);
             } else {
-                list.addAll(stores(level, data, s));
+                list.addAll(nearestByImport(level, data, s, p.structure())); // what the page showed it drawing from
             }
         }
         if (deliver && add) {
@@ -578,14 +926,30 @@ public final class Logistics {
             Map<String, List<Distribution.Rule>> own = data.rulesOf(dim, p.structure());
             for (String good : goods(level, data, p.structure())) {
                 List<Distribution.Rule> mine = own.get(good);
-                if (p.goods().isEmpty() || p.goods().contains(good)) {
-                    // A good on the default list gets the new stockpile with it; one with its own has it added at the end.
-                    if (mine != null) data.setRules(dim, p.structure(), good, dev.concord.sim.logistics.Rules.add(mine, store));
-                } else if (mine == null) {
+                boolean goes = toStructure ? offered.contains(good) : true;
+                if (goes && (p.goods().isEmpty() || p.goods().contains(good))) {
+                    // A good on the default list gets the new stockpile with it; one with its own has it added at the end,
+                    // or a structure, asking for what it has room for, straight after the structure itself.
+                    if (mine != null && !toStructure) data.setRules(dim, p.structure(), good, dev.concord.sim.logistics.Rules.add(mine, store));
+                    else if (mine != null && !dev.concord.sim.logistics.Rules.has(mine, store)) {
+                        List<Distribution.Rule> next = new ArrayList<>(mine);
+                        int at = !next.isEmpty() && next.get(0).to().equals(SELF) ? 1 : 0;
+                        next.add(at, new Distribution.Rule(store, Distribution.Kind.MAX, 0));
+                        data.setRules(dim, p.structure(), good, List.copyOf(next));
+                    }
+                } else if (mine == null && (goes || !toStructure)) {
                     // Not for this good: its list is fixed as it stood, before the stockpile joins the default.
-                    data.setRules(dim, p.structure(), good, defaults(wantsOwn(level, data, s, p.structure(), good), good, before));
+                    data.setRules(dim, p.structure(), good, defaults(level, data, wantsOwn(level, data, s, p.structure(), good), good, before));
                 }
             }
+        }
+        if (!deliver) {
+            // A draw gives the imports picked; every one of them, or none picked, is everything.
+            List<String> imports = imports(level, data, p.structure());
+            java.util.Set<String> only = new java.util.TreeSet<>();
+            for (String good : p.goods()) if (imports.contains(good)) only.add(good);
+            boolean all = !add || only.isEmpty() || only.size() == imports.size();
+            data.setDraws(dim, p.structure(), p.stockpile(), all ? null : only);
         }
         list.remove(p.stockpile());
         if (add) list.add(p.stockpile().immutable());

@@ -59,6 +59,8 @@ public final class Sidebar {
     public void render(GuiGraphics g, Font font, Rect r, String current, int mx, int my) {
         g.enableScissor(r.x(), r.y(), r.right(), r.bottom());
         int y = r.y() - scroll;
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (Node n : visible()) labels.add(n.label().getString());
         for (Node n : visible()) {
             boolean hover = r.contains(mx, my) && my >= y && my < y + ROW && n.kind() != Kind.GROUP;
             boolean selected = n.kind() == Kind.PAGE && n.id().equals(current);
@@ -68,7 +70,7 @@ public final class Sidebar {
             String label = n.label().getString();
             if (n.kind() == Kind.GROUP) label = folds.label(n.id(), label);
             int colour = n.kind() == Kind.GROUP ? 0xFFFFD27F : n.kind() == Kind.ACTION ? 0xFFA0C8FF : 0xFFFFFFFF;
-            Page.text(g, font, label, r.x() + indent, y + 3, r.w() - indent - 2, colour);
+            Page.text(g, font, label, r.x() + indent, y + 3, r.w() - indent - 2, colour, labels);
             y += ROW;
         }
         g.disableScissor();

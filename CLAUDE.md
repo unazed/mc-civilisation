@@ -105,9 +105,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   right-angled lines in half cells with lanes), the kit's `Graph`, and a read-only Logistics page
   showing what the game does today (`settlement/Logistics.view`, sent as `Structures.links` in the
   admin snapshot). Slice 2a (done): the Logistics tech (after Agriculture; its cost and samples are
-  placeholders), and links the chief can edit. Until a structure is given a list of its own, the
-  settlement's stockpiles act as one (the owner's call: nobody should be caught out by splitting stock
-  across several), so nothing changes without an edit. `ConcordData.links` keeps, per structure, the
+  placeholders), and links the chief can edit. Until a structure is given a list of its own it uses
+  the default links (see "Imports on draw links" below; this replaced the stockpiles acting as
+  one). `ConcordData.links` keeps, per structure, the
   stockpiles it takes from and (a farm) delivers to, in order; `Logistics.sources` and
   `Logistics.deliveries` answer for them, and every taker asks there instead of `Meals.stockpiles`:
   the Town Hall's list covers meals, wages, the Workbench and samples, a farm's covers its seed.
@@ -211,6 +211,39 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   contents too (`Economy.inWork` = carried + `Bakehouses.inside`). The pass for bakers without a body
   is unchanged: a batch at a time from stockpile to stockpile, on `ConcordData.heat`, ignoring the
   machines. Breaking a machine drops what it held. Mock-ups of the four screens were approved in chat.
+  Imports on draw links (done): each structure lists its imports (`Logistics.imports`: a
+  bakehouse's wheat, flour and `FUEL`, its allowed fuels as one; a farm's seeds in its mix; the
+  Town Hall's `FOOD`; what isn't an import, like the Hall's wages, samples and building
+  materials, comes from any link). Default links (no list of its own, researched or not; the
+  owner's call, replacing "the stockpiles act as one"): a structure draws each good from the
+  nearest stockpile that has it, by the walk (`Logistics.byDistance`: every stockpile nearest
+  first, cached 5 s, so a short one falls through to the next), and the page shows, per import,
+  the nearest that has some, else the nearest (`nearestByImport`; the first edit keeps those).
+  Exports go to the nearest stockpile, as before. Default links never join two structures.
+  Structure to structure (done; after Logistics research, only made by hand, never by default:
+  the owner's call): allowed wherever one's goods meet the other's imports and the other can hold
+  goods (`Logistics.offer`, `holds`: a bakehouse's machines; farms and the Hall hold nothing). The
+  structure goes on the exporter's delivery list (`LINK_TO`); its default rule for a good it
+  imports is MAX (its machines' room, `Bakehouses.roomFor`) after itself and before the
+  stockpiles' REST, and a good it doesn't import never goes there. Hauls stop by one of its
+  stations (`Bakehouses.dropAt`) and put goods into its machines (`putIn`, emptiest first: wheat a
+  quern, flour an oven, an allowed fuel an oven's fuel); the bodiless pass the same. The page
+  allows a pull between two structures from `Exports.offers`, with the goods panel. Link tooltips
+  (`LinkView.lines`, `LinkLine`): a carried link's rules and today's count (`ConcordData.sentOn`,
+  read-only), a drawn link's imports held there. A selected node's side panel lists its Imports
+  (what it wants: a quern's wheat room, ovens' flour room, the fuel its ovens are short of in items
+  of its longest-burning allowed fuel, seed its empty plots wait for, the Hall's servings a day; amber where nothing linked has
+  any, hover for what could supply it) and Exports (sent today, `ConcordData.sentTotal`), from
+  `Logistics.nodes` (`Structures.nodes`, cached 5 s). A draw link gives the imports picked
+  (`ConcordData.draws`, none saved: all; `Logistics.provides` maps an item to its import, and
+  items that aren't one always come; per-good `sources`, `Planting.seeds(level, data, s, farm)`).
+  On the Logistics page pulling a stockpile onto a structure with imports asks which (the farm's
+  goods panel, built from `Exports.imports`), and the side panel names a partial link's goods. A
+  seed added to the mix later isn't on an older partial link. A baker fetches
+  flour for the ovens (`Baking.fetch` with flour; `toOven` in `BakeWorkGoal`) only while the
+  bakehouse can't feed itself: no quern holds wheat or flour for baking, and no wheat is to be had
+  for its querns (owner's call, so flour isn't hauled out and straight back). The pass takes wheat
+  and flour from their own sources. "waiting for flour" for an ovens-only bakehouse with none.
   Part 4: flour's and bread's labour
   value, and the chains page's steps to built (see Discussed but not built for what's settled). Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
@@ -241,7 +274,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 | `block`, `menu` | Blocks; `MachineBlockEntity` with `QuernBlockEntity` and `OvenBlockEntity` (the stock and work inside a Quern or Oven); `StockpileMenu`, `MachineMenu` (a Quern's or Oven's slots, locked as a bakehouse's station) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `BakehouseScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `DistributionList` (a worked structure's rules per good, in its screen), `StockpileScreen` and `MachineScreen` (the slot containers, drawn in code), `ClientState` |
-| `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Graph` (Logistics page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
+| `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Graph` (Logistics page), `Popup`, `Page` (`Page.fit` cuts a name to keep what tells it from its neighbours: "Bake… (flour)"), `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
 | `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Market, Buildings, Logistics, Policies |
 | `debug` | Debug tool: controller inspect; mob path tracking plus a chat log of goal changes (`PathTracker`) |
 

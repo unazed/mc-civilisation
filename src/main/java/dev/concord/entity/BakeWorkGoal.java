@@ -271,7 +271,9 @@ public class BakeWorkGoal extends Goal implements Described {
         switch (phase) {
             case FETCH -> {
                 Bakehouses.Fetch f = fetches.poll();
+                int had = holding(flour());
                 if (f != null) Bakehouses.pickUp(level, s, villager, f);
+                toOven += holding(flour()) - had; // flour fetched is for the ovens
                 villager.swing(InteractionHand.MAIN_HAND);
             }
             case QUERN -> {

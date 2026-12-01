@@ -54,4 +54,39 @@ public interface Page {
         if (font.width(s) > width) s = font.plainSubstrByWidth(s, Math.max(0, width - font.width("…"))) + "…";
         g.drawString(font, s, x, y, colour);
     }
+
+    /** As above, cut so it stays told apart from the names shown beside it (see {@link #fit}). */
+    static void text(GuiGraphics g, net.minecraft.client.gui.Font font, String s, int x, int y, int width, int colour,
+                     java.util.Collection<String> beside) {
+        g.drawString(font, fit(font, s, width, beside), x, y, colour);
+    }
+
+    /**
+     * Text cut to fit width. Where it starts the same as one of the names beside it ("Bakehouse
+     * (flour)", "Bakehouse (wheat)"), the shared start is what's shortened, from the word where
+     * they part: "Bake… (flour)". If even that's too wide, the end is cut too: "B… (flo…".
+     */
+    static String fit(net.minecraft.client.gui.Font font, String s, int width, java.util.Collection<String> beside) {
+        if (font.width(s) <= width) return s;
+        String dots = "…";
+        int shared = 0;
+        for (String o : beside) {
+            if (o == null || o.equals(s)) continue;
+            int n = 0, max = Math.min(o.length(), s.length());
+            while (n < max && o.charAt(n) == s.charAt(n)) n++;
+            shared = Math.max(shared, n);
+        }
+        if (shared == 0) return font.plainSubstrByWidth(s, Math.max(0, width - font.width(dots))) + dots;
+        // Part at the start of the word where they differ, if there's a space before it.
+        int cut = s.lastIndexOf(' ', Math.min(shared, s.length() - 1));
+        if (cut <= 0) cut = Math.min(shared, s.length() - 1);
+        String head = s.substring(0, cut), tail = s.substring(cut);
+        int room = width - font.width(dots) - font.width(tail);
+        String kept = font.plainSubstrByWidth(head, Math.max(0, room));
+        if (!kept.isEmpty()) return kept + dots + tail;
+        // The different part alone is too wide: keep a letter of the start, and cut the end too.
+        String first = head.substring(0, 1);
+        int rest = width - font.width(first) - 2 * font.width(dots);
+        return first + dots + font.plainSubstrByWidth(tail, Math.max(0, rest)) + dots;
+    }
 }

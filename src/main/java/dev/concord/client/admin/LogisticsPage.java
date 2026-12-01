@@ -33,8 +33,9 @@ import static dev.concord.client.admin.Admin.*;
  * (with the path's length) and who draws on which store. The selected structure's links are
  * listed beside it, and it's outlined in the world. With Logistics researched, pulling a line from
  * one structure onto another links them, the way it's pulled: from a farm onto a stockpile the
- * farm carries its harvest there (a small panel asks which goods), from a stockpile onto a farm or
- * the Town Hall that structure takes from it.
+ * farm carries its harvest there (a small panel asks which goods), from a stockpile onto a farm,
+ * a bakehouse or the Town Hall that structure takes from it (the panel asks which of its imports:
+ * a bakehouse's wheat, flour and fuel, a farm's seeds).
  */
 public final class LogisticsPage implements Page {
     /** Blocks to a grid cell: about a chunk, so neighbours usually land in neighbouring cells. */
@@ -54,8 +55,8 @@ public final class LogisticsPage implements Page {
     private boolean editable;
     private List<AdminSnapshotPayload.Exports> exports = List.of();
 
-    /** A link from a farm to a stockpile waiting for its goods to be picked. */
-    private record Pending(BuildingView farm, BuildingView store, List<String> goods, Set<String> picked) {
+    /** A link between a worked structure and a stockpile waiting for its goods to be picked: carried there ("deliver") or drawn from it ("draw"). */
+    private record Pending(BuildingView farm, BuildingView store, String action, List<String> goods, Set<String> picked) {
     }
 
     private record Hit(Rect at, Runnable run) {
@@ -74,12 +75,26 @@ public final class LogisticsPage implements Page {
         }).links(this::canLink, this::link);
     }
 
-    /** A link joins a stockpile and a farm or the Town Hall, pulled from either end. */
+    /**
+     * A link joins a stockpile and a farm, bakehouse or the Town Hall, pulled from either end; or,
+     * pulled from one structure onto another, carries what the first makes that the second imports.
+     */
     private boolean canLink(String a, String b) {
         BuildingView x = byId.get(a), y = byId.get(b);
-        if (x == null || y == null || x.block().equals(STOCKPILE) == y.block().equals(STOCKPILE)) return false;
+        if (x == null || y == null) return false;
+        if (!x.block().equals(STOCKPILE) && !y.block().equals(STOCKPILE)) return !offered(x, y).isEmpty();
+        if (x.block().equals(STOCKPILE) == y.block().equals(STOCKPILE)) return false;
         BuildingView other = x.block().equals(STOCKPILE) ? y : x;
         return worked(other) || other.block().equals(HALL);
+    }
+
+    /** The goods one structure could carry straight to another (none: no such link). */
+    private List<String> offered(BuildingView from, BuildingView to) {
+        for (AdminSnapshotPayload.Exports e : exports) {
+            if (!e.structure().equals(from.pos())) continue;
+            for (AdminSnapshotPayload.Offer o : e.offers()) if (o.to().equals(to.pos())) return o.goods();
+        }
+        return List.of();
     }
 
     /** A structure whose workers carry: a farm, a bakehouse. */
@@ -95,15 +110,20 @@ public final class LogisticsPage implements Page {
     private void link(String a, String b) {
         BuildingView x = byId.get(a), y = byId.get(b);
         if (ui == null || !canLink(a, b)) return;
-        BuildingView store = x.block().equals(STOCKPILE) ? x : y, other = store == x ? y : x;
-        if (other != x || !worked(other)) {
-            send(other, store, "draw", List.of());
+        if (!x.block().equals(STOCKPILE) && !y.block().equals(STOCKPILE)) {
+            // Structure onto structure: the first carries there what the second imports.
+            List<String> goods = offered(x, y);
+            if (goods.size() <= 1) send(x, y, "deliver", goods);
+            else pending = new Pending(x, y, "deliver", goods, new HashSet<>(goods));
             return;
         }
+        BuildingView store = x.block().equals(STOCKPILE) ? x : y, other = store == x ? y : x;
+        boolean draw = other != x || !worked(other);
+        String action = draw ? "draw" : "deliver";
         List<String> goods = List.of();
-        for (AdminSnapshotPayload.Exports e : exports) if (e.structure().equals(other.pos())) goods = e.goods();
-        if (goods.isEmpty()) send(other, store, "deliver", List.of());
-        else pending = new Pending(other, store, goods, new HashSet<>(goods));
+        for (AdminSnapshotPayload.Exports e : exports) if (e.structure().equals(other.pos())) goods = draw ? e.imports() : e.goods();
+        if (draw ? goods.size() <= 1 : goods.isEmpty()) send(other, store, action, List.of()); // nothing to choose between
+        else pending = new Pending(other, store, action, goods, new HashSet<>(goods));
     }
 
     private static void send(BuildingView structure, BuildingView store, String action, List<String> goods) {
@@ -111,6 +131,8 @@ public final class LogisticsPage implements Page {
     }
 
     private static String goodName(String id) {
+        if (id.equals(dev.concord.settlement.Logistics.FUEL)) return Component.translatable("concord.screen.logistics.fuel").getString();
+        if (id.equals(dev.concord.settlement.Logistics.FOOD)) return Component.translatable("concord.screen.logistics.food").getString();
         return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)).getDescription().getString();
     }
 
@@ -120,7 +142,9 @@ public final class LogisticsPage implements Page {
         if (pending == null) return;
         Pending p = pending;
         var font = ui.font();
-        Component title = Component.translatable("concord.screen.logistics.link.title", title(p.farm()), title(p.store()));
+        boolean draw = p.action().equals("draw");
+        Component title = Component.translatable("concord.screen.logistics.link.title", title(draw ? p.store() : p.farm()),
+                title(draw ? p.farm() : p.store()));
         Component ok = Component.translatable("concord.screen.logistics.link.ok"), cancel = Component.translatable("gui.cancel");
         int w = Math.max(font.width(title), font.width(ok) + 16 + font.width(cancel));
         for (String good : p.goods()) w = Math.max(w, 12 + font.width(goodName(good)));
@@ -150,7 +174,7 @@ public final class LogisticsPage implements Page {
         boolean any = !p.picked().isEmpty();
         y = button(g, ui, ok, x, y, any, () -> {
             // Every good ticked is just a link: the list is left out, so goods the farm grows later go there too.
-            send(p.farm(), p.store(), "deliver", p.picked().size() == p.goods().size() ? List.of() : List.copyOf(p.picked()));
+            send(p.farm(), p.store(), p.action(), p.picked().size() == p.goods().size() ? List.of() : List.copyOf(p.picked()));
             pending = null;
         });
         button(g, ui, cancel, x + font.width(ok) + 16, y, true, () -> pending = null);
@@ -301,8 +325,68 @@ public final class LogisticsPage implements Page {
             Page.text(g, ui.font(), kind(b), r.x(), y, r.w(), GREY);
             y += ROW;
         }
+        AdminSnapshotPayload.Node node = null;
+        for (AdminSnapshotPayload.Node n : s.structures().nodes()) if (n.structure().equals(b.pos())) node = n;
+        if (node != null) {
+            y = imports(g, ui, r, y + 4, node);
+            y = exports(g, ui, r, y + 4, node);
+        }
         y = ends(g, ui, r, y + 4, s, b, true);
         ends(g, ui, r, y + 4, s, b, false);
+    }
+
+    /** A section's heading: a label on the left, a column name on the right, a rule under them. */
+    private static int heading(GuiGraphics g, UiContext ui, Rect r, int y, String label, String column) {
+        g.drawString(ui.font(), Component.translatable(label), r.x(), y, GREY);
+        Component c = Component.translatable(column);
+        g.drawString(ui.font(), c, r.right() - ui.font().width(c), y, GREY);
+        g.fill(r.x(), y + ROW - 2, r.right(), y + ROW - 1, 0xFF3A3A3A);
+        return y + ROW + 2;
+    }
+
+    /** One row: a good's name, and a figure on the right. */
+    private static void row(GuiGraphics g, UiContext ui, Rect r, int y, String good, String figure, int colour) {
+        int fw = ui.font().width(figure);
+        Page.text(g, ui.font(), goodName(good), r.x(), y, Math.max(0, r.w() - fw - 6), colour);
+        g.drawString(ui.font(), figure, r.right() - fw, y, colour);
+    }
+
+    /** What the structure wants of each import; amber where nothing linked has any. Hover for what could supply it. */
+    private int imports(GuiGraphics g, UiContext ui, Rect r, int y, AdminSnapshotPayload.Node node) {
+        if (node.imports().isEmpty()) return y;
+        y = heading(g, ui, r, y, "concord.screen.logistics.imports", "concord.screen.logistics.wants");
+        for (AdminSnapshotPayload.Want w : node.imports()) {
+            String figure = switch (w.unit()) {
+                case "servings" -> Component.translatable("concord.screen.logistics.unit.servings", fmt(w.amount())).getString();
+                default -> fmt(w.amount());
+            };
+            boolean short_ = w.amount() > 0 && w.from().isEmpty();
+            row(g, ui, r, y, w.good(), figure, short_ ? AMBER : WHITE);
+            List<Component> tip = new ArrayList<>();
+            if (w.from().isEmpty()) {
+                tip.add(Component.translatable("concord.screen.logistics.tip.nobody"));
+            } else {
+                tip.add(Component.translatable("concord.screen.logistics.tip.from"));
+                for (BlockPos p : w.from()) {
+                    BuildingView o = byId.get(key(p));
+                    if (o != null) tip.add(Component.literal("  " + title(o)));
+                }
+            }
+            ui.tooltipIf(new Rect(r.x(), y - 1, r.w(), 10), tip);
+            y += ROW;
+        }
+        return y;
+    }
+
+    /** What the structure has sent out of each of its goods today. */
+    private int exports(GuiGraphics g, UiContext ui, Rect r, int y, AdminSnapshotPayload.Node node) {
+        if (node.exports().isEmpty()) return y;
+        y = heading(g, ui, r, y, "concord.screen.logistics.exports", "concord.screen.logistics.today");
+        for (AdminSnapshotPayload.Made m : node.exports()) {
+            row(g, ui, r, y, m.good(), String.valueOf(m.today()), WHITE);
+            y += ROW;
+        }
+        return y;
     }
 
     /** The links into (or out of) a structure: the other end's name, which selects it, and a carried link's length. */
@@ -316,14 +400,14 @@ public final class LogisticsPage implements Page {
         g.drawString(ui.font(), Component.translatable(in ? "concord.screen.logistics.from" : "concord.screen.logistics.to"), r.x(), y, GREY);
         g.fill(r.x(), y + ROW - 2, r.right(), y + ROW - 1, 0xFF3A3A3A);
         y += ROW + 2;
+        List<String> names = new ArrayList<>();
+        for (LinkView l : list) names.add(title(byId.get(key(in ? l.from() : l.to()))));
         for (LinkView l : list) {
             String other = key(in ? l.from() : l.to());
             String length = !l.carried() ? Component.translatable("concord.screen.logistics.drawn").getString()
                     : Double.isNaN(l.blocks()) ? "" : metres(l.blocks());
             int lw = ui.font().width(length), cut = editable ? ui.font().width("×") + 6 : 0;
-            String name = title(byId.get(other));
-            int room = Math.max(0, r.w() - lw - cut - 6);
-            if (ui.font().width(name) > room) name = ui.font().plainSubstrByWidth(name, Math.max(0, room - ui.font().width("…"))) + "…";
+            String name = Page.fit(ui.font(), title(byId.get(other)), Math.max(0, r.w() - lw - cut - 6), names);
             links.act(g, ui, Component.literal(name), r.x(), y, LINK, () -> graph.select(other));
             if (l.carried() && !Double.isNaN(l.blocks())) {
                 links.act(g, ui, Component.literal(length), r.right() - lw - cut, y, LINK,
@@ -331,6 +415,7 @@ public final class LogisticsPage implements Page {
             } else {
                 g.drawString(ui.font(), length, r.right() - lw - cut, y, GREY);
             }
+            ui.tooltipIf(new Rect(r.x(), y - 1, r.w() - cut, 10), tip(l));
             if (editable) {
                 // A carried link is the farm's to drop; a drawn one belongs to whoever takes from the stockpile.
                 BuildingView structure = byId.get(key(l.carried() ? l.from() : l.to())), store = byId.get(key(l.carried() ? l.to() : l.from()));
@@ -340,6 +425,32 @@ public final class LogisticsPage implements Page {
             y += ROW;
         }
         return y;
+    }
+
+    /** What goes along a link: each good's rule and what's gone today, or what the stockpile holds of each import. */
+    private static List<Component> tip(LinkView l) {
+        List<Component> out = new ArrayList<>();
+        for (AdminSnapshotPayload.LinkLine line : l.lines()) {
+            String good = goodName(line.good());
+            out.add(switch (line.kind()) {
+                case "HELD" -> line.count() > 0 ? Component.translatable("concord.screen.logistics.tip.held", good, line.count())
+                        : Component.translatable("concord.screen.logistics.tip.none", good);
+                case "PART" -> Component.translatable("concord.screen.logistics.tip.part", good, line.count());
+                default -> Component.translatable("concord.screen.logistics.tip.sent", good, rule(line), line.count());
+            });
+        }
+        if (out.isEmpty() && l.carried()) out.add(Component.translatable("concord.screen.logistics.tip.nothing"));
+        return out;
+    }
+
+    /** A rule as the Distribution list writes it: max, rest, 16 a day, 50%. */
+    private static String rule(AdminSnapshotPayload.LinkLine line) {
+        return switch (line.kind()) {
+            case "AMOUNT" -> Component.translatable("concord.screen.farm.share.a_day", (long) line.value()).getString();
+            case "SHARE" -> Math.round(line.value() * 100) + "%";
+            case "REST" -> Component.translatable("concord.screen.farm.share.rest").getString();
+            default -> Component.translatable("concord.screen.farm.share.max").getString();
+        };
     }
 
     @Override

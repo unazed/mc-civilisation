@@ -102,6 +102,17 @@ public final class Planting {
         return out;
     }
 
+    /** Seeds a farm can draw: in the stockpiles it takes from, each from those whose links give it. */
+    public static Map<String, Long> seeds(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (BlockPos c : Logistics.sourcePlaces(level, data, s, farm)) {
+            Stockpile.open(level, c).ifPresent(sp -> seeds(List.of(sp)).forEach((seed, n) -> {
+                if (Logistics.provides(level, data, farm, c, seed)) out.merge(seed, n, Long::sum);
+            }));
+        }
+        return out;
+    }
+
     /** Seeds a sower has on them (a farmer's load, a harvest's drops), planted before any from the stockpiles. */
     public interface Hand {
         List<ItemStack> holding();
@@ -149,7 +160,7 @@ public final class Planting {
     public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, Hand hand) {
         Set<String> mix = mix(level, data, farm).keySet();
         if (hand != null && seedsIn(hand.holding()).keySet().stream().anyMatch(mix::contains)) return true;
-        Map<String, Long> seeds = seeds(Logistics.sources(level, data, s, farm));
+        Map<String, Long> seeds = seeds(level, data, s, farm);
         return mix.stream().anyMatch(seeds::containsKey);
     }
 
@@ -212,8 +223,7 @@ public final class Planting {
     public static boolean plant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Hand hand) {
         if (!empty(level, plot)) return false;
         String dim = SettlementService.dimensionId(level);
-        List<Stockpile> stockpiles = Logistics.sources(level, data, s, farm);
-        Set<String> seeds = new HashSet<>(seeds(stockpiles).keySet());
+        Set<String> seeds = new HashSet<>(seeds(level, data, s, farm).keySet());
         if (hand != null) seeds.addAll(seedsIn(hand.holding()).keySet());
         Set<Long> plots = Farms.plots(level, data, dim, farm);
         String crop = CropMix.choose(mix(level, data, farm), counts(level, plots), plots.size(), seeds, RANDOM);
@@ -228,7 +238,7 @@ public final class Planting {
             return true;
         }
         ItemStack taken = ItemStack.EMPTY;
-        for (Stockpile sp : stockpiles) {
+        for (Stockpile sp : Logistics.sources(level, data, s, farm, crop)) {
             taken = sp.extract(new ItemStack(seed), 1);
             if (!taken.isEmpty()) break;
         }

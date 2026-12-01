@@ -103,7 +103,7 @@ public final class FarmView {
         // The mix: crops with a target, growing here, or with seeds in the stockpiles.
         Map<String, Integer> mix = Planting.mix(level, data, farm);
         Map<String, Integer> counts = Planting.counts(level, plots);
-        Map<String, Long> seeds = Planting.seeds(Logistics.sources(level, data, s, farm));
+        Map<String, Long> seeds = Planting.seeds(level, data, s, farm);
         java.util.Set<String> ids = new java.util.LinkedHashSet<>(mix.keySet());
         ids.addAll(counts.keySet());
         ids.addAll(seeds.keySet());

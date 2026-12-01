@@ -211,10 +211,14 @@ public final class Baking {
         return need;
     }
 
-    /** What a baker fetches: wheat for a quern and fuel for the ovens. */
-    public record Fetch(long wheat, List<Burnt> fuel) {
+    /** What a baker fetches: wheat for a quern, or flour for the ovens, and fuel for the ovens. */
+    public record Fetch(long wheat, long flour, List<Burnt> fuel) {
+        public Fetch(long wheat, List<Burnt> fuel) {
+            this(wheat, 0, fuel);
+        }
+
         public long items() {
-            long n = wheat;
+            long n = wheat + flour;
             for (Burnt f : fuel) n += f.count();
             return n;
         }
@@ -231,10 +235,25 @@ public final class Baking {
      * together. With no wheat to fetch it's the fuel alone.
      */
     public static Fetch fetch(int carry, long wheat, LongUnaryOperator toBake, List<Fire> ovens, List<Fuel> fuels, Rules r) {
+        return fetch(carry, wheat, 0, toBake, ovens, fuels, r);
+    }
+
+    /**
+     * As above, and with no wheat to fetch, flour for the ovens instead (flour: what's to be had
+     * and the ovens have room for, none where the bakehouse shouldn't buy any in), with the fuel
+     * to bake it, all fitting in the hands together. Wheat always goes first.
+     */
+    public static Fetch fetch(int carry, long wheat, long flour, LongUnaryOperator toBake, List<Fire> ovens, List<Fuel> fuels, Rules r) {
         for (long room = Math.min(carry, Math.max(0, wheat)); room > 0; room--) {
             long coming = ovens.isEmpty() ? 0 : Math.min(Math.max(0, toBake.applyAsLong(room)), room);
             Fetch f = new Fetch(room, fuel(shortfall(ovens, coming, r), fuels));
             if (f.items() <= carry) return f;
+        }
+        if (!ovens.isEmpty()) {
+            for (long room = Math.min(carry, Math.max(0, flour)); room > 0; room--) {
+                Fetch f = new Fetch(0, room, fuel(shortfall(ovens, room, r), fuels));
+                if (f.items() <= carry) return f;
+            }
         }
         List<Burnt> out = new ArrayList<>();
         long left = carry;

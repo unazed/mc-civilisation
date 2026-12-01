@@ -17,7 +17,7 @@ public final class Rules {
     private Rules() {
     }
 
-    private static boolean has(List<Rule> rules, String to) {
+    public static boolean has(List<Rule> rules, String to) {
         for (Rule r : rules) if (r.to().equals(to)) return true;
         return false;
     }

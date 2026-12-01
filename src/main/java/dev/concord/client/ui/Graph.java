@@ -215,6 +215,8 @@ public final class Graph {
             line(g, sx, sy, ui.mouseX(), sy, false, LINK);
             line(g, ui.mouseX(), sy, ui.mouseX(), ui.mouseY(), false, LINK);
         }
+        List<String> titles = new ArrayList<>();
+        for (Node n : nodes) titles.add(n.title());
         for (Node n : nodes) {
             Rect b = box(o, n);
             boolean target = pulling && !n.id().equals(linkFrom) && canLink.test(linkFrom, n.id());
@@ -223,7 +225,7 @@ public final class Graph {
             boolean chosen = n.id().equals(selected);
             g.renderOutline(b.x(), b.y(), b.w(), b.h(), target ? LINK : chosen ? WHITE : n.note() != null ? AMBER : n.filled() ? GREY : DIM);
             if (chosen) g.renderOutline(b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, WHITE);
-            Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, WHITE);
+            Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, WHITE, titles);
             Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, GREY);
             if (n.note() != null) g.drawString(font, n.note(), b.x() + b.w() / 2 - font.width(n.note()) / 2, b.bottom() + 2, AMBER);
         }

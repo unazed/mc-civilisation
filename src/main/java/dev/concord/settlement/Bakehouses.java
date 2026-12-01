@@ -82,7 +82,7 @@ public final class Bakehouses {
         return out;
     }
 
-    public static final String BAKER = "baker", FLOUR = "concord:flour", BREAD = "minecraft:bread";
+    public static final String BAKER = "baker", WHEAT = "minecraft:wheat", FLOUR = "concord:flour", BREAD = "minecraft:bread";
 
     /** What a bakehouse burns until its chief chooses. */
     private static final Set<String> STANDARD_FUELS = Set.of("minecraft:coal", "minecraft:charcoal");
@@ -228,13 +228,13 @@ public final class Bakehouses {
         return one.hasCraftingRemainingItem() ? 0 : Math.max(0, one.getBurnTime(RecipeType.SMELTING));
     }
 
-    /** The allowed fuel in the stockpiles a bakehouse takes from. */
-    private static List<Baking.Fuel> fuelIn(ServerLevel level, ConcordData data, BlockPos controller, List<Stockpile> stores) {
+    /** The allowed fuel in the stockpiles a bakehouse draws fuel from. */
+    private static List<Baking.Fuel> fuelIn(ServerLevel level, ConcordData data, Settlement s, BlockPos controller) {
         List<Baking.Fuel> out = new ArrayList<>();
         for (String id : fuels(level, data, controller)) {
             Item item = Planting.item(id);
             int burn = burn(item);
-            long n = burn <= 0 ? 0 : count(stores, item);
+            long n = burn <= 0 ? 0 : count(Logistics.sources(level, data, s, controller, id), item);
             if (n > 0) out.add(new Baking.Fuel(id, burn, n));
         }
         return out;
@@ -252,10 +252,11 @@ public final class Bakehouses {
     /** The batch a bakehouse would work now, or null: nothing to work, or the stockpiles would take none of what it makes. */
     private static Planned plan(ServerLevel level, ConcordData data, Settlement s, BlockPos controller, Stations st) {
         Baking.Rules r = Baking.STANDARD;
-        List<Stockpile> stores = Logistics.sources(level, data, s, controller);
-        List<Baking.Fuel> fuel = fuelIn(level, data, controller, stores);
+        List<Baking.Fuel> fuel = fuelIn(level, data, s, controller);
         long heat = data.heat(SettlementService.dimensionId(level), controller);
-        Baking.Load load = Baking.load(carry(), count(stores, Items.WHEAT), count(stores, Planting.item(FLOUR)), heat, fuel,
+        long wheat = count(Logistics.sources(level, data, s, controller, WHEAT), Items.WHEAT);
+        long flour = count(Logistics.sources(level, data, s, controller, FLOUR), Planting.item(FLOUR));
+        Baking.Load load = Baking.load(carry(), wheat, flour, heat, fuel,
                 !st.querns().isEmpty(), !st.ovens().isEmpty(), n -> Logistics.toBake(level, data, s, controller, n, !st.ovens().isEmpty()), r);
         Baking.Batch b = load.batch();
         if (b.empty()) return null;
@@ -276,14 +277,14 @@ public final class Bakehouses {
         if (p == null || ticks < p.batch().ticks()) return -1;
         Baking.Batch b = p.batch();
         Baking.Rules r = Baking.STANDARD;
-        List<Stockpile> stores = Logistics.sources(level, data, s, controller);
-        if (take(level, s, stores, Items.WHEAT, b.wheat()) < b.wheat() || take(level, s, stores, Planting.item(FLOUR), b.flourIn()) < b.flourIn()) {
+        if (take(level, s, Logistics.sources(level, data, s, controller, WHEAT), Items.WHEAT, b.wheat()) < b.wheat()
+                || take(level, s, Logistics.sources(level, data, s, controller, FLOUR), Planting.item(FLOUR), b.flourIn()) < b.flourIn()) {
             DebugLog.log(level.getServer(), "bakehouse", "A batch at " + controller.toShortString() + " came up short of what was counted");
         }
         long heat = p.heat();
         for (Baking.Burnt use : p.fuel()) {
             Item item = Planting.item(use.item());
-            heat += take(level, s, stores, item, use.count()) * burn(item);
+            heat += take(level, s, Logistics.sources(level, data, s, controller, use.item()), item, use.count()) * burn(item);
         }
         data.setHeat(SettlementService.dimensionId(level), controller, heat - b.burn(r));
         List<ItemStack> made = new ArrayList<>();
@@ -361,6 +362,22 @@ public final class Bakehouses {
     /** Whether the stockpiles a bakehouse's rules send a good to would take any of it now. */
     public static boolean sells(ServerLevel level, ConcordData data, Settlement s, BlockPos controller, Item good) {
         return Logistics.takes(level, data, s, controller, new ArrayList<>(List.of(new ItemStack(good))));
+    }
+
+    /**
+     * The fuel a bakehouse's ovens are short of for the flour in them, past their heat and fuel:
+     * in items of the longest-burning fuel it's allowed (none allowed: 0).
+     */
+    public static long fuelShort(ServerLevel level, ConcordData data, BlockPos controller) {
+        List<Baking.Fire> fires = new ArrayList<>();
+        for (BlockPos p : stations(level, controller).ovens()) {
+            dev.concord.block.OvenBlockEntity o = oven(level, p);
+            if (o != null) fires.add(o.asFire());
+        }
+        int best = 0;
+        for (String id : fuels(level, data, controller)) best = Math.max(best, burn(Planting.item(id)));
+        long need = Baking.shortfall(fires, 0, Baking.STANDARD);
+        return best <= 0 ? 0 : (need + best - 1) / best;
     }
 
     /** Room a bakehouse's ovens have for flour, together. */
@@ -471,14 +488,21 @@ public final class Bakehouses {
     /**
      * What a baker with empty hands goes to the stockpiles for: wheat for a quern nobody's using
      * (as much as it and its flour have room for), and the fuel the ovens are short of for their
-     * flour and this wheat's share to bake; all of it one load. The stops are each stockpile the
-     * bakehouse takes from that holds some of it and can be stood by, in order. Nothing to fetch:
-     * no stops.
+     * flour and this wheat's share to bake; all of it one load. Flour is bought in for the ovens
+     * only while the bakehouse can't feed them itself: no quern holds wheat or flour for baking,
+     * and there's no wheat for its querns to be had. Wheat and flour come only from the stockpiles
+     * whose links give them. The stops are each stockpile the bakehouse takes from that holds some
+     * of it and can be stood by, in order. Nothing to fetch: no stops.
      */
     public static Trip fetch(ServerLevel level, ConcordData data, Settlement s, BlockPos controller, dev.concord.entity.ConcordVillager baker,
                              Set<BlockPos> skipped) {
         Stations st = stations(level, controller);
-        List<Stockpile> stores = Logistics.sources(level, data, s, controller);
+        long wheatHad = count(Logistics.sources(level, data, s, controller, WHEAT), Items.WHEAT);
+        boolean milling = false;
+        for (BlockPos p : st.querns()) {
+            dev.concord.block.QuernBlockEntity q = quern(level, p);
+            if (q != null && (q.count(dev.concord.block.QuernBlockEntity.WHEAT) > 0 || q.baking() > 0)) milling = true;
+        }
         BlockPos quern = null;
         long wheat = 0;
         for (BlockPos p : nearestFirst(st.querns(), baker)) {
@@ -488,18 +512,25 @@ public final class Bakehouses {
                     dev.concord.block.MachineBlockEntity.HOLDS - q.count(dev.concord.block.QuernBlockEntity.FLOUR));
             if (room <= 0) continue;
             quern = p;
-            wheat = Math.min(room, count(stores, Items.WHEAT));
+            wheat = Math.min(room, wheatHad);
             break;
         }
         List<Baking.Fire> fires = new ArrayList<>();
+        long ovenRoom = 0;
         for (BlockPos p : st.ovens()) {
             dev.concord.block.OvenBlockEntity o = oven(level, p);
-            if (o != null) fires.add(o.asFire());
+            if (o == null) continue;
+            fires.add(o.asFire());
+            if (stand(level, data, controller, p) != null) ovenRoom += o.asFire().room();
         }
-        Baking.Fetch load = Baking.fetch(carry(), wheat, n -> Logistics.toBake(level, data, s, controller, n, !fires.isEmpty()), fires,
-                fuelIn(level, data, controller, stores), Baking.STANDARD);
+        boolean feedsItself = milling || !st.querns().isEmpty() && wheatHad > 0;
+        long flourHad = count(Logistics.sources(level, data, s, controller, FLOUR), Planting.item(FLOUR));
+        long flour = feedsItself ? 0 : Math.min(ovenRoom, flourHad);
+        Baking.Fetch load = Baking.fetch(carry(), wheat, flour, n -> Logistics.toBake(level, data, s, controller, n, !fires.isEmpty()), fires,
+                fuelIn(level, data, s, controller), Baking.STANDARD);
         Map<Item, Long> need = new java.util.LinkedHashMap<>();
         if (load.wheat() > 0) need.put(Items.WHEAT, load.wheat());
+        if (load.flour() > 0) need.put(Planting.item(FLOUR), load.flour());
         for (Baking.Burnt f : load.fuel()) need.put(Planting.item(f.item()), f.count());
         List<Fetch> out = new ArrayList<>();
         for (BlockPos c : Logistics.sourcePlaces(level, data, s, controller)) {
@@ -509,6 +540,7 @@ public final class Bakehouses {
             if (at == null) continue;
             Map<Item, Integer> take = new java.util.LinkedHashMap<>();
             for (Map.Entry<Item, Long> e : need.entrySet()) {
+                if (!Logistics.provides(level, data, controller, c, Planting.id(e.getKey()))) continue;
                 long n = Math.min(e.getValue(), count(List.of(sp.get()), e.getKey()));
                 if (n <= 0) continue;
                 take.put(e.getKey(), (int) n);
@@ -516,16 +548,72 @@ public final class Bakehouses {
             }
             if (!take.isEmpty()) out.add(new Fetch(c, at, take));
         }
-        boolean milling = false;
-        for (Fetch f : out) milling |= f.take().containsKey(Items.WHEAT);
-        if (milling) hold(level, quern, baker);
+        boolean forQuern = false;
+        for (Fetch f : out) forQuern |= f.take().containsKey(Items.WHEAT);
+        if (forQuern) hold(level, quern, baker);
         String why = null;
         if (out.isEmpty()) {
             if (Baking.shortfall(fires, 0, Baking.STANDARD) > 0 && load.fuel().isEmpty()) why = "waiting_fuel";
-            else if (quern != null && wheat == 0) why = "waiting_wheat";
+            else if (quern != null && wheat == 0 && (feedsItself || flourHad == 0)) why = "waiting_wheat";
+            else if (st.querns().isEmpty() && !fires.isEmpty() && flourHad == 0) why = "waiting_flour";
             else if (quern == null && !st.querns().isEmpty()) why = "waiting_quern";
         }
-        return new Trip(out, milling ? quern : null, why);
+        return new Trip(out, forQuern ? quern : null, why);
+    }
+
+    // ---- goods brought in by another structure's workers ----
+
+    /** The machine slots an item goes into when it's brought to a bakehouse: wheat a quern's, flour an oven's, an allowed fuel an oven's fuel. */
+    private static List<java.util.Map.Entry<dev.concord.block.MachineBlockEntity, Integer>> slotsFor(ServerLevel level, ConcordData data,
+                                                                                                    BlockPos controller, Item item) {
+        List<java.util.Map.Entry<dev.concord.block.MachineBlockEntity, Integer>> out = new ArrayList<>();
+        Stations st = stations(level, controller);
+        String id = Planting.id(item);
+        if (id.equals(WHEAT)) {
+            for (BlockPos p : st.querns()) {
+                dev.concord.block.QuernBlockEntity q = quern(level, p);
+                if (q != null) out.add(java.util.Map.entry(q, dev.concord.block.QuernBlockEntity.WHEAT));
+            }
+        } else if (id.equals(FLOUR) || burn(item) > 0 && fuels(level, data, controller).contains(id)) {
+            int slot = id.equals(FLOUR) ? dev.concord.block.OvenBlockEntity.FLOUR : dev.concord.block.OvenBlockEntity.FUEL;
+            for (BlockPos p : st.ovens()) {
+                dev.concord.block.OvenBlockEntity o = oven(level, p);
+                if (o != null) out.add(java.util.Map.entry(o, slot));
+            }
+        }
+        return out;
+    }
+
+    /** How many of an item a bakehouse's machines have room for, brought in. */
+    public static long roomFor(ServerLevel level, ConcordData data, BlockPos controller, Item item) {
+        long n = 0;
+        ItemStack one = new ItemStack(item);
+        for (var e : slotsFor(level, data, controller, item)) n += e.getKey().room(e.getValue(), one);
+        return n;
+    }
+
+    /** Puts goods brought in into a bakehouse's machines, the emptiest first; what didn't fit. */
+    public static ItemStack putIn(ServerLevel level, ConcordData data, BlockPos controller, ItemStack stack) {
+        ItemStack left = stack.copy();
+        List<java.util.Map.Entry<dev.concord.block.MachineBlockEntity, Integer>> slots = new ArrayList<>(slotsFor(level, data, controller, stack.getItem()));
+        slots.sort(Comparator.comparingInt(e -> e.getKey().count(e.getValue())));
+        for (var e : slots) {
+            if (left.isEmpty()) break;
+            left.shrink(e.getKey().put(e.getValue(), left));
+        }
+        return left;
+    }
+
+    /** Where a carrier stands to hand goods into a bakehouse: by the first of its stations that can be stood by; null if none can. */
+    public static Access.Destination dropAt(ServerLevel level, ConcordData data, BlockPos controller) {
+        Stations st = stations(level, controller);
+        List<BlockPos> all = new ArrayList<>(st.querns());
+        all.addAll(st.ovens());
+        for (BlockPos p : all) {
+            Access.Destination at = stand(level, data, controller, p);
+            if (at != null) return at;
+        }
+        return null;
     }
 
     /** At a fetch's stop: takes what was planned out of the stockpile (a draw for use), as far as it's still there. */
@@ -584,9 +672,14 @@ public final class Bakehouses {
         Set<String> allowed = fuels(level, data, controller);
         Map<String, Long> stock = new java.util.TreeMap<>();
         for (String id : allowed) stock.put(id, 0L);
-        for (Stockpile sp : Logistics.sources(level, data, s, controller)) {
-            for (StockpileViewPayload.Entry e : sp.view().entries()) {
-                if (e.count() > 0 && burn(e.item().getItem()) > 0) stock.merge(Planting.id(e.item().getItem()), e.count(), Long::sum);
+        for (BlockPos c : Logistics.sourcePlaces(level, data, s, controller)) {
+            Optional<Stockpile> sp = Stockpile.open(level, c);
+            if (sp.isEmpty()) continue;
+            for (StockpileViewPayload.Entry e : sp.get().view().entries()) {
+                String id = Planting.id(e.item().getItem());
+                if (e.count() > 0 && burn(e.item().getItem()) > 0 && Logistics.provides(level, data, controller, c, id)) {
+                    stock.merge(id, e.count(), Long::sum);
+                }
             }
         }
         double perLoaf = Baking.STANDARD.burnPerLoaf();
