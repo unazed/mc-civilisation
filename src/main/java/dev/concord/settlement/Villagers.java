@@ -187,6 +187,7 @@ public final class Villagers {
             for (VillagerRecord v : List.copyOf(data.villagersOf(s))) {
                 if (level != null && v.entity() != null) {
                     Entity e = level.getEntity(v.entity());
+                    if (e instanceof ConcordVillager c && c.isSleeping()) c.stopSleeping(); // or the bed stays marked occupied
                     if (e != null) e.discard();
                 }
                 Unseen.forget(v.id());
@@ -225,6 +226,7 @@ public final class Villagers {
     /** A villager dies of old age: the body goes (dropping what it carried), and so does the villager. */
     static void oldAge(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v) {
         if (v.entity() != null && level.getEntity(v.entity()) instanceof ConcordVillager body) {
+            if (body.isSleeping()) body.stopSleeping(); // or the bed stays marked occupied
             for (net.minecraft.world.item.ItemStack it : body.carried()) body.spawnAtLocation(it);
             body.dropCarried();
             body.discard();

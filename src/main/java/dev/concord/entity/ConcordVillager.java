@@ -109,11 +109,15 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
-        // Asleep villagers stay put, and wake by day even if the sleep goal somehow didn't end.
-        // (Not via isImmobile(): that skips the whole AI step, so the goal could never wake them.)
-        if (isSleeping()) {
+        // Asleep villagers (in a bed or lying rough) stay put, and wake once they've no reason to rest
+        // even if the sleep goal somehow didn't end. (Not via isImmobile(): that skips the whole AI
+        // step, so the goal could never wake them.)
+        if (isSleeping() || hasPose(net.minecraft.world.entity.Pose.SLEEPING)) {
             getNavigation().stop();
-            if (level().isDay()) stopSleeping();
+            if (tickCount % 20 == 0 && level() instanceof ServerLevel sl && !restingNow(sl)) {
+                if (isSleeping()) stopSleeping();
+                setPose(net.minecraft.world.entity.Pose.STANDING);
+            }
         }
         if (tickCount % 40 == 0 && level() instanceof ServerLevel sl) anchor(sl);
         if (tickCount % 20 == 0 && recordId != null && level() instanceof ServerLevel sl && !isSleeping()) {
@@ -138,6 +142,13 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         }
     }
 
+
+    /** Whether they've a reason to be resting now (Sleep). */
+    private boolean restingNow(ServerLevel sl) {
+        if (recordId == null) return sl.isNight();
+        ConcordData data = ConcordData.get(sl.getServer());
+        return data.villager(recordId).map(v -> dev.concord.settlement.Sleep.wantsRest(sl, data, v)).orElse(false);
+    }
 
     @Override
     public boolean removeWhenFarAway(double distance) {

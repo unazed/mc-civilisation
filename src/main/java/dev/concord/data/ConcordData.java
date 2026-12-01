@@ -260,7 +260,7 @@ public final class ConcordData extends SavedData {
         if (v.workDay() < 0) {
             v.startWorkDay(day, v.fatigue(), v.strainDays());
         } else {
-            double f = dev.concord.sim.Fatigue.afterDay(v.fatigue(), v.workToday() / 1000.0, p);
+            double f = dev.concord.sim.Fatigue.afterWork(v.fatigue(), v.workToday() / 1000.0, p); // sleep takes it off (Sleep)
             v.startWorkDay(day, f, dev.concord.sim.Fatigue.strainAfterDay(v.strainDays(), f, p));
         }
         setDirty();
@@ -281,6 +281,12 @@ public final class ConcordData extends SavedData {
     /** Debug tool: when they arrived (tenure). */
     public void setArrived(VillagerRecord v, long gameTime) {
         v.setArrived(gameTime);
+        setDirty();
+    }
+
+    /** Sleep took some fatigue off (the day's work so far stays). */
+    public void rested(VillagerRecord v, double fatigue) {
+        v.setFatigue(Math.max(0, fatigue));
         setDirty();
     }
 

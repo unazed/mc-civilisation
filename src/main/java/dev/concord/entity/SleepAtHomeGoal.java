@@ -1,10 +1,14 @@
 package dev.concord.entity;
 
+import dev.concord.data.ConcordData;
+import dev.concord.data.VillagerRecord;
 import dev.concord.settlement.Access;
 import dev.concord.settlement.Homes;
+import dev.concord.settlement.Sleep;
 import dev.concord.debug.DebugLog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.block.BedBlock;
@@ -14,7 +18,9 @@ import java.util.EnumSet;
 import java.util.UUID;
 
 /**
- * At night, walk to your own bed and sleep in it; get up in the morning.
+ * Resting: at night off shift, or a nap by day while too tired and with nothing on (Sleep). A
+ * housed villager walks to their own bed and sleeps in it; an unhoused one (no bed from Homes)
+ * lies down where they are (sleeping rough, which rests them more slowly).
  * <p>
  * Walks to floor beside the bed inside its structure's working space, never the bed itself, and
  * only along a complete path ({@link Access}); a path "to the bed" could end outside, behind the
@@ -24,12 +30,16 @@ import java.util.UUID;
 public class SleepAtHomeGoal extends Goal implements Described {
     /** From the middle of either half: covers beside it, diagonally, and one block lower (a top bunk). */
     private static final double SLEEP_REACH = 1.9; // beside+below is 1.8; through a wall from outside is over 2
+    /** How often whether they should rest is looked at again (it reads their timetable). */
+    private static final int CHECK_TICKS = 20;
     private final ConcordVillager villager;
     private Homes.Bed home;
     private BlockPos bed;
+    /** Sleeping rough: lying down where they are, no bed. */
+    private boolean rough;
+    private int checkIn, repath, giveUpUntil;
     private static final int GIVE_UP_TICKS = 200;
-    private int repath;
-    private int giveUpUntil;
+    private boolean wants;
 
     public SleepAtHomeGoal(ConcordVillager villager) {
         this.villager = villager;
@@ -38,6 +48,7 @@ public class SleepAtHomeGoal extends Goal implements Described {
 
     @Override
     public String describe() {
+        if (rough) return "sleeping rough";
         if (bed == null) return "sleep";
         return (villager.isSleeping() ? "asleep at " : "going to bed at ") + bed.toShortString();
     }
@@ -54,35 +65,51 @@ public class SleepAtHomeGoal extends Goal implements Described {
         return st.getBlock() instanceof BedBlock && (!st.getValue(BedBlock.OCCUPIED) || villager.isSleeping());
     }
 
+    /** Whether they should be resting: looked at every CHECK_TICKS, as it reads their timetable. */
+    private boolean wantsRest() {
+        if (--checkIn > 0) return wants;
+        checkIn = CHECK_TICKS;
+        wants = false;
+        if (!(villager.level() instanceof ServerLevel sl)) return false;
+        ConcordData data = ConcordData.get(sl.getServer());
+        VillagerRecord v = villager.recordId().flatMap(data::villager).orElse(null);
+        wants = v != null && !dev.concord.settlement.Stranded.is(v.id()) && Sleep.wantsRest(sl, data, v);
+        return wants;
+    }
+
     @Override
     public boolean canUse() {
-        if (!villager.level().isNight() || villager.tickCount < giveUpUntil) return false;
-        if (villager.recordId().map(dev.concord.settlement.Stranded::is).orElse(false)) return false;
-        if (onShift()) return false;
+        if (villager.tickCount < giveUpUntil || !wantsRest()) return false;
         home = home();
-        bed = home == null ? null : home.head();
+        rough = home == null; // unhoused: no bed of their own
+        if (rough) return villager.onGround();
+        bed = home.head();
         return usable(bed);
     }
 
     @Override
     public boolean canContinueToUse() {
-        return villager.level().isNight() && !onShift() && usable(bed) && home.equals(home());
-    }
-
-    /** Working a late shift: no bed yet. */
-    private boolean onShift() {
-        if (!(villager.level() instanceof ServerLevel sl)) return false;
-        return villager.recordId().flatMap(id -> dev.concord.data.ConcordData.get(sl.getServer()).villager(id))
-                .map(v -> dev.concord.settlement.Shifts.workingAt(sl, v) != null).orElse(false);
+        if (!wantsRest()) return false;
+        return rough ? home() == null : usable(bed) && home.equals(home());
     }
 
     @Override
     public void start() {
         repath = 0;
+        if (rough) lieDown();
+    }
+
+    private void lieDown() {
+        villager.getNavigation().stop();
+        villager.setPose(Pose.SLEEPING);
     }
 
     @Override
     public void tick() {
+        if (rough) {
+            villager.getNavigation().stop();
+            return;
+        }
         if (villager.isSleeping()) return;
         double d = Double.MAX_VALUE;
         for (BlockPos half : home.access().blocks()) {
@@ -110,6 +137,8 @@ public class SleepAtHomeGoal extends Goal implements Described {
     @Override
     public void stop() {
         if (villager.isSleeping()) villager.stopSleeping();
+        if (villager.hasPose(Pose.SLEEPING)) villager.setPose(Pose.STANDING);
+        rough = false;
         villager.getNavigation().stop();
     }
 

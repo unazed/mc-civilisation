@@ -219,6 +219,10 @@ public final class VillagerRecord {
         return fatigue;
     }
 
+    void setFatigue(double fatigue) {
+        this.fatigue = fatigue;
+    }
+
     public long workToday() {
         return workToday;
     }

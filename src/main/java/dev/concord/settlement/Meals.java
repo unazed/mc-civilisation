@@ -62,6 +62,7 @@ public final class Meals {
             if (!s.dimension().equals(dim) || !level.isLoaded(s.townHall())) continue; // its time stands still
             if (embodyTick) {
                 Births.tick(level, data, s);
+                Sleep.tick(level, data, s);
                 Villagers.embodyMissing(level, data, s);
                 Homes.Result homes = Homes.refresh(level, data, s);
                 checkReach(level, data, s, homes);

@@ -236,12 +236,24 @@ public final class ConcordConfig {
             .defineInRange("gainPerHour", 1.0, 0.0, 100.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_REST_DAY = BUILDER
-            .comment("Fatigue lost on a day at or under the baseline.")
+            .comment("The forecast's stand-in for a night's sleep: fatigue lost on a day at or under the baseline (the game uses sleep).")
             .defineInRange("restPerDay", 4.0, 0.0, 100.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_REST_HOUR = BUILDER
-            .comment("Further fatigue lost per hour under the baseline.")
+            .comment("The forecast's: further fatigue lost per hour under the baseline.")
             .defineInRange("restPerHour", 0.5, 0.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue SLEEP_REST = BUILDER
+            .comment("Fatigue lost for each whole block of sleepHours asleep in one stretch.")
+            .defineInRange("restPerSleep", 2.0, 0.0, 100.0);
+
+    public static final ModConfigSpec.DoubleValue SLEEP_HOURS = BUILDER
+            .comment("Hours asleep, in one stretch, that take restPerSleep off.")
+            .defineInRange("sleepHours", 4.0, 0.1, 24.0);
+
+    public static final ModConfigSpec.DoubleValue SLEEP_ROUGH = BUILDER
+            .comment("How fast sleep counts without a bed (0.5 = half).")
+            .defineInRange("roughSleep", 0.5, 0.0, 1.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_THRESHOLD = BUILDER
             .comment("Fatigue a villager carries before their output drops.")

@@ -25,7 +25,35 @@ public final class Fatigue {
     private Fatigue() {
     }
 
-    /** Fatigue after a day with this many hours worked. */
+    /**
+     * Fatigue after a day's work, in the game: hours over the baseline (past the slack) add to it.
+     * Nothing comes off here: that's sleep's (see {@link #afterSleep}).
+     */
+    public static double afterWork(double fatigue, double hours, Params p) {
+        double slack = Double.isNaN(p.slackHours()) ? 0 : Math.max(0, p.slackHours());
+        double f = hours > p.baselineHours() + slack ? fatigue + (hours - p.baselineHours()) * p.gainPerHour() : fatigue;
+        return Math.max(0, Math.min(p.max(), f));
+    }
+
+    /**
+     * Sleep: so many hours asleep in one stretch so far (in a bed; rough sleep counts at its rate,
+     * before this). Each whole block of blockHours takes perBlock off. Returns the blocks completed
+     * between before and after hours of the stretch.
+     */
+    public static int blocksSlept(double before, double after, double blockHours) {
+        if (blockHours <= 0) return 0;
+        return Math.max(0, (int) Math.floor(after / blockHours) - (int) Math.floor(before / blockHours));
+    }
+
+    /** Fatigue after so many whole blocks of sleep, perBlock each. */
+    public static double afterSleep(double fatigue, int blocks, double perBlock) {
+        return Math.max(0, fatigue - blocks * perBlock);
+    }
+
+    /**
+     * Fatigue after a day with this many hours worked, resting it off by the day: the forecast's
+     * stand-in for a night's sleep (the game uses afterWork and sleep).
+     */
     public static double afterDay(double fatigue, double hours, Params p) {
         double slack = Double.isNaN(p.slackHours()) ? 0 : Math.max(0, p.slackHours());
         double f = hours > p.baselineHours() + slack

@@ -33,6 +33,28 @@ class FatigueTest {
     }
 
     @Test
+    void workOnlyAddsOvertimeAndNeverRests() {
+        assertEquals(4, Fatigue.afterWork(0, 12, P), 1e-9);
+        assertEquals(10, Fatigue.afterWork(10, 8, P), 1e-9);
+        assertEquals(10, Fatigue.afterWork(10, 8.5, P), 1e-9);
+        assertEquals(10.6, Fatigue.afterWork(10, 8.6, P), 1e-9);
+        assertEquals(10, Fatigue.afterWork(10, 0, P), 1e-9);
+        assertEquals(40, Fatigue.afterWork(39, 24, P), 1e-9);
+    }
+
+    @Test
+    void sleepComesOffInWholeBlocks() {
+        assertEquals(0, Fatigue.blocksSlept(0, 3.9, 4));
+        assertEquals(1, Fatigue.blocksSlept(3.9, 4, 4));
+        assertEquals(1, Fatigue.blocksSlept(0, 7.9, 4));
+        assertEquals(2, Fatigue.blocksSlept(0, 8, 4));
+        assertEquals(0, Fatigue.blocksSlept(4, 7.9, 4));
+        assertEquals(0, Fatigue.blocksSlept(0, 10, 0));
+        assertEquals(6, Fatigue.afterSleep(10, 2, 2), 1e-9);
+        assertEquals(0, Fatigue.afterSleep(3, 2, 2), 1e-9);
+    }
+
+    @Test
     void fatigueIsCapped() {
         assertEquals(40, Fatigue.afterDay(39, 24, P), 1e-9);
     }
