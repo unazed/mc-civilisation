@@ -24,7 +24,13 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 import java.util.List;
 
-/** Draws claim borders (when toggled on) and marked boxes (while holding a bound marking tool). */
+/**
+ * Draws claim borders (when toggled on), marked boxes (while holding a bound marking tool) and
+ * highlights. What the world can hide is drawn with the level (after particles). What shows
+ * through walls is drawn after the whole level: under Fabulous graphics the level's layers are
+ * put together by depth at the end, and lines drawn before that end up behind beds, chests and
+ * mobs however they're drawn.
+ */
 public final class WorldOverlay {
     private static final int FENCE_STEP = 2;
     private static final int RAIL_STEP = 4;
@@ -33,32 +39,38 @@ public final class WorldOverlay {
     }
 
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+        boolean onTop = event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        if (!onTop && event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || event.getPoseStack() == null) {
+        // After the level there's no pose stack and the camera's turn is no longer applied: it goes into ours.
+        PoseStack pose = onTop ? new PoseStack() : event.getPoseStack();
+        if (mc.level == null || mc.player == null || pose == null) {
             return;
         }
         String dim = mc.level.dimension().location().toString();
         Vec3 cam = event.getCamera().getPosition();
-        PoseStack pose = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
 
         pose.pushPose();
+        if (onTop) pose.mulPose(event.getModelViewMatrix());
         pose.translate(-cam.x, -cam.y, -cam.z);
 
-        if (ClientState.bordersOn() && ClientState.borders().payload() != null && ClientState.borders().payload().dimension().equals(dim)) {
+        if (onTop) {
+            ItemStack tool = heldTool(mc);
+            if (!tool.isEmpty()) {
+                drawMarks(pose, buffers, tool, dim, mc);
+            }
+            drawHighlight(pose, buffers);
+        } else if (ClientState.bordersOn() && ClientState.borders().payload() != null
+                && ClientState.borders().payload().dimension().equals(dim)) {
             drawBorders(pose, buffers.getBuffer(RenderType.lines()), ClientState.borders().payload(),
                     mc.level.getMinBuildHeight(), mc.level.getMaxBuildHeight());
             buffers.endBatch(RenderType.lines());
         }
-        ItemStack tool = heldTool(mc);
-        if (!tool.isEmpty()) {
-            drawMarks(pose, buffers, tool, dim, mc);
-        }
-        drawHighlight(pose, buffers);
-        DebugView.render(pose, buffers, dim, event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        DebugView.render(pose, buffers, dim, partialTick, onTop);
 
         pose.popPose();
     }

@@ -57,7 +57,8 @@ public final class DebugView {
         PATHS.clear();
     }
 
-    static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, String dim, float partialTick) {
+    /** One pass: the solid one with the level, or the faint one through walls once the level's drawn (see WorldOverlay). */
+    static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, String dim, float partialTick, boolean xray) {
         long now = System.currentTimeMillis();
         PATHS.values().removeIf(t -> now - t.at() > PATH_STALE_MS);
         boolean showing = shown != null && now < shownUntil && shown.dimension().equals(dim);
@@ -66,26 +67,23 @@ public final class DebugView {
         }
         float fade = showing ? Math.min(1f, (shownUntil - now) / 1000f) : 0f;
 
-        // Faint pass through walls first, then the solid pass on top.
-        for (boolean xray : new boolean[]{true, false}) {
-            VertexConsumer v = buffers.getBuffer(xray ? ConcordRenderTypes.XRAY : ConcordRenderTypes.THICK);
-            float k = xray ? 0.35f : 1f;
-            if (showing) {
-                WorldOverlay.edges(pose, v, roomEdges, 0.35f, 1f, 0.45f, 0.6f * k * fade);
-                WorldOverlay.edges(pose, v, workingEdges, 0.3f, 0.6f, 1f, k * fade);
-                LevelRenderer.renderLineBox(pose, v, new AABB(shown.controller()).inflate(0.04), 1f, 0.6f, 0.1f, k * fade);
-                for (BlockPos p : shown.containers()) {
-                    LevelRenderer.renderLineBox(pose, v, new AABB(p).inflate(0.02), 1f, 0.85f, 0.2f, k * fade);
-                }
-                for (BlockPos p : shown.mixed()) {
-                    LevelRenderer.renderLineBox(pose, v, new AABB(p).inflate(0.02), 1f, 0.25f, 0.25f, k * fade);
-                }
+        VertexConsumer v = buffers.getBuffer(xray ? ConcordRenderTypes.XRAY : ConcordRenderTypes.THICK);
+        float k = xray ? 0.35f : 1f;
+        if (showing) {
+            WorldOverlay.edges(pose, v, roomEdges, 0.35f, 1f, 0.45f, 0.6f * k * fade);
+            WorldOverlay.edges(pose, v, workingEdges, 0.3f, 0.6f, 1f, k * fade);
+            LevelRenderer.renderLineBox(pose, v, new AABB(shown.controller()).inflate(0.04), 1f, 0.6f, 0.1f, k * fade);
+            for (BlockPos p : shown.containers()) {
+                LevelRenderer.renderLineBox(pose, v, new AABB(p).inflate(0.02), 1f, 0.85f, 0.2f, k * fade);
             }
-            for (Tracked t : PATHS.values()) {
-                drawPath(pose, v, t.path(), k, partialTick);
+            for (BlockPos p : shown.mixed()) {
+                LevelRenderer.renderLineBox(pose, v, new AABB(p).inflate(0.02), 1f, 0.25f, 0.25f, k * fade);
             }
-            buffers.endBatch(xray ? ConcordRenderTypes.XRAY : ConcordRenderTypes.THICK);
         }
+        for (Tracked t : PATHS.values()) {
+            drawPath(pose, v, t.path(), k, partialTick);
+        }
+        buffers.endBatch(xray ? ConcordRenderTypes.XRAY : ConcordRenderTypes.THICK);
     }
 
     /**

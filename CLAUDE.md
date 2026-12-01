@@ -224,6 +224,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (`createPath(Set<BlockPos>, 0)` takes several and stops at the first reached). `Walking.length`
   measured to controllers until this was found, so every walk ending at a Town Hall or Stockpile
   indoors came back unmeasured and cost nothing.
+- Lines meant to show through everything can't be drawn inside the level pass. Under Fabulous graphics
+  vanilla's line output (`ITEM_ENTITY_TARGET`) is its own layer, whose depth is copied from the terrain
+  before entities and block entities are drawn, and the layers are put together by depth at the end: so
+  a line over a bed, chest or mob sorts behind it even with the depth test off. Draw them at
+  `AFTER_LEVEL` onto `MAIN_TARGET` (`WorldOverlay`: no pose stack there, and the camera's turn has to
+  go into yours with `mulPose(event.getModelViewMatrix())`).
 - The node budget is follow range × 16 × `maxVisitedNodesMultiplier`, which vanilla never resets
   (villagers set 2.5×). Long walks failing as partial paths usually means the budget.
 - Villagers don't push or get pushed by players and villagers (`ConcordVillager.push`/`doPush`):

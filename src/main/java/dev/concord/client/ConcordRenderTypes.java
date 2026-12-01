@@ -8,7 +8,11 @@ import net.minecraft.client.renderer.RenderType;
 
 import java.util.OptionalDouble;
 
-/** Line render types with fixed widths, plus one that shows through blocks. */
+/**
+ * Line render types with fixed widths, plus ones that show through blocks. Those are drawn after
+ * the level (WorldOverlay), straight onto the screen: the level's own lines go to the item entity
+ * layer, which Fabulous graphics sorts behind anything nearer that isn't terrain.
+ */
 public final class ConcordRenderTypes {
     private ConcordRenderTypes() {
     }
@@ -38,7 +42,7 @@ public final class ConcordRenderTypes {
                         .setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(width)))
                         .setLayeringState(depthTest ? RenderStateShard.VIEW_OFFSET_Z_LAYERING : NO_DEPTH)
                         .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
-                        .setOutputState(RenderStateShard.ITEM_ENTITY_TARGET)
+                        .setOutputState(depthTest ? RenderStateShard.ITEM_ENTITY_TARGET : RenderStateShard.MAIN_TARGET)
                         .setWriteMaskState(depthTest ? RenderStateShard.COLOR_DEPTH_WRITE : RenderStateShard.COLOR_WRITE)
                         .setDepthTestState(depthTest ? RenderStateShard.LEQUAL_DEPTH_TEST : RenderStateShard.NO_DEPTH_TEST)
                         .setCullState(RenderStateShard.NO_CULL)
