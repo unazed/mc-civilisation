@@ -73,6 +73,7 @@ public final class ClientState {
     private static boolean bordersOn;
     /** Blocks to outline in the world for a few seconds (from the stockpile screen), and until when. */
     private static List<BlockPos> highlight = List.of();
+    private static List<RoomOutline.Edge> highlightEdges = List.of();
     private static boolean highlightRed;
     private static long highlightUntil;
     public static final long HIGHLIGHT_MS = 5000;
@@ -106,6 +107,9 @@ public final class ClientState {
 
     public static void highlight(List<BlockPos> blocks, boolean red) {
         highlight = List.copyOf(blocks);
+        java.util.Set<Long> cells = new java.util.HashSet<>();
+        for (BlockPos b : blocks) cells.add(dev.concord.room.RoomScanner.pack(b.getX(), b.getY(), b.getZ()));
+        highlightEdges = RoomOutline.edges(cells);
         highlightRed = red;
         highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
     }
@@ -113,6 +117,11 @@ public final class ClientState {
     /** The blocks to outline right now, or empty once the time is up. */
     public static List<BlockPos> highlighted() {
         return System.currentTimeMillis() < highlightUntil ? highlight : List.of();
+    }
+
+    /** The highlighted blocks' outline: blocks side by side draw as one shape. */
+    public static List<RoomOutline.Edge> highlightEdges() {
+        return highlightEdges;
     }
 
     public static boolean highlightRed() {
@@ -187,6 +196,7 @@ public final class ClientState {
         bordersOn = false;
         stockpile = null;
         highlight = List.of();
+        highlightEdges = List.of();
     }
 
     /** One claims snapshot plus a chunk-to-owner index for it. */
