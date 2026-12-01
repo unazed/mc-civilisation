@@ -185,6 +185,27 @@ public final class Walking {
         return t == null ? 1 : TravelModule.share(Shifts.hoursAt(level, data, v, work) * 1000.0, t.inWork());
     }
 
+    /** Today's walking for the People page's Work tab, or empty without work. */
+    public static Optional<dev.concord.network.AdminSnapshotPayload.WalkView> view(ServerLevel level, ConcordData data, Settlement s,
+                                                                                  VillagerRecord v) {
+        Trace.TravelDay t = today(level, data, s, v);
+        if (t == null) return Optional.empty();
+        TravelModule.Legs l = t.legs();
+        TravelModule.Rules r = t.rules();
+        double m = t.multiplier();
+        double beforeWork = TravelModule.ticks(l.homeToHall(), r, m) + r.eatTicks() + TravelModule.ticks(l.hallToWork(), r, m);
+        double overrun = Math.max(0, t.inWork() - beforeWork);
+        List<BlockPos> places = Shifts.placesOf(data, v);
+        double shift = places.isEmpty() ? 0 : Shifts.hoursAt(level, data, v, places.get(0)) * 1000.0;
+        return Optional.of(new dev.concord.network.AdminSnapshotPayload.WalkView(
+                List.of(leg(l.homeToHall()), leg(l.hallToWork()), leg(l.workToHall()), leg(l.workToStockpile())), m, t.inWork(),
+                t.outside(), shift, List.of(overrun, t.walking().mean(), t.walking().sd())));
+    }
+
+    private static double leg(double blocks) {
+        return Double.isNaN(blocks) ? -1 : blocks;
+    }
+
     /** Called every pass for a loaded settlement: today's walking outside work hours counts as work, a pass at a time. */
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         for (VillagerRecord v : data.villagersOf(s)) {

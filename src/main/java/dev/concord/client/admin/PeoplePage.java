@@ -113,7 +113,7 @@ public final class PeoplePage implements Page {
         pin.active = !v.body().job().isEmpty();
         Button assign = ui.add(Button.builder(Component.translatable("concord.screen.admin.assign"), b -> {
             List<WorkplaceView> jobs = s.jobs();
-            List<Component> names = jobs.stream().map(w -> (Component) Component.literal(workplace(w) + "  " + w.workers().size() + "/" + w.allowed())).toList();
+            List<Component> names = jobs.stream().map(w -> (Component) Component.literal(workplace(w) + "  " + Math.round(w.days() * 10) / 10.0 + "/" + w.allowed())).toList();
             int current = -1;
             for (int i = 0; i < jobs.size(); i++) if (jobs.get(i).pos().equals(v.body().workplace()) && !v.body().job().isEmpty()) current = i;
             ui.popup(new Popup(b.getX(), b.getY() + 20, names, current, i -> send(jobs.get(i).pos(), v.id(), "assign")));
@@ -219,6 +219,9 @@ public final class PeoplePage implements Page {
             ui.tooltipIf(new Rect(x, y - 1, font.width(load), 10), List.of(FarmScreen.carryTip(w.carry())));
             y += ROW;
         }
+        if (v.work().walk().isPresent()) {
+            y = walking(g, ui, x, y, v.work().walk().get());
+        }
         y += 4;
         y = skill(g, ui, x, y, "farmer", v.work().farmed());
         y = skill(g, ui, x, y, "scholar", v.work().studied());
@@ -240,6 +243,32 @@ public final class PeoplePage implements Page {
         }
         y += ROW + 6;
         TimetablesPage.strip(g, ui, tt, t, x, y, Math.max(1, Math.min(8, d.w() / 24)), true);
+    }
+
+    /** "Walking  1.4 h a day" (amber when it takes over a tenth of the shift), hover for the legs. */
+    private static int walking(GuiGraphics g, UiContext ui, int x, int y, AdminSnapshotPayload.WalkView w) {
+        var font = ui.font();
+        Component value = Component.translatable("concord.screen.admin.walking_day", fmt((w.inWork() + w.outside()) / 1000.0));
+        g.drawString(font, Component.translatable("concord.screen.admin.walking"), x, y, WHITE);
+        boolean heavy = w.shift() > 0 && w.inWork() > 0.1 * w.shift();
+        g.drawString(font, value, x + 70, y, heavy ? AMBER : GREY);
+        List<Component> tip = new ArrayList<>();
+        tip.add(Component.translatable("concord.screen.admin.tip.walk_split", fmt(w.inWork() / 1000.0), fmt(w.outside() / 1000.0)).withColor(GOLD));
+        String[] keys = {"home_hall", "hall_work"};
+        for (int i = 0; i < 2; i++) {
+            double b = w.legs().get(i);
+            if (b > 0) tip.add(Component.translatable("concord.screen.admin.tip.walk_" + keys[i], Math.round(b)));
+        }
+        double toHall = w.legs().get(2);
+        if (toHall > 0) {
+            tip.add(Component.translatable("concord.screen.admin.tip.walk_meal", Math.round(2 * toHall)).withColor(w.overrun() > 0 ? AMBER : WHITE));
+        }
+        double stock = w.legs().get(3);
+        if (stock > 0) tip.add(Component.translatable("concord.screen.admin.tip.walk_haul", Math.round(stock)));
+        tip.add(Component.translatable("concord.screen.admin.tip.walk_noise", String.format(java.util.Locale.ROOT, "%.2f", w.multiplier()),
+                String.format(java.util.Locale.ROOT, "%.2f", w.mean()), String.format(java.util.Locale.ROOT, "%.2f", w.sd())).withColor(GREY));
+        ui.tooltipIf(new Rect(x + 70, y - 1, font.width(value), 10), tip);
+        return y + ROW;
     }
 
     /** "Farmer  novice", and progress to the next level while there is one. */

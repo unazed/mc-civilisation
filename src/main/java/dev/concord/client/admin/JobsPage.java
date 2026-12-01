@@ -45,9 +45,10 @@ public final class JobsPage implements Page {
                 .column(new Table.Column<WorkplaceView>(Component.translatable("concord.screen.admin.col.workplace"), 0, Admin::workplace)
                         .sort(Comparator.comparing(Admin::workplace)))
                 .column(new Table.Column<WorkplaceView>(Component.translatable("concord.screen.admin.col.workers"), 56,
-                        w -> w.workers().size() + " / " + w.allowed())
-                        .colour(w -> w.workers().size() < w.allowed() ? RED : WHITE)
-                        .sort(Comparator.comparingInt(w -> w.workers().size() - w.allowed())).right())
+                        w -> days(w.days()) + " / " + w.allowed())
+                        .colour(w -> w.missing() > 0 ? RED : WHITE)
+                        .sort(Comparator.comparingDouble(w -> w.days() - w.allowed())).right()
+                        .tip(JobsPage::staffTip))
                 .column(Table.Column.<WorkplaceView>cells(Component.translatable("concord.screen.admin.col.priority"), 60,
                                 w -> Cell.dropdown(priority(w.priority()), w.priority() == 2 ? GOLD : w.priority() == 0 ? DIM : WHITE,
                                         List.of(Component.literal(priority(2)), Component.literal(priority(1)), Component.literal(priority(0))),
@@ -95,7 +96,7 @@ public final class JobsPage implements Page {
         List<Component> tip = new ArrayList<>();
         for (VillagerView v : free) tip.add(Component.translatable("concord.screen.admin.tip.free", v.name()));
         for (WorkplaceView w : s.jobs()) {
-            int missing = w.allowed() - w.workers().size();
+            int missing = w.missing();
             if (missing > 0) tip.add(Component.translatable("concord.screen.admin.tip.missing", workplace(w), missing).withColor(RED));
         }
         ui.tooltipIf(new Rect(list.x(), fy - 1, font.width(line) + 2, 10), tip);
@@ -148,5 +149,21 @@ public final class JobsPage implements Page {
         if (!split.release()) return false;
         ui.rebuild();
         return true;
+    }
+
+    /** Worker-days to one decimal ("7", "6.9"). */
+    private static String days(double d) {
+        double r = Math.round(d * 10) / 10.0;
+        return r == Math.floor(r) ? String.valueOf((long) r) : String.format(java.util.Locale.ROOT, "%.1f", r);
+    }
+
+    /** Who works here and how much of a standard day each gives it. */
+    private static List<Component> staffTip(WorkplaceView w) {
+        List<Component> out = new ArrayList<>();
+        for (int i = 0; i < w.workers().size(); i++) {
+            double d = i < w.staffed().days().size() ? w.staffed().days().get(i) : 0;
+            out.add(Component.translatable("concord.screen.admin.tip.staff", w.workers().get(i), days(d)));
+        }
+        return out.isEmpty() ? null : out;
     }
 }

@@ -147,12 +147,41 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 Factors::new);
     }
 
-    /** Ticks worked as a farmer and as a scholar, and, for a farmer, their patch and load as the Farm screen shows them. */
-    public record Work(long farmed, long studied, java.util.Optional<FarmViewPayload.Worker> farm) {
+    /**
+     * Today's walking: legs in blocks (home to the Hall, the Hall to work, work to the Hall, work to
+     * the stockpile; -1 for none), the day's multiplier, ticks inside work and outside it, their
+     * shift's ticks, the meal walk's overrun past the hour (ticks), and how walks run here (mean, spread).
+     */
+    public record WalkView(List<Double> legs, double multiplier, double inWork, double outside, double shift, List<Double> extra) {
+        public static final StreamCodec<ByteBuf, WalkView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), WalkView::legs,
+                ByteBufCodecs.DOUBLE, WalkView::multiplier,
+                ByteBufCodecs.DOUBLE, WalkView::inWork,
+                ByteBufCodecs.DOUBLE, WalkView::outside,
+                ByteBufCodecs.DOUBLE, WalkView::shift,
+                ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), WalkView::extra,
+                WalkView::new);
+
+        public double overrun() {
+            return extra.get(0);
+        }
+
+        public double mean() {
+            return extra.get(1);
+        }
+
+        public double sd() {
+            return extra.get(2);
+        }
+    }
+
+    /** Ticks worked as a farmer and as a scholar, for a farmer their patch and load as the Farm screen shows them, and today's walking. */
+    public record Work(long farmed, long studied, java.util.Optional<FarmViewPayload.Worker> farm, java.util.Optional<WalkView> walk) {
         public static final StreamCodec<ByteBuf, Work> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, Work::farmed,
                 ByteBufCodecs.VAR_LONG, Work::studied,
                 ByteBufCodecs.optional(FarmViewPayload.Worker.STREAM_CODEC), Work::farm,
+                ByteBufCodecs.optional(WalkView.STREAM_CODEC), Work::walk,
                 Work::new);
     }
 
@@ -328,19 +357,44 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
      * A workplace: kind is "farm" or "desk"; want is how many it could use before its cap (-1 for
      * none); priority is JobAllocation.LOW/NORMAL/HIGH; workers are names, pinned ones first.
      */
-    public record WorkplaceView(BlockPos pos, String kind, int want, int cap, int priority, List<String> workers) {
+    /** Who works a workplace (names, pinned first) and each one's share of a standard day there. */
+    public record Staffed(List<String> names, List<Double> days) {
+        public static final StreamCodec<ByteBuf, Staffed> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Staffed::names,
+                ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), Staffed::days,
+                Staffed::new);
+    }
+
+    public record WorkplaceView(BlockPos pos, String kind, int want, int cap, int priority, Staffed staffed) {
         public static final StreamCodec<ByteBuf, WorkplaceView> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, WorkplaceView::pos,
                 ByteBufCodecs.STRING_UTF8, WorkplaceView::kind,
                 ByteBufCodecs.VAR_INT, WorkplaceView::want,
                 ByteBufCodecs.VAR_INT, WorkplaceView::cap,
                 ByteBufCodecs.VAR_INT, WorkplaceView::priority,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), WorkplaceView::workers,
+                Staffed.STREAM_CODEC, WorkplaceView::staffed,
                 WorkplaceView::new);
 
         /** How many it's allowed: want after the cap. */
         public int allowed() {
             return cap < 0 ? want : Math.min(want, cap);
+        }
+
+        /** Who works here, pinned first. */
+        public List<String> workers() {
+            return staffed.names();
+        }
+
+        /** Worker-days it has: everyone's hours here over a standard day. */
+        public double days() {
+            double d = 0;
+            for (double x : staffed.days()) d += x;
+            return d;
+        }
+
+        /** Whole workers it's short of, as job allocation counts them (a part day left over counts as one). */
+        public int missing() {
+            return dev.concord.sim.ShiftAllocation.openings(allowed(), days(), 1);
         }
     }
 
@@ -386,7 +440,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         /** Workers the workplaces are allowed but don't have. */
         public int shortBy() {
             int n = 0;
-            for (WorkplaceView w : jobs) n += Math.max(0, w.allowed() - w.workers().size());
+            for (WorkplaceView w : jobs) n += w.missing();
             return n;
         }
 
@@ -567,7 +621,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                     List<List<Long>> fs = fields.computeIfAbsent(farm, f -> dev.concord.settlement.FarmView.fields(level, data, f));
                     farmer = java.util.Optional.of(dev.concord.settlement.FarmView.worker(level, v, farm, plan, fs));
                 }
-                Work work = new Work(v.worked(dev.concord.settlement.Jobs.FARMER), v.worked(dev.concord.settlement.Research.SCHOLAR), farmer);
+                Work work = new Work(v.worked(dev.concord.settlement.Jobs.FARMER), v.worked(dev.concord.settlement.Research.SCHOLAR), farmer,
+                        loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty());
                 Kin kin = new Kin(v.bornAt() < 0 ? -1 : Math.max(0, now - v.bornAt()), v.parentName(),
                         v.parent() == null ? Kin.NONE : v.parent(), children.getOrDefault(v.id(), List.of()),
                         dev.concord.settlement.Births.maturing(v, now));

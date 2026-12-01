@@ -179,13 +179,20 @@ public final class Jobs {
         for (Map.Entry<BlockPos, Integer> e : wants(level, data, s).entrySet()) {
             BlockPos pos = e.getKey();
             List<String> names = new ArrayList<>();
-            for (VillagerRecord v : villagers) if (pos.equals(v.workplace()) && v.pinned()) names.add(v.name());
-            for (VillagerRecord v : villagers) if (pos.equals(v.workplace()) && !v.pinned()) names.add(v.name());
+            List<Double> days = new ArrayList<>();
+            double day = ConcordConfig.FATIGUE_BASELINE.get();
+            List<VillagerRecord> on = new ArrayList<>();
+            for (VillagerRecord v : villagers) if (pos.equals(v.workplace()) && v.pinned()) on.add(v);
+            for (VillagerRecord v : villagers) if (pos.equals(v.workplace()) && !v.pinned()) on.add(v);
             for (VillagerRecord v : villagers) {
-                if (!pos.equals(v.workplace()) && Shifts.placesOf(data, v).contains(pos)) names.add(v.name());
+                if (!pos.equals(v.workplace()) && Shifts.placesOf(data, v).contains(pos)) on.add(v);
+            }
+            for (VillagerRecord v : on) {
+                names.add(v.name());
+                days.add(Shifts.hoursAt(level, data, v, pos) / day);
             }
             out.add(new dev.concord.network.AdminSnapshotPayload.WorkplaceView(pos, kind(level, pos), e.getValue(),
-                    data.cap(dim, pos), data.priority(dim, pos), names));
+                    data.cap(dim, pos), data.priority(dim, pos), new dev.concord.network.AdminSnapshotPayload.Staffed(names, days)));
         }
         return out;
     }
