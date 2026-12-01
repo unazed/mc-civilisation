@@ -18,15 +18,19 @@ import net.minecraft.world.inventory.Slot;
 public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     private static final int LABEL = 0x404040;
     private static final int EMPTY = 0xFF8B8B8B, DONE = 0xFFFFFFFF, FIRE = 0xFFE8742A, GLOW = 0xFFF7D23C;
-    private static final int ARROW_X = 81, ARROW_Y = MachineMenu.MIDDLE, ARROW_W = 22, FLAME_X = 57, FLAME_Y = MachineMenu.MIDDLE + 1, FLAME_H = 14;
+    private static final int ARROW_X = 81, ARROW_W = 22, FLAME_X = 57, FLAME_H = 14;
+    private final int arrowY, flameY;
     /** The flame's shape, as rows of x, y, width, height. */
     private static final int[][] FLAME = {{6, 0, 2, 2}, {6, 2, 4, 1}, {4, 3, 6, 2}, {4, 5, 8, 1}, {2, 6, 10, 5}, {4, 11, 6, 3}};
 
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = menu.locked() ? MachineMenu.MIDDLE + 48 : MachineMenu.INV_Y + 82;
-        inventoryLabelY = MachineMenu.INV_Y - 11;
+        int middle = MachineMenu.middle(menu.kind()), inv = MachineMenu.invY(menu.kind());
+        arrowY = middle;
+        flameY = middle + 1;
+        imageHeight = menu.locked() ? MachineMenu.bottom(menu.kind()) + 8 : inv + 82;
+        inventoryLabelY = inv - 11;
     }
 
     @Override
@@ -38,14 +42,14 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             if (s == out) StockpileScreen.inset(g, x + s.x - 5, y + s.y - 5, 26, 26);
             else StockpileScreen.inset(g, x + s.x - 1, y + s.y - 1, 18, 18);
         }
-        arrow(g, x + ARROW_X, y + ARROW_Y, ARROW_W, EMPTY);
-        arrow(g, x + ARROW_X, y + ARROW_Y, Mth.ceil(menu.progress() * ARROW_W), DONE);
+        arrow(g, x + ARROW_X, y + arrowY, ARROW_W, EMPTY);
+        arrow(g, x + ARROW_X, y + arrowY, Mth.ceil(menu.progress() * ARROW_W), DONE);
         if (menu.kind() == MachineMenu.Kind.OVEN) {
-            flame(g, x + FLAME_X, y + FLAME_Y, FLAME_H, EMPTY);
+            flame(g, x + FLAME_X, y + flameY, FLAME_H, EMPTY);
             int lit = Mth.ceil(menu.flame() * FLAME_H);
-            flame(g, x + FLAME_X, y + FLAME_Y, lit, FIRE);
+            flame(g, x + FLAME_X, y + flameY, lit, FIRE);
             int core = Math.min(lit, 6);
-            if (core > 0) g.fill(x + FLAME_X + 5, y + FLAME_Y + FLAME_H - core, x + FLAME_X + 9, y + FLAME_Y + FLAME_H, GLOW);
+            if (core > 0) g.fill(x + FLAME_X + 5, y + flameY + FLAME_H - core, x + FLAME_X + 9, y + flameY + FLAME_H, GLOW);
         }
     }
 
@@ -85,7 +89,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         super.render(g, mouseX, mouseY, partialTick);
         renderTooltip(g, mouseX, mouseY);
         if (menu.kind() == MachineMenu.Kind.OVEN && menu.getCarried().isEmpty()
-                && isHovering(FLAME_X, FLAME_Y, 12, FLAME_H, mouseX, mouseY)) {
+                && isHovering(FLAME_X, flameY, 12, FLAME_H, mouseX, mouseY)) {
             g.renderTooltip(font, Component.translatable("concord.screen.bakehouse.heat", menu.loaves()), mouseX, mouseY);
         }
     }
