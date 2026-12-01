@@ -127,6 +127,11 @@ public final class Economy {
         if (probe.enabled()) probe.emit(new Trace.Drew(server.overworld().getGameTime(), s.id().toString(), id(item), count, kind));
     }
 
+    /** Produce counted at harvest that won't reach the stockpiles: replanted from the hand, or thrown away. */
+    public static void gone(Settlement s, ItemStack item, int count) {
+        if (count > 0 && !item.isEmpty()) nudge(s, id(item), -count);
+    }
+
     /** A farmer worked a farm for some ticks. */
     public static void farmWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos farm, long ticks) {
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(farm.asLong(), k -> new FarmDay());

@@ -1,8 +1,11 @@
 package dev.concord.sim.logistics;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -74,6 +77,43 @@ public final class Distribution {
             }
         }
         return new Result(given, left);
+    }
+
+    /** One walk's drop: a destination and how much of each good it gets. */
+    public record Stop(String to, Map<String, Long> goods) {
+    }
+
+    /**
+     * A load shared out: the stops to make, in the order destinations first take something, what
+     * the carrier's own structure keeps (never a stop: it's already there), and what nothing took.
+     */
+    public record Plan(List<Stop> stops, Map<String, Long> kept, Map<String, Long> left) {
+    }
+
+    /**
+     * Shares out everything a carrier holds, each good by its own rules. self is the id the rules
+     * use for the carrier's own structure. takers answers for a destination and a good.
+     */
+    public static Plan plan(Map<String, Long> load, Function<String, List<Rule>> rules, BiFunction<String, String, Taker> takers,
+                            Function<String, Tally> tallies, String self) {
+        Map<String, Map<String, Long>> drops = new LinkedHashMap<>();
+        Map<String, Long> kept = new LinkedHashMap<>(), left = new LinkedHashMap<>();
+        for (Map.Entry<String, Long> e : load.entrySet()) {
+            String good = e.getKey();
+            List<Rule> list = rules.apply(good);
+            if (list == null) list = List.of();
+            Result r = allot(e.getValue(), list, to -> takers.apply(to, good), tallies.apply(good));
+            for (int i = 0; i < list.size(); i++) {
+                if (r.given()[i] <= 0) continue;
+                String to = list.get(i).to();
+                if (to.equals(self)) kept.merge(good, r.given()[i], Long::sum);
+                else drops.computeIfAbsent(to, k -> new LinkedHashMap<>()).merge(good, r.given()[i], Long::sum);
+            }
+            if (r.left() > 0) left.put(good, r.left());
+        }
+        List<Stop> stops = new ArrayList<>();
+        drops.forEach((to, goods) -> stops.add(new Stop(to, goods)));
+        return new Plan(stops, kept, left);
     }
 
     private static double clean(double v) {

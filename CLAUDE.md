@@ -115,8 +115,19 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   which way: harvest to, seed from, or both), and × beside a link in the side panel removes it
   (`LinkPayload`, `Logistics.act`); the first edit turns what a structure was doing into its list.
   A farm's harvest goes to the first stockpile on its list it can stand by, and overflows into the
-  others without the walk. Slice 2b: per-good lists with amounts (`Distribution` is still not wired
-  in), the Distribution section in each worked structure's screen, the popup listing goods. Slice 3:
+  others without the walk. Slice 2b-1 (done): self-supply and the haul plan. With Logistics researched
+  (`Logistics.selfSupplies`) a farm resows out of the harvest itself (`Planting.Hand`: the farmer's
+  load, or a bodiless harvest's drops), which draws nothing and so makes no demand. `FarmWorkGoal`'s
+  order: field work (harvest and resow, sow; with full hands only sowing), then tending, hauling
+  last: hands full or the shift over (without self-supply also once nothing's left to harvest, as the
+  seed is in the stockpiles), and a haul once begun runs to its end. `Logistics.round` plans it
+  through `Distribution.plan`: the farm keeps the seed its empty plots are waiting for
+  (`Planting.wanted`), then each stockpile in order takes what it has room for (every rule is `REST`
+  until 2b's lists; tallies aren't kept yet). The farmer walks each stop, plans again past stockpiles
+  that turned out full, and throws away what none has room for (kept while a stockpile can't be
+  walked to, or there's none to go to). Bodiless harvests still leave the crop standing when it
+  wouldn't fit. Slice 2b: per-good lists with amounts (real rule lists and tallies into
+  `Distribution.plan`), the Distribution section in each worked structure's screen, the popup listing goods. Slice 3:
   stock held inside structures (self-supply), then the bakehouse. Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a

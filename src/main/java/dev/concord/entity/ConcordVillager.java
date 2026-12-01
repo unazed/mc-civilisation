@@ -33,7 +33,7 @@ import java.util.UUID;
  * VillagerRecord in the settlement's data; this entity just points at it. Idle, it wanders
  * around its Town Hall, or around its farm while working there.
  */
-public class ConcordVillager extends PathfinderMob {
+public class ConcordVillager extends PathfinderMob implements dev.concord.settlement.Planting.Hand {
     /** How far from the Town Hall a villager wanders, in blocks. */
     public static final int HOME_RANGE = 24;
 
@@ -186,6 +186,30 @@ public class ConcordVillager extends PathfinderMob {
 
     public void dropCarried() {
         carried.clear();
+    }
+
+    /** Takes up to n of an item out of what they carry. */
+    public java.util.List<net.minecraft.world.item.ItemStack> uncarry(net.minecraft.world.item.Item item, int n) {
+        java.util.List<net.minecraft.world.item.ItemStack> out = new java.util.ArrayList<>();
+        for (java.util.Iterator<net.minecraft.world.item.ItemStack> it = carried.iterator(); it.hasNext() && n > 0; ) {
+            net.minecraft.world.item.ItemStack s = it.next();
+            if (!s.is(item)) continue;
+            net.minecraft.world.item.ItemStack part = s.split(n);
+            n -= part.getCount();
+            out.add(part);
+            if (s.isEmpty()) it.remove();
+        }
+        return out;
+    }
+
+    @Override
+    public java.util.List<net.minecraft.world.item.ItemStack> holding() {
+        return carried();
+    }
+
+    @Override
+    public boolean useUp(net.minecraft.world.item.Item seed) {
+        return !uncarry(seed, 1).isEmpty();
     }
 
     /** Death ends the villager, not just the body. */

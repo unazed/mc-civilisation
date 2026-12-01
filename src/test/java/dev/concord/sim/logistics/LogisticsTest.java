@@ -117,6 +117,65 @@ class LogisticsTest {
         given(Distribution.allot(-3, rules, takers::get, new Distribution.Tally()), 0, 0, 0, 0, 0, 0);
     }
 
+    // ---- haul plans ----
+
+    private static Distribution.Plan plan(Map<String, Long> load, Map<String, List<Rule>> rules, Map<String, Taker> takers) {
+        return Distribution.plan(load, rules::get, (to, good) -> takers.get(to + "/" + good), g -> new Distribution.Tally(), "farm");
+    }
+
+    private static Map<String, Long> load(Object... pairs) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) out.put((String) pairs[i], ((Number) pairs[i + 1]).longValue());
+        return out;
+    }
+
+    @Test
+    void aHaulKeepsTheFarmsSeedAndDropsTheRestAtOneStop() {
+        List<Rule> rules = List.of(new Rule("farm", Kind.MAX, 0), new Rule("store", Kind.REST, 0));
+        Distribution.Plan p = plan(load("potato", 30, "wheat", 12), Map.of("potato", rules, "wheat", rules),
+                Map.of("farm/potato", new Taker(4, 4), "farm/wheat", new Taker(0, 0),
+                        "store/potato", new Taker(LOTS, LOTS), "store/wheat", new Taker(LOTS, LOTS)));
+        assertEquals(List.of(new Distribution.Stop("store", load("potato", 26, "wheat", 12))), p.stops());
+        assertEquals(load("potato", 4), p.kept());
+        assertTrue(p.left().isEmpty());
+    }
+
+    @Test
+    void aFullStoreSpillsIntoTheNextStopAndTheLastSpillIsLeft() {
+        List<Rule> rules = List.of(new Rule("near", Kind.REST, 0), new Rule("far", Kind.REST, 0));
+        Distribution.Plan p = plan(load("wheat", 20, "seeds", 9), Map.of("wheat", rules, "seeds", rules),
+                Map.of("near/wheat", new Taker(8, 8), "far/wheat", new Taker(5, 5),
+                        "near/seeds", new Taker(0, 0), "far/seeds", new Taker(LOTS, LOTS)));
+        assertEquals(List.of(new Distribution.Stop("near", load("wheat", 8)), new Distribution.Stop("far", load("wheat", 5, "seeds", 9))),
+                p.stops());
+        assertEquals(load("wheat", 7), p.left());
+        assertTrue(p.kept().isEmpty());
+    }
+
+    @Test
+    void aGoodWithNoRulesOrNoRoomAnywhereMakesNoStops() {
+        List<Rule> rules = List.of(new Rule("store", Kind.REST, 0));
+        Map<String, List<Rule>> byGood = new LinkedHashMap<>();
+        byGood.put("wheat", rules);
+        Distribution.Plan p = plan(load("wheat", 6, "stick", 2), byGood, Map.of("store/wheat", new Taker(0, 0)));
+        assertTrue(p.stops().isEmpty());
+        assertEquals(load("wheat", 6, "stick", 2), p.left());
+    }
+
+    @Test
+    void eachGoodHasItsOwnTally() {
+        Map<String, Distribution.Tally> tallies = new LinkedHashMap<>();
+        List<Rule> rules = List.of(new Rule("kitchen", Kind.AMOUNT, 5), new Rule("store", Kind.REST, 0));
+        for (int day = 0; day < 2; day++) {
+            Distribution.Plan p = Distribution.plan(load("wheat", 4, "carrot", 4), g -> rules, (to, g) -> new Taker(LOTS, LOTS),
+                    g -> tallies.computeIfAbsent(g, k -> new Distribution.Tally()), "farm");
+            long kitchen = p.stops().get(0).goods().get("wheat"), carrots = p.stops().get(0).goods().get("carrot");
+            assertEquals("kitchen", p.stops().get(0).to());
+            assertEquals(day == 0 ? 4L : 1L, kitchen);
+            assertEquals(day == 0 ? 4L : 1L, carrots);
+        }
+    }
+
     // ---- layout ----
 
     private static Layout.Site site(String id, int x, int z) {

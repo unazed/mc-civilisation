@@ -102,10 +102,77 @@ public final class Planting {
         return out;
     }
 
+    /** Seeds a sower has on them (a farmer's load, a harvest's drops), planted before any from the stockpiles. */
+    public interface Hand {
+        List<ItemStack> holding();
+
+        /** Takes one of a seed; false if there's none. */
+        boolean useUp(Item seed);
+    }
+
+    /** A harvest's drops as a hand: seed used comes out of the list. */
+    public static Hand hand(List<ItemStack> drops) {
+        return new Hand() {
+            @Override
+            public List<ItemStack> holding() {
+                return drops;
+            }
+
+            @Override
+            public boolean useUp(Item seed) {
+                for (ItemStack d : drops) {
+                    if (d.isEmpty() || !d.is(seed)) continue;
+                    d.shrink(1);
+                    return true;
+                }
+                return false;
+            }
+        };
+    }
+
+    /** The seeds among some items, per crop. */
+    public static Map<String, Long> seedsIn(List<ItemStack> items) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        Set<Item> crops = new HashSet<>(seedItems());
+        for (ItemStack it : items) {
+            if (!it.isEmpty() && crops.contains(it.getItem())) out.merge(id(it.getItem()), (long) it.getCount(), Long::sum);
+        }
+        return out;
+    }
+
     /** Whether any crop in the farm's mix has seeds to plant. */
     public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
+        return canPlant(level, data, s, farm, null);
+    }
+
+    /** As above, counting what the sower has on them (null: nothing). */
+    public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, Hand hand) {
+        Set<String> mix = mix(level, data, farm).keySet();
+        if (hand != null && seedsIn(hand.holding()).keySet().stream().anyMatch(mix::contains)) return true;
         Map<String, Long> seeds = seeds(Logistics.sources(level, data, s, farm));
-        return mix(level, data, farm).keySet().stream().anyMatch(seeds::containsKey);
+        return mix.stream().anyMatch(seeds::containsKey);
+    }
+
+    /**
+     * The seed a farm's empty plots are waiting for, per crop, out of the crops there's seed for:
+     * what the mix would plant on each in turn. Plots its workers can't reach don't count.
+     */
+    public static Map<String, Long> wanted(ServerLevel level, ConcordData data, BlockPos farm, Set<String> have) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        if (have.isEmpty()) return out;
+        Set<Long> plots = Farms.plots(level, data, SettlementService.dimensionId(level), farm);
+        Set<Long> bad = Farms.unreachable(level, data, farm);
+        Map<String, Integer> mix = mix(level, data, farm);
+        Map<String, Integer> counts = counts(level, plots);
+        Random ties = new Random(farm.asLong()); // the same answer each time it's asked: a haul plans more than once
+        for (long p : plots) {
+            if (bad.contains(p) || !empty(level, Farms.unpack(p))) continue;
+            String crop = CropMix.choose(mix, counts, plots.size(), have, ties);
+            if (crop == null) break;
+            counts.merge(crop, 1, Integer::sum);
+            out.merge(crop, 1L, Long::sum);
+        }
+        return out;
     }
 
     /** Steps of the mix, in percent. */
@@ -138,17 +205,28 @@ public final class Planting {
      * False if nothing could be planted (no seeds for any crop in the mix).
      */
     public static boolean plant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot) {
+        return plant(level, data, s, farm, plot, null);
+    }
+
+    /** As above, with the sower's own seed (null: none) counted and used before the stockpiles'. */
+    public static boolean plant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Hand hand) {
         if (!empty(level, plot)) return false;
         String dim = SettlementService.dimensionId(level);
         List<Stockpile> stockpiles = Logistics.sources(level, data, s, farm);
-        Map<String, Long> seeds = seeds(stockpiles);
+        Set<String> seeds = new HashSet<>(seeds(stockpiles).keySet());
+        if (hand != null) seeds.addAll(seedsIn(hand.holding()).keySet());
         Set<Long> plots = Farms.plots(level, data, dim, farm);
-        String crop = CropMix.choose(mix(level, data, farm), counts(level, plots), plots.size(), seeds.keySet(), RANDOM);
+        String crop = CropMix.choose(mix(level, data, farm), counts(level, plots), plots.size(), seeds, RANDOM);
         if (crop == null) return false;
         Item seed = item(crop);
         if (!(seed instanceof BlockItem bi)) return false;
         BlockState state = bi.getBlock().defaultBlockState();
         if (!state.canSurvive(level, plot.above())) return false;
+        if (hand != null && hand.useUp(seed)) {
+            Economy.gone(s, new ItemStack(seed), 1); // their own seed: nothing drawn, so no demand
+            level.setBlock(plot.above(), state, Block.UPDATE_ALL);
+            return true;
+        }
         ItemStack taken = ItemStack.EMPTY;
         for (Stockpile sp : stockpiles) {
             taken = sp.extract(new ItemStack(seed), 1);

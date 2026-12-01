@@ -304,10 +304,11 @@ public final class Jobs {
     }
 
     /**
-     * Harvests the crop on a plot, then replants it with whatever the farm's mix needs most, from
-     * the stockpiles. A farmer in the world picks up the drops to carry to the stockpile (FULL if
-     * they can't carry them all); without one (simulated work) they go straight into the
-     * stockpiles, all or nothing (NO_ROOM if they wouldn't fit).
+     * Harvests the crop on a plot, then replants it with whatever the farm's mix needs most: out of
+     * the harvest itself where farms supply themselves (Logistics), else from the stockpiles. A
+     * farmer in the world picks up the drops to carry (FULL if they can't carry them all); without
+     * one (simulated work) they go straight into the stockpiles, all or nothing (NO_ROOM if they
+     * wouldn't fit).
      */
     public static Result harvest(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Entity by) {
         BlockPos pos = plot.above();
@@ -316,21 +317,29 @@ public final class Jobs {
         List<ItemStack> drops = new ArrayList<>(Block.getDrops(st, level, pos, null));
         drops.removeIf(ItemStack::isEmpty);
         int items = drops.stream().mapToInt(ItemStack::getCount).sum();
-        BlockPos container = null;
-        if (by instanceof dev.concord.entity.ConcordVillager carrier) {
+        boolean self = Logistics.selfSupplies(data, s);
+        dev.concord.entity.ConcordVillager carrier = by instanceof dev.concord.entity.ConcordVillager c ? c : null;
+        List<Stockpile> stockpiles = null;
+        if (carrier != null) {
             if (carrier.carriedCount() + items > ConcordConfig.FARM_CARRY.get() && carrier.carriedCount() > 0) return Result.FULL;
             Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
             carrier.carry(drops);
         } else {
-            List<Stockpile> stockpiles = Logistics.deliveryStores(level, data, s, farm);
+            stockpiles = Logistics.deliveryStores(level, data, s, farm);
             if (!Haul.fits(stockpiles, drops)) return Result.NO_ROOM;
             Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
-            container = Haul.store(stockpiles, drops);
         }
         level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.levelEvent(2001, pos, Block.getId(st)); // break particles and sound
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(by, st));
-        Planting.plant(level, data, s, farm, plot);
+        BlockPos container = null;
+        if (carrier != null) {
+            Planting.plant(level, data, s, farm, plot, self ? carrier : null);
+        } else {
+            if (self) Planting.plant(level, data, s, farm, plot, Planting.hand(drops));
+            container = Haul.store(stockpiles, drops);
+            if (!self) Planting.plant(level, data, s, farm, plot);
+        }
         return new Result(Outcome.DONE, container, items);
     }
 
