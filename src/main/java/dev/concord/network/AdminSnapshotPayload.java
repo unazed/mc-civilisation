@@ -440,13 +440,19 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
     }
 
     /** A timetable: name ("" for the standard day), blocks, the villagers on it, and the sittings it gives. */
-    public record TimetableView(String name, List<BlockView> blocks, List<UUID> members, List<MealView> meals) {
+    public record TimetableView(String name, List<BlockView> blocks, List<UUID> members, List<MealView> meals, int meal) {
         public static final StreamCodec<ByteBuf, TimetableView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, TimetableView::name,
                 BlockView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::blocks,
                 UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::members,
                 MealView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::meals,
+                ByteBufCodecs.VAR_INT, TimetableView::meal,
                 TimetableView::new);
+
+        /** The meal hour as a block, for showing. */
+        public BlockView mealBlock() {
+            return new BlockView(dev.concord.sim.Timetables.MEAL, meal, meal + 1);
+        }
 
         public int mask() {
             int m = 0;
@@ -461,7 +467,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
      */
     public record TimetablesView(boolean unlocked, TimetableView standard, List<TimetableView> list, double dayHours,
                                  int farmWindow, int studyWindow) {
-        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of(), List.of()), List.of(), 8, 0, 0);
+        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of(), List.of(), 12), List.of(), 8, 0, 0);
         public static final StreamCodec<ByteBuf, TimetablesView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, TimetablesView::unlocked,
                 TimetableView.STREAM_CODEC, TimetablesView::standard,
@@ -480,7 +486,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         public int hours(TimetableView t) {
             int m = 0;
             for (BlockView b : t.blocks()) m |= effective(b);
-            return dev.concord.sim.Timetables.hours(m);
+            return dev.concord.sim.Timetables.hours(m & ~(1 << Math.floorMod(t.meal(), 24)));
         }
 
         /** The timetable this villager keeps: the one listing them, else the standard day. */
@@ -498,10 +504,10 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         for (dev.concord.sim.Timetables.Timetable t : colony.timetables()) {
             List<UUID> members = new ArrayList<>();
             for (VillagerRecord v : all) if (unlocked && v.timetable().equals(t.name())) members.add(v.id());
-            list.add(new TimetableView(t.name(), blocks(t), members, meals(t)));
+            list.add(new TimetableView(t.name(), blocks(t), members, meals(t), t.meal()));
         }
         return new TimetablesView(unlocked, new TimetableView("", blocks(dev.concord.settlement.Shifts.standard()), List.of(),
-                meals(dev.concord.settlement.Shifts.standard())), list,
+                meals(dev.concord.settlement.Shifts.standard()), dev.concord.settlement.Shifts.standard().meal()), list,
                 ConcordConfig.FATIGUE_BASELINE.get(), ConcordConfig.window(dev.concord.sim.Timetables.FARM),
                 ConcordConfig.window(dev.concord.sim.Timetables.STUDY));
     }

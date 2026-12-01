@@ -41,6 +41,8 @@ public final class VillagerRecord {
     private UUID parent;
     private String parentName = "";
     private long bornAt = -1;
+    /** Ticks walked outside work hours (to and from the Town Hall): counted as work for hunger and fatigue. */
+    private long walked;
 
     public VillagerRecord(UUID id, UUID settlementId, String name, long arrivedGameTime) {
         this.id = id;
@@ -96,6 +98,15 @@ public final class VillagerRecord {
 
     public long bornAt() {
         return bornAt;
+    }
+
+    public long walked() {
+        return walked;
+    }
+
+    void addWalked(long ticks) {
+        walked += ticks;
+        workToday += ticks;
     }
 
     void setParent(UUID parent, String parentName, long bornAt) {
@@ -271,6 +282,7 @@ public final class VillagerRecord {
         t.putDouble("optimism", optimism);
         if (due >= 0) t.putLong("due", due);
         if (restUntil > 0) t.putLong("restUntil", restUntil);
+        if (walked > 0) t.putLong("walked", walked);
         if (parent != null) {
             t.putUUID("parent", parent);
             t.putString("parentName", parentName);
@@ -300,6 +312,7 @@ public final class VillagerRecord {
         if (t.contains("foresight")) v.setTraits(t.getDouble("foresight"), t.getDouble("optimism"));
         v.due = t.contains("due") ? t.getLong("due") : -1;
         v.restUntil = t.getLong("restUntil");
+        v.walked = t.getLong("walked");
         if (t.hasUUID("parent")) v.setParent(t.getUUID("parent"), t.getString("parentName"), t.getLong("bornAt"));
         return v;
     }

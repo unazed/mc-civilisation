@@ -40,6 +40,8 @@ public class ConcordVillager extends PathfinderMob {
     private UUID recordId;
     /** Their Town Hall: where they idle when they aren't at work. */
     private net.minecraft.core.BlockPos hall;
+    /** What a farmer is carrying to the stockpile. */
+    private final java.util.List<net.minecraft.world.item.ItemStack> carried = new java.util.ArrayList<>();
 
     public ConcordVillager(EntityType<? extends ConcordVillager> type, Level level) {
         super(type, level);
@@ -63,6 +65,7 @@ public class ConcordVillager extends PathfinderMob {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new OpenDoorGoal(this, true));
         goalSelector.addGoal(1, new SleepAtHomeGoal(this));
+        goalSelector.addGoal(1, new EatGoal(this));
         goalSelector.addGoal(2, new FarmWorkGoal(this));
         goalSelector.addGoal(2, new StudyGoal(this));
         goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 0.6));
@@ -165,9 +168,33 @@ public class ConcordVillager extends PathfinderMob {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
+    public int carriedCount() {
+        int n = 0;
+        for (net.minecraft.world.item.ItemStack s : carried) n += s.getCount();
+        return n;
+    }
+
+    /** Picks up items to carry (copies). */
+    public void carry(java.util.List<net.minecraft.world.item.ItemStack> items) {
+        for (net.minecraft.world.item.ItemStack s : items) if (!s.isEmpty()) carried.add(s.copy());
+    }
+
+    /** What they're carrying (copies), without putting it down. */
+    public java.util.List<net.minecraft.world.item.ItemStack> carried() {
+        return carried.stream().map(net.minecraft.world.item.ItemStack::copy).toList();
+    }
+
+    public void dropCarried() {
+        carried.clear();
+    }
+
     /** Death ends the villager, not just the body. */
     @Override
     public void die(DamageSource source) {
+        if (level() instanceof ServerLevel && !carried.isEmpty()) {
+            for (net.minecraft.world.item.ItemStack s : carried) spawnAtLocation(s);
+            carried.clear();
+        }
         if (level() instanceof ServerLevel sl && recordId != null) {
             Villagers.onDeath(sl, recordId, this, source);
         }
@@ -179,6 +206,11 @@ public class ConcordVillager extends PathfinderMob {
         super.addAdditionalSaveData(tag);
         if (recordId != null) tag.putUUID("concordVillager", recordId);
         if (hall != null) tag.putLong("home", hall.asLong());
+        if (!carried.isEmpty()) {
+            net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+            for (net.minecraft.world.item.ItemStack s : carried) list.add(s.save(registryAccess()));
+            tag.put("carried", list);
+        }
     }
 
     @Override
@@ -188,6 +220,10 @@ public class ConcordVillager extends PathfinderMob {
         if (tag.contains("home")) {
             hall = net.minecraft.core.BlockPos.of(tag.getLong("home"));
             restrictTo(hall, HOME_RANGE);
+        }
+        carried.clear();
+        for (net.minecraft.nbt.Tag t : tag.getList("carried", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            net.minecraft.world.item.ItemStack.parse(registryAccess(), t).ifPresent(carried::add);
         }
     }
 }

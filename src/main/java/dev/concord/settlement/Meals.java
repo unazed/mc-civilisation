@@ -67,6 +67,7 @@ public final class Meals {
                 checkReach(level, data, s, homes);
                 Stranded.tick(level, data, s);
                 Jobs.tick(level, data, s);
+                Walking.tick(level, data, s);
                 Productivity.update(level, data, s, homes);
             }
             Economy.tick(level, data, s, embodyTick);

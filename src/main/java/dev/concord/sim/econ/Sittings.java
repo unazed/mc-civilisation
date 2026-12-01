@@ -50,7 +50,7 @@ public final class Sittings {
             for (long i = Math.max(before + 1, idx - 23); i <= idx; i++) hours.add((int) Math.floorMod(i + 6, 24L));
             settlement.setHourIndex(idx);
             for (V v : villagers) {
-                for (int h : slots(a.workMask(v), clock)) {
+                for (int h : slots(a.workMask(v), a.meal(v), clock)) {
                     if (hours.contains(h)) {
                         out.add(v);
                         break;
@@ -72,7 +72,7 @@ public final class Sittings {
             List<Trace.Candidate> cands = new ArrayList<>();
             for (V v : villagers) {
                 int mask = a.workMask(v);
-                cands.add(new Trace.Candidate(a.id(v), mask, slots(mask, clock), lastSat.get(v), out.contains(v)));
+                cands.add(new Trace.Candidate(a.id(v), mask, slots(mask, a.meal(v), clock), lastSat.get(v), out.contains(v), a.meal(v)));
             }
             probe.emit(new Trace.Due(now, settlementId, before, settlement.hourIndex(), clock.daylight(), clock.every(), cands));
         }
@@ -81,7 +81,12 @@ public final class Sittings {
 
     /** Clock hours of someone's sittings, from the hours they work. */
     public static List<Integer> slots(int workMask, Clock clock) {
-        return Hunger.slots(workMask, clock.dayStart(), EVENING, clock.midMealHours());
+        return slots(workMask, -1, clock);
+    }
+
+    /** Clock hours of someone's sittings, from the hours they work and their meal hour (-1: the old midday rule). */
+    public static List<Integer> slots(int workMask, int meal, Clock clock) {
+        return Hunger.slots(workMask, meal, clock.dayStart(), EVENING, clock.midMealHours());
     }
 
     /** What a sitting needs beyond the villagers and the food: the time, hunger rules, a standard meal's points, sittings remembered. */

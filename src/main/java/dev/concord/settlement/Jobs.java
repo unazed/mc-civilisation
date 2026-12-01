@@ -150,12 +150,13 @@ public final class Jobs {
         Map<String, VillagerRecord> byId = new HashMap<>();
         for (VillagerRecord v : villagers) {
             byId.put(v.id().toString(), v);
-            List<dev.concord.sim.Timetables.Block> blocks = Shifts.of(data, v).blocks();
+            dev.concord.sim.Timetables.Timetable tt = Shifts.of(data, v);
+            List<dev.concord.sim.Timetables.Block> blocks = tt.blocks();
             for (int i = 0; i < blocks.size(); i++) {
                 dev.concord.sim.Timetables.Block b = blocks.get(i);
                 if (b.kind().equals(dev.concord.sim.Timetables.JOB)) continue;
                 BlockPos was = v.shiftPlace(i);
-                shifts.add(new dev.concord.sim.ShiftAllocation.Shift(v.id().toString(), i, b.kind(), b.mask(), v.arrivedGameTime(),
+                shifts.add(new dev.concord.sim.ShiftAllocation.Shift(v.id().toString(), i, b.kind(), tt.work(b), v.arrivedGameTime(),
                         was == null ? null : String.valueOf(was.asLong())));
             }
         }
@@ -233,37 +234,62 @@ public final class Jobs {
         return e != null && e.isAlive();
     }
 
-    /** Workers without a body (or a stranded one) harvest a few ripe crops each pass, without walking. */
+    /** Work time a farm's bodiless workers have left over from earlier passes (ticks). */
+    private static final Map<BlockPos, Double> LEFT = new HashMap<>();
+
+    /**
+     * Workers without a body (or a stranded one) work their farm as time: each pass gives them its
+     * ticks, less the share of their shift today's walking to the Hall takes (Walking), scaled by
+     * productivity. A harvest takes 100 ÷ simulatedHarvests ticks plus carrying its items to the
+     * stockpile (their hauling time an item); sowing takes the harvest time. Time left over carries on.
+     */
     private static void simulate(ServerLevel level, ConcordData data, Settlement s) {
         int each = ConcordConfig.FARM_SIMULATED_HARVESTS.get();
         if (each <= 0) return;
         String dim = SettlementService.dimensionId(level);
-        Map<BlockPos, Double> budget = new HashMap<>();
+        double perHarvest = 100.0 / each;
+        Map<BlockPos, double[]> budget = new HashMap<>(); // ticks, ticks × hauling an item
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
-            if (w != null && !inPerson(level, v)) budget.merge(w, each * Productivity.multiplier(v), Double::sum);
+            if (w == null || inPerson(level, v)) continue;
+            dev.concord.sim.econ.Trace.TravelDay t = Walking.today(level, data, s, v);
+            double ticks = 100 * Productivity.multiplier(v) * Walking.workShare(level, data, s, v, w);
+            double[] b = budget.computeIfAbsent(w, k -> new double[2]);
+            b[0] += ticks;
+            b[1] += ticks * (t == null ? 0 : t.haulPerItem());
         }
-        for (Map.Entry<BlockPos, Double> e : budget.entrySet()) {
+        LEFT.keySet().removeIf(f -> !budget.containsKey(f));
+        for (Map.Entry<BlockPos, double[]> e : budget.entrySet()) {
             BlockPos farm = e.getKey();
             if (!level.isLoaded(farm) || !Farms.isFarm(level, farm)) continue;
             Set<Long> bad = Farms.unreachable(level, data, farm);
-            int n = (int) Math.round(e.getValue());
+            double haul = e.getValue()[0] > 0 ? e.getValue()[1] / e.getValue()[0] : 0;
+            double ticks = LEFT.getOrDefault(farm, 0.0) + e.getValue()[0];
             boolean seeds = Planting.canPlant(level, data, s, farm);
             for (long p : Farms.plots(level, data, dim, farm)) {
-                if (n <= 0) break;
+                if (ticks < perHarvest) break;
                 if (bad.contains(p)) continue;
                 BlockPos plot = Farms.unpack(p);
-                if (Farms.ripe(level, plot) && harvest(level, data, s, farm, plot, null).done()) n--;
-                else if (seeds && Planting.empty(level, plot) && Planting.plant(level, data, s, farm, plot)) n--;
+                if (Farms.ripe(level, plot)) {
+                    Result r = harvest(level, data, s, farm, plot, null);
+                    if (r.done()) ticks -= perHarvest + r.items() * haul;
+                } else if (seeds && Planting.empty(level, plot) && Planting.plant(level, data, s, farm, plot)) {
+                    ticks -= perHarvest;
+                }
             }
+            LEFT.put(farm, Math.max(0, Math.min(ticks, 100 * perHarvest))); // no stockpiling idle time past a pass's worth
         }
     }
 
-    public enum Outcome { DONE, NOT_RIPE, NO_ROOM }
+    public enum Outcome { DONE, NOT_RIPE, NO_ROOM, FULL }
 
-    /** How a harvest went, and the container that took the most of it (null unless DONE). */
-    public record Result(Outcome outcome, BlockPos container) {
-        static final Result NOT_RIPE = new Result(Outcome.NOT_RIPE, null), NO_ROOM = new Result(Outcome.NO_ROOM, null);
+    /**
+     * How a harvest went: the container that took the most of it (null unless DONE into the
+     * stockpiles), and how many items it gave. FULL: the farmer's hands are full; haul first.
+     */
+    public record Result(Outcome outcome, BlockPos container, int items) {
+        static final Result NOT_RIPE = new Result(Outcome.NOT_RIPE, null, 0), NO_ROOM = new Result(Outcome.NO_ROOM, null, 0),
+                FULL = new Result(Outcome.FULL, null, 0);
 
         public boolean done() {
             return outcome == Outcome.DONE;
@@ -271,12 +297,10 @@ public final class Jobs {
     }
 
     /**
-     * Harvests the crop on a plot: its drops go into the stockpiles (all or nothing), and one seed
-     * from them replants it. Nothing happens if the stockpiles wouldn't take everything.
-     */
-    /**
-     * Harvests the crop on a plot: all its drops go into the stockpiles (all or nothing), then the
-     * plot is replanted with whatever the farm's mix needs most, from the stockpiles.
+     * Harvests the crop on a plot, then replants it with whatever the farm's mix needs most, from
+     * the stockpiles. A farmer in the world picks up the drops to carry to the stockpile (FULL if
+     * they can't carry them all); without one (simulated work) they go straight into the
+     * stockpiles, all or nothing (NO_ROOM if they wouldn't fit).
      */
     public static Result harvest(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Entity by) {
         BlockPos pos = plot.above();
@@ -284,15 +308,23 @@ public final class Jobs {
         if (!(st.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(st)) return Result.NOT_RIPE;
         List<ItemStack> drops = new ArrayList<>(Block.getDrops(st, level, pos, null));
         drops.removeIf(ItemStack::isEmpty);
-        List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
-        if (!Haul.fits(stockpiles, drops)) return Result.NO_ROOM;
-        Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
-        BlockPos container = Haul.store(stockpiles, drops);
+        int items = drops.stream().mapToInt(ItemStack::getCount).sum();
+        BlockPos container = null;
+        if (by instanceof dev.concord.entity.ConcordVillager carrier) {
+            if (carrier.carriedCount() + items > ConcordConfig.FARM_CARRY.get() && carrier.carriedCount() > 0) return Result.FULL;
+            Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
+            carrier.carry(drops);
+        } else {
+            List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
+            if (!Haul.fits(stockpiles, drops)) return Result.NO_ROOM;
+            Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
+            container = Haul.store(stockpiles, drops);
+        }
         level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.levelEvent(2001, pos, Block.getId(st)); // break particles and sound
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(by, st));
         Planting.plant(level, data, s, farm, plot);
-        return new Result(Outcome.DONE, container);
+        return new Result(Outcome.DONE, container, items);
     }
 
     /** Whether one typical harvest of this crop would fit in the stockpiles right now. */
@@ -323,6 +355,16 @@ public final class Jobs {
             }
         }
         return null;
+    }
+
+    /** Somewhere to stand by a stockpile's controller, inside its working space, or null. */
+    public static Access.Destination stockpileDestination(ServerLevel level, ConcordData data, Settlement s, BlockPos c) {
+        if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof StockpileBlock)) return null;
+        String dim = SettlementService.dimensionId(level);
+        RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
+        if (!room.ok()) return null;
+        Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(dim, c));
+        return Access.destination(level, c, List.of(c), working);
     }
 
     /** Somewhere to stand by the nearest stockpile controller, for the walk after a harvest round. */

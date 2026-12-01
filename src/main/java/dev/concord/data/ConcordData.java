@@ -428,6 +428,13 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Walking outside work hours: it counts as work for hunger and today's fatigue. */
+    public void addWalked(VillagerRecord v, long ticks) {
+        if (ticks <= 0) return;
+        v.addWalked(ticks);
+        setDirty();
+    }
+
     public void renameVillager(VillagerRecord v, String name) {
         v.setName(name);
         setDirty();

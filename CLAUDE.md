@@ -86,10 +86,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Naming` (villager and structure names), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Deposits`, `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
-| `entity` | `ConcordVillager` and goals (`SleepAtHome`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
+| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |
@@ -104,7 +104,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Villagers** idle around the Town Hall, or around their farm by day while farming.
   Loyalty = 30·food + 25·housing + 25·pay + 10·work + 10 (pending amenities).
 - **Economy:** hunger builds by activity (farm 1/8, study 1/10, free 1/16 meals an hour); sittings at
-  wake / after work / midday by timetable (game-time fallback with the daylight cycle off). Value =
+  wake / the meal hour / after work by timetable (game-time fallback with the daylight cycle off);
+  every timetable has a fixed, movable 1 h meal (`Timetable.meal`), never worked. Old traces
+  (`Settings.mealHours` false) replay with the old midday rule. Value =
   colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of cover,
   on stock averaged over ~24 h). Daily history points are the day's mean of its hourly samples.
   Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
@@ -117,6 +119,13 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   and, if that's ≥ 3 d, roll 25% × loyalty band factor (1.25 / 1 / 0.5 / 0). A hit is due in 3 days regardless.
   Newborns rest 5 d before they can check, parents 3 d after a birth (`restUntil`). Traits are 0..1; old villagers derive them from their UUID. Traces `BirthCheck` and `Born` carry every draw,
   so they replay. Not in the forecast yet. Config `[births]`.
+- **Walking** (`TravelModule`, pure; `Walking` in the game; not the teleport `Travel`): path lengths
+  (stand-in, kept a day) home↔Hall↔work and farm→nearest stockpile; a day's walks × a multiplier
+  drawn around the learnt real/planned ratio (`SettlementEcon.walking`). Inside work hours it cuts
+  the shift (bodiless harvests as a tick budget, desk research); outside it counts as work
+  (`VillagerRecord.walked`, fed into hunger and fatigue). Farmers in the world carry harvests
+  (`ConcordVillager.carried`, `farms.carry`) to the stockpile; `EatGoal` walks them to the Hall
+  at each sitting. Traces `TravelDay`. Not in the forecast yet.
 - **Names:** villagers are renamed in People → Summary; Farms, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.

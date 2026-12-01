@@ -273,7 +273,7 @@ public final class ConcordCommands {
             src.sendFailure(Component.translatable("concord.command.timetable.exists", name));
             return 0;
         }
-        ConcordData.get(src.getServer()).putTimetable(c.get(), new Timetables.Timetable(name, List.of()));
+        ConcordData.get(src.getServer()).putTimetable(c.get(), new Timetables.Timetable(name, List.of(), dev.concord.ConcordConfig.MEAL_HOUR.get()));
         src.sendSuccess(() -> Component.translatable("concord.command.timetable.created", name), true);
         return 1;
     }
@@ -300,7 +300,7 @@ public final class ConcordCommands {
         List<Timetables.Block> blocks = new ArrayList<>(t.get().blocks());
         blocks.add(b);
         blocks.sort(java.util.Comparator.comparingInt(Timetables.Block::start));
-        Timetables.Timetable next = new Timetables.Timetable(t.get().name(), List.copyOf(blocks));
+        Timetables.Timetable next = t.get().with(List.copyOf(blocks));
         ConcordData.get(src.getServer()).putTimetable(c.get(), next);
         src.sendSuccess(() -> describe(next), true);
         return 1;
@@ -312,7 +312,7 @@ public final class ConcordCommands {
         if (c.isEmpty()) return 0;
         Optional<Timetables.Timetable> t = named(src, c.get(), StringArgumentType.getString(ctx, "name"));
         if (t.isEmpty()) return 0;
-        Timetables.Timetable next = new Timetables.Timetable(t.get().name(), List.of());
+        Timetables.Timetable next = t.get().with(List.of());
         ConcordData.get(src.getServer()).putTimetable(c.get(), next);
         src.sendSuccess(() -> describe(next), true);
         return 1;

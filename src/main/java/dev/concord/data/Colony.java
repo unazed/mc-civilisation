@@ -97,6 +97,7 @@ public final class Colony {
                 blocks.add(bt);
             }
             e.put("blocks", blocks);
+            e.putInt("meal", t.meal());
             tt.add(e);
         }
         tag.put("timetables", tt);
@@ -116,7 +117,8 @@ public final class Colony {
                 CompoundTag bt = (CompoundTag) b;
                 blocks.add(new dev.concord.sim.Timetables.Block(bt.getString("kind"), bt.getInt("start"), bt.getInt("end")));
             }
-            c.timetables.add(new dev.concord.sim.Timetables.Timetable(e.getString("name"), List.copyOf(blocks)));
+            c.timetables.add(new dev.concord.sim.Timetables.Timetable(e.getString("name"), List.copyOf(blocks),
+                    e.contains("meal") ? e.getInt("meal") : dev.concord.sim.Timetables.DEFAULT_MEAL));
         }
         return c;
     }

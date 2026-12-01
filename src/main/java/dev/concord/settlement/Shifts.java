@@ -24,7 +24,7 @@ public final class Shifts {
     }
 
     public static Timetables.Timetable standard() {
-        return Timetables.standard(ConcordConfig.DAY_START.get(), ConcordConfig.FATIGUE_BASELINE.get());
+        return Timetables.standard(ConcordConfig.DAY_START.get(), ConcordConfig.FATIGUE_BASELINE.get(), ConcordConfig.MEAL_HOUR.get());
     }
 
     public static boolean timekeeping(Colony c) {
@@ -60,10 +60,11 @@ public final class Shifts {
     /** Where they'd be working at this clock hour, or null if they'd be off. */
     public static BlockPos workingAt(ServerLevel level, VillagerRecord v, int hour) {
         ConcordData data = ConcordData.get(level.getServer());
-        List<Timetables.Block> blocks = of(data, v).blocks();
+        Timetables.Timetable t = of(data, v);
+        List<Timetables.Block> blocks = t.blocks();
         for (int i = 0; i < blocks.size(); i++) {
             Timetables.Block b = blocks.get(i);
-            if (!Timetables.covers(b.mask(), hour)) continue;
+            if (!Timetables.covers(t.work(b), hour)) continue;
             BlockPos p = place(v, b, i);
             if (p != null && level.isLoaded(p) && Timetables.covers(ConcordConfig.window(kind(level, p)), hour)) return p;
         }
@@ -73,9 +74,10 @@ public final class Shifts {
     /** Hours a day their timetable puts them at this workplace (inside its window). */
     public static int hoursAt(ServerLevel level, ConcordData data, VillagerRecord v, BlockPos pos) {
         int mask = 0;
-        List<Timetables.Block> blocks = of(data, v).blocks();
+        Timetables.Timetable t = of(data, v);
+        List<Timetables.Block> blocks = t.blocks();
         for (int i = 0; i < blocks.size(); i++) {
-            if (pos.equals(place(v, blocks.get(i), i))) mask |= blocks.get(i).mask();
+            if (pos.equals(place(v, blocks.get(i), i))) mask |= t.work(blocks.get(i));
         }
         return Timetables.hours(mask & ConcordConfig.window(kind(level, pos)));
     }

@@ -40,7 +40,7 @@ public final class TimetablesPage implements Page {
     private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:timetables", dev.concord.client.ui.Split.Keep.LEFT, LIST_W, 60, 200, 14);
     private static final long CONFIRM_MS = 4000;
     private static final Map<String, Integer> COLOURS = Map.of(
-            Timetables.JOB, 0xFF7E9CC0, Timetables.FARM, 0xFF5DCAA5, Timetables.STUDY, 0xFFAFA9EC);
+            Timetables.JOB, 0xFF7E9CC0, Timetables.FARM, 0xFF5DCAA5, Timetables.STUDY, 0xFFAFA9EC, Timetables.MEAL, 0xFFE0A040);
 
     private final Supplier<AdminSnapshotPayload> data;
     /** The selected timetable's name; "" is the standard day. */
@@ -54,10 +54,11 @@ public final class TimetablesPage implements Page {
     /** The selected timetable's blocks, by index: colour, kind, start, end, remove. */
     private final Table<Integer> blocks = new Table<Integer>(i -> i).form().rowHeight(BLOCK_ROW)
             .column(Table.Column.<Integer>cells(Component.empty(), 8, i -> swatch(block(i))))
-            .column(Table.Column.<Integer>cells(Component.empty(), 62, this::kindCell).tip(i -> windowTip(view(), block(i))))
+            .column(Table.Column.<Integer>cells(Component.empty(), 62, this::kindCell)
+                    .tip(i -> isMeal(i) ? null : windowTip(view(), block(i))))
             .column(Table.Column.<Integer>cells(Component.empty(), 50, i -> hourCell(i, "start")).centre())
             .column(Table.Column.<Integer>cells(Component.empty(), 50, i -> hourCell(i, "end")).centre())
-            .column(Table.Column.<Integer>cells(Component.empty(), 16, i -> selected.isEmpty() ? Cell.text("", 0)
+            .column(Table.Column.<Integer>cells(Component.empty(), 16, i -> selected.isEmpty() || isMeal(i) ? Cell.text("", 0)
                     : Cell.link("×", RED, () -> send(selected, "remove", i, ""))).centre());
 
     public TimetablesPage(Supplier<AdminSnapshotPayload> data) {
@@ -95,6 +96,7 @@ public final class TimetablesPage implements Page {
         for (TimetableView t : view().list()) b.append(t.name()).append(',');
         TimetableView t = current();
         if (t != null) for (BlockView bl : t.blocks()) b.append(bl.kind()).append(';');
+        if (t != null) b.append("meal").append(t.meal());
         return b.toString();
     }
 
@@ -139,7 +141,7 @@ public final class TimetablesPage implements Page {
 
         TimetableView t = current();
         if (t == null || selected.isEmpty()) return;
-        int y = e.y() + 44 + t.blocks().size() * BLOCK_ROW;
+        int y = e.y() + 44 + (t.blocks().size() + 1) * BLOCK_ROW;
         ui.add(Button.builder(Component.translatable("concord.screen.timetables.add_block"), b -> send(selected, "add_block", 0, ""))
                 .bounds(e.x(), y + 2, 60, 16).build());
 
@@ -204,9 +206,9 @@ public final class TimetablesPage implements Page {
 
         strip(g, ui, v, t, e.x(), e.y() + 16, Math.max(1, e.w() / 24), false);
 
-        blocks.setRows(java.util.stream.IntStream.range(0, t.blocks().size()).boxed().toList());
+        blocks.setRows(java.util.stream.IntStream.range(0, t.blocks().size() + 1).boxed().toList());
         blocks.render(g, ui, blocksRect(e));
-        int by = e.y() + 44 + t.blocks().size() * BLOCK_ROW;
+        int by = e.y() + 44 + (t.blocks().size() + 1) * BLOCK_ROW;
         if (selected.isEmpty()) return;
 
         by += 24;
@@ -232,6 +234,10 @@ public final class TimetablesPage implements Page {
                 at = bl;
                 colour = COLOURS.getOrDefault(bl.kind(), GREY);
                 if (!Timetables.covers(v.effective(bl), h)) colour = dim(colour); // outside its window: doesn't count
+            }
+            if (h == Math.floorMod(t.meal(), 24)) {
+                at = t.mealBlock();
+                colour = COLOURS.get(Timetables.MEAL);
             }
             g.fill(x + h * cw, y, x + (h + 1) * cw - 1, y + STRIP_H, colour);
             if (tips && at != null) {
@@ -265,7 +271,14 @@ public final class TimetablesPage implements Page {
 
     private BlockView block(int i) {
         TimetableView t = current();
-        return t == null || i >= t.blocks().size() ? new BlockView(Timetables.JOB, 0, 1) : t.blocks().get(i);
+        if (t == null) return new BlockView(Timetables.JOB, 0, 1);
+        return i >= t.blocks().size() ? t.mealBlock() : t.blocks().get(i);
+    }
+
+    /** The last row is the meal hour: it can be moved, not removed or resized. */
+    private boolean isMeal(int i) {
+        TimetableView t = current();
+        return t != null && i >= t.blocks().size();
     }
 
     private static Cell swatch(BlockView b) {
@@ -277,6 +290,7 @@ public final class TimetablesPage implements Page {
     private Cell kindCell(int i) {
         BlockView b = block(i);
         String kind = Component.translatable("concord.timetable.kind." + b.kind()).getString();
+        if (isMeal(i)) return Cell.text(kind, AMBER);
         if (selected.isEmpty()) return Cell.text(kind, WHITE);
         List<Component> opts = Timetables.KINDS.stream().map(k -> (Component) Component.translatable("concord.timetable.kind." + k)).toList();
         return Cell.dropdown(kind, WHITE, opts, Timetables.KINDS.indexOf(b.kind()), k -> send(selected, "kind:" + Timetables.KINDS.get(k), i, ""));
@@ -286,6 +300,10 @@ public final class TimetablesPage implements Page {
     private Cell hourCell(int i, String which) {
         BlockView b = block(i);
         String value = String.format("%02d", which.equals("start") ? b.start() : b.end());
+        if (isMeal(i)) {
+            if (selected.isEmpty() || which.equals("end")) return Cell.text(value, GREY);
+            return Cell.stepper(value, WHITE, (dir, big) -> send(selected, dir < 0 ? "meal-" : "meal+", i, ""));
+        }
         if (selected.isEmpty()) return Cell.text(value, WHITE);
         return Cell.stepper(value, WHITE, (dir, big) -> send(selected, which + (dir < 0 ? "-" : "+"), i, ""));
     }

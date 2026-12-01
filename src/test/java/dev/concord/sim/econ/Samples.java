@@ -9,7 +9,7 @@ import java.util.List;
 final class Samples {
     static final Hunger.Params HUNGER = new Hunger.Params(16, 8, 10, 0.4, 3, -0.5, 1.5, 10);
     static final Trace.Settings SETTINGS = new Trace.Settings(HUNGER, new Market.Params(3, 0.5, 0.5, 3), 5, 6, 0.3, 0.3, 0.5,
-            1.25, 3, 0.5, 0.1, 6, 8000, 10, 0xFFF << 6, 0xFFFF << 6);
+            1.25, 3, 0.5, 0.1, 6, 8000, 10, 0xFFF << 6, 0xFFFF << 6, false);
     static final String A = "00000000-0000-0000-0000-00000000000a", B = "00000000-0000-0000-0000-00000000000b", S = "settlement";
 
     private Samples() {
@@ -20,7 +20,7 @@ final class Samples {
         return List.of(
                 new Trace.Start(0, "sample \"quoted\"\n", SETTINGS),
                 new Trace.HungerStep(1100, S, A, 1000, 100, 0, 0, 0, 0.5, 0.25, 0.5125, 0.2625),
-                new Trace.Due(6000, S, 5, 6, true, 8000, List.of(new Trace.Candidate(A, 0xFF << 6, List.of(6, 14), -1, true))),
+                new Trace.Due(6000, S, 5, 6, true, 8000, List.of(new Trace.Candidate(A, 0xFF << 6, List.of(6, 14), -1, true, -1))),
                 new Trace.Sitting(6000, S, "fair", "cheapest", -1, 0, 0,
                         List.of(new Trace.Diner(A, 1.1, 1, 0.1, 500, 1, 1.2, 1, 1, 1, 0.2)),
                         List.of(new Trace.Food(0, "minecraft:bread", 3, 5, 1, 1.2)),

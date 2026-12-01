@@ -17,7 +17,8 @@ public sealed interface Trace {
     /** The config in force, at the start of a trace. */
     record Settings(Hunger.Params hunger, Market.Params market, double mealPoints, int mealHistory, double dailyWeight,
                     double wageShare, double unwantedFactor, double payCap, int payHistory, double baseMealHours,
-                    double baseItemHours, int dayStart, int fallbackTicks, int midMealHours, int farmWindow, int studyWindow) {
+                    double baseItemHours, int dayStart, int fallbackTicks, int midMealHours, int farmWindow, int studyWindow,
+                    boolean mealHours) {
     }
 
     record Start(long time, String name, Settings settings) implements Trace {
@@ -29,7 +30,7 @@ public sealed interface Trace {
     }
 
     /** One villager looked at for a sitting: their work hours, sitting hours, last sitting, and whether they're due. */
-    record Candidate(String villager, int workMask, List<Integer> slots, long lastSitting, boolean due) {
+    record Candidate(String villager, int workMask, List<Integer> slots, long lastSitting, boolean due, int meal) {
     }
 
     /** Who's due to eat: emitted when the clock hour moves on, or when anyone is due on the still-clock timer. */
@@ -147,5 +148,14 @@ public sealed interface Trace {
     record Born(long time, String settlement, String parent, double parentForesight, double parentOptimism,
                 BirthModule.Rules rules, double[] draws, String child, double foresight, double optimism, long parentRest,
                 long childRest) implements Trace {
+    }
+    /**
+     * A worker's day of walking: path lengths, the rules, how real walks have run, the two draws,
+     * the day's multiplier, ticks of walking and eating inside work hours, ticks walked outside them,
+     * hauling ticks an item.
+     */
+    record TravelDay(long time, String settlement, String villager, TravelModule.Legs legs, TravelModule.Rules rules,
+                     TravelModule.Walking walking, double[] draws, double multiplier, double inWork, double outside,
+                     double haulPerItem) implements Trace {
     }
 }

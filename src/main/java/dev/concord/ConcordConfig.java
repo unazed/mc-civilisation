@@ -153,8 +153,12 @@ public final class ConcordConfig {
             .defineInRange("tendingBoost", 1.5, 1.0, 10.0);
 
     public static final ModConfigSpec.IntValue FARM_SIMULATED_HARVESTS = BUILDER
-            .comment("Ripe crops a worker without a loaded body harvests every 5 seconds.")
+            .comment("Ripe crops a worker without a loaded body harvests every 5 seconds, before walking (to the stockpile, the Hall) takes its share.")
             .defineInRange("simulatedHarvests", 2, 0, 64);
+
+    public static final ModConfigSpec.IntValue FARM_CARRY = BUILDER
+            .comment("Items a farmer carries before walking the harvest to the stockpile nearest the farm.")
+            .defineInRange("carry", 64, 1, 4096);
 
     static {
         BUILDER.pop();
@@ -298,6 +302,18 @@ public final class ConcordConfig {
     public static final ModConfigSpec.DoubleValue HUNGER_MAX_SERVINGS = BUILDER
             .comment("Most servings eaten at one sitting.")
             .defineInRange("maxServings", 1.5, 0.5, 5.0);
+
+    public static final ModConfigSpec.DoubleValue WALK_SPEED = BUILDER
+            .comment("How fast villagers are planned to walk, in blocks a second (real walks then teach how long they take).")
+            .defineInRange("walkSpeed", 2.5, 0.1, 20.0);
+
+    public static final ModConfigSpec.IntValue EAT_TICKS = BUILDER
+            .comment("Ticks a villager spends eating at the Town Hall at each sitting.")
+            .defineInRange("eatTicks", 200, 0, 1000);
+
+    public static final ModConfigSpec.IntValue MEAL_HOUR = BUILDER
+            .comment("The clock hour the standard day's meal starts (and new timetables'). The meal is an hour at the Town Hall, never worked.")
+            .defineInRange("mealHour", 12, 0, 23);
 
     public static final ModConfigSpec.IntValue HUNGER_MID_MEAL = BUILDER
             .comment("A work span of this many hours or more gets a midday meal (at most three sittings a day).")

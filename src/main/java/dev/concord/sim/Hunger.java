@@ -7,7 +7,8 @@ import java.util.List;
  * Villager hunger, in standard meals (5 nutrition points each). Hunger builds by the hour at a
  * rate set by what they're doing (farm work fastest, study a little slower, free time and sleep
  * slowest), eased by skill, and is eaten off at up to three sittings a day placed around their
- * timetable: on waking, after work, and midday when the day is long. Plain Java, unit tested.
+ * timetable: on waking, at the meal hour, and after work. (Before meal hours: midday when the day
+ * was long, still used to replay old traces.) Plain Java, unit tested.
  */
 public final class Hunger {
     /**
@@ -83,8 +84,34 @@ public final class Hunger {
 
     /** Clock hours of a villager's sittings (see {@link #sittings}). */
     public static List<Integer> slots(int workMask, int wake, int evening, int midMealHours) {
+        return slots(workMask, -1, wake, evening, midMealHours);
+    }
+
+    /** Clock hours of a villager's sittings, with their meal hour (-1: the old midday rule). */
+    public static List<Integer> slots(int workMask, int meal, int wake, int evening, int midMealHours) {
         List<Integer> out = new ArrayList<>();
-        for (Sitting s : sittings(workMask, wake, evening, midMealHours)) out.add(s.hour());
+        for (Sitting s : sittings(workMask, meal, wake, evening, midMealHours)) out.add(s.hour());
+        return out;
+    }
+
+    /**
+     * A villager's sittings with a meal hour: on waking (when work starts), at the meal hour, and
+     * after work (without work: wake, meal and evening). Hours are distinct, in that order.
+     * workMask is the hours worked (the meal hour isn't). meal < 0 falls back to the midday rule.
+     */
+    public static List<Sitting> sittings(int workMask, int meal, int wake, int evening, int midMealHours) {
+        if (meal < 0) return sittings(workMask, wake, evening, midMealHours);
+        List<Sitting> base = sittings(workMask, wake, evening, Integer.MAX_VALUE);
+        List<Sitting> out = new ArrayList<>();
+        java.util.Set<Integer> hours = new java.util.HashSet<>();
+        Sitting first = base.get(0);
+        out.add(first);
+        hours.add(first.hour());
+        if (hours.add(Math.floorMod(meal, 24))) out.add(new Sitting(Math.floorMod(meal, 24), "meal"));
+        for (int i = 1; i < base.size(); i++) {
+            Sitting s = base.get(i);
+            if (hours.add(s.hour())) out.add(s);
+        }
         return out;
     }
 

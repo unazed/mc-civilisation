@@ -68,4 +68,19 @@ class HungerTest {
                 Hunger.sittings(Timetables.mask(6, 18), 6, 18, 10));
         assertEquals(List.of(new Hunger.Sitting(6, "wake"), new Hunger.Sitting(18, "evening")), Hunger.sittings(0, 6, 18, 10));
     }
+
+    @Test
+    void sittingsWithAMealHour() {
+        int work = Timetables.mask(6, 18) & ~(1 << 12);
+        List<Hunger.Sitting> s = Hunger.sittings(work, 12, 6, 18, 10);
+        assertEquals(List.of(new Hunger.Sitting(6, "wake"), new Hunger.Sitting(12, "meal"), new Hunger.Sitting(18, "after_work")), s);
+        // No midday sitting even on a long day: the meal hour is it.
+        assertEquals(3, Hunger.sittings(Timetables.mask(6, 20) & ~(1 << 13), 13, 6, 18, 10).size());
+        // A meal hour on the hour work starts doesn't make two sittings.
+        assertEquals(List.of(7, 14), Hunger.slots(Timetables.mask(7, 14), 7, 6, 18, 10));
+        // Without work: wake, meal, evening.
+        assertEquals(List.of(6, 12, 18), Hunger.slots(0, 12, 6, 18, 10));
+        // meal < 0 is the old rule.
+        assertEquals(Hunger.slots(Timetables.mask(6, 18), 6, 18, 10), Hunger.slots(Timetables.mask(6, 18), -1, 6, 18, 10));
+    }
 }

@@ -29,8 +29,28 @@ class TimetablesTest {
     @Test
     void standardDay() {
         Timetables.Timetable t = Timetables.standard(6, 8);
-        assertEquals(Timetables.mask(6, 14), t.mask());
+        assertEquals(Timetables.mask(6, 14) & ~(1 << 12), t.mask()); // the meal hour is never worked
         assertTrue(t.hasJob());
+    }
+
+    @Test
+    void standardDayStretchesRoundItsMeal() {
+        Timetables.Timetable t = Timetables.standard(6, 8, 12);
+        assertEquals(new Timetables.Block("job", 6, 15), t.blocks().get(0));
+        assertEquals(8, Timetables.hours(t.mask()));
+        assertEquals(1 << 12, t.mealMask());
+        // A meal outside the work keeps the block as it was.
+        Timetables.Timetable late = Timetables.standard(6, 8, 20);
+        assertEquals(new Timetables.Block("job", 6, 14), late.blocks().get(0));
+        assertEquals(8, Timetables.hours(late.mask()));
+    }
+
+    @Test
+    void mealHourIsNeverWorked() {
+        Timetables.Timetable t = new Timetables.Timetable("x", List.of(new Timetables.Block("farm", 6, 18)), 12);
+        assertEquals(Timetables.mask(6, 18) & ~(1 << 12), t.work(t.blocks().get(0)));
+        assertEquals(t, t.with(t.blocks()));
+        assertEquals(12, t.with(List.of()).meal());
     }
 
     @Test

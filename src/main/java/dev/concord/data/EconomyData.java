@@ -171,6 +171,8 @@ public final class EconomyData extends SavedData {
         /** Births: day closes in a row with enough food, and the cover at the first of them (NaN: none). */
         public int birthStreak;
         public double birthFirst = Double.NaN;
+        /** How long real walks here take against their planned length (learnt from villagers walking in the world). */
+        public dev.concord.sim.econ.TravelModule.Walking walking = dev.concord.sim.econ.TravelModule.Walking.DEFAULT;
     }
 
     public static final class ColonyEcon {
@@ -308,6 +310,8 @@ public final class EconomyData extends SavedData {
             t.putDouble("carry", s.carryServings);
             t.putLong("hour", s.hourIndex);
             t.putLong("day", s.day);
+            t.putDouble("walkMean", s.walking.mean());
+            t.putDouble("walkSd", s.walking.sd());
             if (s.birthStreak > 0) {
                 t.putInt("birthStreak", s.birthStreak);
                 t.putDouble("birthFirst", s.birthFirst);
@@ -423,6 +427,7 @@ public final class EconomyData extends SavedData {
             s.carryServings = t.contains("carry") ? t.getDouble("carry") : -1;
             s.hourIndex = t.contains("hour") ? t.getLong("hour") : Long.MIN_VALUE;
             s.day = t.contains("day") ? t.getLong("day") : -1;
+            if (t.contains("walkMean")) s.walking = new dev.concord.sim.econ.TravelModule.Walking(t.getDouble("walkMean"), t.getDouble("walkSd"));
             s.birthStreak = t.getInt("birthStreak");
             s.birthFirst = t.contains("birthFirst") ? t.getDouble("birthFirst") : Double.NaN;
             d.settlements.put(UUID.fromString(k), s);

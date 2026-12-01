@@ -19,7 +19,7 @@ import java.util.UUID;
 public final class ForecastSamples {
     public static final Hunger.Params HUNGER = new Hunger.Params(16, 8, 10, 0.4, 3, -0.5, 1.5, 10);
     public static final Trace.Settings SETTINGS = new Trace.Settings(HUNGER, new Market.Params(3, 0.5, 0.5, 3), 5, 6, 0.3, 0.3, 0.5,
-            1.25, 3, 0.5, 0.1, 6, 8000, 10, Timetables.mask(6, 18), Timetables.mask(6, 22));
+            1.25, 3, 0.5, 0.1, 6, 8000, 10, Timetables.mask(6, 18), Timetables.mask(6, 22), false);
     public static final Scenario.Rules RULES = new Scenario.Rules(new Fatigue.Params(8, 1, 4, 0.5, 8, 0.04, 0.4, 40, 3, 0.25),
             new Loyalty.Effects(1.1, 0.01, 0.8), 20, 100, 1.5, 32);
     public static final String CARROT = "minecraft:carrot", WHEAT = "minecraft:wheat", SEEDS = "minecraft:wheat_seeds", COLONY = "00000000-0000-0000-0000-0000000000c0",

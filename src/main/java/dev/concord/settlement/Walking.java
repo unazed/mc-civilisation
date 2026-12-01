@@ -1,0 +1,214 @@
+package dev.concord.settlement;
+
+import dev.concord.ConcordConfig;
+import dev.concord.block.StockpileBlock;
+import dev.concord.data.ConcordData;
+import dev.concord.data.EconomyData;
+import dev.concord.data.Settlement;
+import dev.concord.data.VillagerRecord;
+import dev.concord.room.RoomScanner;
+import dev.concord.sim.econ.Trace;
+import dev.concord.sim.econ.TravelModule;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Walking inside a settlement, in the game: path lengths between the places that matter (a
+ * villager's home, the Town Hall, their work, the stockpile nearest a farm), each worker's day of
+ * walking (TravelModule, traced), walking outside work counted as work, and learning how long real
+ * walks take from villagers walking in the world.
+ */
+public final class Walking {
+    /** How long a path length is trusted, and the Town Hall's stand spot. */
+    private static final long FRESH = 24000, HALL_FRESH = 1200;
+    /** Walks shorter than this teach nothing (starting and stopping swamp them). */
+    private static final double LEARN_FROM = 8;
+    private static final double LEARN_WEIGHT = 0.05;
+
+    private record Key(String dim, long from, long to) {
+    }
+
+    private record Known(double blocks, long at) {
+    }
+
+    private record Plan(long day, Trace.TravelDay travel) {
+    }
+
+    private static final Map<Key, Known> LENGTHS = new HashMap<>();
+    private static final Map<UUID, Known> HALLS = new HashMap<>();
+    private static final Map<UUID, Plan> PLANS = new HashMap<>();
+    /** Walking ticks owed but not yet whole, per villager. */
+    private static final Map<UUID, Double> OWED = new HashMap<>();
+
+    private Walking() {
+    }
+
+    public static TravelModule.Rules rules() {
+        return new TravelModule.Rules(ConcordConfig.WALK_SPEED.get() / 20.0, 1000, ConcordConfig.EAT_TICKS.get(),
+                ConcordConfig.FARM_CARRY.get());
+    }
+
+    /** Ticks a walk of this many blocks is planned to take (before the day's multiplier). */
+    public static double plannedTicks(double blocks) {
+        return blocks / rules().blocksPerTick();
+    }
+
+    /** A path's walked length in blocks. */
+    public static double length(Path p) {
+        double total = 0;
+        for (int i = 1; i < p.getNodeCount(); i++) {
+            Node a = p.getNode(i - 1), b = p.getNode(i);
+            double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+            total += Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+        return total;
+    }
+
+    /** Length in blocks of the path from a stand spot to beside a block, or NaN when there's none. Kept for a day. */
+    public static double length(ServerLevel level, BlockPos from, BlockPos to) {
+        if (from == null || to == null) return Double.NaN;
+        Key key = new Key(SettlementService.dimensionId(level), from.asLong(), to.asLong());
+        long now = level.getGameTime();
+        Known k = LENGTHS.get(key);
+        if (k != null && now - k.at() < FRESH) return k.blocks();
+        double blocks = Double.NaN;
+        PathfinderMob probe = Access.probe(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
+        if (probe != null) {
+            Path p = probe.getNavigation().createPath(to, 1);
+            if (p != null && p.canReach()) blocks = length(p);
+        }
+        LENGTHS.put(key, new Known(blocks, now));
+        return blocks;
+    }
+
+    /** Somewhere to stand by a block: the nearest standable cell within two blocks, or null. */
+    public static BlockPos standNear(ServerLevel level, BlockPos pos) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos c : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
+            if (c.equals(pos) || !Access.standable(level, c)) continue;
+            double d = c.distSqr(pos);
+            if (d < bestD) {
+                bestD = d;
+                best = c.immutable();
+            }
+        }
+        return best;
+    }
+
+    /** Where villagers stand in the Town Hall, or null. Kept a minute. */
+    public static BlockPos hallSpot(ServerLevel level, ConcordData data, Settlement s) {
+        long now = level.getGameTime();
+        Known k = HALLS.get(s.id());
+        if (k != null && now - k.at() < HALL_FRESH) return Double.isNaN(k.blocks()) ? null : BlockPos.of((long) k.blocks());
+        Optional<Long> p = Villagers.hallSpot(level, data, s);
+        BlockPos spot = p.map(x -> new BlockPos(RoomScanner.unpackX(x), RoomScanner.unpackY(x), RoomScanner.unpackZ(x))).orElse(null);
+        HALLS.put(s.id(), new Known(spot == null ? Double.NaN : spot.asLong(), now));
+        return spot;
+    }
+
+    /** Where a villager starts and ends their day: by their bed, else in the Town Hall. */
+    public static BlockPos homeSpot(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v) {
+        Homes.Bed bed = Homes.homeOf(v.id());
+        if (bed != null && !bed.access().spots().isEmpty()) return bed.access().spots().get(0);
+        return hallSpot(level, data, s);
+    }
+
+    /** The stockpile controller nearest a farm by path, or null. */
+    public static BlockPos stockpileFor(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
+        BlockPos from = standNear(level, farm);
+        if (from == null) return null;
+        String dim = SettlementService.dimensionId(level);
+        BlockPos best = null;
+        double bestLen = Double.MAX_VALUE;
+        for (BlockPos c : data.controllersIn(dim)) {
+            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof StockpileBlock)) continue;
+            if (!data.claimOwner(dim, ChunkPos.asLong(c)).map(o -> o.id().equals(s.id())).orElse(false)) continue;
+            if (Stockpile.open(level, c).isEmpty()) continue;
+            double len = length(level, from, c);
+            if (!Double.isNaN(len) && len < bestLen) {
+                bestLen = len;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    /** The day number for travel plans. */
+    private static long day(ServerLevel level) {
+        return Math.floorDiv(level.getGameTime(), 24000L);
+    }
+
+    /** Today's walking for a villager with work, worked out once a day (traced); null without work or a Town Hall spot. */
+    public static Trace.TravelDay today(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v) {
+        long day = day(level);
+        Plan plan = PLANS.get(v.id());
+        if (plan != null && plan.day() == day) return plan.travel();
+        List<BlockPos> places = Shifts.placesOf(data, v);
+        BlockPos hall = hallSpot(level, data, s);
+        if (places.isEmpty() || hall == null) {
+            PLANS.put(v.id(), new Plan(day, null));
+            return null;
+        }
+        BlockPos work = places.get(0);
+        BlockPos home = homeSpot(level, data, s, v);
+        BlockPos atWork = standNear(level, work);
+        double homeToHall = home == null || home.equals(hall) ? 0 : length(level, home, s.townHall());
+        double hallToWork = length(level, hall, work);
+        double workToHall = length(level, atWork, s.townHall());
+        double toStock = Double.NaN;
+        if (Farms.isFarm(level, work)) {
+            BlockPos stock = stockpileFor(level, data, s, work);
+            if (stock != null) toStock = length(level, atWork, stock);
+        }
+        TravelModule.Legs legs = new TravelModule.Legs(homeToHall, hallToWork, workToHall, homeToHall, toStock);
+        EconomyData.SettlementEcon se = EconomyData.get(level.getServer()).settlement(s.id());
+        Trace.TravelDay t = TravelModule.day(legs, rules(), se.walking, level.random::nextDouble, level.getGameTime(), s.id().toString(),
+                v.id().toString(), Traces.probe());
+        PLANS.put(v.id(), new Plan(day, t));
+        return t;
+    }
+
+    /** The share of a villager's shift at this workplace left after today's walking inside it (1 without a plan). */
+    public static double workShare(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos work) {
+        Trace.TravelDay t = today(level, data, s, v);
+        return t == null ? 1 : TravelModule.share(Shifts.hoursAt(level, data, v, work) * 1000.0, t.inWork());
+    }
+
+    /** Called every pass for a loaded settlement: today's walking outside work hours counts as work, a pass at a time. */
+    public static void tick(ServerLevel level, ConcordData data, Settlement s) {
+        for (VillagerRecord v : data.villagersOf(s)) {
+            Trace.TravelDay t = today(level, data, s, v);
+            if (t == null) continue;
+            double owed = OWED.getOrDefault(v.id(), 0.0) + t.outside() * 100 / 24000.0;
+            long whole = (long) owed;
+            OWED.put(v.id(), owed - whole);
+            data.addWalked(v, whole);
+        }
+    }
+
+    /** Learns from a real walk of a villager in the world: its time against the time planned for its length. */
+    public static void walked(ServerLevel level, VillagerRecord v, double blocks, long ticks) {
+        if (blocks < LEARN_FROM || ticks <= 0) return;
+        EconomyData eco = EconomyData.get(level.getServer());
+        EconomyData.SettlementEcon se = eco.settlement(v.settlementId());
+        se.walking = TravelModule.learn(se.walking, ticks / plannedTicks(blocks), LEARN_WEIGHT);
+        eco.setDirty();
+    }
+
+    /** Forgets cached lengths (a structure changed shape, say). */
+    public static void forget() {
+        LENGTHS.clear();
+        HALLS.clear();
+    }
+}

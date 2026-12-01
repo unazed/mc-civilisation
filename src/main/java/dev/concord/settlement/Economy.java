@@ -220,7 +220,8 @@ public final class Economy {
         Probe probe = Traces.probe();
         String sid = probe.enabled() ? s.id().toString() : null;
         for (VillagerRecord v : data.villagersOf(s)) {
-            HungerModule.accrue(eco.villager(v.id()), now, v.worked(Jobs.FARMER), v.worked(Research.SCHOLAR), p, probe, sid,
+            // Walking to and from the Hall outside work counts as manual work, like the farm.
+            HungerModule.accrue(eco.villager(v.id()), now, v.worked(Jobs.FARMER) + v.walked(), v.worked(Research.SCHOLAR), p, probe, sid,
                     probe.enabled() ? v.id().toString() : null);
         }
         eco.setDirty();
@@ -230,9 +231,10 @@ public final class Economy {
     static int workMask(ConcordData data, VillagerRecord v) {
         if (!Shifts.employed(data, v)) return 0;
         int farm = ConcordConfig.window(Timetables.FARM), study = ConcordConfig.window(Timetables.STUDY);
+        Timetables.Timetable t = Shifts.of(data, v);
         int m = 0;
-        for (Timetables.Block b : Shifts.of(data, v).blocks()) m |= Timetables.effective(b, farm, study);
-        return m;
+        for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, farm, study);
+        return m & ~t.mealMask();
     }
 
     /** The sittings a timetable gives whoever keeps it (every block's hours that count, as if they had work for each). */
@@ -240,13 +242,13 @@ public final class Economy {
         int farm = ConcordConfig.window(Timetables.FARM), study = ConcordConfig.window(Timetables.STUDY);
         int m = 0;
         for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, farm, study);
-        return Hunger.sittings(m, ConcordConfig.DAY_START.get(), 18, ConcordConfig.HUNGER_MID_MEAL.get());
+        return Hunger.sittings(m & ~t.mealMask(), t.meal(), ConcordConfig.DAY_START.get(), 18, ConcordConfig.HUNGER_MID_MEAL.get());
     }
 
     /** Clock hours of their sittings. */
     public static List<Integer> slots(ConcordData data, VillagerRecord v) {
         int wake = ConcordConfig.DAY_START.get();
-        return Hunger.slots(workMask(data, v), wake, 18, ConcordConfig.HUNGER_MID_MEAL.get());
+        return Hunger.slots(workMask(data, v), Shifts.of(data, v).meal(), wake, 18, ConcordConfig.HUNGER_MID_MEAL.get());
     }
 
     /** Meals a day their timetable costs them. */
@@ -259,14 +261,15 @@ public final class Economy {
         double farm = 0, study = 0;
         if (Shifts.employed(data, v)) {
             int fw = ConcordConfig.window(Timetables.FARM), sw = ConcordConfig.window(Timetables.STUDY);
-            for (Timetables.Block b : Shifts.of(data, v).blocks()) {
+            Timetables.Timetable tt = Shifts.of(data, v);
+            for (Timetables.Block b : tt.blocks()) {
                 String kind = b.kind();
                 if (kind.equals(Timetables.JOB)) {
                     BlockPos w = v.workplace();
                     if (w == null || !level.isLoaded(w)) continue;
                     kind = Shifts.kind(level, w);
                 }
-                int hours = Timetables.hours(Timetables.effective(new Timetables.Block(kind, b.start(), b.end()), fw, sw));
+                int hours = Timetables.hours(Timetables.effective(new Timetables.Block(kind, b.start(), b.end()), fw, sw) & ~tt.mealMask());
                 if (kind.equals(Timetables.STUDY)) study += hours;
                 else farm += hours;
             }
@@ -318,6 +321,11 @@ public final class Economy {
         @Override
         public int workMask(VillagerRecord v) {
             return Economy.workMask(data, v);
+        }
+
+        @Override
+        public int meal(VillagerRecord v) {
+            return Shifts.of(data, v).meal();
         }
 
         @Override

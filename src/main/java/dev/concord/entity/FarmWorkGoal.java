@@ -24,9 +24,10 @@ import java.util.Set;
 
 /**
  * By day, a farm worker walks to ripe crops and empty plots, their own patch first, then anywhere
- * on the farm, and harvests or sows them (the harvest goes straight into the stockpiles, see
- * Jobs#harvest). After a round, they walk to a container the harvest went into (else the nearest
- * stockpile), as if carrying it there. With nothing to do, they walk their patch (tending it).
+ * on the farm, and harvests or sows them, carrying the harvest (see Jobs#harvest). With their hands
+ * full, nothing left to harvest, or their shift over, they carry it to the stockpile nearest the
+ * farm by path and put it in once beside its controller. With nothing to do, they walk their patch
+ * (tending it). Their hauling walks teach how long real walks take (Walking).
  */
 public class FarmWorkGoal extends Goal implements Described {
     private static final double REACH = 1.9;
@@ -52,6 +53,9 @@ public class FarmWorkGoal extends Goal implements Described {
     private int restUntil;
     private int tending;
     private final Map<BlockPos, Integer> skip = new HashMap<>();
+    /** The haul walk under way: when it started (-1: none) and its planned length. */
+    private int walkStart = -1;
+    private double walkBlocks;
 
     public FarmWorkGoal(ConcordVillager villager) {
         this.villager = villager;
@@ -82,12 +86,18 @@ public class FarmWorkGoal extends Goal implements Described {
     public boolean canUse() {
         if (villager.tickCount < restUntil) return false;
         Optional<ServerLevel> sl = server();
-        if (sl.isEmpty() || !onDuty(sl.get())) return false;
+        if (sl.isEmpty() || villager.isSleeping()) return false;
+        boolean duty = onDuty(sl.get());
+        if (villager.carriedCount() > 0 && (!duty || full()) && nextStockpile(sl.get())) {
+            phase = Phase.HAUL;
+            return true;
+        }
+        if (!duty) return false;
         if (nextCrop(sl.get())) {
             phase = Phase.HARVEST;
             return true;
         }
-        if (harvested > 0 && nextStockpile(sl.get())) {
+        if (villager.carriedCount() > 0 && nextStockpile(sl.get())) {
             phase = Phase.HAUL;
             return true;
         }
@@ -114,7 +124,11 @@ public class FarmWorkGoal extends Goal implements Described {
 
     @Override
     public boolean canContinueToUse() {
-        return target != null && server().map(this::onDuty).orElse(false);
+        return target != null && (phase == Phase.HAUL || server().map(this::onDuty).orElse(false));
+    }
+
+    private boolean full() {
+        return villager.carriedCount() >= dev.concord.ConcordConfig.FARM_CARRY.get();
     }
 
     @Override
@@ -155,6 +169,10 @@ public class FarmWorkGoal extends Goal implements Described {
                     next(level);
                 } else {
                     villager.getNavigation().moveTo(p, 0.6);
+                    if (phase == Phase.HAUL && walkStart < 0) {
+                        walkStart = villager.tickCount;
+                        walkBlocks = dev.concord.settlement.Walking.length(p);
+                    }
                 }
             }
             return;
@@ -179,6 +197,7 @@ public class FarmWorkGoal extends Goal implements Described {
                     return;
                 }
                 Jobs.Result r = Jobs.harvest(level, data, s, farm, target.key(), villager);
+                if (r.outcome() == Jobs.Outcome.FULL) return; // next() hauls: their hands are full
                 if (r.done()) {
                     villager.swing(InteractionHand.MAIN_HAND);
                     harvested++;
@@ -188,8 +207,7 @@ public class FarmWorkGoal extends Goal implements Described {
                 }
             });
         } else {
-            harvested = 0; // hauled
-            haulTo = null;
+            deliver(level);
             restUntil = villager.tickCount + REST_TICKS;
             target = null;
             return;
@@ -202,9 +220,12 @@ public class FarmWorkGoal extends Goal implements Described {
         walking = 0;
         tending = 0;
         villager.getNavigation().stop();
-        if (onDuty(level) && nextCrop(level)) {
+        walkStart = -1;
+        if (full() && nextStockpile(level)) {
+            phase = Phase.HAUL;
+        } else if (onDuty(level) && nextCrop(level)) {
             phase = Phase.HARVEST;
-        } else if (harvested > 0 && nextStockpile(level)) {
+        } else if (villager.carriedCount() > 0 && nextStockpile(level)) {
             phase = Phase.HAUL;
         } else {
             target = null;
@@ -267,18 +288,40 @@ public class FarmWorkGoal extends Goal implements Described {
         return target != null;
     }
 
+    /** The stockpile nearest their farm by path (else the nearest one at all), to carry the harvest to. */
     private boolean nextStockpile(ServerLevel level) {
         VillagerRecord v = record(level).orElse(null);
         if (v == null) return false;
         ConcordData data = ConcordData.get(level.getServer());
         Optional<Settlement> s = data.settlement(v.settlementId());
         if (s.isEmpty()) return false;
-        target = haulTo == null ? null : Jobs.container(level, data, s.get(), haulTo);
+        BlockPos farm = Shifts.farmOf(level, data, v);
+        BlockPos stock = farm == null ? null : dev.concord.settlement.Walking.stockpileFor(level, data, s.get(), farm);
+        target = stock == null ? null : Jobs.stockpileDestination(level, data, s.get(), stock);
         if (target == null) target = Jobs.nearestStockpile(level, data, s.get(), villager.blockPosition());
-        if (target == null) {
-            harvested = 0;
-            haulTo = null;
-        }
         return target != null;
+    }
+
+    /** Beside the stockpile: puts the harvest in (into any stockpile if that one's full), and learns from the walk. */
+    private void deliver(ServerLevel level) {
+        VillagerRecord v = record(level).orElse(null);
+        if (v == null || target == null) return;
+        if (walkStart >= 0) dev.concord.settlement.Walking.walked(level, v, walkBlocks, villager.tickCount - walkStart);
+        walkStart = -1;
+        ConcordData data = ConcordData.get(level.getServer());
+        Optional<Settlement> s = data.settlement(v.settlementId());
+        if (s.isEmpty() || villager.carriedCount() == 0) return;
+        java.util.List<net.minecraft.world.item.ItemStack> items = villager.carried();
+        java.util.List<dev.concord.settlement.Stockpile> here = dev.concord.settlement.Stockpile.open(level, target.key()).stream().toList();
+        java.util.List<dev.concord.settlement.Stockpile> all = dev.concord.settlement.Meals.stockpiles(level, data, s.get());
+        java.util.List<dev.concord.settlement.Stockpile> into = !here.isEmpty() && dev.concord.settlement.Haul.fits(here, items) ? here
+                : dev.concord.settlement.Haul.fits(all, items) ? all : null;
+        if (into == null) {
+            skip.put(target.key(), villager.tickCount + SKIP_TICKS); // no room anywhere: try again later
+            return;
+        }
+        dev.concord.settlement.Haul.store(into, items);
+        villager.dropCarried();
+        villager.swing(InteractionHand.MAIN_HAND);
     }
 }

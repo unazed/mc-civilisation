@@ -7,10 +7,13 @@ import java.util.Locale;
  * Work timetables. A timetable is a list of blocks, each a kind of work over a span of clock
  * hours: "job" is whatever job allocation gives the villager, "farm" and "study" are filled by
  * shift allocation. Hours are kept as 24-bit masks (bit h = the hour starting h:00), and a
- * block may run past midnight. Plain Java, unit tested.
+ * block may run past midnight. Every timetable also has a fixed one-hour meal: work blocks may
+ * cover it, but its hour is never worked (see work). Plain Java, unit tested.
  */
 public final class Timetables {
-    public static final String JOB = "job", FARM = "farm", STUDY = "study";
+    public static final String JOB = "job", FARM = "farm", STUDY = "study", MEAL = "meal";
+    /** Where a timetable's meal hour starts unless it's been moved. */
+    public static final int DEFAULT_MEAL = 12;
     public static final List<String> KINDS = List.of(JOB, FARM, STUDY);
 
     public record Block(String kind, int start, int end) {
@@ -19,12 +22,32 @@ public final class Timetables {
         }
     }
 
-    public record Timetable(String name, List<Block> blocks) {
-        /** Every hour some block covers. */
+    /** A timetable: its work blocks, and the hour its meal starts (one hour, never worked). */
+    public record Timetable(String name, List<Block> blocks, int meal) {
+        public Timetable(String name, List<Block> blocks) {
+            this(name, blocks, DEFAULT_MEAL);
+        }
+
+        /** The meal hour as a mask. */
+        public int mealMask() {
+            return 1 << Math.floorMod(meal, 24);
+        }
+
+        /** A block's hours that are worked: all of them but the meal hour. */
+        public int work(Block b) {
+            return b.mask() & ~mealMask();
+        }
+
+        /** The same timetable with other blocks (the meal stays). */
+        public Timetable with(List<Block> blocks) {
+            return new Timetable(name, blocks, meal);
+        }
+
+        /** Every worked hour some block covers. */
         public int mask() {
             int m = 0;
             for (Block b : blocks) m |= b.mask();
-            return m;
+            return m & ~mealMask();
         }
 
         public boolean hasJob() {
@@ -87,6 +110,17 @@ public final class Timetables {
     public static Timetable standard(int start, double hours) {
         int h = (int) Math.max(1, Math.min(24, Math.round(hours)));
         return new Timetable("", List.of(new Block(JOB, start, (start + h) % 24 == 0 ? 24 : (start + h) % 24)));
+    }
+
+    /**
+     * The standard day with its meal at `meal`: one job block a day's worth of work hours long,
+     * stretched by an hour when the meal falls inside it, so the work done stays the same.
+     */
+    public static Timetable standard(int start, double hours, int meal) {
+        int h = (int) Math.max(1, Math.min(23, Math.round(hours)));
+        int len = covers(mask(start, start + h), meal) ? h + 1 : h;
+        int end = (start + len) % 24 == 0 ? 24 : (start + len) % 24;
+        return new Timetable("", List.of(new Block(JOB, start, end)), meal);
     }
 
     /** Why a block can't be added to these (a lang key suffix), or null if it can. */

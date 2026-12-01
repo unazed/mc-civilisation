@@ -39,6 +39,7 @@ final class Replay {
             case Trace.StockHour s -> stockHour(s);
             case Trace.BirthCheck b -> birthCheck(b);
             case Trace.Born b -> born(b);
+            case Trace.TravelDay td -> travel(td);
             case Trace.Drew d -> {
             }
         }
@@ -80,6 +81,10 @@ final class Replay {
                 return c.workMask();
             }
 
+            public int meal(Trace.Candidate c) {
+                return set.mealHours() ? c.meal() : -1;
+            }
+
             public double[] meals(Trace.Candidate c) {
                 return new double[0];
             }
@@ -90,7 +95,14 @@ final class Replay {
         Capture cap = new Capture();
         Sittings.due(meals, new Sittings.Clock(d.hourAfter(), d.time(), d.daylight(), d.every(), set.dayStart(), set.midMealHours()),
                 d.villagers(), access, cap, d.settlement());
-        exact(d, cap.only());
+        exact(set.mealHours() ? d : withoutMeals(d), cap.only());
+    }
+
+    /** A trace from before meal hours: its candidates read back with meal 0; the module says -1 (none). */
+    private static Trace.Due withoutMeals(Trace.Due d) {
+        List<Trace.Candidate> cs = new ArrayList<>();
+        for (Trace.Candidate c : d.villagers()) cs.add(new Trace.Candidate(c.villager(), c.workMask(), c.slots(), c.lastSitting(), c.due(), -1));
+        return new Trace.Due(d.time(), d.settlement(), d.hourBefore(), d.hourAfter(), d.daylight(), d.every(), cs);
     }
 
     private void sitting(Trace.Sitting s) {
@@ -321,6 +333,12 @@ final class Replay {
         BirthModule.born(b.parent(), b.parentForesight(), b.parentOptimism(), dice(b, b.draws()), b.rules(), b.time(),
                 b.settlement(), b.child(), cap);
         exact(b, cap.only());
+    }
+
+    private void travel(Trace.TravelDay t) {
+        Capture cap = new Capture();
+        TravelModule.day(t.legs(), t.rules(), t.walking(), dice(t, t.draws()), t.time(), t.settlement(), t.villager(), cap);
+        exact(t, cap.only());
     }
 
     /** The recorded draws in order; asking for more than were recorded is a problem. */

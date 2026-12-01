@@ -33,7 +33,7 @@ public final class Timetabling {
         switch (p.action()) {
             case "new" -> {
                 String n = p.value().strip();
-                if (nameOk(c, n)) data.putTimetable(c, new Timetables.Timetable(n, List.of()));
+                if (nameOk(c, n)) data.putTimetable(c, new Timetables.Timetable(n, List.of(), dev.concord.ConcordConfig.MEAL_HOUR.get()));
             }
             case "rename" -> c.timetable(name).ifPresent(t -> {
                 String n = p.value().strip();
@@ -41,7 +41,7 @@ public final class Timetabling {
                 List<VillagerRecord> on = new ArrayList<>();
                 for (var s : data.settlementsOf(c)) for (VillagerRecord v : data.villagersOf(s)) if (v.timetable().equals(name)) on.add(v);
                 data.removeTimetable(c, name);
-                data.putTimetable(c, new Timetables.Timetable(n, t.blocks()));
+                data.putTimetable(c, new Timetables.Timetable(n, t.blocks(), t.meal()));
                 for (VillagerRecord v : on) data.setTimetable(v, n);
             });
             case "delete" -> data.removeTimetable(c, name);
@@ -61,11 +61,14 @@ public final class Timetabling {
             if (free.isEmpty()) return Optional.empty();
             blocks.add(free.get());
             blocks.sort(java.util.Comparator.comparingInt(Timetables.Block::start));
-            return Optional.of(new Timetables.Timetable(t.name(), List.copyOf(blocks)));
+            return Optional.of(t.with(List.copyOf(blocks)));
+        }
+        if (action.equals("meal+") || action.equals("meal-")) {
+            return Optional.of(new Timetables.Timetable(t.name(), t.blocks(), Math.floorMod(t.meal() + (action.equals("meal+") ? 1 : -1), 24)));
         }
         if (index < 0 || index >= blocks.size()) return Optional.empty();
         Timetables.Block b = blocks.remove(index);
-        if (action.equals("remove")) return Optional.of(new Timetables.Timetable(t.name(), List.copyOf(blocks)));
+        if (action.equals("remove")) return Optional.of(t.with(List.copyOf(blocks)));
         Timetables.Block next = switch (action) {
             case "kind" -> nextKind(blocks, b);
             case "kind:job", "kind:farm", "kind:study" -> new Timetables.Block(action.substring(5), b.start(), b.end());
@@ -77,7 +80,7 @@ public final class Timetabling {
         };
         if (next == null || Timetables.problem(blocks, next) != null) return Optional.empty();
         blocks.add(index, next);
-        return Optional.of(new Timetables.Timetable(t.name(), List.copyOf(blocks)));
+        return Optional.of(t.with(List.copyOf(blocks)));
     }
 
     /** The next kind that fits (a second job block doesn't). */

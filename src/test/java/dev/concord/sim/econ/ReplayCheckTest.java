@@ -47,10 +47,10 @@ class ReplayCheckTest {
         // The clock moved from hour index 5 (11:00) to 8 (14:00): a 06–14 worker's 14:00 sitting is due.
         int mask = dev.concord.sim.Timetables.mask(6, 14);
         Trace.Due due = new Trace.Due(8000, "s", 5, 8, true, 8000,
-                List.of(new Trace.Candidate("a", mask, List.of(6, 14), 0, true)));
+                List.of(new Trace.Candidate("a", mask, List.of(6, 14), 0, true, -1)));
         assertEquals(List.of(), replay(due).problems);
         Trace.Due notDue = new Trace.Due(8000, "s", 5, 7, true, 8000,
-                List.of(new Trace.Candidate("a", mask, List.of(6, 14), 0, true)));
+                List.of(new Trace.Candidate("a", mask, List.of(6, 14), 0, true, -1)));
         assertEquals(1, replay(notDue).problems.size());
     }
 
