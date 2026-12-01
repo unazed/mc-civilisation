@@ -151,7 +151,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   screen's seed counts and "no seeds" warning add the seed its workers hold that the farm keeps
   (hover for the split), hovering a worker's Doing lists what they carry, People → Work has a
   "Carrying n / limit" line, and the Market page's Stock toggle shows the split. Slice 3b: the
-  bakehouse (see Discussed but not built for what's settled). Mock-ups of the page, the
+  bakehouse, in four parts. Part 1 (done): the pieces. `BakehouseBlock` is a controller placed like a
+  Stockpile (an enclosed room, a default working boundary); `QuernBlock` and `OvenBlock` are its
+  stations, counted inside its working space or lining it (`settlement/Bakehouses`: `problem`,
+  `reach`, `stations`, `of`). The flour item (`concord:flour`, the mod's first texture of its own),
+  the Baking tech after Agriculture (cost and samples are placeholders) and Workbench recipes for
+  the three blocks (placeholder costs). It shows in Buildings and as a worked node on the Logistics
+  page; right-clicking says what it has. Nobody works it yet. Part 2: the baker's job and the
+  bodiless version. Part 3: the Bakehouse screen (mock first). Part 4: flour's and bread's labour
+  value, and the chains page's steps to built (see Discussed but not built for what's settled). Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
@@ -172,7 +180,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Deposits`, `Marking`, `StructureInfo` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations), `Deposits`, `Marking`, `StructureInfo` |
 | `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
@@ -228,7 +236,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   mix's load, so it's stable across harvests. Patches go best-fit (best farmer to the fields growing
   most of the mix's main crop). Tending makes a patch grow 1.5× while its farmer is there by day.
 - **Research:** colony-wide, a base rate plus Study Desks × skill. Points split by share; samples
-  are optional per tech. Workbench → Agriculture → Granary, Logistics. `/concord research add <tech>` grants one.
+  are optional per tech. Workbench → Agriculture → Granary, Logistics, Baking. `/concord research add <tech>` grants one.
 
 ## Gotchas learnt the hard way
 
@@ -277,9 +285,13 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   batch's inputs from a linked stockpile (farms don't deliver to it: a stockpile always sits between
   two worked structures), works that one batch through himself (no handing over between workers, so
   flour only ever exists in his hands), and hauls the products by the bakehouse's Distribution rules,
-  through the day. How much of an intermediate leaves is a rule on it, as a share of the input. Not
-  designed yet: batch sizes and times, the stations' blocks, the screen. Meals may later move from
-  the Town Hall to canteens or homes.
+  through the day. How much of an intermediate leaves is a rule on it, as a share of the input:
+  flour's own list has the bakehouse itself as a row, what goes to itself is baked, and one with no
+  ovens asks for none. Numbers from the chains page: 1 wheat to 1 flour, 3 flour to 1 bread, and an
+  oven burns fuel from day one (1 charcoal for 8 loaves, stocked by hand until a kiln exists). A
+  batch is what one baker can carry. Staffing: one baker a station (a quern or an oven), so more
+  stations just make more; capped on the Jobs page like a farm. Not designed yet: the screen. Meals
+  may later move from the Town Hall to canteens or homes.
 - Field crates: temporary stockpiles in a farm (a block entity holding 64 of one resource) aggregated
   into stockpiles at the end of the workday; maybe a research unlock.
 - A settlement walk graph (cached Hall/home/work/stockpile distances) for when hauling and logistics grow.

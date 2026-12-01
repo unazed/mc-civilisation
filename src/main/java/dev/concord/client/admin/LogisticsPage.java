@@ -41,7 +41,7 @@ public final class LogisticsPage implements Page {
     private static final int CELL = 16;
     private static final int PANEL = 150, LEGEND = 14;
     private static final String FARM = "block.concord.farm", HOUSE = "block.concord.house", HALL = "block.concord.town_hall",
-            STOCKPILE = "block.concord.stockpile";
+            STOCKPILE = "block.concord.stockpile", BAKEHOUSE = "block.concord.bakehouse";
 
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
@@ -234,7 +234,7 @@ public final class LogisticsPage implements Page {
             Layout.Cell c = cells.get(e.getKey());
             boolean imports = b.block().equals(FARM) || b.block().equals(HALL);
             nodes.add(new Graph.Node(e.getKey(), c.col(), c.row(), title(b), b.name().isEmpty() ? b.pos().getX() + " " + b.pos().getZ() : kind(b),
-                    b.block().equals(FARM), imports && !supplied.contains(e.getKey()) ? missing : null));
+                    b.block().equals(FARM) || b.block().equals(BAKEHOUSE), imports && !supplied.contains(e.getKey()) ? missing : null));
         }
         graph.set(nodes, edges);
     }

@@ -51,8 +51,13 @@ public final class Concord {
             event.accept(ConcordRegistry.HOUSE_ITEM);
             event.accept(ConcordRegistry.FARM_ITEM);
             event.accept(ConcordRegistry.GRANARY_ITEM);
+            event.accept(ConcordRegistry.BAKEHOUSE_ITEM);
+            event.accept(ConcordRegistry.QUERN_ITEM);
+            event.accept(ConcordRegistry.OVEN_ITEM);
             event.accept(ConcordRegistry.STUDY_DESK_ITEM);
             event.accept(ConcordRegistry.WORKBENCH_ITEM);
+        } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            event.accept(ConcordRegistry.FLOUR);
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(ConcordRegistry.MARKING_TOOL);
             event.accept(ConcordRegistry.DEBUG_TOOL);

@@ -14,9 +14,9 @@ class TechsTest {
     void onlyTheRootIsAvailableAtFirst() {
         assertEquals(List.of(Techs.WORKBENCH), Techs.available(Set.of()));
         assertEquals(List.of(Techs.AGRICULTURE), Techs.available(Set.of("workbench")));
-        assertEquals(List.of(Techs.GRANARY, Techs.LOGISTICS), Techs.available(Set.of("workbench", "agriculture")));
-        assertEquals(List.of(Techs.LOGISTICS), Techs.available(Set.of("workbench", "agriculture", "granary")));
-        assertTrue(Techs.available(Set.of("workbench", "agriculture", "granary", "logistics")).isEmpty());
+        assertEquals(List.of(Techs.GRANARY, Techs.LOGISTICS, Techs.BAKING), Techs.available(Set.of("workbench", "agriculture")));
+        assertEquals(List.of(Techs.LOGISTICS, Techs.BAKING), Techs.available(Set.of("workbench", "agriculture", "granary")));
+        assertTrue(Techs.available(Set.of("workbench", "agriculture", "granary", "logistics", "baking")).isEmpty());
     }
 
     @Test

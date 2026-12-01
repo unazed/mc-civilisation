@@ -43,10 +43,15 @@ public final class Techs {
     public static final Tech LOGISTICS = new Tech("logistics", List.of("agriculture"), 200,
             List.of(new Sample("minecraft:chest", 2), new Sample("minecraft:barrel", 2)), List.of());
 
+    /** Baking: the Bakehouse and its stations, the Quern (wheat to flour) and the Oven (flour to bread). Cost and samples are placeholders. */
+    public static final Tech BAKING = new Tech("baking", List.of("agriculture"), 200,
+            List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:bread", 2)),
+            List.of("concord:bakehouse", "concord:quern", "concord:oven"));
+
     /** Work timetables and overwork. On its own outside the web until it has a place in it. */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);
 
-    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, LOGISTICS, TIMEKEEPING);
+    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, LOGISTICS, BAKING, TIMEKEEPING);
 
     private Techs() {
     }

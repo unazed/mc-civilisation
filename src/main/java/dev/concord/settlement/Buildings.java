@@ -43,6 +43,14 @@ public final class Buildings {
             } else if (block instanceof StockpileBlock) {
                 boolean ok = Stockpile.open(level, c).isPresent();
                 out.add(new BuildingView(id, c, ok ? "working" : "broken", ok, data.structureName(dim, c)));
+            } else if (Bakehouses.isBakehouse(level, c)) {
+                if (Bakehouses.problem(level, c).isPresent()) {
+                    out.add(new BuildingView(id, c, "broken", false, data.structureName(dim, c)));
+                } else {
+                    Bakehouses.Stations st = Bakehouses.stations(level, c);
+                    out.add(new BuildingView(id, c, st.count() == 0 ? "no_stations" : "bakehouse|" + st.querns().size() + "|" + st.ovens().size(),
+                            st.count() > 0, data.structureName(dim, c)));
+                }
             } else if (Farms.isFarm(level, c)) {
                 Set<Long> plots = Farms.plots(level, data, dim, c);
                 int bad = Farms.unreachable(level, data, c).size();

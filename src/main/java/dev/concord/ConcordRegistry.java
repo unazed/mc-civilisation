@@ -113,6 +113,25 @@ public final class ConcordRegistry {
                     .strength(2.5f, 6.0f)
                     .sound(SoundType.WOOD)));
 
+    public static final DeferredBlock<dev.concord.block.BakehouseBlock> BAKEHOUSE = BLOCKS.register("bakehouse",
+            () -> new dev.concord.block.BakehouseBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    public static final DeferredBlock<dev.concord.block.QuernBlock> QUERN = BLOCKS.register("quern",
+            () -> new dev.concord.block.QuernBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(2.0f, 6.0f)
+                    .sound(SoundType.STONE)));
+
+    public static final DeferredBlock<dev.concord.block.OvenBlock> OVEN = BLOCKS.register("oven",
+            () -> new dev.concord.block.OvenBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.0f, 6.0f)
+                    .sound(SoundType.STONE)));
+
     // ---- items ----
 
     public static final DeferredItem<BlockItem> TOWN_HALL_ITEM = ITEMS.registerSimpleBlockItem("town_hall", TOWN_HALL);
@@ -128,6 +147,15 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> STOCKPILE_ITEM = ITEMS.registerSimpleBlockItem("stockpile", STOCKPILE);
 
     public static final DeferredItem<BlockItem> GRANARY_ITEM = ITEMS.registerSimpleBlockItem("granary", GRANARY);
+
+    public static final DeferredItem<BlockItem> BAKEHOUSE_ITEM = ITEMS.registerSimpleBlockItem("bakehouse", BAKEHOUSE);
+
+    public static final DeferredItem<BlockItem> QUERN_ITEM = ITEMS.registerSimpleBlockItem("quern", QUERN);
+
+    public static final DeferredItem<BlockItem> OVEN_ITEM = ITEMS.registerSimpleBlockItem("oven", OVEN);
+
+    /** Milled wheat: what a Quern makes and an Oven bakes. */
+    public static final DeferredItem<net.minecraft.world.item.Item> FLOUR = ITEMS.registerSimpleItem("flour");
 
     // ---- entities ----
 
