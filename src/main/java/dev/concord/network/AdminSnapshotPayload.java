@@ -208,23 +208,27 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
+    /** A parent: their id (who may since have died) and name. */
+    public record Parent(UUID id, String name) {
+        public static final StreamCodec<ByteBuf, Parent> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, Parent::id,
+                ByteBufCodecs.STRING_UTF8, Parent::name,
+                Parent::new);
+    }
+
     /**
-     * Family: ticks since they were born here (-1: they arrived), their parent's name and id (nil:
-     * none), their children's ids, and whether their rest is coming of age (rather than after a birth).
+     * Age and family: their age and lifespan in ticks (lifespan 0: not set yet), their parents
+     * (none: they arrived), their children's ids, and whether their rest is coming of age (rather
+     * than after a birth).
      */
-    public record Kin(long bornAgo, String parentName, UUID parent, List<UUID> children, boolean maturing) {
-        public static final UUID NONE = new UUID(0, 0);
+    public record Kin(long age, long lifespan, List<Parent> parents, List<UUID> children, boolean maturing) {
         public static final StreamCodec<ByteBuf, Kin> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_LONG, Kin::bornAgo,
-                ByteBufCodecs.STRING_UTF8, Kin::parentName,
-                UUIDUtil.STREAM_CODEC, Kin::parent,
+                ByteBufCodecs.VAR_LONG, Kin::age,
+                ByteBufCodecs.VAR_LONG, Kin::lifespan,
+                Parent.STREAM_CODEC.apply(ByteBufCodecs.list()), Kin::parents,
                 UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list()), Kin::children,
                 ByteBufCodecs.BOOL, Kin::maturing,
                 Kin::new);
-
-        public boolean born() {
-            return bornAgo >= 0;
-        }
     }
 
     /**
@@ -704,6 +708,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         for (Settlement s : data.settlementsOf(colony)) {
             for (VillagerRecord v : data.villagersOf(s)) {
                 if (v.parent() != null) children.computeIfAbsent(v.parent(), k -> new ArrayList<>()).add(v.id());
+                if (v.otherParent() != null) children.computeIfAbsent(v.otherParent(), k -> new ArrayList<>()).add(v.id());
             }
         }
         for (Settlement s : data.settlementsOf(colony)) {
@@ -745,9 +750,11 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                         java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Bakehouses.of(level, data, v) : null)
                                 .map(house -> dev.concord.settlement.Bakehouses.worker(level, v, house)),
                         loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty());
-                Kin kin = new Kin(v.bornAt() < 0 ? -1 : Math.max(0, now - v.bornAt()), v.parentName(),
-                        v.parent() == null ? Kin.NONE : v.parent(), children.getOrDefault(v.id(), List.of()),
-                        dev.concord.settlement.Births.maturing(v, now));
+                List<Parent> parents = new ArrayList<>();
+                if (v.parent() != null) parents.add(new Parent(v.parent(), v.parentName()));
+                if (v.otherParent() != null) parents.add(new Parent(v.otherParent(), v.otherParentName()));
+                Kin kin = new Kin(v.aged() ? Math.max(0, now - v.birthday()) : 0, v.lifespan(), parents,
+                        children.getOrDefault(v.id(), List.of()), dev.concord.settlement.Births.maturing(v, now));
                 var part = dev.concord.settlement.Productivity.of(v);
                 Output output = new Output(dev.concord.settlement.Productivity.work(data, v), part.loyalty(), part.fatigue(),
                         v.fatigue(), v.strainDays(), v.workToday() / 1000.0);

@@ -132,6 +132,8 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
             Optional<VillagerRecord> v = ConcordData.get(sl.getServer()).villager(recordId);
             if (v.isEmpty() || !getUUID().equals(v.get().entity())) {
                 discard();
+            } else if (getCustomName() == null || !getCustomName().getString().equals(v.get().name())) {
+                setCustomName(Component.literal(v.get().name())); // renamed, or given a surname
             }
         }
     }

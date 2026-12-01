@@ -35,12 +35,35 @@ public final class Villagers {
             "Hale", "Ines", "Ivo", "Jory", "Kestrel", "Lark", "Linnea", "Maren", "Milo", "Nell",
             "Orrin", "Perrin", "Quill", "Rhea", "Roan", "Sabine", "Silas", "Tamsin", "Teo", "Ula",
             "Vesna", "Wren", "Yara", "Zeno", "Briar", "Calla", "Dunstan", "Elio", "Hollis", "Mira"};
+    private static final String[] SURNAMES = {
+            "Ashby", "Barrow", "Bellwether", "Brook", "Carder", "Cobb", "Cooper", "Dunmore", "Fairweather", "Fallow",
+            "Fenwick", "Fletcher", "Furrow", "Glover", "Hallett", "Harrow", "Hawthorne", "Holt", "Kettle", "Linden",
+            "Marsh", "Mercer", "Miller", "Moss", "Oakes", "Pennick", "Quarry", "Reed", "Rook", "Sallow",
+            "Sedge", "Shaw", "Stone", "Tanner", "Thatcher", "Thorne", "Tilly", "Underhill", "Wheeler", "Yarrow"};
 
     private Villagers() {
     }
 
+    /** A first name and a surname, both at random (a founder, or anyone arriving). */
     public static String randomName(ServerLevel level) {
-        return NAMES[level.random.nextInt(NAMES.length)];
+        return childName(level, SURNAMES[level.random.nextInt(SURNAMES.length)]);
+    }
+
+    /** A first name at random, with this surname. */
+    public static String childName(ServerLevel level, String surname) {
+        String first = NAMES[level.random.nextInt(NAMES.length)];
+        return surname.isEmpty() ? first : first + " " + surname;
+    }
+
+    /** A name's surname: its last word, or "" for a single name. */
+    public static String surname(String name) {
+        int space = name.trim().lastIndexOf(' ');
+        return space < 0 ? "" : name.trim().substring(space + 1);
+    }
+
+    /** A surname for someone who has none (from before surnames): picked by their id, so it's the same every time. */
+    public static String surnameFor(UUID id) {
+        return SURNAMES[Math.floorMod(id.hashCode(), SURNAMES.length)];
     }
 
     /** The founding villagers, standing beside the Town Hall. */
@@ -148,6 +171,37 @@ public final class Villagers {
         return n;
     }
 
+    /**
+     * Starts a colony's people over: every villager in every settlement goes (bodies and records),
+     * and the capital gets the starting villagers again, as when it was founded. Returns how many
+     * went, or -1 if the capital isn't loaded (then nothing changes).
+     */
+    public static int reset(net.minecraft.server.MinecraftServer server, ConcordData data, dev.concord.data.Colony colony) {
+        Settlement capital = null;
+        for (Settlement s : data.settlementsOf(colony)) if (s.capital()) capital = s;
+        ServerLevel home = capital == null ? null : levelOf(server, capital.dimension());
+        if (home == null || !home.isLoaded(capital.townHall())) return -1;
+        int gone = 0;
+        for (Settlement s : data.settlementsOf(colony)) {
+            ServerLevel level = levelOf(server, s.dimension());
+            for (VillagerRecord v : List.copyOf(data.villagersOf(s))) {
+                if (level != null && v.entity() != null) {
+                    Entity e = level.getEntity(v.entity());
+                    if (e != null) e.discard();
+                }
+                Unseen.forget(v.id());
+                Bakehouses.setStatus(v.id(), null);
+                data.removeVillager(v.id());
+                gone++;
+            }
+        }
+        RoomScanner.Result room = RoomCheck.around(home, capital.townHall(), ConcordConfig.MAX_ROOM_VOLUME.get());
+        spawnStarting(home, capital, room.cells(), ConcordConfig.STARTING_VILLAGERS.get());
+        DebugLog.log(server, "villager", colony.name() + ": villagers reset (" + gone + " gone, "
+                + ConcordConfig.STARTING_VILLAGERS.get() + " start again)");
+        return gone;
+    }
+
     /** Removes a settlement's villager bodies (when it's disbanded). Records go with the settlement. */
     public static void removeBodies(ServerLevel level, ConcordData data, Settlement s) {
         for (VillagerRecord v : data.villagersOf(s)) {
@@ -166,6 +220,21 @@ public final class Villagers {
                     Component.translatable("concord.villager.died", s.name(), source.getLocalizedDeathMessage(body))
                             .withStyle(ChatFormatting.RED)));
         });
+    }
+
+    /** A villager dies of old age: the body goes (dropping what it carried), and so does the villager. */
+    static void oldAge(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v) {
+        if (v.entity() != null && level.getEntity(v.entity()) instanceof ConcordVillager body) {
+            for (net.minecraft.world.item.ItemStack it : body.carried()) body.spawnAtLocation(it);
+            body.dropCarried();
+            body.discard();
+        }
+        Unseen.forget(v.id());
+        Bakehouses.setStatus(v.id(), null);
+        data.removeVillager(v.id());
+        double age = (level.getGameTime() - v.birthday()) / 24000.0;
+        DebugLog.log(level.getServer(), "villager", v.name() + " died of old age in " + s.name() + " (" + Economy.fmt(age) + " d)");
+        tellOwner(level, data, s, Component.translatable("concord.villager.old_age", v.name(), s.name()).withStyle(ChatFormatting.GRAY));
     }
 
     public static void tellOwner(ServerLevel level, ConcordData data, Settlement s, Component message) {

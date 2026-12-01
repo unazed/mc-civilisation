@@ -336,31 +336,38 @@ public final class PeoplePage implements Page {
             y += ROW + 4;
         }
         AdminSnapshotPayload.Kin kin = who.kin();
-        if (kin.born()) {
-            g.drawString(font, Component.translatable("concord.screen.admin.born", fmt(kin.bornAgo() / 24000.0)), x, y, WHITE);
+        if (kin.lifespan() > 0) {
+            g.drawString(font, Component.translatable("concord.screen.admin.age"), x, y, WHITE);
+            String age = Component.translatable("concord.screen.admin.days", fmt(kin.age() / 24000.0)).getString();
+            boolean old = kin.lifespan() - kin.age() < 3 * 24000L; // their last few days
+            g.drawString(font, age, x + 70, y, old ? AMBER : GREY);
+            ui.tooltipIf(new Rect(x + 70, y - 1, font.width(age), 10),
+                    List.of(Component.translatable("concord.screen.admin.tip.lifespan", Math.round(kin.lifespan() / 24000.0))));
             y += ROW;
-            g.drawString(font, Component.translatable("concord.screen.admin.parent"), x, y, WHITE);
-            person(g, ui, x + 70, y, kin.parent(), kin.parentName());
-            y += ROW;
+        }
+        if (!kin.parents().isEmpty()) {
+            g.drawString(font, Component.translatable("concord.screen.admin.parents"), x, y, WHITE);
+            List<UUID> ids = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            for (AdminSnapshotPayload.Parent p : kin.parents()) {
+                ids.add(p.id());
+                names.add(p.name());
+            }
+            y = people(g, ui, x, y, d, ids, names);
         }
         if (!kin.children().isEmpty()) {
             g.drawString(font, Component.translatable("concord.screen.admin.children"), x, y, WHITE);
-            int cx = x + 70;
-            for (int i = 0; i < kin.children().size(); i++) {
-                UUID c = kin.children().get(i);
+            List<UUID> ids = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            for (UUID c : kin.children()) {
                 String n = nameOf(c);
                 if (n == null) continue;
-                String text = n + (i < kin.children().size() - 1 ? "," : "");
-                if (cx > x + 70 && cx + font.width(text) > d.right()) {
-                    cx = x + 70;
-                    y += 10;
-                }
-                person(g, ui, cx, y, c, text);
-                cx += font.width(text + " ");
+                ids.add(c);
+                names.add(n);
             }
-            y += ROW;
+            y = people(g, ui, x, y, d, ids, names);
         }
-        if (kin.born() || !kin.children().isEmpty()) y += 4;
+        y += 4;
         AdminSnapshotPayload.Home home = v.factors().home();
         g.drawString(font, Component.translatable("concord.screen.admin.bed"), x, y, WHITE);
         if (!home.has()) {
@@ -374,6 +381,22 @@ public final class PeoplePage implements Page {
         }
         y += ROW;
         g.drawString(font, Component.translatable("concord.screen.admin.tenure", v.tenureTicks() / 24000), x, y, GREY);
+    }
+
+    /** Names after a label, comma-separated and wrapping at the panel's edge, each a link while they're alive. The next row's y. */
+    private int people(GuiGraphics g, UiContext ui, int x, int y, Rect d, List<UUID> ids, List<String> names) {
+        var font = ui.font();
+        int cx = x + 70;
+        for (int i = 0; i < ids.size(); i++) {
+            String text = names.get(i) + (i < ids.size() - 1 ? "," : "");
+            if (cx > x + 70 && cx + font.width(text) > d.right()) {
+                cx = x + 70;
+                y += 10;
+            }
+            person(g, ui, cx, y, ids.get(i), text);
+            cx += font.width(text + " ");
+        }
+        return y + ROW;
     }
 
     /** A villager's name: a link to them while they're alive, grey otherwise. */

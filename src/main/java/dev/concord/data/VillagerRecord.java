@@ -41,6 +41,12 @@ public final class VillagerRecord {
     private UUID parent;
     private String parentName = "";
     private long bornAt = -1;
+    /** For villagers born in the colony: the other parent, picked at the birth (null: none was free), and their name. */
+    private UUID otherParent;
+    private String otherParentName = "";
+    /** The game tick their age counts from (before they arrived, for founders), and how long they live (ticks); 0: not set yet. */
+    private long birthday;
+    private long lifespan;
     /** Ticks walked outside work hours (to and from the Town Hall): counted as work for hunger and fatigue. */
     private long walked;
 
@@ -98,6 +104,40 @@ public final class VillagerRecord {
 
     public long bornAt() {
         return bornAt;
+    }
+
+    /** The other parent's id, or null (arrived, or nobody was free at the birth). */
+    public UUID otherParent() {
+        return otherParent;
+    }
+
+    public String otherParentName() {
+        return otherParentName;
+    }
+
+    void setOtherParent(UUID parent, String name) {
+        this.otherParent = parent;
+        this.otherParentName = name == null ? "" : name;
+    }
+
+    /** Whether their age and lifespan have been set. */
+    public boolean aged() {
+        return lifespan > 0;
+    }
+
+    /** The game tick their age counts from. */
+    public long birthday() {
+        return birthday;
+    }
+
+    /** How long they live, in ticks (0: not set yet). */
+    public long lifespan() {
+        return lifespan;
+    }
+
+    void setAge(long birthday, long lifespan) {
+        this.birthday = birthday;
+        this.lifespan = Math.max(1, lifespan);
     }
 
     public long walked() {
@@ -288,6 +328,14 @@ public final class VillagerRecord {
             t.putString("parentName", parentName);
             t.putLong("bornAt", bornAt);
         }
+        if (otherParent != null) {
+            t.putUUID("otherParent", otherParent);
+            t.putString("otherParentName", otherParentName);
+        }
+        if (lifespan > 0) {
+            t.putLong("birthday", birthday);
+            t.putLong("lifespan", lifespan);
+        }
         return t;
     }
 
@@ -314,6 +362,8 @@ public final class VillagerRecord {
         v.restUntil = t.getLong("restUntil");
         v.walked = t.getLong("walked");
         if (t.hasUUID("parent")) v.setParent(t.getUUID("parent"), t.getString("parentName"), t.getLong("bornAt"));
+        if (t.hasUUID("otherParent")) v.setOtherParent(t.getUUID("otherParent"), t.getString("otherParentName"));
+        if (t.getLong("lifespan") > 0) v.setAge(t.getLong("birthday"), t.getLong("lifespan"));
         return v;
     }
 }

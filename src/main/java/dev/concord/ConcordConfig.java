@@ -64,6 +64,14 @@ public final class ConcordConfig {
             .comment("Villagers a colony's capital starts with.")
             .defineInRange("startingVillagers", 2, 0, 16);
 
+    public static final ModConfigSpec.DoubleValue LIFESPAN_DAYS = BUILDER
+            .comment("Days a villager lives, on average, before dying of old age (0: they never do).")
+            .defineInRange("lifespanDays", 30.0, 0.0, 10000.0);
+
+    public static final ModConfigSpec.DoubleValue LIFESPAN_SPREAD = BUILDER
+            .comment("Days either side of lifespanDays a villager's own lifespan may fall (drawn evenly).")
+            .defineInRange("lifespanSpread", 3.0, 0.0, 10000.0);
+
     public static final ModConfigSpec.IntValue MIN_VILLAGERS_KEPT = BUILDER
             .comment("Villagers a settlement must keep: settlers can only come from settlements with more than this.")
             .defineInRange("minVillagersKept", 2, 0, 16);

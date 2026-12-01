@@ -32,7 +32,8 @@ import java.util.Optional;
 
 /**
  * /concord ... for operators: research add / remove / list; timetable list / new / add / clear /
- * delete / assign; villager info and fatigue for testing; time set / query in clock time; trace
+ * delete / assign; villagers reset (back to the starting villagers); villager info and fatigue for
+ * testing; time set / query in clock time; trace
  * start / stop / status to record the economy's steps (see settlement.Traces); forecast export / run
  * (see settlement.Forecasts).
  */
@@ -82,6 +83,10 @@ public final class ConcordCommands {
                                 .then(Commands.argument("minute", IntegerArgumentType.integer(0, 59))
                                         .executes(ctx -> setTime(ctx, IntegerArgumentType.getInteger(ctx, "hour"),
                                                 IntegerArgumentType.getInteger(ctx, "minute")))))))
+                .then(Commands.literal("villagers").then(Commands.literal("reset")
+                        .executes(ctx -> resetVillagers(ctx, null))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> resetVillagers(ctx, EntityArgument.getPlayer(ctx, "player"))))))
                 .then(Commands.literal("villager").then(villagerArg()
                         .executes(ConcordCommands::villagerInfo)
                         .then(Commands.literal("fatigue").then(Commands.argument("fatigue", DoubleArgumentType.doubleArg(0))
@@ -111,6 +116,23 @@ public final class ConcordCommands {
                                                         .executes(ctx -> runForecast(ctx, IntegerArgumentType.getInteger(ctx, "days"),
                                                                 IntegerArgumentType.getInteger(ctx, "runs"),
                                                                 IntegerArgumentType.getInteger(ctx, "seed"))))))))));
+    }
+
+    // ---- villagers ----
+
+    /** Every villager of the colony goes, and its capital starts again with the starting villagers. */
+    private static int resetVillagers(CommandContext<CommandSourceStack> ctx, ServerPlayer target) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, target);
+        if (c.isEmpty()) return 0;
+        int gone = dev.concord.settlement.Villagers.reset(src.getServer(), ConcordData.get(src.getServer()), c.get());
+        if (gone < 0) {
+            src.sendFailure(Component.translatable("concord.command.villagers.unloaded", c.get().name()));
+            return 0;
+        }
+        int start = dev.concord.ConcordConfig.STARTING_VILLAGERS.get();
+        src.sendSuccess(() -> Component.translatable("concord.command.villagers.reset", c.get().name(), gone, start), true);
+        return 1;
     }
 
     // ---- forecasts ----

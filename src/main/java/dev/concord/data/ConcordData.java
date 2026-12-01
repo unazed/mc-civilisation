@@ -202,6 +202,18 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Records a newborn's other parent (null: none). */
+    public void setOtherParent(VillagerRecord child, VillagerRecord parent) {
+        child.setOtherParent(parent == null ? null : parent.id(), parent == null ? "" : parent.name());
+        setDirty();
+    }
+
+    /** Sets when a villager's age counts from and how long they live (ticks). */
+    public void setAge(VillagerRecord v, long birthday, long lifespan) {
+        v.setAge(birthday, lifespan);
+        setDirty();
+    }
+
     /** The game tick before which a villager can't check for a birth. */
     public void setRestUntil(VillagerRecord v, long tick) {
         v.setRestUntil(tick);

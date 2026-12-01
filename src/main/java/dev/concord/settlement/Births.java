@@ -59,8 +59,9 @@ public final class Births {
         }
     }
 
-    /** Every pass: children whose time has come are born into their parent's settlement. */
+    /** Every pass: children whose time has come are born into their parent's settlement, and the old die. */
     static void tick(ServerLevel level, ConcordData data, Settlement s) {
+        age(level, data, s);
         long now = level.getGameTime();
         for (VillagerRecord parent : List.copyOf(data.villagersOf(s))) {
             if (!parent.expecting() || now < parent.due()) continue;
@@ -68,13 +69,69 @@ public final class Births {
             UUID id = UUID.randomUUID();
             Trace.Born born = BirthModule.born(parent.id().toString(), parent.foresight(), parent.optimism(), level.random::nextDouble,
                     ConcordConfig.births(), now, s.id().toString(), id.toString(), Traces.probe());
-            VillagerRecord child = data.addVillager(s, id, Villagers.randomName(level), now, born.foresight(), born.optimism());
+            VillagerRecord other = otherParent(level, data, s, parent, now);
+            // The child takes one parent's surname, either at random.
+            String surname = Villagers.surname(other != null && level.random.nextBoolean() ? other.name() : parent.name());
+            VillagerRecord child = data.addVillager(s, id, Villagers.childName(level, surname), now, born.foresight(), born.optimism());
             data.setRestUntil(parent, born.parentRest());
             data.setRestUntil(child, born.childRest());
             data.setParent(child, parent, now);
-            DebugLog.log(level.getServer(), "villager", child.name() + " was born to " + parent.name() + " in " + s.name());
-            Villagers.tellOwner(level, data, s, Component.translatable("concord.villager.born", parent.name(), s.name(), child.name())
+            data.setOtherParent(child, other);
+            DebugLog.log(level.getServer(), "villager", child.name() + " was born to " + parent.name()
+                    + (other == null ? "" : " and " + other.name()) + " in " + s.name());
+            Villagers.tellOwner(level, data, s, (other == null
+                    ? Component.translatable("concord.villager.born", parent.name(), s.name(), child.name())
+                    : Component.translatable("concord.villager.born_two", parent.name(), other.name(), s.name(), child.name()))
                     .withStyle(ChatFormatting.GREEN));
+        }
+    }
+
+    /**
+     * The other parent of a child about to be born: an adult of the settlement at random, not the
+     * parent, not still coming of age, and not the parent's own parent or child. Null if there's none.
+     */
+    private static VillagerRecord otherParent(ServerLevel level, ConcordData data, Settlement s, VillagerRecord parent, long now) {
+        List<VillagerRecord> free = new ArrayList<>();
+        for (VillagerRecord v : data.villagersOf(s)) {
+            if (v.id().equals(parent.id()) || maturing(v, now)) continue;
+            if (v.id().equals(parent.parent()) || v.id().equals(parent.otherParent())) continue;
+            if (parent.id().equals(v.parent()) || parent.id().equals(v.otherParent())) continue;
+            free.add(v);
+        }
+        return free.isEmpty() ? null : free.get(level.random.nextInt(free.size()));
+    }
+
+    // ---- old age ----
+
+    /** Days in ticks. */
+    private static long days(double d) {
+        return Math.round(d * BirthModule.DAY);
+    }
+
+    /**
+     * Every pass: villagers without an age get one (a lifespan around the configured days; the
+     * colony-born are as old as they've been here, the rest some age between coming of age and
+     * half a lifespan; a one-word name from before surnames gains one), and those past their
+     * lifespan die of old age.
+     */
+    static void age(ServerLevel level, ConcordData data, Settlement s) {
+        double mean = ConcordConfig.LIFESPAN_DAYS.get();
+        long now = level.getGameTime();
+        for (VillagerRecord v : List.copyOf(data.villagersOf(s))) {
+            if (!v.aged()) {
+                double spread = ConcordConfig.LIFESPAN_SPREAD.get();
+                long life = days(Math.max(1, mean <= 0 ? 1 : mean + spread * (2 * level.random.nextDouble() - 1)));
+                long birthday;
+                if (v.bornAt() >= 0) {
+                    birthday = v.bornAt();
+                } else {
+                    long from = days(ConcordConfig.BIRTHS_MATURITY.get()), to = Math.max(from, life / 2);
+                    birthday = v.arrivedGameTime() - (from + (long) (level.random.nextDouble() * (to - from)));
+                }
+                data.setAge(v, birthday, life);
+                if (Villagers.surname(v.name()).isEmpty()) data.renameVillager(v, v.name() + " " + Villagers.surnameFor(v.id()));
+            }
+            if (mean > 0 && now - v.birthday() >= v.lifespan()) Villagers.oldAge(level, data, s, v);
         }
     }
 
