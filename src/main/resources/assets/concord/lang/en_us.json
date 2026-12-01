@@ -508,6 +508,7 @@
   "concord.screen.map.no_families": "No families loaded",
   "concord.workplace.farm": "Farm %s",
   "concord.workplace.desk": "Study Desk %s",
+  "concord.workplace.bakehouse": "Bakehouse %s",
   "concord.priority.0": "low",
   "concord.priority.1": "normal",
   "concord.priority.2": "high",

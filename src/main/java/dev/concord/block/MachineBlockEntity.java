@@ -30,7 +30,8 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     protected final NonNullList<ItemStack> items;
     private BlockPos bakehouse;
-    private long looked = Long.MIN_VALUE;
+    /** When it last looked; -1: not yet. */
+    private long looked = -1;
     /** Whether it was a bakehouse's station when last looked up (saved, so a reload isn't taken for a change). */
     private boolean station;
 
@@ -108,7 +109,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
     public BlockPos bakehouse() {
         if (!(level instanceof ServerLevel sl)) return null;
         long now = sl.getGameTime();
-        if (now < looked || now - looked >= LOOK_EVERY) {
+        if (looked < 0 || now < looked || now - looked >= LOOK_EVERY) {
             looked = now;
             bakehouse = Bakehouses.stationOf(sl, ConcordData.get(sl.getServer()), worldPosition).orElse(null);
             if (station != (bakehouse != null)) {
