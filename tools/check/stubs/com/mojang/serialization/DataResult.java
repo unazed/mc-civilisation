@@ -1,0 +1,1 @@
+package com.mojang.serialization; public abstract class DataResult<R> { public static <R> DataResult<R> success(R r){return null;} public static <R> DataResult<R> error(java.util.function.Supplier<String> s){return null;} public <T> DataResult<T> map(java.util.function.Function<? super R, ? extends T> f){return null;} }

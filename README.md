@@ -199,13 +199,15 @@ gradlew.bat runClient    # start a dev client straight into the dev world (a cre
 gradlew.bat runClient -PfreshWorld       # replace the dev world with a new one
 gradlew.bat runClient -PdevWorld=false   # start at the title screen instead
 gradlew.bat runClient -PdebugChat=false  # without the debug event log in chat
-gradlew.bat test         # run unit tests (room scanner, outline, box rules)
+gradlew.bat test         # run unit tests
 gradlew.bat build        # build the jar into build/libs
 ```
 
 The first run downloads Minecraft and NeoForge, so it takes a few minutes.
 
-> The pure-Java parts (room scanner, box rules) are unit tested. Everything else is compiled against the NeoForge 21.1.268 jar before each change, but rendering and screens can only really be checked in game.
+> The pure-Java parts (`sim`, `sim/econ`, `sim/forecast`, `world`, `room`) are unit tested. Everything else is compiled against the NeoForge 21.1.268 jar before each change, but rendering and screens can only really be checked in game.
+
+Without Gradle (bash and a JDK 21): `tools/check/test.sh` runs the unit tests with a small JUnit stand-in, and `tools/check/check.sh build/moddev/artifacts/neoforge-21.1.268.jar` compiles everything against the NeoForge jar plus stubs for the libraries it doesn't carry (37 errors in the GLFW and JEI files are expected).
 
 ## Quick test in game
 

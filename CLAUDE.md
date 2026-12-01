@@ -26,22 +26,33 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - Terminology: a **plot** is one farmland block; a **field** is a connected group of plots.
 - British spelling. Units written properly.
 - Batch small fixes; update README/concord.html at milestones or when asked, not every commit.
+- Don't add "not run/tested yet" caveats to replies: it's obvious that he runs it.
 
 ## Workflow
 
-- Repo: `D:\Projects\mc-civilisation` on the owner's PC (device shell: `$HOME/mnt/Projects/mc-civilisation`).
+- Repo: `D:\Projects\mc-civilisation` on the owner's PC. The device shell path depends on which folder
+  is connected (`$HOME/mnt/Projects/mc-civilisation` or `$HOME/mnt/mc-civilisation`): check `get_device_info`.
   The device shell has `java` but no `javac`, and the Gradle cache folder was denied: don't ask again.
   The owner builds and runs (`runClient`) himself.
 - **Edit on the device in place** (small python read-modify-write via the device shell) where possible.
   If working on a cloud copy, stage the device file first and diff before committing it back:
   an out-of-date cloud copy once silently dropped a lang key. Files more than 7 folders deep
   (`client/ui`, `client/admin`) can't be staged: patch those on the device.
-- **Compile check (cloud):** javac against the NeoForge jar from `build/moddev/artifacts`, with small
-  stubs for libraries not on that classpath (GLFW constants, slf4j `Logger`, JEI). Two passes: with
-  JEI sources (1 library error expected), and without `compat/jei` (must be 0 errors).
+- **Syncing a cloud copy back:** compare cloud base hashes (`git rev-parse HEAD:<path>`) with the device's
+  `git hash-object`, tar the changed files into `/mnt/user-data/outputs`, `device_commit_files` the tar to
+  the repo root, `tar xf --overwrite` it (plain tar can't unlink without delete permission), `mv` the tar
+  to `.git/stale-*.tar`, then commit on the device. `device_commit_files` won't overwrite an existing file
+  that wasn't staged in this chat (stage it, pass `expectedMtimeMs`) and can't write into `.git`.
+- **Before creating a file, check the name isn't taken** (a Write once replaced the teleport `Travel.java`).
+- **Compile check (cloud):** `tools/check/check.sh <neoforge jar>` (the jar from `build/moddev/artifacts`;
+  stage it once). javac against the jar plus `tools/check/stubs` (brigadier, DFU, serialization, netty,
+  event bus, slf4j, annotations), past errors through flow analysis. 37 errors are expected (GLFW in
+  `Concord`, `ConcordClient`, `KitScreen`, `ShellScreen`; JEI in `compat/jei`); anything else is printed
+  and real, exit 0 means clean. The jar also holds vanilla/NeoForge `.java` sources: javac reports
+  errors inside them (ignored by the script), and they're handy to unzip and read vanilla behaviour.
 - **Tests:** pure-Java classes in `sim/` (and `sim/econ`), `world/`, `room/` with JUnit-style tests under
-  `src/test`. Run them with a tiny JUnit stub runner; put the compiled main classes first on the classpath.
-  Run tests from the repo root: `ReplayTest` reads golden traces from `src/test/resources/traces`.
+  `src/test`: `tools/check/test.sh` (a tiny JUnit stand-in in `tools/check/junit`; it runs from the repo
+  root, since `ReplayTest` reads golden traces from `src/test/resources/traces`).
 - **Economy refactor (in stages):** the economy's logic is moving from `settlement/Economy` into pure
   `sim/econ` modules, with no behaviour change. Guarded by golden traces: `/concord trace` records
   every step's inputs and outputs (`sim/econ/Trace`), `Replay` (test side) recomputes them. Every
@@ -74,8 +85,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
   recorded on the build before the move, never after. The JUnit stub's double `assertEquals` must
   fail on NaN against a number (as JUnit does), or NaN mutants slip through.
-- **Compile check stubs** worth keeping: brigadier (`CommandDispatcher`, builders, argument types,
-  `CommandContext`, `CommandSyntaxException`, suggestions) makes `ConcordCommands` checkable too.
+- **Goldens predate** the meal hour, `TravelDay` and births: they replay through compatibility shims
+  (`Settings.mealHours` false → the old midday rule; Replay's `withoutMeals`). Record fresh goldens on the
+  current build before the next stage moves logic. The forecast doesn't model births, walking or the
+  meal hour yet (it uses the old midday rule).
 - **Commits** (check `git status` first):
   `git -c user.name="Mindaugas Taujanskas" -c user.email="mindaugas@users.noreply.local" commit`,
   with the session's attribution lines at the end of the message.
@@ -148,10 +161,29 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `isPathfindable(...) = false`.
 - Screens refresh every second via `RefreshPayload`. Decide whether to rebuild widgets from the
   *new* data, not from state that only updates when drawn.
-- Lambdas need effectively final locals (a Gradle build once failed on this; the no-JEI compile pass catches it).
+- Lambdas need effectively final locals (a Gradle build once failed on this; the compile check catches it).
+- Vanilla `PathNavigation`: `createPath` hands back the current path when the target equals its stored
+  `targetPos`, and `recomputePath()` re-plans to that stored target whenever a block changes near the
+  path (crops growing). So a reach check through a villager's own navigation clobbers what it's
+  following. Follow with the villager's navigation (`Access.path`); check reach with the per-level
+  stand-in planner (`Access.check`, `Access.refresh`). Never mix the two.
+- The node budget is follow range × 16 × `maxVisitedNodesMultiplier`, which vanilla never resets
+  (villagers set 2.5×). Long walks failing as partial paths usually means the budget.
+- Villagers don't push or get pushed by players and villagers (`ConcordVillager.push`/`doPush`):
+  doorway shoving used to break paths.
+- Openings round up on purpose: shift blocks cut by the meal hour can staff 8 where 7 worker-days
+  are needed. The Jobs page shows worker-days ("7.9 / 7") rather than heads for that reason.
 
 ## Discussed but not built (don't start without being asked)
 
 - Ore part 2: yields, depletion, mineral names, prospector's pick, research visibility.
 - Timekeeping tech (work hours and overwork costs) off the Workbench branch.
 - Freezing or versioning the deposit layout so updates don't change existing worlds (declined for now).
+- Zoning: marking internal job zones (where to eat, etc.).
+- Field crates: temporary stockpiles in a farm (a block entity holding 64 of one resource) aggregated
+  into stockpiles at the end of the workday; maybe a research unlock.
+- A settlement walk graph (cached Hall/home/work/stockpile distances) for when hauling and logistics grow.
+- Pathing hardening: hysteresis on reach, sticky beds, flip counters.
+- Optimism as −1..1 instead of 0..1.
+- Commute numbers in the Farm screen (they're in People → Work for now); desk renaming (no screen yet).
+- Declined: openings rounding to nearest; walking credit with the daylight cycle off.

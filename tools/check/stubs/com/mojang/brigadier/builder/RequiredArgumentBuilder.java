@@ -1,0 +1,2 @@
+package com.mojang.brigadier.builder;
+public class RequiredArgumentBuilder<S, T> extends ArgumentBuilder<S, RequiredArgumentBuilder<S, T>> { protected RequiredArgumentBuilder<S, T> getThis(){return this;} public RequiredArgumentBuilder<S, T> suggests(com.mojang.brigadier.suggestion.SuggestionProvider<S> p){return this;} public static <S, T> RequiredArgumentBuilder<S, T> argument(String n, com.mojang.brigadier.arguments.ArgumentType<T> t){return null;} }

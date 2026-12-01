@@ -1,0 +1,1 @@
+package com.mojang.brigadier.exceptions; public class DynamicCommandExceptionType { public DynamicCommandExceptionType(java.util.function.Function<Object, com.mojang.brigadier.Message> f){} public CommandSyntaxException create(Object o){return null;} }
