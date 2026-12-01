@@ -435,6 +435,7 @@
   "concord.screen.admin.tip.productivity_loyalty": "Loyalty (%1$s) ×%2$s",
   "concord.screen.admin.tip.productivity_fatigue": "Fatigue ×%1$s (%2$s)",
   "concord.screen.admin.tip.strain": "Overworked %s days running",
+  "concord.screen.admin.tip.night_work": "%s%% of their work hours at night",
   "concord.screen.admin.tip.hours_today": "Worked %s h today",
   "concord.screen.admin.tab.research": "Research",
   "concord.screen.research.rate": "%s points a day",

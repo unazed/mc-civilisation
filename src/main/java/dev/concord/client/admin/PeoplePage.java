@@ -169,7 +169,14 @@ public final class PeoplePage implements Page {
                 : List.of(Component.translatable("concord.screen.admin.tip.pay_going", fmt2(pay.going())),
                         Component.translatable("concord.screen.admin.tip.pay_got", fmt2(pay.meals() + pay.basket()),
                                 fmt2(pay.meals()), fmt2(pay.basket())).withColor(GREY)));
+        int workY = y;
         y = factor(g, ui, x, y, "work", v.output().work(), Loyalty.WORK);
+        List<Component> workTip = new java.util.ArrayList<>();
+        var strain = v.output().strain();
+        if (strain.days() > 0) workTip.add(Component.translatable("concord.screen.admin.tip.strain", strain.days()).withColor(AMBER));
+        if (strain.night() > 0) workTip.add(Component.translatable("concord.screen.admin.tip.night_work",
+                Math.round(strain.night() * 100)).withColor(AMBER));
+        ui.tooltipIf(new Rect(x, workY - 1, 160, 10), workTip);
         y += 4;
         y = productivity(g, ui, x, y, v);
         g.drawString(font, Component.translatable("concord.screen.admin.meals"), x, y, WHITE);

@@ -189,19 +189,31 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 Work::new);
     }
 
+    /** What wears on a villager: days strained, and the share of their work hours in the night's antisocial hours. */
+    public record Strain(int days, double night) {
+        public static final StreamCodec<ByteBuf, Strain> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Strain::days,
+                ByteBufCodecs.DOUBLE, Strain::night,
+                Strain::new);
+    }
+
     /**
      * Work and output: loyalty's work factor (0..1), productivity's loyalty and fatigue parts,
-     * fatigue carried, days strained, hours worked so far today.
+     * fatigue carried, what strains them, hours worked so far today.
      */
-    public record Output(double work, double loyaltyPart, double fatiguePart, double fatigue, int strainDays, double hoursToday) {
+    public record Output(double work, double loyaltyPart, double fatiguePart, double fatigue, Strain strain, double hoursToday) {
         public static final StreamCodec<ByteBuf, Output> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, Output::work,
                 ByteBufCodecs.DOUBLE, Output::loyaltyPart,
                 ByteBufCodecs.DOUBLE, Output::fatiguePart,
                 ByteBufCodecs.DOUBLE, Output::fatigue,
-                ByteBufCodecs.VAR_INT, Output::strainDays,
+                Strain.STREAM_CODEC, Output::strain,
                 ByteBufCodecs.DOUBLE, Output::hoursToday,
                 Output::new);
+
+        public int strainDays() {
+            return strain.days();
+        }
 
         public double productivity() {
             return loyaltyPart * fatiguePart;
@@ -757,7 +769,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                         children.getOrDefault(v.id(), List.of()), dev.concord.settlement.Births.maturing(v, now));
                 var part = dev.concord.settlement.Productivity.of(v);
                 Output output = new Output(dev.concord.settlement.Productivity.work(data, v), part.loyalty(), part.fatigue(),
-                        v.fatigue(), v.strainDays(), v.workToday() / 1000.0);
+                        v.fatigue(), new Strain(v.strainDays(), dev.concord.settlement.Productivity.employedNightShare(data, v)),
+                        v.workToday() / 1000.0);
                 var slip = dev.concord.settlement.Economy.slip(player.server, v);
                 PayView pay = new PayView(dev.concord.settlement.Economy.payFactor(player.server, v), slip.going(), slip.meals(), slip.basket());
                 Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now),

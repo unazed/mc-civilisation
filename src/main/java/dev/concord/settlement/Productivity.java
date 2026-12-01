@@ -46,6 +46,11 @@ public final class Productivity {
         return Fatigue.workFactor(v.strainDays(), nightShare(data, v), ConcordConfig.NIGHT_LOYALTY.get(), ConcordConfig.fatigue());
     }
 
+    /** The night share for someone with work, else 0 (nothing to show). */
+    public static double employedNightShare(ConcordData data, VillagerRecord v) {
+        return Shifts.employed(data, v) ? nightShare(data, v) : 0;
+    }
+
     /** The share of their work hours that falls in the night's antisocial hours (0 to 1). */
     public static double nightShare(ConcordData data, VillagerRecord v) {
         int mask = Economy.workMask(data, v), all = 0, night = 0;
