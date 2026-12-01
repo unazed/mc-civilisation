@@ -60,6 +60,8 @@ public class BakeWorkGoal extends Goal implements Described {
     private final Map<BlockPos, Integer> skip = new HashMap<>();
     private boolean spilled;
     private int planAfter;
+    /** The status to show while there's nothing to do: waiting for a station (waiting_quern, waiting_oven), or null. */
+    private String waiting;
 
     public BakeWorkGoal(ConcordVillager villager) {
         this.villager = villager;
@@ -109,6 +111,7 @@ public class BakeWorkGoal extends Goal implements Described {
         Optional<ServerLevel> sl = server();
         if (sl.isEmpty() || villager.isSleeping()) return false;
         if (choose(sl.get())) return true;
+        villager.recordId().ifPresent(id -> Bakehouses.setStatus(id, waiting));
         restUntil = villager.tickCount + REST_TICKS;
         return false;
     }
@@ -121,6 +124,7 @@ public class BakeWorkGoal extends Goal implements Described {
     private boolean choose(ServerLevel level) {
         VillagerRecord v = record(level).orElse(null);
         Settlement s = settlement(level).orElse(null);
+        waiting = null;
         if (v == null || s == null) return false;
         ConcordData data = ConcordData.get(level.getServer());
         boolean carrying = villager.carriedCount() > 0;
@@ -144,7 +148,7 @@ public class BakeWorkGoal extends Goal implements Described {
             int wheat = holding(Items.WHEAT), flour = holding(flour());
             if (wheat > 0 && !st.querns().isEmpty()) {
                 target = Bakehouses.station(level, data, house, true, villager);
-                if (target == null) return false; // every quern is taken: wait
+                if (target == null) return wait("waiting_quern");
                 needed = wheat * Baking.STANDARD.millTicks();
                 return go(Phase.MILL);
             }
@@ -154,7 +158,7 @@ public class BakeWorkGoal extends Goal implements Described {
                 loaves = Math.min(Math.min(keep, flour) / r.flourPerLoaf(), burn(level, house) / r.burnPerLoaf());
                 if (loaves > 0) {
                     target = Bakehouses.station(level, data, house, false, villager);
-                    if (target == null) return false; // every oven is taken: wait
+                    if (target == null) return wait("waiting_oven");
                     needed = loaves * r.bakeTicks();
                     return go(Phase.BAKE);
                 }
@@ -167,6 +171,12 @@ public class BakeWorkGoal extends Goal implements Described {
             return go(Phase.FETCH);
         }
         return carrying && planned(level, data, s, job) && go(Phase.HAUL);
+    }
+
+    /** Every station of the kind is taken (or can't be stood by): nothing to do but wait for one. */
+    private boolean wait(String status) {
+        waiting = status;
+        return false;
     }
 
     private boolean go(Phase to) {
@@ -195,7 +205,7 @@ public class BakeWorkGoal extends Goal implements Described {
     @Override
     public void stop() {
         target = null;
-        villager.recordId().ifPresent(id -> Bakehouses.setStatus(id, null));
+        villager.recordId().ifPresent(id -> Bakehouses.setStatus(id, waiting));
         villager.getNavigation().stop();
     }
 

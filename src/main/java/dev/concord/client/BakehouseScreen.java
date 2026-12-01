@@ -40,7 +40,7 @@ public class BakehouseScreen extends KitScreen {
             .column(new Table.Column<Worker>(Component.translatable("concord.screen.admin.col.name"), 0, Worker::name))
             .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.skill"), 80,
                     w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY))
-            .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.doing"), 80,
+            .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.doing"), 104,
                     w -> Component.translatable("concord.baker." + w.status()).getString()).colour(w -> statusColour(w.status()))
                     .tip(w -> FarmScreen.carryingTip(w.hands())));
 
@@ -75,7 +75,7 @@ public class BakehouseScreen extends KitScreen {
     }
 
     public static int statusColour(String status) {
-        return status.equals("waiting") ? GREY : status.equals("off_duty") || status.equals("away") ? DIM : GREEN;
+        return status.startsWith("waiting") ? GREY : status.equals("off_duty") || status.equals("away") ? DIM : GREEN;
     }
 
     @Override

@@ -64,6 +64,33 @@ public final class Baking {
         return loaves <= 0 ? Batch.NONE : new Batch(0, loaves * r.flourPerLoaf(), loaves, 0, loaves * r.bakeTicks());
     }
 
+    /** A batch and the fuel to take for it: together never more than a baker carries. */
+    public record Load(Batch batch, List<Burnt> fuel) {
+        public long items() {
+            long n = batch.wheat() + batch.flourIn();
+            for (Burnt f : fuel) n += f.count();
+            return n;
+        }
+    }
+
+    /**
+     * The biggest batch whose wheat (or flour) and fuel fit in the hands together. heat is the burn
+     * the bakehouse has left; the fuel taken is what the batch's loaves need past it.
+     */
+    public static Load load(int carry, long wheat, long flour, long heat, List<Fuel> fuels, boolean querns, boolean ovens,
+                            LongUnaryOperator toBake, Rules r) {
+        long burn = Math.max(0, heat);
+        for (Fuel f : fuels) if (f.burn() > 0 && f.count() > 0) burn += f.burn() * f.count();
+        Supply have = new Supply(wheat, flour, burn);
+        for (int room = carry; room > 0; room--) {
+            Batch b = batch(room, have, querns, ovens, toBake, r);
+            if (b.empty()) break;
+            Load l = new Load(b, fuel(b.burn(r) - heat, fuels));
+            if (l.items() <= carry) return l;
+        }
+        return new Load(Batch.NONE, List.of());
+    }
+
     /** A kind of fuel to be had: its id, what one burns for, and how many there are. */
     public record Fuel(String item, int burn, long count) {
     }

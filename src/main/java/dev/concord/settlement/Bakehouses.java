@@ -213,16 +213,16 @@ public final class Bakehouses {
         Baking.Rules r = Baking.STANDARD;
         List<Stockpile> stores = Logistics.sources(level, data, s, controller);
         List<Baking.Fuel> fuel = fuelIn(level, data, controller, stores);
-        long heat = data.heat(SettlementService.dimensionId(level), controller), burn = heat;
-        for (Baking.Fuel f : fuel) burn += f.burn() * f.count();
-        Baking.Batch b = Baking.batch(carry(), new Baking.Supply(count(stores, Items.WHEAT), count(stores, Planting.item(FLOUR)), burn),
+        long heat = data.heat(SettlementService.dimensionId(level), controller);
+        Baking.Load load = Baking.load(carry(), count(stores, Items.WHEAT), count(stores, Planting.item(FLOUR)), heat, fuel,
                 !st.querns().isEmpty(), !st.ovens().isEmpty(), n -> Logistics.toBake(level, data, s, controller, n, !st.ovens().isEmpty()), r);
+        Baking.Batch b = load.batch();
         if (b.empty()) return null;
         List<ItemStack> made = new ArrayList<>();
         add(made, Planting.item(FLOUR), b.flourOut());
         add(made, Planting.item(BREAD), b.loaves());
         if (!Logistics.takes(level, data, s, controller, made)) return null;
-        return new Planned(b, Baking.fuel(b.burn(r) - heat, fuel), heat);
+        return new Planned(b, load.fuel(), heat);
     }
 
     /**
@@ -362,7 +362,7 @@ public final class Bakehouses {
         else STATUS.put(villager, status);
     }
 
-    /** One of fetching, milling, baking, hauling, waiting, off_duty (off shift here, stranded) or away (no body). */
+    /** One of fetching, milling, baking, hauling, waiting (waiting_quern, waiting_oven: for a free one), off_duty (off shift here, stranded) or away (no body). */
     public static String status(ServerLevel level, VillagerRecord v, BlockPos controller) {
         if (v.entity() == null) return "away";
         if (!controller.equals(Shifts.workingAt(level, v)) || Stranded.is(v.id())) return "off_duty";

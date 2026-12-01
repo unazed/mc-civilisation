@@ -163,7 +163,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   rate, as `Shifts.kind` still says farm). `Bakehouses.tick` adds each baker's time at work (skill ×
   productivity) to their bakehouse and works batches as there's time for a whole one (`sim/Baking`:
   a batch is a carry-load of wheat milled, or of flour if there's no quern or no wheat; never cut
-  short). Inputs come out of the stockpiles the bakehouse takes from (a draw for use, so wheat and
+  short; `Baking.load` sizes it so the wheat or flour and the fuel taken for it fit in the hands together). Inputs come out of the stockpiles the bakehouse takes from (a draw for use, so wheat and
   fuel are in demand); flour and bread go out by its rules (`Logistics.deliver`), and nothing is
   worked when the stockpiles would take none of it. The share baked is what flour's rules give the
   bakehouse itself (`Logistics.toBake`; the default list starts with itself when it has an oven). Fuel:
@@ -185,7 +185,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   stockpiles it takes from and every allowed fuel, longest-burning first, each a yes/no:
   `FuelPayload` → `Bakehouses.allow`), and Distribution for flour and bread. That list is now its own
   class shared with the Farm screen (`client/DistributionList`). It can be renamed from its title.
-  People → Work shows a baker's status and load like a farmer's. Part 4: flour's and bread's labour
+  People → Work shows a baker's status and load like a farmer's. A baker with every quern or
+  oven taken shows "waiting for a quern" / "an oven" (`waiting_quern`, `waiting_oven`, kept by the goal while it idles). Part 4: flour's and bread's labour
   value, and the chains page's steps to built (see Discussed but not built for what's settled). Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a

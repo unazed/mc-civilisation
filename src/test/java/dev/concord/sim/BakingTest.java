@@ -3,6 +3,7 @@ package dev.concord.sim;
 import dev.concord.sim.Baking.Batch;
 import dev.concord.sim.Baking.Burnt;
 import dev.concord.sim.Baking.Fuel;
+import dev.concord.sim.Baking.Load;
 import dev.concord.sim.Baking.Supply;
 import org.junit.jupiter.api.Test;
 
@@ -55,5 +56,37 @@ class BakingTest {
         assertEquals(List.of(new Burnt("coal", 2), new Burnt("plank", 10), new Burnt("stick", 50)), Baking.fuel(LOTS, have));
         assertTrue(Baking.fuel(0, have).isEmpty());
         assertEquals(List.of(new Burnt("a", 1)), Baking.fuel(10, List.of(new Fuel("b", 50, 1), new Fuel("a", 50, 1))));
+    }
+
+    @Test
+    void aLoadsFuelComesOutOfWhatTheBakerCarries() {
+        List<Fuel> coal = List.of(new Fuel("coal", 1600, 50));
+        // 64 wheat would want 3 coal on top: 61 wheat, 20 loaves and the 3 coal fill the hands.
+        Load l = Baking.load(64, 500, 0, 0, coal, true, true, f -> f, R);
+        assertEquals(new Batch(61, 0, 20, 1, 61 * 20 + 20 * 50), l.batch());
+        assertEquals(List.of(new Burnt("coal", 3)), l.fuel());
+        assertEquals(64, l.items());
+        // Heat that covers the loaves leaves the hands to the wheat.
+        Load warm = Baking.load(64, 500, 0, 21 * 200, coal, true, true, f -> f, R);
+        assertEquals(64, warm.batch().wheat());
+        assertTrue(warm.fuel().isEmpty());
+        // Heat for some of them: fuel only for the rest.
+        Load part = Baking.load(64, 500, 0, 20 * 200, coal, true, true, f -> f, R);
+        assertEquals(new Batch(63, 0, 21, 0, 63 * 20 + 21 * 50), part.batch());
+        assertEquals(List.of(new Burnt("coal", 1)), part.fuel());
+        // A weak fuel takes a good share of the hands: the biggest batch that still fits.
+        Load sticks = Baking.load(64, 500, 0, 0, List.of(new Fuel("stick", 100, 500)), true, true, f -> f, R);
+        assertEquals(38, sticks.batch().wheat());
+        assertEquals(12, sticks.batch().loaves());
+        assertEquals(List.of(new Burnt("stick", 24)), sticks.fuel());
+        // Flour taken as it is shares the hands with its fuel too.
+        Load flour = Baking.load(64, 0, 500, 0, List.of(new Fuel("stick", 100, 500)), false, true, f -> f, R);
+        assertEquals(new Batch(0, 36, 12, 0, 12 * 50), flour.batch());
+        assertEquals(60, flour.items());
+        // A mill takes no fuel, and no fuel at all still mills.
+        assertEquals(64, Baking.load(64, 500, 0, 0, coal, true, false, f -> f, R).items());
+        assertEquals(new Batch(64, 0, 0, 64, 64 * 20), Baking.load(64, 500, 0, 0, List.of(), true, true, f -> f, R).batch());
+        assertTrue(Baking.load(64, 0, 0, 0, coal, true, true, f -> f, R).batch().empty());
+        assertTrue(Baking.load(64, 0, 500, 0, List.of(), false, true, f -> f, R).batch().empty());
     }
 }
