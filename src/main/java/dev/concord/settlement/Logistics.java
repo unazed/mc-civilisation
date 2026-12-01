@@ -17,8 +17,9 @@ import java.util.UUID;
 
 /**
  * The links between a settlement's structures, for the logistics page. For now they're what the
- * game does anyway: a farm's workers carry its harvest to the stockpile nearest by path, a farm
- * sows from every stockpile, and meals, wages and the Workbench draw on every stockpile.
+ * game does anyway: a farm's workers carry its harvest to the stockpile nearest by path (a link
+ * without a length is one whose path couldn't be measured), a farm sows from every stockpile, and
+ * meals, wages and the Workbench draw on every stockpile.
  */
 public final class Logistics {
     private static final long FRESH = 100;
@@ -47,8 +48,14 @@ public final class Logistics {
         List<LinkView> out = new ArrayList<>();
         for (BlockPos store : stores) out.add(new LinkView(store, s.townHall(), false, Double.NaN));
         for (BlockPos farm : Farms.farmsOf(level, data, s)) {
+            // As farmers choose: the stockpile nearest by path, else (no path measured) the nearest one they can stand by.
             BlockPos nearest = Walking.stockpileFor(level, data, s, farm);
-            if (nearest != null) out.add(new LinkView(farm, nearest, true, Walking.length(level, Walking.standNear(level, farm), nearest)));
+            double blocks = nearest == null ? Double.NaN : Walking.length(level, Walking.standNear(level, farm), nearest);
+            if (nearest == null) {
+                Access.Destination d = Jobs.nearestStockpile(level, data, s, farm);
+                if (d != null) nearest = d.key();
+            }
+            if (nearest != null) out.add(new LinkView(farm, nearest, true, blocks));
             for (BlockPos store : stores) out.add(new LinkView(store, farm, false, Double.NaN));
         }
         VIEWS.put(s.id(), new Known(List.copyOf(out), now));
