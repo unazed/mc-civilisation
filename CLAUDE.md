@@ -343,15 +343,21 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Work's "h a day", a carried link's length on the Logistics page) closes the menu and draws the
   paths in the world for 30 s, or until one of the mod's screens opens (`WalkRequestPayload` →
   `Walking.trace` plans them again → `WalkTracePayload`, `WorldOverlay.drawTrace`).
-- **Beds** (`Homes`): a bed is its villager's own (`VillagerRecord.bed`, saved). They keep it while it's
-  still a usable bed they can walk to (found unable to for 10 s, `Homes.stillTheirs`, and they're homeless; reach is the body's own last answer, else the Town Hall's check, `Homes.inReach`, so they aren't handed beds nobody can get to), whatever beds are added or broken around it; a House's
-  capacity is filled by owned beds first. Only villagers without one are given a bed (longest-serving
-  first, proper before makeshift, nobody's beds before one whose owner can't use it just now). A
-  villager left with none keeps the claim until someone else has that bed, so a room that's open for
-  a moment gives everyone their own bed back. Placing or breaking a bed on a settlement's ground
-  re-runs housing on the next tick (`Homes.touched`, from `SettlementIntegrity`'s block events). A bed
-  marked occupied with nobody asleep in it is unmarked by its owner's sleep goal, and a body removed
-  for good gets up first (`ConcordVillager.remove`): a stale mark used to stop anyone sleeping there.
+- **Beds** (`Homes`): reach is judged from the Town Hall alone (the owner's rule), every housing pass
+  (`Homes.checkFromHall`): one path from the Hall to each building with beds (floor beside up to 6 of
+  them); a building it can't get to has every bed marked out of reach (`Access.cutOff`) and everyone
+  in it is unhoused. Inside one it can, each bed is checked by itself (at once if it was out of reach,
+  else when stale). A body's own reach isn't asked for housing: going to bed it paths from where it
+  stands, and since a body that can't get to the Hall is stranded, a failed path to a bed the Hall
+  can reach is a fault (logged as a warning, retried in 10 s). A bed is its villager's own
+  (`VillagerRecord.bed`, saved): kept while it's still a usable bed the Hall can reach, whatever beds
+  are added or broken around it; a House's capacity is filled by owned beds first. Only villagers
+  without one are given a bed (longest-serving first, proper before makeshift, nobody's beds before
+  one whose owner can't use it just now). A villager left with none keeps the claim until someone
+  else has that bed, so a room that's open for a moment gives everyone their own bed back. Placing or
+  breaking a bed on a settlement's ground re-runs housing on the next tick (`Homes.touched`, from
+  `SettlementIntegrity`'s block events). A bed marked occupied with nobody asleep in it is unmarked by
+  its owner's sleep goal, and a body removed for good gets up first (`ConcordVillager.remove`).
 - **Names:** villagers are renamed in People → Summary; Farms, Bakehouses, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.

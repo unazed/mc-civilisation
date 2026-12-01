@@ -225,6 +225,11 @@ public final class Access {
         return m == null ? null : m.get(key);
     }
 
+    /** Writes down that a destination can't be reached, as found some other way (the building it's in can't be). */
+    public static void cutOff(PathfinderMob mob, UUID key, Destination d) {
+        record(mob, key, d, false);
+    }
+
     private static void record(PathfinderMob mob, UUID key, Destination d, boolean ok) {
         Known before = REACH.computeIfAbsent(key, u -> new HashMap<>())
                 .put(d.key(), new Known(ok, mob.level().getGameTime()));

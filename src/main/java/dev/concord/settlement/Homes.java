@@ -29,13 +29,17 @@ import java.util.UUID;
 /**
  * Where a settlement's villagers sleep. Beds in a House count fully, up to what its floor area
  * allows; beds lining any other structure's working space are makeshift and count half. A bed only
- * counts if there's floor beside it inside the working space ({@link Access}), and a villager only
- * gets one they haven't been found unable to walk to: from where their body is, or from the Town
- * Hall if it isn't loaded. So a bed nobody can reach houses nobody, and housing (loyalty) drops.
+ * counts if there's floor beside it inside the working space ({@link Access}).
+ *
+ * <p>Reach is judged from the Town Hall alone, every housing pass ({@link #checkFromHall}): one
+ * path from the Hall's working space to each building with beds. A building it can't get to
+ * houses nobody, so everyone in it is unhoused and housing (loyalty) drops; inside one it can,
+ * each bed is checked by itself, so a single walled-off bed doesn't count either. A villager's
+ * own body isn't asked: it paths from where it stands when it goes to bed, and a body that can
+ * get to the Town Hall (the stranded check) can get to anything the Hall can.
  *
  * <p>A bed is its villager's own (VillagerRecord.bed, saved): they keep it for as long as it's
- * still a usable bed they can walk to (found unable to for 10 s and it's lost: they're homeless),
- * whatever beds are added or taken away around it, and a
+ * still a usable bed the Hall can reach, whatever beds are added or taken away around it, and a
  * House's capacity is filled by the beds that are somebody's first. Only villagers without one
  * are given a bed: longest-serving first, proper beds before makeshift ones, and beds that are
  * nobody's before one whose owner can't use it just now. A villager left with no bed keeps the
@@ -43,8 +47,8 @@ import java.util.UUID;
  * everyone their own bed back.
  */
 public final class Homes {
-    /** A bed (its head block), how good a home it is (1 or makeshift), and the House it's in, if any. */
-    public record Bed(BlockPos head, double quality, BlockPos house, Access.Destination access) {
+    /** A bed (its head block), how good a home it is (1 or makeshift), the House it's in, if any, and the structure whose room it's in. */
+    public record Bed(BlockPos head, double quality, BlockPos house, Access.Destination access, BlockPos building) {
     }
 
     /** What a House bed is doing: someone's home, free, past what the floor allows, or unusable. */
@@ -106,32 +110,9 @@ public final class Homes {
         return r;
     }
 
-    /**
-     * Whether a bed counts as within a villager's reach: what their own body last found, and where
-     * that isn't known (never tried, or too long ago) what the Town Hall's check found. Unknown to
-     * both counts as reachable. So someone who's lost a bed isn't handed the next one nobody can
-     * get to, nor the same one back once their own failed walk is forgotten.
-     */
-    private static boolean inReach(UUID who, UUID hall, BlockPos bed, long now) {
-        Boolean a = Access.answer(who, bed, now);
-        if (a == null && !who.equals(hall)) a = Access.answer(hall, bed, now);
-        return a == null || a;
-    }
-
-    /** How long a villager's own bed can be out of their reach before it stops being theirs (ticks). */
-    private static final long LOST_AFTER = 200;
-    /** Since when each villager has been found unable to walk to their own bed. */
-    private static final Map<UUID, Long> CUT_OFF = new HashMap<>();
-
-    /** Whether a villager keeps their own bed: while they can reach it, and for 10 s after they're found unable to. */
-    private static boolean stillTheirs(UUID villager, boolean reachable, long now) {
-        if (reachable) {
-            CUT_OFF.remove(villager);
-            return true;
-        }
-        long since = CUT_OFF.computeIfAbsent(villager, k -> now);
-        if (now < since) CUT_OFF.put(villager, since = now); // another world's clock
-        return now - since < LOST_AFTER;
+    /** Whether the Town Hall's check has a bed within reach: unknown (not checked yet) counts as reachable. */
+    private static boolean inReach(UUID hall, BlockPos bed, long now) {
+        return !Boolean.FALSE.equals(Access.answer(hall, bed, now));
     }
 
     /** Settlements where a bed was placed or broken: their housing is worked out again on the next tick, not the next pass. */
@@ -199,7 +180,7 @@ public final class Homes {
                 int cap = Housing.capacity(floor, ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get());
                 List<Bed> extra = new ArrayList<>();
                 for (int i = 0; i < beds.size(); i++) {
-                    Bed bed = new Bed(beds.get(i).key(), 1.0, c, beds.get(i));
+                    Bed bed = new Bed(beds.get(i).key(), 1.0, c, beds.get(i), c);
                     if (i < cap) proper.add(bed);
                     else extra.add(bed);
                 }
@@ -208,7 +189,7 @@ public final class Homes {
                 noFloor.put(c, blocked);
                 houseStats.put(c, new int[]{floor, cap});
             } else {
-                for (Access.Destination b : beds) makeshift.add(new Bed(b.key(), makeshiftQuality, null, b));
+                for (Access.Destination b : beds) makeshift.add(new Bed(b.key(), makeshiftQuality, null, b, c));
             }
         }
 
@@ -216,17 +197,13 @@ public final class Homes {
         Map<BlockPos, String> residentOf = new HashMap<>();
         List<Bed> free = new ArrayList<>(proper);
         free.addAll(makeshift);
-        // Judged by their own body if it's loaded, otherwise from the Town Hall.
-        // (A stranded body is judged from the Town Hall too: being stuck isn't held against them.)
-        java.util.function.Function<VillagerRecord, UUID> judge =
-                v -> v.entity() != null && level.getEntity(v.entity()) != null && !Stranded.is(v.id()) ? v.entity() : hall;
         // Their own bed first, while it's still a bed they can use.
         for (VillagerRecord v : data.villagersOf(s)) {
             if (v.bed() == null) continue;
             for (int i = 0; i < free.size(); i++) {
                 Bed b = free.get(i);
                 if (!b.head().equals(v.bed())) continue;
-                if (stillTheirs(v.id(), inReach(judge.apply(v), hall, b.head(), now), now)) {
+                if (inReach(hall, b.head(), now)) {
                     homes.put(v.id(), b);
                     residentOf.put(b.head(), v.name());
                     free.remove(i);
@@ -238,10 +215,9 @@ public final class Homes {
         for (int pass = 0; pass < 2; pass++) {
             for (VillagerRecord v : data.villagersOf(s)) {
                 if (homes.containsKey(v.id())) continue;
-                UUID who = judge.apply(v);
                 for (int i = 0; i < free.size(); i++) {
                     Bed b = free.get(i);
-                    if (pass == 0 && owned.contains(b.head()) || !inReach(who, hall, b.head(), now)) continue;
+                    if (pass == 0 && owned.contains(b.head()) || !inReach(hall, b.head(), now)) continue;
                     homes.put(v.id(), b);
                     residentOf.put(b.head(), v.name());
                     free.remove(i);
@@ -274,16 +250,43 @@ public final class Homes {
         return st.getBlock() instanceof BedBlock ? head.relative(st.getValue(BedBlock.FACING).getOpposite()) : head;
     }
 
-    /** Re-checks (when stale) whether the Town Hall's working space has a path to each of these beds. */
+    /**
+     * The Town Hall's reach check, every housing pass: one path from its working space to each
+     * building these beds are in (to floor beside any of them). A building it can't get to has
+     * every bed in it written down as out of reach. Inside one it can, each bed is checked by
+     * itself: straight away if it was out of reach or never checked, otherwise when its answer is stale.
+     */
     public static void checkFromHall(ServerLevel level, ConcordData data, Settlement s, List<Bed> beds) {
         if (beds.isEmpty()) return;
         Villagers.hallSpot(level, data, s).ifPresent(p -> {
             var probe = Access.fromHall(level, RoomScanner.unpackX(p) + 0.5, RoomScanner.unpackY(p), RoomScanner.unpackZ(p) + 0.5);
             if (probe == null) return;
             UUID key = Access.hallKey(s.id());
-            for (Bed b : beds) Access.refresh(probe, key, b.access());
+            long now = level.getGameTime();
+            Map<BlockPos, List<Bed>> buildings = new LinkedHashMap<>();
+            for (Bed b : beds) buildings.computeIfAbsent(b.building(), c -> new ArrayList<>()).add(b);
+            buildings.forEach((building, inside) -> {
+                List<BlockPos> blocks = new ArrayList<>(), spots = new ArrayList<>();
+                // Floor beside a few of its beds, spread through the building: a failed path is the dear kind.
+                int step = Math.max(1, (inside.size() + BUILDING_TRIES - 1) / BUILDING_TRIES);
+                for (int i = 0; i < inside.size(); i += step) {
+                    Bed b = inside.get(i);
+                    blocks.addAll(b.access().blocks());
+                    if (!b.access().spots().isEmpty() && !spots.contains(b.access().spots().get(0))) spots.add(b.access().spots().get(0));
+                }
+                Boolean ok = Access.check(probe, key, new Access.Destination(building, blocks, spots));
+                if (ok == null) return; // can't tell right now
+                for (Bed b : inside) {
+                    if (!ok) Access.cutOff(probe, key, b.access());
+                    else if (!Boolean.TRUE.equals(Access.answer(key, b.head(), now))) Access.check(probe, key, b.access());
+                    else Access.refresh(probe, key, b.access());
+                }
+            });
         });
     }
+
+    /** How many of a building's beds the Town Hall tries to path to before calling it out of reach. */
+    private static final int BUILDING_TRIES = 6;
 
     /** The head block of a bed at pos (either half), or null if there's no bed. */
     private static BlockPos bedHead(ServerLevel level, BlockPos pos) {

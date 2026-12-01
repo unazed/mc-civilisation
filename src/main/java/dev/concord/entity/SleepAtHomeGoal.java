@@ -24,8 +24,10 @@ import java.util.UUID;
  * <p>
  * Walks to floor beside the bed inside its structure's working space, never the bed itself, and
  * only along a complete path ({@link Access}); a path "to the bed" could end outside, behind the
- * wall it's against. With no complete path the villager gives up for a while, and Homes may give
- * the bed to someone who can reach it.
+ * wall it's against. Whether the bed can be reached at all is the Town Hall's check (Homes); the
+ * villager just paths there from where they stand. With no complete path they try again in a
+ * while and it's logged as a fault: a body that can't get to the Town Hall is stranded and
+ * doesn't come this far.
  */
 public class SleepAtHomeGoal extends Goal implements Described {
     /** From the middle of either half: covers beside it, diagonally, and one block lower (a top bunk). */
@@ -132,8 +134,13 @@ public class SleepAtHomeGoal extends Goal implements Described {
                 giveUpUntil = villager.tickCount + GIVE_UP_TICKS;
                 villager.getNavigation().stop();
                 if (villager.level() instanceof ServerLevel sl) {
-                    DebugLog.log(sl.getServer(), "sleep", villager.getName().getString() + " can't reach their bed at "
-                            + bed.toShortString() + ", trying again in " + GIVE_UP_TICKS / 20 + " s");
+                    // The Town Hall can reach this bed (or it wouldn't be theirs), and a body that can't
+                    // reach the Town Hall is stranded and never gets here: so this shouldn't happen.
+                    String what = villager.getName().getString() + " found no path to their bed at " + bed.toShortString()
+                            + " from " + villager.blockPosition().toShortString() + ", though the Town Hall has one; trying again in "
+                            + GIVE_UP_TICKS / 20 + " s";
+                    DebugLog.log(sl.getServer(), "sleep", what);
+                    dev.concord.Concord.LOGGER.warn(what);
                 }
             } else {
                 villager.getNavigation().moveTo(path, 0.6);

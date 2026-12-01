@@ -82,14 +82,7 @@ public final class Meals {
      * they are, and that the Town Hall can reach every usable bed (standing in for unloaded villagers).
      */
     private static void checkReach(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
-        for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
-            Homes.Bed bed = Homes.homeOf(v.id());
-            if (bed == null || v.entity() == null || Stranded.is(v.id())) continue;
-            if (level.getEntity(v.entity()) instanceof net.minecraft.world.entity.PathfinderMob mob && !mob.isSleeping()) {
-                Access.refresh(mob, bed.access());
-            }
-        }
-        Homes.checkFromHall(level, data, s, homes.usable());
+        Homes.checkFromHall(level, data, s, homes.usable()); // beds are judged from the Town Hall alone
     }
 
     // ---- food values ----
