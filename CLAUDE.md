@@ -161,7 +161,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Newborns rest 5 d before they can check, parents 3 d after a birth (`restUntil`). Traits are 0..1; old villagers derive them from their UUID. Traces `BirthCheck` and `Born` carry every draw,
   so they replay. Not in the forecast yet. Config `[births]`.
 - **Walking** (`TravelModule`, pure; `Walking` in the game; not the teleport `Travel`): path lengths
-  (stand-in, kept a day) home↔Hall↔work and farm→nearest stockpile; a day's walks × a multiplier
+  (stand-in, kept a day; arriving is standing anywhere in the 3 × 3 × 3 around the target block)
+  home↔Hall↔work and farm→nearest stockpile; a day's walks × a multiplier
   drawn around the learnt real/planned ratio (`SettlementEcon.walking`). Inside work hours it cuts
   the shift (bodiless harvests as a tick budget, desk research); outside it counts as work
   (`VillagerRecord.walked`, fed into hunger and fatigue). Farmers in the world carry harvests
@@ -195,6 +196,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   path (crops growing). So a reach check through a villager's own navigation clobbers what it's
   following. Follow with the villager's navigation (`Access.path`); check reach with the per-level
   stand-in planner (`Access.check`, `Access.refresh`). Never mix the two.
+- Asked for a path to a solid block, `GroundPathNavigation.createPath(BlockPos, int)` aims at the first
+  free space above it, and `PathFinder` counts arrival as within `accuracy` blocks (Manhattan) of that:
+  on top of the block. So never path to a controller: path to stand spots with accuracy 0
+  (`createPath(Set<BlockPos>, 0)` takes several and stops at the first reached). `Walking.length`
+  measured to controllers until this was found, so every walk ending at a Town Hall or Stockpile
+  indoors came back unmeasured and cost nothing.
 - The node budget is follow range × 16 × `maxVisitedNodesMultiplier`, which vanilla never resets
   (villagers set 2.5×). Long walks failing as partial paths usually means the budget.
 - Villagers don't push or get pushed by players and villagers (`ConcordVillager.push`/`doPush`):

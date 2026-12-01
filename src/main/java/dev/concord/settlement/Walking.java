@@ -17,9 +17,11 @@ import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -74,7 +76,12 @@ public final class Walking {
         return total;
     }
 
-    /** Length in blocks of the path from a stand spot to beside a block, or NaN when there's none. Kept for a day. */
+    /**
+     * Length in blocks of the path from a stand spot to a block, or NaN when there's none. Arriving
+     * means standing anywhere in the 3 × 3 × 3 around the block, so a controller needn't be met
+     * squarely or stood on. (Asked for a path to a solid block, vanilla aims at the space above it
+     * and only counts a walker within a block of that: on top of it.) Kept for a day.
+     */
     public static double length(ServerLevel level, BlockPos from, BlockPos to) {
         if (from == null || to == null) return Double.NaN;
         Key key = new Key(SettlementService.dimensionId(level), from.asLong(), to.asLong());
@@ -83,12 +90,22 @@ public final class Walking {
         if (k != null && now - k.at() < FRESH) return k.blocks();
         double blocks = Double.NaN;
         PathfinderMob probe = Access.probe(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
-        if (probe != null) {
-            Path p = probe.getNavigation().createPath(to, 1);
+        Set<BlockPos> spots = around(level, to);
+        if (probe != null && !spots.isEmpty()) {
+            Path p = probe.getNavigation().createPath(spots, 0);
             if (p != null && p.canReach()) blocks = length(p);
         }
         LENGTHS.put(key, new Known(blocks, now));
         return blocks;
+    }
+
+    /** The standable cells in the 3 × 3 × 3 around a block (the block's own cell too, when it's one). */
+    public static Set<BlockPos> around(ServerLevel level, BlockPos pos) {
+        Set<BlockPos> out = new HashSet<>();
+        for (BlockPos c : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+            if (Access.standable(level, c)) out.add(c.immutable());
+        }
+        return out;
     }
 
     /** Somewhere to stand by a block: the nearest standable cell within two blocks, or null. */
