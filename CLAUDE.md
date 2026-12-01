@@ -306,7 +306,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   birth traces replay. `Births.age` gives each villager a birthday and lifespan once
   (`villagers.lifespanDays` ± `lifespanSpread`) and `Villagers.oldAge` ends them. The forecast doesn't age.
 - **Sleep** (`settlement/Sleep`): work only adds fatigue (`Fatigue.afterWork` at day roll); sleep takes
-  it off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`). `Sleep.wantsRest`:
+  it off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`; 1 fatigue an hour by default, the owner's call). `Sleep.wantsRest`:
   off shift and night, or a nap past the threshold when not at a sitting. Bodies: housed (a bed from
   `Homes.homeOf`) sleep in it with the old walking code; unhoused lie down (`Pose.SLEEPING` only, no
   sleeping pos): it rests them exactly as a bed does (the owner's call; `roughSleep` is gone). Without a body: counted by the same rule. The forecast still rests by

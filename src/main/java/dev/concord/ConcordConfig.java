@@ -245,11 +245,11 @@ public final class ConcordConfig {
 
     public static final ModConfigSpec.DoubleValue SLEEP_REST = BUILDER
             .comment("Fatigue lost for each whole block of sleepHours asleep in one stretch.")
-            .defineInRange("restPerSleep", 2.0, 0.0, 100.0);
+            .defineInRange("restPerSleep", 1.0, 0.0, 100.0);
 
     public static final ModConfigSpec.DoubleValue SLEEP_HOURS = BUILDER
             .comment("Hours asleep, in one stretch, that take restPerSleep off.")
-            .defineInRange("sleepHours", 4.0, 0.1, 24.0);
+            .defineInRange("sleepHours", 1.0, 0.1, 24.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_THRESHOLD = BUILDER
             .comment("Fatigue a villager carries before their output drops.")
