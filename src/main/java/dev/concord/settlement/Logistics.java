@@ -34,7 +34,9 @@ import java.util.UUID;
  *
  * <p>With Logistics researched a farm also supplies itself: a harvest is resown out of the
  * farmer's hands, and a haul leaves them the seed the farm's empty plots are waiting for. What's
- * left is shared out over the stockpiles the farm delivers to (see {@link #round}).
+ * left is shared out good by good (see {@link #round}): each good has a list of rules, in order,
+ * saying where it goes and how much (the farm's own, written in its screen, else a default over
+ * the stockpiles it delivers to). A rule only sends to a stockpile the farm is linked to.
  */
 public final class Logistics {
     private static final long FRESH = 100;
@@ -112,8 +114,173 @@ public final class Logistics {
         return out;
     }
 
-    /** One stop of a haul: the stockpile, where to stand by it, and what to put in. */
-    public record Stop(BlockPos store, Access.Destination at, Map<Item, Integer> goods) {
+    // ---- a farm's goods and their rules ----
+
+    public static final String SELF = Distribution.SELF;
+
+    /** How many harvests are tried to learn what a crop gives, and in how many of them an item must turn up to count. */
+    private static final int ROLLS = 16, COMMON = 4;
+    private static final Map<net.minecraft.world.level.block.Block, List<Item>> DROPS = new HashMap<>();
+
+    private static String id(BlockPos store) {
+        return String.valueOf(store.asLong());
+    }
+
+    private static long day(ServerLevel level) {
+        return Math.floorDiv(level.getDayTime(), 24000L);
+    }
+
+    /** What a ripe crop usually drops: its produce first, its seed last. */
+    private static List<Item> drops(ServerLevel level, BlockPos at, net.minecraft.world.level.block.CropBlock crop, Item seed) {
+        return DROPS.computeIfAbsent(crop, c -> {
+            Map<Item, Integer> seen = new LinkedHashMap<>();
+            net.minecraft.world.level.block.state.BlockState ripe = crop.getStateForAge(crop.getMaxAge());
+            for (int i = 0; i < ROLLS; i++) {
+                java.util.Set<Item> once = new java.util.HashSet<>();
+                for (ItemStack d : net.minecraft.world.level.block.Block.getDrops(ripe, level, at, null)) {
+                    if (!d.isEmpty() && once.add(d.getItem())) seen.merge(d.getItem(), 1, Integer::sum);
+                }
+            }
+            List<Item> out = new ArrayList<>();
+            seen.forEach((item, n) -> {
+                if (n >= COMMON && item != seed) out.add(item);
+            });
+            if (seen.getOrDefault(seed, 0) >= COMMON) out.add(seed);
+            return List.copyOf(out);
+        });
+    }
+
+    /** The goods a farm gives (item ids): what the crops in its mix and on its plots drop, and anything it has rules for. */
+    public static List<String> goods(ServerLevel level, ConcordData data, BlockPos farm) {
+        String dim = SettlementService.dimensionId(level);
+        java.util.Set<String> crops = new java.util.LinkedHashSet<>();
+        Planting.mix(level, data, farm).forEach((crop, share) -> {
+            if (share > 0) crops.add(crop);
+        });
+        crops.addAll(new java.util.TreeSet<>(Planting.counts(level, Farms.plots(level, data, dim, farm)).keySet()));
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (String c : crops) {
+            Item seed = Planting.item(c);
+            if (!(seed instanceof net.minecraft.world.item.BlockItem bi) || !(bi.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop)) continue;
+            for (Item item : drops(level, farm, crop, seed)) out.add(Planting.id(item));
+        }
+        out.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
+        return new ArrayList<>(out);
+    }
+
+    /** Every farm's goods, for the logistics page. */
+    public static List<dev.concord.network.AdminSnapshotPayload.Exports> exports(ServerLevel level, ConcordData data, Settlement s) {
+        List<dev.concord.network.AdminSnapshotPayload.Exports> out = new ArrayList<>();
+        for (BlockPos farm : Farms.farmsOf(level, data, s)) {
+            out.add(new dev.concord.network.AdminSnapshotPayload.Exports(farm, goods(level, data, farm)));
+        }
+        return out;
+    }
+
+    /** A good's rules until the chief writes others: the farm keeps its own seed, then each stockpile in order takes what's left. */
+    private static List<Distribution.Rule> defaults(boolean self, String good, List<BlockPos> order) {
+        List<Distribution.Rule> out = new ArrayList<>();
+        if (self && Planting.isSeed(good)) out.add(new Distribution.Rule(SELF, Distribution.Kind.MAX, 0));
+        for (BlockPos c : order) out.add(new Distribution.Rule(id(c), Distribution.Kind.REST, 0));
+        return out;
+    }
+
+    /** A farm's rules for a good: its own list, else the default over the stockpiles it delivers to. */
+    public static List<Distribution.Rule> rules(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, String good) {
+        return rules(level, data, s, farm, good, deliveryOrder(level, data, s, farm, farm));
+    }
+
+    /** As above, with the farm's delivery order already worked out (it costs a look at every stockpile). */
+    private static List<Distribution.Rule> rules(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, String good, List<BlockPos> order) {
+        List<Distribution.Rule> own = data.rules(SettlementService.dimensionId(level), farm, good);
+        return own != null ? own : defaults(selfSupplies(data, s), good, order);
+    }
+
+    /** Whether a farm keeps this seed for itself: farms supply themselves, and its rules for the seed still say so. */
+    public static boolean keeps(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, String seed) {
+        if (!selfSupplies(data, s)) return false;
+        List<Distribution.Rule> own = data.rules(SettlementService.dimensionId(level), farm, seed);
+        if (own == null) return Planting.isSeed(seed);
+        for (Distribution.Rule r : own) if (r.to().equals(SELF)) return true;
+        return false;
+    }
+
+    /** A sower's seed as far as the farm keeps it: null where farms don't supply themselves. */
+    public static Planting.Hand own(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, Planting.Hand hand) {
+        if (hand == null || !selfSupplies(data, s)) return null;
+        return new Planting.Hand() {
+            @Override
+            public List<ItemStack> holding() {
+                List<ItemStack> out = new ArrayList<>();
+                for (ItemStack it : hand.holding()) {
+                    if (!it.isEmpty() && keeps(level, data, s, farm, Planting.id(it.getItem()))) out.add(it);
+                }
+                return out;
+            }
+
+            @Override
+            public boolean useUp(Item seed) {
+                return keeps(level, data, s, farm, Planting.id(seed)) && hand.useUp(seed);
+            }
+        };
+    }
+
+    /** The farm screen's Distribution section: each good's rules, and where a rule can send to. */
+    public static dev.concord.network.FarmViewPayload.Sharing sharing(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
+        if (!unlocked(data, s)) return dev.concord.network.FarmViewPayload.Sharing.NONE;
+        List<dev.concord.network.FarmViewPayload.Dest> places = new ArrayList<>();
+        places.add(new dev.concord.network.FarmViewPayload.Dest(SELF, ""));
+        List<BlockPos> order = deliveryOrder(level, data, s, farm, farm);
+        for (BlockPos c : order) places.add(new dev.concord.network.FarmViewPayload.Dest(id(c), Naming.of(level, c)));
+        List<dev.concord.network.FarmViewPayload.Good> goods = new ArrayList<>();
+        for (String good : goods(level, data, farm)) {
+            List<Distribution.Rule> list = rules(level, data, s, farm, good, order);
+            List<dev.concord.network.FarmViewPayload.Rule> rows = new ArrayList<>();
+            for (Distribution.Rule r : list) rows.add(new dev.concord.network.FarmViewPayload.Rule(r.to(), r.kind().name(), r.value()));
+            goods.add(new dev.concord.network.FarmViewPayload.Good(good, rows, dev.concord.sim.logistics.Rules.leaves(list, SELF)));
+        }
+        return new dev.concord.network.FarmViewPayload.Sharing(true, places, goods);
+    }
+
+    /** A change to a good's rules from the farm screen. The first change turns the default into the farm's own list. */
+    public static void edit(ServerPlayer player, dev.concord.network.RulePayload p) {
+        if (!(player.level() instanceof ServerLevel level) || !level.isLoaded(p.farm()) || !Farms.isFarm(level, p.farm())) return;
+        if (player.distanceToSqr(p.farm().getCenter()) > 16 * 16) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(p.farm()));
+        if (owner.isEmpty() || !SettlementService.canBuild(player, data, owner.get()) || !unlocked(data, owner.get())) return;
+        Settlement s = owner.get();
+        net.minecraft.resources.ResourceLocation item = net.minecraft.resources.ResourceLocation.tryParse(p.good());
+        if (item == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(item)) return;
+        List<BlockPos> order = deliveryOrder(level, data, s, p.farm(), p.farm());
+        List<Distribution.Rule> now = rules(level, data, s, p.farm(), p.good(), order);
+        java.util.Set<String> places = new java.util.HashSet<>();
+        places.add(SELF);
+        for (BlockPos c : order) places.add(id(c));
+        List<Distribution.Rule> next = now;
+        try {
+            next = switch (p.action()) {
+                case "add" -> places.contains(p.arg()) ? dev.concord.sim.logistics.Rules.add(now, p.arg()) : now;
+                case "remove" -> dev.concord.sim.logistics.Rules.remove(now, p.index());
+                case "up" -> dev.concord.sim.logistics.Rules.move(now, p.index(), -1);
+                case "down" -> dev.concord.sim.logistics.Rules.move(now, p.index(), 1);
+                case "to" -> places.contains(p.arg()) ? dev.concord.sim.logistics.Rules.retarget(now, p.index(), p.arg()) : now;
+                case "kind" -> dev.concord.sim.logistics.Rules.kind(now, p.index(), Distribution.Kind.valueOf(p.arg()));
+                case "value" -> dev.concord.sim.logistics.Rules.value(now, p.index(), Double.parseDouble(p.arg()));
+                default -> now;
+            };
+        } catch (IllegalArgumentException e) {
+            // not a kind or a number: nothing changes
+        }
+        if (next != now) data.setRules(dim, p.farm(), p.good(), next);
+        dev.concord.block.FarmControllerBlock.sendView(player, level, p.farm(), true);
+    }
+
+    // ---- hauls ----
+
+    /** One stop of a haul: the stockpile, where to stand by it, what to put in, and the farm whose rules sent it (null: none). */
+    public record Stop(BlockPos store, Access.Destination at, Map<Item, Integer> goods, BlockPos farm) {
     }
 
     /**
@@ -122,8 +289,6 @@ public final class Logistics {
      */
     public record Round(List<Stop> stops, Map<Item, Integer> spare, boolean full) {
     }
-
-    private static final String SELF = "self";
 
     /** The stockpiles a load can go to, in the order they're tried: the farm's list, else the nearest by path, then the others by distance. */
     private static List<BlockPos> deliveryOrder(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos from) {
@@ -138,13 +303,22 @@ public final class Logistics {
     }
 
     /**
-     * Plans a farmer's haul of what they carry: every good shared out by the rule cascade
-     * (Distribution), the farm itself first where farms supply themselves, then the stockpiles in
-     * order, each taking what it has room for and passing the rest on. done are stockpiles this
-     * haul has already been to; blocked ones couldn't be walked to. farm may be null (no farm now).
+     * Plans a farmer's haul of what they carry: every good shared out by its rules (Distribution),
+     * each destination taking its cut and what it has room for and passing the rest on. The farm
+     * itself takes the seed its empty plots are waiting for. done are stockpiles this haul has
+     * already been to; blocked ones couldn't be walked to. farm may be null (no farm now): then
+     * every stockpile takes what's left, the nearest first.
      */
     public static Round round(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos from, List<ItemStack> load,
                               Set<BlockPos> done, Set<BlockPos> blocked) {
+        return plan(level, data, s, farm, from, load, done, blocked, true, true);
+    }
+
+    /** As {@link #round}; hands: someone's carrying it, so the farm can keep seed in them. owe: what shares are left owed is remembered. */
+    private static Round plan(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos from, List<ItemStack> load,
+                              Set<BlockPos> done, Set<BlockPos> blocked, boolean hands, boolean owe) {
+        String dim = SettlementService.dimensionId(level);
+        long day = day(level);
         Map<String, Long> goods = new LinkedHashMap<>();
         Map<String, ItemStack> kinds = new HashMap<>();
         for (ItemStack it : load) {
@@ -157,12 +331,6 @@ public final class Logistics {
         Map<String, Stockpile> open = new LinkedHashMap<>();
         Map<String, Stop> places = new HashMap<>();
         boolean unseen = false;
-        List<Distribution.Rule> rules = new ArrayList<>();
-        Map<String, Long> wanted = Map.of();
-        if (farm != null && selfSupplies(data, s)) {
-            wanted = Planting.wanted(level, data, farm, Planting.seedsIn(load).keySet());
-            rules.add(new Distribution.Rule(SELF, Distribution.Kind.MAX, 0));
-        }
         for (BlockPos c : order) {
             if (done.contains(c)) continue;
             Access.Destination at = blocked.contains(c) ? null : Jobs.stockpileDestination(level, data, s, c);
@@ -171,20 +339,35 @@ public final class Logistics {
                 unseen = true;
                 continue;
             }
-            String id = String.valueOf(c.asLong());
-            open.put(id, sp.get());
-            places.put(id, new Stop(c, at, new LinkedHashMap<>()));
-            rules.add(new Distribution.Rule(id, Distribution.Kind.REST, 0));
+            open.put(id(c), sp.get());
+            places.put(id(c), new Stop(c, at, new LinkedHashMap<>(), farm));
         }
-        Map<String, Long> keep = wanted;
-        Distribution.Plan plan = Distribution.plan(goods, good -> rules, (to, good) -> {
-            if (to.equals(SELF)) {
-                long n = keep.getOrDefault(good, 0L);
-                return new Distribution.Taker(n, n);
-            }
-            long room = room(open.get(to), kinds.get(good));
-            return new Distribution.Taker(room, room);
-        }, good -> new Distribution.Tally(), SELF);
+        boolean self = farm != null && hands && selfSupplies(data, s);
+        java.util.Set<String> kept = new java.util.HashSet<>();
+        if (self) {
+            for (String seed : Planting.seedsIn(load).keySet()) if (keeps(level, data, s, farm, seed)) kept.add(seed);
+        }
+        Map<String, Long> keep = self ? Planting.wanted(level, data, farm, kept) : Map.of();
+        Map<String, Distribution.Tally> counts = new HashMap<>();
+        Distribution.Plan plan = Distribution.plan(goods,
+                good -> farm == null ? defaults(false, good, order) : rules(level, data, s, farm, good, order),
+                (to, good) -> {
+                    if (to.equals(SELF)) {
+                        long n = keep.getOrDefault(good, 0L);
+                        return new Distribution.Taker(n, n);
+                    }
+                    Stockpile sp = open.get(to);
+                    if (sp == null) return null;
+                    long room = room(sp, kinds.get(good));
+                    return new Distribution.Taker(room, room);
+                },
+                // A copy: the day's count only grows by what's really put in (unload).
+                good -> counts.computeIfAbsent(good, g -> farm == null ? new Distribution.Tally() : data.sent(dim, farm, g, day).copy()),
+                SELF);
+        if (farm != null && owe) {
+            counts.forEach((good, planned) -> data.sent(dim, farm, good, day).keepOwed(planned));
+            data.sentChanged();
+        }
         List<Stop> stops = new ArrayList<>();
         for (Distribution.Stop st : plan.stops()) {
             Stop stop = places.get(st.to());
@@ -203,6 +386,14 @@ public final class Logistics {
         return n;
     }
 
+    /** Counts goods put into a stockpile against the day's amounts of the farm that sent them. */
+    private static void sent(ServerLevel level, Stop stop, Item item, int n) {
+        if (n <= 0 || stop.farm() == null) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        data.sent(SettlementService.dimensionId(level), stop.farm(), Planting.id(item), day(level)).add(id(stop.store()), n);
+        data.sentChanged();
+    }
+
     /**
      * Puts a stop's goods into its stockpile out of the farmer's hands. What doesn't fit after all
      * stays with them: how much that was.
@@ -218,6 +409,7 @@ public final class Logistics {
             for (ItemStack part : carrier.uncarry(e.getKey(), e.getValue())) {
                 ItemStack left = sp.get().insert(part);
                 back += left.getCount();
+                sent(level, stop, e.getKey(), part.getCount() - left.getCount());
                 if (!left.isEmpty()) carrier.carry(List.of(left));
             }
         }
@@ -229,6 +421,38 @@ public final class Logistics {
         spare.forEach((item, n) -> {
             for (ItemStack part : carrier.uncarry(item, n)) Economy.gone(s, part, part.getCount());
         });
+    }
+
+    /** Whether any of a harvest nobody carries would be taken by the stockpiles its farm's rules send it to. */
+    public static boolean takes(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, List<ItemStack> drops) {
+        return !plan(level, data, s, farm, farm, drops, Set.of(), Set.of(), false, false).stops().isEmpty();
+    }
+
+    /**
+     * Shares out a harvest nobody carries straight into the stockpiles, by the farm's rules. What
+     * they don't take is thrown away. The drops are used up.
+     */
+    public static void deliver(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, List<ItemStack> drops) {
+        for (Stop stop : plan(level, data, s, farm, farm, drops, Set.of(), Set.of(), false, true).stops()) {
+            Optional<Stockpile> sp = Stockpile.open(level, stop.store());
+            if (sp.isEmpty()) continue;
+            stop.goods().forEach((item, n) -> {
+                int want = n;
+                for (ItemStack d : drops) {
+                    if (want <= 0) break;
+                    if (d.isEmpty() || !d.is(item)) continue;
+                    ItemStack part = d.split(want);
+                    want -= part.getCount();
+                    ItemStack left = sp.get().insert(part);
+                    sent(level, stop, item, part.getCount() - left.getCount());
+                    if (!left.isEmpty()) Economy.gone(s, left, left.getCount());
+                }
+            });
+        }
+        for (ItemStack d : drops) {
+            if (!d.isEmpty()) Economy.gone(s, d, d.getCount());
+            d.setCount(0);
+        }
     }
 
     /** The stockpile a farm with no list delivers to: the nearest by path, else the nearest its workers can stand by. */
@@ -292,9 +516,35 @@ public final class Logistics {
                 list.addAll(stores(level, data, s));
             }
         }
+        if (deliver && add) {
+            String store = id(p.stockpile());
+            List<BlockPos> before = new ArrayList<>(list);
+            before.remove(p.stockpile());
+            Map<String, List<Distribution.Rule>> own = data.rulesOf(dim, p.structure());
+            for (String good : goods(level, data, p.structure())) {
+                List<Distribution.Rule> mine = own.get(good);
+                if (p.goods().isEmpty() || p.goods().contains(good)) {
+                    // A good on the default list gets the new stockpile with it; one with its own has it added at the end.
+                    if (mine != null) data.setRules(dim, p.structure(), good, dev.concord.sim.logistics.Rules.add(mine, store));
+                } else if (mine == null) {
+                    // Not for this good: its list is fixed as it stood, before the stockpile joins the default.
+                    data.setRules(dim, p.structure(), good, defaults(selfSupplies(data, s), good, before));
+                }
+            }
+        }
         list.remove(p.stockpile());
         if (add) list.add(p.stockpile().immutable());
         data.setLinks(dim, p.structure(), side, list);
+        if (deliver) {
+            // A rule only sends to a stockpile the farm delivers to: the others go from its lists.
+            java.util.Set<String> linked = new java.util.HashSet<>();
+            linked.add(SELF);
+            for (BlockPos c : list) linked.add(id(c));
+            new HashMap<>(data.rulesOf(dim, p.structure())).forEach((good, mine) -> {
+                List<Distribution.Rule> kept = dev.concord.sim.logistics.Rules.keep(mine, linked);
+                if (kept != mine) data.setRules(dim, p.structure(), good, kept);
+            });
+        }
         VIEWS.remove(s.id());
         Economy.forgetPantry(s);
     }

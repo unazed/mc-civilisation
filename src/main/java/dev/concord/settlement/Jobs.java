@@ -307,8 +307,8 @@ public final class Jobs {
      * Harvests the crop on a plot, then replants it with whatever the farm's mix needs most: out of
      * the harvest itself where farms supply themselves (Logistics), else from the stockpiles. A
      * farmer in the world picks up the drops to carry (FULL if they can't carry them all); without
-     * one (simulated work) they go straight into the stockpiles, all or nothing (NO_ROOM if they
-     * wouldn't fit).
+     * one (simulated work) they're shared out straight into the stockpiles by the farm's rules, and
+     * what those don't take is thrown away (NO_ROOM, and nothing harvested, if they'd take none of it).
      */
     public static Result harvest(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Entity by) {
         BlockPos pos = plot.above();
@@ -319,14 +319,12 @@ public final class Jobs {
         int items = drops.stream().mapToInt(ItemStack::getCount).sum();
         boolean self = Logistics.selfSupplies(data, s);
         dev.concord.entity.ConcordVillager carrier = by instanceof dev.concord.entity.ConcordVillager c ? c : null;
-        List<Stockpile> stockpiles = null;
         if (carrier != null) {
             if (carrier.carriedCount() + items > ConcordConfig.FARM_CARRY.get() && carrier.carriedCount() > 0) return Result.FULL;
             Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
             carrier.carry(drops);
         } else {
-            stockpiles = Logistics.deliveryStores(level, data, s, farm);
-            if (!Haul.fits(stockpiles, drops)) return Result.NO_ROOM;
+            if (!Logistics.takes(level, data, s, farm, drops)) return Result.NO_ROOM;
             Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
         }
         level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -334,10 +332,10 @@ public final class Jobs {
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(by, st));
         BlockPos container = null;
         if (carrier != null) {
-            Planting.plant(level, data, s, farm, plot, self ? carrier : null);
+            Planting.plant(level, data, s, farm, plot, Logistics.own(level, data, s, farm, carrier));
         } else {
-            if (self) Planting.plant(level, data, s, farm, plot, Planting.hand(drops));
-            container = Haul.store(stockpiles, drops);
+            if (self) Planting.plant(level, data, s, farm, plot, Logistics.own(level, data, s, farm, Planting.hand(drops)));
+            Logistics.deliver(level, data, s, farm, drops);
             if (!self) Planting.plant(level, data, s, farm, plot);
         }
         return new Result(Outcome.DONE, container, items);

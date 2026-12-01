@@ -176,6 +176,91 @@ class LogisticsTest {
         }
     }
 
+    // ---- tallies and rule edits ----
+
+    @Test
+    void aPlanOnACopyLeavesTheDaysCountAloneUntilItIsSent() {
+        Distribution.Tally real = new Distribution.Tally();
+        List<Rule> rules = List.of(new Rule("kitchen", Kind.AMOUNT, 5), new Rule("store", Kind.REST, 0));
+        Map<String, Taker> takers = Map.of("kitchen", new Taker(LOTS, LOTS), "store", new Taker(LOTS, LOTS));
+        for (int i = 0; i < 2; i++) {
+            Distribution.Tally scratch = real.copy();
+            given(Distribution.allot(4, rules, takers::get, scratch), 0, 4, 0);
+            assertEquals(4, scratch.sent("kitchen"));
+            assertEquals(0, real.sent("kitchen"));
+        }
+        real.add("kitchen", 4);
+        given(Distribution.allot(4, rules, takers::get, real.copy()), 0, 1, 3);
+        Distribution.Tally saved = new Distribution.Tally(real.sentToday(), real.owed());
+        assertEquals(4, saved.sent("kitchen"));
+    }
+
+    @Test
+    void whatASharesPlanLeftOwedIsKept() {
+        Distribution.Tally real = new Distribution.Tally();
+        List<Rule> rules = List.of(new Rule("mill", Kind.SHARE, 0.5), new Rule("store", Kind.REST, 0));
+        Map<String, Taker> takers = Map.of("mill", new Taker(LOTS, LOTS), "store", new Taker(LOTS, LOTS));
+        Distribution.Tally scratch = real.copy();
+        given(Distribution.allot(1, rules, takers::get, scratch), 0, 0, 1);
+        real.keepOwed(scratch);
+        assertEquals(0.5, real.owed().get("mill"), 1e-9);
+        given(Distribution.allot(1, rules, takers::get, real.copy()), 0, 1, 0);
+    }
+
+    private static final List<Rule> LIST = List.of(new Rule("self", Kind.MAX, 0), new Rule("a", Kind.AMOUNT, 16), new Rule("b", Kind.REST, 0));
+
+    @Test
+    void rulesMoveUpAndDownButNotOffTheEnds() {
+        assertEquals(List.of(LIST.get(1), LIST.get(0), LIST.get(2)), Rules.move(LIST, 1, -1));
+        assertEquals(List.of(LIST.get(0), LIST.get(2), LIST.get(1)), Rules.move(LIST, 1, 1));
+        assertEquals(LIST, Rules.move(LIST, 0, -1));
+        assertEquals(LIST, Rules.move(LIST, 2, 1));
+        assertEquals(LIST, Rules.move(LIST, 1, 2));
+        assertEquals(LIST, Rules.move(LIST, 0, 2));
+        assertEquals(LIST, Rules.move(LIST, 3, -1));
+    }
+
+    @Test
+    void aDestinationIsInAListOnce() {
+        assertEquals(LIST, Rules.add(LIST, "a"));
+        assertEquals(new Rule("c", Kind.REST, 0), Rules.add(LIST, "c").get(3));
+        assertEquals(LIST, Rules.retarget(LIST, 1, "b"));
+        assertEquals(new Rule("c", Kind.AMOUNT, 16), Rules.retarget(LIST, 1, "c").get(1));
+        assertEquals(LIST, Rules.retarget(LIST, 5, "c"));
+        assertEquals(List.of(LIST.get(0), LIST.get(2)), Rules.remove(LIST, 1));
+        assertEquals(LIST, Rules.remove(LIST, -1));
+        assertEquals(List.of(LIST.get(0), LIST.get(1)), Rules.strip(LIST, "b"));
+        assertEquals(LIST, Rules.strip(LIST, "c"));
+        assertEquals(List.of(LIST.get(0), LIST.get(2)), Rules.keep(LIST, Set.of("self", "b", "z")));
+        assertTrue(Rules.keep(LIST, Set.of("self", "a", "b")) == LIST);
+    }
+
+    @Test
+    void kindsStartAtTheirOwnValuesAndValuesStayInRange() {
+        assertEquals(new Rule("b", Kind.SHARE, 0.5), Rules.kind(LIST, 2, Kind.SHARE).get(2));
+        assertEquals(new Rule("b", Kind.AMOUNT, 16), Rules.kind(LIST, 2, Kind.AMOUNT).get(2));
+        assertEquals(new Rule("a", Kind.MAX, 0), Rules.kind(LIST, 1, Kind.MAX).get(1));
+        assertEquals(LIST, Rules.kind(LIST, 1, Kind.AMOUNT));
+        List<Rule> forty = Rules.value(LIST, 1, 40);
+        assertEquals(forty, Rules.kind(forty, 1, Kind.AMOUNT));
+        assertEquals(new Rule("a", Kind.AMOUNT, 1200), Rules.value(LIST, 1, 1200.7).get(1));
+        assertEquals(new Rule("a", Kind.AMOUNT, 0), Rules.value(LIST, 1, -3).get(1));
+        assertEquals(LIST, Rules.value(LIST, 1, Double.NaN));
+        assertEquals(LIST, Rules.value(LIST, 2, 9));
+        List<Rule> share = Rules.kind(LIST, 2, Kind.SHARE);
+        assertEquals(new Rule("b", Kind.SHARE, 1), Rules.value(share, 2, 1.5).get(2));
+        assertEquals(new Rule("b", Kind.SHARE, 0.25), Rules.value(share, 2, 0.25).get(2));
+    }
+
+    @Test
+    void aListLeavesSurplusUnlessSomewhereElseTakesTheRest() {
+        assertTrue(!Rules.leaves(LIST, "self"));
+        assertTrue(Rules.leaves(Rules.remove(LIST, 2), "self"));
+        assertTrue(Rules.leaves(List.of(new Rule("self", Kind.REST, 0)), "self"));
+        assertTrue(!Rules.leaves(List.of(new Rule("a", Kind.MAX, 0)), "self"));
+        assertTrue(Rules.leaves(List.of(), "self"));
+    }
+
     // ---- layout ----
 
     private static Layout.Site site(String id, int x, int z) {

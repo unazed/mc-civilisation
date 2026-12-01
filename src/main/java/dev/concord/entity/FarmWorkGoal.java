@@ -217,7 +217,7 @@ public class FarmWorkGoal extends Goal implements Described {
                 if (farm == null) return;
                 if (Planting.empty(level, target.key())) {
                     // An empty plot: sow it, with their own seed first where farms supply themselves.
-                    if (Planting.plant(level, data, s, farm, target.key(), Logistics.selfSupplies(data, s) ? villager : null)) {
+                    if (Planting.plant(level, data, s, farm, target.key(), Logistics.own(level, data, s, farm, villager))) {
                         villager.swing(InteractionHand.MAIN_HAND);
                     } else {
                         skip.put(target.key(), villager.tickCount + SKIP_TICKS);
@@ -295,7 +295,7 @@ public class FarmWorkGoal extends Goal implements Described {
         ConcordData data = ConcordData.get(level.getServer());
         Set<Long> bad = Farms.unreachable(level, data, farm);
         boolean sow = data.settlement(v.settlementId())
-                .map(s -> Planting.canPlant(level, data, s, farm, Logistics.selfSupplies(data, s) ? villager : null)).orElse(false);
+                .map(s -> Planting.canPlant(level, data, s, farm, Logistics.own(level, data, s, farm, villager))).orElse(false);
         if (!ripe && !sow) return false;
         Set<Long> mine = dev.concord.settlement.Labour.patchOf(level, data, v);
         BlockPos best = null;

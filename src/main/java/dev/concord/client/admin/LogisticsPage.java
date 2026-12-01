@@ -3,7 +3,6 @@ package dev.concord.client.admin;
 import dev.concord.client.ClientState;
 import dev.concord.client.ui.Graph;
 import dev.concord.client.ui.Page;
-import dev.concord.client.ui.Popup;
 import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.Split;
 import dev.concord.client.ui.UiContext;
@@ -32,7 +31,10 @@ import static dev.concord.client.admin.Admin.*;
 /**
  * A settlement's structures and the links between them, as a network: who carries what where
  * (with the path's length) and who draws on which store. The selected structure's links are
- * listed beside it, and it's outlined in the world.
+ * listed beside it, and it's outlined in the world. With Logistics researched, pulling a line from
+ * one structure onto another links them, the way it's pulled: from a farm onto a stockpile the
+ * farm carries its harvest there (a small panel asks which goods), from a stockpile onto a farm or
+ * the Town Hall that structure takes from it.
  */
 public final class LogisticsPage implements Page {
     /** Blocks to a grid cell: about a chunk, so neighbours usually land in neighbouring cells. */
@@ -50,6 +52,17 @@ public final class LogisticsPage implements Page {
     private String shape = "";
     private UiContext ui;
     private boolean editable;
+    private List<AdminSnapshotPayload.Exports> exports = List.of();
+
+    /** A link from a farm to a stockpile waiting for its goods to be picked. */
+    private record Pending(BuildingView farm, BuildingView store, List<String> goods, Set<String> picked) {
+    }
+
+    private record Hit(Rect at, Runnable run) {
+    }
+
+    private Pending pending;
+    private final List<Hit> hits = new ArrayList<>();
 
     public LogisticsPage(Supplier<AdminSnapshotPayload> data, UUID id) {
         this.data = data;
@@ -69,26 +82,84 @@ public final class LogisticsPage implements Page {
         return other.block().equals(FARM) || other.block().equals(HALL);
     }
 
-    /** A link was dropped: the Town Hall just takes from the stockpile; for a farm, ask which way the goods go. */
+    /**
+     * A link was pulled from a onto b. From a farm onto a stockpile: the farm carries its harvest
+     * there, once the goods are picked. Onto a farm or the Town Hall, or from the Hall: that
+     * structure takes from the stockpile.
+     */
     private void link(String a, String b) {
         BuildingView x = byId.get(a), y = byId.get(b);
         if (ui == null || !canLink(a, b)) return;
         BuildingView store = x.block().equals(STOCKPILE) ? x : y, other = store == x ? y : x;
-        if (!other.block().equals(FARM)) {
-            send(other, store, "draw");
+        if (other != x || !other.block().equals(FARM)) {
+            send(other, store, "draw", List.of());
             return;
         }
-        List<Component> options = List.of(Component.translatable("concord.screen.logistics.link.deliver", title(store)),
-                Component.translatable("concord.screen.logistics.link.draw", title(store)),
-                Component.translatable("concord.screen.logistics.link.both"));
-        ui.popup(new Popup(ui.mouseX(), ui.mouseY(), options, -1, i -> {
-            if (i != 1) send(other, store, "deliver");
-            if (i != 0) send(other, store, "draw");
-        }));
+        List<String> goods = List.of();
+        for (AdminSnapshotPayload.Exports e : exports) if (e.structure().equals(other.pos())) goods = e.goods();
+        if (goods.isEmpty()) send(other, store, "deliver", List.of());
+        else pending = new Pending(other, store, goods, new HashSet<>(goods));
     }
 
-    private static void send(BuildingView structure, BuildingView store, String action) {
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new LinkPayload(structure.pos(), store.pos(), action));
+    private static void send(BuildingView structure, BuildingView store, String action, List<String> goods) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new LinkPayload(structure.pos(), store.pos(), action, goods));
+    }
+
+    private static String goodName(String id) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)).getDescription().getString();
+    }
+
+    /** The new link's panel, over the middle of the network: its ends, a tick for each good, Link and Cancel. */
+    private void pendingPanel(GuiGraphics g, UiContext ui, Rect area) {
+        hits.clear();
+        if (pending == null) return;
+        Pending p = pending;
+        var font = ui.font();
+        Component title = Component.translatable("concord.screen.logistics.link.title", title(p.farm()), title(p.store()));
+        Component ok = Component.translatable("concord.screen.logistics.link.ok"), cancel = Component.translatable("gui.cancel");
+        int w = Math.max(font.width(title), font.width(ok) + 16 + font.width(cancel));
+        for (String good : p.goods()) w = Math.max(w, 12 + font.width(goodName(good)));
+        w += 16;
+        int h = 8 + ROW + 4 + p.goods().size() * ROW + 6 + ROW + 4;
+        Rect r = new Rect(area.x() + (area.w() - w) / 2, area.y() + Math.max(0, (area.h() - h) / 2), w, h);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        g.fill(r.x(), r.y(), r.right(), r.bottom(), 0xF0181818);
+        g.renderOutline(r.x(), r.y(), r.w(), r.h(), 0xFF707070);
+        int x = r.x() + 8, y = r.y() + 8;
+        g.drawString(font, title, x, y, GOLD);
+        y += ROW + 4;
+        for (String good : p.goods()) {
+            boolean on = p.picked().contains(good);
+            Rect row = new Rect(x, y - 1, r.w() - 16, ROW - 1);
+            boolean hover = row.contains(ui.mouseX(), ui.mouseY());
+            g.renderOutline(x, y, 8, 8, hover ? WHITE : GREY);
+            if (on) g.fill(x + 2, y + 2, x + 6, y + 6, GOLD);
+            g.drawString(font, goodName(good), x + 12, y, on ? WHITE : GREY);
+            hits.add(new Hit(row, () -> {
+                if (!p.picked().remove(good)) p.picked().add(good);
+            }));
+            y += ROW;
+        }
+        y += 6;
+        boolean any = !p.picked().isEmpty();
+        y = button(g, ui, ok, x, y, any, () -> {
+            // Every good ticked is just a link: the list is left out, so goods the farm grows later go there too.
+            send(p.farm(), p.store(), "deliver", p.picked().size() == p.goods().size() ? List.of() : List.copyOf(p.picked()));
+            pending = null;
+        });
+        button(g, ui, cancel, x + font.width(ok) + 16, y, true, () -> pending = null);
+        g.pose().popPose();
+        hits.add(new Hit(r, () -> {
+        })); // a click on the panel itself does nothing; one outside it cancels
+    }
+
+    private int button(GuiGraphics g, UiContext ui, Component text, int x, int y, boolean on, Runnable run) {
+        Rect at = new Rect(x, y - 1, ui.font().width(text), 10);
+        boolean hover = on && at.contains(ui.mouseX(), ui.mouseY());
+        g.drawString(ui.font(), hover ? text.copy().withStyle(net.minecraft.ChatFormatting.UNDERLINE) : text, x, y, on ? LINK : DIM);
+        if (on) hits.add(new Hit(at, run));
+        return y;
     }
 
     /** The links between two structures: drawn from the first one seen, both ways if any goes back, solid if any is carried. */
@@ -183,7 +254,8 @@ public final class LogisticsPage implements Page {
         if (s == null) return;
         this.ui = ui;
         editable = s.structures().editable();
-        graph.linking(editable);
+        exports = s.structures().exports();
+        graph.linking(editable && pending == null);
         links.clear();
         g.drawString(ui.font(), name(s), a.x(), a.y(), GOLD);
         build(s);
@@ -192,6 +264,7 @@ public final class LogisticsPage implements Page {
         legend(g, ui, area.x(), area.bottom() + 4);
         split.render(g, body, ui.mouseX(), ui.mouseY());
         panel(g, ui, split.right(body), s);
+        pendingPanel(g, ui, area);
     }
 
     private static void legend(GuiGraphics g, UiContext ui, int x, int y) {
@@ -252,7 +325,7 @@ public final class LogisticsPage implements Page {
                 // A carried link is the farm's to drop; a drawn one belongs to whoever takes from the stockpile.
                 BuildingView structure = byId.get(key(l.carried() ? l.from() : l.to())), store = byId.get(key(l.carried() ? l.to() : l.from()));
                 links.act(g, ui, Component.literal("×"), r.right() - ui.font().width("×"), y, LINK,
-                        () -> send(structure, store, l.carried() ? "undeliver" : "undraw"));
+                        () -> send(structure, store, l.carried() ? "undeliver" : "undraw", List.of()));
             }
             y += ROW;
         }
@@ -262,6 +335,15 @@ public final class LogisticsPage implements Page {
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
         this.ui = ui;
+        if (pending != null) {
+            for (Hit h : hits) {
+                if (!h.at().contains(x, y)) continue;
+                h.run().run();
+                return true;
+            }
+            pending = null;
+            return true;
+        }
         if (links.click(ui, x, y)) return true;
         if (button != 0) return false;
         if (split.press(body(a), x, y)) {

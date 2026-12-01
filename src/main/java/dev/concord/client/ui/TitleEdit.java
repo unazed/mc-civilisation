@@ -68,6 +68,30 @@ public final class TitleEdit {
         return true;
     }
 
+    /**
+     * Starts editing in a box over r, for a value that isn't this edit's own text (a table cell's
+     * number, say). The host draws it with {@link #renderOpen} and passes clicks to {@link #click}
+     * while it's {@link #editing}.
+     */
+    public void open(Font font, Rect r, String current, int maxLength, Consumer<String> save) {
+        if (active != null) active.box = null;
+        box = new EditBox(font, r.x(), r.y() - 1, Math.max(r.w(), boxWidth), 14, Component.empty());
+        box.setMaxLength(maxLength);
+        box.setValue(current);
+        box.setFocused(true);
+        this.save = save;
+        active = this;
+    }
+
+    /** Draws the box of an edit started with {@link #open}, on top of what's under it. */
+    public void renderOpen(GuiGraphics g, int mouseX, int mouseY) {
+        if (!editing()) return;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        box.render(g, mouseX, mouseY, 0);
+        g.pose().popPose();
+    }
+
     /** A key for the open edit, if any: Enter saves, Esc cancels, the rest types. True when used. */
     public static boolean key(int key, int scan, int mods) {
         if (active == null || active.box == null) return false;

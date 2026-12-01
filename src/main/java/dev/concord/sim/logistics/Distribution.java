@@ -14,6 +14,9 @@ import java.util.function.Function;
  * rule takes stays where it is. "Itself" is a destination like any other.
  */
 public final class Distribution {
+    /** The id rules use for the structure doing the sharing out. */
+    public static final String SELF = "self";
+
     private Distribution() {
     }
 
@@ -41,6 +44,39 @@ public final class Distribution {
 
         public long sent(String to) {
             return sent.getOrDefault(to, 0L);
+        }
+
+        public Tally() {
+        }
+
+        /** A tally as it was saved. */
+        public Tally(Map<String, Long> sent, Map<String, Double> owed) {
+            this.sent.putAll(sent);
+            this.owed.putAll(owed);
+        }
+
+        /** A copy to plan with: a plan counts what it would send, and only what's really sent should stay counted. */
+        public Tally copy() {
+            return new Tally(sent, owed);
+        }
+
+        /** Units really sent to a destination. */
+        public void add(String to, long n) {
+            if (n > 0) sent.merge(to, n, Long::sum);
+        }
+
+        /** Takes on what a plan's copy left owed to shares. */
+        public void keepOwed(Tally planned) {
+            owed.clear();
+            owed.putAll(planned.owed);
+        }
+
+        public Map<String, Long> sentToday() {
+            return java.util.Collections.unmodifiableMap(sent);
+        }
+
+        public Map<String, Double> owed() {
+            return java.util.Collections.unmodifiableMap(owed);
         }
     }
 

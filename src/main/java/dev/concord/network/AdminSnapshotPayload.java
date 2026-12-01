@@ -419,12 +419,21 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 LinkView::new);
     }
 
+    /** The goods (item ids) a worked structure gives, for choosing which a new link carries. */
+    public record Exports(BlockPos structure, List<String> goods) {
+        public static final StreamCodec<ByteBuf, Exports> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Exports::structure,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Exports::goods,
+                Exports::new);
+    }
+
     /** A settlement's structures and the links between them; editable once Logistics is researched. */
-    public record Structures(List<BuildingView> buildings, List<LinkView> links, boolean editable) {
+    public record Structures(List<BuildingView> buildings, List<LinkView> links, boolean editable, List<Exports> exports) {
         public static final StreamCodec<ByteBuf, Structures> STREAM_CODEC = StreamCodec.composite(
                 BuildingView.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::buildings,
                 LinkView.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::links,
                 ByteBufCodecs.BOOL, Structures::editable,
+                Exports.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::exports,
                 Structures::new);
     }
 
@@ -668,7 +677,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
             List<LinkView> links = loaded ? dev.concord.settlement.Logistics.view(level, data, s) : List.of();
             list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages, births), policies, villagers, jobs,
-                    new Structures(buildings, links, dev.concord.settlement.Logistics.unlocked(data, s))));
+                    new Structures(buildings, links, dev.concord.settlement.Logistics.unlocked(data, s),
+                            loaded ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of())));
         }
         return new AdminSnapshotPayload(true, colony.name(), list, perDay,
                 dev.concord.settlement.Research.view(player.server, data, colony), timetables(data, colony));

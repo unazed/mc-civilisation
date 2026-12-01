@@ -153,7 +153,8 @@ public final class FarmView {
                     tenders.getOrDefault(fi, List.of())));
         }
         int wanted = Labour.wanted(level, data, farm);
-        return new FarmViewPayload(farm, Naming.place(level, farm), problem, new FarmViewPayload.Staff(workers, wanted, Labour.staffingLoad(level, data, farm)), rows, fields);
+        return new FarmViewPayload(farm, Naming.place(level, farm), problem, new FarmViewPayload.Staff(workers, wanted, Labour.staffingLoad(level, data, farm)),
+                new FarmViewPayload.Land(rows, fields), Logistics.sharing(level, data, s, farm));
     }
 
     /** What one harvest gives on average, after a seed is kept back to replant. */

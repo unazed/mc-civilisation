@@ -46,6 +46,16 @@ public final class ConcordData extends SavedData {
      * (the structure then uses every stockpile, and delivers to the nearest).
      */
     private final Map<String, Map<Long, long[][]>> links = new HashMap<>();
+    /** A structure's own rules for sharing out a good (by dimension, controller, good); none: the default. */
+    private final Map<String, Map<Long, Map<String, List<dev.concord.sim.logistics.Distribution.Rule>>>> rules = new HashMap<>();
+
+    /** What a structure has sent where today, a good at a time, and which day that is. */
+    private static final class Sent {
+        long day = -1;
+        final Map<String, dev.concord.sim.logistics.Distribution.Tally> goods = new HashMap<>();
+    }
+
+    private final Map<String, Map<Long, Sent>> sent = new HashMap<>();
 
     // Derived indexes (not saved).
     private final Map<UUID, UUID> colonyByOwner = new HashMap<>();
@@ -352,6 +362,44 @@ public final class ConcordData extends SavedData {
     public void forgetLinks(String dimension, BlockPos structure) {
         Map<Long, long[][]> dim = links.get(dimension);
         if (dim != null && dim.remove(structure.asLong()) != null) setDirty();
+        Map<Long, Map<String, List<dev.concord.sim.logistics.Distribution.Rule>>> r = rules.get(dimension);
+        if (r != null && r.remove(structure.asLong()) != null) setDirty();
+        Map<Long, Sent> t = sent.get(dimension);
+        if (t != null && t.remove(structure.asLong()) != null) setDirty();
+    }
+
+    /** A structure's own rules for a good, in order; null while it has none (then the default applies). */
+    public List<dev.concord.sim.logistics.Distribution.Rule> rules(String dimension, BlockPos structure, String good) {
+        Map<String, List<dev.concord.sim.logistics.Distribution.Rule>> byGood = rulesOf(dimension, structure);
+        return byGood.get(good);
+    }
+
+    /** Every good a structure has its own rules for. */
+    public Map<String, List<dev.concord.sim.logistics.Distribution.Rule>> rulesOf(String dimension, BlockPos structure) {
+        Map<Long, Map<String, List<dev.concord.sim.logistics.Distribution.Rule>>> dim = rules.get(dimension);
+        Map<String, List<dev.concord.sim.logistics.Distribution.Rule>> byGood = dim == null ? null : dim.get(structure.asLong());
+        return byGood == null ? Map.of() : java.util.Collections.unmodifiableMap(byGood);
+    }
+
+    public void setRules(String dimension, BlockPos structure, String good, List<dev.concord.sim.logistics.Distribution.Rule> list) {
+        rules.computeIfAbsent(dimension, k -> new HashMap<>()).computeIfAbsent(structure.asLong(), k -> new java.util.LinkedHashMap<>())
+                .put(good, List.copyOf(list));
+        setDirty();
+    }
+
+    /** What a structure has sent of a good today: a new count each day. Changing it needs {@link #sentChanged}. */
+    public dev.concord.sim.logistics.Distribution.Tally sent(String dimension, BlockPos structure, String good, long day) {
+        Sent s = sent.computeIfAbsent(dimension, k -> new HashMap<>()).computeIfAbsent(structure.asLong(), k -> new Sent());
+        if (s.day != day) {
+            s.day = day;
+            s.goods.values().forEach(dev.concord.sim.logistics.Distribution.Tally::newDay);
+            setDirty();
+        }
+        return s.goods.computeIfAbsent(good, k -> new dev.concord.sim.logistics.Distribution.Tally());
+    }
+
+    public void sentChanged() {
+        setDirty();
     }
 
     // ---- research ----
@@ -620,6 +668,40 @@ public final class ConcordData extends SavedData {
             ll.add(f);
         }));
         tag.put("links", ll);
+        ListTag rl = new ListTag();
+        rules.forEach((dim, byPos) -> byPos.forEach((pos, byGood) -> byGood.forEach((good, list) -> {
+            CompoundTag f = new CompoundTag();
+            f.putString("dimension", dim);
+            f.putLong("structure", pos);
+            f.putString("good", good);
+            ListTag rows = new ListTag();
+            for (dev.concord.sim.logistics.Distribution.Rule r : list) {
+                CompoundTag row = new CompoundTag();
+                row.putString("to", r.to());
+                row.putString("kind", r.kind().name());
+                row.putDouble("value", r.value());
+                rows.add(row);
+            }
+            f.put("rules", rows);
+            rl.add(f);
+        })));
+        tag.put("linkRules", rl);
+        ListTag sentList = new ListTag();
+        sent.forEach((dim, byPos) -> byPos.forEach((pos, st) -> st.goods.forEach((good, tally) -> {
+            if (tally.sentToday().isEmpty() && tally.owed().isEmpty()) return;
+            CompoundTag f = new CompoundTag();
+            f.putString("dimension", dim);
+            f.putLong("structure", pos);
+            f.putLong("day", st.day);
+            f.putString("good", good);
+            CompoundTag n = new CompoundTag(), o = new CompoundTag();
+            tally.sentToday().forEach(n::putLong);
+            tally.owed().forEach(o::putDouble);
+            f.put("sent", n);
+            f.put("owed", o);
+            sentList.add(f);
+        })));
+        tag.put("linkSent", sentList);
         ListTag wl = new ListTag();
         workplaces.forEach((dim, map) -> map.forEach((pos, w) -> {
             CompoundTag t = new CompoundTag();
@@ -683,6 +765,33 @@ public final class ConcordData extends SavedData {
             if (f.contains("from")) l[LINK_FROM] = f.getLongArray("from");
             if (f.contains("to")) l[LINK_TO] = f.getLongArray("to");
             data.links.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>()).put(f.getLong("structure"), l);
+        }
+        for (Tag t : tag.getList("linkRules", Tag.TAG_COMPOUND)) {
+            CompoundTag f = (CompoundTag) t;
+            List<dev.concord.sim.logistics.Distribution.Rule> list = new ArrayList<>();
+            for (Tag r : f.getList("rules", Tag.TAG_COMPOUND)) {
+                CompoundTag row = (CompoundTag) r;
+                try {
+                    list.add(new dev.concord.sim.logistics.Distribution.Rule(row.getString("to"),
+                            dev.concord.sim.logistics.Distribution.Kind.valueOf(row.getString("kind")), row.getDouble("value")));
+                } catch (IllegalArgumentException e) {
+                    // a kind this build doesn't know: the rule is dropped
+                }
+            }
+            data.rules.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>())
+                    .computeIfAbsent(f.getLong("structure"), k -> new java.util.LinkedHashMap<>()).put(f.getString("good"), List.copyOf(list));
+        }
+        for (Tag t : tag.getList("linkSent", Tag.TAG_COMPOUND)) {
+            CompoundTag f = (CompoundTag) t;
+            Sent st = data.sent.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>())
+                    .computeIfAbsent(f.getLong("structure"), k -> new Sent());
+            st.day = f.getLong("day");
+            Map<String, Long> n = new HashMap<>();
+            Map<String, Double> o = new HashMap<>();
+            CompoundTag nt = f.getCompound("sent"), ot = f.getCompound("owed");
+            for (String k : nt.getAllKeys()) n.put(k, nt.getLong(k));
+            for (String k : ot.getAllKeys()) o.put(k, ot.getDouble(k));
+            st.goods.put(f.getString("good"), new dev.concord.sim.logistics.Distribution.Tally(n, o));
         }
         for (Tag t : tag.getList("filters", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;

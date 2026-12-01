@@ -14,8 +14,61 @@ import java.util.List;
  * Server to client: open a farm's screen. problem is a translation key ("" if the farm works);
  * workers lists who works it (wanted is how many it staffs); fields are its connected groups of plots.
  */
-public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff staff, List<CropRow> crops, List<Field> fields)
+public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff staff, Land land, Sharing sharing)
         implements CustomPacketPayload {
+
+    /** What grows: the crop mix's rows, and the fields. */
+    public record Land(List<CropRow> crops, List<Field> fields) {
+        public static final StreamCodec<ByteBuf, Land> STREAM_CODEC = StreamCodec.composite(
+                CropRow.STREAM_CODEC.apply(ByteBufCodecs.list()), Land::crops,
+                Field.STREAM_CODEC.apply(ByteBufCodecs.list()), Land::fields,
+                Land::new);
+    }
+
+    public List<CropRow> crops() {
+        return land.crops();
+    }
+
+    public List<Field> fields() {
+        return land.fields();
+    }
+
+    /** One rule of a good's list: where to ("self" or a stockpile's position as a number), and how much (Distribution.Kind and its value). */
+    public record Rule(String to, String kind, double value) {
+        public static final StreamCodec<ByteBuf, Rule> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Rule::to,
+                ByteBufCodecs.STRING_UTF8, Rule::kind,
+                ByteBufCodecs.DOUBLE, Rule::value,
+                Rule::new);
+    }
+
+    /** A good the farm gives (an item id) and its rules in order; leaves: no rule takes all that's left, so some can be thrown away. */
+    public record Good(String id, List<Rule> rules, boolean leaves) {
+        public static final StreamCodec<ByteBuf, Good> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Good::id,
+                Rule.STREAM_CODEC.apply(ByteBufCodecs.list()), Good::rules,
+                ByteBufCodecs.BOOL, Good::leaves,
+                Good::new);
+    }
+
+    /** Somewhere a rule can send to: its id as rules use it, and its name ("" for the farm itself). */
+    public record Dest(String id, String name) {
+        public static final StreamCodec<ByteBuf, Dest> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Dest::id,
+                ByteBufCodecs.STRING_UTF8, Dest::name,
+                Dest::new);
+    }
+
+    /** How the farm shares out what it grows. Not shown until Logistics is researched. */
+    public record Sharing(boolean shown, List<Dest> places, List<Good> goods) {
+        public static final Sharing NONE = new Sharing(false, List.of(), List.of());
+
+        public static final StreamCodec<ByteBuf, Sharing> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Sharing::shown,
+                Dest.STREAM_CODEC.apply(ByteBufCodecs.list()), Sharing::places,
+                Good.STREAM_CODEC.apply(ByteBufCodecs.list()), Sharing::goods,
+                Sharing::new);
+    }
 
     /** Where a structure is: its settlement's name, and the structure's own name ("" if it has none). */
     public record Place(String settlement, String name) {
@@ -151,8 +204,8 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
             Place.STREAM_CODEC, FarmViewPayload::place,
             ByteBufCodecs.STRING_UTF8, FarmViewPayload::problem,
             Staff.STREAM_CODEC, FarmViewPayload::staff,
-            CropRow.STREAM_CODEC.apply(ByteBufCodecs.list()), FarmViewPayload::crops,
-            Field.STREAM_CODEC.apply(ByteBufCodecs.list()), FarmViewPayload::fields,
+            Land.STREAM_CODEC, FarmViewPayload::land,
+            Sharing.STREAM_CODEC, FarmViewPayload::sharing,
             FarmViewPayload::new);
 
     @Override

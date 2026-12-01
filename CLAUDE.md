@@ -11,7 +11,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   screen), `Page`, `Sidebar`, `Popup`, and `Table` for anything in rows (columns of text or `Cell`s:
   text, stepper, dropdown, toggle, link, expander, bars; `form()` for a list of labelled controls), `Tabs`
   (a row of tabs over an area; the open tab is kept per key for the session), `TitleEdit` (a name that
-  becomes a text box when clicked; host screens pass it keys first), `Tree`
+  becomes a text box when clicked; host screens pass it keys first; `open` puts the box over any
+  rect, for a typed number in a table cell), `Tree`
   (groups with children as table rows) and `Folds` (fold state; lists that can grow without limit
   start folded, `Folds.closed()`) and `Split` (draggable divider between side-by-side areas,
   remembered for the session) and `Chart` (a time chart: stacked panes by unit sharing one x
@@ -126,8 +127,23 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   until 2b's lists; tallies aren't kept yet). The farmer walks each stop, plans again past stockpiles
   that turned out full, and throws away what none has room for (kept while a stockpile can't be
   walked to, or there's none to go to). Bodiless harvests still leave the crop standing when it
-  wouldn't fit. Slice 2b: per-good lists with amounts (real rule lists and tallies into
-  `Distribution.plan`), the Distribution section in each worked structure's screen, the popup listing goods. Slice 3:
+  wouldn't fit. Slice 2b (done): per-good lists with amounts. A farm's goods (`Logistics.goods`) are
+  what its mix's and plots' crops usually drop. Each good's rules are the farm's own list
+  (`ConcordData.rules`, edited through `RulePayload` → `Logistics.edit` → pure `sim/logistics/Rules`) or
+  the default: the farm itself `MAX` for a seed, then every stockpile it delivers to `REST`, in order.
+  The first edit turns the default into the farm's list. A rule only sends to itself or a linked
+  stockpile; unlinking strips it from every list. The farm's row decides self-supply for that seed
+  (`Logistics.keeps`, `Logistics.own` wraps the sower's `Hand`). A good's list is the whole truth: what
+  no rule takes is thrown away once every stockpile was looked at, so a list with no rest or max to a
+  stockpile shows "no rest" in the screen. Amounts a day are counted when goods really go in
+  (`ConcordData.sent`, saved, a new count each day-night cycle); a plan works on a copy
+  (`Tally.copy`), and only what shares are left owed is kept from it. Bodiless harvests go through the
+  same plan with nobody to keep seed in hand (`Logistics.takes`, `Logistics.deliver`): left standing
+  only when the stockpiles would take none of it. The Farm screen has a Distribution section (a
+  `Table` of goods and their rules; an amount is typed over with `TitleEdit.open`). On the Logistics
+  page the way a line is pulled says what it is: farm onto stockpile carries the harvest there, after
+  a panel asks which goods (unticked ones get their lists fixed without it); stockpile onto farm or
+  Hall draws. Slice 3:
   stock held inside structures (self-supply), then the bakehouse. Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
@@ -149,11 +165,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to; the logistics page's links and edits), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution`, `Layout`, `Routes` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Deposits`, `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
-| `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
+| `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens (`FarmScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `ClientState` |
 | `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Graph` (Logistics page), `Popup`, `Page`, `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
