@@ -183,7 +183,7 @@ public class BakeWorkGoal extends Goal implements Described {
         Bakehouses.Place o = Bakehouses.ovenWithBread(level, data, s, house, skipped);
         if (o != null) return at(o, Phase.OVEN);
         Bakehouses.Trip trip = Bakehouses.fetch(level, data, s, house, villager, skipped);
-        if (trip.stops().isEmpty()) return false;
+        if (trip.stops().isEmpty()) return wait(trip.why());
         fetches.addAll(trip.stops());
         quern = trip.quern();
         target = fetches.peek().at();

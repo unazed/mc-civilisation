@@ -615,6 +615,8 @@
   "concord.baker.waiting": "waiting",
   "concord.baker.waiting_quern": "waiting for a quern",
   "concord.baker.waiting_oven": "waiting for an oven",
+  "concord.baker.waiting_wheat": "waiting for wheat",
+  "concord.baker.waiting_fuel": "waiting for fuel",
   "concord.baker.off_duty": "off duty",
   "concord.baker.away": "away",
   "concord.station.placed": "%s added to the bakehouse.",

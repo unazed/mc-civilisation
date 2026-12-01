@@ -35,6 +35,9 @@ import java.util.function.Predicate;
 public class MachineMenu extends AbstractContainerMenu {
     public enum Kind { QUERN, OVEN }
 
+    /** Where the machine's middle row sits (an oven's flour and fuel either side of it), and the inventory's first row. */
+    public static final int MIDDLE = 40, INV_Y = 96;
+
     private final Kind kind;
     private final BlockPos pos;
     private final boolean locked;
@@ -80,18 +83,18 @@ public class MachineMenu extends AbstractContainerMenu {
         this.data = data;
         this.machine = machine;
         if (kind == Kind.QUERN) {
-            addSlot(new MachineSlot(slots, 0, 56, 35, s -> s.is(Items.WHEAT)));
+            addSlot(new MachineSlot(slots, 0, 56, MIDDLE, s -> s.is(Items.WHEAT)));
         } else {
-            addSlot(new MachineSlot(slots, 0, 56, 17, s -> s.is(ConcordRegistry.FLOUR.get())));
-            addSlot(new MachineSlot(slots, 1, 56, 53, s -> Bakehouses.burn(s.getItem()) > 0));
+            addSlot(new MachineSlot(slots, 0, 56, MIDDLE - 22, s -> s.is(ConcordRegistry.FLOUR.get())));
+            addSlot(new MachineSlot(slots, 1, 56, MIDDLE + 22, s -> Bakehouses.burn(s.getItem()) > 0));
         }
-        addSlot(new MachineSlot(slots, kind == Kind.QUERN ? 1 : 2, 116, 35, s -> false));
+        addSlot(new MachineSlot(slots, kind == Kind.QUERN ? 1 : 2, 116, MIDDLE, s -> false));
         machineSlots = this.slots.size();
         if (!locked) {
             for (int row = 0; row < 3; row++) {
-                for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, INV_Y + row * 18));
             }
-            for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 8 + col * 18, 142));
+            for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 8 + col * 18, INV_Y + 58));
         }
         addDataSlots(data);
     }

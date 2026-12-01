@@ -299,8 +299,11 @@ public final class Bakehouses {
     public record Fetch(BlockPos store, Access.Destination at, Map<Item, Integer> take) {
     }
 
-    /** A fetch: its stops, and the quern its wheat is for (held for the baker; null with no wheat). */
-    public record Trip(List<Fetch> stops, BlockPos quern) {
+    /**
+     * A fetch: its stops, and the quern its wheat is for (held for the baker; null with no wheat).
+     * With no stops, why (a baker's status: waiting_wheat, waiting_fuel, waiting_quern), or null.
+     */
+    public record Trip(List<Fetch> stops, BlockPos quern, String why) {
     }
 
     /** One of a bakehouse's stations, and where to stand by it. */
@@ -516,7 +519,13 @@ public final class Bakehouses {
         boolean milling = false;
         for (Fetch f : out) milling |= f.take().containsKey(Items.WHEAT);
         if (milling) hold(level, quern, baker);
-        return new Trip(out, milling ? quern : null);
+        String why = null;
+        if (out.isEmpty()) {
+            if (Baking.shortfall(fires, 0, Baking.STANDARD) > 0 && load.fuel().isEmpty()) why = "waiting_fuel";
+            else if (quern != null && wheat == 0) why = "waiting_wheat";
+            else if (quern == null && !st.querns().isEmpty()) why = "waiting_quern";
+        }
+        return new Trip(out, milling ? quern : null, why);
     }
 
     /** At a fetch's stop: takes what was planned out of the stockpile (a draw for use), as far as it's still there. */

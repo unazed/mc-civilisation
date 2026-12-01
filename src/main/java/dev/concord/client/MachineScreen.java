@@ -18,15 +18,15 @@ import net.minecraft.world.inventory.Slot;
 public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     private static final int LABEL = 0x404040;
     private static final int EMPTY = 0xFF8B8B8B, DONE = 0xFFFFFFFF, FIRE = 0xFFE8742A, GLOW = 0xFFF7D23C;
-    private static final int ARROW_X = 79, ARROW_Y = 34, ARROW_W = 22, FLAME_X = 57, FLAME_Y = 37, FLAME_H = 14;
+    private static final int ARROW_X = 81, ARROW_Y = MachineMenu.MIDDLE, ARROW_W = 22, FLAME_X = 57, FLAME_Y = MachineMenu.MIDDLE + 1, FLAME_H = 14;
     /** The flame's shape, as rows of x, y, width, height. */
     private static final int[][] FLAME = {{6, 0, 2, 2}, {6, 2, 4, 1}, {4, 3, 6, 2}, {4, 5, 8, 1}, {2, 6, 10, 5}, {4, 11, 6, 3}};
 
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = menu.locked() ? 80 : 166;
-        inventoryLabelY = imageHeight - 94;
+        imageHeight = menu.locked() ? MachineMenu.MIDDLE + 48 : MachineMenu.INV_Y + 82;
+        inventoryLabelY = MachineMenu.INV_Y - 11;
     }
 
     @Override
