@@ -4,3 +4,4 @@
 src/generated/**/.cache/* text eol=lf
 src/generated/**/*.json text eol=lf
 *.sh text eol=lf
+docs/chains.html text eol=lf

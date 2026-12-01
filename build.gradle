@@ -220,6 +220,15 @@ tasks.register('sweep', JavaExec) {
     workingDir = project.projectDir
 }
 
+// The processing chains page: gradlew chains writes docs/chains.html from docs/chains.json
+tasks.register('chains', JavaExec) {
+    group = 'concord'
+    description = 'Writes the processing chains page: [chains.json] [--out file] (docs/chains.json by default)'
+    classpath = sourceSets.main.output
+    mainClass = 'dev.concord.sim.chains.ChainsMain'
+    workingDir = project.projectDir
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }
