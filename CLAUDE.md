@@ -344,7 +344,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   paths in the world for 30 s, or until one of the mod's screens opens (`WalkRequestPayload` →
   `Walking.trace` plans them again → `WalkTracePayload`, `WorldOverlay.drawTrace`).
 - **Beds** (`Homes`): a bed is its villager's own (`VillagerRecord.bed`, saved). They keep it while it's
-  still a usable bed they can walk to, whatever beds are added or broken around it; a House's
+  still a usable bed they can walk to (found unable to for 10 s, `Homes.stillTheirs`, and they're homeless), whatever beds are added or broken around it; a House's
   capacity is filled by owned beds first. Only villagers without one are given a bed (longest-serving
   first, proper before makeshift, nobody's beds before one whose owner can't use it just now). A
   villager left with none keeps the claim until someone else has that bed, so a room that's open for

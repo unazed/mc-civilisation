@@ -34,7 +34,8 @@ import java.util.UUID;
  * Hall if it isn't loaded. So a bed nobody can reach houses nobody, and housing (loyalty) drops.
  *
  * <p>A bed is its villager's own (VillagerRecord.bed, saved): they keep it for as long as it's
- * still a usable bed they can walk to, whatever beds are added or taken away around it, and a
+ * still a usable bed they can walk to (found unable to for 10 s and it's lost: they're homeless),
+ * whatever beds are added or taken away around it, and a
  * House's capacity is filled by the beds that are somebody's first. Only villagers without one
  * are given a bed: longest-serving first, proper beds before makeshift ones, and beds that are
  * nobody's before one whose owner can't use it just now. A villager left with no bed keeps the
@@ -103,6 +104,22 @@ public final class Homes {
             }
         }
         return r;
+    }
+
+    /** How long a villager's own bed can be out of their reach before it stops being theirs (ticks). */
+    private static final long LOST_AFTER = 200;
+    /** Since when each villager has been found unable to walk to their own bed. */
+    private static final Map<UUID, Long> CUT_OFF = new HashMap<>();
+
+    /** Whether a villager keeps their own bed: while they can reach it, and for 10 s after they're found unable to. */
+    private static boolean stillTheirs(UUID villager, boolean reachable, long now) {
+        if (reachable) {
+            CUT_OFF.remove(villager);
+            return true;
+        }
+        long since = CUT_OFF.computeIfAbsent(villager, k -> now);
+        if (now < since) CUT_OFF.put(villager, since = now); // another world's clock
+        return now - since < LOST_AFTER;
     }
 
     /** Settlements where a bed was placed or broken: their housing is worked out again on the next tick, not the next pass. */
@@ -197,7 +214,7 @@ public final class Homes {
             for (int i = 0; i < free.size(); i++) {
                 Bed b = free.get(i);
                 if (!b.head().equals(v.bed())) continue;
-                if (Access.reachable(judge.apply(v), b.head(), now)) {
+                if (stillTheirs(v.id(), Access.reachable(judge.apply(v), b.head(), now), now)) {
                     homes.put(v.id(), b);
                     residentOf.put(b.head(), v.name());
                     free.remove(i);
