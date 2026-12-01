@@ -150,7 +150,7 @@ textarea.answer::placeholder{color:var(--muted)}
       <div class="eyebrow">Minecraft mod · Economy · Trade · Settlements · Villagers</div>
       <h1>Concord · Design documentation</h1>
     </div>
-    <div class="meta">Working title · design draft, 29 Nov 2026</div>
+    <div class="meta">Working title · design draft, 1 Dec 2026</div>
   </header>
   <nav class="rail" role="tablist" aria-label="Mechanics" id="rail"></nav>
   <main id="main">
@@ -196,7 +196,10 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Meals</td><td>Settlements eat together twice a day: villagers × 5 hunger points (vanilla nutrition; uncooked food counts half) drawn from the stockpiles in the chosen food order, then portioned by policy. Leftover points carry over.</td></tr>
     <tr><td>Policies</td><td>Per settlement, changed in the administration menu, with a guarded "apply to all settlements". First ones: food portioning (fair share, longest-serving first, hungriest first) and food order (plainest first, most filling first).</td></tr>
     <tr><td>Villagers</td><td>Records in the settlement's data; up to 16 per settlement have a body in the world, the rest are simulated. Custom entity, not vanilla villagers.</td></tr>
-    <tr><td>Stockpile</td><td>Settlement storage; what settlement construction draws from.</td></tr>
+    <tr><td>Stockpile</td><td>Settlement storage, and a passive structure: what construction, meals and wages draw from.</td></tr>
+    <tr><td>Worked structure</td><td>A structure with workers (a farm, a bakehouse). Its workers carry its goods; it stores nothing beyond what they hold and what its machines hold.</td></tr>
+    <tr><td>Passive structure</td><td>A structure nobody works (a Stockpile; the Town Hall, where meals are eaten). It never carries: it draws from its linked stores in place.</td></tr>
+    <tr><td>Link</td><td>Permission for goods to go from one structure to another, not a pipe: the worked end's workers walk it.</td></tr>
     <tr><td>Structural boundary</td><td>The enclosed, accessible space a controller sits in, found by flood fill, plus the furniture in it (beds, chests, workstations, the controller). It decides whether the structure works at all, and only changes when its walls do.</td></tr>
     <tr><td>Working boundary</td><td>The part of the structural boundary a structure actually uses, set with the marking tool. It starts as the whole structural boundary and can be shrunk, never grown past it.</td></tr>
     <tr><td>Range boundary</td><td>For open-air structures such as farms, which have no walls: the distance from the controller (32 blocks) the working boundary may reach. Takes the structural boundary's place.</td></tr>
@@ -240,6 +243,9 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Early game</td><td>Town Hall in any enclosed room with a door founds the settlement and its named colony; 2 villagers, no starting food (the player stockpiles it); houses, then a farm that staffs itself; an administration menu by keybind or any controller; controllers reachable within 3 × 3 × 3.</td></tr>
     <tr><td>Construction</td><td>Settlement blocks come from a construction menu paid from the stockpile: materials plus food. Dismantling refunds materials, not food.</td></tr>
     <tr><td>Stockpile</td><td>Real containers lining the working boundary, one item type each (sticky filters); capacity is slots × stack size; one merged, searchable view.</td></tr>
+    <tr><td>Logistics</td><td>Every structure imports and exports goods. Worked structures carry, passive ones never do, and a link is permission, not a pipe. Each exporter keeps, per good, destinations in priority order (itself included), each with an amount: max, rest, a number a day or a share of the batch. Imports are worked out by the structure. Everything links to the first Stockpile by default, and a settlement's stockpiles act as one until a structure is given its own list; the Logistics research unlocks editing. Value and scarcity stay settlement-wide.</td></tr>
+    <tr><td>Stock</td><td>Nothing is stored inside a worked structure except what its workers hold and what its machines (querns, ovens) hold. Both count for the market alongside the stockpiles.</td></tr>
+    <tr><td>Bakehouse</td><td>A controller in an enclosed room with querns and ovens as its stations. Bakers work at any hour, one per quern plus one for all the ovens; fuel comes from an allow-list; when the stockpiles won't take more, products back up in the machines. 1 wheat → 1 flour, 3 flour → 1 bread, 200 ticks of burn a loaf.</td></tr>
     <tr><td>Boundaries</td><td>Each structure has a structural boundary (the enclosed space, by flood fill) and a working boundary inside it (what it uses; defaults to all of it, can be shrunk). Accessories such as the Ledger must sit inside the working boundary.</td></tr>
     <tr><td>Research base rate</td><td>A small fixed rate that never stops but becomes negligible without research buildings.</td></tr>
     <tr><td>Population</td><td>Capital starts at 2. Growth comes only from births (once food has stayed in surplus, villagers weigh the trend by their own foresight and optimism and roll, scaled by loyalty; newborns are adult novices; beds are the chief's job) and from immigrants leaving restless settlements, who keep their skills. Physical villager mobs are capped (default 16 per settlement); the rest are simulated.</td></tr>
@@ -250,7 +256,7 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Buildings</td><td>A fixed core behind a door, mob-proof, reachable by its villagers; no space minimums, facade entirely the player's.</td></tr>
     <tr><td>Amenities</td><td>Capacity and reach; spare capacity serves people further away at reduced value. Each villager sums amenities largest first, each next counting half. Only green space affects tile appeal. Pollution lowers amenity value.</td></tr>
     <tr><td>Loyalty</td><td>0 to 110 score: food 30, housing 25, pay 25, work 10, amenities 10, plus tenure.</td></tr>
-    <tr><td>Work hours</td><td>Clock time: sunrise 06:00, sunset about 18:00 to 19:00. A standard 8-hour day by default; with Timekeeping, colony timetables of job, farm and study blocks let villagers work several jobs and longer hours. Each kind of work has a window (farms by day, desks into the evening, mines around the clock later). Overwork is always a deliberate choice, never the default.</td></tr>
+    <tr><td>Work hours</td><td>Clock time: sunrise 06:00, sunset about 18:00 to 19:00. A standard 8-hour day by default; with Timekeeping, colony timetables of job, farm and study blocks let villagers work several jobs and longer hours. Each kind of work has a window (farms by day, desks into the evening, bakehouses at any hour, mines around the clock later). Overwork is always a deliberate choice, never the default.</td></tr>
     <tr><td>Productivity</td><td>One multiplier on everything a villager's work makes, on top of skill: loyalty band × fatigue (× owner activity later). Fatigue builds from hours over the standard day and rests off; short bursts pay, sustained overwork loses output and then loyalty. Working less gives no bonus.</td></tr>
     <tr><td>Takeovers</td><td>Triggered when population falls below 20% of its start within 30 days; the top receiver takes over if its share is 15+ points above the average of the others; otherwise abandoned.</td></tr>
     <tr><td>Inactive owners</td><td>Counted in real days: 10% productivity penalty per day offline, capped at 50%; no growth while offline.</td></tr>
@@ -278,6 +284,9 @@ textarea.answer::placeholder{color:var(--muted)}
     <li>Where Timekeeping sits in the research web; for now it's outside it, granted by command. <span class="tag open">open</span></li>
     <li>Traits that make some villagers suit some hours (night owls, early risers). <span class="tag parked">parked</span></li>
     <li>Changing a policy should cost some loyalty (villagers dislike rule changes), which also stops policies being flipped every meal. How much, and for how long? <span class="tag parked">pinned</span></li>
+    <li>Flour's and bread's labour value, and the processing chains page's baking steps marked built. <span class="tag open">open</span></li>
+    <li>Kilns, so a bakehouse's fuel needn't be stocked by hand. <span class="tag open">open</span></li>
+    <li>Meals may later move from the Town Hall to canteens or homes. <span class="tag parked">parked</span></li>
   </ul>
 </article>
 </section>
@@ -616,12 +625,13 @@ textarea.answer::placeholder{color:var(--muted)}
     <li><strong>Settlement: People.</strong> Its villagers; selecting one shows their loyalty factor by factor, productivity, recent meals, tenure, job and timetable, with Pin and Assign.</li>
     <li><strong>Settlement: Jobs.</strong> Its workplaces with workers against what each is allowed, a priority (high, normal, low) and an optional cap, and who's unemployed or missing.</li>
     <li><strong>Settlement: Buildings.</strong> Its structures and whether each works.</li>
+    <li><strong>Settlement: Logistics.</strong> Its structures as boxes on a grid, joined by lines for where goods go. With Logistics researched, pulling a line from one box onto another links them: a farm onto a stockpile carries its harvest there (after asking which goods), a stockpile onto a farm or the Town Hall is drawn from. Links are removed from the side panel.</li>
     <li><strong>Settlement: Policies.</strong> Its rules, one row each with its tradeoff; "apply to all settlements" needs a second click to confirm.</li>
   </ul>
   <h3>Job allocation</h3>
-  <p>Jobs fill themselves; you only steer. Every workplace wants a number of workers (a desk one, a farm one per 32 load: see Staffing below), lowered by its cap, each for a standard day: staffing counts worker-hours. Timetable blocks of a set kind (farm, study) are placed first, at the workplace of that kind they help most; a desk seats one at a time. Job allocation then fills what's left. Workplaces fill by priority, food before research on a tie. For each opening the best free villager is the one with the most experience in that profession, then the longest-serving. If nobody is free, a higher-priority workplace takes the newest worker from the lowest-priority one below it. Nobody moves without a reason: a worker stays put unless their workplace is gone, over its cap, or a higher priority needs them. A pinned villager never moves (assigning one by hand pins them).</p>
+  <p>Jobs fill themselves; you only steer. Every workplace wants a number of workers (a desk one, a farm one per 32 load: see Staffing below; a bakehouse one per quern plus one for its ovens), lowered by its cap, each for a standard day: staffing counts worker-hours. Timetable blocks of a set kind (farm, study) are placed first, at the workplace of that kind they help most; a desk seats one at a time. Job allocation then fills what's left. Workplaces fill by priority, farms, then bakehouses, then desks on a tie. For each opening the best free villager is the one with the most experience in that profession, then the longest-serving. If nobody is free, a higher-priority workplace takes the newest worker from the lowest-priority one below it. Nobody moves without a reason: a worker stays put unless their workplace is gone, over its cap, or a higher priority needs them. A pinned villager never moves (assigning one by hand pins them).</p>
   <h3>Meals</h3>
-  <p>Villagers don't eat one by one. Twice a day the settlement needs villagers × 5 hunger points, using vanilla nutrition, so a farm's value depends on what it grows; uncooked food (anything that smelts into a better food) counts half and harmful food not at all. Points are drawn from the stockpiles in the settlement's food order, and leftovers (a steak is 1.6 meals) carry to the next meal. If there isn't enough, the portioning policy decides who goes short. Each villager remembers their last 6 meals; the average is their food loyalty factor. A settlement whose Town Hall isn't loaded skips its meals: its time stands still.</p>
+  <p>Villagers don't eat one by one. Twice a day the settlement needs villagers × 5 hunger points, using vanilla nutrition, so a farm's value depends on what it grows; uncooked food (anything that smelts into a better food) counts half and harmful food not at all. Points are drawn from the stockpiles the Town Hall takes from, in the settlement's food order, and leftovers (a steak is 1.6 meals) carry to the next meal. If there isn't enough, the portioning policy decides who goes short. Each villager remembers their last 6 meals; the average is their food loyalty factor. A settlement whose Town Hall isn't loaded skips its meals: its time stands still.</p>
 
   <p>Every controller must be reachable by a villager from somewhere within a 3 × 3 × 3 space around it, so a controller can be tucked behind a wall or under a floor if it isn't nice to look at.</p>
   <h3>Research</h3>
@@ -655,9 +665,9 @@ textarea.answer::placeholder{color:var(--muted)}
     <li><strong>Staffing.</strong> Each reachable plot has a load: 1 for wheat and beetroot, 2 for carrots and potatoes, and an empty plot the average of its mix. A novice farmer carries 32 over a standard day, more with skill, in proportion to their hours there, and times their productivity. A farm asks for its load over 32 workers (see Job allocation). Employed villagers meet the work loyalty factor; unemployed ones don't.</li>
     <li><strong>Patches.</strong> Each farmer gets a patch, worked out automatically: fields are ranked by how much of them grows the mix's largest crop, and the most capable farmer takes the best fields first, up to what they can carry, then the next; a field is split where one runs out. Load nobody can carry is untended. Farmers harvest and sow their own patch first, then help anywhere on the farm.</li>
     <li><strong>Tending.</strong> With nothing to harvest or sow, a farmer walks their patch. While they're at the farm on shift, crops in their patch grow 1.5× as fast.</li>
-    <li><strong>Crop mix.</strong> Each farm has a target mix in percent (say 30% wheat, 50% carrots, 20% beetroot). Every empty plot, including one just harvested, is sown with the crop furthest below its share that has seeds in the stockpiles, with a little randomness so crops end up scattered rather than in stripes. Short of a seed, the other crops in the mix fill in; a crop at 0% is never planted; with no seeds for any of them, plots stay empty. Changing the mix rebalances the farm as crops are harvested.</li>
-    <li><strong>Harvest.</strong> Workers harvest ripe crops and replant them from the mix. Each crop's drops go straight into the settlement's stockpiles; if the stockpiles wouldn't take them, it isn't harvested. When a worker finishes a round, they walk to a stockpile anyway, so it looks like hauling. Workers without a body harvest without walking.</li>
-    <li><strong>Farm screen.</strong> Its crop mix, its farmers (skill, patch, load against what they can carry a day, what they're doing), then each field (a connected group of plots), folded to a summary until opened: plots, how many are ripe, when the next crop will be; unfolded, its crop types with growth stages, time until ripe (exact on hover) and expected yield. Who tends it and any problems (unreachable plots, no seeds, a harvest the stockpiles won't take) are on hover. Patches, fields and problems can be outlined in the world.</li>
+    <li><strong>Crop mix.</strong> Each farm has a target mix in percent (say 30% wheat, 50% carrots, 20% beetroot). Every empty plot, including one just harvested, is sown with the crop furthest below its share that has seed to hand (in the stockpiles the farm takes from, or kept back from the harvest), with a little randomness so crops end up scattered rather than in stripes. Short of a seed, the other crops in the mix fill in; a crop at 0% is never planted; with no seeds for any of them, plots stay empty. Changing the mix rebalances the farm as crops are harvested.</li>
+    <li><strong>Harvest and hauling.</strong> Workers harvest ripe crops into their hands and replant from the mix: field work first, then tending, hauling last. They haul when their hands are full or the shift is over (and, while seed comes from the stockpiles, once nothing is left to harvest), taking each good to the farm's destinations in order; a haul once begun runs to its end. What no destination takes is thrown away. With Logistics researched a farm can keep seed back and resow straight from the harvest, which draws nothing from the stockpiles. Workers without a body harvest without walking, through the same lists; their crop is left standing only when the stockpiles would take none of it.</li>
+    <li><strong>Farm screen.</strong> Its crop mix, its farmers (skill, patch, load against what they can carry a day, what they're doing, what they carry on hover), its distribution (each good's destinations and amounts), then each field (a connected group of plots), folded to a summary until opened: plots, how many are ripe, when the next crop will be; unfolded, its crop types with growth stages, time until ripe (exact on hover) and expected yield. Who tends it and any problems (unreachable plots, no seeds, a harvest the stockpiles won't take) are on hover. Patches, fields and problems can be outlined in the world.</li>
   </ul>
   <p>Editing the working boundary with the marking tool:</p>
   <ol class="steps">
@@ -674,6 +684,25 @@ textarea.answer::placeholder{color:var(--muted)}
     <li><strong>One view.</strong> The stockpile screen merges containers holding the same item into one scrollable, searchable list with short counts (1.5k). Items leave containers in a fixed order.</li>
   </ul>
   <p>The same working boundary applies anywhere a structure's size matters, such as a tavern's floor space or a park's area.</p>
+  <h3>Logistics</h3>
+  <p>Every structure imports and exports goods. Worked structures (farms, bakehouses) carry them; passive ones (Stockpiles, and the Town Hall as the place meals are eaten) never do, and draw from their linked stores in place. A link is permission, not a pipe: the worked end's workers walk it.</p>
+  <ul>
+    <li><strong>Exports.</strong> For each good, an exporter keeps its destinations in priority order, each with an amount: max (what the destination asks for), rest, a number a day (typed, never scrolled), or a share of the batch. "Itself" is a destination, so a structure covers its own imports first. A good's list is the whole truth: what no destination takes is thrown away, and the screen warns when nothing takes the rest.</li>
+    <li><strong>Imports.</strong> A good plus how much the structure wants on hand, worked out by the structure (a farm: enough seed to resow; a stockpile: its free space), so logistics needs to know nothing about particular structures.</li>
+    <li><strong>Defaults.</strong> Everything links to the first Stockpile, and until a structure is given its own list the settlement's stockpiles act as one, so nobody is caught out by splitting stock across several. The Logistics research (after Agriculture) unlocks editing; the first edit turns what a structure was doing into its own list.</li>
+    <li><strong>Stock.</strong> Nothing is stored inside a worked structure: what it holds is what its workers have in hand and what its machines hold. Value and scarcity stay settlement-wide and count the stockpiles, the hands and the machines alike.</li>
+  </ul>
+  <h3>Bakehouse</h3>
+  <p>Mills wheat into flour and bakes flour into bread. Unlocked by Baking, after Agriculture.</p>
+  <ul>
+    <li><strong>Structure.</strong> A controller placed in an enclosed room, like a Stockpile, with a working boundary. Querns and ovens are its stations, inside its working space or lining it. Anywhere else a quern or oven is its user's own and works by itself, like a furnace.</li>
+    <li><strong>Bakers.</strong> Their own profession, working at any hour. A bakehouse wants one baker for each quern plus one for all its ovens.</li>
+    <li><strong>The work.</strong> A quern turns only while a baker stands at it, at their skill × productivity; an oven bakes by itself once it has flour and heat. Bakers fetch wheat and fuel from the stockpiles the bakehouse takes from, mill, fill the ovens with the flour the bakehouse keeps for baking, and haul flour and bread out by its lists.</li>
+    <li><strong>Stock in the machines.</strong> A quern holds wheat and flour, an oven flour, fuel and bread. Products only come out while the stockpiles would take them, so a full settlement backs up into the machines instead of throwing bread away. Off shift, what's in the machines stays there.</li>
+    <li><strong>Fuel.</strong> Any furnace fuel on the bakehouse's allow-list (coal and charcoal until the chief chooses), the longest-burning first.</li>
+    <li><strong>Numbers.</strong> 1 wheat makes 1 flour, 3 flour make 1 bread, and a loaf takes 200 ticks of burn (1 charcoal bakes 8 loaves).</li>
+    <li><strong>Bakehouse screen.</strong> Its stations and the heat left (as loaves), its bakers and what they're doing, its fuel allow-list, and the distribution of flour and bread.</li>
+  </ul>
 </article>
 
 <article class="sub" id="s-claims" data-label="Founding &amp; growth">
@@ -932,7 +961,7 @@ textarea.answer::placeholder{color:var(--muted)}
   <h3>Pacing</h3>
   <p>There's no fixed growth curve: growth follows the food supply, so a settlement settles where its farms can keep about 3 days ahead. How fast that is, and where it levels off, is for the forecasts to measure once they model births.</p>
   <h3>Walking</h3>
-  <p>Getting around a settlement costs time, and it's measured from two focal points: the Town Hall, where villagers eat at every sitting, and each villager's home. A worker's day walks home to the Hall, on to work, to the Hall and back at the fixed meal hour, and back to the Hall and home after work; farmers also carry the harvest to the stockpile nearest the farm, a load at a time. Walking inside work hours comes out of the work, and all of it counts as work for hunger and fatigue. Legs are real path lengths, and each day's walking wobbles a little around how long real walks take, which the settlement learns from villagers walking in the world. Villagers with no body pay the same costs as numbers, so a compact layout matters whether or not anyone's there to see it.</p>
+  <p>Getting around a settlement costs time, and it's measured from two focal points: the Town Hall, where villagers eat at every sitting, and each villager's home. A worker's day walks home to the Hall, on to work, to the Hall and back at the fixed meal hour, and back to the Hall and home after work; farmers and bakers also carry goods between their workplace and the stockpiles, a load at a time. Walking inside work hours comes out of the work, and all of it counts as work for hunger and fatigue. Legs are real path lengths, and each day's walking wobbles a little around how long real walks take, which the settlement learns from villagers walking in the world. Villagers with no body pay the same costs as numbers, so a compact layout matters whether or not anyone's there to see it.</p>
   <h3>Physical villagers</h3>
   <p>Each settlement has a limit on how many villagers exist as actual mobs (default 16). Past that, the extra population is simulated: they still have beds, jobs, loyalty and wages, and work counts in production, but they aren't walking around as entities. Running structures still animate as if staffed.</p>
 </article>
@@ -952,6 +981,7 @@ textarea.answer::placeholder{color:var(--muted)}
 <article class="sub" id="v-prof" data-label="Professions">
   <div class="table"><table><thead><tr><th>Profession</th><th>Commodity</th></tr></thead><tbody>
     <tr><td>Farmer, fisherman, butcher</td><td>Crops, fish, preserved meat</td></tr>
+    <tr><td>Baker</td><td>Flour, bread</td></tr>
     <tr><td>Shepherd, leatherworker</td><td>Wool, textiles, leather</td></tr>
     <tr><td>Mason</td><td>Bricks, refractories, cut stone</td></tr>
     <tr><td>Toolsmith, armorer, weaponsmith</td><td>Hammering blooms, tools, plate</td></tr>
@@ -1000,7 +1030,7 @@ textarea.answer::placeholder{color:var(--muted)}
 
 <article class="sub" id="v-hours" data-label="Work hours">
   <h3>Work hours and timetables</h3>
-  <p>Time is told by the clock: day time 0 is 06:00, so sunrise is 06:00 and sunset about 18:00 to 19:00. Everyone works a standard day, one job block from 06:00 for 8 hours, unless their colony has Timekeeping and puts them on a timetable. A timetable belongs to the colony and is a list of blocks over clock hours: a job block (whatever job allocation gives them), or a farm or study block (placed at a workplace of that kind), so one villager can farm in the morning and study in the afternoon. Each kind of work can only be done in its window: farms by day (06–18), desks into the evening (06–22), mines and quarries around the clock later. Hours outside a block's window don't count, and a villager off shift idles or sleeps.</p>
+  <p>Time is told by the clock: day time 0 is 06:00, so sunrise is 06:00 and sunset about 18:00 to 19:00. Everyone works a standard day, one job block from 06:00 for 8 hours, unless their colony has Timekeeping and puts them on a timetable. A timetable belongs to the colony and is a list of blocks over clock hours: a job block (whatever job allocation gives them), or a farm or study block (placed at a workplace of that kind), so one villager can farm in the morning and study in the afternoon. Each kind of work can only be done in its window: farms by day (06–18), desks into the evening (06–22), bakehouses at any hour, mines and quarries around the clock later. Hours outside a block's window don't count, and a villager off shift idles or sleeps.</p>
   <h3>Fatigue and strain</h3>
   <p>Overwork is a choice: the standard day never builds fatigue. Each day's hours over the standard day add fatigue; a day at or under it rests some off. Past a threshold, fatigue cuts output, down to a floor. Kept up, it becomes strain: days in a row ending over the threshold, and past a few of those the work loyalty factor falls. Working less than the standard day gives no bonus.</p>
   <div class="eq">F<sub>next</sub> = clamp( F + (h − 8) if h &gt; 8, else F − 4 − 0.5 (8 − h);  0 … 40 )</div>
@@ -1014,7 +1044,7 @@ textarea.answer::placeholder{color:var(--muted)}
   <p>A standard day's output is 8, so a sprint of a few long days pays and a week of them doesn't. Past 3 strained days, each further one takes a quarter off the work factor (10 loyalty points in all).</p>
   <h3>Productivity</h3>
   <div class="eq">P = loyalty band × fatigue efficiency (× owner activity, later)</div>
-  <p>P multiplies everything a villager's work makes, on top of skill: research at a desk, what a farmer can tend, crops harvested by villagers without a body. The loyalty bands' effects are in the table above.</p>
+  <p>P multiplies everything a villager's work makes, on top of skill: research at a desk, what a farmer can tend, milling at a quern, crops harvested by villagers without a body. The loyalty bands' effects are in the table above.</p>
 </article>
 </section>
 
