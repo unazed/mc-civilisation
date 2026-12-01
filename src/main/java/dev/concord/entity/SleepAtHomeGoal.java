@@ -61,8 +61,15 @@ public class SleepAtHomeGoal extends Goal implements Described {
     private boolean usable(BlockPos pos) {
         if (pos == null) return false;
         BlockState st = villager.level().getBlockState(pos);
-        // Someone else asleep in it doesn't count as free.
-        return st.getBlock() instanceof BedBlock && (!st.getValue(BedBlock.OCCUPIED) || villager.isSleeping());
+        if (!(st.getBlock() instanceof BedBlock)) return false;
+        if (!st.getValue(BedBlock.OCCUPIED) || villager.isSleeping()) return true;
+        // Marked occupied: someone else asleep in it doesn't count as free. But a sleeper whose body
+        // went without getting up (a reset, a removed villager) leaves the mark behind for good, so
+        // with nobody actually in it the mark is taken off.
+        boolean someone = !villager.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(pos).inflate(2), e -> e.getSleepingPos().filter(pos::equals).isPresent()).isEmpty();
+        if (!someone) villager.level().setBlock(pos, st.setValue(BedBlock.OCCUPIED, false), 3);
+        return !someone;
     }
 
     /** Whether they should be resting: looked at every CHECK_TICKS, as it reads their timetable. */

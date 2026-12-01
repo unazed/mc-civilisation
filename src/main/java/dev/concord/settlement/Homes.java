@@ -31,8 +31,15 @@ import java.util.UUID;
  * allows; beds lining any other structure's working space are makeshift and count half. A bed only
  * counts if there's floor beside it inside the working space ({@link Access}), and a villager only
  * gets one they haven't been found unable to walk to: from where their body is, or from the Town
- * Hall if it isn't loaded. So a bed nobody can reach houses nobody, and housing (loyalty) drops. Villagers get beds longest-serving
- * first, proper beds before makeshift ones.
+ * Hall if it isn't loaded. So a bed nobody can reach houses nobody, and housing (loyalty) drops.
+ *
+ * <p>A bed is its villager's own (VillagerRecord.bed, saved): they keep it for as long as it's
+ * still a usable bed they can walk to, whatever beds are added or taken away around it, and a
+ * House's capacity is filled by the beds that are somebody's first. Only villagers without one
+ * are given a bed: longest-serving first, proper beds before makeshift ones, and beds that are
+ * nobody's before one whose owner can't use it just now. A villager left with no bed keeps the
+ * claim on their old one until someone else has it, so a room that's open for a moment gives
+ * everyone their own bed back.
  */
 public final class Homes {
     /** A bed (its head block), how good a home it is (1 or makeshift), and the House it's in, if any. */
@@ -80,15 +87,37 @@ public final class Homes {
         return HOME_OF.get(villager);
     }
 
-    /** Works out housing and remembers each villager's bed for the AI. */
+    /** Works out housing, remembers each villager's bed for the AI, and settles whose each bed is. */
     public static Result refresh(ServerLevel level, ConcordData data, Settlement s) {
         Result r = compute(level, data, s);
+        Set<BlockPos> taken = new java.util.HashSet<>();
+        for (Bed b : r.homes().values()) taken.add(b.head());
         for (VillagerRecord v : data.villagersOf(s)) {
             Bed b = r.homes().get(v.id());
-            if (b == null) HOME_OF.remove(v.id());
-            else HOME_OF.put(v.id(), b);
+            if (b == null) {
+                HOME_OF.remove(v.id());
+                if (v.bed() != null && taken.contains(v.bed())) data.setBed(v, null); // it's someone else's now
+            } else {
+                HOME_OF.put(v.id(), b);
+                data.setBed(v, b.head());
+            }
         }
         return r;
+    }
+
+    /** Settlements where a bed was placed or broken: their housing is worked out again on the next tick, not the next pass. */
+    private static final Set<UUID> TOUCHED = new java.util.HashSet<>();
+
+    /** A block was placed or broken: if it's a bed on a settlement's ground, its housing is looked at again straight away. */
+    public static void touched(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!(state.getBlock() instanceof BedBlock)) return;
+        ConcordData.get(level.getServer()).claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(pos))
+                .ifPresent(s -> TOUCHED.add(s.id()));
+    }
+
+    /** Whether a settlement's beds changed since this was last asked. */
+    static boolean takeTouched(UUID settlement) {
+        return TOUCHED.remove(settlement);
     }
 
     public static Result compute(ServerLevel level, ConcordData data, Settlement s) {
@@ -112,6 +141,8 @@ public final class Homes {
         Map<BlockPos, List<Bed>> over = new LinkedHashMap<>();
         Map<BlockPos, int[]> houseStats = new LinkedHashMap<>();
         int overcrowded = 0;
+        Set<BlockPos> owned = new java.util.HashSet<>();
+        for (VillagerRecord v : data.villagersOf(s)) if (v.bed() != null) owned.add(v.bed());
         double makeshiftQuality = ConcordConfig.MAKESHIFT_HOUSING.get();
         for (BlockPos c : controllers) {
             RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
@@ -129,8 +160,9 @@ public final class Homes {
                 if (d == null) blocked.add(head);
                 else beds.add(d);
             }
-            // Beds the Town Hall can reach fill a House's capacity first.
-            beds.sort(Comparator.comparing((Access.Destination d) -> Boolean.FALSE.equals(Access.answer(hall, d.key(), now)))
+            // Beds that are somebody's fill a House's capacity first, then those the Town Hall can reach.
+            beds.sort(Comparator.comparing((Access.Destination d) -> !owned.contains(d.key()))
+                    .thenComparing(d -> Boolean.FALSE.equals(Access.answer(hall, d.key(), now)))
                     .thenComparingLong(d -> d.key().asLong()));
             blocked.sort(Comparator.comparingLong(BlockPos::asLong));
             if (level.getBlockState(c).getBlock() instanceof HouseBlock) {
@@ -155,17 +187,37 @@ public final class Homes {
         Map<BlockPos, String> residentOf = new HashMap<>();
         List<Bed> free = new ArrayList<>(proper);
         free.addAll(makeshift);
+        // Judged by their own body if it's loaded, otherwise from the Town Hall.
+        // (A stranded body is judged from the Town Hall too: being stuck isn't held against them.)
+        java.util.function.Function<VillagerRecord, UUID> judge =
+                v -> v.entity() != null && level.getEntity(v.entity()) != null && !Stranded.is(v.id()) ? v.entity() : hall;
+        // Their own bed first, while it's still a bed they can use.
         for (VillagerRecord v : data.villagersOf(s)) {
-            // Judged by their own body if it's loaded, otherwise from the Town Hall.
-            // (A stranded body is judged from the Town Hall too: being stuck isn't held against them.)
-            UUID who = v.entity() != null && level.getEntity(v.entity()) != null && !Stranded.is(v.id()) ? v.entity() : hall;
+            if (v.bed() == null) continue;
             for (int i = 0; i < free.size(); i++) {
                 Bed b = free.get(i);
-                if (!Access.reachable(who, b.head(), now)) continue;
-                homes.put(v.id(), b);
-                residentOf.put(b.head(), v.name());
-                free.remove(i);
+                if (!b.head().equals(v.bed())) continue;
+                if (Access.reachable(judge.apply(v), b.head(), now)) {
+                    homes.put(v.id(), b);
+                    residentOf.put(b.head(), v.name());
+                    free.remove(i);
+                }
                 break;
+            }
+        }
+        // Then a bed for everyone without: one that's nobody's if there is one.
+        for (int pass = 0; pass < 2; pass++) {
+            for (VillagerRecord v : data.villagersOf(s)) {
+                if (homes.containsKey(v.id())) continue;
+                UUID who = judge.apply(v);
+                for (int i = 0; i < free.size(); i++) {
+                    Bed b = free.get(i);
+                    if (pass == 0 && owned.contains(b.head()) || !Access.reachable(who, b.head(), now)) continue;
+                    homes.put(v.id(), b);
+                    residentOf.put(b.head(), v.name());
+                    free.remove(i);
+                    break;
+                }
             }
         }
 

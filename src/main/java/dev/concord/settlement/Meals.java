@@ -64,6 +64,7 @@ public final class Meals {
                 Births.tick(level, data, s);
                 Sleep.tick(level, data, s);
                 Villagers.embodyMissing(level, data, s);
+                Homes.takeTouched(s.id());
                 Homes.Result homes = Homes.refresh(level, data, s);
                 checkReach(level, data, s, homes);
                 Stranded.tick(level, data, s);
@@ -71,6 +72,7 @@ public final class Meals {
                 Walking.tick(level, data, s);
                 Productivity.update(level, data, s, homes);
             }
+            if (!embodyTick && Homes.takeTouched(s.id())) Homes.refresh(level, data, s); // a bed was placed or broken
             Economy.tick(level, data, s, embodyTick);
         }
     }

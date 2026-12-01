@@ -343,6 +343,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Work's "h a day", a carried link's length on the Logistics page) closes the menu and draws the
   paths in the world for 30 s, or until one of the mod's screens opens (`WalkRequestPayload` →
   `Walking.trace` plans them again → `WalkTracePayload`, `WorldOverlay.drawTrace`).
+- **Beds** (`Homes`): a bed is its villager's own (`VillagerRecord.bed`, saved). They keep it while it's
+  still a usable bed they can walk to, whatever beds are added or broken around it; a House's
+  capacity is filled by owned beds first. Only villagers without one are given a bed (longest-serving
+  first, proper before makeshift, nobody's beds before one whose owner can't use it just now). A
+  villager left with none keeps the claim until someone else has that bed, so a room that's open for
+  a moment gives everyone their own bed back. Placing or breaking a bed on a settlement's ground
+  re-runs housing on the next tick (`Homes.touched`, from `SettlementIntegrity`'s block events). A bed
+  marked occupied with nobody asleep in it is unmarked by its owner's sleep goal, and a body removed
+  for good gets up first (`ConcordVillager.remove`): a stale mark used to stop anyone sleeping there.
 - **Names:** villagers are renamed in People → Summary; Farms, Bakehouses, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.
@@ -415,7 +424,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - Field crates: temporary stockpiles in a farm (a block entity holding 64 of one resource) aggregated
   into stockpiles at the end of the workday; maybe a research unlock.
 - A settlement walk graph (cached Hall/home/work/stockpile distances) for when hauling and logistics grow.
-- Pathing hardening: hysteresis on reach, sticky beds, flip counters.
+- Pathing hardening: hysteresis on reach, flip counters (beds are sticky now: see Beds below).
 - Optimism as −1..1 instead of 0..1.
 - Commute numbers in the Farm screen (they're in People → Work for now); desk renaming (no screen yet).
 - Declined: openings rounding to nearest; walking credit with the daylight cycle off.

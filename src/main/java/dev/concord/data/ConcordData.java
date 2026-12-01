@@ -284,6 +284,13 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A villager's own bed (its head block; null for none), as Homes last settled it. */
+    public void setBed(VillagerRecord v, net.minecraft.core.BlockPos bed) {
+        if (java.util.Objects.equals(v.bed(), bed)) return;
+        v.setBed(bed);
+        setDirty();
+    }
+
     /** Sleep took some fatigue off (the day's work so far stays). */
     public void rested(VillagerRecord v, double fatigue) {
         v.setFatigue(Math.max(0, fatigue));

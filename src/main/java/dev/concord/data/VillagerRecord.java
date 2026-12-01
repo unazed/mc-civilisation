@@ -37,6 +37,7 @@ public final class VillagerRecord {
     private double foresight, optimism;
     /** The game tick a child is due (-1: not expecting), and the tick they can check for another (newborns, parents). */
     private long due = -1, restUntil;
+    private net.minecraft.core.BlockPos bed;
     /** For villagers born in the colony: the parent (who may since have died), their name, and the tick of the birth (-1: arrived). */
     private UUID parent;
     private String parentName = "";
@@ -91,6 +92,15 @@ public final class VillagerRecord {
 
     void setRestUntil(long tick) {
         this.restUntil = tick;
+    }
+
+    /** The bed that's theirs (its head block), or null: kept until it goes or they can't use it (Homes). */
+    public net.minecraft.core.BlockPos bed() {
+        return bed;
+    }
+
+    void setBed(net.minecraft.core.BlockPos bed) {
+        this.bed = bed == null ? null : bed.immutable();
     }
 
     /** The parent's id, or null for a villager who arrived rather than being born here. */
@@ -326,6 +336,7 @@ public final class VillagerRecord {
         t.putDouble("optimism", optimism);
         if (due >= 0) t.putLong("due", due);
         if (restUntil > 0) t.putLong("restUntil", restUntil);
+        if (bed != null) t.putLong("bed", bed.asLong());
         if (walked > 0) t.putLong("walked", walked);
         if (parent != null) {
             t.putUUID("parent", parent);
@@ -364,6 +375,7 @@ public final class VillagerRecord {
         if (t.contains("foresight")) v.setTraits(t.getDouble("foresight"), t.getDouble("optimism"));
         v.due = t.contains("due") ? t.getLong("due") : -1;
         v.restUntil = t.getLong("restUntil");
+        if (t.contains("bed")) v.bed = net.minecraft.core.BlockPos.of(t.getLong("bed"));
         v.walked = t.getLong("walked");
         if (t.hasUUID("parent")) v.setParent(t.getUUID("parent"), t.getString("parentName"), t.getLong("bornAt"));
         if (t.hasUUID("otherParent")) v.setOtherParent(t.getUUID("otherParent"), t.getString("otherParentName"));

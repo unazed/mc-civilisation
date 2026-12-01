@@ -150,6 +150,13 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         return data.villager(recordId).map(v -> dev.concord.settlement.Sleep.wantsRest(sl, data, v)).orElse(false);
     }
 
+    /** A body that's taken away for good gets out of bed first, or the bed stays marked occupied. */
+    @Override
+    public void remove(RemovalReason reason) {
+        if (reason.shouldDestroy() && isSleeping() && !level().isClientSide) stopSleeping();
+        super.remove(reason);
+    }
+
     @Override
     public boolean removeWhenFarAway(double distance) {
         return false;
