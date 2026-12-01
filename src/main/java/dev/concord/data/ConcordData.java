@@ -254,14 +254,14 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
-    /** Moves a villager's work day on to `day`, settling the last one's hours into fatigue. */
+    /** Moves a villager's work day on to `day`, settling whether the last one strained them. */
     public void rollWorkDay(VillagerRecord v, long day, dev.concord.sim.Fatigue.Params p) {
         if (v.workDay() == day) return;
         if (v.workDay() < 0) {
             v.startWorkDay(day, v.fatigue(), v.strainDays());
         } else {
-            double f = dev.concord.sim.Fatigue.afterWork(v.fatigue(), v.workToday() / 1000.0, p); // sleep takes it off (Sleep)
-            v.startWorkDay(day, f, dev.concord.sim.Fatigue.strainAfterDay(v.strainDays(), f, p));
+            // Fatigue builds as they work and comes off as they sleep (Productivity.tire, Sleep): the day only settles strain.
+            v.startWorkDay(day, v.fatigue(), dev.concord.sim.Fatigue.strainAfterDay(v.strainDays(), v.peak(), p));
         }
         setDirty();
     }
@@ -291,7 +291,7 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
-    /** Sleep took some fatigue off (the day's work so far stays). */
+    /** A villager's fatigue is now this: sleep took some off, or work added to it. */
     public void rested(VillagerRecord v, double fatigue) {
         v.setFatigue(Math.max(0, fatigue));
         setDirty();

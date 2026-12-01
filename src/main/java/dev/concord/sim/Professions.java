@@ -19,17 +19,20 @@ public final class Professions {
      * seated: a workplace seats no more at once than it wants (a desk, one; a bakehouse, one a
      * station); otherwise blocks may overlap freely. from, to: the clock hours its workplaces can
      * be worked by default (the config's "&lt;block&gt;Hours"). colour: its timetable blocks'.
+     * tiring: fatigue an hour of it adds, against an hour of sleep taking 1 off (the config's
+     * "&lt;block&gt;Fatigue").
      */
-    public record Profession(String id, String block, String workplace, boolean heavy, boolean seated, int from, int to, int colour) {
+    public record Profession(String id, String block, String workplace, boolean heavy, boolean seated, int from, int to, int colour,
+                             double tiring) {
         /** Order on equal priority: earlier fills first. */
         public int tie() {
             return ALL.indexOf(this);
         }
     }
 
-    public static final Profession FARMER = new Profession("farmer", "farm", "farm", true, false, 6, 18, 0xFF5DCAA5);
-    public static final Profession BAKER = new Profession("baker", "bake", "bakehouse", true, true, 0, 24, 0xFFD8B26A);
-    public static final Profession SCHOLAR = new Profession("scholar", "study", "desk", false, true, 6, 22, 0xFFAFA9EC);
+    public static final Profession FARMER = new Profession("farmer", "farm", "farm", true, false, 6, 18, 0xFF5DCAA5, 1.0);
+    public static final Profession BAKER = new Profession("baker", "bake", "bakehouse", true, true, 0, 24, 0xFFD8B26A, 1.0);
+    public static final Profession SCHOLAR = new Profession("scholar", "study", "desk", false, true, 6, 22, 0xFFAFA9EC, 0.6);
 
     /** Every profession, in the order ties are broken (food first). */
     public static final List<Profession> ALL = List.of(FARMER, BAKER, SCHOLAR);

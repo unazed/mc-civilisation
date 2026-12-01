@@ -305,9 +305,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Births pick a second parent (`Births.otherParent`); traits still come from the expecting parent so
   birth traces replay. `Births.age` gives each villager a birthday and lifespan once
   (`villagers.lifespanDays` ± `lifespanSpread`) and `Villagers.oldAge` ends them. The forecast doesn't age.
-- **Sleep** (`settlement/Sleep`): work only adds fatigue (`Fatigue.afterWork` at day roll); sleep takes
-  it off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`; 1 fatigue an hour by default, the owner's call). `Sleep.wantsRest`:
-  off shift and night, or a nap past the threshold when not at a sitting. Bodies: housed (a bed from
+- **Fatigue** builds as villagers work (the owner's design): every pass worked adds ticks/1000 ×
+  `gainPerHour` × the profession's tiring (`Professions.Profession.tiring`, config `<block>Fatigue`:
+  farm 1, bake 1, study 0.6) × `nightFactor` (1.25) in the antisocial `nightHours` (22–06)
+  (`Productivity.worked`/`tire` → `Fatigue.afterWorking`, called where experience is added); walking
+  outside work hours tires at 1. A standard 8 h day adds 8, a night's sleep takes ~10 off. The day roll
+  only settles strain, from the day's peak (`VillagerRecord.peak`, saved) over `threshold` (10). The
+  forecast still uses `Fatigue.afterDay`.
+- **Sleep** (`settlement/Sleep`): sleep takes fatigue off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`; 1 fatigue an hour by default, the owner's call). `Sleep.wantsRest`:
+  off shift and night, or by day when not at a sitting: night workers (timetable touches `nightHours`) until rested, others a nap past the threshold. Bodies: housed (a bed from
   `Homes.homeOf`) sleep in it with the old walking code; unhoused lie down (`Pose.SLEEPING` only, no
   sleeping pos): it rests them exactly as a bed does (the owner's call; `roughSleep` is gone). Without a body: counted by the same rule. The forecast still rests by
   the day (`Fatigue.afterDay`, `restPerDay`).

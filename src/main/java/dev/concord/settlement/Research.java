@@ -109,7 +109,7 @@ public final class Research {
                     if (w == null || !desks.contains(w)) continue;
                     double rate = deskRate(v) * Walking.workShare(level, data, s, v, w); // walking to the Hall eats into study
                     best.merge(w, rate, Math::max);
-                    data.addWorked(v, dev.concord.sim.Professions.SCHOLAR.id(), PASS);
+                    Productivity.worked(level, data, v, dev.concord.sim.Professions.SCHOLAR, PASS);
                     Economy.studied(server, s, v, PASS, rate * PASS / day);
                 }
                 for (double rate : best.values()) points += rate * PASS / day;

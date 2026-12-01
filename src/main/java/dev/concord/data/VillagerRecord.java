@@ -30,6 +30,8 @@ public final class VillagerRecord {
     private long workDay = -1;
     /** Days in a row ending over the fatigue threshold, less one per day under it. */
     private int strainDays;
+    /** The most fatigue they've carried this work day: a day that peaks over the threshold counts towards strain. */
+    private double peak;
     /** The colony timetable they keep ("" for the standard day), and where each of its farm/study blocks goes. */
     private String timetable = "";
     private final java.util.Map<Integer, net.minecraft.core.BlockPos> shiftPlaces = new java.util.HashMap<>();
@@ -231,6 +233,7 @@ public final class VillagerRecord {
 
     void setFatigue(double fatigue) {
         this.fatigue = fatigue;
+        this.peak = Math.max(peak, fatigue);
     }
 
     public long workToday() {
@@ -287,10 +290,15 @@ public final class VillagerRecord {
         });
     }
 
+    public double peak() {
+        return Math.max(peak, fatigue);
+    }
+
     /** Closes the current work day (if any) with this fatigue and strain, and opens `day`. */
     void startWorkDay(long day, double fatigue, int strainDays) {
         this.strainDays = strainDays;
         this.fatigue = fatigue;
+        this.peak = fatigue;
         this.workDay = day;
         this.workToday = 0;
     }
@@ -323,6 +331,7 @@ public final class VillagerRecord {
         worked.forEach(w::putLong);
         t.put("worked", w);
         if (fatigue > 0) t.putDouble("fatigue", fatigue);
+        if (peak > 0) t.putDouble("peak", peak);
         if (workToday > 0) t.putLong("workToday", workToday);
         if (workDay >= 0) t.putLong("workDay", workDay);
         if (strainDays > 0) t.putInt("strain", strainDays);
@@ -366,6 +375,7 @@ public final class VillagerRecord {
         CompoundTag w = t.getCompound("worked");
         for (String k : w.getAllKeys()) v.worked.put(k, w.getLong(k));
         v.fatigue = t.getDouble("fatigue");
+        v.peak = t.getDouble("peak");
         v.workToday = t.getLong("workToday");
         v.workDay = t.contains("workDay") ? t.getLong("workDay") : -1;
         v.strainDays = t.getInt("strain");

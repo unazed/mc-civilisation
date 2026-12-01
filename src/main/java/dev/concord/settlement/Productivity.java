@@ -45,6 +45,23 @@ public final class Productivity {
         return Shifts.employed(data, v) ? Fatigue.workFactor(v.strainDays(), ConcordConfig.fatigue()) : 0;
     }
 
+    /**
+     * A villager worked a profession for some ticks: their experience grows, and so does their
+     * fatigue, by how tiring the work is and whether it's the night's antisocial hours.
+     */
+    public static void worked(ServerLevel level, ConcordData data, VillagerRecord v, dev.concord.sim.Professions.Profession p, long ticks) {
+        data.addWorked(v, p.id(), ticks);
+        tire(level, data, v, ticks, ConcordConfig.tiring(p));
+    }
+
+    /** Some ticks of work (or of walking for it) tire a villager: tiring an hour, more in the night's antisocial hours. */
+    public static void tire(ServerLevel level, ConcordData data, VillagerRecord v, long ticks, double tiring) {
+        if (ticks <= 0) return;
+        double f = Fatigue.afterWorking(v.fatigue(), ticks / 1000.0, tiring, ConcordConfig.antisocial(Shifts.hour(level)),
+                ConcordConfig.NIGHT_FACTOR.get(), ConcordConfig.fatigue());
+        if (f != v.fatigue()) data.rested(v, f);
+    }
+
     static void update(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
         long day = Math.floorDiv(level.getDayTime(), 24000L);
         Fatigue.Params p = ConcordConfig.fatigue();

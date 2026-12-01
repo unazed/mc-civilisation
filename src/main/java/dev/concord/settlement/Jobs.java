@@ -96,7 +96,7 @@ public final class Jobs {
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
             if (w != null && want.containsKey(w) && Farms.isFarm(level, w)) {
-                data.addWorked(v, Professions.FARMER.id(), 100);
+                Productivity.worked(level, data, v, Professions.FARMER, 100);
                 Economy.farmWork(level.getServer(), s, v, w, 100);
             }
         }

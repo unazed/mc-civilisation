@@ -1,11 +1,12 @@
 package dev.concord.sim;
 
 /**
- * Overwork. Fatigue counts hours worked past a day's baseline; days at or under the baseline
- * rest it off, and so do days only a little over it (the slack: the walk home, a pass that ends late). Efficiency stays 1 until fatigue passes a threshold, then falls to a floor, so a
- * few long days pay off and a run of them doesn't; kept up, it costs loyalty too (strain).
- * Fatigue never goes below 0: underworking
- * gives no bonus. Plain Java, unit tested.
+ * Fatigue. In the game every hour worked adds to it (by how tiring the work is, and more in the
+ * antisocial hours of the night) and every hour asleep takes 1 off, so a standard day's work and
+ * a night's sleep about cancel out. Efficiency stays 1 until fatigue passes a threshold, then falls
+ * to a floor, so a few long days pay off and a run of them doesn't; days that peak over the
+ * threshold, kept up, cost loyalty too (strain). Fatigue never goes below 0: underworking gives no
+ * bonus. The forecast still rests by the day ({@link #afterDay}). Plain Java, unit tested.
  */
 public final class Fatigue {
     /**
@@ -26,13 +27,12 @@ public final class Fatigue {
     }
 
     /**
-     * Fatigue after a day's work, in the game: hours over the baseline (past the slack) add to it.
-     * Nothing comes off here: that's sleep's (see {@link #afterSleep}).
+     * Fatigue after so many hours of work: gainPerHour an hour, times how tiring the work is
+     * (tiring), times nightFactor if it's in the night's antisocial hours. Capped at max.
      */
-    public static double afterWork(double fatigue, double hours, Params p) {
-        double slack = Double.isNaN(p.slackHours()) ? 0 : Math.max(0, p.slackHours());
-        double f = hours > p.baselineHours() + slack ? fatigue + (hours - p.baselineHours()) * p.gainPerHour() : fatigue;
-        return Math.max(0, Math.min(p.max(), f));
+    public static double afterWorking(double fatigue, double hours, double tiring, boolean night, double nightFactor, Params p) {
+        double add = Math.max(0, hours) * Math.max(0, tiring) * p.gainPerHour() * (night ? Math.max(0, nightFactor) : 1);
+        return Math.max(0, Math.min(p.max(), fatigue + add));
     }
 
     /**
@@ -62,7 +62,7 @@ public final class Fatigue {
         return Math.max(0, Math.min(p.max(), f));
     }
 
-    /** Strained days after a day ending with this fatigue: up one while over the threshold, else down one. */
+    /** Strained days after a day that peaked at this fatigue: up one if it went over the threshold, else down one. */
     public static int strainAfterDay(int strain, double fatigue, Params p) {
         return fatigue > p.threshold() ? strain + 1 : Math.max(0, strain - 1);
     }

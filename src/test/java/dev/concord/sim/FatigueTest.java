@@ -34,12 +34,17 @@ class FatigueTest {
 
     @Test
     void workOnlyAddsOvertimeAndNeverRests() {
-        assertEquals(4, Fatigue.afterWork(0, 12, P), 1e-9);
-        assertEquals(10, Fatigue.afterWork(10, 8, P), 1e-9);
-        assertEquals(10, Fatigue.afterWork(10, 8.5, P), 1e-9);
-        assertEquals(10.6, Fatigue.afterWork(10, 8.6, P), 1e-9);
-        assertEquals(10, Fatigue.afterWork(10, 0, P), 1e-9);
-        assertEquals(40, Fatigue.afterWork(39, 24, P), 1e-9);
+        // An hour of work adds gainPerHour × how tiring it is, × the night factor in antisocial hours.
+        assertEquals(8, Fatigue.afterWorking(0, 8, 1, false, 1.5, P), 1e-9);
+        assertEquals(4.8, Fatigue.afterWorking(0, 8, 0.6, false, 1.5, P), 1e-9);
+        assertEquals(12, Fatigue.afterWorking(0, 8, 1, true, 1.5, P), 1e-9);
+        assertEquals(10.5, Fatigue.afterWorking(10, 0.5, 1, false, 1.5, P), 1e-9);
+        assertEquals(10, Fatigue.afterWorking(10, -3, 1, true, 1.5, P), 1e-9);
+        assertEquals(10, Fatigue.afterWorking(10, 3, -1, true, 1.5, P), 1e-9);
+        assertEquals(10, Fatigue.afterWorking(10, 3, 1, true, -2, P), 1e-9);
+        assertEquals(40, Fatigue.afterWorking(39, 24, 1, false, 1.5, P), 1e-9);
+        Fatigue.Params half = new Fatigue.Params(8, 0.5, 4, 0.5, 8, 0.04, 0.4, 40, 3, 0.25, 0.5);
+        assertEquals(4, Fatigue.afterWorking(0, 8, 1, false, 1.5, half), 1e-9);
     }
 
     @Test

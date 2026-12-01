@@ -285,6 +285,7 @@ public final class Walking {
             long whole = (long) owed;
             OWED.put(v.id(), owed - whole);
             data.addWalked(v, whole);
+            Productivity.tire(level, data, v, whole, 1); // walking to and from work tires like ordinary work
         }
     }
 

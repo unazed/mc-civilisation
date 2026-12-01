@@ -232,7 +232,7 @@ public final class ConcordConfig {
             .defineInRange("slackHours", 0.5, 0.0, 24.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_GAIN = BUILDER
-            .comment("Fatigue gained per hour worked over the baseline.")
+            .comment("Fatigue an hour of work adds, times the job's <block>Fatigue (an hour of sleep takes restPerSleep/sleepHours off).")
             .defineInRange("gainPerHour", 1.0, 0.0, 100.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_REST_DAY = BUILDER
@@ -251,9 +251,23 @@ public final class ConcordConfig {
             .comment("Hours asleep, in one stretch, that take restPerSleep off.")
             .defineInRange("sleepHours", 1.0, 0.1, 24.0);
 
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> NIGHT_HOURS = BUILDER
+            .comment("The antisocial hours: work in them tires more (start, end; end may be past midnight).")
+            .defineList("nightHours", java.util.List.of(22, 6), () -> 22, o -> o instanceof Integer i && i >= 0 && i <= 24);
+
+    public static final ModConfigSpec.DoubleValue NIGHT_FACTOR = BUILDER
+            .comment("How much more tiring an hour of work in the night's antisocial hours is (1.25 = a quarter as much again).")
+            .defineInRange("nightFactor", 1.25, 0.0, 10.0);
+
+    /** Whether a clock hour is one of the night's antisocial hours. */
+    public static boolean antisocial(int hour) {
+        java.util.List<? extends Integer> h = NIGHT_HOURS.get();
+        return h.size() >= 2 && dev.concord.sim.Timetables.covers(dev.concord.sim.Timetables.mask(h.get(0), h.get(1)), hour);
+    }
+
     public static final ModConfigSpec.DoubleValue FATIGUE_THRESHOLD = BUILDER
             .comment("Fatigue a villager carries before their output drops.")
-            .defineInRange("threshold", 8.0, 0.0, 1000.0);
+            .defineInRange("threshold", 10.0, 0.0, 1000.0);
 
     public static final ModConfigSpec.DoubleValue FATIGUE_SLOPE = BUILDER
             .comment("Output lost per point of fatigue past the threshold (0.04 = 4%).")
@@ -274,6 +288,25 @@ public final class ConcordConfig {
     public static final ModConfigSpec.DoubleValue STRAIN_LOSS = BUILDER
             .comment("Loyalty's work factor lost per strained day past the grace (0.25 = a quarter).")
             .defineInRange("strainWorkLossPerDay", 0.25, 0.0, 1.0);
+
+    /** Each profession's tiring ("&lt;block&gt;Fatigue"), by its timetable block kind. */
+    private static final java.util.Map<String, ModConfigSpec.DoubleValue> TIRING = tiringSettings();
+
+    private static java.util.Map<String, ModConfigSpec.DoubleValue> tiringSettings() {
+        java.util.Map<String, ModConfigSpec.DoubleValue> out = new java.util.LinkedHashMap<>();
+        for (dev.concord.sim.Professions.Profession p : dev.concord.sim.Professions.ALL) {
+            out.put(p.block(), BUILDER
+                    .comment("How tiring an hour of " + p.id() + "'s work is (1 = an hour of sleep makes up for it).")
+                    .defineInRange(p.block() + "Fatigue", p.tiring(), 0.0, 10.0));
+        }
+        return out;
+    }
+
+    /** How tiring an hour of a profession's work is. */
+    public static double tiring(dev.concord.sim.Professions.Profession p) {
+        ModConfigSpec.DoubleValue v = TIRING.get(p.block());
+        return v == null ? p.tiring() : v.get();
+    }
 
     static {
         BUILDER.pop();

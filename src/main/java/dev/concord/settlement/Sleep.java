@@ -28,12 +28,24 @@ public final class Sleep {
     /** Hours asleep in each villager's current stretch. */
     private static final Map<UUID, Double> STRETCH = new HashMap<>();
 
-    /** Whether a villager should be resting now: off shift, and night-time or a nap they need (past the threshold, not at a sitting). */
+    /**
+     * Whether a villager should be resting now: off shift, and night-time, or by day (not at a
+     * sitting) while tired: someone who works nights sleeps by day until rested, anyone else naps
+     * while past the threshold.
+     */
     public static boolean wantsRest(ServerLevel level, ConcordData data, VillagerRecord v) {
         if (Shifts.workingAt(level, v) != null) return false;
         if (level.isNight()) return true;
-        if (v.fatigue() <= ConcordConfig.FATIGUE_THRESHOLD.get()) return false;
+        double until = worksNights(data, v) ? 0 : ConcordConfig.FATIGUE_THRESHOLD.get();
+        if (v.fatigue() <= until) return false;
         return !Economy.slots(data, v).contains(Shifts.hour(level));
+    }
+
+    /** Whether their timetable has them working any of the night's antisocial hours. */
+    private static boolean worksNights(ConcordData data, VillagerRecord v) {
+        int mask = Economy.workMask(data, v);
+        for (int h = 0; h < 24; h++) if ((mask >> h & 1) != 0 && ConcordConfig.antisocial(h)) return true;
+        return false;
     }
 
     /** Whether a villager is asleep right now (1) or not (0): in a bed or lying rough, it rests them the same. */

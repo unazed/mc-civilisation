@@ -668,7 +668,7 @@ public final class Bakehouses {
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
             boolean here = w != null && houses.contains(w);
-            if (here) data.addWorked(v, dev.concord.sim.Professions.BAKER.id(), 100);
+            if (here) Productivity.worked(level, data, v, dev.concord.sim.Professions.BAKER, 100);
             if (Jobs.inPerson(level, v)) {
                 Unseen.forget(v.id());
                 continue; // a baker in the world works with their own hands (BakeWorkGoal)
