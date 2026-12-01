@@ -2,7 +2,7 @@ package dev.concord.sim;
 
 /**
  * Overwork. Fatigue counts hours worked past a day's baseline; days at or under the baseline
- * rest it off. Efficiency stays 1 until fatigue passes a threshold, then falls to a floor, so a
+ * rest it off, and so do days only a little over it (the slack: the walk home, a pass that ends late). Efficiency stays 1 until fatigue passes a threshold, then falls to a floor, so a
  * few long days pay off and a run of them doesn't; kept up, it costs loyalty too (strain).
  * Fatigue never goes below 0: underworking
  * gives no bonus. Plain Java, unit tested.
@@ -14,9 +14,12 @@ public final class Fatigue {
      * threshold: fatigue before efficiency drops. slope: efficiency lost per point past it.
      * floor: lowest efficiency. max: highest fatigue. strainGrace: days in a row over the threshold
      * before it costs loyalty. strainLoss: work factor lost per strained day past the grace.
+     * slackHours: how far over the baseline a day can run and still be a normal day (not a number,
+     * as in files from before it existed: none).
      */
     public record Params(double baselineHours, double gainPerHour, double restPerDay, double restPerHour,
-                         double threshold, double slope, double floor, double max, int strainGrace, double strainLoss) {
+                         double threshold, double slope, double floor, double max, int strainGrace, double strainLoss,
+                         double slackHours) {
     }
 
     private Fatigue() {
@@ -24,9 +27,10 @@ public final class Fatigue {
 
     /** Fatigue after a day with this many hours worked. */
     public static double afterDay(double fatigue, double hours, Params p) {
-        double f = hours > p.baselineHours()
+        double slack = Double.isNaN(p.slackHours()) ? 0 : Math.max(0, p.slackHours());
+        double f = hours > p.baselineHours() + slack
                 ? fatigue + (hours - p.baselineHours()) * p.gainPerHour()
-                : fatigue - p.restPerDay() - (p.baselineHours() - hours) * p.restPerHour();
+                : fatigue - p.restPerDay() - Math.max(0, p.baselineHours() - hours) * p.restPerHour();
         return Math.max(0, Math.min(p.max(), f));
     }
 

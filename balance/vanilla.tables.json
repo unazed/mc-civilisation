@@ -48,7 +48,8 @@
       "floor": 0.4,
       "max": 40.0,
       "strainGrace": 3,
-      "strainLoss": 0.25
+      "strainLoss": 0.25,
+      "slackHours": 0.5
     },
     "loyalty": {
       "content": 1.1,

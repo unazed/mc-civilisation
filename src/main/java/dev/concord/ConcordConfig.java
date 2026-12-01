@@ -219,6 +219,10 @@ public final class ConcordConfig {
                     "Workplaces want their workers for this many hours, and a desk's daily rate is for this many.")
             .defineInRange("baselineHours", 8.0, 1.0, 24.0);
 
+    public static final ModConfigSpec.DoubleValue FATIGUE_SLACK = BUILDER
+            .comment("How far over the baseline a day can run (the walk home, a pass that ends late) and still count as a normal day.")
+            .defineInRange("slackHours", 0.5, 0.0, 24.0);
+
     public static final ModConfigSpec.DoubleValue FATIGUE_GAIN = BUILDER
             .comment("Fatigue gained per hour worked over the baseline.")
             .defineInRange("gainPerHour", 1.0, 0.0, 100.0);
@@ -448,7 +452,7 @@ public final class ConcordConfig {
     public static dev.concord.sim.Fatigue.Params fatigue() {
         return new dev.concord.sim.Fatigue.Params(FATIGUE_BASELINE.get(), FATIGUE_GAIN.get(), FATIGUE_REST_DAY.get(),
                 FATIGUE_REST_HOUR.get(), FATIGUE_THRESHOLD.get(), FATIGUE_SLOPE.get(), FATIGUE_FLOOR.get(), FATIGUE_MAX.get(),
-                STRAIN_GRACE.get(), STRAIN_LOSS.get());
+                STRAIN_GRACE.get(), STRAIN_LOSS.get(), FATIGUE_SLACK.get());
     }
 
     public static dev.concord.sim.Loyalty.Effects loyaltyEffects() {

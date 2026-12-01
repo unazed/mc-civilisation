@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FatigueTest {
-    private static final Fatigue.Params P = new Fatigue.Params(8, 1, 4, 0.5, 8, 0.04, 0.4, 40, 3, 0.25);
+    private static final Fatigue.Params P = new Fatigue.Params(8, 1, 4, 0.5, 8, 0.04, 0.4, 40, 3, 0.25, 0.5);
 
     @Test
     void overtimeBuildsFatigue() {
@@ -20,6 +20,16 @@ class FatigueTest {
         assertEquals(0, Fatigue.afterDay(0, 0, P), 1e-9);
         assertEquals(6, Fatigue.afterDay(10, 8, P), 1e-9);
         assertEquals(5, Fatigue.afterDay(10, 6, P), 1e-9);
+    }
+
+    @Test
+    void aDayALittleOverTheBaselineIsANormalDay() {
+        assertEquals(6, Fatigue.afterDay(10, 8.4, P), 1e-9);
+        assertEquals(6, Fatigue.afterDay(10, 8.5, P), 1e-9);
+        assertEquals(10.6, Fatigue.afterDay(10, 8.6, P), 1e-9);
+        Fatigue.Params old = new Fatigue.Params(8, 1, 4, 0.5, 8, 0.04, 0.4, 40, 3, 0.25, Double.NaN);
+        assertEquals(10.4, Fatigue.afterDay(10, 8.4, old), 1e-9);
+        assertEquals(6, Fatigue.afterDay(10, 8, old), 1e-9);
     }
 
     @Test
