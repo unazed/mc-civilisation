@@ -33,6 +33,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 ## Workflow
 
+- **Working locally** (Claude Code on the owner's PC, Windows): edit files in place, and
+  `.\gradlew.bat compileJava compileTestJava --offline -q` then `.\gradlew.bat test --offline -q` both work
+  (exit 0 is clean). The device/cloud notes below are for chats that only reach the PC remotely.
+  Vanilla sources for reading: `build/moddev/artifacts/neoforge-21.1.268-sources.jar` (unzip one file to a temp dir).
 - Repo: `D:\Projects\mc-civilisation` on the owner's PC. The device shell path depends on which folder
   is connected (`$HOME/mnt/Projects/mc-civilisation` or `$HOME/mnt/mc-civilisation`): check `get_device_info`.
   The device shell has `java` but no `javac`, and the Gradle cache folder was denied: don't ask again.
@@ -157,7 +161,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `reach`, `stations`, `of`). The flour item (`concord:flour`, the mod's first texture of its own),
   the Baking tech after Agriculture (cost and samples are placeholders) and Workbench recipes for
   the three blocks (placeholder costs). It shows in Buildings and as a worked node on the Logistics
-  page; right-clicking says what it has. Part 2a (done): it works, by the pass. Bakers are a third
+  page; right-clicking says what it has. Part 2a (done, since superseded: the batch pass, `ConcordData.heat`
+  and `Bakehouses.known` are gone, bakers without a body go through `BakerWork`, bake is a timetable
+  block and baking is heavy work; see "Bodies and no bodies" and "Professions" below): it works, by the pass. Bakers are a third
   profession (`Bakehouses.BAKER`; `Jobs.kind` "bakehouse", between farms and desks on a tie; one
   opening a station; staffed by job blocks only, worked at any hour (`Shifts.window`; `Economy.workMask` knows a
   bakehouse from `Bakehouses.known`, as of the settlement's last pass) and at the farm's hunger
@@ -266,10 +272,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, what its bakers do at its machines, and its work by the pass), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Baking` (a quern's and an oven's work, a baker's fetch, the pass's batches, fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, its machines), `BakerWork` (a baker's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (a quern's and an oven's work, a baker's fetch, the pass's batches, fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
-| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `BakeWork`, `Study`); `Described` gives a goal a debug description |
+| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork`, `BakeWork` (walks `BakerWork`), `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `block`, `menu` | Blocks; `MachineBlockEntity` with `QuernBlockEntity` and `OvenBlockEntity` (the stock and work inside a Quern or Oven); `StockpileMenu`, `MachineMenu` (a Quern's or Oven's slots, locked as a bakehouse's station) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
@@ -280,6 +286,31 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 ## How the main systems work (short)
 
+- **Bodies and no bodies work the same (the owner's rule).** A villager past the body cap (or
+  stranded) must do exactly what one in the world does, unseen: same steps, same machines and
+  stockpiles, walks costed from path lengths. Done for bakers: `settlement/BakerWork` is the plan
+  (fetch, mill, bake, haul; it picks a target, the runner gets there, then `arrive`); `BakeWorkGoal`
+  walks a body through it, `Unseen.bake` runs it without one (each pass's time, a walk's cost from
+  `Walking.length` at the walking pace × the day's multiplier, carried over passes). Hands are a
+  `Carrier` (`ConcordVillager`, or `Unseen`'s kept in `ConcordData.hands`, saved, counted by
+  `Logistics.carried`, handed to a new body in `Villagers.spawnBody`). Quern claims are by record id.
+  Not done yet: farmers without a body still use `Jobs.simulate` (time spent on harvests, drops
+  straight into the stockpiles, no tending bonus, no carry limit) and show "away".
+- **Professions** (`sim/Professions`) are the one place each job's names live: profession id (saved,
+  wage baskets), timetable block kind (saved), workplace kind (lang), tie order, heavy/light hunger,
+  seated (a workplace seats no more than it wants), default hours (config `<block>Hours`) and
+  timetable colour. `Jobs.professionAt` is the one place a structure maps to its profession;
+  `Jobs.known` caches it per settlement for code without a level. Never add a second list of jobs.
+- **Ageing and family:** names are first + surname (`Villagers.randomName`, `childName`, `surname`).
+  Births pick a second parent (`Births.otherParent`); traits still come from the expecting parent so
+  birth traces replay. `Births.age` gives each villager a birthday and lifespan once
+  (`villagers.lifespanDays` ± `lifespanSpread`) and `Villagers.oldAge` ends them. The forecast doesn't age.
+- **Sleep** (`settlement/Sleep`): work only adds fatigue (`Fatigue.afterWork` at day roll); sleep takes
+  it off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`). `Sleep.wantsRest`:
+  off shift and night, or a nap past the threshold when not at a sitting. Bodies: housed (a bed from
+  `Homes.homeOf`) sleep in it with the old walking code; unhoused lie down (`Pose.SLEEPING` only, no
+  sleeping pos) at `roughSleep`. Without a body: counted by the same rule. The forecast still rests by
+  the day (`Fatigue.afterDay`, `restPerDay`).
 - **Everything is path-based.** A `Destination` is blocks plus stand spots; only complete paths count.
   Unloaded villagers are judged from the Town Hall's working space (`Access.hallKey`).
 - **Villagers** idle around the Town Hall, or around their farm by day while farming.
@@ -356,10 +387,21 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (villagers set 2.5×). Long walks failing as partial paths usually means the budget.
 - Villagers don't push or get pushed by players and villagers (`ConcordVillager.push`/`doPush`):
   doorway shoving used to break paths.
+- A mob given a sleeping pos that isn't a bed is woken by vanilla every tick (`LivingEntity.checkBedExists`):
+  lying down rough is `setPose(Pose.SLEEPING)` alone. And a body removed while asleep leaves its bed marked
+  occupied: call `stopSleeping()` before `discard()`.
+- Every hard-coded list of kinds will be missed somewhere: the timetable "kind:" action once still had
+  its own job/farm/study list after Professions existed. Grep for string literals when making a thing generic.
 - Openings round up on purpose: shift blocks cut by the meal hour can staff 8 where 7 worker-days
   are needed. The Jobs page shows worker-days ("7.9 / 7") rather than heads for that reason.
 
 ## Discussed but not built (don't start without being asked)
+
+- Sticky beds: a House's bed assignments shouldn't reshuffle when beds are added or broken, only
+  when the House controller is replaced; a broken bed should be noticed and updated quickly. Today
+  `Homes.compute` reassigns everyone from scratch each refresh (longest-serving first). The owner
+  raised it at the end of a session; not designed yet.
+- Farmers without a body through the same steps as bakers (the next slice of the body rule above).
 
 - Ore part 2: yields, depletion, mineral names, prospector's pick, research visibility.
 - Timekeeping tech (work hours and overwork costs) off the Workbench branch.
