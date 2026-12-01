@@ -279,6 +279,8 @@
   "concord.screen.admin.job_kind.desk": "Desk",
   "concord.screen.admin.job_kind.none": "none",
   "concord.screen.admin.load": "Load %s / %s",
+  "concord.screen.admin.carrying": "Carrying %1$s / %2$s",
+  "concord.stock.split": "%1$s in stockpiles · %2$s carried",
   "concord.screen.admin.today": "Today %s h · fatigue %s",
   "concord.screen.admin.walking": "Walking",
   "concord.screen.admin.walking_day": "%s h a day",

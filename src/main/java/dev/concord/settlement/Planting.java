@@ -223,7 +223,7 @@ public final class Planting {
         BlockState state = bi.getBlock().defaultBlockState();
         if (!state.canSurvive(level, plot.above())) return false;
         if (hand != null && hand.useUp(seed)) {
-            Economy.gone(s, new ItemStack(seed), 1); // their own seed: nothing drawn, so no demand
+            // Their own seed: nothing is drawn from the stockpiles, so it makes no demand.
             level.setBlock(plot.above(), state, Block.UPDATE_ALL);
             return true;
         }

@@ -16,7 +16,15 @@ import java.util.UUID;
  * history for (most in demand first). Each ring is oldest first, History.STATS floats a slot
  * (NaN: nothing recorded), ending at its last index (an absolute hour or day).
  */
-public record MarketPayload(UUID settlement, List<String> items, String item, Ring hours, Ring days) implements CustomPacketPayload {
+public record MarketPayload(UUID settlement, List<String> items, String item, Ring hours, Ring days, Now now) implements CustomPacketPayload {
+
+    /** The item right now: how many are in the stockpiles, and how many villagers are carrying. */
+    public record Now(long stored, long carried) {
+        public static final StreamCodec<ByteBuf, Now> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, Now::stored,
+                ByteBufCodecs.VAR_LONG, Now::carried,
+                Now::new);
+    }
 
     public record Ring(long last, List<Float> values) {
         public static final Ring EMPTY = new Ring(Long.MIN_VALUE, List.of());
@@ -34,6 +42,7 @@ public record MarketPayload(UUID settlement, List<String> items, String item, Ri
             ByteBufCodecs.STRING_UTF8, MarketPayload::item,
             Ring.STREAM_CODEC, MarketPayload::hours,
             Ring.STREAM_CODEC, MarketPayload::days,
+            Now.STREAM_CODEC, MarketPayload::now,
             MarketPayload::new);
 
     @Override

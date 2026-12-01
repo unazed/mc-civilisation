@@ -143,8 +143,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `Table` of goods and their rules; an amount is typed over with `TitleEdit.open`). On the Logistics
   page the way a line is pulled says what it is: farm onto stockpile carries the harvest there, after
   a panel asks which goods (unticked ones get their lists fixed without it); stockpile onto farm or
-  Hall draws. Slice 3:
-  stock held inside structures (self-supply), then the bakehouse. Mock-ups of the page, the
+  Hall draws. Slice 3a (done): what's carried counts. Nothing is stored inside a worked structure:
+  what it holds is what its workers have in their hands (the owner's call, after dropping
+  substructures and internal inventories). `Economy.stock` is the stockpiles alone (meals, wages, the
+  granary; nudged as goods go in, `Economy.stored`), `Economy.carried` what villagers in the world
+  hold, and `Economy.held` both: the market's hourly samples and daily points use that. The Farm
+  screen's seed counts and "no seeds" warning add the seed its workers hold that the farm keeps
+  (hover for the split), hovering a worker's Doing lists what they carry, People → Work has a
+  "Carrying n / limit" line, and the Market page's Stock toggle shows the split. Slice 3b: the
+  bakehouse (see Discussed but not built for what's settled). Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
@@ -190,7 +197,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   on stock averaged over ~24 h). Daily history points are the day's mean of its hourly samples.
   Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
   Day closes are staggered by id (colonies in the first 100 ticks, settlements the next 200).
-  Economy reads stock through a 10 s cache (`Economy.stock`): never scan stockpiles on a hot path.
+  Economy reads stock through a 10 s cache (`Economy.stock`, the stockpiles alone; the market also
+  counts what villagers carry, `Economy.held`): never scan stockpiles on a hot path.
   Market history is fetched on demand (`MarketRequestPayload`), never pushed in the snapshot.
 - **Births** (`BirthModule`, pure; `Births` in the game): at each day close after payday, cover = servings ÷
   servings eaten a day. A streak counts closes with cover ≥ 3 d; from 2, floor(n/2) of the villagers not
@@ -262,11 +270,16 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - Timekeeping tech (work hours and overwork costs) off the Workbench branch.
 - Freezing or versioning the deposit layout so updates don't change existing worlds (declined for now).
 - Zoning: marking internal job zones (where to eat, etc.).
-- Bakehouse: one building for milling and baking with its own stock. Its workstations give it its
-  ports (a quern takes wheat and gives flour, an oven takes flour and fuel and gives bread), so one
-  with only querns is a mill and one with only ovens bakes bought flour. How much of an intermediate
-  leaves is a distribution rule on it, as a share of the input. Meals may later move from the Town
-  Hall to canteens or homes.
+- Bakehouse: one building for milling and baking. The controller's room is the working space, and
+  the querns and ovens in it are the stations its bakers walk to; they give it its ports (a quern
+  takes wheat and gives flour, an oven takes flour and fuel and gives bread), so one with only querns
+  is a mill and one with only ovens bakes bought flour. Settled: it stores nothing. A baker fetches a
+  batch's inputs from a linked stockpile (farms don't deliver to it: a stockpile always sits between
+  two worked structures), works that one batch through himself (no handing over between workers, so
+  flour only ever exists in his hands), and hauls the products by the bakehouse's Distribution rules,
+  through the day. How much of an intermediate leaves is a rule on it, as a share of the input. Not
+  designed yet: batch sizes and times, the stations' blocks, the screen. Meals may later move from
+  the Town Hall to canteens or homes.
 - Field crates: temporary stockpiles in a farm (a block entity holding 64 of one resource) aggregated
   into stockpiles at the end of the workday; maybe a research unlock.
 - A settlement walk graph (cached Hall/home/work/stockpile distances) for when hauling and logistics grow.

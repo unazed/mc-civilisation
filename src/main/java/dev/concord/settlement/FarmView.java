@@ -34,6 +34,16 @@ public final class FarmView {
         return Farms.fields(Farms.plots(level, data, SettlementService.dimensionId(level), farm));
     }
 
+    /** What a farmer is carrying, most of first, and how much they can hold. */
+    private static FarmViewPayload.Hands hands(ServerLevel level, VillagerRecord v) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (ItemStack it : Logistics.carried(level, v)) counts.merge(Planting.id(it.getItem()), it.getCount(), Integer::sum);
+        List<FarmViewPayload.Held> held = new ArrayList<>();
+        counts.forEach((item, n) -> held.add(new FarmViewPayload.Held(item, n)));
+        held.sort(java.util.Comparator.comparingInt(FarmViewPayload.Held::count).reversed());
+        return new FarmViewPayload.Hands(dev.concord.ConcordConfig.FARM_CARRY.get(), held);
+    }
+
     /** One farmer at a farm: their patch (fields, plots, crop shares), load, what they can carry, and what they're doing. */
     public static FarmViewPayload.Worker worker(ServerLevel level, VillagerRecord v, BlockPos farm, Labour.Plan plan,
                                                 List<List<Long>> fieldPlots) {
@@ -54,7 +64,7 @@ public final class FarmView {
         Labour.Capacity c = plan.why().getOrDefault(v.id(), new Labour.Capacity(0, 1, 0, 1));
         return new FarmViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(v.worked(Jobs.FARMER)).name().toLowerCase(Locale.ROOT),
                 new FarmViewPayload.Patch(fieldNames, at, mixText), Labour.Plan.load(patch),
-                new FarmViewPayload.Capacity(c.base(), c.skill(), c.dayShare(), c.productivity()),
+                new FarmViewPayload.Capacity(c.base(), c.skill(), c.dayShare(), c.productivity(), hands(level, v)),
                 Labour.status(level, v, farm));
     }
 
@@ -82,6 +92,13 @@ public final class FarmView {
             }
             workers.add(worker(level, v, farm, plan, fieldPlots));
         }
+        // Seed in the workers' hands that the farm keeps for itself: as good as seed in a stockpile.
+        Map<String, Long> inHand = new java.util.HashMap<>();
+        for (FarmViewPayload.Worker w : workers) {
+            for (FarmViewPayload.Held h : w.carry().hands().held()) {
+                if (Planting.isSeed(h.item()) && Logistics.keeps(level, data, s, farm, h.item())) inHand.merge(h.item(), (long) h.count(), Long::sum);
+            }
+        }
 
         // The mix: crops with a target, growing here, or with seeds in the stockpiles.
         Map<String, Integer> mix = Planting.mix(level, data, farm);
@@ -90,15 +107,16 @@ public final class FarmView {
         java.util.Set<String> ids = new java.util.LinkedHashSet<>(mix.keySet());
         ids.addAll(counts.keySet());
         ids.addAll(seeds.keySet());
+        ids.addAll(inHand.keySet());
         int growing = counts.values().stream().mapToInt(Integer::intValue).sum();
         List<FarmViewPayload.CropRow> rows = new ArrayList<>();
         for (String id : ids) {
             rows.add(new FarmViewPayload.CropRow(id, new ItemStack(Planting.item(id)).getHoverName().getString(),
                     mix.getOrDefault(id, 0), dev.concord.sim.CropMix.percent(counts.getOrDefault(id, 0), growing),
-                    seeds.getOrDefault(id, 0L)));
+                    seeds.getOrDefault(id, 0L), inHand.getOrDefault(id, 0L)));
         }
         rows.sort(java.util.Comparator.comparing(FarmViewPayload.CropRow::name));
-        boolean noSeeds = mix.keySet().stream().noneMatch(seeds::containsKey);
+        boolean noSeeds = mix.keySet().stream().noneMatch(c -> seeds.containsKey(c) || inHand.containsKey(c));
 
         List<FarmViewPayload.Field> fields = new ArrayList<>();
         Map<Block, String> yields = new LinkedHashMap<>();

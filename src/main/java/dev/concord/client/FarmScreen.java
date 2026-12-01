@@ -52,8 +52,10 @@ public class FarmScreen extends KitScreen {
                     c -> Cell.stepper(c.target() + "%", c.target() > 0 ? WHITE : GREY, (dir, big) -> mix(c.id(), dir))).centre())
             .column(new Table.Column<FarmViewPayload.CropRow>(Component.translatable("concord.screen.farm.col.now"), 50, c -> c.now() + "%")
                     .colour(c -> Math.abs(c.now() - c.target()) > 10 ? YELLOW : GREY).right())
-            .column(new Table.Column<FarmViewPayload.CropRow>(Component.translatable("concord.screen.farm.col.seeds"), 50, c -> String.valueOf(c.seeds()))
-                    .colour(c -> c.seeds() == 0 && c.target() > 0 ? RED : GREY).right());
+            .column(new Table.Column<FarmViewPayload.CropRow>(Component.translatable("concord.screen.farm.col.seeds"), 50,
+                    c -> String.valueOf(c.seeds() + c.carried()))
+                    .colour(c -> c.seeds() + c.carried() == 0 && c.target() > 0 ? RED : GREY).right()
+                    .tip(c -> c.carried() == 0 ? null : List.of(Component.translatable("concord.stock.split", c.seeds(), c.carried()))));
 
     /** A row of the Distribution table: a good's heading (index -1), one of its rules, or its "+ destination" (index past the last rule). */
     private record Line(FarmViewPayload.Good good, int index) {
@@ -98,6 +100,7 @@ public class FarmScreen extends KitScreen {
                             Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY))))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.doing"), 70,
                     w -> Component.translatable("concord.farmer." + w.status()).getString()).colour(FarmScreen::statusColour)
+                    .tip(FarmScreen::carryingTip)
                     .headerTip(List.of(Component.translatable("concord.screen.farm.tip.col_doing"),
                             Component.translatable("concord.screen.farm.tip.off_duty").withColor(GREY),
                             Component.translatable("concord.screen.farm.tip.off_duty_load").withColor(GREY))))
@@ -358,6 +361,16 @@ public class FarmScreen extends KitScreen {
                     String.format(Locale.ROOT, "%.2f", s.multiplier)).withColor(GREY));
         }
         out.add(Component.translatable("concord.screen.farm.tip.skill_how", dev.concord.sim.Techs.APPRENTICE_TICKS / 24000).withColor(GREY));
+        return out;
+    }
+
+    /** What a farmer has on them: "Carrying 20 / 64", then each item; null with empty hands. */
+    public static List<Component> carryingTip(FarmViewPayload.Worker w) {
+        FarmViewPayload.Hands hands = w.carry().hands();
+        if (hands.held().isEmpty()) return null;
+        List<Component> out = new ArrayList<>();
+        out.add(Component.translatable("concord.screen.admin.carrying", hands.count(), hands.limit()).withColor(GOLD));
+        for (FarmViewPayload.Held h : hands.held()) out.add(Component.literal(h.count() + " " + goodName(h.item())));
         return out;
     }
 

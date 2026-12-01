@@ -28,7 +28,12 @@ public final class MarketHistory {
         String pick = h.tracks.containsKey(item) ? item : items.isEmpty() ? "" : items.get(0);
         MarketPayload.Ring hours = pick.isEmpty() ? MarketPayload.Ring.EMPTY : new MarketPayload.Ring(h.lastHour, floats(h.hours(pick)));
         MarketPayload.Ring days = pick.isEmpty() ? MarketPayload.Ring.EMPTY : new MarketPayload.Ring(h.lastDay, floats(h.dayValues(pick)));
-        PacketDistributor.sendToPlayer(player, new MarketPayload(s.id(), items, pick, hours, days));
+        MarketPayload.Now now = new MarketPayload.Now(0, 0);
+        net.minecraft.server.level.ServerLevel level = player.serverLevel();
+        if (!pick.isEmpty() && s.dimension().equals(SettlementService.dimensionId(level)) && level.isLoaded(s.townHall())) {
+            now = new MarketPayload.Now(Economy.stock(level, data, s).getOrDefault(pick, 0L), Economy.carried(level, data, s).getOrDefault(pick, 0L));
+        }
+        PacketDistributor.sendToPlayer(player, new MarketPayload(s.id(), items, pick, hours, days, now));
     }
 
     private static List<Float> floats(float[] v) {

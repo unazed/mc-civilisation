@@ -386,10 +386,19 @@ public final class Logistics {
         return n;
     }
 
-    /** Counts goods put into a stockpile against the day's amounts of the farm that sent them. */
+    /** What a villager's body in the world is carrying (copies); nothing without one. */
+    public static List<ItemStack> carried(ServerLevel level, dev.concord.data.VillagerRecord v) {
+        if (v.entity() == null) return List.of();
+        return level.getEntity(v.entity()) instanceof dev.concord.entity.ConcordVillager c ? c.carried() : List.of();
+    }
+
+    /** Goods went into a stockpile: the stock count hears of it, and so do the day's amounts of the farm that sent them. */
     private static void sent(ServerLevel level, Stop stop, Item item, int n) {
-        if (n <= 0 || stop.farm() == null) return;
+        if (n <= 0) return;
         ConcordData data = ConcordData.get(level.getServer());
+        data.claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(stop.store()))
+                .ifPresent(owner -> Economy.stored(owner, new ItemStack(item), n));
+        if (stop.farm() == null) return;
         data.sent(SettlementService.dimensionId(level), stop.farm(), Planting.id(item), day(level)).add(id(stop.store()), n);
         data.sentChanged();
     }
@@ -417,10 +426,8 @@ public final class Logistics {
     }
 
     /** Throws away what a haul found no room for anywhere. */
-    public static void discard(Settlement s, dev.concord.entity.ConcordVillager carrier, Map<Item, Integer> spare) {
-        spare.forEach((item, n) -> {
-            for (ItemStack part : carrier.uncarry(item, n)) Economy.gone(s, part, part.getCount());
-        });
+    public static void discard(dev.concord.entity.ConcordVillager carrier, Map<Item, Integer> spare) {
+        spare.forEach(carrier::uncarry);
     }
 
     /** Whether any of a harvest nobody carries would be taken by the stockpiles its farm's rules send it to. */
@@ -445,14 +452,10 @@ public final class Logistics {
                     want -= part.getCount();
                     ItemStack left = sp.get().insert(part);
                     sent(level, stop, item, part.getCount() - left.getCount());
-                    if (!left.isEmpty()) Economy.gone(s, left, left.getCount());
                 }
             });
         }
-        for (ItemStack d : drops) {
-            if (!d.isEmpty()) Economy.gone(s, d, d.getCount());
-            d.setCount(0);
-        }
+        for (ItemStack d : drops) d.setCount(0);
     }
 
     /** The stockpile a farm with no list delivers to: the nearest by path, else the nearest its workers can stand by. */

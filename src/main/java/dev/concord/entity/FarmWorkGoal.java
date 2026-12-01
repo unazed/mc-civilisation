@@ -341,7 +341,7 @@ public class FarmWorkGoal extends Goal implements Described {
             stops.addAll(round.stops());
             if (stops.isEmpty()) {
                 if (round.full() && !round.spare().isEmpty()) {
-                    Logistics.discard(s, villager, round.spare());
+                    Logistics.discard(villager, round.spare());
                     laden = false;
                 } else {
                     planAfter = villager.tickCount + SKIP_TICKS;

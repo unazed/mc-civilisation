@@ -127,9 +127,28 @@ public final class Economy {
         if (probe.enabled()) probe.emit(new Trace.Drew(server.overworld().getGameTime(), s.id().toString(), id(item), count, kind));
     }
 
-    /** Produce counted at harvest that won't reach the stockpiles: replanted from the hand, or thrown away. */
-    public static void gone(Settlement s, ItemStack item, int count) {
-        if (count > 0 && !item.isEmpty()) nudge(s, id(item), -count);
+    /** Goods went into the stockpiles: the stock count is kept up between scans. */
+    public static void stored(Settlement s, ItemStack item, int count) {
+        if (count > 0 && !item.isEmpty()) nudge(s, id(item), count);
+    }
+
+    /** What the settlement's villagers in the world are carrying, by item id. */
+    public static Map<String, Long> carried(ServerLevel level, ConcordData data, Settlement s) {
+        Map<String, Long> out = new HashMap<>();
+        for (VillagerRecord v : data.villagersOf(s)) {
+            for (ItemStack it : Logistics.carried(level, v)) out.merge(id(it), (long) it.getCount(), Long::sum);
+        }
+        return out;
+    }
+
+    /**
+     * Everything the settlement has for the market's purposes: what its stockpiles hold and what
+     * its villagers are carrying. Meals, wages and the granary go by the stockpiles alone (stock).
+     */
+    public static Map<String, Long> held(ServerLevel level, ConcordData data, Settlement s) {
+        Map<String, Long> out = new HashMap<>(stock(level, data, s));
+        carried(level, data, s).forEach((item, n) -> out.merge(item, n, Long::sum));
+        return out;
     }
 
     /** A farmer worked a farm for some ticks. */
@@ -139,12 +158,11 @@ public final class Economy {
         f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Jobs.FARMER)).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
-    /** A crop was harvested at a farm (drops counted before they went into the stockpiles). */
+    /** A crop was harvested at a farm (its drops as they fell: they're in hands or on their way, not yet in the stockpiles). */
     public static void harvested(MinecraftServer server, Settlement s, BlockPos farm, BlockState crop, List<ItemStack> drops) {
         String seed = id(crop.getBlock().asItem());
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (ItemStack d : drops) if (!d.isEmpty()) counts.merge(id(d), d.getCount(), Integer::sum);
-        counts.forEach((item, n) -> nudge(s, item, n));
         Probe probe = Traces.probe();
         List<Trace.Weighted> dropped = probe.enabled() ? weighted(counts) : null;
         if (counts.size() > 1) counts.remove(seed); // the seeds are a by-product unless it's all there is
@@ -767,7 +785,7 @@ public final class Economy {
     /** The hourly sample: every tracked item, plus any newly moving one while there's room. */
     private static void sampleHour(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
         ColonyEcon ce = eco.colony(s.colonyId());
-        Map<String, Long> stock = stock(level, data, s);
+        Map<String, Long> stock = held(level, data, s);
         Probe probe = Traces.probe();
         List<Trace.AvgRow> avgRows = probe.enabled() ? new ArrayList<>() : null;
         List<Trace.SampleRow> sampleRows = probe.enabled() ? new ArrayList<>() : null;
@@ -800,7 +818,7 @@ public final class Economy {
     /** The daily point, at the day's close: each tracked item's mean over the day's hourly samples. Items idle for the whole history drop out. */
     private static void record(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
         ColonyEcon ce = eco.colony(s.colonyId());
-        Map<String, Long> stock = stock(level, data, s);
+        Map<String, Long> stock = held(level, data, s);
         dev.concord.sim.History h = se.history;
         h.setDays(ConcordConfig.HISTORY_DAYS.get());
         if (!h.startDay(se.day)) return;

@@ -218,6 +218,12 @@ public final class PeoplePage implements Page {
             g.drawString(font, load, x, y, w.load() > w.capacity() + 0.5 ? AMBER : GREY);
             ui.tooltipIf(new Rect(x, y - 1, font.width(load), 10), List.of(FarmScreen.carryTip(w.carry())));
             y += ROW;
+            List<Component> carrying = FarmScreen.carryingTip(w);
+            if (carrying != null) {
+                g.drawString(font, carrying.get(0).copy().withColor(GREY), x, y, GREY);
+                ui.tooltipIf(new Rect(x, y - 1, font.width(carrying.get(0)), 10), carrying.subList(1, carrying.size()));
+                y += ROW;
+            }
         }
         if (v.work().walk().isPresent()) {
             y = walking(g, ui, x, y, v.id(), v.work().walk().get());

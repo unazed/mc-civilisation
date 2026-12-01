@@ -190,6 +190,9 @@ public final class MarketPage implements Page {
             g.drawString(font, nm, tx + BOX + 3, y, on ? st.colour() : GREY);
             int w = BOX + 3 + font.width(nm);
             toggles.add(new Rect(tx, y - 1, w, 10));
+            if (st.index() == History.STOCK && m.now().carried() > 0) {
+                ui.tooltipIf(new Rect(tx, y - 1, w, 10), List.of(Component.translatable("concord.stock.split", m.now().stored(), m.now().carried())));
+            }
             tx += w + 10;
         }
 

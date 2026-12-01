@@ -114,13 +114,37 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
         }
     }
 
-    /** What a farmer can carry: novice load, skill, share of a standard day here, productivity (see Labour.Capacity). */
-    public record Capacity(double base, double skill, double dayShare, double productivity) {
+    /** So many of an item (its id). */
+    public record Held(String item, int count) {
+        public static final StreamCodec<ByteBuf, Held> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Held::item,
+                ByteBufCodecs.VAR_INT, Held::count,
+                Held::new);
+    }
+
+    /** What a farmer has on them right now, and how much they can hold before they must haul. */
+    public record Hands(int limit, List<Held> held) {
+        public static final StreamCodec<ByteBuf, Hands> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Hands::limit,
+                Held.STREAM_CODEC.apply(ByteBufCodecs.list()), Hands::held,
+                Hands::new);
+
+        public int count() {
+            return held.stream().mapToInt(Held::count).sum();
+        }
+    }
+
+    /**
+     * What a farmer can carry: novice load, skill, share of a standard day here, productivity (see
+     * Labour.Capacity), and what's in their hands.
+     */
+    public record Capacity(double base, double skill, double dayShare, double productivity, Hands hands) {
         public static final StreamCodec<ByteBuf, Capacity> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, Capacity::base,
                 ByteBufCodecs.DOUBLE, Capacity::skill,
                 ByteBufCodecs.DOUBLE, Capacity::dayShare,
                 ByteBufCodecs.DOUBLE, Capacity::productivity,
+                Hands.STREAM_CODEC, Capacity::hands,
                 Capacity::new);
 
         public double total() {
@@ -141,14 +165,18 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
         }
     }
 
-    /** One crop in the mix: seed item id, name, target and actual percent, seeds in the stockpiles. */
-    public record CropRow(String id, String name, int target, int now, long seeds) {
+    /**
+     * One crop in the mix: seed item id, name, target and actual percent, its seed in the stockpiles
+     * the farm takes from, and its seed in the hands of the farm's workers (as far as the farm keeps it).
+     */
+    public record CropRow(String id, String name, int target, int now, long seeds, long carried) {
         public static final StreamCodec<ByteBuf, CropRow> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, CropRow::id,
                 ByteBufCodecs.STRING_UTF8, CropRow::name,
                 ByteBufCodecs.VAR_INT, CropRow::target,
                 ByteBufCodecs.VAR_INT, CropRow::now,
                 ByteBufCodecs.VAR_LONG, CropRow::seeds,
+                ByteBufCodecs.VAR_LONG, CropRow::carried,
                 CropRow::new);
     }
 
