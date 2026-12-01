@@ -159,7 +159,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   the three blocks (placeholder costs). It shows in Buildings and as a worked node on the Logistics
   page; right-clicking says what it has. Part 2a (done): it works, by the pass. Bakers are a third
   profession (`Bakehouses.BAKER`; `Jobs.kind` "bakehouse", between farms and desks on a tie; one
-  opening a station; staffed by job blocks only, worked in the farm window and at the farm's hunger
+  opening a station; staffed by job blocks only, worked at any hour (`Shifts.window`; `Economy.workMask` knows a
+  bakehouse from `Bakehouses.known`, as of the settlement's last pass) and at the farm's hunger
   rate, as `Shifts.kind` still says farm). `Bakehouses.tick` adds each baker's time at work (skill ×
   productivity) to their bakehouse and works batches as there's time for a whole one (`sim/Baking`:
   a batch is a carry-load of wheat milled, or of flour if there's no quern or no wheat; never cut

@@ -262,9 +262,12 @@ public final class Economy {
     static int workMask(ConcordData data, VillagerRecord v) {
         if (!Shifts.employed(data, v)) return 0;
         int farm = ConcordConfig.window(Timetables.FARM), study = ConcordConfig.window(Timetables.STUDY);
+        boolean bakes = Bakehouses.known(v.settlementId(), v.workplace()); // worked at any hour
         Timetables.Timetable t = Shifts.of(data, v);
         int m = 0;
-        for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, farm, study);
+        for (Timetables.Block b : t.blocks()) {
+            m |= bakes && b.kind().equals(Timetables.JOB) ? b.mask() : Timetables.effective(b, farm, study);
+        }
         return m & ~t.mealMask();
     }
 
@@ -295,12 +298,15 @@ public final class Economy {
             Timetables.Timetable tt = Shifts.of(data, v);
             for (Timetables.Block b : tt.blocks()) {
                 String kind = b.kind();
+                int window = -1;
                 if (kind.equals(Timetables.JOB)) {
                     BlockPos w = v.workplace();
                     if (w == null || !level.isLoaded(w)) continue;
                     kind = Shifts.kind(level, w);
+                    if (Bakehouses.isBakehouse(level, w)) window = Shifts.ALL_DAY;
                 }
-                int hours = Timetables.hours(Timetables.effective(new Timetables.Block(kind, b.start(), b.end()), fw, sw) & ~tt.mealMask());
+                int mask = window >= 0 ? b.mask() & window : Timetables.effective(new Timetables.Block(kind, b.start(), b.end()), fw, sw);
+                int hours = Timetables.hours(mask & ~tt.mealMask());
                 if (kind.equals(Timetables.STUDY)) study += hours;
                 else farm += hours;
             }

@@ -17,7 +17,7 @@ import java.util.Optional;
  * When villagers work, and where. A villager keeps the standard day (one job block of
  * baselineHours from standardStart) unless their colony has Timekeeping and has put them on one
  * of its timetables. A block's hours only count inside its workplace's window (farms by day,
- * desks into the evening).
+ * desks into the evening, bakehouses at any hour).
  */
 public final class Shifts {
     private Shifts() {
@@ -43,6 +43,13 @@ public final class Shifts {
         return Research.isDesk(level, pos) ? Timetables.STUDY : Timetables.FARM;
     }
 
+    /** The hours a workplace can be worked: a bakehouse at any hour, the others by their kind's window. */
+    public static int window(ServerLevel level, BlockPos pos) {
+        return Bakehouses.isBakehouse(level, pos) ? ALL_DAY : ConcordConfig.window(kind(level, pos));
+    }
+
+    public static final int ALL_DAY = (1 << 24) - 1;
+
     public static int hour(ServerLevel level) {
         return Timetables.hour(level.getDayTime());
     }
@@ -66,7 +73,7 @@ public final class Shifts {
             Timetables.Block b = blocks.get(i);
             if (!Timetables.covers(t.work(b), hour)) continue;
             BlockPos p = place(v, b, i);
-            if (p != null && level.isLoaded(p) && Timetables.covers(ConcordConfig.window(kind(level, p)), hour)) return p;
+            if (p != null && level.isLoaded(p) && Timetables.covers(window(level, p), hour)) return p;
         }
         return null;
     }
@@ -79,7 +86,7 @@ public final class Shifts {
         for (int i = 0; i < blocks.size(); i++) {
             if (pos.equals(place(v, blocks.get(i), i))) mask |= t.work(blocks.get(i));
         }
-        return Timetables.hours(mask & ConcordConfig.window(kind(level, pos)));
+        return Timetables.hours(mask & window(level, pos));
     }
 
     /** Every workplace they're down for, their job first. */

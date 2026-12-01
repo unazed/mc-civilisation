@@ -638,9 +638,18 @@ public final class Bakehouses {
         return null;
     }
 
+    /** Each settlement's bakehouses as of its last pass, for checks that have no level to look with. */
+    private static final Map<java.util.UUID, Set<BlockPos>> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether pos was one of the settlement's bakehouses at its last pass. */
+    public static boolean known(java.util.UUID settlement, BlockPos pos) {
+        return pos != null && KNOWN.getOrDefault(settlement, Set.of()).contains(pos);
+    }
+
     /** Each pass: every bakehouse's bakers at work add their time, and batches are worked as there's time for them. */
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         Set<BlockPos> houses = new HashSet<>(bakehousesOf(level, data, s));
+        KNOWN.put(s.id(), Set.copyOf(houses));
         if (houses.isEmpty()) return;
         Map<BlockPos, Double> worked = new HashMap<>();
         for (VillagerRecord v : data.villagersOf(s)) {
