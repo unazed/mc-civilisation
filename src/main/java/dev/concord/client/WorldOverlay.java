@@ -194,10 +194,7 @@ public final class WorldOverlay {
         buffers.endBatch(ConcordRenderTypes.XRAY_THICK);
     }
 
-    /**
-     * Blocks picked with ctrl + click (stockpile screen, claim map): drawn over everything so
-     * walls never hide them, with a vertical marker line so they're easy to spot from afar.
-     */
+    /** Blocks picked with ctrl + click (stockpile screen, claim map): drawn over everything so walls never hide them. */
     private static void drawHighlight(PoseStack pose, MultiBufferSource.BufferSource buffers) {
         List<BlockPos> blocks = ClientState.highlighted();
         if (blocks.isEmpty()) {
@@ -206,11 +203,7 @@ public final class WorldOverlay {
         float a = ClientState.highlightFade();
         float r = 1f, g = ClientState.highlightRed() ? 0.25f : 0.85f, b = ClientState.highlightRed() ? 0.25f : 0.2f;
         VertexConsumer v = buffers.getBuffer(ConcordRenderTypes.XRAY_THICK);
-        for (BlockPos p : blocks) {
-            LevelRenderer.renderLineBox(pose, v, new AABB(p).inflate(0.03), r, g, b, a);
-            float cx = p.getX() + 0.5f, cz = p.getZ() + 0.5f;
-            line(pose, v, cx, p.getY() + 1.03f, cz, cx, p.getY() + 24f, cz, r, g, b, 0.6f * a);
-        }
+        for (BlockPos p : blocks) LevelRenderer.renderLineBox(pose, v, new AABB(p).inflate(0.03), r, g, b, a);
         buffers.endBatch(ConcordRenderTypes.XRAY_THICK);
     }
 
