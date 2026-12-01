@@ -56,6 +56,9 @@ public final class ConcordData extends SavedData {
     }
 
     private final Map<String, Map<Long, Sent>> sent = new HashMap<>();
+    /** A bakehouse's allowed fuels (item ids), where the chief has chosen them; and the burn its ovens have left over, in ticks. */
+    private final Map<String, Map<Long, java.util.Set<String>>> fuels = new HashMap<>();
+    private final Map<String, Map<Long, Long>> heat = new HashMap<>();
 
     // Derived indexes (not saved).
     private final Map<UUID, UUID> colonyByOwner = new HashMap<>();
@@ -366,6 +369,32 @@ public final class ConcordData extends SavedData {
         if (r != null && r.remove(structure.asLong()) != null) setDirty();
         Map<Long, Sent> t = sent.get(dimension);
         if (t != null && t.remove(structure.asLong()) != null) setDirty();
+        Map<Long, java.util.Set<String>> f = fuels.get(dimension);
+        if (f != null && f.remove(structure.asLong()) != null) setDirty();
+        Map<Long, Long> h = heat.get(dimension);
+        if (h != null && h.remove(structure.asLong()) != null) setDirty();
+    }
+
+    /** The fuels a bakehouse may burn, or null while the chief hasn't chosen (then the standard ones). */
+    public java.util.Set<String> fuels(String dimension, BlockPos bakehouse) {
+        Map<Long, java.util.Set<String>> dim = fuels.get(dimension);
+        return dim == null ? null : dim.get(bakehouse.asLong());
+    }
+
+    public void setFuels(String dimension, BlockPos bakehouse, java.util.Set<String> items) {
+        fuels.computeIfAbsent(dimension, k -> new HashMap<>()).put(bakehouse.asLong(), new java.util.TreeSet<>(items));
+        setDirty();
+    }
+
+    /** Ticks of burn a bakehouse's ovens have left from fuel already burnt. */
+    public long heat(String dimension, BlockPos bakehouse) {
+        Map<Long, Long> dim = heat.get(dimension);
+        return dim == null ? 0 : dim.getOrDefault(bakehouse.asLong(), 0L);
+    }
+
+    public void setHeat(String dimension, BlockPos bakehouse, long ticks) {
+        heat.computeIfAbsent(dimension, k -> new HashMap<>()).put(bakehouse.asLong(), Math.max(0, ticks));
+        setDirty();
     }
 
     /** A structure's own rules for a good, in order; null while it has none (then the default applies). */
@@ -702,6 +731,27 @@ public final class ConcordData extends SavedData {
             sentList.add(f);
         })));
         tag.put("linkSent", sentList);
+        ListTag ovens = new ListTag();
+        java.util.Set<String> dims = new java.util.TreeSet<>(fuels.keySet());
+        dims.addAll(heat.keySet());
+        for (String dim : dims) {
+            java.util.Set<Long> at = new java.util.TreeSet<>(fuels.getOrDefault(dim, Map.of()).keySet());
+            at.addAll(heat.getOrDefault(dim, Map.of()).keySet());
+            for (long pos : at) {
+                CompoundTag f = new CompoundTag();
+                f.putString("dimension", dim);
+                f.putLong("bakehouse", pos);
+                f.putLong("heat", heat.getOrDefault(dim, Map.of()).getOrDefault(pos, 0L));
+                java.util.Set<String> allowed = fuels.getOrDefault(dim, Map.of()).get(pos);
+                if (allowed != null) {
+                    ListTag items = new ListTag();
+                    for (String item : allowed) items.add(net.minecraft.nbt.StringTag.valueOf(item));
+                    f.put("fuels", items);
+                }
+                ovens.add(f);
+            }
+        }
+        tag.put("bakehouses", ovens);
         ListTag wl = new ListTag();
         workplaces.forEach((dim, map) -> map.forEach((pos, w) -> {
             CompoundTag t = new CompoundTag();
@@ -792,6 +842,17 @@ public final class ConcordData extends SavedData {
             for (String k : nt.getAllKeys()) n.put(k, nt.getLong(k));
             for (String k : ot.getAllKeys()) o.put(k, ot.getDouble(k));
             st.goods.put(f.getString("good"), new dev.concord.sim.logistics.Distribution.Tally(n, o));
+        }
+        for (Tag t : tag.getList("bakehouses", Tag.TAG_COMPOUND)) {
+            CompoundTag f = (CompoundTag) t;
+            String dim = f.getString("dimension");
+            long pos = f.getLong("bakehouse");
+            if (f.getLong("heat") > 0) data.heat.computeIfAbsent(dim, k -> new HashMap<>()).put(pos, f.getLong("heat"));
+            if (f.contains("fuels")) {
+                java.util.Set<String> allowed = new java.util.TreeSet<>();
+                for (Tag item : f.getList("fuels", Tag.TAG_STRING)) allowed.add(item.getAsString());
+                data.fuels.computeIfAbsent(dim, k -> new HashMap<>()).put(pos, allowed);
+            }
         }
         for (Tag t : tag.getList("filters", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;

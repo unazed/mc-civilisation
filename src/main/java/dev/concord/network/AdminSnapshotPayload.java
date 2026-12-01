@@ -175,11 +175,12 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
-    /** Ticks worked as a farmer and as a scholar, for a farmer their patch and load as the Farm screen shows them, and today's walking. */
-    public record Work(long farmed, long studied, java.util.Optional<FarmViewPayload.Worker> farm, java.util.Optional<WalkView> walk) {
+    /** Ticks worked as a farmer, a scholar and a baker, for a farmer their patch and load as the Farm screen shows them, and today's walking. */
+    public record Work(long farmed, long studied, long baked, java.util.Optional<FarmViewPayload.Worker> farm, java.util.Optional<WalkView> walk) {
         public static final StreamCodec<ByteBuf, Work> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, Work::farmed,
                 ByteBufCodecs.VAR_LONG, Work::studied,
+                ByteBufCodecs.VAR_LONG, Work::baked,
                 ByteBufCodecs.optional(FarmViewPayload.Worker.STREAM_CODEC), Work::farm,
                 ByteBufCodecs.optional(WalkView.STREAM_CODEC), Work::walk,
                 Work::new);
@@ -657,7 +658,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                     List<List<Long>> fs = fields.computeIfAbsent(farm, f -> dev.concord.settlement.FarmView.fields(level, data, f));
                     farmer = java.util.Optional.of(dev.concord.settlement.FarmView.worker(level, v, farm, plan, fs));
                 }
-                Work work = new Work(v.worked(dev.concord.settlement.Jobs.FARMER), v.worked(dev.concord.settlement.Research.SCHOLAR), farmer,
+                Work work = new Work(v.worked(dev.concord.settlement.Jobs.FARMER), v.worked(dev.concord.settlement.Research.SCHOLAR),
+                        v.worked(dev.concord.settlement.Bakehouses.BAKER), farmer,
                         loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty());
                 Kin kin = new Kin(v.bornAt() < 0 ? -1 : Math.max(0, now - v.bornAt()), v.parentName(),
                         v.parent() == null ? Kin.NONE : v.parent(), children.getOrDefault(v.id(), List.of()),
@@ -697,9 +699,11 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         if (first != null) {
             BlockPos w = first;
             boolean desk = level != null && dev.concord.settlement.Research.isDesk(level, w);
+            boolean bakes = level != null && dev.concord.settlement.Bakehouses.isBakehouse(level, w);
             String named = level == null ? "" : data.structureName(dev.concord.settlement.SettlementService.dimensionId(level), w);
-            String where = !named.isEmpty() ? named : (desk ? "Study Desk " : "Farm ") + w.getX() + " " + w.getY() + " " + w.getZ();
-            job = desk ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Research.SCHOLAR)).name().toLowerCase() : where;
+            String where = !named.isEmpty() ? named : (desk ? "Study Desk " : bakes ? "Bakehouse " : "Farm ") + w.getX() + " " + w.getY() + " " + w.getZ();
+            job = desk ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Research.SCHOLAR)).name().toLowerCase()
+                    : bakes ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Bakehouses.BAKER)).name().toLowerCase() : where;
             if (places.size() > 1) job += " +" + (places.size() - 1);
         }
         final String label = job;

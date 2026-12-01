@@ -231,6 +231,7 @@ public final class PeoplePage implements Page {
         y += 4;
         y = skill(g, ui, x, y, "farmer", v.work().farmed());
         y = skill(g, ui, x, y, "scholar", v.work().studied());
+        y = skill(g, ui, x, y, "baker", v.work().baked());
         y += 4;
         AdminSnapshotPayload.Output o = v.output();
         g.drawString(font, Component.translatable("concord.screen.admin.today", fmt(o.hoursToday()), fmt(o.fatigue())), x, y, GREY);

@@ -79,7 +79,12 @@ public final class LogisticsPage implements Page {
         BuildingView x = byId.get(a), y = byId.get(b);
         if (x == null || y == null || x.block().equals(STOCKPILE) == y.block().equals(STOCKPILE)) return false;
         BuildingView other = x.block().equals(STOCKPILE) ? y : x;
-        return other.block().equals(FARM) || other.block().equals(HALL);
+        return worked(other) || other.block().equals(HALL);
+    }
+
+    /** A structure whose workers carry: a farm, a bakehouse. */
+    private static boolean worked(BuildingView b) {
+        return b.block().equals(FARM) || b.block().equals(BAKEHOUSE);
     }
 
     /**
@@ -91,7 +96,7 @@ public final class LogisticsPage implements Page {
         BuildingView x = byId.get(a), y = byId.get(b);
         if (ui == null || !canLink(a, b)) return;
         BuildingView store = x.block().equals(STOCKPILE) ? x : y, other = store == x ? y : x;
-        if (other != x || !other.block().equals(FARM)) {
+        if (other != x || !worked(other)) {
             send(other, store, "draw", List.of());
             return;
         }
@@ -232,9 +237,9 @@ public final class LogisticsPage implements Page {
         for (Map.Entry<String, BuildingView> e : byId.entrySet()) {
             BuildingView b = e.getValue();
             Layout.Cell c = cells.get(e.getKey());
-            boolean imports = b.block().equals(FARM) || b.block().equals(HALL);
+            boolean imports = worked(b) || b.block().equals(HALL);
             nodes.add(new Graph.Node(e.getKey(), c.col(), c.row(), title(b), b.name().isEmpty() ? b.pos().getX() + " " + b.pos().getZ() : kind(b),
-                    b.block().equals(FARM) || b.block().equals(BAKEHOUSE), imports && !supplied.contains(e.getKey()) ? missing : null));
+                    worked(b), imports && !supplied.contains(e.getKey()) ? missing : null));
         }
         graph.set(nodes, edges);
     }

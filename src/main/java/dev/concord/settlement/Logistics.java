@@ -150,9 +150,21 @@ public final class Logistics {
         });
     }
 
-    /** The goods a farm gives (item ids): what the crops in its mix and on its plots drop, and anything it has rules for. */
+    /**
+     * The goods a worked structure gives (item ids), and anything it has rules for. A farm: what
+     * the crops in its mix and on its plots drop. A bakehouse: flour if it has a quern, bread if
+     * it has an oven.
+     */
     public static List<String> goods(ServerLevel level, ConcordData data, BlockPos farm) {
         String dim = SettlementService.dimensionId(level);
+        if (Bakehouses.isBakehouse(level, farm)) {
+            Bakehouses.Stations st = Bakehouses.stations(level, farm);
+            java.util.Set<String> made = new java.util.LinkedHashSet<>();
+            if (!st.querns().isEmpty()) made.add(Bakehouses.FLOUR);
+            if (!st.ovens().isEmpty()) made.add(Bakehouses.BREAD);
+            made.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
+            return new ArrayList<>(made);
+        }
         java.util.Set<String> crops = new java.util.LinkedHashSet<>();
         Planting.mix(level, data, farm).forEach((crop, share) -> {
             if (share > 0) crops.add(crop);
@@ -174,13 +186,28 @@ public final class Logistics {
         for (BlockPos farm : Farms.farmsOf(level, data, s)) {
             out.add(new dev.concord.network.AdminSnapshotPayload.Exports(farm, goods(level, data, farm)));
         }
+        for (BlockPos house : Bakehouses.bakehousesOf(level, data, s)) {
+            out.add(new dev.concord.network.AdminSnapshotPayload.Exports(house, goods(level, data, house)));
+        }
         return out;
     }
 
-    /** A good's rules until the chief writes others: the farm keeps its own seed, then each stockpile in order takes what's left. */
+    /**
+     * Whether a structure's default list for a good starts with itself: a farm that supplies
+     * itself keeps its seed, and a bakehouse with an oven keeps its flour to bake.
+     */
+    private static boolean wantsOwn(ServerLevel level, ConcordData data, Settlement s, BlockPos structure, String good) {
+        if (structure == null) return false;
+        if (Bakehouses.isBakehouse(level, structure)) {
+            return good.equals(Bakehouses.FLOUR) && !Bakehouses.stations(level, structure).ovens().isEmpty();
+        }
+        return selfSupplies(data, s) && Planting.isSeed(good);
+    }
+
+    /** A good's rules until the chief writes others: the structure keeps what it wants of its own, then each stockpile in order takes what's left. */
     private static List<Distribution.Rule> defaults(boolean self, String good, List<BlockPos> order) {
         List<Distribution.Rule> out = new ArrayList<>();
-        if (self && Planting.isSeed(good)) out.add(new Distribution.Rule(SELF, Distribution.Kind.MAX, 0));
+        if (self) out.add(new Distribution.Rule(SELF, Distribution.Kind.MAX, 0));
         for (BlockPos c : order) out.add(new Distribution.Rule(id(c), Distribution.Kind.REST, 0));
         return out;
     }
@@ -193,7 +220,21 @@ public final class Logistics {
     /** As above, with the farm's delivery order already worked out (it costs a look at every stockpile). */
     private static List<Distribution.Rule> rules(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, String good, List<BlockPos> order) {
         List<Distribution.Rule> own = data.rules(SettlementService.dimensionId(level), farm, good);
-        return own != null ? own : defaults(selfSupplies(data, s), good, order);
+        return own != null ? own : defaults(wantsOwn(level, data, s, farm, good), good, order);
+    }
+
+    /**
+     * How much of so much flour a bakehouse keeps to bake: what its rules for flour give to itself,
+     * with every other destination taking all it's offered. Nothing without an oven.
+     */
+    public static long toBake(ServerLevel level, ConcordData data, Settlement s, BlockPos bakehouse, long flour, boolean ovens) {
+        if (!ovens || flour <= 0) return 0;
+        List<Distribution.Rule> list = rules(level, data, s, bakehouse, Bakehouses.FLOUR);
+        Distribution.Tally today = data.sent(SettlementService.dimensionId(level), bakehouse, Bakehouses.FLOUR, day(level)).copy();
+        Distribution.Result r = Distribution.allot(flour, list, to -> new Distribution.Taker(flour, flour), today);
+        long kept = 0;
+        for (int i = 0; i < list.size(); i++) if (list.get(i).to().equals(SELF)) kept += r.given()[i];
+        return kept;
     }
 
     /** Whether a farm keeps this seed for itself: farms supply themselves, and its rules for the seed still say so. */
@@ -244,7 +285,8 @@ public final class Logistics {
 
     /** A change to a good's rules from the farm screen. The first change turns the default into the farm's own list. */
     public static void edit(ServerPlayer player, dev.concord.network.RulePayload p) {
-        if (!(player.level() instanceof ServerLevel level) || !level.isLoaded(p.farm()) || !Farms.isFarm(level, p.farm())) return;
+        if (!(player.level() instanceof ServerLevel level) || !level.isLoaded(p.farm())) return;
+        if (!Farms.isFarm(level, p.farm()) && !Bakehouses.isBakehouse(level, p.farm())) return;
         if (player.distanceToSqr(p.farm().getCenter()) > 16 * 16) return;
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
@@ -342,7 +384,7 @@ public final class Logistics {
             open.put(id(c), sp.get());
             places.put(id(c), new Stop(c, at, new LinkedHashMap<>(), farm));
         }
-        boolean self = farm != null && hands && selfSupplies(data, s);
+        boolean self = farm != null && hands && selfSupplies(data, s) && Farms.isFarm(level, farm);
         java.util.Set<String> kept = new java.util.HashSet<>();
         if (self) {
             for (String seed : Planting.seedsIn(load).keySet()) if (keeps(level, data, s, farm, seed)) kept.add(seed);
@@ -475,7 +517,9 @@ public final class Logistics {
         List<LinkView> out = new ArrayList<>();
         List<BlockPos> hall = listed(level, data, s, s.townHall(), ConcordData.LINK_FROM);
         for (BlockPos store : hall == null ? stores : hall) out.add(new LinkView(store, s.townHall(), false, Double.NaN));
-        for (BlockPos farm : Farms.farmsOf(level, data, s)) {
+        List<BlockPos> worked = new ArrayList<>(Farms.farmsOf(level, data, s));
+        worked.addAll(Bakehouses.bakehousesOf(level, data, s));
+        for (BlockPos farm : worked) {
             List<BlockPos> to = deliveries(level, data, s, farm);
             if (to == null) {
                 BlockPos nearest = nearest(level, data, s, farm);
@@ -501,7 +545,8 @@ public final class Logistics {
         Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(p.structure()));
         if (owner.isEmpty() || !SettlementService.canBuild(player, data, owner.get()) || !unlocked(data, owner.get())) return;
         Settlement s = owner.get();
-        boolean farm = Farms.isFarm(level, p.structure());
+        // A worked structure (a farm, a bakehouse) takes from stockpiles and carries to them; the Town Hall only takes.
+        boolean farm = Farms.isFarm(level, p.structure()) || Bakehouses.isBakehouse(level, p.structure());
         if (!farm && !p.structure().equals(s.townHall())) return;
         if (!storeOf(level, data, s, dim, p.stockpile())) return;
         boolean deliver = p.action().equals("deliver") || p.action().equals("undeliver");
@@ -531,7 +576,7 @@ public final class Logistics {
                     if (mine != null) data.setRules(dim, p.structure(), good, dev.concord.sim.logistics.Rules.add(mine, store));
                 } else if (mine == null) {
                     // Not for this good: its list is fixed as it stood, before the stockpile joins the default.
-                    data.setRules(dim, p.structure(), good, defaults(selfSupplies(data, s), good, before));
+                    data.setRules(dim, p.structure(), good, defaults(wantsOwn(level, data, s, p.structure(), good), good, before));
                 }
             }
         }

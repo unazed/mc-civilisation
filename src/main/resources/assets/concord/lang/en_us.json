@@ -623,6 +623,7 @@
   "concord.screen.granary.tip.unworked": "Not made by villagers here: from its recipe or a base value",
   "concord.profession.farmer": "Farmer",
   "concord.profession.scholar": "Scholar",
+  "concord.profession.baker": "Baker",
   "concord.screen.admin.page.wages": "Wages",
   "concord.screen.admin.col.profession": "Profession",
   "concord.screen.admin.col.going": "Going",

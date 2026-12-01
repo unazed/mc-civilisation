@@ -830,13 +830,13 @@ public final class Economy {
         eco.setDirty();
     }
 
-    /** Their profession, from where they work: "farmer", "scholar", or null without work. */
+    /** Their profession, from where they work: "farmer", "baker", "scholar", or null without work. */
     public static String profession(ServerLevel level, ConcordData data, VillagerRecord v) {
         List<BlockPos> places = Shifts.placesOf(data, v);
         if (places.isEmpty()) return null;
         BlockPos first = places.get(0);
         if (!level.isLoaded(first)) return null;
-        return Research.isDesk(level, first) ? Research.SCHOLAR : Jobs.FARMER;
+        return Research.isDesk(level, first) ? Research.SCHOLAR : Bakehouses.isBakehouse(level, first) ? Bakehouses.BAKER : Jobs.FARMER;
     }
 
     public static boolean wanted(String profession, ItemStack stack) {

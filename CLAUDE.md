@@ -157,8 +157,22 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `reach`, `stations`, `of`). The flour item (`concord:flour`, the mod's first texture of its own),
   the Baking tech after Agriculture (cost and samples are placeholders) and Workbench recipes for
   the three blocks (placeholder costs). It shows in Buildings and as a worked node on the Logistics
-  page; right-clicking says what it has. Nobody works it yet. Part 2: the baker's job and the
-  bodiless version. Part 3: the Bakehouse screen (mock first). Part 4: flour's and bread's labour
+  page; right-clicking says what it has. Part 2a (done): it works, by the pass. Bakers are a third
+  profession (`Bakehouses.BAKER`; `Jobs.kind` "bakehouse", between farms and desks on a tie; one
+  opening a station; staffed by job blocks only, worked in the farm window and at the farm's hunger
+  rate, as `Shifts.kind` still says farm). `Bakehouses.tick` adds each baker's time at work (skill ×
+  productivity) to their bakehouse and works batches as there's time for a whole one (`sim/Baking`:
+  a batch is a carry-load of wheat milled, or of flour if there's no quern or no wheat; never cut
+  short). Inputs come out of the stockpiles the bakehouse takes from (a draw for use, so wheat and
+  fuel are in demand); flour and bread go out by its rules (`Logistics.deliver`), and nothing is
+  worked when the stockpiles would take none of it. The share baked is what flour's rules give the
+  bakehouse itself (`Logistics.toBake`; the default list starts with itself when it has an oven). Fuel:
+  any furnace fuel on the bakehouse's allow-list (`ConcordData.fuels`; coal and charcoal until the
+  chief chooses, in part 3's screen), the longest-burning first, 200 ticks of burn a loaf; what a
+  fuel burns past the need stays as the bakehouse's heat (`ConcordData.heat`, saved). `Logistics`
+  treats farms and bakehouses alike as worked structures (links, goods, rules, the page). For now
+  bakers with a body in the world are worked by the pass too and just idle. Part 2b: the baker in
+  the world (fetch, mill, bake, haul; the takes-from link walked). Part 3: the Bakehouse screen (mock first). Part 4: flour's and bread's labour
   value, and the chains page's steps to built (see Discussed but not built for what's settled). Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
@@ -180,8 +194,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, and its work by the pass), `Deposits`, `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `JobAllocation`, `Patches`, `CropMix`, `Baking` (a bakehouse's batches and fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`, `Eat`, `FarmWork`, `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
@@ -228,7 +242,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Names:** villagers are renamed in People → Summary; Farms, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.
-- **Jobs:** `JobAllocation` fills workplaces by priority (farms before desks on a tie). Each opening
+- **Jobs:** `JobAllocation` fills workplaces by priority (farms, then bakehouses, then desks on a tie). Each opening
   goes to the most experienced free villager, then the longest-serving; a higher priority bumps the
   newest worker from a lower one. Nobody moves without a reason; pinned villagers never move.
 - **Farms:** range boundary of 32 blocks; plots are tilled farmland. Load per plot: wheat and
@@ -288,7 +302,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   through the day. How much of an intermediate leaves is a rule on it, as a share of the input:
   flour's own list has the bakehouse itself as a row, what goes to itself is baked, and one with no
   ovens asks for none. Numbers from the chains page: 1 wheat to 1 flour, 3 flour to 1 bread, and an
-  oven burns fuel from day one (1 charcoal for 8 loaves, stocked by hand until a kiln exists). A
+  oven burns fuel from day one: any furnace fuel the bakehouse allows, scaled by burn time (200 ticks
+  a loaf, so 1 charcoal for 8 loaves), longest-burning first, leftover heat kept; stocked by hand
+  until a kiln exists. A
   batch is what one baker can carry. Staffing: one baker a station (a quern or an oven), so more
   stations just make more; capped on the Jobs page like a farm. Not designed yet: the screen. Meals
   may later move from the Town Hall to canteens or homes.
