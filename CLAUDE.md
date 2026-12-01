@@ -406,10 +406,6 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 ## Discussed but not built (don't start without being asked)
 
-- Sticky beds: a House's bed assignments shouldn't reshuffle when beds are added or broken, only
-  when the House controller is replaced; a broken bed should be noticed and updated quickly. Today
-  `Homes.compute` reassigns everyone from scratch each refresh (longest-serving first). The owner
-  raised it at the end of a session; not designed yet.
 - Farmers without a body through the same steps as bakers (the next slice of the body rule above).
 
 - Ore part 2: yields, depletion, mineral names, prospector's pick, research visibility.
@@ -424,7 +420,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - Field crates: temporary stockpiles in a farm (a block entity holding 64 of one resource) aggregated
   into stockpiles at the end of the workday; maybe a research unlock.
 - A settlement walk graph (cached Hall/home/work/stockpile distances) for when hauling and logistics grow.
-- Pathing hardening: hysteresis on reach, flip counters (beds are sticky now: see Beds below).
+- Pathing hardening: hysteresis on reach, flip counters (beds are sticky now: see Beds above).
 - Optimism as −1..1 instead of 0..1.
 - Commute numbers in the Farm screen (they're in People → Work for now); desk renaming (no screen yet).
 - Declined: openings rounding to nearest; walking credit with the daylight cycle off.
