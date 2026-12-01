@@ -39,8 +39,13 @@ public final class TimetablesPage implements Page {
     /** List | editor: drag to resize. */
     private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:timetables", dev.concord.client.ui.Split.Keep.LEFT, LIST_W, 60, 200, 14);
     private static final long CONFIRM_MS = 4000;
-    private static final Map<String, Integer> COLOURS = Map.of(
-            Timetables.JOB, 0xFF7E9CC0, Timetables.FARM, 0xFF5DCAA5, Timetables.STUDY, 0xFFAFA9EC, Timetables.MEAL, 0xFFE0A040);
+    private static final Map<String, Integer> COLOURS = colours();
+
+    private static Map<String, Integer> colours() {
+        Map<String, Integer> out = new java.util.HashMap<>(Map.of(Timetables.JOB, 0xFF7E9CC0, Timetables.MEAL, 0xFFE0A040));
+        for (dev.concord.sim.Professions.Profession p : dev.concord.sim.Professions.ALL) out.put(p.block(), p.colour());
+        return Map.copyOf(out);
+    }
 
     private final Supplier<AdminSnapshotPayload> data;
     /** The selected timetable's name; "" is the standard day. */
@@ -315,8 +320,7 @@ public final class TimetablesPage implements Page {
         if (b.kind().equals(Timetables.JOB)) {
             out.add(Component.translatable("concord.screen.timetables.tip.job"));
         } else {
-            out.add(Component.translatable("concord.screen.timetables.tip.window." + b.kind(), span(b.kind().equals(Timetables.FARM)
-                    ? v.farmWindow() : v.studyWindow())));
+            out.add(Component.translatable("concord.screen.timetables.tip.window." + b.kind(), span(v.window(b.kind()))));
         }
         if (counted < all) out.add(Component.translatable("concord.screen.timetables.tip.counted", counted, all).withColor(AMBER));
         return out;
@@ -326,7 +330,7 @@ public final class TimetablesPage implements Page {
     private static String span(int mask) {
         int start = -1;
         for (int h = 0; h < 24; h++) if (Timetables.covers(mask, h) && !Timetables.covers(mask, h + 23)) start = h;
-        if (start < 0) return mask == 0 ? "–" : "00–24";
+        if (start < 0) return mask == 0 ? "–" : Component.translatable("concord.screen.timetables.any_hour").getString();
         int end = start;
         while (Timetables.covers(mask, end)) end = (end + 1) % 24;
         return String.format("%02d–%02d", start, end == 0 ? 24 : end);

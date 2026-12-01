@@ -33,7 +33,7 @@ import java.util.UUID;
  * VillagerRecord in the settlement's data; this entity just points at it. Idle, it wanders
  * around its Town Hall, or around its farm while working there.
  */
-public class ConcordVillager extends PathfinderMob implements dev.concord.settlement.Planting.Hand {
+public class ConcordVillager extends PathfinderMob implements dev.concord.settlement.Planting.Hand, dev.concord.settlement.Carrier {
     /** How far from the Town Hall a villager wanders, in blocks. */
     public static final int HOME_RANGE = 24;
 
@@ -169,6 +169,17 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
+    @Override
+    public UUID who() {
+        return recordId != null ? recordId : getUUID();
+    }
+
+    @Override
+    public void gesture() {
+        swing(InteractionHand.MAIN_HAND);
+    }
+
+    @Override
     public int carriedCount() {
         int n = 0;
         for (net.minecraft.world.item.ItemStack s : carried) n += s.getCount();
@@ -176,11 +187,13 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
     }
 
     /** Picks up items to carry (copies). */
+    @Override
     public void carry(java.util.List<net.minecraft.world.item.ItemStack> items) {
         for (net.minecraft.world.item.ItemStack s : items) if (!s.isEmpty()) carried.add(s.copy());
     }
 
     /** What they're carrying (copies), without putting it down. */
+    @Override
     public java.util.List<net.minecraft.world.item.ItemStack> carried() {
         return carried.stream().map(net.minecraft.world.item.ItemStack::copy).toList();
     }
@@ -190,6 +203,7 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
     }
 
     /** Takes up to n of an item out of what they carry. */
+    @Override
     public java.util.List<net.minecraft.world.item.ItemStack> uncarry(net.minecraft.world.item.Item item, int n) {
         java.util.List<net.minecraft.world.item.ItemStack> out = new java.util.ArrayList<>();
         for (java.util.Iterator<net.minecraft.world.item.ItemStack> it = carried.iterator(); it.hasNext() && n > 0; ) {

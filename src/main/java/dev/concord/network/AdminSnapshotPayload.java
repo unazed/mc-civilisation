@@ -175,13 +175,14 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
-    /** Ticks worked as a farmer, a scholar and a baker, for a farmer their patch and load as the Farm screen shows them, and today's walking. */
-    public record Work(long farmed, long studied, long baked, java.util.Optional<FarmViewPayload.Worker> farm,
+    /**
+     * Ticks worked in each profession (in Professions.ALL's order), for a farmer their patch and
+     * load as the Farm screen shows them, for a baker theirs as the Bakehouse screen does, and today's walking.
+     */
+    public record Work(List<Long> worked, java.util.Optional<FarmViewPayload.Worker> farm,
                        java.util.Optional<BakehouseViewPayload.Worker> baker, java.util.Optional<WalkView> walk) {
         public static final StreamCodec<ByteBuf, Work> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_LONG, Work::farmed,
-                ByteBufCodecs.VAR_LONG, Work::studied,
-                ByteBufCodecs.VAR_LONG, Work::baked,
+                ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list()), Work::worked,
                 ByteBufCodecs.optional(FarmViewPayload.Worker.STREAM_CODEC), Work::farm,
                 ByteBufCodecs.optional(BakehouseViewPayload.Worker.STREAM_CODEC), Work::baker,
                 ByteBufCodecs.optional(WalkView.STREAM_CODEC), Work::walk,
@@ -622,23 +623,36 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
 
     /**
      * Whether the colony has Timekeeping, the standard day, its timetables, the standard day's
-     * length in hours, and the hours farms and desks can be worked (masks).
+     * length in hours, and the hours each profession's workplaces can be worked (masks, in Professions.ALL's order).
      */
     public record TimetablesView(boolean unlocked, TimetableView standard, List<TimetableView> list, double dayHours,
-                                 int farmWindow, int studyWindow) {
-        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of(), List.of(), 12), List.of(), 8, 0, 0);
+                                 List<Integer> windows) {
+        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of(), List.of(), 12), List.of(), 8, List.of());
         public static final StreamCodec<ByteBuf, TimetablesView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, TimetablesView::unlocked,
                 TimetableView.STREAM_CODEC, TimetablesView::standard,
                 TimetableView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetablesView::list,
                 ByteBufCodecs.DOUBLE, TimetablesView::dayHours,
-                ByteBufCodecs.VAR_INT, TimetablesView::farmWindow,
-                ByteBufCodecs.VAR_INT, TimetablesView::studyWindow,
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), TimetablesView::windows,
                 TimetablesView::new);
+
+        /** The hours a block kind's workplaces can be worked (a profession's block kind), or 0. */
+        public int window(String block) {
+            Integer w = byBlock().get(block);
+            return w == null ? 0 : w;
+        }
+
+        private Map<String, Integer> byBlock() {
+            Map<String, Integer> out = new HashMap<>();
+            for (int i = 0; i < windows.size() && i < dev.concord.sim.Professions.ALL.size(); i++) {
+                out.put(dev.concord.sim.Professions.ALL.get(i).block(), windows.get(i));
+            }
+            return out;
+        }
 
         /** The hours of this block that count. */
         public int effective(BlockView b) {
-            return dev.concord.sim.Timetables.effective(b.block(), farmWindow, studyWindow);
+            return dev.concord.sim.Timetables.effective(b.block(), byBlock());
         }
 
         /** Hours of a timetable that count. */
@@ -667,8 +681,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
         return new TimetablesView(unlocked, new TimetableView("", blocks(dev.concord.settlement.Shifts.standard()), List.of(),
                 meals(dev.concord.settlement.Shifts.standard()), dev.concord.settlement.Shifts.standard().meal()), list,
-                ConcordConfig.FATIGUE_BASELINE.get(), ConcordConfig.window(dev.concord.sim.Timetables.FARM),
-                ConcordConfig.window(dev.concord.sim.Timetables.STUDY));
+                ConcordConfig.FATIGUE_BASELINE.get(), List.copyOf(ConcordConfig.windows().values()));
     }
 
     private static List<MealView> meals(dev.concord.sim.Timetables.Timetable t) {
@@ -726,8 +739,9 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                     List<List<Long>> fs = fields.computeIfAbsent(farm, f -> dev.concord.settlement.FarmView.fields(level, data, f));
                     farmer = java.util.Optional.of(dev.concord.settlement.FarmView.worker(level, v, farm, plan, fs));
                 }
-                Work work = new Work(v.worked(dev.concord.settlement.Jobs.FARMER), v.worked(dev.concord.settlement.Research.SCHOLAR),
-                        v.worked(dev.concord.settlement.Bakehouses.BAKER), farmer,
+                List<Long> worked = new ArrayList<>();
+                for (dev.concord.sim.Professions.Profession p : dev.concord.sim.Professions.ALL) worked.add(v.worked(p.id()));
+                Work work = new Work(worked, farmer,
                         java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Bakehouses.of(level, data, v) : null)
                                 .map(house -> dev.concord.settlement.Bakehouses.worker(level, v, house)),
                         loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty());
@@ -769,12 +783,12 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         BlockPos first = places.isEmpty() ? null : places.get(0);
         if (first != null) {
             BlockPos w = first;
-            boolean desk = level != null && dev.concord.settlement.Research.isDesk(level, w);
-            boolean bakes = level != null && dev.concord.settlement.Bakehouses.isBakehouse(level, w);
+            dev.concord.sim.Professions.Profession p = level == null ? dev.concord.sim.Professions.FARMER : dev.concord.settlement.Jobs.professionAt(level, w);
             String named = level == null ? "" : data.structureName(dev.concord.settlement.SettlementService.dimensionId(level), w);
-            String where = !named.isEmpty() ? named : (desk ? "Study Desk " : bakes ? "Bakehouse " : "Farm ") + w.getX() + " " + w.getY() + " " + w.getZ();
-            job = desk ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Research.SCHOLAR)).name().toLowerCase()
-                    : bakes ? where + " · " + dev.concord.sim.Techs.skill(v.worked(dev.concord.settlement.Bakehouses.BAKER)).name().toLowerCase() : where;
+            String where = !named.isEmpty() ? named
+                    : net.minecraft.network.chat.Component.translatable("concord.workplace." + p.workplace(), w.getX() + " " + w.getY() + " " + w.getZ()).getString();
+            // A farmer's skill shows in the Farm screen and People → Work; the others' here.
+            job = p == dev.concord.sim.Professions.FARMER ? where : where + " · " + dev.concord.sim.Techs.skill(v.worked(p.id())).name().toLowerCase();
             if (places.size() > 1) job += " +" + (places.size() - 1);
         }
         final String label = job;

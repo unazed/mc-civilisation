@@ -64,6 +64,8 @@ public final class Villagers {
         if (body == null) return;
         body.moveTo(x, y, z, level.random.nextFloat() * 360f, 0f);
         body.bind(v, s);
+        body.carry(data.takeHands(v.id())); // what they carried without a body, they now carry with it
+        Unseen.forget(v.id());
         level.addFreshEntity(body);
         data.setVillagerEntity(v, body.getUUID());
     }

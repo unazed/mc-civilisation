@@ -24,7 +24,7 @@ import java.util.Map;
  * paid from the stockpiles at the day's close. The admin menu's Wages page.
  */
 public final class Wages {
-    public static final List<String> PROFESSIONS = List.of(Jobs.FARMER, Research.SCHOLAR, Bakehouses.BAKER);
+    public static final List<String> PROFESSIONS = dev.concord.sim.Professions.ids();
     private static final int MAX_LINES = 6;
 
     private Wages() {

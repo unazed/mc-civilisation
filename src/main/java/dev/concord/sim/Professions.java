@@ -1,0 +1,66 @@
+package dev.concord.sim;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The kinds of work, each the one place its names live. A profession is what a villager's
+ * experience is kept under (saved in worlds, and the wage baskets' key); its block is the
+ * timetable block kind that sends someone there (saved in timetables); its workplace is the kind
+ * of structure it's done at (the lang keys concord.workplace.* and job kinds). Ties in job
+ * allocation go by the list's order. Heavy work makes villagers hungry at the manual rate, light
+ * work at the study rate. Plain Java: the client reads it too.
+ */
+public final class Professions {
+    private Professions() {
+    }
+
+    /**
+     * seated: a workplace seats no more at once than it wants (a desk, one; a bakehouse, one a
+     * station); otherwise blocks may overlap freely. from, to: the clock hours its workplaces can
+     * be worked by default (the config's "&lt;block&gt;Hours"). colour: its timetable blocks'.
+     */
+    public record Profession(String id, String block, String workplace, boolean heavy, boolean seated, int from, int to, int colour) {
+        /** Order on equal priority: earlier fills first. */
+        public int tie() {
+            return ALL.indexOf(this);
+        }
+    }
+
+    public static final Profession FARMER = new Profession("farmer", "farm", "farm", true, false, 6, 18, 0xFF5DCAA5);
+    public static final Profession BAKER = new Profession("baker", "bake", "bakehouse", true, true, 0, 24, 0xFFD8B26A);
+    public static final Profession SCHOLAR = new Profession("scholar", "study", "desk", false, true, 6, 22, 0xFFAFA9EC);
+
+    /** Every profession, in the order ties are broken (food first). */
+    public static final List<Profession> ALL = List.of(FARMER, BAKER, SCHOLAR);
+
+    public static Profession byId(String id) {
+        for (Profession p : ALL) if (p.id().equals(id)) return p;
+        return null;
+    }
+
+    /** The profession a timetable block kind sends someone to, or null (a job block, the meal). */
+    public static Profession byBlock(String block) {
+        for (Profession p : ALL) if (p.block().equals(block)) return p;
+        return null;
+    }
+
+    public static Profession byWorkplace(String workplace) {
+        for (Profession p : ALL) if (p.workplace().equals(workplace)) return p;
+        return null;
+    }
+
+    /** Every profession's id. */
+    public static List<String> ids() {
+        List<String> out = new ArrayList<>();
+        for (Profession p : ALL) out.add(p.id());
+        return out;
+    }
+
+    /** Every timetable block kind that sends someone to a workplace of a profession. */
+    public static List<String> blocks() {
+        List<String> out = new ArrayList<>();
+        for (Profession p : ALL) out.add(p.block());
+        return out;
+    }
+}

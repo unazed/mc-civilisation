@@ -33,7 +33,6 @@ import java.util.Set;
  * every 100 ticks.
  */
 public final class Research {
-    public static final String SCHOLAR = "scholar";
     private static final int PASS = 100;
 
     private Research() {
@@ -71,7 +70,7 @@ public final class Research {
 
     /** A scholar's points per day at a desk. */
     public static double deskRate(VillagerRecord v) {
-        return ConcordConfig.RESEARCH_DESK.get() * Techs.skill(v.worked(SCHOLAR)).multiplier * Productivity.multiplier(v);
+        return ConcordConfig.RESEARCH_DESK.get() * Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.id())).multiplier * Productivity.multiplier(v);
     }
 
     /** Right-clicking a desk: who works it, their skill, and their rate. */
@@ -82,7 +81,7 @@ public final class Research {
         }
         for (VillagerRecord v : data.villagersOf(s.get())) {
             if (Shifts.placesOf(data, v).contains(desk)) {
-                Techs.Skill skill = Techs.skill(v.worked(SCHOLAR));
+                Techs.Skill skill = Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.id()));
                 return Component.translatable("concord.desk.status", v.name(),
                         Component.translatable("concord.skill." + skill.name().toLowerCase()), Math.round(deskRate(v)));
             }
@@ -110,7 +109,7 @@ public final class Research {
                     if (w == null || !desks.contains(w)) continue;
                     double rate = deskRate(v) * Walking.workShare(level, data, s, v, w); // walking to the Hall eats into study
                     best.merge(w, rate, Math::max);
-                    data.addWorked(v, SCHOLAR, PASS);
+                    data.addWorked(v, dev.concord.sim.Professions.SCHOLAR.id(), PASS);
                     Economy.studied(server, s, v, PASS, rate * PASS / day);
                 }
                 for (double rate : best.values()) points += rate * PASS / day;
@@ -254,7 +253,7 @@ public final class Research {
             for (VillagerRecord v : data.villagersOf(s)) {
                 for (BlockPos w : Shifts.placesOf(data, v)) {
                     if (!ds.contains(w)) continue;
-                    scholars.add(v.name() + "|" + Techs.skill(v.worked(SCHOLAR)).name().toLowerCase() + "|"
+                    scholars.add(v.name() + "|" + Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.id())).name().toLowerCase() + "|"
                             + Math.round(deskRate(v) * Shifts.hoursAt(level, data, v, w) / day) + "|" + Productivity.multiplier(v));
                     break;
                 }

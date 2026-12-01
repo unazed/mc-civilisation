@@ -16,6 +16,7 @@ import dev.concord.sim.Hunger;
 import dev.concord.sim.Market;
 import dev.concord.sim.Patches;
 import dev.concord.sim.Policies;
+import dev.concord.sim.Professions;
 import dev.concord.sim.Techs;
 import dev.concord.sim.Timetables;
 import dev.concord.sim.econ.ColonyLabour;
@@ -132,7 +133,7 @@ public final class Economy {
         if (count > 0 && !item.isEmpty()) nudge(s, id(item), count);
     }
 
-    /** What the settlement's villagers in the world are carrying, by item id. */
+    /** What the settlement's villagers are carrying (with a body or without), by item id. */
     public static Map<String, Long> carried(ServerLevel level, ConcordData data, Settlement s) {
         Map<String, Long> out = new HashMap<>();
         for (VillagerRecord v : data.villagersOf(s)) {
@@ -163,7 +164,7 @@ public final class Economy {
     public static void farmWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos farm, long ticks) {
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(farm.asLong(), k -> new FarmDay());
         f.ticks += ticks;
-        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Jobs.FARMER)).multiplier * Productivity.multiplier(v), Double::sum);
+        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.FARMER.id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
     /** A crop was harvested at a farm (its drops as they fell: they're in hands or on their way, not yet in the stockpiles). */
@@ -252,30 +253,49 @@ public final class Economy {
         String sid = probe.enabled() ? s.id().toString() : null;
         for (VillagerRecord v : data.villagersOf(s)) {
             // Walking to and from the Hall outside work counts as manual work, like the farm.
-            HungerModule.accrue(eco.villager(v.id()), now, v.worked(Jobs.FARMER) + v.walked(), v.worked(Research.SCHOLAR), p, probe, sid,
+            HungerModule.accrue(eco.villager(v.id()), now, worked(v, true) + v.walked(), worked(v, false), p, probe, sid,
                     probe.enabled() ? v.id().toString() : null);
         }
         eco.setDirty();
     }
 
+    /** Ticks they've worked at heavy work (farming, baking) or light (study), all told. */
+    static long worked(VillagerRecord v, boolean heavy) {
+        long n = 0;
+        for (Professions.Profession p : Professions.ALL) if (p.heavy() == heavy) n += v.worked(p.id());
+        return n;
+    }
+
+    /** The experience their skill at heavy or light work comes from: the profession of that weight they've worked most. */
+    static long skilled(VillagerRecord v, boolean heavy) {
+        long most = 0;
+        for (Professions.Profession p : Professions.ALL) if (p.heavy() == heavy) most = Math.max(most, v.worked(p.id()));
+        return most;
+    }
+
+    /** A job block's window: their workplace's profession's (as of the last pass), else any workplace's. */
+    private static Map<String, Integer> windows(VillagerRecord v) {
+        Map<String, Integer> windows = new HashMap<>(ConcordConfig.windows());
+        Professions.Profession at = Jobs.known(v.settlementId(), v.workplace());
+        if (at != null) windows.put(Timetables.JOB, ConcordConfig.window(at));
+        return windows;
+    }
+
     /** The hours their timetable has them working (a mask), or 0 if they have no work. */
     static int workMask(ConcordData data, VillagerRecord v) {
         if (!Shifts.employed(data, v)) return 0;
-        int farm = ConcordConfig.window(Timetables.FARM), study = ConcordConfig.window(Timetables.STUDY);
-        boolean bakes = Bakehouses.known(v.settlementId(), v.workplace()); // worked at any hour
+        Map<String, Integer> windows = windows(v);
         Timetables.Timetable t = Shifts.of(data, v);
         int m = 0;
-        for (Timetables.Block b : t.blocks()) {
-            m |= bakes && b.kind().equals(Timetables.JOB) ? b.mask() : Timetables.effective(b, farm, study);
-        }
+        for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, windows);
         return m & ~t.mealMask();
     }
 
     /** The sittings a timetable gives whoever keeps it (every block's hours that count, as if they had work for each). */
     public static List<Hunger.Sitting> sittings(Timetables.Timetable t) {
-        int farm = ConcordConfig.window(Timetables.FARM), study = ConcordConfig.window(Timetables.STUDY);
+        Map<String, Integer> windows = ConcordConfig.windows();
         int m = 0;
-        for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, farm, study);
+        for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, windows);
         return Hunger.sittings(m & ~t.mealMask(), t.meal(), ConcordConfig.DAY_START.get(), 18, ConcordConfig.HUNGER_MID_MEAL.get());
     }
 
@@ -287,31 +307,28 @@ public final class Economy {
 
     /** Meals a day their timetable costs them. */
     public static double mealsPerDay(ServerLevel level, ConcordData data, VillagerRecord v) {
-        return PayModule.perDay(workHours(level, data, v), v.worked(Jobs.FARMER), v.worked(Research.SCHOLAR), ConcordConfig.hunger());
+        return PayModule.perDay(workHours(level, data, v), skilled(v, true), skilled(v, false), ConcordConfig.hunger());
     }
 
-    /** Hours a day their timetable has them farming and studying (job blocks count as their workplace's kind). */
+    /** Hours a day their timetable has them at heavy work and at light (job blocks count as their workplace's profession). */
     static double[] workHours(ServerLevel level, ConcordData data, VillagerRecord v) {
-        double farm = 0, study = 0;
+        double heavy = 0, light = 0;
         if (Shifts.employed(data, v)) {
-            int fw = ConcordConfig.window(Timetables.FARM), sw = ConcordConfig.window(Timetables.STUDY);
             Timetables.Timetable tt = Shifts.of(data, v);
             for (Timetables.Block b : tt.blocks()) {
-                String kind = b.kind();
-                int window = -1;
-                if (kind.equals(Timetables.JOB)) {
+                Professions.Profession p = Professions.byBlock(b.kind());
+                if (b.kind().equals(Timetables.JOB)) {
                     BlockPos w = v.workplace();
                     if (w == null || !level.isLoaded(w)) continue;
-                    kind = Shifts.kind(level, w);
-                    if (Bakehouses.isBakehouse(level, w)) window = Shifts.ALL_DAY;
+                    p = Jobs.professionAt(level, w);
                 }
-                int mask = window >= 0 ? b.mask() & window : Timetables.effective(new Timetables.Block(kind, b.start(), b.end()), fw, sw);
-                int hours = Timetables.hours(mask & ~tt.mealMask());
-                if (kind.equals(Timetables.STUDY)) study += hours;
-                else farm += hours;
+                if (p == null) continue;
+                int hours = Timetables.hours(b.mask() & ConcordConfig.window(p) & ~tt.mealMask());
+                if (p.heavy()) heavy += hours;
+                else light += hours;
             }
         }
-        return new double[]{farm, study};
+        return new double[]{heavy, light};
     }
 
     public static double mealsPerDay(ServerLevel level, ConcordData data, Settlement s) {
@@ -850,7 +867,7 @@ public final class Economy {
         if (places.isEmpty()) return null;
         BlockPos first = places.get(0);
         if (!level.isLoaded(first)) return null;
-        return Research.isDesk(level, first) ? Research.SCHOLAR : Bakehouses.isBakehouse(level, first) ? Bakehouses.BAKER : Jobs.FARMER;
+        return Jobs.professionAt(level, first).id();
     }
 
     public static boolean wanted(String profession, ItemStack stack) {
@@ -932,11 +949,11 @@ public final class Economy {
         }
 
         public long farmWorked(VillagerRecord v) {
-            return v.worked(Jobs.FARMER);
+            return skilled(v, true);
         }
 
         public long studyWorked(VillagerRecord v) {
-            return v.worked(Research.SCHOLAR);
+            return skilled(v, false);
         }
 
         public List<PayModule.Line> wages(String profession) {

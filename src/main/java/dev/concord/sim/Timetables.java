@@ -5,16 +5,25 @@ import java.util.Locale;
 
 /**
  * Work timetables. A timetable is a list of blocks, each a kind of work over a span of clock
- * hours: "job" is whatever job allocation gives the villager, "farm" and "study" are filled by
- * shift allocation. Hours are kept as 24-bit masks (bit h = the hour starting h:00), and a
- * block may run past midnight. Every timetable also has a fixed one-hour meal: work blocks may
- * cover it, but its hour is never worked (see work). Plain Java, unit tested.
+ * hours: "job" is whatever job allocation gives the villager; every profession's block kind
+ * (Professions: farm, bake, study) is filled by shift allocation. Hours are kept as 24-bit masks
+ * (bit h = the hour starting h:00), and a block may run past midnight. Every timetable also has a
+ * fixed one-hour meal: work blocks may cover it, but its hour is never worked (see work). Plain
+ * Java, unit tested.
  */
 public final class Timetables {
-    public static final String JOB = "job", FARM = "farm", STUDY = "study", MEAL = "meal";
+    public static final String JOB = "job", MEAL = "meal";
     /** Where a timetable's meal hour starts unless it's been moved. */
     public static final int DEFAULT_MEAL = 12;
-    public static final List<String> KINDS = List.of(JOB, FARM, STUDY);
+    /** Every block kind: a job, then each profession's. */
+    public static final List<String> KINDS = kinds();
+
+    private static List<String> kinds() {
+        List<String> out = new java.util.ArrayList<>();
+        out.add(JOB);
+        out.addAll(Professions.blocks());
+        return List.copyOf(out);
+    }
 
     public record Block(String kind, int start, int end) {
         public int mask() {
@@ -96,13 +105,16 @@ public final class Timetables {
         return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
     }
 
-    /** The hours a block actually counts: its own, inside the window of its kind (a job block: any workplace's). */
-    public static int effective(Block b, int farmWindow, int studyWindow) {
-        int window = switch (b.kind()) {
-            case FARM -> farmWindow;
-            case STUDY -> studyWindow;
-            default -> farmWindow | studyWindow;
-        };
+    /**
+     * The hours a block actually counts: its own, inside the window of its kind (windows by block
+     * kind; a job block, or a kind with none: any workplace's).
+     */
+    public static int effective(Block b, java.util.Map<String, Integer> windows) {
+        Integer window = windows.get(b.kind());
+        if (window == null) {
+            window = 0;
+            for (int w : windows.values()) window |= w;
+        }
         return b.mask() & window;
     }
 

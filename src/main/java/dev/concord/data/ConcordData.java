@@ -64,6 +64,8 @@ public final class ConcordData extends SavedData {
     /** A bakehouse's allowed fuels (item ids), where the chief has chosen them; and the burn its ovens have left over, in ticks. */
     private final Map<String, Map<Long, java.util.Set<String>>> fuels = new HashMap<>();
     private final Map<String, Map<Long, Long>> heat = new HashMap<>();
+    /** What villagers without a body are carrying, by villager. */
+    private final Map<UUID, List<ItemStack>> hands = new HashMap<>();
 
     // Derived indexes (not saved).
     private final Map<UUID, UUID> colonyByOwner = new HashMap<>();
@@ -208,6 +210,25 @@ public final class ConcordData extends SavedData {
 
     public void removeVillager(UUID id) {
         if (villagers.remove(id) != null) setDirty();
+        if (hands.remove(id) != null) setDirty();
+    }
+
+    /** What a villager without a body is carrying (the live list: change it, then call handsChanged). */
+    public List<ItemStack> hands(UUID villager) {
+        return hands.computeIfAbsent(villager, k -> new ArrayList<>());
+    }
+
+    /** Hands a bodiless villager's load over (to a new body): what they held, now empty. */
+    public List<ItemStack> takeHands(UUID villager) {
+        List<ItemStack> out = hands.remove(villager);
+        if (out == null) return List.of();
+        setDirty();
+        return out;
+    }
+
+    public void handsChanged() {
+        hands.values().removeIf(List::isEmpty);
+        setDirty();
     }
 
     public void setVillagerEntity(VillagerRecord v, UUID entity) {
@@ -827,6 +848,17 @@ public final class ConcordData extends SavedData {
         ListTag vl = new ListTag();
         for (VillagerRecord v : villagers.values()) vl.add(v.save());
         tag.put("villagers", vl);
+        ListTag hl = new ListTag();
+        hands.forEach((who, load) -> {
+            if (load.isEmpty()) return;
+            CompoundTag h = new CompoundTag();
+            h.putUUID("villager", who);
+            ListTag items = new ListTag();
+            for (ItemStack it : load) if (!it.isEmpty()) items.add(it.save(registries));
+            h.put("items", items);
+            hl.add(h);
+        });
+        tag.put("hands", hl);
         return tag;
     }
 
@@ -929,6 +961,13 @@ public final class ConcordData extends SavedData {
             ItemStack.parse(registries, f.get("item")).ifPresent(item ->
                     data.filters.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>())
                             .put(f.getLong("container"), item));
+        }
+        for (Tag t : tag.getList("hands", Tag.TAG_COMPOUND)) {
+            CompoundTag h = (CompoundTag) t;
+            if (!h.hasUUID("villager")) continue;
+            List<ItemStack> load = new ArrayList<>();
+            for (Tag it : h.getList("items", Tag.TAG_COMPOUND)) ItemStack.parse(registries, it).ifPresent(load::add);
+            if (!load.isEmpty()) data.hands.put(h.getUUID("villager"), load);
         }
         return data;
     }

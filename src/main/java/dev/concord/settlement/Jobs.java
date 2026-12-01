@@ -8,6 +8,7 @@ import dev.concord.data.VillagerRecord;
 import dev.concord.debug.DebugLog;
 import dev.concord.room.RoomBoxes;
 import dev.concord.room.RoomScanner;
+import dev.concord.sim.Professions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -40,10 +41,24 @@ public final class Jobs {
         return out;
     }
 
-    /** Called from Meals' periodic pass for a loaded settlement: staffing, then work for villagers without a body. */
-    /** A workplace's kind: farms (food) fill before desks on equal priority. */
+    /** The profession a workplace is worked by: what its structure is (anything else counts as a farm). */
+    public static Professions.Profession professionAt(ServerLevel level, BlockPos pos) {
+        if (Research.isDesk(level, pos)) return Professions.SCHOLAR;
+        if (Bakehouses.isBakehouse(level, pos)) return Professions.BAKER;
+        return Professions.FARMER;
+    }
+
+    /** A workplace's kind (its profession's workplace: farm, bakehouse, desk). */
     public static String kind(ServerLevel level, BlockPos pos) {
-        return Research.isDesk(level, pos) ? "desk" : Bakehouses.isBakehouse(level, pos) ? "bakehouse" : "farm";
+        return professionAt(level, pos).workplace();
+    }
+
+    /** Each settlement's workplaces and their professions as of its last pass, for checks that have no level to look with. */
+    private static final Map<java.util.UUID, Map<BlockPos, Professions.Profession>> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The profession of one of a settlement's workplaces at its last pass, or null. */
+    public static Professions.Profession known(java.util.UUID settlement, BlockPos pos) {
+        return pos == null ? null : KNOWN.getOrDefault(settlement, Map.of()).get(pos);
     }
 
     /** The settlement's workplaces and how many each could use, before caps: farms, then desks. */
@@ -75,10 +90,13 @@ public final class Jobs {
     /** Called from Meals' periodic pass for a loaded settlement: allocation, then work for villagers without a body. */
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         Map<BlockPos, Integer> want = allocate(level, data, s);
+        Map<BlockPos, Professions.Profession> known = new HashMap<>();
+        for (BlockPos p : want.keySet()) known.put(p.immutable(), professionAt(level, p));
+        KNOWN.put(s.id(), known);
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
             if (w != null && want.containsKey(w) && Farms.isFarm(level, w)) {
-                data.addWorked(v, FARMER, 100);
+                data.addWorked(v, Professions.FARMER.id(), 100);
                 Economy.farmWork(level.getServer(), s, v, w, 100);
             }
         }
@@ -100,12 +118,10 @@ public final class Jobs {
         // Workplaces whose chunk isn't loaded can't be judged: their workers stay put and out of the allocation.
         List<dev.concord.sim.JobAllocation.Workplace> places = new ArrayList<>();
         for (Map.Entry<BlockPos, Integer> e : want.entrySet()) {
-            String kind = kind(level, e.getKey());
+            Professions.Profession p = professionAt(level, e.getKey());
             String key = String.valueOf(e.getKey().asLong());
             int openings = dev.concord.sim.ShiftAllocation.openings(e.getValue() * day, covered.getOrDefault(key, 0.0), day);
-            places.add(new dev.concord.sim.JobAllocation.Workplace(key, openings,
-                    data.priority(dim, e.getKey()), kind.equals("farm") ? 0 : kind.equals("bakehouse") ? 1 : 2,
-                    kind.equals("farm") ? FARMER : kind.equals("bakehouse") ? Bakehouses.BAKER : Research.SCHOLAR));
+            places.add(new dev.concord.sim.JobAllocation.Workplace(key, openings, data.priority(dim, e.getKey()), p.tie(), p.id()));
         }
         List<dev.concord.sim.JobAllocation.Worker> workers = new ArrayList<>();
         for (VillagerRecord v : villagers) {
@@ -119,8 +135,9 @@ public final class Jobs {
                 continue;
             }
             if (w != null && !level.isLoaded(w)) continue;
-            workers.add(new dev.concord.sim.JobAllocation.Worker(v.id().toString(), v.arrivedGameTime(),
-                    Map.of(FARMER, v.worked(FARMER), Research.SCHOLAR, v.worked(Research.SCHOLAR), Bakehouses.BAKER, v.worked(Bakehouses.BAKER)),
+            Map<String, Long> worked = new HashMap<>();
+            for (Professions.Profession p : Professions.ALL) worked.put(p.id(), v.worked(p.id()));
+            workers.add(new dev.concord.sim.JobAllocation.Worker(v.id().toString(), v.arrivedGameTime(), worked,
                     w == null ? null : String.valueOf(w.asLong()), v.pinned() && w != null && want.containsKey(w)));
         }
         Map<String, String> result = dev.concord.sim.JobAllocation.allocate(places, workers);
@@ -147,11 +164,9 @@ public final class Jobs {
         String dim = SettlementService.dimensionId(level);
         List<dev.concord.sim.ShiftAllocation.Place> places = new ArrayList<>();
         for (Map.Entry<BlockPos, Integer> e : want.entrySet()) {
-            if (Bakehouses.isBakehouse(level, e.getKey())) continue; // no timetable block of its own: staffed by job blocks alone
-            String kind = Shifts.kind(level, e.getKey());
-            boolean desk = kind.equals(dev.concord.sim.Timetables.STUDY);
-            places.add(new dev.concord.sim.ShiftAllocation.Place(String.valueOf(e.getKey().asLong()), kind,
-                    data.priority(dim, e.getKey()), desk ? 1 : 0, e.getValue() * day, desk ? 1 : 0, ConcordConfig.window(kind)));
+            Professions.Profession p = professionAt(level, e.getKey());
+            places.add(new dev.concord.sim.ShiftAllocation.Place(String.valueOf(e.getKey().asLong()), p.block(),
+                    data.priority(dim, e.getKey()), p.tie(), e.getValue() * day, p.seated() ? e.getValue() : 0, ConcordConfig.window(p)));
         }
         List<dev.concord.sim.ShiftAllocation.Shift> shifts = new ArrayList<>();
         Map<String, VillagerRecord> byId = new HashMap<>();
@@ -239,7 +254,6 @@ public final class Jobs {
         allocate(level, data, s);
     }
 
-    public static final String FARMER = "farmer";
 
     /** Whether this worker tends their farm in person (a loaded, unstranded body). */
     public static boolean inPerson(ServerLevel level, VillagerRecord v) {

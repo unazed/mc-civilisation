@@ -82,7 +82,7 @@ public final class Traces {
                 ConcordConfig.WAGE_UNWANTED.get(), ConcordConfig.PAY_CAP.get(), ConcordConfig.PAY_HISTORY.get(),
                 ConcordConfig.BASE_MEAL_HOURS.get(), ConcordConfig.BASE_ITEM_HOURS.get(), ConcordConfig.DAY_START.get(),
                 ConcordConfig.HUNGER_FALLBACK.get(), ConcordConfig.HUNGER_MID_MEAL.get(),
-                ConcordConfig.window(Timetables.FARM), ConcordConfig.window(Timetables.STUDY), true);
+                ConcordConfig.window(dev.concord.sim.Professions.FARMER), ConcordConfig.window(dev.concord.sim.Professions.SCHOLAR), true);
     }
 
     private static final class FileProbe implements Probe {

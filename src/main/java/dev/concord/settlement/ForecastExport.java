@@ -134,7 +134,7 @@ public final class ForecastExport {
             villagers.add(new Scenario.Villager(v.id().toString(), v.name(), v.arrivedGameTime(), Shifts.employed(data, v),
                     Arrays.asList(hours), Economy.workMask(data, v), work[0], work[1], Economy.profession(level, data, v),
                     new Scenario.Appetite(ve.hunger, ve.accrued, ve.updated, ve.farmMark, ve.studyMark, ve.lastSitting), v.meals().clone(),
-                    ve.pay.clone(), ve.valueMade, ve.valueToday, ve.pointsToday, v.worked(Jobs.FARMER), v.worked(Research.SCHOLAR),
+                    ve.pay.clone(), ve.valueMade, ve.valueToday, ve.pointsToday, v.worked(dev.concord.sim.Professions.FARMER.id()), v.worked(dev.concord.sim.Professions.SCHOLAR.id()),
                     new Scenario.Work(v.fatigue(), v.strainDays(), v.workToday(), v.workDay()), homes.housing(v.id()),
                     Productivity.multiplier(v)));
         }

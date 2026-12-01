@@ -62,7 +62,7 @@ public final class FarmView {
         crops.forEach((crop, n) -> mixText.add((crop.isEmpty() ? Component.translatable("concord.screen.farm.empty_plots").getString()
                 : new ItemStack(Planting.item(crop)).getHoverName().getString()) + " " + Math.round(100.0 * n / patch.size()) + "%"));
         Labour.Capacity c = plan.why().getOrDefault(v.id(), new Labour.Capacity(0, 1, 0, 1));
-        return new FarmViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(v.worked(Jobs.FARMER)).name().toLowerCase(Locale.ROOT),
+        return new FarmViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.FARMER.id())).name().toLowerCase(Locale.ROOT),
                 new FarmViewPayload.Patch(fieldNames, at, mixText), Labour.Plan.load(patch),
                 new FarmViewPayload.Capacity(c.base(), c.skill(), c.dayShare(), c.productivity(), hands(level, v)),
                 Labour.status(level, v, farm));

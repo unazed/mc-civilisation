@@ -69,9 +69,9 @@ public final class Timetabling {
         if (index < 0 || index >= blocks.size()) return Optional.empty();
         Timetables.Block b = blocks.remove(index);
         if (action.equals("remove")) return Optional.of(t.with(List.copyOf(blocks)));
-        Timetables.Block next = switch (action) {
+        Timetables.Block next = action.startsWith("kind:") && Timetables.KINDS.contains(action.substring(5))
+                ? new Timetables.Block(action.substring(5), b.start(), b.end()) : switch (action) {
             case "kind" -> nextKind(blocks, b);
-            case "kind:job", "kind:farm", "kind:study" -> new Timetables.Block(action.substring(5), b.start(), b.end());
             case "start+" -> new Timetables.Block(b.kind(), (b.start() + 1) % 24, b.end());
             case "start-" -> new Timetables.Block(b.kind(), (b.start() + 23) % 24, b.end());
             case "end+" -> new Timetables.Block(b.kind(), b.start(), b.end() % 24 + 1);
@@ -93,13 +93,13 @@ public final class Timetabling {
         return null;
     }
 
-    /** A new two-hour farm block in the first free hours from 06:00, or a one-hour one if that's all there is. */
+    /** A new two-hour block of the first profession (farming) in the first free hours from 06:00, or a one-hour one if that's all there is. */
     static Optional<Timetables.Block> freeSlot(List<Timetables.Block> blocks) {
         for (int len = 2; len >= 1; len--) {
             for (int k = 0; k < 24; k++) {
                 int start = (6 + k) % 24;
                 int end = (start + len) % 24 == 0 ? 24 : (start + len) % 24;
-                Timetables.Block b = new Timetables.Block(Timetables.FARM, start, end);
+                Timetables.Block b = new Timetables.Block(dev.concord.sim.Professions.ALL.get(0).block(), start, end);
                 if (Timetables.problem(blocks, b) == null) return Optional.of(b);
             }
         }

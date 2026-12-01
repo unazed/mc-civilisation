@@ -620,9 +620,9 @@ public final class Logistics {
         return n;
     }
 
-    /** What a villager's body in the world is carrying (copies); nothing without one. */
+    /** What a villager is carrying (copies): their body's load, or without one the load kept for them. */
     public static List<ItemStack> carried(ServerLevel level, dev.concord.data.VillagerRecord v) {
-        if (v.entity() == null) return List.of();
+        if (v.entity() == null) return Unseen.carried(ConcordData.get(level.getServer()), v.id());
         return level.getEntity(v.entity()) instanceof dev.concord.entity.ConcordVillager c ? c.carried() : List.of();
     }
 
@@ -643,7 +643,7 @@ public final class Logistics {
      * Puts a stop's goods into its stockpile out of the farmer's hands. What doesn't fit after all
      * stays with them: how much that was.
      */
-    public static int unload(ServerLevel level, dev.concord.entity.ConcordVillager carrier, Stop stop) {
+    public static int unload(ServerLevel level, Carrier carrier, Stop stop) {
         boolean into = holds(level, stop.store());
         ConcordData data = ConcordData.get(level.getServer());
         Optional<Stockpile> sp = into ? Optional.empty() : Stockpile.open(level, stop.store());
@@ -664,7 +664,7 @@ public final class Logistics {
     }
 
     /** Throws away what a haul found no room for anywhere. */
-    public static void discard(dev.concord.entity.ConcordVillager carrier, Map<Item, Integer> spare) {
+    public static void discard(Carrier carrier, Map<Item, Integer> spare) {
         spare.forEach(carrier::uncarry);
     }
 

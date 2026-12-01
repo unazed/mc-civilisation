@@ -201,8 +201,15 @@ public final class PeoplePage implements Page {
         if (v.body().job().isEmpty()) {
             g.drawString(font, Component.translatable("concord.screen.admin.unemployed"), x, y, AMBER);
         } else {
-            links.draw(g, ui, Component.translatable("concord.screen.admin.job", v.body().job()), x, y, LINK,
-                    page(id, "jobs"), String.valueOf(v.body().workplace().asLong()));
+            // Cut to the panel's width; hover for the whole of it.
+            Component whole = Component.translatable("concord.screen.admin.job", v.body().job());
+            Component shown = whole;
+            if (font.width(whole) > d.w() - 4) {
+                String cut = font.plainSubstrByWidth(whole.getString(), Math.max(0, d.w() - 4 - font.width("…"))) + "…";
+                shown = Component.literal(cut);
+                ui.tooltipIf(new Rect(x, y - 1, d.w() - 4, 10), List.of(whole));
+            }
+            links.draw(g, ui, shown, x, y, LINK, page(id, "jobs"), String.valueOf(v.body().workplace().asLong()));
         }
         y += ROW;
         if (v.work().farm().isPresent()) {
@@ -240,9 +247,10 @@ public final class PeoplePage implements Page {
             y = walking(g, ui, x, y, v.id(), v.work().walk().get());
         }
         y += 4;
-        y = skill(g, ui, x, y, "farmer", v.work().farmed());
-        y = skill(g, ui, x, y, "scholar", v.work().studied());
-        y = skill(g, ui, x, y, "baker", v.work().baked());
+        List<Long> worked = v.work().worked();
+        for (int i = 0; i < worked.size() && i < dev.concord.sim.Professions.ALL.size(); i++) {
+            y = skill(g, ui, x, y, dev.concord.sim.Professions.ALL.get(i).id(), worked.get(i));
+        }
         y += 4;
         AdminSnapshotPayload.Output o = v.output();
         g.drawString(font, Component.translatable("concord.screen.admin.today", fmt(o.hoursToday()), fmt(o.fatigue())), x, y, GREY);

@@ -269,13 +269,18 @@ public final class ConcordConfig {
             .comment("Clock hour the standard work day starts (it lasts productivity.fatigue.baselineHours).")
             .defineInRange("standardStart", 6, 0, 23);
 
-    public static final ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> FARM_HOURS = BUILDER
-            .comment("Clock hours farms can be worked: start, end (end may be past midnight, 24 is midnight).")
-            .defineList("farmHours", java.util.List.of(6, 18), () -> 6, o -> o instanceof Integer i && i >= 0 && i <= 24);
+    /** Each profession's working hours ("&lt;block&gt;Hours": farmHours, bakeHours, studyHours), by its timetable block kind. */
+    private static final java.util.Map<String, ModConfigSpec.ConfigValue<java.util.List<? extends Integer>>> HOURS = hoursSettings();
 
-    public static final ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> STUDY_HOURS = BUILDER
-            .comment("Clock hours Study Desks can be worked: start, end.")
-            .defineList("studyHours", java.util.List.of(6, 22), () -> 6, o -> o instanceof Integer i && i >= 0 && i <= 24);
+    private static java.util.Map<String, ModConfigSpec.ConfigValue<java.util.List<? extends Integer>>> hoursSettings() {
+        java.util.Map<String, ModConfigSpec.ConfigValue<java.util.List<? extends Integer>>> out = new java.util.LinkedHashMap<>();
+        for (dev.concord.sim.Professions.Profession p : dev.concord.sim.Professions.ALL) {
+            out.put(p.block(), BUILDER
+                    .comment("Clock hours a " + p.workplace() + " can be worked: start, end (end may be past midnight, 24 is midnight; 0, 24 is any hour).")
+                    .defineList(p.block() + "Hours", java.util.List.of(p.from(), p.to()), () -> 6, o -> o instanceof Integer i && i >= 0 && i <= 24));
+        }
+        return out;
+    }
 
     static {
         BUILDER.pop();
@@ -442,11 +447,23 @@ public final class ConcordConfig {
                 BIRTHS_RECOVERY.get());
     }
 
-    /** The hours a kind of workplace ("farm", "study") can be worked, as a mask. */
-    public static int window(String kind) {
-        java.util.List<? extends Integer> h = kind.equals(dev.concord.sim.Timetables.STUDY) ? STUDY_HOURS.get() : FARM_HOURS.get();
+    /** The hours a profession's workplaces can be worked (by its timetable block kind), as a mask; 0 for none. */
+    public static int window(String block) {
+        ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> setting = HOURS.get(block);
+        java.util.List<? extends Integer> h = setting == null ? java.util.List.of() : setting.get();
         if (h.size() < 2) return 0;
         return dev.concord.sim.Timetables.mask(h.get(0), h.get(1));
+    }
+
+    public static int window(dev.concord.sim.Professions.Profession p) {
+        return window(p.block());
+    }
+
+    /** Every profession's window, by its timetable block kind. */
+    public static java.util.Map<String, Integer> windows() {
+        java.util.Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        for (dev.concord.sim.Professions.Profession p : dev.concord.sim.Professions.ALL) out.put(p.block(), window(p));
+        return out;
     }
 
     public static dev.concord.sim.Fatigue.Params fatigue() {

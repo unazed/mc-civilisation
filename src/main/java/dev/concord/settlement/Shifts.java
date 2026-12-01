@@ -16,8 +16,8 @@ import java.util.Optional;
 /**
  * When villagers work, and where. A villager keeps the standard day (one job block of
  * baselineHours from standardStart) unless their colony has Timekeeping and has put them on one
- * of its timetables. A block's hours only count inside its workplace's window (farms by day,
- * desks into the evening, bakehouses at any hour).
+ * of its timetables. A block's hours only count inside its workplace's window (its profession's
+ * working hours: farms by day, desks into the evening, bakehouses at any hour).
  */
 public final class Shifts {
     private Shifts() {
@@ -38,17 +38,10 @@ public final class Shifts {
         return c.get().timetable(v.timetable()).orElse(standard());
     }
 
-    /** The timetable kind a workplace is worked as. */
-    public static String kind(ServerLevel level, BlockPos pos) {
-        return Research.isDesk(level, pos) ? Timetables.STUDY : Timetables.FARM;
-    }
-
-    /** The hours a workplace can be worked: a bakehouse at any hour, the others by their kind's window. */
+    /** The hours a workplace can be worked: its profession's window. */
     public static int window(ServerLevel level, BlockPos pos) {
-        return Bakehouses.isBakehouse(level, pos) ? ALL_DAY : ConcordConfig.window(kind(level, pos));
+        return ConcordConfig.window(Jobs.professionAt(level, pos));
     }
-
-    public static final int ALL_DAY = (1 << 24) - 1;
 
     public static int hour(ServerLevel level) {
         return Timetables.hour(level.getDayTime());
