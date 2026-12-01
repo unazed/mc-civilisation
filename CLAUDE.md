@@ -316,7 +316,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   a day whose peak (`VillagerRecord.peak`, saved) went past threshold + `strainSlack` (1). Overtime strains.
   Night work (the owner's call, both): loyalty's work factor × (1 − `nightWorkLoss` 0.5 × the share
   of their work hours in `nightHours`; `Productivity.nightShare`, `Fatigue.workFactor` with night),
-  and sleep by day (`!level.isNight()`) takes `daySleep` (0.75) of `restPerSleep` off an hour. The forecast still uses
+  and sleep by day (`!level.isNight()`) takes `daySleep` (0.75) of `restPerSleep` off an hour.
+  People → Summary's Work factor has a tooltip for both (`AdminSnapshotPayload.Strain`: strained days, night share). The forecast still uses
   `Fatigue.afterDay`.
 - **Sleep** (`settlement/Sleep`): sleep takes fatigue off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`; 1 fatigue an hour by default, the owner's call). `Sleep.wantsRest`:
   off shift and night, or by day when not at a sitting: night workers (timetable touches `nightHours`) until rested, others a nap past the threshold. Bodies: housed (a bed from
