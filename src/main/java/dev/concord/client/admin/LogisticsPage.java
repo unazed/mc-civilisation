@@ -56,6 +56,18 @@ public final class LogisticsPage implements Page {
         });
     }
 
+    /** The links between two structures: drawn from the first one seen, both ways if any goes back, solid if any is carried. */
+    private static final class Pair {
+        final String from, to;
+        boolean both, carried;
+        double blocks = Double.NaN;
+
+        Pair(String from, String to) {
+            this.from = from;
+            this.to = to;
+        }
+    }
+
     private static String key(BlockPos pos) {
         return Long.toString(pos.asLong());
     }
@@ -87,21 +99,27 @@ public final class LogisticsPage implements Page {
             sites.add(new Layout.Site(key(b.pos()), b.pos().getX(), b.pos().getZ()));
         }
         Map<String, Layout.Cell> cells = Layout.place(sites, CELL);
-        List<LinkView> shown = new ArrayList<>();
-        List<Routes.Link> pairs = new ArrayList<>();
+        // One line for each pair of structures, whichever way and however their goods go.
+        Map<String, Pair> pairs = new LinkedHashMap<>();
         Set<String> supplied = new HashSet<>();
         for (LinkView l : s.links()) {
-            if (!byId.containsKey(key(l.from())) || !byId.containsKey(key(l.to()))) continue;
-            shown.add(l);
-            pairs.add(new Routes.Link(key(l.from()), key(l.to())));
-            supplied.add(key(l.to()));
+            String from = key(l.from()), to = key(l.to());
+            if (!byId.containsKey(from) || !byId.containsKey(to)) continue;
+            supplied.add(to);
+            Pair p = pairs.computeIfAbsent(from.compareTo(to) < 0 ? from + "|" + to : to + "|" + from, k -> new Pair(from, to));
+            if (!from.equals(p.from)) p.both = true;
+            if (l.carried()) {
+                p.carried = true;
+                if (Double.isNaN(p.blocks)) p.blocks = l.blocks();
+            }
         }
-        List<Routes.Route> routes = Routes.route(cells, pairs);
+        List<Routes.Link> lines = new ArrayList<>();
+        for (Pair p : pairs.values()) lines.add(new Routes.Link(p.from, p.to));
+        List<Routes.Route> routes = Routes.route(cells, lines);
         List<Graph.Edge> edges = new ArrayList<>();
-        for (int i = 0; i < shown.size(); i++) {
-            LinkView l = shown.get(i);
-            String label = l.carried() && !Double.isNaN(l.blocks()) ? metres(l.blocks()) : null;
-            edges.add(new Graph.Edge(key(l.from()), key(l.to()), !l.carried(), label, routes.get(i)));
+        int i = 0;
+        for (Pair p : pairs.values()) {
+            edges.add(new Graph.Edge(p.from, p.to, !p.carried, p.both, Double.isNaN(p.blocks) ? null : metres(p.blocks), routes.get(i++)));
         }
         String missing = Component.translatable("concord.screen.logistics.missing").getString();
         List<Graph.Node> nodes = new ArrayList<>();

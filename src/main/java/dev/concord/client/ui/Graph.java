@@ -4,6 +4,7 @@ import dev.concord.sim.logistics.Routes;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,7 +12,7 @@ import java.util.function.Consumer;
 
 /**
  * Boxes on a grid with lines between them. Nodes sit in cells, edges follow their routes (see
- * Routes: half cells, lanes for lines that share a stretch) and end in an arrow. Drag to move the
+ * Routes: half cells, lanes for lines that share a stretch) and end in an arrow, or one at each end. Drag to move the
  * picture about (kept by key for the session), click a node to select it: its lines go white and
  * the rest dim. The picture starts centred.
  */
@@ -20,8 +21,8 @@ public final class Graph {
     public record Node(String id, int col, int row, String title, String sub, boolean filled, String note) {
     }
 
-    /** label is drawn beside the edge's longest stretch (null for none). */
-    public record Edge(String from, String to, boolean dashed, String label, Routes.Route route) {
+    /** both: an arrow at each end. label is drawn beside one of the edge's stretches, clear of boxes and other labels (null for none). */
+    public record Edge(String from, String to, boolean dashed, boolean both, String label, Routes.Route route) {
     }
 
     public static final int NODE_W = 72, NODE_H = 24;
@@ -143,8 +144,33 @@ public final class Graph {
         g.enableScissor(r.x(), r.y(), r.right(), r.bottom());
         int[] o = origin(r);
         Font font = ui.font();
-        for (Edge e : edges) if (!touches(e)) edge(g, font, o, e, selected == null ? GREY : DIM);
-        for (Edge e : edges) if (touches(e)) edge(g, font, o, e, WHITE);
+        // Lines first (the selection's on top), then labels, each clear of the boxes, the other lines and the labels before it.
+        List<int[][]> shapes = new ArrayList<>();
+        for (Edge e : edges) shapes.add(shape(o, e));
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < edges.size(); i++) {
+                Edge e = edges.get(i);
+                if (shapes.get(i) != null && touches(e) == (pass == 1)) lines(g, e, shapes.get(i), colour(e));
+            }
+        }
+        List<Rect> labels = new ArrayList<>();
+        for (Node n : nodes) labels.add(box(o, n));
+        for (int i = 0; i < edges.size(); i++) {
+            Edge e = edges.get(i);
+            if (e.label() == null || shapes.get(i) == null) continue;
+            List<Rect> taken = new ArrayList<>(labels);
+            for (int k = 0; k < edges.size(); k++) {
+                int[][] other = shapes.get(k);
+                if (k == i || other == null) continue;
+                for (int j = 0; j + 1 < other[0].length; j++) {
+                    taken.add(new Rect(Math.min(other[0][j], other[0][j + 1]) - 1, Math.min(other[1][j], other[1][j + 1]) - 1,
+                            Math.abs(other[0][j + 1] - other[0][j]) + 3, Math.abs(other[1][j + 1] - other[1][j]) + 3));
+                }
+            }
+            Rect at = labelSpot(font.width(e.label()), shapes.get(i)[0], shapes.get(i)[1], taken);
+            labels.add(at);
+            g.drawString(font, e.label(), at.x() + 1, at.y() + 1, colour(e));
+        }
         Node hover = pressed && moved ? null : at(r, ui.mouseX(), ui.mouseY());
         for (Node n : nodes) {
             Rect b = box(o, n);
@@ -164,9 +190,14 @@ public final class Graph {
         return selected != null && (e.from().equals(selected) || e.to().equals(selected));
     }
 
-    private void edge(GuiGraphics g, Font font, int[] o, Edge e, int colour) {
+    private int colour(Edge e) {
+        return touches(e) ? WHITE : selected == null ? GREY : DIM;
+    }
+
+    /** An edge's corners on screen, its ends at the boxes' edges: {xs, ys}, or null without a route. */
+    private static int[][] shape(int[] o, Edge e) {
         Routes.Route route = e.route();
-        if (route == null) return;
+        if (route == null) return null;
         int n = route.xs().length;
         int[] xs = new int[n], ys = new int[n];
         for (int i = 0; i < n; i++) {
@@ -178,22 +209,53 @@ public final class Graph {
                 else xs[i] += route.lanes()[s] * LANE;
             }
         }
-        // The ends stop at the boxes' edges.
         if (route.ys()[0] == route.ys()[1]) xs[0] += Integer.signum(xs[1] - xs[0]) * NODE_W / 2;
         else ys[0] += Integer.signum(ys[1] - ys[0]) * NODE_H / 2;
         if (route.ys()[n - 1] == route.ys()[n - 2]) xs[n - 1] -= Integer.signum(xs[n - 1] - xs[n - 2]) * NODE_W / 2;
         else ys[n - 1] -= Integer.signum(ys[n - 1] - ys[n - 2]) * NODE_H / 2;
-        int longest = 0;
-        for (int i = 0; i + 1 < n; i++) {
-            line(g, xs[i], ys[i], xs[i + 1], ys[i + 1], e.dashed(), colour);
-            if (length(xs, ys, i) > length(xs, ys, longest)) longest = i;
-        }
+        return new int[][]{xs, ys};
+    }
+
+    private static void lines(GuiGraphics g, Edge e, int[][] shape, int colour) {
+        int[] xs = shape[0], ys = shape[1];
+        int n = xs.length;
+        for (int i = 0; i + 1 < n; i++) line(g, xs[i], ys[i], xs[i + 1], ys[i + 1], e.dashed(), colour);
         arrow(g, xs[n - 1], ys[n - 1], Integer.signum(xs[n - 1] - xs[n - 2]), Integer.signum(ys[n - 1] - ys[n - 2]), colour);
-        if (e.label() != null) {
-            int mx = (xs[longest] + xs[longest + 1]) / 2, my = (ys[longest] + ys[longest + 1]) / 2;
-            if (ys[longest] == ys[longest + 1]) g.drawString(font, e.label(), mx - font.width(e.label()) / 2, my - 10, colour);
-            else g.drawString(font, e.label(), mx + 4, my - 4, colour);
+        if (e.both()) arrow(g, xs[0], ys[0], Integer.signum(xs[0] - xs[1]), Integer.signum(ys[0] - ys[1]), colour);
+    }
+
+    /**
+     * Where an edge's label goes: beside a stretch (above or below one that runs across, right or
+     * left of one that runs down), at its middle or a quarter of the way from either end, the
+     * longest stretch first: the first spot clear of everything in taken. With none clear, the
+     * first spot tried.
+     */
+    private static Rect labelSpot(int width, int[] xs, int[] ys, List<Rect> taken) {
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i + 1 < xs.length; i++) order.add(i);
+        order.sort((a, b) -> length(xs, ys, b) - length(xs, ys, a));
+        Rect first = null;
+        int w = width + 2;
+        for (int i : order) {
+            for (int quarter : new int[]{2, 1, 3}) {
+                int mx = xs[i] + (xs[i + 1] - xs[i]) * quarter / 4, my = ys[i] + (ys[i + 1] - ys[i]) * quarter / 4;
+                Rect[] spots = ys[i] == ys[i + 1]
+                        ? new Rect[]{new Rect(mx - w / 2, my - 11, w, 10), new Rect(mx - w / 2, my + 2, w, 10)}
+                        : new Rect[]{new Rect(mx + 3, my - 5, w, 10), new Rect(mx - w - 3, my - 5, w, 10)};
+                for (Rect spot : spots) {
+                    if (first == null) first = spot;
+                    boolean clear = true;
+                    for (Rect t : taken) {
+                        if (spot.x() < t.right() && t.x() < spot.right() && spot.y() < t.bottom() && t.y() < spot.bottom()) {
+                            clear = false;
+                            break;
+                        }
+                    }
+                    if (clear) return spot;
+                }
+            }
         }
+        return first;
     }
 
     private static int length(int[] xs, int[] ys, int i) {
