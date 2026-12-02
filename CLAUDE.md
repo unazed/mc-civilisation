@@ -363,7 +363,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `TestBenchPayload`, refresh key "test"; mock approved in chat): the engine's stall torque, free
   speed (rpm) and direction, the load's friction and drag (N·m per rpm), typed, and what it's doing
   now. `Power.update` hands a part's new numbers to its network without a rebuild;
-  numbers are placeholders (oak shaft 1200 N·m, cogwheel 800, large 1600, gearbox 1000).
+  numbers are placeholders (oak shaft 1200 N·m, cogwheel 800, large 1600, gearbox 1000). `ClutchBlock`: joined to the side it was placed against (`FACING`), the far axle
+  only while `ENGAGED` (right-click toggles; the tachometer still reads it). Rebuilds start every
+  network with `Network.join`: momentum reflected to the root kept (Σ I·k·v ÷ Σ I·k²), so letting go
+  keeps both sides' speeds and engaging locks them at once (no slip or shock load yet).
   `KineticBlockEntity` keeps a part's speed (saved, so a network loaded again starts as it was;
   sent when it moves 3%). `Power`: per level, a change marks its place and next tick the networks
   within 2 of it are taken apart and flooded again (speeds kept); every tick each network steps;
