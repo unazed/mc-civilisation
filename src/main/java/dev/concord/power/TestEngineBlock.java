@@ -13,8 +13,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
 /**
- * Creative only, for trying networks before the wheels: drives the face it was placed against,
- * STALL N·m held still, freewheeling at FREE rad/s (about 19 rpm).
+ * Creative only, for trying networks: drives the face it was placed against, by default STALL N·m
+ * held still and freewheeling at FREE rad/s (about 19 rpm); right-click to set both and its direction.
  */
 public class TestEngineBlock extends KineticBlock {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
@@ -59,6 +59,19 @@ public class TestEngineBlock extends KineticBlock {
 
     @Override
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        return new Kinetics.Part(pos.asLong(), 20, Double.POSITIVE_INFINITY, STALL, STALL / FREE, 0);
+        return TestBench.part(level, pos, true);
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new TestBenchBlockEntity(pos, state);
+    }
+
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level, BlockPos pos,
+                                                                  net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+        if (level.isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp && level instanceof ServerLevel sl) TestBench.sendView(sp, sl, pos);
+        return net.minecraft.world.InteractionResult.CONSUME;
     }
 }

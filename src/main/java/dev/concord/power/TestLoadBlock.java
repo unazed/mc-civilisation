@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -15,22 +14,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * Creative only: a load on the face it was placed against, to try stress before there are machines.
- * Right-click steps it through LOADS (N·m against whichever way it turns; sneak to step back).
+ * Right-click to set its friction (N·m against the turn) and drag (N·m more for every rpm).
  */
 public class TestLoadBlock extends KineticBlock {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
-    public static final double[] LOADS = {0, 100, 250, 500, 750, 1000, 1500, 2000};
-    public static final IntegerProperty LOAD = IntegerProperty.create("load", 0, LOADS.length - 1);
     public static final MapCodec<TestLoadBlock> CODEC = simpleCodec(TestLoadBlock::new);
 
     public TestLoadBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LOAD, 3));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
     @Override
@@ -40,7 +36,7 @@ public class TestLoadBlock extends KineticBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, LOAD);
+        builder.add(FACING);
     }
 
     @Override
@@ -66,17 +62,18 @@ public class TestLoadBlock extends KineticBlock {
 
     @Override
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        return new Kinetics.Part(pos.asLong(), 2, Double.POSITIVE_INFINITY, 0, 0, LOADS[state.getValue(LOAD)]);
+        return TestBench.part(level, pos, false);
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new TestBenchBlockEntity(pos, state);
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        int n = LOADS.length, i = (state.getValue(LOAD) + (player.isShiftKeyDown() ? n - 1 : 1)) % n;
-        BlockState now = state.setValue(LOAD, i);
-        level.setBlock(pos, now, 3);
-        if (level instanceof ServerLevel sl) Power.update(sl, pos, part(sl, pos, now));
-        player.displayClientMessage(Component.translatable("concord.power.test_load", Math.round(LOADS[i])), true);
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp && level instanceof ServerLevel sl) TestBench.sendView(sp, sl, pos);
         return InteractionResult.CONSUME;
     }
 }

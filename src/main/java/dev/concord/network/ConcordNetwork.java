@@ -87,6 +87,7 @@ public final class ConcordNetwork {
                         case "farm" -> dev.concord.block.FarmControllerBlock.sendView(player, level, payload.pos(), true);
                         case "bakehouse" -> dev.concord.block.BakehouseBlock.sendView(player, level, payload.pos(), true);
                         case "mine" -> dev.concord.block.MineBlock.sendView(player, level, payload.pos(), true);
+                        case "test" -> dev.concord.power.TestBench.sendView(player, level, payload.pos());
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
                         case "granary" -> dev.concord.settlement.Granary.refresh(player, level, payload.pos());
                         default -> {
@@ -136,6 +137,11 @@ public final class ConcordNetwork {
                         dev.concord.settlement.Logistics.act(player, payload);
                         PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
                     }
+                }));
+
+        registrar.playToServer(TestBenchPayload.TYPE, TestBenchPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.power.TestBench.act(player, payload);
                 }));
 
         registrar.playToServer(MinePayload.TYPE, MinePayload.STREAM_CODEC,
@@ -273,6 +279,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(LorePayload.TYPE, LorePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.lore(payload.done())));
+
+        registrar.playToClient(TestBenchViewPayload.TYPE, TestBenchViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openTestBench(payload)));
 
         registrar.playToClient(MineViewPayload.TYPE, MineViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openMine(payload)));

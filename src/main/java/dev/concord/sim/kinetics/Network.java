@@ -114,6 +114,12 @@ public final class Network {
         w = partSpeed / k[index.get(id)];
     }
 
+    /** At rest, how much of its friction every part is using to hold the drives (0 to 1); 0 while turning. */
+    public double restShare() {
+        if (w != 0 || !(c > 0)) return 0;
+        return Math.min(1, Math.abs(a) / c);
+    }
+
     /** Where the network settles: the speed (root) at which the torques balance, 0 when friction holds it. */
     public double settled() {
         if (jammed() || Math.abs(a) <= c) return 0;

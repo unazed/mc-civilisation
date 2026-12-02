@@ -15,7 +15,7 @@ import java.util.List;
  * its load (torque over rating, 0 unrated), rpm and torque (N·m); the links between them; and the
  * ends of any jam.
  */
-public record StressPayload(List<Entry> parts, List<Link> links, List<BlockPos> jams) implements CustomPacketPayload {
+public record StressPayload(List<Entry> parts, List<Link> links, List<BlockPos> jams, boolean pinned) implements CustomPacketPayload {
     public static final Type<StressPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "stress"));
 
     public record Entry(BlockPos pos, float load, float rpm, float torque) {
@@ -37,6 +37,7 @@ public record StressPayload(List<Entry> parts, List<Link> links, List<BlockPos> 
             Entry.STREAM_CODEC.apply(ByteBufCodecs.list()), StressPayload::parts,
             Link.STREAM_CODEC.apply(ByteBufCodecs.list()), StressPayload::links,
             BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), StressPayload::jams,
+            ByteBufCodecs.BOOL, StressPayload::pinned,
             StressPayload::new);
 
     @Override

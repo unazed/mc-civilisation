@@ -16,6 +16,7 @@ import java.util.Map;
 /**
  * The engineer's tool. Held, it shows the stress view (every part of the networks around tinted by
  * its load, the aimed one's numbers above the hotbar). Used on a part, it says its numbers in chat.
+ * Sneak and use it to pin the stress view, so it stays up with the tool put away.
  */
 public class TachometerItem extends Item {
     public TachometerItem(Properties properties) {
@@ -26,6 +27,10 @@ public class TachometerItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         if (!(context.getPlayer() instanceof ServerPlayer player) || !(context.getLevel() instanceof ServerLevel level)) {
             return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+        }
+        if (player.isShiftKeyDown()) {
+            pin(player);
+            return InteractionResult.CONSUME;
         }
         BlockPos pos = context.getClickedPos();
         if (!(level.getBlockState(pos).getBlock() instanceof KineticBlock)) return InteractionResult.PASS;
@@ -38,6 +43,21 @@ public class TachometerItem extends Item {
             }
         }
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(net.minecraft.world.level.Level level,
+            net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+        net.minecraft.world.item.ItemStack stack = player.getItemInHand(hand);
+        if (!player.isShiftKeyDown()) return net.minecraft.world.InteractionResultHolder.pass(stack);
+        if (player instanceof ServerPlayer sp) pin(sp);
+        return net.minecraft.world.InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    /** Sneak and use: the stress view stays up with the tachometer put away, until done again. */
+    private static void pin(ServerPlayer player) {
+        boolean on = Power.togglePin(player);
+        player.displayClientMessage(Component.translatable(on ? "concord.power.pinned" : "concord.power.unpinned"), true);
     }
 
     public static Component reading(ServerLevel level, BlockPos pos) {

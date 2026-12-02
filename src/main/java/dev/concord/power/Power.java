@@ -53,6 +53,15 @@ public final class Power {
     }
 
     private static final Map<ResourceKey<Level>, Grid> GRIDS = new HashMap<>();
+    /** Players who've pinned the stress view: they get it with the tachometer put away. */
+    private static final Set<java.util.UUID> PINNED = new HashSet<>();
+
+    /** Pins the stress view for a player, or unpins it; answers whether it's pinned now. */
+    public static boolean togglePin(ServerPlayer p) {
+        if (PINNED.remove(p.getUUID())) return false;
+        PINNED.add(p.getUUID());
+        return true;
+    }
 
     private Power() {
     }
@@ -61,7 +70,10 @@ public final class Power {
         bus.addListener(LevelTickEvent.Post.class, e -> {
             if (e.getLevel() instanceof ServerLevel sl) tick(sl);
         });
-        bus.addListener(ServerStoppedEvent.class, e -> GRIDS.clear());
+        bus.addListener(ServerStoppedEvent.class, e -> {
+            GRIDS.clear();
+            PINNED.clear();
+        });
     }
 
     private static Grid grid(Level level) {
@@ -249,7 +261,8 @@ public final class Power {
     /** Players holding the tachometer: every part of the networks within reach, with its load. */
     private static void stress(ServerLevel level, Grid g) {
         for (ServerPlayer p : level.players()) {
-            if (!holding(p)) continue;
+            boolean pinned = PINNED.contains(p.getUUID());
+            if (!holding(p) && !pinned) continue;
             List<StressPayload.Entry> out = new ArrayList<>();
             List<StressPayload.Link> joined = new ArrayList<>();
             List<BlockPos> jams = new ArrayList<>();
@@ -277,7 +290,7 @@ public final class Power {
                     jams.add(BlockPos.of(n.jam().b()));
                 }
             }
-            PacketDistributor.sendToPlayer(p, new StressPayload(out, joined, jams));
+            PacketDistributor.sendToPlayer(p, new StressPayload(out, joined, jams, pinned));
         }
     }
 

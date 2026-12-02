@@ -94,6 +94,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openTestBench(dev.concord.network.TestBenchViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof TestBenchScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("test", payload.pos())) {
+            mc.setScreen(new TestBenchScreen(payload));
+        }
+    }
+
     public static void openMine(dev.concord.network.MineViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof MineScreen open && open.pos().equals(payload.pos())) {

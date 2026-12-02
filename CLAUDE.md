@@ -358,8 +358,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   breaking, loading and unloading mark it changed) with `ShaftBlock` (shaft, cogwheel, large
   cogwheel by `Gear`), `GearboxBlock` (axles on every face, straight through reverses) and a
   creative `TestEngineBlock` (1500 N·m stall, 2 rad/s free, drives the face it was placed against) and a creative `TestLoadBlock` (a load on the face it
-  was placed against, right-click to step through 0–2000 N·m, sneak to step back; `Power.update`
-  hands a part's new numbers to its network without a rebuild);
+  was placed against). Both keep their settings in `TestBenchBlockEntity` and open
+  `client/TestBenchScreen` on right-click (`power/TestBench`, `TestBenchViewPayload` /
+  `TestBenchPayload`, refresh key "test"; mock approved in chat): the engine's stall torque, free
+  speed (rpm) and direction, the load's friction and drag (N·m per rpm), typed, and what it's doing
+  now. `Power.update` hands a part's new numbers to its network without a rebuild;
   numbers are placeholders (oak shaft 1200 N·m, cogwheel 800, large 1600, gearbox 1000).
   `KineticBlockEntity` keeps a part's speed (saved, so a network loaded again starts as it was;
   sent when it moves 3%). `Power`: per level, a change marks its place and next tick the networks
@@ -374,7 +377,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   and cogwheels are `ENTITYBLOCK_ANIMATED`. `client/StressView` (the owner's ask): a wide line
   through the middles of every two joined parts (`Network.links`, sent in `StressPayload`), its
   colour running from one end's load to the other's, drawn through everything; a jam's link flashes;
-  the aimed part's readout above the hotbar. The tachometer used on a part says its numbers in chat. Placement (`power/Cogs`): a large
+  the aimed part's readout above the hotbar. The tachometer used on a part says its numbers in chat. Sneak and use it to pin the stress
+  view (it stays up with the tool put away, `Power.togglePin`, `StressPayload.pinned`). Placement (`power/Cogs`): a large
   cogwheel fills the 3 × 3 in its plane, where nothing kinetic may stand but small cogwheels on its
   axis at the corners; a part that would overlap one isn't placed (`getStateForPlacement` null). A
   shaft or cogwheel set against the side of a shaft or cogwheel takes its axis. Holding one shows a

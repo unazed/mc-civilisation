@@ -46,7 +46,7 @@ public final class StressView {
 
     /** A wide line through the middles of every two parts joined, its colour running from one's load to the other's. */
     static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc) {
-        if (!holding(mc)) return;
+        if (!holding(mc) && !ClientState.stressPinned()) return;
         var parts = ClientState.stress();
         if (parts.isEmpty()) return;
         VertexConsumer v = buffers.getBuffer(ConcordRenderTypes.XRAY_WIDE);
