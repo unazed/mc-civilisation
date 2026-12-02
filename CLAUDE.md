@@ -139,7 +139,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (`ConcordData.rules`, edited through `RulePayload` → `Logistics.edit` → pure `sim/logistics/Rules`) or
   the default: the farm itself `MAX` for a seed, then every stockpile it delivers to `REST`, in order.
   The first edit turns the default into the farm's list. A rule only sends to itself or a linked
-  stockpile; unlinking strips it from every list. The farm's row decides self-supply for that seed
+  stockpile; unlinking strips it from every list, and wherever a list is read a rule for a
+  destination the structure no longer delivers to (unlinked, or gone) is left out. The farm's row decides self-supply for that seed
   (`Logistics.keeps`, `Logistics.own` wraps the sower's `Hand`). A good's list is the whole truth: what
   no rule takes is thrown away once every stockpile was looked at, so a list with no rest or max to a
   stockpile shows "no rest" in the screen. Amounts a day are counted when goods really go in

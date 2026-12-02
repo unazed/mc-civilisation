@@ -193,8 +193,8 @@ public final class Logistics {
      */
     private static List<BlockPos> nearestByImport(ServerLevel level, ConcordData data, Settlement s, BlockPos structure) {
         List<BlockPos> order = byDistance(level, data, s, structure);
-        if (order.isEmpty()) return List.of();
         java.util.Set<String> wanted = new java.util.HashSet<>(imports(level, data, structure));
+        if (order.isEmpty() || wanted.isEmpty()) return List.of(); // nothing to draw (a mine): no default draw link
         java.util.LinkedHashSet<BlockPos> out = new java.util.LinkedHashSet<>();
         for (BlockPos c : order) {
             if (wanted.isEmpty()) break;
@@ -417,10 +417,18 @@ public final class Logistics {
         return rules(level, data, s, farm, good, deliveryOrder(level, data, s, farm, farm));
     }
 
-    /** As above, with the farm's delivery order already worked out (it costs a look at every stockpile). */
+    /**
+     * As above, with the farm's delivery order already worked out (it costs a look at every
+     * stockpile). A rule of its own list for a destination that's no longer among the ones it
+     * delivers to (unlinked, or gone) is left out, wherever the list is read.
+     */
     private static List<Distribution.Rule> rules(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, String good, List<BlockPos> order) {
         List<Distribution.Rule> own = data.rules(SettlementService.dimensionId(level), farm, good);
-        return own != null ? own : defaults(level, data, wantsOwn(level, data, s, farm, good), good, order);
+        if (own == null) return defaults(level, data, wantsOwn(level, data, s, farm, good), good, order);
+        java.util.Set<String> linked = new java.util.HashSet<>();
+        linked.add(SELF);
+        for (BlockPos c : order) linked.add(id(c));
+        return dev.concord.sim.logistics.Rules.keep(own, linked);
     }
 
     /**
