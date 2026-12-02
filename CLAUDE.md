@@ -209,9 +209,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `QuernBlockEntity.work`); an oven bakes by itself once it has flour and heat (`sim/Baking.mill`,
   `bake`: 4 burn a tick of baking, a fuel item lit when the heat runs short). Staffing is one baker a
   quern plus one for all the ovens (`Bakehouses.wanted`). `BakeWorkGoal`'s order on shift: wheat in
-  hand to a quern (held with `hold`, one baker each) and milled; the flour is shared out as it's taken
-  (`QuernBlockEntity.sort`: what `Logistics.toBake` keeps waits in the quern as "baking", the rest as
-  "leaving"); flour for baking and fuel go into an oven (the one with the most room; a weaker fuel in a
+  hand to a quern (held with `hold`, one baker each) and milled; the flour is shared out once, when a baker
+  sees to the quern (`Logistics.share`: one plan with the bakehouse itself taking all its rules give it,
+  `QuernBlockEntity.keep` for that part, "baking"; what leaves is taken with its stops, which `BakerWork`
+  walks as they are (`bound`), since planning flour in hand again shared it out twice; `Logistics.toBake`
+  is only a fetch's estimate now); flour for baking and fuel go into an oven (the one with the most room; a weaker fuel in a
   short oven is swapped out) and its bread comes out; products in hand are hauled; with empty hands a
   quern that needs seeing to, an oven with bread worth the walk, then a fetch (`Bakehouses.fetch` →
   `Baking.fetch`: wheat for a free quern plus the fuel the ovens are short of, `Baking.shortfall`, one

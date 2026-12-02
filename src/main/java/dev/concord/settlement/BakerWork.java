@@ -51,6 +51,8 @@ public final class BakerWork {
     private boolean moved;
     private final ArrayDeque<Bakehouses.Fetch> fetches = new ArrayDeque<>();
     private final ArrayDeque<Logistics.Stop> stops = new ArrayDeque<>();
+    /** Stops for flour in hand that a quern's sharing out already sent somewhere: walked as they are, never planned again. */
+    private final List<Logistics.Stop> bound = new ArrayList<>();
     private final Set<BlockPos> visited = new HashSet<>();
     /** Places that couldn't be walked to or used, and until when (game time) they're left alone. */
     private final Map<BlockPos, Long> skip = new HashMap<>();
@@ -143,6 +145,7 @@ public final class BakerWork {
         boolean carrying = hands.carriedCount() > 0;
         if (!carrying) {
             stops.clear();
+            bound.clear();
             visited.clear();
             spilled = false;
         }
@@ -275,7 +278,8 @@ public final class BakerWork {
     /**
      * At a quern: the wheat in hand goes in, and while there's milling to do the baker stands and
      * turns it (the ticks used: staying). Once there isn't, the flour is shared out by the
-     * bakehouse's rules and taken: what leaves, and as much of what's to bake as the ovens have room for.
+     * bakehouse's rules, once: what they keep stays to bake, what leaves is taken with the stops it's
+     * for, and of what's to bake as much is taken as the ovens have room for.
      */
     private double mill(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos house, QuernBlockEntity q,
                         Carrier hands, double ticks) {
@@ -289,12 +293,20 @@ public final class BakerWork {
         Bakehouses.Stations st = Bakehouses.stations(level, house);
         int fresh = q.unsorted();
         if (fresh > 0) {
-            q.sort(fresh, (int) Math.min(fresh, Logistics.toBake(level, data, s, house, fresh, !st.ovens().isEmpty())));
-            moved = true;
-        }
-        if (q.leaving() > 0 && handsFree(hands) > 0 && Bakehouses.sells(level, data, s, house, flour())) {
-            hands.carry(List.of(q.takeLeaving(handsFree(hands))));
-            moved = true;
+            Logistics.Shared out = Logistics.share(level, data, s, house, station, flour(), fresh, handsFree(hands),
+                    !st.ovens().isEmpty(), skipped(level));
+            if (out.kept() > 0) {
+                q.keep(out.kept());
+                moved = true;
+            }
+            int leaves = Logistics.leaving(out.round());
+            if (leaves > 0) {
+                hands.carry(List.of(q.takeFresh(leaves)));
+                bound.addAll(out.round().stops());
+                // What no rule takes is thrown away, as on any haul; with nowhere to send any of it, it waits in the quern.
+                if (out.round().full()) for (int n : out.round().spare().values()) q.takeFresh(n);
+                moved = true;
+            }
         }
         int room = Math.min(handsFree(hands), Bakehouses.ovenRoom(level, st) - toOven);
         if (q.baking() > 0 && room > 0) {
@@ -347,9 +359,16 @@ public final class BakerWork {
      */
     private boolean planned(ServerLevel level, ConcordData data, Settlement s, BlockPos house, Carrier hands, BlockPos at) {
         if (stops.isEmpty()) {
-            if (level.getGameTime() < planAfter) return false;
-            Logistics.Round round = Logistics.round(level, data, s, house, at, hands.carried(), visited, skipped(level));
-            stops.addAll(round.stops());
+            if (bound.isEmpty() && level.getGameTime() < planAfter) return false;
+            Logistics.Round round = Logistics.round(level, data, s, house, at, unbound(hands), visited, skipped(level));
+            stops.addAll(bound);
+            bound.clear();
+            for (Logistics.Stop stop : round.stops()) {
+                Logistics.Stop same = null;
+                for (Logistics.Stop had : stops) if (had.store().equals(stop.store())) same = had;
+                if (same == null) stops.add(stop);
+                else for (Map.Entry<Item, Integer> e : stop.goods().entrySet()) same.goods().merge(e.getKey(), e.getValue(), Integer::sum);
+            }
             if (stops.isEmpty()) {
                 if (round.full() && !round.spare().isEmpty()) Logistics.discard(hands, round.spare());
                 else planAfter = level.getGameTime() + SKIP_TICKS;
@@ -360,6 +379,19 @@ public final class BakerWork {
         }
         target = stops.peek().at();
         return true;
+    }
+
+    /** What they hold that has no stop yet: all of it but the flour a quern's sharing out sent somewhere. */
+    private List<ItemStack> unbound(Carrier hands) {
+        Map<Item, Integer> spoken = new HashMap<>();
+        for (Logistics.Stop stop : bound) stop.goods().forEach((item, n) -> spoken.merge(item, n, Integer::sum));
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStack it : hands.carried()) {
+            int skip = Math.min(it.getCount(), spoken.getOrDefault(it.getItem(), 0));
+            if (skip > 0) spoken.merge(it.getItem(), -skip, Integer::sum);
+            if (it.getCount() > skip) out.add(it.copyWithCount(it.getCount() - skip));
+        }
+        return out;
     }
 
     /** Beside a stockpile: puts this stop's share in, and plans on past it if something didn't fit. */

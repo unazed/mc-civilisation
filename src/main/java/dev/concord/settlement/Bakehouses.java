@@ -335,7 +335,6 @@ public final class Bakehouses {
     public static Place quernFor(ServerLevel level, ConcordData data, Settlement s, BlockPos controller,
                                  Carrier baker, BlockPos at, boolean withWheat, Set<BlockPos> skipped) {
         Stations st = stations(level, controller);
-        Boolean sells = null;
         for (BlockPos p : nearestFirst(st.querns(), at)) {
             dev.concord.block.QuernBlockEntity q = skipped.contains(p) || taken(level, p, baker) ? null : quern(level, p);
             if (q == null) continue;
@@ -344,10 +343,6 @@ public final class Bakehouses {
                 use = q.room(dev.concord.block.QuernBlockEntity.WHEAT, new ItemStack(Items.WHEAT)) > 0;
             } else {
                 use = q.milling() || q.unsorted() > 0 || q.baking() > 0 && ovenRoom(level, st) > 0;
-                if (!use && q.leaving() > 0) {
-                    if (sells == null) sells = sells(level, data, s, controller, Planting.item(FLOUR));
-                    use = sells;
-                }
             }
             Access.Destination by = use ? stand(level, data, controller, p) : null;
             if (by == null) continue;

@@ -17,8 +17,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * A quern's stock and work: wheat in, flour out. On its own it turns by itself; as a bakehouse's
  * station it only turns while a baker stands at it. There its flour is shared out by the
- * bakehouse's rules as it's taken: so much of what's in the slot has had that done already, and
- * so much of that is to bake.
+ * bakehouse's rules once, as a baker sees to it: so much of what's in the slot is kept to bake,
+ * and the rest hasn't been shared out yet.
  */
 public class QuernBlockEntity extends MachineBlockEntity {
     public static final int WHEAT = 0, FLOUR = 1;
@@ -26,7 +26,7 @@ public class QuernBlockEntity extends MachineBlockEntity {
     private static final long IDLE = 20;
 
     private double progress;
-    private int sorted, baking;
+    private int baking;
     private String worker = "";
     private long workedAt;
 
@@ -96,22 +96,18 @@ public class QuernBlockEntity extends MachineBlockEntity {
     }
 
     private void settle() {
-        sorted = Math.max(0, Math.min(sorted, count(FLOUR)));
-        baking = Math.max(0, Math.min(baking, sorted));
+        baking = Math.max(0, Math.min(baking, count(FLOUR)));
     }
 
     /** Flour the bakehouse's rules haven't shared out yet. */
     public int unsorted() {
         settle();
-        return count(FLOUR) - sorted;
+        return count(FLOUR) - baking;
     }
 
-    /** So much more of the flour has been shared out: toBake of it stays to bake, the rest leaves. */
-    public void sort(int n, int toBake) {
-        settle();
-        n = Math.max(0, Math.min(n, count(FLOUR) - sorted));
-        sorted += n;
-        baking += Math.max(0, Math.min(toBake, n));
+    /** So much of the flour not shared out yet stays to bake. */
+    public void keep(int n) {
+        baking += Math.max(0, Math.min(n, unsorted()));
         setChanged();
     }
 
@@ -121,28 +117,19 @@ public class QuernBlockEntity extends MachineBlockEntity {
         return baking;
     }
 
-    /** Flour waiting to be carried out of the bakehouse. */
-    public int leaving() {
-        settle();
-        return sorted - baking;
-    }
-
     public ItemStack takeBaking(int n) {
         ItemStack out = take(FLOUR, Math.min(n, baking()));
         baking -= out.getCount();
-        sorted -= out.getCount();
         return out;
     }
 
-    public ItemStack takeLeaving(int n) {
-        ItemStack out = take(FLOUR, Math.min(n, leaving()));
-        sorted -= out.getCount();
-        return out;
+    /** Takes flour that isn't kept to bake: it's leaving, by the rules that were just asked. */
+    public ItemStack takeFresh(int n) {
+        return take(FLOUR, Math.min(n, unsorted()));
     }
 
     @Override
     protected void moved() {
-        sorted = 0;
         baking = 0;
         progress = 0;
         name("");
@@ -152,7 +139,6 @@ public class QuernBlockEntity extends MachineBlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putDouble("progress", progress);
-        tag.putInt("sorted", sorted);
         tag.putInt("baking", baking);
     }
 
@@ -160,7 +146,6 @@ public class QuernBlockEntity extends MachineBlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         if (tag.contains("progress")) progress = tag.getDouble("progress");
-        if (tag.contains("sorted")) sorted = tag.getInt("sorted");
         if (tag.contains("baking")) baking = tag.getInt("baking");
         if (tag.contains("worker")) worker = tag.getString("worker");
     }

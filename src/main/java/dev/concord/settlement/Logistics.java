@@ -432,8 +432,9 @@ public final class Logistics {
     }
 
     /**
-     * How much of so much flour a bakehouse keeps to bake: what its rules for flour give to itself,
-     * with every other destination taking all it's offered. Nothing without an oven.
+     * How much of so much flour a bakehouse would keep to bake: what its rules for flour give to
+     * itself, with every other destination taking all it's offered. Nothing without an oven. An
+     * estimate for planning a fetch: a quern's flour is really shared out by {@link #share}.
      */
     public static long toBake(ServerLevel level, ConcordData data, Settlement s, BlockPos bakehouse, long flour, boolean ovens) {
         if (!ovens || flour <= 0) return 0;
@@ -567,12 +568,60 @@ public final class Logistics {
      */
     public static Round round(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos from, List<ItemStack> load,
                               Set<BlockPos> done, Set<BlockPos> blocked) {
-        return plan(level, data, s, farm, from, load, done, blocked, true, true);
+        return plan(level, data, s, farm, from, load, done, blocked, true, true, null);
     }
 
-    /** As {@link #round}; hands: someone's carrying it, so the farm can keep seed in them. owe: what shares are left owed is remembered. */
+    /** A good shared out where it's made: how much of it was shared out, what the structure keeps of that, and the haul for what leaves. */
+    public record Shared(int batch, int kept, Round round) {
+    }
+
+    private static int count(Map<Item, Integer> goods) {
+        int n = 0;
+        for (int v : goods.values()) n += v;
+        return n;
+    }
+
+    /** How much a haul's stops take, together. */
+    public static int leaving(Round round) {
+        int n = 0;
+        for (Stop stop : round.stops()) n += count(stop.goods());
+        return n;
+    }
+
+    /**
+     * Shares out a good a structure makes and also uses (a bakehouse's flour) before it's picked
+     * up, once: by its rules, the structure itself (keeps: it has a use for it) taking all it's
+     * given, every other destination what it has room for now. No more is shared out than leaves
+     * what a carrier has free hands for; the rest waits for another time. The haul's stops are
+     * the carrier's to walk as they are: planning what's picked up again would share it out twice.
+     */
+    public static Shared share(ServerLevel level, ConcordData data, Settlement s, BlockPos structure, BlockPos from, Item good,
+                               int count, int hands, boolean keeps, Set<BlockPos> blocked) {
+        String id = Planting.id(good);
+        int batch = count;
+        while (batch > 0) {
+            List<ItemStack> load = new ArrayList<>();
+            for (int left = batch; left > 0; left -= 64) load.add(new ItemStack(good, Math.min(left, 64)));
+            Map<String, Long> own = keeps ? Map.of(id, (long) batch) : Map.of();
+            boolean fits = batch <= hands; // no more than the batch can leave
+            Round round = plan(level, data, s, structure, from, load, Set.of(), blocked, true, fits, own);
+            int out = leaving(round);
+            if (out <= hands) {
+                // The same again for good: what shares are left owed is only kept from the plan that's used.
+                if (!fits) round = plan(level, data, s, structure, from, load, Set.of(), blocked, true, true, own);
+                return new Shared(batch, batch - out - count(round.spare()), round);
+            }
+            batch = Math.min(batch - 1, (int) ((long) batch * hands / out));
+        }
+        return new Shared(0, 0, new Round(List.of(), Map.of(), false));
+    }
+
+    /**
+     * As {@link #round}; hands: someone's carrying it, so the farm can keep seed in them. owe: what shares are left owed is
+     * remembered. own: what the structure itself takes of each good (null: a farm's seed for its empty plots, worked out here).
+     */
     private static Round plan(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos from, List<ItemStack> load,
-                              Set<BlockPos> done, Set<BlockPos> blocked, boolean hands, boolean owe) {
+                              Set<BlockPos> done, Set<BlockPos> blocked, boolean hands, boolean owe, Map<String, Long> own) {
         String dim = SettlementService.dimensionId(level);
         long day = day(level);
         Map<String, Long> goods = new LinkedHashMap<>();
@@ -615,7 +664,7 @@ public final class Logistics {
         if (self) {
             for (String seed : Planting.seedsIn(load).keySet()) if (keeps(level, data, s, farm, seed)) kept.add(seed);
         }
-        Map<String, Long> keep = self ? Planting.wanted(level, data, farm, kept) : Map.of();
+        Map<String, Long> keep = own != null ? own : self ? Planting.wanted(level, data, farm, kept) : Map.of();
         Map<String, Distribution.Tally> counts = new HashMap<>();
         Distribution.Plan plan = Distribution.plan(goods,
                 good -> farm == null ? defaults(false, good, order) : rules(level, data, s, farm, good, order),
@@ -709,7 +758,7 @@ public final class Logistics {
 
     /** Whether any of a harvest nobody carries would be taken by the stockpiles its farm's rules send it to. */
     public static boolean takes(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, List<ItemStack> drops) {
-        return !plan(level, data, s, farm, farm, drops, Set.of(), Set.of(), false, false).stops().isEmpty();
+        return !plan(level, data, s, farm, farm, drops, Set.of(), Set.of(), false, false, null).stops().isEmpty();
     }
 
     /** The stockpile a farm with no list delivers to: the nearest by path, else the nearest its workers can stand by. */
