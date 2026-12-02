@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "CLC",
+    "PSP"
+  ],
+  "key": {
+    "P": { "tag": "minecraft:planks" },
+    "S": { "item": "concord:shaft" },
+    "C": { "item": "concord:cogwheel" },
+    "L": { "item": "minecraft:lever" }
+  },
+  "result": { "id": "concord:clutch", "count": 1 }
+}

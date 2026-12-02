@@ -1,0 +1,96 @@
+package dev.concord.power;
+
+import com.mojang.serialization.MapCodec;
+import dev.concord.ConcordRegistry;
+import dev.concord.sim.kinetics.Kinetics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
+
+/**
+ * A clutch: an axle straight through, the far one only while engaged. FACING is the side it stays
+ * joined to (the block it was placed against); right-click engages or lets go. Letting go splits
+ * the network and each side keeps its speed; engaging joins them at the speed that keeps their
+ * momentum (`Network.join`).
+ */
+public class ClutchBlock extends KineticBlock {
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final BooleanProperty ENGAGED = BooleanProperty.create("engaged");
+    public static final MapCodec<ClutchBlock> CODEC = simpleCodec(ClutchBlock::new);
+
+    public ClutchBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ENGAGED, true));
+    }
+
+    @Override
+    protected MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, ENGAGED);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState s = defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite());
+        return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
+    }
+
+    @Override
+    public Direction.Axis axis(BlockState state) {
+        return state.getValue(FACING).getAxis();
+    }
+
+    @Override
+    public boolean axle(BlockState state, Direction face) {
+        Direction f = state.getValue(FACING);
+        return face == f || face == f.getOpposite() && state.getValue(ENGAGED);
+    }
+
+    @Override
+    public boolean turns() {
+        return false;
+    }
+
+    @Override
+    public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
+        return new Kinetics.Part(pos.asLong(), 1, 1200, 0, 0, 2);
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand hand, BlockHitResult hit) {
+        // The tachometer reads it rather than working it.
+        if (stack.is(ConcordRegistry.TACHOMETER.get())) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        boolean on = !state.getValue(ENGAGED);
+        level.setBlock(pos, state.setValue(ENGAGED, on), Block.UPDATE_ALL);
+        level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.3f, on ? 0.6f : 0.5f);
+        Power.changed(level, pos);
+        return InteractionResult.CONSUME;
+    }
+}

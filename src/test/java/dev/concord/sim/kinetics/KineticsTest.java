@@ -218,4 +218,30 @@ class KineticsTest {
         assertEquals(-3, n.speed(1), 1e-12);
         assertEquals(6, n.speed(2), 1e-12);
     }
+
+    @Test
+    void joiningKeepsMomentum() {
+        // Two equal flywheels, one at 4 rad/s, the other still: both at 2 once joined.
+        Network n = one(List.of(load(1, 0), load(2, 0)), List.of(along(1, 2)));
+        n.join(java.util.Map.of(1L, 4.0));
+        assertEquals(2, n.speed(1), 1e-12);
+        assertEquals(2, n.speed(2), 1e-12);
+    }
+
+    @Test
+    void joiningThroughAGearReflectsTheInertia() {
+        // Part 2 turns twice as fast and the other way, so it weighs four times as much at the root.
+        Network n = one(List.of(load(1, 0), load(2, 0)), List.of(new Kinetics.Link(1, 2, -2)));
+        n.join(java.util.Map.of(1L, 5.0));
+        assertEquals(1, n.speed(1), 1e-12);
+        n.join(java.util.Map.of(1L, 3.0, 2L, -6.0));
+        assertEquals(3, n.speed(1), 1e-12);
+    }
+
+    @Test
+    void aJammedNetworkJoinsStill() {
+        Network n = one(List.of(load(1, 0), load(2, 0)), List.of(along(1, 2), new Kinetics.Link(1, 2, -1)));
+        n.join(java.util.Map.of(1L, 4.0));
+        assertEquals(0, n.speed(1), 0);
+    }
 }

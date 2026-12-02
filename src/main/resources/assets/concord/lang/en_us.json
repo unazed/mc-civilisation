@@ -360,6 +360,7 @@
   "block.concord.cogwheel": "Oak Cogwheel",
   "block.concord.large_cogwheel": "Large Oak Cogwheel",
   "block.concord.gearbox": "Gearbox",
+  "block.concord.clutch": "Clutch",
   "block.concord.test_engine": "Test Engine",
   "block.concord.test_load": "Test Load",
   "concord.screen.test.stall": "Stall torque",

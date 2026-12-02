@@ -205,22 +205,13 @@ public final class Power {
             }
         }
         for (Network n : Kinetics.build(parts.values(), links.values())) {
-            boolean seeded = false;
+            Map<Long, Double> speeds = new HashMap<>();
             for (long id : n.ids()) {
-                if (was.containsKey(id)) {
-                    n.seed(id, was.get(id));
-                    seeded = true;
-                    break;
-                }
+                Double v = was.get(id);
+                if (v == null && level.getBlockEntity(BlockPos.of(id)) instanceof KineticBlockEntity be) v = (double) be.speed();
+                if (v != null && v != 0) speeds.put(id, v);
             }
-            if (!seeded) {
-                for (long id : n.ids()) {
-                    if (level.getBlockEntity(BlockPos.of(id)) instanceof KineticBlockEntity be && be.speed() != 0) {
-                        n.seed(id, be.speed());
-                        break;
-                    }
-                }
-            }
+            n.join(speeds);
             g.nets.add(n);
             for (long id : n.ids()) g.byPos.put(id, n);
         }

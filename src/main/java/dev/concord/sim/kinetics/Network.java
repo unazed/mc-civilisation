@@ -114,6 +114,20 @@ public final class Network {
         w = partSpeed / k[index.get(id)];
     }
 
+    /**
+     * Sets it turning as networks joined in an instant would (a clutch engaging, a gear dropped in
+     * between): each part's momentum, reflected to the root, kept. Parts not in the map were still.
+     */
+    public void join(Map<Long, Double> partSpeeds) {
+        if (jammed()) return;
+        double m = 0;
+        for (Map.Entry<Long, Double> e : partSpeeds.entrySet()) {
+            Integer i = index.get(e.getKey());
+            if (i != null) m += parts[i].inertia() * k[i] * e.getValue();
+        }
+        w = inertia > 0 ? m / inertia : 0;
+    }
+
     /** At rest, how much of its friction every part is using to hold the drives (0 to 1); 0 while turning. */
     public double restShare() {
         if (w != 0 || !(c > 0)) return 0;
