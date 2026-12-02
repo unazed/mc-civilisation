@@ -54,13 +54,13 @@ public abstract class KineticBlock extends Block implements EntityBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
         super.onPlace(state, level, pos, old, moving);
-        Power.changed(level, pos);
+        if (!old.is(state.getBlock())) Power.changed(level, pos);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moving) {
         super.onRemove(state, level, pos, now, moving);
-        Power.changed(level, pos);
+        if (!now.is(state.getBlock())) Power.changed(level, pos);
     }
 
     @Override

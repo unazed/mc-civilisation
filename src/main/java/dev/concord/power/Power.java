@@ -74,6 +74,12 @@ public final class Power {
         grid(level).dirty.add(pos.asLong());
     }
 
+    /** A part's numbers changed (a load set, water on a wheel): the network takes them as they are, no rebuild. */
+    public static void update(ServerLevel level, BlockPos pos, Kinetics.Part part) {
+        Network n = networkAt(level, pos);
+        if (n != null) n.update(part);
+    }
+
     /** The network a part is in, if any. */
     public static Network networkAt(Level level, BlockPos pos) {
         Grid g = GRIDS.get(level.dimension());

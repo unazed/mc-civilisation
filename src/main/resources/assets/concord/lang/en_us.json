@@ -361,6 +361,8 @@
   "block.concord.large_cogwheel": "Large Oak Cogwheel",
   "block.concord.gearbox": "Gearbox",
   "block.concord.test_engine": "Test Engine",
+  "block.concord.test_load": "Test Load",
+  "concord.power.test_load": "Test Load: %s N·m",
   "item.concord.tachometer": "Tachometer",
   "concord.power.sheared": "%1$s sheared at %2$s N·m (rated %3$s N·m).",
   "concord.power.reading": "%1$s · %2$s rpm · %3$s / %4$s N·m (%5$s%%) · a network of %6$s parts",

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "concord:block/test_load"
+    }
+  }
+}

@@ -92,6 +92,10 @@ public final class ConcordRegistry {
             () -> new dev.concord.power.TestEngineBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
                     .sound(SoundType.METAL)));
 
+    public static final DeferredBlock<dev.concord.power.TestLoadBlock> TEST_LOAD = BLOCKS.register("test_load",
+            () -> new dev.concord.power.TestLoadBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
+                    .sound(SoundType.METAL)));
+
     public static final DeferredBlock<dev.concord.block.LibraryBlock> LIBRARY = BLOCKS.register("library",
             () -> new dev.concord.block.LibraryBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
@@ -180,6 +184,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> LARGE_COGWHEEL_ITEM = ITEMS.registerSimpleBlockItem("large_cogwheel", LARGE_COGWHEEL);
     public static final DeferredItem<BlockItem> GEARBOX_ITEM = ITEMS.registerSimpleBlockItem("gearbox", GEARBOX);
     public static final DeferredItem<BlockItem> TEST_ENGINE_ITEM = ITEMS.registerSimpleBlockItem("test_engine", TEST_ENGINE);
+    public static final DeferredItem<BlockItem> TEST_LOAD_ITEM = ITEMS.registerSimpleBlockItem("test_load", TEST_LOAD);
 
     public static final DeferredItem<BlockItem> WORKBENCH_ITEM = ITEMS.registerSimpleBlockItem("workbench", WORKBENCH);
 
@@ -248,6 +253,7 @@ public final class ConcordRegistry {
                         out.accept(LARGE_COGWHEEL_ITEM);
                         out.accept(GEARBOX_ITEM);
                         out.accept(TEST_ENGINE_ITEM);
+                        out.accept(TEST_LOAD_ITEM);
                         out.accept(ConcordRegistry.TACHOMETER.get());
                         out.accept(STUDY_DESK_ITEM);
                         out.accept(WORKBENCH_ITEM);
@@ -302,7 +308,7 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.KineticBlockEntity>> KINETIC_ENTITY =
             BLOCK_ENTITIES.register("kinetic", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(),
-                            TEST_ENGINE.get()).build(null));
+                            TEST_ENGINE.get(), TEST_LOAD.get()).build(null));
 
     /** The engineer's tool: the stress view while held, a part's numbers when used on it. */
     public static final DeferredItem<dev.concord.item.TachometerItem> TACHOMETER = ITEMS.register("tachometer",

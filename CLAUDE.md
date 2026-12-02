@@ -353,7 +353,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `KineticBlock` (axis, which faces have an axle, gear kind, its `Kinetics.Part`; placing,
   breaking, loading and unloading mark it changed) with `ShaftBlock` (shaft, cogwheel, large
   cogwheel by `Gear`), `GearboxBlock` (axles on every face, straight through reverses) and a
-  creative `TestEngineBlock` (1500 N·m stall, 2 rad/s free, drives the face it was placed against);
+  creative `TestEngineBlock` (1500 N·m stall, 2 rad/s free, drives the face it was placed against) and a creative `TestLoadBlock` (a load on the face it
+  was placed against, right-click to step through 0–2000 N·m, sneak to step back; `Power.update`
+  hands a part's new numbers to its network without a rebuild);
   numbers are placeholders (oak shaft 1200 N·m, cogwheel 800, large 1600, gearbox 1000).
   `KineticBlockEntity` keeps a part's speed (saved, so a network loaded again starts as it was;
   sent when it moves 3%). `Power`: per level, a change marks its place and next tick the networks
