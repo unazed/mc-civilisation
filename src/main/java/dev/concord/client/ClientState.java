@@ -20,6 +20,7 @@ public final class ClientState {
     /** The stress view: the latest loads round a player holding the tachometer, and when they came. */
     private static java.util.Map<Long, dev.concord.network.StressPayload.Entry> stress = java.util.Map.of();
     private static java.util.List<net.minecraft.core.BlockPos> jams = java.util.List.of();
+    private static java.util.List<dev.concord.network.StressPayload.Link> stressLinks = java.util.List.of();
     private static long stressAt;
 
     public static void setStress(dev.concord.network.StressPayload p) {
@@ -27,12 +28,17 @@ public final class ClientState {
         for (dev.concord.network.StressPayload.Entry e : p.parts()) m.put(e.pos().asLong(), e);
         stress = m;
         jams = p.jams();
+        stressLinks = p.links();
         stressAt = System.currentTimeMillis();
     }
 
     /** The stress view's parts, or none once it's gone stale (the tool put away, or out of reach). */
     public static java.util.Map<Long, dev.concord.network.StressPayload.Entry> stress() {
         return System.currentTimeMillis() - stressAt > 2000 ? java.util.Map.of() : stress;
+    }
+
+    public static java.util.List<dev.concord.network.StressPayload.Link> stressLinks() {
+        return System.currentTimeMillis() - stressAt > 2000 ? java.util.List.of() : stressLinks;
     }
 
     public static java.util.List<net.minecraft.core.BlockPos> jams() {

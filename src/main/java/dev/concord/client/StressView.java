@@ -5,19 +5,17 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.concord.ConcordRegistry;
 import dev.concord.network.StressPayload;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /**
- * The stress view, while the tachometer is held: every part of the networks around outlined by its
- * load (green under half, yellow, orange past 80%, red past its rating), the ends of a jam flashing,
- * and the aimed part's numbers above the hotbar.
+ * The stress view, while the tachometer is held: a wide line through the middles of every two
+ * joined parts of the networks around, coloured by load from one end to the other (green, yellow by
+ * half, orange by 80%, red past the rating; grey for a part that can't break), a jam's link
+ * flashing, and the aimed part's numbers above the hotbar. Drawn through everything.
  */
 public final class StressView {
     private StressView() {
@@ -28,28 +26,49 @@ public final class StressView {
                 || mc.player.getOffhandItem().is(ConcordRegistry.TACHOMETER.get()));
     }
 
+    /** Green to yellow by half its rating, orange by 80%, red at it; grey for a part that can't break. */
     private static float[] colour(float load) {
-        if (load >= 1) return new float[]{1f, 0.2f, 0.2f};
-        if (load >= 0.8f) return new float[]{1f, 0.55f, 0.1f};
-        if (load >= 0.5f) return new float[]{1f, 0.9f, 0.2f};
-        return new float[]{0.3f, 0.9f, 0.35f};
+        if (!(load > 0)) return new float[]{0.6f, 0.6f, 0.6f};
+        float[][] stops = {{0f, 0.3f, 0.9f, 0.35f}, {0.5f, 1f, 0.9f, 0.2f}, {0.8f, 1f, 0.55f, 0.1f}, {1f, 1f, 0.15f, 0.15f}};
+        if (load >= 1) return new float[]{1f, 0.15f, 0.15f};
+        for (int i = 0; i + 1 < stops.length; i++) {
+            if (load <= stops[i + 1][0]) {
+                float t = (load - stops[i][0]) / (stops[i + 1][0] - stops[i][0]);
+                return new float[]{lerp(stops[i][1], stops[i + 1][1], t), lerp(stops[i][2], stops[i + 1][2], t), lerp(stops[i][3], stops[i + 1][3], t)};
+            }
+        }
+        return new float[]{1f, 0.15f, 0.15f};
     }
 
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    /** A wide line through the middles of every two parts joined, its colour running from one's load to the other's. */
     static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc) {
         if (!holding(mc)) return;
         var parts = ClientState.stress();
         if (parts.isEmpty()) return;
-        VertexConsumer v = buffers.getBuffer(RenderType.lines());
-        for (StressPayload.Entry e : parts.values()) {
-            if (!(e.load() > 0)) continue;
-            float[] c = colour(e.load());
-            LevelRenderer.renderLineBox(pose, v, new AABB(e.pos()).inflate(0.004), c[0], c[1], c[2], 1f);
-        }
+        VertexConsumer v = buffers.getBuffer(ConcordRenderTypes.XRAY_WIDE);
+        PoseStack.Pose p = pose.last();
+        java.util.Set<Long> jam = new java.util.HashSet<>();
+        for (BlockPos j : ClientState.jams()) jam.add(j.asLong());
         boolean on = (System.currentTimeMillis() / 300) % 2 == 0;
-        for (BlockPos p : ClientState.jams()) {
-            LevelRenderer.renderLineBox(pose, v, new AABB(p).inflate(0.02), 1f, on ? 1f : 0.2f, on ? 1f : 0.2f, 1f);
+        for (StressPayload.Link l : ClientState.stressLinks()) {
+            StressPayload.Entry a = parts.get(l.a().asLong()), b = parts.get(l.b().asLong());
+            if (a == null || b == null) continue;
+            float[] ca = colour(a.load()), cb = colour(b.load());
+            if (jam.contains(l.a().asLong()) && jam.contains(l.b().asLong())) {
+                ca = cb = on ? new float[]{1f, 1f, 1f} : new float[]{1f, 0.15f, 0.15f};
+            }
+            float x1 = l.a().getX() + 0.5f, y1 = l.a().getY() + 0.5f, z1 = l.a().getZ() + 0.5f;
+            float x2 = l.b().getX() + 0.5f, y2 = l.b().getY() + 0.5f, z2 = l.b().getZ() + 0.5f;
+            float dx = x2 - x1, dy = y2 - y1, dz = z2 - z1, len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (len == 0) continue;
+            v.addVertex(p, x1, y1, z1).setColor(ca[0], ca[1], ca[2], 1f).setNormal(p, dx / len, dy / len, dz / len);
+            v.addVertex(p, x2, y2, z2).setColor(cb[0], cb[1], cb[2], 1f).setNormal(p, dx / len, dy / len, dz / len);
         }
-        buffers.endBatch(RenderType.lines());
+        buffers.endBatch(ConcordRenderTypes.XRAY_WIDE);
     }
 
     /** The aimed part's numbers, above the hotbar. */

@@ -365,8 +365,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   by side −1, large-small corner to corner −2, large-large two apart −1. Rendering:
   `client/KineticRenderer` turns rotor models (`block/shaft_rotor`, `cogwheel_rotor`,
   `large_cogwheel_rotor`, registered as standalone models) onto the axis and by the angle; shafts
-  and cogwheels are `ENTITYBLOCK_ANIMATED`. `client/StressView`: the outlines by load and the
-  aimed part's readout above the hotbar. The tachometer used on a part says its numbers in chat. Placement (`power/Cogs`): a large
+  and cogwheels are `ENTITYBLOCK_ANIMATED`. `client/StressView` (the owner's ask): a wide line
+  through the middles of every two joined parts (`Network.links`, sent in `StressPayload`), its
+  colour running from one end's load to the other's, drawn through everything; a jam's link flashes;
+  the aimed part's readout above the hotbar. The tachometer used on a part says its numbers in chat. Placement (`power/Cogs`): a large
   cogwheel fills the 3 × 3 in its plane, where nothing kinetic may stand but small cogwheels on its
   axis at the corners; a part that would overlap one isn't placed (`getStateForPlacement` null). A
   shaft or cogwheel set against the side of a shaft or cogwheel takes its axis. Holding one shows a

@@ -30,7 +30,10 @@ public final class Network {
     private boolean dirty = true;
     private double w, alpha;
 
-    Network(Kinetics.Part[] parts, double[] k, int[] parent, Kinetics.Link jam) {
+    private final java.util.List<Kinetics.Link> links;
+
+    Network(Kinetics.Part[] parts, double[] k, int[] parent, Kinetics.Link jam, java.util.List<Kinetics.Link> links) {
+        this.links = java.util.List.copyOf(links);
         this.parts = parts.clone();
         for (int i = 0; i < parts.length; i++) index.put(parts[i].id(), i);
         this.k = k;
@@ -68,6 +71,11 @@ public final class Network {
 
     public Iterable<Long> ids() {
         return index.keySet();
+    }
+
+    /** Every link joining its parts. */
+    public java.util.List<Kinetics.Link> links() {
+        return links;
     }
 
     /** The link that closes a loop against the others, or null. */

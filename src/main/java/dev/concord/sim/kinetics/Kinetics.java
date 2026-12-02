@@ -107,6 +107,8 @@ public final class Kinetics {
                     }
                 }
             }
+            List<Link> own = new ArrayList<>();
+            for (int p : order) for (int[] e : adj.get(p)) if (e[2] == 1) own.add(ls.get(e[1]));
             Part[] ps = new Part[order.size()];
             double[] ks = new double[order.size()];
             int[] par = new int[order.size()];
@@ -115,7 +117,7 @@ public final class Kinetics {
                 ks[i] = k.get(i);
                 par[i] = parent.get(i);
             }
-            out.add(new Network(ps, ks, par, jam));
+            out.add(new Network(ps, ks, par, jam, own));
         }
         return out;
     }

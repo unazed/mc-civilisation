@@ -245,6 +245,7 @@ public final class Power {
         for (ServerPlayer p : level.players()) {
             if (!holding(p)) continue;
             List<StressPayload.Entry> out = new ArrayList<>();
+            List<StressPayload.Link> joined = new ArrayList<>();
             List<BlockPos> jams = new ArrayList<>();
             for (Network n : g.nets) {
                 boolean near = false;
@@ -261,12 +262,16 @@ public final class Power {
                     out.add(new StressPayload.Entry(BlockPos.of(id), loads.getOrDefault(id, 0.0).floatValue(),
                             (float) (n.speed(id) * 60 / (2 * Math.PI)), (float) carried(n, id, loads)));
                 }
+                for (Kinetics.Link l : n.links()) {
+                    if (joined.size() >= STRESS_MAX) break;
+                    joined.add(new StressPayload.Link(BlockPos.of(l.a()), BlockPos.of(l.b())));
+                }
                 if (n.jammed()) {
                     jams.add(BlockPos.of(n.jam().a()));
                     jams.add(BlockPos.of(n.jam().b()));
                 }
             }
-            PacketDistributor.sendToPlayer(p, new StressPayload(out, jams));
+            PacketDistributor.sendToPlayer(p, new StressPayload(out, joined, jams));
         }
     }
 

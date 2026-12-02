@@ -34,6 +34,8 @@ public final class ConcordRenderTypes {
     public static final RenderType XRAY = lines("concord_lines_xray", 1.5, false);
     /** Thick lines drawn on top of everything: highlights that must never be hidden by blocks. */
     public static final RenderType XRAY_THICK = lines("concord_lines_xray_thick", 4.0, false);
+    /** The stress view's links: wide, through the parts they join. */
+    public static final RenderType XRAY_WIDE = lines("concord_lines_xray_wide", 7.0, false);
 
     private static RenderType lines(String name, double width, boolean depthTest) {
         return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536,
