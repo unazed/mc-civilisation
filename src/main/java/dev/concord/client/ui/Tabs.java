@@ -33,6 +33,11 @@ public final class Tabs {
         OPEN.put(key, tab);
     }
 
+    /** Opens a tab of the strip kept under this key, wherever it's drawn next. */
+    public static void open(String key, int tab) {
+        OPEN.put(key, tab);
+    }
+
     /** Draws the strip at the top of r; returns the area under it. */
     public Rect render(GuiGraphics g, UiContext ui, Rect r) {
         var font = ui.font();

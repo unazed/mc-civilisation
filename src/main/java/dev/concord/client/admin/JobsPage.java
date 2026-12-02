@@ -25,7 +25,7 @@ import java.util.function.Supplier;
 import static dev.concord.client.admin.Admin.*;
 
 /**
- * A settlement's workplaces: workers against what each is allowed, priority (click for a menu) and
+ * A settlement's workplaces: workers against what each is allowed, priority (a signed number: click either side of it) and
  * cap (click either side of the number). The selected workplace's workers are listed on the right.
  */
 public final class JobsPage implements Page {
@@ -50,9 +50,8 @@ public final class JobsPage implements Page {
                         .sort(Comparator.comparingDouble(w -> w.days() - w.allowed())).right()
                         .tip(JobsPage::staffTip))
                 .column(Table.Column.<WorkplaceView>cells(Component.translatable("concord.screen.admin.col.priority"), 60,
-                                w -> Cell.dropdown(priority(w.priority()), w.priority() == 2 ? GOLD : w.priority() == 0 ? DIM : WHITE,
-                                        List.of(Component.literal(priority(2)), Component.literal(priority(1)), Component.literal(priority(0))),
-                                        2 - w.priority(), i -> send(w.pos(), "priority:" + (2 - i))))
+                                w -> Cell.stepper(priority(w.priority()), w.priority() > 0 ? GOLD : w.priority() < 0 ? DIM : WHITE,
+                                        (dir, big) -> send(w.pos(), "priority:" + (w.priority() + (dir < 0 ? -1 : 1)))))
                         .sort(Comparator.comparingInt(WorkplaceView::priority)))
                 .column(Table.Column.<WorkplaceView>cells(Component.translatable("concord.screen.admin.col.cap"), 56,
                                 w -> Cell.stepper(w.cap() < 0 ? "–" : String.valueOf(w.cap()), w.cap() < 0 ? GREY : WHITE,

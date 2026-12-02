@@ -49,6 +49,11 @@ public final class Sleep {
         return false;
     }
 
+    /** Whether a villager is asleep right now. */
+    public static boolean asleep(ServerLevel level, ConcordData data, VillagerRecord v) {
+        return rate(level, data, v) > 0;
+    }
+
     /** Whether a villager is asleep right now (1) or not (0): in a bed or lying rough, it rests them the same. */
     private static double rate(ServerLevel level, ConcordData data, VillagerRecord v) {
         boolean body = v.entity() != null && !Stranded.is(v.id()) && level.getEntity(v.entity()) instanceof ConcordVillager;

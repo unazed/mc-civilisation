@@ -17,7 +17,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   start folded, `Folds.closed()`) and `Split` (draggable divider between side-by-side areas,
   remembered for the session) and `Chart` (a time chart: stacked panes by unit sharing one x
   axis, y fixed over all data, wheel zoom and drag pan, hover tooltip) and `Graph` (boxes on a grid
-  joined by routed lines with arrows: drag to pan, click a box to select it and light its lines).
+  joined by routed lines with arrows: drag to pan, click a box to select it and light its lines)
+  and `FlatButton` (every button in the mod: `FlatButton.of(label, onPress).bounds(...).build()`,
+  never vanilla's `Button.builder`). A `Split` can start at a share of the width (`.share(0.25)`).
   Only design a new component when something is sufficiently different, then add it to the kit and
   to this list.
 - **Keep GUIs lean.** No obvious or explanatory filler (formulas, "materials come from the stockpiles").
@@ -338,6 +340,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   its blocks, "Copy to" puts it on others: `TimetableActionPayload.day`, action "copy").
   `/concord timetable add|clear` work on every day. Hunger, pay's meals a day, night share and
   sittings all go by today's day. The forecast knows one day only.
+- **Calendar** (`sim/Calendar`, pure): four weeks a month, twelve months a year (336 days), from
+  the level's day time like the week; day 0 is Monday 1 January, year 1. Shown on the claim map
+  beside the clock. Nothing else goes by it yet.
+- **Clicking a villager** in the world opens their chief the admin menu on their profile
+  (`AdminFocusPayload` then the snapshot → `AdminScreen.profile`: People, them picked, Summary);
+  anyone else gets the old status line. People's Status column is `Villagers.doing` (`Work.status`),
+  with the job's own word while at work. Job priority is a signed number (`JobAllocation.LOW` −9 to
+  `HIGH` 9, 0 by default; saved as "prio", old low/normal/high load as −1/0/+1).
 - **Everything is path-based.** A `Destination` is blocks plus stand spots; only complete paths count.
   Unloaded villagers are judged from the Town Hall's working space (`Access.hallKey`).
 - **Villagers** idle around the Town Hall, or around their farm by day while farming.

@@ -22,12 +22,26 @@ public final class ClientHooks {
         Minecraft.getInstance().setScreen(new FoundingScreen(payload));
     }
 
+    /** The villager the next admin snapshot should open on (see AdminFocusPayload), or null. */
+    private static dev.concord.network.AdminFocusPayload focus;
+
+    public static void onAdminFocus(dev.concord.network.AdminFocusPayload payload) {
+        focus = payload;
+    }
+
     /** Opens the admin menu, or refreshes it in place (keeping the tab) if it's already open. */
     public static void openAdmin(AdminSnapshotPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         ClientState.names(payload);
+        dev.concord.network.AdminFocusPayload on = focus;
+        focus = null;
         if (mc.screen instanceof AdminScreen open) {
             open.update(payload);
+            if (on != null) open.profile(on.settlement(), on.villager());
+        } else if (on != null) {
+            AdminScreen screen = new AdminScreen(payload);
+            mc.setScreen(screen);
+            screen.profile(on.settlement(), on.villager());
         } else if (!ClientState.lateRefresh("admin", net.minecraft.core.BlockPos.ZERO)) {
             mc.setScreen(new AdminScreen(payload));
         }

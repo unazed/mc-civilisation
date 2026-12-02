@@ -83,8 +83,9 @@ public final class Admin {
         return v >= 10 || v == Math.floor(v) ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v);
     }
 
+    /** A priority as a signed number: "+2", "0", "−1". */
     public static String priority(int p) {
-        return Component.translatable("concord.priority." + p).getString();
+        return p > 0 ? "+" + p : p < 0 ? "−" + -p : "0";
     }
 
     public static double days(SettlementView s, int mealsPerDay) {

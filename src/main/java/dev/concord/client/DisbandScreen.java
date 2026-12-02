@@ -60,11 +60,11 @@ public class DisbandScreen extends Screen {
         }
         Component confirm = Component.translatable(capital() ? "concord.screen.disband.confirm_colony" : "concord.screen.disband.confirm")
                 .withStyle(ChatFormatting.RED);
-        addRenderableWidget(Button.builder(confirm, b -> {
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(confirm, b -> {
             PacketDistributor.sendToServer(new DisbandPayload(target.summary().id(), moves == null ? List.of() : moves.chosen()));
             minecraft.setScreen(parent);
         }).bounds(x, y, WIDTH / 2 - 4, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> minecraft.setScreen(parent))
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.cancel"), b -> minecraft.setScreen(parent))
                 .bounds(x + WIDTH / 2 + 4, y, WIDTH / 2 - 4, 20).build());
     }
 

@@ -177,15 +177,17 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
 
     /**
      * Ticks worked in each profession (in Professions.ALL's order), for a farmer their patch and
-     * load as the Farm screen shows them, for a baker theirs as the Bakehouse screen does, and today's walking.
+     * load as the Farm screen shows them, for a baker theirs as the Bakehouse screen does, today's
+     * walking, and what they're doing now (Villagers.doing: "working", "asleep", "off_duty", "day_off", "idle", "stranded", "away").
      */
     public record Work(List<Long> worked, java.util.Optional<FarmViewPayload.Worker> farm,
-                       java.util.Optional<BakehouseViewPayload.Worker> baker, java.util.Optional<WalkView> walk) {
+                       java.util.Optional<BakehouseViewPayload.Worker> baker, java.util.Optional<WalkView> walk, String status) {
         public static final StreamCodec<ByteBuf, Work> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list()), Work::worked,
                 ByteBufCodecs.optional(FarmViewPayload.Worker.STREAM_CODEC), Work::farm,
                 ByteBufCodecs.optional(BakehouseViewPayload.Worker.STREAM_CODEC), Work::baker,
                 ByteBufCodecs.optional(WalkView.STREAM_CODEC), Work::walk,
+                ByteBufCodecs.STRING_UTF8, Work::status,
                 Work::new);
     }
 
@@ -375,7 +377,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
 
     /**
      * A workplace: kind is "farm" or "desk"; want is how many it could use before its cap (-1 for
-     * none); priority is JobAllocation.LOW/NORMAL/HIGH; workers are names, pinned ones first.
+     * none); priority is a signed number (JobAllocation.LOW to HIGH); workers are names, pinned ones first.
      */
     /** Who works a workplace (names, pinned first) and each one's share of a standard day there. */
     public record Staffed(List<String> names, List<Double> days) {
@@ -778,7 +780,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 Work work = new Work(worked, farmer,
                         java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Bakehouses.of(level, data, v) : null)
                                 .map(house -> dev.concord.settlement.Bakehouses.worker(level, v, house)),
-                        loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty());
+                        loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty(),
+                        loaded ? dev.concord.settlement.Villagers.doing(level, data, v) : "away");
                 List<Parent> parents = new ArrayList<>();
                 if (v.parent() != null) parents.add(new Parent(v.parent(), v.parentName()));
                 if (v.otherParent() != null) parents.add(new Parent(v.otherParent(), v.otherParentName()));

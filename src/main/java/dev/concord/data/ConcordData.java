@@ -36,7 +36,7 @@ public final class ConcordData extends SavedData {
 
     /** Every villager, by id. */
     private final Map<UUID, VillagerRecord> villagers = new HashMap<>();
-    /** Per workplace (dimension, position): priority (JobAllocation.LOW/NORMAL/HIGH) and cap (-1 for none). */
+    /** Per workplace (dimension, position): priority (a signed number, JobAllocation.LOW to HIGH) and cap (-1 for none). */
     private final Map<String, Map<Long, int[]>> workplaces = new HashMap<>();
     /** Each farm's crop mix: dimension, farm position, then seed item id to percent. */
     private final Map<String, Map<Long, Map<String, Integer>>> cropMix = new HashMap<>();
@@ -873,7 +873,7 @@ public final class ConcordData extends SavedData {
             CompoundTag t = new CompoundTag();
             t.putString("dimension", dim);
             t.putLong("pos", pos);
-            t.putInt("priority", w[0]);
+            t.putInt("prio", w[0]);
             t.putInt("cap", w[1]);
             wl.add(t);
         }));
@@ -927,7 +927,8 @@ public final class ConcordData extends SavedData {
         for (Tag t : tag.getList("workplaces", Tag.TAG_COMPOUND)) {
             CompoundTag w = (CompoundTag) t;
             data.workplaces.computeIfAbsent(w.getString("dimension"), k -> new HashMap<>())
-                    .put(w.getLong("pos"), new int[]{w.getInt("priority"), w.getInt("cap")});
+                    // "priority" is from before priorities were signed: low, normal, high as 0, 1, 2.
+                    .put(w.getLong("pos"), new int[]{w.contains("prio") ? w.getInt("prio") : w.getInt("priority") - 1, w.getInt("cap")});
         }
         for (Tag t : tag.getList("cropMix", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;

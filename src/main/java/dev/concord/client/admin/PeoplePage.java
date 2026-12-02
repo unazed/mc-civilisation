@@ -36,7 +36,7 @@ import static dev.concord.client.admin.Admin.*;
 public final class PeoplePage implements Page {
     private static final int DETAIL = 180;
     /** Table | details: drag to resize. */
-    private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:people", dev.concord.client.ui.Split.Keep.RIGHT, DETAIL, 120, 150, 10);
+    private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:people", dev.concord.client.ui.Split.Keep.LEFT, DETAIL, 120, 150, 10).share(0.25);
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
     private final Table<VillagerView> table;
@@ -60,10 +60,39 @@ public final class PeoplePage implements Page {
                         .tip(v -> List.of(Component.translatable("concord.screen.admin.tip.mood", Math.round(v.loyalty()), band(v.loyalty())))))
                 .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.job"), 0, this::job)
                         .colour(v -> v.body().job().isEmpty() ? AMBER : GREY).sort(Comparator.comparing(v -> job(v))))
+                .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.status"), 0, PeoplePage::status)
+                        .colour(PeoplePage::statusColour).sort(Comparator.comparing(PeoplePage::status)))
                 .column(new Table.Column<VillagerView>(Component.empty(), 12, v -> v.body().pinned() ? "•" : "")
                         .colour(v -> GOLD).tip(v -> v.body().pinned() ? List.of(Component.translatable("concord.screen.admin.pinned")) : null))
                 .onSelect(v -> {
                 });
+    }
+
+    /** Opens the Summary tab for whoever's picked next (a villager clicked in the world). */
+    public static void showSummary() {
+        Tabs.open("admin:villager", SUMMARY);
+    }
+
+    /** What they're doing right now: at work their job's own word for it (harvesting, milling), else asleep, off duty and so on. */
+    private static String status(VillagerView v) {
+        String s = v.work().status();
+        if (s.equals("working")) {
+            if (v.work().farm().isPresent() && !v.work().farm().get().status().equals("off_duty")) {
+                return Component.translatable("concord.farmer." + v.work().farm().get().status()).getString();
+            }
+            if (v.work().baker().isPresent() && !v.work().baker().get().status().equals("off_duty")) {
+                return Component.translatable("concord.baker." + v.work().baker().get().status()).getString();
+            }
+        }
+        return Component.translatable("concord.status." + s).getString();
+    }
+
+    private static int statusColour(VillagerView v) {
+        return switch (v.work().status()) {
+            case "stranded", "idle" -> AMBER;
+            case "working" -> WHITE;
+            default -> GREY;
+        };
     }
 
     /** The settlement being drawn, for naming workplaces. */
@@ -108,10 +137,10 @@ public final class PeoplePage implements Page {
         if (v == null || s == null || tabs.open() != WORK) return;
         Rect d = split.right(a);
         int y = a.bottom() - 20;
-        Button pin = ui.add(Button.builder(Component.translatable(v.body().pinned() ? "concord.screen.admin.unpin" : "concord.screen.admin.pin"),
+        Button pin = ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable(v.body().pinned() ? "concord.screen.admin.unpin" : "concord.screen.admin.pin"),
                 b -> send(BlockPos.ZERO, v.id(), v.body().pinned() ? "unpin" : "pin")).bounds(d.x(), y, 70, 20).build());
         pin.active = !v.body().job().isEmpty();
-        Button assign = ui.add(Button.builder(Component.translatable("concord.screen.admin.assign"), b -> {
+        Button assign = ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.admin.assign"), b -> {
             List<WorkplaceView> jobs = s.jobs();
             List<Component> names = jobs.stream().map(w -> (Component) Component.literal(workplace(w) + "  " + Math.round(w.days() * 10) / 10.0 + "/" + w.allowed())).toList();
             int current = -1;

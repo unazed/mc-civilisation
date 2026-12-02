@@ -41,6 +41,10 @@ public final class Sidebar {
         folds.set(group, false);
     }
 
+    public void unfold(String group) {
+        folds.set(group, true);
+    }
+
     private List<Node> visible() {
         return nodes.stream().filter(n -> n.group() == null || folds.isOpen(n.group())).toList();
     }

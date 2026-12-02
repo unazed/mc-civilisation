@@ -15,7 +15,8 @@ import java.util.Map;
  * over its want, or a higher priority is short. Pinned villagers never move. Plain Java, unit tested.
  */
 public final class JobAllocation {
-    public static final int LOW = 0, NORMAL = 1, HIGH = 2;
+    /** A priority is a signed number: higher fills first, 0 unless the chief says otherwise. */
+    public static final int LOW = -9, NORMAL = 0, HIGH = 9;
 
     /** A workplace: its key, how many it wants (after its cap), priority, kind order (lower first on ties), and its profession. */
     public record Workplace(String key, int want, int priority, int kindOrder, String profession) {

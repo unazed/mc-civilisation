@@ -72,13 +72,13 @@ public class HouseScreen extends Screen {
     @Override
     protected void init() {
         int by = height - 28;
-        show = Button.builder(Component.translatable("concord.screen.house.show_problems"), b -> {
+        show = dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.house.show_problems"), b -> {
             ClientState.highlight(problems(), true);
             onClose();
         }).bounds(width / 2 - 154, by, 150, 20).build();
         show.active = !problems().isEmpty();
         addRenderableWidget(show);
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
                 .bounds(width / 2 + 4, by, 150, 20).build());
     }
 

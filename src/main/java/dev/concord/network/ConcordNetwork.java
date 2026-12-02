@@ -271,6 +271,9 @@ public final class ConcordNetwork {
         registrar.playToClient(FarmViewPayload.TYPE, FarmViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openFarm(payload)));
 
+        registrar.playToClient(AdminFocusPayload.TYPE, AdminFocusPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onAdminFocus(payload)));
+
         registrar.playToClient(WalkTracePayload.TYPE, WalkTracePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onWalkTrace(payload)));
 

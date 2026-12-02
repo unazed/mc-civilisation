@@ -355,13 +355,13 @@ public class FarmScreen extends KitScreen {
     @Override
     protected void init() {
         int by = height - 28;
-        show = Button.builder(Component.translatable("concord.screen.farm.show_problems"), b -> {
+        show = dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.farm.show_problems"), b -> {
             ClientState.highlight(unreachable(), true);
             onClose();
         }).bounds(width / 2 - 154, by, 150, 20).build();
         show.active = !unreachable().isEmpty();
         addRenderableWidget(show);
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
                 .bounds(width / 2 + 4, by, 150, 20).build());
     }
 

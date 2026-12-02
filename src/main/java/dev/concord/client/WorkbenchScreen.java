@@ -66,14 +66,14 @@ public class WorkbenchScreen extends Screen {
     protected void init() {
         int y = TOP;
         for (Option o : view.options()) {
-            Button make = Button.builder(Component.translatable("concord.screen.workbench.make"),
+            Button make = dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.workbench.make"),
                     b -> PacketDistributor.sendToServer(new BuildPayload(view.workbench(), o.block())))
                     .bounds(left() + WIDTH - 60, y, 60, 18).build();
             make.active = o.unlocked() && o.affordable();
             if (o.unlocked()) addRenderableWidget(make);
             y += BLOCK;
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
                 .bounds(width / 2 - 50, height - 28, 100, 20).build());
     }
 

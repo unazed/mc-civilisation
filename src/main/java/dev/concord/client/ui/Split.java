@@ -7,8 +7,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * A draggable vertical divider between two side-by-side areas. One side keeps a set width (the
- * other gets the rest); drag the line to change it, double-click it to go back to the default.
+ * A draggable vertical divider between two side-by-side areas. One side keeps a set width, or
+ * starts at a share of the whole (the other gets the rest); drag the line to change it, double-click it to go back to the default.
  * Neither side goes under its minimum. Widths are remembered by key for the session.
  */
 public final class Split {
@@ -21,6 +21,8 @@ public final class Split {
     private final String key;
     private final Keep keep;
     private final int size, minLeft, minRight, gap;
+    /** The kept side's default width as a share of the whole (0: size, in pixels). */
+    private double share;
     private boolean dragging;
     private long lastPress;
 
@@ -34,9 +36,16 @@ public final class Split {
         this.gap = gap;
     }
 
+    /** The kept side starts at this share of the whole (0.25: a quarter) until it's dragged. */
+    public Split share(double share) {
+        this.share = share;
+        return this;
+    }
+
     /** The left side's width in this total. */
     private int leftWidth(int total) {
-        int kept = SAVED.getOrDefault(key, size);
+        Integer saved = SAVED.get(key);
+        int kept = saved != null ? saved : share > 0 ? (int) Math.round((total - gap) * share) : size;
         int left = keep == Keep.LEFT ? kept : total - gap - kept;
         int max = Math.max(minLeft, total - gap - minRight);
         return Math.max(minLeft, Math.min(max, left));

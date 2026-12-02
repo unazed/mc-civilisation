@@ -49,6 +49,13 @@ public class AdminScreen extends ShellScreen {
         dataChanged(before);
     }
 
+    /** Opens a villager's profile: their settlement's People page, them picked, on Summary. */
+    public void profile(UUID settlement, UUID villager) {
+        dev.concord.client.admin.PeoplePage.showSummary();
+        sidebar.unfold(settlement.toString());
+        navigate(Admin.page(settlement, "people"), villager.toString());
+    }
+
     @Override
     protected List<Sidebar.Node> tree() {
         List<Sidebar.Node> out = new ArrayList<>();
@@ -99,11 +106,7 @@ public class AdminScreen extends ShellScreen {
     @Override
     protected void footer(int y) {
         int bw = 96;
-        addRenderableWidget(Button.builder(Component.translatable("concord.screen.admin.borders"), b -> {
-            onClose();
-            ConcordClient.toggleBorders();
-        }).bounds(width / 2 - bw - 4, y, bw, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 + 4, y, bw, 20).build());
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 - bw / 2, y, bw, 20).build());
     }
 
     @Override

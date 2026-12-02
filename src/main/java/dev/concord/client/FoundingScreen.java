@@ -78,9 +78,9 @@ public class FoundingScreen extends Screen {
             y = listTop + settlers.height() + 8;
         }
 
-        confirm = addRenderableWidget(Button.builder(Component.translatable("concord.screen.found.confirm"), b -> submit())
+        confirm = addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.found.confirm"), b -> submit())
                 .bounds(x, y, FIELD_WIDTH / 2 - 4, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.cancel"), b -> onClose())
                 .bounds(x + FIELD_WIDTH / 2 + 4, y, FIELD_WIDTH / 2 - 4, 20).build());
 
         setInitialFocus(colonyField != null ? colonyField : settlementField);

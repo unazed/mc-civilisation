@@ -132,7 +132,7 @@ public final class TimetablesPage implements Page {
     @Override
     public void init(UiContext ui, Rect a) {
         int listBottom = a.y() + (view().list().size() + 1) * ROW;
-        ui.add(Button.builder(Component.translatable("concord.screen.timetables.new"), b -> {
+        ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.timetables.new"), b -> {
             naming = "new";
             draft = "";
             ui.rebuild();
@@ -145,7 +145,7 @@ public final class TimetablesPage implements Page {
             box.setValue(draft);
             box.setResponder(s -> draft = s);
             box.setFocused(true);
-            ui.add(Button.builder(Component.translatable("concord.screen.timetables.save"), b -> {
+            ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.timetables.save"), b -> {
                 if (!nameOk(draft)) return;
                 String n = draft.strip();
                 if (naming.equals("new")) send("", "new", 0, n);
@@ -154,7 +154,7 @@ public final class TimetablesPage implements Page {
                 naming = null;
                 ui.rebuild();
             }).bounds(e.right() - 100, e.y() - 4, 48, 16).build());
-            ui.add(Button.builder(Component.translatable("concord.screen.timetables.cancel"), b -> {
+            ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.timetables.cancel"), b -> {
                 naming = null;
                 ui.rebuild();
             }).bounds(e.right() - 48, e.y() - 4, 48, 16).build());
@@ -163,16 +163,16 @@ public final class TimetablesPage implements Page {
         TimetableView t = current();
         if (t == null || selected.isEmpty()) return;
         int y = e.y() + BLOCKS_TOP + (dayView().blocks().size() + 1) * BLOCK_ROW;
-        ui.add(Button.builder(Component.translatable("concord.screen.timetables.add_block"), b -> send(selected, "add_block", 0, ""))
+        ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.timetables.add_block"), b -> send(selected, "add_block", 0, ""))
                 .bounds(e.x(), y + 2, 60, 16).build());
 
         int by = a.bottom() - 20;
-        ui.add(Button.builder(Component.translatable("concord.screen.timetables.rename"), b -> {
+        ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.timetables.rename"), b -> {
             naming = "rename";
             draft = selected;
             ui.rebuild();
         }).bounds(e.x(), by, 70, 20).build());
-        ui.add(Button.builder(Component.translatable(armed() ? "concord.screen.timetables.sure" : "concord.screen.timetables.delete"), b -> {
+        ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable(armed() ? "concord.screen.timetables.sure" : "concord.screen.timetables.delete"), b -> {
             if (armed()) {
                 send(selected, "delete", 0, "");
                 deleteArmed = 0;

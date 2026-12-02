@@ -82,11 +82,11 @@ public class ClaimMapScreen extends Screen {
         panelY = 12;
         int by = panelY + panelH - 28;
         int right = panelX + panelW - 10;
-        addRenderableWidget(Button.builder(Component.literal("−"), b -> zoom(1)).bounds(panelX + 10, by, 20, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("+"), b -> zoom(-1)).bounds(panelX + 34, by, 20, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.literal("−"), b -> zoom(1)).bounds(panelX + 10, by, 20, 20).build());
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.literal("+"), b -> zoom(-1)).bounds(panelX + 34, by, 20, 20).build());
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
                 .bounds(right - 80, by, 80, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("concord.screen.map.refresh"), b -> request())
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.map.refresh"), b -> request())
                 .bounds(right - 166, by, 80, 20).build());
 
         // Layer toggles, top of the right column.
@@ -107,18 +107,18 @@ public class ClaimMapScreen extends Screen {
                 request();
             });
             if (ClientState.layerDeposits) {
-                addRenderableWidget(Button.builder(Component.literal("◂"), b -> family(-1)).bounds(lx, ly + 54, 16, 16).build());
-                addRenderableWidget(Button.builder(Component.literal("▸"), b -> family(1)).bounds(lx + LEGEND - 26, ly + 54, 16, 16).build());
+                addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.literal("◂"), b -> family(-1)).bounds(lx, ly + 54, 16, 16).build());
+                addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.literal("▸"), b -> family(1)).bounds(lx + LEGEND - 26, ly + 54, 16, 16).build());
             }
         }
 
         if (selected != null) {
             int py = panelY + panelH - 62;
-            addRenderableWidget(Button.builder(Component.translatable("concord.screen.map.back"), b -> select(null))
+            addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.map.back"), b -> select(null))
                     .bounds(lx, py, LEGEND - 10, 20).build());
             if (info != null && info.travel()) {
                 BlockPos target = selected;
-                addRenderableWidget(Button.builder(Component.translatable("concord.screen.map.travel_button"), b -> {
+                addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.map.travel_button"), b -> {
                     PacketDistributor.sendToServer(new TravelPayload(target));
                     onClose();
                 }).bounds(lx, py - 22, LEGEND - 10, 20).build());
@@ -129,7 +129,7 @@ public class ClaimMapScreen extends Screen {
     private Button layerButton(String id, int x, int y, int w, boolean on, Runnable toggle) {
         Component label = Component.translatable("concord.screen.map.layer." + id)
                 .withStyle(on ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY);
-        return addRenderableWidget(Button.builder(label, b -> {
+        return addRenderableWidget(dev.concord.client.ui.FlatButton.of(label, b -> {
             toggle.run();
             rebuildWidgets();
         }).bounds(x, y, w, 16).build());
@@ -319,7 +319,11 @@ public class ClaimMapScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         g.drawString(font, title, panelX + 10, panelY + 8, 0xFFFFD27F);
         if (minecraft != null && minecraft.level != null) {
-            g.drawString(font, dev.concord.sim.Timetables.clock(minecraft.level.getDayTime()), panelX + 18 + font.width(title), panelY + 8, 0xFF909090);
+            long time = minecraft.level.getDayTime();
+            dev.concord.sim.Calendar.Date date = dev.concord.sim.Calendar.of(time);
+            g.drawString(font, Component.translatable("concord.screen.map.date", dev.concord.sim.Timetables.clock(time),
+                    Component.translatable("concord.day." + date.weekday()), date.day(),
+                    Component.translatable("concord.month." + date.month()), date.year()), panelX + 18 + font.width(title), panelY + 8, 0xFF909090);
         }
 
         ClaimsPayload claims = ClientState.map().payload();

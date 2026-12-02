@@ -317,7 +317,10 @@ public final class LogisticsPage implements Page {
     /** The selected structure: what it is, then where its goods come from and go to. */
     private void panel(GuiGraphics g, UiContext ui, Rect r, SettlementView s) {
         BuildingView b = graph.selected() == null ? null : byId.get(graph.selected());
-        if (b == null) return;
+        if (b == null) {
+            Page.wrapped(g, ui.font(), Component.translatable("concord.screen.logistics.pick"), r.x(), r.y() + 2, r.w(), GREY);
+            return;
+        }
         int y = r.y();
         Page.text(g, ui.font(), title(b), r.x(), y, r.w(), GOLD);
         y += ROW;

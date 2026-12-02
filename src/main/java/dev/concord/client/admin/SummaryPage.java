@@ -42,7 +42,7 @@ public final class SummaryPage implements Page {
     public void init(UiContext ui, Rect a) {
         settlement(data, id).ifPresent(s -> {
             Component label = Component.translatable(s.summary().capital() ? "concord.screen.admin.disband_colony" : "concord.screen.admin.disband");
-            ui.add(Button.builder(label, b -> Minecraft.getInstance().setScreen(new DisbandScreen(parent, data.get(), s)))
+            ui.add(dev.concord.client.ui.FlatButton.of(label, b -> Minecraft.getInstance().setScreen(new DisbandScreen(parent, data.get(), s)))
                     .bounds(a.x(), a.bottom() - 20, 200, 20).build());
         });
     }

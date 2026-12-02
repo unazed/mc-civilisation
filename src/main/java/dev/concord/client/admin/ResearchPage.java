@@ -97,11 +97,11 @@ public final class ResearchPage implements Page {
         int y = a.y() + 26;
         for (TechView t : techs(data.get(), 1)) {
             int right = a.right();
-            ui.add(Button.builder(Component.literal("-"), b -> act(t.id(), "less")).bounds(right - 150, y + 12, 16, 16).build())
+            ui.add(dev.concord.client.ui.FlatButton.of(Component.literal("-"), b -> act(t.id(), "less")).bounds(right - 150, y + 12, 16, 16).build())
                     .active = t.progress().share() > 0;
-            ui.add(Button.builder(Component.literal("+"), b -> act(t.id(), "more")).bounds(right - 108, y + 12, 16, 16).build())
+            ui.add(dev.concord.client.ui.FlatButton.of(Component.literal("+"), b -> act(t.id(), "more")).bounds(right - 108, y + 12, 16, 16).build())
                     .active = t.progress().share() < 10;
-            Button samples = ui.add(Button.builder(Component.translatable(t.samples().taken() ? "concord.screen.research.samples_taken"
+            Button samples = ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable(t.samples().taken() ? "concord.screen.research.samples_taken"
                             : t.samples().use() ? "concord.screen.research.samples_on" : "concord.screen.research.samples_off"),
                     b -> act(t.id(), "samples")).bounds(right - 86, y + 12, 86, 16).build());
             samples.active = !t.samples().taken();

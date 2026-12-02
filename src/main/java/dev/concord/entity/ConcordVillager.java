@@ -184,7 +184,17 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer sp && level() instanceof ServerLevel sl && recordId != null) {
             ConcordData data = ConcordData.get(sl.getServer());
-            data.villager(recordId).ifPresent(v -> sp.displayClientMessage(Villagers.statusLine(sl, data, v), true));
+            data.villager(recordId).ifPresent(v -> {
+                // Their chief gets their profile in the admin menu; anyone else a line about them.
+                boolean chief = data.settlement(v.settlementId()).flatMap(s -> data.colony(s.colonyId()))
+                        .map(c -> c.owner().equals(sp.getUUID())).orElse(false);
+                if (!chief) {
+                    sp.displayClientMessage(Villagers.statusLine(sl, data, v), true);
+                    return;
+                }
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, new dev.concord.network.AdminFocusPayload(v.settlementId(), v.id()));
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, dev.concord.network.AdminSnapshotPayload.forPlayer(sp));
+            });
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }

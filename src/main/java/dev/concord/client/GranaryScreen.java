@@ -138,7 +138,7 @@ public class GranaryScreen extends KitScreen {
 
     @Override
     protected void init() {
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
                 .bounds(width / 2 - 75, height - 28, 150, 20).build());
     }
 
