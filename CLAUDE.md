@@ -376,7 +376,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `large_cogwheel_rotor`, registered as standalone models) onto the axis and by the angle; shafts
   and cogwheels are `ENTITYBLOCK_ANIMATED`. `client/StressView` (the owner's ask): a wide line
   through the middles of every two joined parts (`Network.links`, sent in `StressPayload`), its
-  colour running from one end's load to the other's, drawn through everything; a jam's link flashes;
+  colour running from one end's load to the other's, drawn through everything; a jam's link flashes; over the middle of
+  every link within 16 blocks of the camera its use of the rating (the higher of its two parts'
+  loads) is written in that load's colour, facing the camera;
   the aimed part's readout above the hotbar. The tachometer used on a part says its numbers in chat. Sneak and use it to pin the stress
   view (it stays up with the tool put away, `Power.togglePin`, `StressPayload.pinned`). Placement (`power/Cogs`): a large
   cogwheel fills the 3 × 3 in its plane, where nothing kinetic may stand but small cogwheels on its

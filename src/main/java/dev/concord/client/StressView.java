@@ -15,7 +15,8 @@ import net.minecraft.world.phys.HitResult;
  * The stress view, while the tachometer is held: a wide line through the middles of every two
  * joined parts of the networks around, coloured by load from one end to the other (green, yellow by
  * half, orange by 80%, red past the rating; grey for a part that can't break), a jam's link
- * flashing, and the aimed part's numbers above the hotbar. Drawn through everything.
+ * flashing, each nearby link's use of its rating written over its middle, and the aimed part's
+ * numbers above the hotbar. Drawn through everything.
  */
 public final class StressView {
     private StressView() {
@@ -69,6 +70,41 @@ public final class StressView {
             v.addVertex(p, x2, y2, z2).setColor(cb[0], cb[1], cb[2], 1f).setNormal(p, dx / len, dy / len, dz / len);
         }
         buffers.endBatch(ConcordRenderTypes.XRAY_WIDE);
+        labels(pose, buffers, mc, parts);
+    }
+
+    /** How far from the camera a link's percentage is written (blocks). */
+    private static final double LABEL_RANGE = 16;
+
+    /**
+     * Over the middle of every link near the camera, how much of its rating it uses: the higher of
+     * its two parts' loads, in that load's colour, facing the camera and drawn through everything.
+     */
+    private static void labels(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc,
+                               java.util.Map<Long, StressPayload.Entry> parts) {
+        var camera = mc.gameRenderer.getMainCamera();
+        net.minecraft.world.phys.Vec3 eye = camera.getPosition();
+        var font = mc.font;
+        for (StressPayload.Link l : ClientState.stressLinks()) {
+            StressPayload.Entry a = parts.get(l.a().asLong()), b = parts.get(l.b().asLong());
+            if (a == null || b == null) continue;
+            float load = Math.max(a.load(), b.load());
+            if (!(load > 0)) continue;
+            double x = (l.a().getX() + l.b().getX()) / 2.0 + 0.5, y = (l.a().getY() + l.b().getY()) / 2.0 + 0.5,
+                    z = (l.a().getZ() + l.b().getZ()) / 2.0 + 0.5;
+            if (eye.distanceToSqr(x, y, z) > LABEL_RANGE * LABEL_RANGE) continue;
+            float[] c = colour(load);
+            int argb = 0xFF000000 | Math.round(c[0] * 255) << 16 | Math.round(c[1] * 255) << 8 | Math.round(c[2] * 255);
+            String text = Math.round(load * 100) + "%";
+            pose.pushPose();
+            pose.translate(x, y + 0.25, z);
+            pose.mulPose(camera.rotation());
+            pose.scale(0.02f, -0.02f, 0.02f);
+            font.drawInBatch(text, -font.width(text) / 2f, 0, argb, false, pose.last().pose(), buffers,
+                    net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0x60000000, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+            pose.popPose();
+        }
+        buffers.endBatch();
     }
 
     /** The aimed part's numbers, above the hotbar. */
