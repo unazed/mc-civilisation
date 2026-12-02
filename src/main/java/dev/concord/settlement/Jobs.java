@@ -160,8 +160,9 @@ public final class Jobs {
 
     /**
      * Places villagers' farm, bake and study blocks, each day of the week by itself (a block stays
-     * where it was that day last week). Returns the worker-hours a day placed at each workplace (by
-     * key), averaged over the week, so the jobs left to fill don't change as the days turn.
+     * where it was that day last week). Returns the worker-hours placed at each workplace (by key)
+     * on its least-covered day of the week: jobs are filled for that day, so a workplace isn't
+     * left short on the days its shift blocks don't come, and jobs don't change as the days turn.
      */
     private static Map<String, Double> shifts(ServerLevel level, ConcordData data, Settlement s, Map<BlockPos, Integer> want,
                                               List<VillagerRecord> villagers, double day) {
@@ -200,7 +201,7 @@ public final class Jobs {
                 String key = r.placed().get(sh.id());
                 if (key != null) next.get(byId.get(sh.worker())).put(sh.block(), BlockPos.of(Long.parseLong(key)));
             }
-            r.covered().forEach((k, h) -> covered.merge(k, h / dev.concord.sim.Timetables.DAYS, Double::sum));
+            r.covered().forEach((k, h) -> covered.merge(k, h, Math::min));
         }
         next.forEach(data::setShiftPlaces);
         return covered;

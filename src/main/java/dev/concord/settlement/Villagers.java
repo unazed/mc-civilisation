@@ -271,15 +271,17 @@ public final class Villagers {
 
     /**
      * What a villager is doing right now, in a word (lang concord.status.*): "stranded", "asleep",
-     * "working", then for one who isn't at work "idle" (no work at all), "day_off" (none today)
-     * or "off_duty".
+     * "working", then for one who isn't at work "idle" (no work: none at all, or none for
+     * today's blocks), "day_off" (a day with no blocks) or "off_duty".
      */
     public static String doing(ServerLevel level, ConcordData data, VillagerRecord v) {
         if (Stranded.is(v.id())) return "stranded";
         if (Sleep.asleep(level, data, v)) return "asleep";
         if (Shifts.workingAt(level, v) != null) return "working";
         if (!Shifts.employed(data, v)) return "idle";
-        return Shifts.placesToday(data, v).isEmpty() ? "day_off" : "off_duty";
+        if (Shifts.of(data, v).blocks().isEmpty()) return "day_off";
+        // Blocks today but nowhere to work them (a job block and no job): no work, not a day off.
+        return Shifts.placesToday(data, v).isEmpty() ? "idle" : "off_duty";
     }
 
     public static Component statusLine(ServerLevel level, ConcordData data, VillagerRecord v) {

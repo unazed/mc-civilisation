@@ -351,7 +351,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   have several of a kind, job included (the one-job-block rule is gone). A day with no blocks is a free day:
   they keep their job and the workplace is short that day (the chief's to cover). Shift places are
   kept by `Timetables.slot(day, block)`; `Jobs.shifts` places every day by itself and job openings
-  come from the week's mean cover, so they don't change as days turn. Old saves' single days load
+  come from each workplace's least-covered day of the week (not the mean: shift blocks on a few
+  days once left the other days' job blocks with no job), so they don't change as days turn. Old saves' single days load
   as the same day all week. The Timetables page shows the week as seven strips (click a day to edit
   its blocks, "Copy to" puts it on others: `TimetableActionPayload.day`, action "copy").
   The standard week can be changed too (the owner's call): `Colony.standard` (saved, null until
