@@ -425,9 +425,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Names:** villagers are renamed in People → Summary; Farms, Bakehouses, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.
-- **Jobs:** `JobAllocation` fills workplaces by priority (farms, then bakehouses, then desks on a tie). Each opening
-  goes to the most experienced free villager, then the longest-serving; a higher priority bumps the
-  newest worker from a lower one. Nobody moves without a reason; pinned villagers never move.
+- **Jobs:** `JobAllocation` works out who works where afresh every pass (the owner's model: no
+  stickiness of its own). A priority level at a time, highest first: each workplace takes its
+  specialists (free villagers whose own best skill is its work, most experienced first), then
+  what's still open at that level takes whoever's left (no other trade before another trade's
+  specialist, then experience; farms, then bakehouses, then desks by kind). It settles because
+  working a job builds skill in it; between equals the one already there keeps it, then the
+  jobless, then the longest-serving. A better worker does take a job from its holder. Pinned
+  villagers never move.
 - **Farms:** range boundary of 32 blocks; plots are tilled farmland. Load per plot: wheat and
   beetroot 1, carrots and potatoes 2. A novice carries 32 (more with skill). Staffing comes from the
   mix's load, so it's stable across harvests. Patches go best-fit (best farmer to the fields growing

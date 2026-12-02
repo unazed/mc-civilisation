@@ -8,11 +8,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Who works where. Workplaces fill in priority order (high first; on a tie, by kind: food before
- * research). Each opening takes the best fit among villagers without a job: most experience in
- * that work, then longest-serving. If none is free, it takes the newest worker from a workplace of
- * lower priority. Nobody moves without a reason: existing jobs stay unless the workplace is gone,
- * over its want, or a higher priority is short. Pinned villagers never move. Plain Java, unit tested.
+ * Who works where, worked out afresh every time (the owner's model): nobody holds a job by having
+ * had it. Workplaces are served a priority level at a time, the highest first. Within a level,
+ * each workplace first takes its specialists: free villagers whose own best skill is its work,
+ * the most experienced first. Whoever is left floats: the openings still unfilled at that level
+ * take, by kind (food before research), villagers with no specialism of their own before another
+ * trade's specialists, then the most experienced in the work. So a villager takes a job when it's
+ * what they're best at and it has room, and otherwise goes wherever hands are short; a higher
+ * priority can still take a lower one's specialist when there's nobody else.
+ *
+ * <p>It settles by itself: working a job builds skill in it, so its holders keep winning it, and
+ * only someone better moves them. Between equals (new villagers have no skill at all) the one
+ * already there keeps it, then anyone without a job, then the longest-serving. Pinned villagers
+ * never move, and count against their workplace's openings. Plain Java, unit tested.
  */
 public final class JobAllocation {
     /** A priority is a signed number: higher fills first, 0 unless the chief says otherwise. */
@@ -24,6 +32,22 @@ public final class JobAllocation {
 
     /** A villager: when they arrived (earlier = longer-serving), experience per profession, current job (or null), pinned. */
     public record Worker(String id, long arrived, Map<String, Long> worked, String current, boolean pinned) {
+        long experience(String profession) {
+            return worked.getOrDefault(profession, 0L);
+        }
+
+        /** Their most experience in any one profession (0: none at all). */
+        long best() {
+            long best = 0;
+            for (long n : worked.values()) best = Math.max(best, n);
+            return best;
+        }
+
+        /** Whether this work is what they're best at (and they've done some). */
+        boolean specialist(String profession) {
+            long mine = experience(profession);
+            return mine > 0 && mine >= best();
+        }
     }
 
     private JobAllocation() {
@@ -37,70 +61,72 @@ public final class JobAllocation {
         for (Workplace w : order) byKey.put(w.key(), w);
 
         Map<String, String> job = new LinkedHashMap<>();
-        Map<String, Worker> byId = new HashMap<>();
+        Map<String, Integer> open = new HashMap<>();
+        for (Workplace w : order) open.put(w.key(), Math.max(0, w.want()));
+        List<Worker> free = new ArrayList<>();
         for (Worker v : workers) {
-            byId.put(v.id(), v);
-            job.put(v.id(), v.current() != null && byKey.containsKey(v.current()) ? v.current() : null);
+            boolean stays = v.pinned() && v.current() != null && byKey.containsKey(v.current());
+            job.put(v.id(), stays ? v.current() : null);
+            if (stays) open.merge(v.current(), -1, Integer::sum); // a pinned villager holds their place, over the want or not
+            else if (!v.pinned()) free.add(v);
         }
-        // Over its want: the newest unpinned workers leave.
-        for (Workplace w : order) {
-            List<Worker> at = at(w.key(), job, byId);
-            at.sort(Comparator.comparingLong(Worker::arrived).reversed());
-            int extra = at.size() - w.want();
-            for (Worker v : at) {
-                if (extra <= 0) break;
-                if (v.pinned()) continue;
-                job.put(v.id(), null);
-                extra--;
+
+        for (int i = 0; i < order.size(); ) {
+            int level = order.get(i).priority(), end = i;
+            while (end < order.size() && order.get(end).priority() == level) end++;
+            List<Workplace> tier = order.subList(i, end);
+            // Specialists first: the work they're best at, while it has room.
+            for (Workplace w : tier) {
+                fill(w, free, job, open, true);
             }
-        }
-        // Fill, highest priority first.
-        for (Workplace w : order) {
-            while (at(w.key(), job, byId).size() < w.want()) {
-                Worker pick = bestFree(w, job, workers);
-                if (pick == null) pick = bump(w, order, job, byId);
-                if (pick == null) break;
-                job.put(pick.id(), w.key());
+            // Then whoever's left goes where hands are short.
+            for (Workplace w : tier) {
+                fill(w, free, job, open, false);
             }
+            i = end;
         }
         return job;
     }
 
-    private static List<Worker> at(String key, Map<String, String> job, Map<String, Worker> byId) {
-        List<Worker> out = new ArrayList<>();
-        job.forEach((id, k) -> {
-            if (key.equals(k)) out.add(byId.get(id));
-        });
-        return out;
-    }
-
-    /** The best villager without a job: most experience in the work, then longest-serving. */
-    private static Worker bestFree(Workplace w, Map<String, String> job, List<Worker> workers) {
-        Worker best = null;
-        for (Worker v : workers) {
-            if (job.get(v.id()) != null || v.pinned()) continue;
-            if (best == null || better(v, best, w.profession())) best = v;
+    /** Fills a workplace's openings from the free villagers, the best fit first: only its specialists, or anyone. */
+    private static void fill(Workplace w, List<Worker> free, Map<String, String> job, Map<String, Integer> open, boolean specialists) {
+        while (open.get(w.key()) > 0) {
+            Worker pick = null;
+            for (Worker v : free) {
+                if (specialists && !v.specialist(w.profession())) continue;
+                if (pick == null || better(v, pick, w)) pick = v;
+            }
+            if (pick == null) return;
+            free.remove(pick);
+            job.put(pick.id(), w.key());
+            open.merge(w.key(), -1, Integer::sum);
         }
-        return best;
     }
 
-    private static boolean better(Worker a, Worker b, String profession) {
-        long ea = a.worked().getOrDefault(profession, 0L), eb = b.worked().getOrDefault(profession, 0L);
+    /**
+     * Whether a fits this workplace better than b: someone with no other trade before another
+     * trade's specialist, then more experience in the work; between equals the one already
+     * there, then one without a job, then the longest-serving.
+     */
+    private static boolean better(Worker a, Worker b, Workplace w) {
+        String p = w.profession();
+        boolean awayA = elsewhere(a, p), awayB = elsewhere(b, p);
+        if (awayA != awayB) return !awayA;
+        long ea = a.experience(p), eb = b.experience(p);
         if (ea != eb) return ea > eb;
-        return a.arrived() < b.arrived();
+        int sa = standing(a, w), sb = standing(b, w);
+        if (sa != sb) return sa < sb;
+        if (a.arrived() != b.arrived()) return a.arrived() < b.arrived();
+        return a.id().compareTo(b.id()) < 0;
     }
 
-    /** The newest unpinned worker at the lowest-priority workplace below this one's priority, or null. */
-    private static Worker bump(Workplace w, List<Workplace> order, Map<String, String> job, Map<String, Worker> byId) {
-        for (int i = order.size() - 1; i >= 0; i--) {
-            Workplace lower = order.get(i);
-            if (lower.priority() >= w.priority()) break;
-            List<Worker> at = at(lower.key(), job, byId);
-            at.removeIf(Worker::pinned);
-            if (at.isEmpty()) continue;
-            at.sort(Comparator.comparingLong(Worker::arrived).reversed());
-            return at.get(0);
-        }
-        return null;
+    /** Whether their trade is some other work than this. */
+    private static boolean elsewhere(Worker v, String profession) {
+        return v.best() > 0 && !v.specialist(profession);
+    }
+
+    /** 0 already here, 1 without a job, 2 at another workplace. */
+    private static int standing(Worker v, Workplace w) {
+        return w.key().equals(v.current()) ? 0 : v.current() == null ? 1 : 2;
     }
 }
