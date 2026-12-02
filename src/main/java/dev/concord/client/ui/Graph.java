@@ -17,7 +17,9 @@ import java.util.function.Consumer;
  * Routes: half cells, lanes for lines that share a stretch) and end in an arrow, or one at each end. Drag to move the
  * picture about (kept by key for the session), click a node to select it: its lines go white and
  * the rest dim. The picture starts centred. With linking on, dragging from a node pulls a line out
- * of it instead: the nodes it may be dropped on light up, and a drop on one calls back.
+ * of it instead: the nodes it may be dropped on light up, the rest dim, and a drop on one calls
+ * back. Groups (nodes sharing a room) are drawn as a dashed box round their nodes: only a picture,
+ * never a node of their own.
  */
 public final class Graph {
     /**
@@ -35,7 +37,7 @@ public final class Graph {
     }
 
     public static final int NODE_W = 72, NODE_H = 24;
-    private static final int STEP_X = 56, STEP_Y = 32, LANE = 3, CLICK = 3;
+    private static final int STEP_X = 56, STEP_Y = 32, LANE = 3, CLICK = 3, GROUP_PAD = 4;
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060, FILL = 0xFF3A3A3A, BACK = 0x40000000,
             LINK = 0xFFA0C8FF;
     private static final Map<String, int[]> PAN = new HashMap<>();
@@ -43,6 +45,7 @@ public final class Graph {
     private final String key;
     private List<Node> nodes = List.of();
     private List<Edge> edges = List.of();
+    private List<List<String>> groups = List.of();
     private String selected;
     private Consumer<String> onSelect = id -> {
     };
@@ -82,6 +85,11 @@ public final class Graph {
         this.nodes = nodes;
         this.edges = edges;
         if (selected != null && node(selected) == null) select(null);
+    }
+
+    /** Nodes drawn in one box each (lay them out next to each other: see Layout's groups). */
+    public void groups(List<List<String>> groups) {
+        this.groups = groups;
     }
 
     public String selected() {
@@ -185,6 +193,27 @@ public final class Graph {
         g.enableScissor(r.x(), r.y(), r.right(), r.bottom());
         int[] o = origin(r);
         Font font = ui.font();
+        for (List<String> group : groups) {
+            int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE;
+            for (String id : group) {
+                Node n = node(id);
+                if (n == null) continue;
+                Rect b = box(o, n);
+                x0 = Math.min(x0, b.x());
+                y0 = Math.min(y0, b.y());
+                x1 = Math.max(x1, b.right());
+                y1 = Math.max(y1, b.bottom());
+            }
+            if (x0 > x1) continue;
+            x0 -= GROUP_PAD;
+            y0 -= GROUP_PAD;
+            x1 += GROUP_PAD;
+            y1 += GROUP_PAD;
+            line(g, x0, y0, x1, y0, true, DIM);
+            line(g, x0, y1, x1, y1, true, DIM);
+            line(g, x0, y0, x0, y1, true, DIM);
+            line(g, x1, y0, x1, y1, true, DIM);
+        }
         // Lines first (the selection's on top), then labels, each clear of the boxes, the other lines and the labels before it.
         List<int[][]> shapes = new ArrayList<>();
         for (Edge e : edges) shapes.add(shape(o, e));
@@ -226,10 +255,11 @@ public final class Graph {
         for (Node n : nodes) {
             Rect b = box(o, n);
             boolean target = pulling && !n.id().equals(linkFrom) && canLink.test(linkFrom, n.id());
-            if (n.filled()) g.fill(b.x(), b.y(), b.right(), b.bottom(), FILL);
+            boolean dim = pulling && !target && !n.id().equals(linkFrom);
+            if (n.filled() && !dim) g.fill(b.x(), b.y(), b.right(), b.bottom(), FILL);
             if (n == hover && (!pulling || target)) g.fill(b.x(), b.y(), b.right(), b.bottom(), 0x30FFFFFF);
             boolean chosen = n.id().equals(selected);
-            g.renderOutline(b.x(), b.y(), b.w(), b.h(), target ? LINK : chosen ? WHITE : n.note() != null ? AMBER : n.filled() ? GREY : DIM);
+            g.renderOutline(b.x(), b.y(), b.w(), b.h(), target ? LINK : dim ? DIM : chosen ? WHITE : n.note() != null ? AMBER : n.filled() ? GREY : DIM);
             if (chosen) g.renderOutline(b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, WHITE);
             if (n.hidden()) {
                 g.enableScissor(b.x() + 4, b.y() + 2, b.right() - 4, b.bottom() - 1);
@@ -237,8 +267,8 @@ public final class Graph {
                 g.drawString(font, dev.concord.Glyphs.of(n.sub()), b.x() + 4, b.y() + 13, DIM);
                 g.disableScissor();
             } else {
-                Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, WHITE, titles);
-                Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, GREY);
+                Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, dim ? DIM : WHITE, titles);
+                Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, dim ? DIM : GREY);
             }
             if (n.note() != null) g.drawString(font, n.note(), b.x() + b.w() / 2 - font.width(n.note()) / 2, b.bottom() + 2, AMBER);
         }

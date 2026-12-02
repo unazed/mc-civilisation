@@ -278,6 +278,17 @@ class LogisticsTest {
     }
 
     @Test
+    void aRoomsSitesStackInOneColumnInTheirOrder() {
+        List<Layout.Site> sites = List.of(site("hall", 0, 0), site("bake", 40, 2), site("store", 44, 30), site("farm", 41, 16));
+        Map<String, Layout.Cell> c = Layout.place(sites, List.of(List.of("bake", "store")), 16);
+        assertEquals(c.get("bake").col(), c.get("store").col());
+        assertEquals(c.get("bake").row() + 1, c.get("store").row());
+        assertTrue(!c.get("farm").equals(c.get("store")) && !c.get("farm").equals(c.get("bake")));
+        assertEquals(c, Layout.place(sites.reversed(), List.of(List.of("bake", "store")), 16).entrySet().stream()
+                .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
+    }
+
+    @Test
     void noTwoShareACellAndTheNearestKeepsIt() {
         List<Layout.Site> sites = new ArrayList<>();
         sites.add(site("b", 3, 2));

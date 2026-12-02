@@ -542,15 +542,22 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 Node::new);
     }
 
+    /** Controllers sharing a room (two or more), in the order they're drawn. */
+    public record Room(List<BlockPos> members) {
+        public static final StreamCodec<ByteBuf, Room> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Room::members, Room::new);
+    }
+
     /** A settlement's structures and the links between them; editable once Logistics is researched. */
     public record Structures(List<BuildingView> buildings, List<LinkView> links, boolean editable, List<Exports> exports,
-                             List<Node> nodes) {
+                             List<Node> nodes, List<Room> rooms) {
         public static final StreamCodec<ByteBuf, Structures> STREAM_CODEC = StreamCodec.composite(
                 BuildingView.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::buildings,
                 LinkView.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::links,
                 ByteBufCodecs.BOOL, Structures::editable,
                 Exports.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::exports,
                 Node.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::nodes,
+                Room.STREAM_CODEC.apply(ByteBufCodecs.list()), Structures::rooms,
                 Structures::new);
     }
 
@@ -858,7 +865,8 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages, births), policies, villagers, jobs,
                     new Structures(buildings, links, dev.concord.settlement.Logistics.unlocked(data, s),
                             loaded ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of(),
-                            loaded ? dev.concord.settlement.Logistics.nodes(level, data, s) : List.of())));
+                            loaded ? dev.concord.settlement.Logistics.nodes(level, data, s) : List.of(),
+                            loaded ? dev.concord.settlement.Rooms.shared(level, buildings) : List.of())));
         }
         ColonyView view = new ColonyView(colony.name(),
                 colony.events().stream().map(e -> new EventView(e.time(), e.kind(), e.args())).toList());

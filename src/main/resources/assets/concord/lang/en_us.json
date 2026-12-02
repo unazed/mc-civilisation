@@ -769,6 +769,7 @@
   "concord.screen.logistics.tip.from": "Can come from:",
   "concord.screen.logistics.tip.nobody": "Nothing linked has any",
   "concord.screen.logistics.drawn": "drawn",
+  "concord.screen.logistics.in_room": "in room",
   "concord.screen.logistics.fuel": "Fuel",
   "concord.screen.logistics.food": "Food",
   "concord.screen.logistics.tip.sent": "%1$s: %2$s, %3$s today",

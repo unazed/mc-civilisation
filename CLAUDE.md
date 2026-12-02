@@ -313,11 +313,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   place (`settlement/Rooms`: room cells per controller, kept 5 s; `Rooms.inPlace`): a baker's stop
   at another controller in the bakehouse's room is done without walking, from wherever the body
   stands inside the room (`BakeWorkGoal`), and costs no walk without a body (`Unseen.bake`).
-  Stations are still walked to. Default links already prefer such a stockpile (nearest by walk). 3: the
-  Logistics page: a room with two or more controllers is drawn as a box around them (only a visual
-  grouping, never a node); a room with one controller is just that controller, as now. While a line
+  Stations are still walked to. Default links already prefer such a stockpile (nearest by walk). 3 (done): the
+  Logistics page: a room with two or more controllers is drawn as a dashed box around them (only a
+  visual grouping, never a node: `Graph.groups`); a room with one controller is just that controller,
+  as before. The snapshot's `Structures.rooms` lists them (`Rooms.shared`: stockpiles and bakehouses
+  by room), and `Layout.place` with groups stacks a room's controllers in one column. While a line
   is pulled every controller that can take one of its goods lights up and the rest dim; the drop is
-  onto one controller. Links inside a room are dashed and the side panel says "in room". 4: docs.
+  onto one controller. A link inside a room is labelled "in room" (on the page and in the side
+  panel) instead of its length; dashed still means a drawn link. 4: docs.
 - **Minerals and the creative tab:** every raw mineral the deposit families name is a plain item of
   the mod (46: `ConcordRegistry.MINERAL_IDS`, `MINERALS`; ids match the family files, so
   `concord:hematite` is the item). No vanilla resource comes out of the ground (the owner's call):

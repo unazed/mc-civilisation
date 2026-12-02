@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,6 +51,8 @@ public final class LogisticsPage implements Page {
     private final Split split;
     private final Links links = new Links();
     private final Map<String, BuildingView> byId = new LinkedHashMap<>();
+    /** Which room (an index into the snapshot's rooms) a structure sharing one is in. */
+    private final Map<String, Integer> roomOf = new HashMap<>();
     private String shape = "";
     private UiContext ui;
     private boolean editable;
@@ -219,6 +222,12 @@ public final class LogisticsPage implements Page {
         return b.name().isEmpty() ? kind(b) : b.name();
     }
 
+    /** Whether two structures share a room: their goods change hands there without a walk. */
+    private boolean inRoom(String a, String b) {
+        Integer ra = roomOf.get(a);
+        return ra != null && ra.equals(roomOf.get(b));
+    }
+
     private static String metres(double blocks) {
         return Component.translatable("concord.screen.logistics.metres", Math.round(blocks)).getString();
     }
@@ -228,16 +237,28 @@ public final class LogisticsPage implements Page {
         StringBuilder sb = new StringBuilder();
         for (BuildingView b : s.buildings()) sb.append(b.block()).append(b.pos().asLong()).append(b.name()).append(';');
         for (LinkView l : s.links()) sb.append(l.from().asLong()).append('>').append(l.to().asLong()).append(l.carried()).append(Math.round(l.blocks())).append(';');
+        for (AdminSnapshotPayload.Room room : s.structures().rooms()) sb.append(room.members()).append(';');
         if (sb.toString().equals(shape)) return;
         shape = sb.toString();
         byId.clear();
+        roomOf.clear();
         List<Layout.Site> sites = new ArrayList<>();
         for (BuildingView b : s.buildings()) {
             if (b.block().equals(HOUSE)) continue;
             byId.put(key(b.pos()), b);
             sites.add(new Layout.Site(key(b.pos()), b.pos().getX(), b.pos().getZ()));
         }
-        Map<String, Layout.Cell> cells = Layout.place(sites, CELL);
+        List<List<String>> groups = new ArrayList<>();
+        for (AdminSnapshotPayload.Room room : s.structures().rooms()) {
+            List<String> ids = new ArrayList<>();
+            for (BlockPos p : room.members()) {
+                if (!byId.containsKey(key(p))) continue;
+                ids.add(key(p));
+                roomOf.put(key(p), groups.size());
+            }
+            groups.add(ids);
+        }
+        Map<String, Layout.Cell> cells = Layout.place(sites, groups, CELL);
         // One line for each pair of structures, whichever way and however their goods go.
         Map<String, Pair> pairs = new LinkedHashMap<>();
         Set<String> supplied = new HashSet<>();
@@ -258,7 +279,9 @@ public final class LogisticsPage implements Page {
         List<Graph.Edge> edges = new ArrayList<>();
         int i = 0;
         for (Pair p : pairs.values()) {
-            edges.add(new Graph.Edge(p.from, p.to, !p.carried, p.both, Double.isNaN(p.blocks) ? null : metres(p.blocks), routes.get(i++)));
+            String label = inRoom(p.from, p.to) ? Component.translatable("concord.screen.logistics.in_room").getString()
+                    : Double.isNaN(p.blocks) ? null : metres(p.blocks);
+            edges.add(new Graph.Edge(p.from, p.to, !p.carried, p.both, label, routes.get(i++)));
         }
         String missing = Component.translatable("concord.screen.logistics.missing").getString();
         List<Graph.Node> nodes = new ArrayList<>();
@@ -273,6 +296,7 @@ public final class LogisticsPage implements Page {
                     worked(b), imports && !supplied.contains(e.getKey()) ? missing : null));
         }
         graph.set(nodes, edges);
+        graph.groups(groups);
     }
 
     private Rect body(Rect a) {
@@ -416,12 +440,14 @@ public final class LogisticsPage implements Page {
         for (LinkView l : list) names.add(title(byId.get(key(in ? l.from() : l.to()))));
         for (LinkView l : list) {
             String other = key(in ? l.from() : l.to());
-            String length = !l.carried() ? Component.translatable("concord.screen.logistics.drawn").getString()
+            boolean here = inRoom(key(l.from()), key(l.to()));
+            String length = here ? Component.translatable("concord.screen.logistics.in_room").getString()
+                    : !l.carried() ? Component.translatable("concord.screen.logistics.drawn").getString()
                     : Double.isNaN(l.blocks()) ? "" : metres(l.blocks());
             int lw = ui.font().width(length), cut = editable ? ui.font().width("×") + 6 : 0;
             String name = Page.fit(ui.font(), title(byId.get(other)), Math.max(0, r.w() - lw - cut - 6), names);
             links.act(g, ui, Component.literal(name), r.x(), y, LINK, () -> graph.select(other));
-            if (l.carried() && !Double.isNaN(l.blocks())) {
+            if (!here && l.carried() && !Double.isNaN(l.blocks())) {
                 links.act(g, ui, Component.literal(length), r.right() - lw - cut, y, LINK,
                         () -> ClientState.showWalk(java.util.Optional.empty(), l.from(), l.to()));
             } else {

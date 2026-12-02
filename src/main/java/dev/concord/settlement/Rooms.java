@@ -66,6 +66,29 @@ public final class Rooms {
         return at == null || of(level, own).contains(RoomScanner.pack(at.getX(), at.getY(), at.getZ()));
     }
 
+    /** Stockpiles and bakehouses among buildings that share a room with another, a group a room, by position. */
+    public static java.util.List<dev.concord.network.AdminSnapshotPayload.Room> shared(ServerLevel level,
+                                                                                       java.util.List<dev.concord.network.AdminSnapshotPayload.BuildingView> buildings) {
+        Map<Long, java.util.List<BlockPos>> byRoom = new java.util.TreeMap<>();
+        for (dev.concord.network.AdminSnapshotPayload.BuildingView b : buildings) {
+            BlockPos c = b.pos();
+            if (!level.isLoaded(c)) continue;
+            Accessories.Home kind = Accessories.kindOf(level.getBlockState(c).getBlock());
+            if (kind != Accessories.Home.BAKEHOUSE && kind != Accessories.Home.STOCKPILE) continue;
+            Set<Long> cells = of(level, c);
+            if (cells.isEmpty()) continue;
+            long id = java.util.Collections.min(cells);
+            byRoom.computeIfAbsent(id, k -> new java.util.ArrayList<>()).add(c);
+        }
+        java.util.List<dev.concord.network.AdminSnapshotPayload.Room> out = new java.util.ArrayList<>();
+        for (java.util.List<BlockPos> members : byRoom.values()) {
+            if (members.size() < 2) continue;
+            members.sort(java.util.Comparator.comparingLong(BlockPos::asLong));
+            out.add(new dev.concord.network.AdminSnapshotPayload.Room(members));
+        }
+        return out;
+    }
+
     public static void clear() {
         CACHE.clear();
     }
