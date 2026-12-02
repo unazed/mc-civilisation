@@ -145,16 +145,15 @@ public final class Labour {
 
     // ---- what they're doing ----
 
-    /** Set by the farm goal: harvesting, sowing, hauling, tending; null clears it (waiting). */
+    /** Set by the farmer's work (FarmerWork): harvesting, sowing, hauling, tending; null clears it (waiting). */
     public static void setStatus(UUID villager, String status) {
         if (status == null) STATUS.remove(villager);
         else STATUS.put(villager, status);
     }
 
-    /** One of harvesting, sowing, hauling, tending, waiting, off_duty (off shift here, stranded) or away (no body). */
+    /** One of harvesting, sowing, hauling, tending, waiting or off_duty (off shift here): with a body or without. */
     public static String status(ServerLevel level, VillagerRecord v, BlockPos farm) {
-        if (v.entity() == null) return "away";
-        if (!farm.equals(Shifts.workingAt(level, v)) || Stranded.is(v.id())) return "off_duty";
+        if (!farm.equals(Shifts.workingAt(level, v))) return "off_duty";
         return STATUS.getOrDefault(v.id(), "waiting");
     }
 

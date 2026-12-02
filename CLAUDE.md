@@ -283,10 +283,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, its machines), `BakerWork` (a baker's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Marking`, `StructureInfo` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, its machines), `BakerWork` and `FarmerWork` (a baker's and a farmer's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Marking`, `StructureInfo` |
 | `sim` | Pure, unit-tested logic: `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (a quern's and an oven's work, a baker's fetch, the pass's batches, fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
-| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork`, `BakeWork` (walks `BakerWork`), `Study`); `Described` gives a goal a debug description |
+| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork` (walks `FarmerWork`), `BakeWork` (walks `BakerWork`), `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `block`, `menu` | Blocks; `MachineBlockEntity` with `QuernBlockEntity` and `OvenBlockEntity` (the stock and work inside a Quern or Oven); `StockpileMenu`, `MachineMenu` (a Quern's or Oven's slots, locked as a bakehouse's station) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
@@ -305,8 +305,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `Walking.length` at the walking pace × the day's multiplier, carried over passes). Hands are a
   `Carrier` (`ConcordVillager`, or `Unseen`'s kept in `ConcordData.hands`, saved, counted by
   `Logistics.carried`, handed to a new body in `Villagers.spawnBody`). Quern claims are by record id.
-  Not done yet: farmers without a body still use `Jobs.simulate` (time spent on harvests, drops
-  straight into the stockpiles, no tending bonus, no carry limit) and show "away".
+  Done for farmers too: `settlement/FarmerWork` is their plan (harvest and sow, tend, haul: the
+  old `FarmWorkGoal` logic over a `Carrier`), `FarmWorkGoal` only walks a body through it, and
+  `Unseen.farm` (from `Jobs.farmUnseen`) runs it without one: walks to and from the farm cost
+  `Walking.length`, hops from plot to plot the blocks between them (a path for every plot would
+  cost more than it tells), a plot tended takes its 60 ticks, and their patch gets `Labour.tend`
+  each pass on shift. `Jobs.harvest` only fills hands now (`Carrier.asHand` sows from them);
+  `Jobs.simulate` and `farms.simulatedHarvests` are gone, and nobody shows "away" at a farm.
+  Bakers and farmers have their own walkers in `Unseen` (`forgetBaking`, `forgetFarming`; `forget` drops both).
 - **Professions** (`sim/Professions`) are the one place each job's names live: profession id (saved,
   wage baskets), timetable block kind (saved), workplace kind (lang), tie order, heavy/light hunger,
   seated (a workplace seats no more than it wants), default hours (config `<block>Hours`) and
@@ -464,8 +470,6 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   are needed. The Jobs page shows worker-days ("7.9 / 7") rather than heads for that reason.
 
 ## Discussed but not built (don't start without being asked)
-
-- Farmers without a body through the same steps as bakers (the next slice of the body rule above).
 
 - Ore part 2: yields, depletion, mineral names, prospector's pick, research visibility.
 - Timekeeping tech (work hours and overwork costs) off the Workbench branch.

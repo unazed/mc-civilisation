@@ -681,11 +681,11 @@ public final class Bakehouses {
                 Economy.bakeWork(level.getServer(), s, v, w, 100);
             }
             if (Jobs.inPerson(level, v)) {
-                Unseen.forget(v.id());
+                Unseen.forgetBaking(v.id());
                 continue; // a baker in the world works with their own hands (BakeWorkGoal)
             }
             if (!here && (of(level, data, v) == null || Unseen.hands(level, data, v).carriedCount() == 0)) {
-                Unseen.forget(v.id());
+                Unseen.forgetBaking(v.id());
                 continue;
             }
             Unseen.bake(level, data, s, v, here ? 100 * Walking.workShare(level, data, s, v, w) : 100);

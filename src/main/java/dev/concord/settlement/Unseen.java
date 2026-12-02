@@ -19,8 +19,8 @@ import java.util.UUID;
 
 /**
  * Villagers working without a body in the world: past the settlement's cap of bodies, or with one
- * that's stranded. They go through the same steps as a villager on foot (BakerWork), at the same
- * machines and stockpiles with the same hands; only the walking between places isn't seen. Each
+ * that's stranded. They go through the same steps as a villager on foot (BakerWork, FarmerWork),
+ * at the same machines, plots and stockpiles with the same hands; only the walking between places isn't seen. Each
  * pass gives them its time, and a walk costs what it would take on foot: the path's length at the
  * walking speed, times the day's multiplier (Walking). A walk longer than a pass carries on into
  * the next.
@@ -44,9 +44,31 @@ public final class Unseen {
 
     private static final Map<UUID, Walker> WALKERS = new HashMap<>();
 
-    /** They have a body again, or nothing to do: what was under way is dropped. */
+    private static final class FarmWalker {
+        final FarmerWork work = new FarmerWork();
+        /** Where they are: the plot or stand spot last reached. */
+        BlockPos at;
+        /** Whether that's on the farm's ground: hops from plot to plot are costed as the crow flies. */
+        boolean inField;
+        double walkLeft = Double.NaN;
+    }
+
+    private static final Map<UUID, FarmWalker> FARMERS = new HashMap<>();
+
+    /** They're gone, or have a body again: whatever was under way is dropped. */
     public static void forget(UUID villager) {
         WALKERS.remove(villager);
+        FARMERS.remove(villager);
+    }
+
+    /** No baking for them to do unseen: what was under way is dropped. */
+    public static void forgetBaking(UUID villager) {
+        WALKERS.remove(villager);
+    }
+
+    /** No farming for them to do unseen: what was under way is dropped. */
+    public static void forgetFarming(UUID villager) {
+        if (FARMERS.remove(villager) != null) Labour.setStatus(villager, null);
     }
 
     /** A villager's hands: their body's, if they have one at all (stranded, say), else kept in the settlement's data. */
@@ -139,6 +161,62 @@ public final class Unseen {
             double used = work.arrive(level, data, s, v, hands, w.at, Math.min(ticks, MILL_PIECE));
             if (used > 0) {
                 ticks -= used; // still at the quern
+            } else {
+                ticks -= 1; // a step at a place takes a tick, as on foot
+                w.walkLeft = Double.NaN;
+            }
+        }
+    }
+
+    /**
+     * A farmer's pass of work: ticks of time, spent walking and at the plots and stockpiles as a
+     * farmer on foot would (FarmerWork). A walk to or from the farm costs its path's length; from
+     * plot to plot inside it, the blocks between them (the fields are open ground, and a path
+     * planned for every plot would cost more than it tells). While on shift their patch is
+     * tended, as a body's presence would.
+     */
+    public static void farm(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, double ticks) {
+        FarmWalker w = FARMERS.computeIfAbsent(v.id(), k -> new FarmWalker());
+        Carrier hands = hands(level, data, v);
+        BlockPos farm = Shifts.farmOf(level, data, v);
+        if (w.at == null) {
+            BlockPos near = farm == null ? null : Walking.standNear(level, farm);
+            w.at = near != null ? near : Walking.hallSpot(level, data, s);
+            w.inField = false;
+        }
+        if (w.at == null) return;
+        if (FarmerWork.onShiftAt(level, v) != null && !Stranded.is(v.id())) {
+            for (int i = 0; i < 5; i++) Labour.tend(level, v); // a pass is five of a body's 20-tick turns
+        }
+        Trace.TravelDay day = Walking.today(level, data, s, v);
+        double m = day == null ? TravelModule.Walking.DEFAULT.mean() : day.multiplier();
+        FarmerWork work = w.work;
+        for (int i = 0; i < STEPS && ticks > 0; i++) {
+            if (work.target() == null) {
+                if (!work.choose(level, data, s, v, hands, w.at)) return; // nothing to do, or a breather: this pass is spent
+                w.walkLeft = Double.NaN;
+            }
+            boolean toField = work.phase() != FarmerWork.Phase.HAUL;
+            if (Double.isNaN(w.walkLeft)) {
+                BlockPos to = work.target().key();
+                double blocks = w.inField && toField ? Math.max(1, w.at.distManhattan(to)) : Walking.length(level, w.at, to);
+                if (Double.isNaN(blocks)) {
+                    work.giveUp(level, data, s, v, hands, w.at);
+                    continue;
+                }
+                w.walkLeft = TravelModule.ticks(blocks, Walking.rules(), m);
+            }
+            if (w.walkLeft > 0) {
+                double step = Math.min(ticks, w.walkLeft);
+                w.walkLeft -= step;
+                ticks -= step;
+                if (w.walkLeft > 0) return; // still on the way
+                w.at = toField ? work.target().key() : spot(level, work.target());
+                w.inField = toField;
+            }
+            double used = work.arrive(level, data, s, v, hands, w.at, Math.min(ticks, FarmerWork.TEND_TICKS));
+            if (used > 0) {
+                ticks -= used; // still tending the plot
             } else {
                 ticks -= 1; // a step at a place takes a tick, as on foot
                 w.walkLeft = Double.NaN;

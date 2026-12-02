@@ -30,6 +30,22 @@ public interface Carrier {
     /** Takes up to n of an item out of what they carry. */
     List<ItemStack> uncarry(Item item, int n);
 
+    /** Their load as a sower's hand: seed is planted out of what they carry. */
+    default Planting.Hand asHand() {
+        Carrier self = this;
+        return new Planting.Hand() {
+            @Override
+            public List<ItemStack> holding() {
+                return self.carried();
+            }
+
+            @Override
+            public boolean useUp(Item seed) {
+                return !self.uncarry(seed, 1).isEmpty();
+            }
+        };
+    }
+
     /** A swing of the arm, for a body to be seen working; nothing without one. */
     default void gesture() {
     }

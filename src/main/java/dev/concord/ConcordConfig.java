@@ -160,10 +160,6 @@ public final class ConcordConfig {
             .comment("How much faster crops grow in a farmer's patch while they're at the farm by day.")
             .defineInRange("tendingBoost", 1.5, 1.0, 10.0);
 
-    public static final ModConfigSpec.IntValue FARM_SIMULATED_HARVESTS = BUILDER
-            .comment("Ripe crops a worker without a loaded body harvests every 5 seconds, before walking (to the stockpile, the Hall) takes its share.")
-            .defineInRange("simulatedHarvests", 2, 0, 64);
-
     public static final ModConfigSpec.IntValue FARM_CARRY = BUILDER
             .comment("Items a farmer carries before walking the harvest to the stockpile nearest the farm.")
             .defineInRange("carry", 64, 1, 4096);
