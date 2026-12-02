@@ -157,6 +157,54 @@ public final class ConcordRegistry {
     /** Milled wheat: what a Quern makes and an Oven bakes. */
     public static final DeferredItem<net.minecraft.world.item.Item> FLOUR = ITEMS.registerSimpleItem("flour");
 
+    /**
+     * Raw minerals as they come out of the ground, named as the deposit families name them
+     * ({@code data/concord/concord/family}), in the order the creative tab shows them. Coal, diamond,
+     * redstone, obsidian, basalt, amethyst, quartz and gold are vanilla's own items.
+     */
+    public static final List<String> MINERAL_IDS = List.of(
+            "hematite", "magnetite", "limonite", "siderite", "pyrite", "chalcopyrite", "malachite", "galena",
+            "sphalerite", "cassiterite", "wolframite", "chromite", "pentlandite", "bauxite", "pyrolusite",
+            "placer_gold", "graphite", "sulfur", "peat", "halite", "sylvite", "gypsum", "borax", "nitre",
+            "fluorite", "limestone", "dolomite", "marble", "pumice", "fireclay", "kaolin", "mica", "beryl",
+            "garnet", "jade", "lazurite");
+
+    public static final java.util.Map<String, DeferredItem<Item>> MINERALS = minerals();
+
+    private static java.util.Map<String, DeferredItem<Item>> minerals() {
+        java.util.Map<String, DeferredItem<Item>> items = new java.util.LinkedHashMap<>();
+        for (String id : MINERAL_IDS) items.put(id, ITEMS.registerSimpleItem(id));
+        return java.util.Collections.unmodifiableMap(items);
+    }
+
+    // ---- creative tab ----
+
+    public static final DeferredRegister<net.minecraft.world.item.CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Concord.MODID);
+
+    /** Everything the mod adds, in one tab. */
+    public static final DeferredHolder<net.minecraft.world.item.CreativeModeTab, net.minecraft.world.item.CreativeModeTab> TAB =
+            TABS.register("concord", () -> net.minecraft.world.item.CreativeModeTab.builder()
+                    .title(net.minecraft.network.chat.Component.translatable("itemGroup.concord"))
+                    .icon(() -> ConcordRegistry.TOWN_HALL_ITEM.get().getDefaultInstance())
+                    .displayItems((params, out) -> {
+                        out.accept(TOWN_HALL_ITEM);
+                        out.accept(STOCKPILE_ITEM);
+                        out.accept(HOUSE_ITEM);
+                        out.accept(FARM_ITEM);
+                        out.accept(GRANARY_ITEM);
+                        out.accept(BAKEHOUSE_ITEM);
+                        out.accept(QUERN_ITEM);
+                        out.accept(OVEN_ITEM);
+                        out.accept(STUDY_DESK_ITEM);
+                        out.accept(WORKBENCH_ITEM);
+                        out.accept(ConcordRegistry.MARKING_TOOL);
+                        out.accept(ConcordRegistry.DEBUG_TOOL);
+                        out.accept(FLOUR);
+                        MINERALS.values().forEach(out::accept);
+                    })
+                    .build());
+
     // ---- entities ----
 
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Concord.MODID);
@@ -209,6 +257,7 @@ public final class ConcordRegistry {
         COMPONENTS.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        TABS.register(modBus);
         MENUS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         ENTITIES.register(modBus);

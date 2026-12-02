@@ -264,6 +264,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   alone: `LabourValue.added`), not the wheat's value. A trace with a bakehouse in it won't replay
   exactly yet (Replay doesn't know processes). The chains page's milling and baking steps are built. Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
+- **Minerals and the creative tab:** the 36 raw minerals the deposit families name that vanilla has no
+  item for are plain items (`ConcordRegistry.MINERAL_IDS`, `MINERALS`; ids match the family files, so
+  `concord:hematite` is the item). Nothing makes or uses them yet. Their 16 × 16 textures are drawn by
+  `tools/textures/minerals.py` (Pillow; `python tools/textures/minerals.py <dir>` writes the PNGs and a
+  `_sheet.png` at 8× to look at): change a mineral there and copy its PNG into `textures/item`. Every
+  item of the mod is in the Concord creative tab (`ConcordRegistry.TAB`): add new ones to its list.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
