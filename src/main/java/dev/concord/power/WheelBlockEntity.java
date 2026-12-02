@@ -31,7 +31,13 @@ import java.util.Optional;
  */
 public class WheelBlockEntity extends KineticBlockEntity {
     /** N·s/m: a wet paddle's push for each m/s the water outruns it. Paddle mass (kg), placeholder. */
-    public static final double K = 100, PADDLE_MASS = 5, FLOW = 2, FALL = 4, RIVER = 0.4;
+    public static final double K = 100, FLOW = 2, FALL = 4, RIVER = 0.4;
+    /**
+     * kg of a paddle with its share of rim and spoke, and of the bare hub; the bearings' friction
+     * (μ) and the journal's radius (m): turning the wheel costs μ·m·g·r whatever its speed, so a
+     * big wheel costs more to keep turning. Placeholders.
+     */
+    public static final double PADDLE_MASS = 25, HUB_MASS = 20, BEARING = 0.05, JOURNAL = 0.15;
     /** kg of falling water a paddle catches and carries down (an overshot wheel's buckets), and g. */
     public static final double CAUGHT = 40, G = 9.81;
     private static final int SAMPLE = 20;
@@ -70,6 +76,16 @@ public class WheelBlockEntity extends KineticBlockEntity {
 
     public double inertia() {
         return 2 + Wheel.ring(radius).size() * PADDLE_MASS * radius * radius;
+    }
+
+    /** The wheel's mass (kg): the hub, and its paddles once assembled. */
+    public double mass() {
+        return HUB_MASS + (assembled() ? Wheel.ring(radius).size() * PADDLE_MASS : 0);
+    }
+
+    /** What its bearings take to keep it turning (N·m): heavier wheels, more. */
+    public double friction() {
+        return BEARING * mass() * G * JOURNAL;
     }
 
     private Direction.Axis axis() {

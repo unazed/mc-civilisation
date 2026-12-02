@@ -413,8 +413,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   its cell but has no collision, so paddles sweep through it: for shielding half a wheel from the
   current (`forceSolidOn` makes water treat it as solid; wheels only look at collision shapes). The tachometer on a hub adds a line from the last
   reading: not assembled, held still by a block (highlighted), no paddle wet, or wet paddles with
-  the water's push each way, the net and the free speed (so water cancelling itself shows). Inertia 2 + paddles × 5 kg
-  × r²; the hub is rated 2500 N·m. `client/WheelRenderer`: hub, a paddle at every ring cell lying
+  the water's push each way, the net and the free speed (so water cancelling itself shows). Mass 20 kg hub + 25 kg a paddle
+  (with its share of rim and spoke); inertia 2 + paddles × 25 × r²; bearing friction μ·m·g·r_journal
+  (0.05, 0.15 m, the owner's ask): 16 N·m at radius 1 up to 60 at radius 4. The hub is rated 2500 N·m. `client/WheelRenderer`: hub, a paddle at every ring cell lying
   along its spoke, all turning. Numbers are placeholders. Next: the windmill (sails on the same
   pattern, the wind field). The stress view (the owner asked
   for room for it before the blocks): holding the tachometer tints every part of the networks

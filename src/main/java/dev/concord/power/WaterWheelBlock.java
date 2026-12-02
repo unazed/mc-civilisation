@@ -64,10 +64,9 @@ public class WaterWheelBlock extends KineticBlock {
 
     @Override
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        if (!(level.getBlockEntity(pos) instanceof WheelBlockEntity w) || !w.assembled()) {
-            return new Kinetics.Part(pos.asLong(), 1, RATING, 0, 0, FRICTION);
-        }
-        double friction = w.obstructed() ? 1e9 : FRICTION; // something in the way holds it still
+        if (!(level.getBlockEntity(pos) instanceof WheelBlockEntity w)) return new Kinetics.Part(pos.asLong(), 1, RATING, 0, 0, FRICTION);
+        if (!w.assembled()) return new Kinetics.Part(pos.asLong(), 1, RATING, 0, 0, w.friction());
+        double friction = w.obstructed() ? 1e9 : w.friction(); // something in the way holds it still
         return new Kinetics.Part(pos.asLong(), w.inertia(), RATING, w.drive(), w.drag(), friction);
     }
 
