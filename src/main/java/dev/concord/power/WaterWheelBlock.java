@@ -93,8 +93,15 @@ public class WaterWheelBlock extends KineticBlock {
             return InteractionResult.CONSUME;
         }
         var refused = w.assemble(sl);
-        player.displayClientMessage(refused.orElse(Component.translatable("concord.wheel.assembled",
-                Wheel.ring(w.radius()).size(), 2 * w.radius() + 1)), true);
+        if (refused.isPresent()) {
+            player.displayClientMessage(refused.get().reason(), true);
+            if (refused.get().at() != null && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
+                        new dev.concord.network.HighlightPayload(java.util.List.of(refused.get().at()), true));
+            }
+        } else {
+            player.displayClientMessage(Component.translatable("concord.wheel.assembled", Wheel.ring(w.radius()).size(), 2 * w.radius() + 1), true);
+        }
         return InteractionResult.CONSUME;
     }
 

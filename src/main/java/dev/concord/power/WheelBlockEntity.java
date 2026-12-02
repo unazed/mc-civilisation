@@ -72,8 +72,12 @@ public class WheelBlockEntity extends KineticBlockEntity {
 
     // ---- assembly ----
 
+    /** Why a wheel won't assemble, and the block at fault (null when it's no one place). */
+    public record Refusal(Component reason, BlockPos at) {
+    }
+
     /** Takes the ring of paddles round the hub into the wheel, or says why it can't. */
-    public Optional<Component> assemble(ServerLevel level) {
+    public Optional<Refusal> assemble(ServerLevel level) {
         Direction.Axis axis = axis();
         BlockPos hub = getBlockPos();
         int best = 0, found = 0;
@@ -85,18 +89,20 @@ public class WheelBlockEntity extends KineticBlockEntity {
                 best = r;
             }
         }
-        if (best == 0) return Optional.of(Component.translatable("concord.wheel.none"));
+        if (best == 0) return Optional.of(new Refusal(Component.translatable("concord.wheel.none"), null));
         for (int[] d : Wheel.ring(best)) {
             BlockPos p = Wheel.at(hub, axis, d[0], d[1]);
-            if (!level.getBlockState(p).is(ConcordRegistry.PADDLE.get())) return Optional.of(Component.translatable("concord.wheel.gap", p.toShortString()));
+            if (!level.getBlockState(p).is(ConcordRegistry.PADDLE.get())) return Optional.of(new Refusal(Component.translatable("concord.wheel.gap", p.toShortString()), p));
         }
         for (int a = -Wheel.MAX - 1; a <= Wheel.MAX + 1; a++) {
             for (int c = -Wheel.MAX - 1; c <= Wheel.MAX + 1; c++) {
                 BlockPos p = Wheel.at(hub, axis, a, c);
                 if (!Wheel.onRing(a, c, best) && level.getBlockState(p).is(ConcordRegistry.PADDLE.get())) {
-                    return Optional.of(Component.translatable("concord.wheel.stray", p.toShortString()));
+                    return Optional.of(new Refusal(Component.translatable("concord.wheel.stray", p.toShortString()), p));
                 }
-                if (Wheel.inside(a, c, best) && Wheel.solid(level, p)) return Optional.of(Component.translatable("concord.wheel.inside", p.toShortString()));
+                if (Wheel.inside(a, c, best) && Wheel.solid(level, p)) {
+                    return Optional.of(new Refusal(Component.translatable("concord.wheel.inside", p.toShortString()), p));
+                }
             }
         }
         for (int[] d : Wheel.ring(best)) level.setBlock(Wheel.at(hub, axis, d[0], d[1]), Blocks.AIR.defaultBlockState(), 3);
