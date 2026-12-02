@@ -243,6 +243,16 @@ public final class ConcordRegistry {
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> OVEN_MENU = MENUS.register("oven",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.OVEN, id, inv, extra)));
 
+    // ---- points of interest ----
+
+    public static final DeferredRegister<net.minecraft.world.entity.ai.village.poi.PoiType> POIS =
+            DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, Concord.MODID);
+
+    /** Study Desks, so a settlement finds its desks anywhere in its claim without scanning it. */
+    public static final DeferredHolder<net.minecraft.world.entity.ai.village.poi.PoiType, net.minecraft.world.entity.ai.village.poi.PoiType> DESK_POI =
+            POIS.register("study_desk", () -> new net.minecraft.world.entity.ai.village.poi.PoiType(
+                    java.util.Set.copyOf(STUDY_DESK.get().getStateDefinition().getPossibleStates()), 0, 1));
+
     // ---- block entities ----
 
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
@@ -278,6 +288,7 @@ public final class ConcordRegistry {
         TABS.register(modBus);
         MENUS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        POIS.register(modBus);
         ENTITIES.register(modBus);
         modBus.addListener(EntityAttributeCreationEvent.class,
                 e -> e.put(VILLAGER.get(), ConcordVillager.createAttributes().build()));

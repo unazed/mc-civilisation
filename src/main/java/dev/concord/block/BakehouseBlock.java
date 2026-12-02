@@ -61,6 +61,10 @@ public class BakehouseBlock extends Block implements ControllerBlock {
             player.sendSystemMessage(Component.translatable("concord.bakehouse.broken"));
             return;
         }
+        if (dev.concord.settlement.Accessories.isHallRoom(sl, data, room)) {
+            player.sendSystemMessage(Component.translatable("concord.structure.in_hall"));
+            return;
+        }
         List<Box> working = Marking.defaultWorking(sl, pos, RoomCheck.space(sl, room));
         data.setMarks(dim, pos, working);
         DebugLog.log(sl.getServer(), "controller", "Bakehouse placed at " + pos.toShortString() + " in " + s.get().name()

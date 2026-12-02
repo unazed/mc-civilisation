@@ -64,6 +64,10 @@ public class StockpileBlock extends Block implements ControllerBlock {
             player.sendSystemMessage(Component.translatable("concord.stockpile.broken"));
             return;
         }
+        if (dev.concord.settlement.Accessories.isHallRoom(sl, data, room)) {
+            player.sendSystemMessage(Component.translatable("concord.structure.in_hall"));
+            return;
+        }
         List<Box> working = Marking.defaultWorking(sl, pos, RoomCheck.space(sl, room));
         data.setMarks(SettlementService.dimensionId(sl), pos, working);
         DebugLog.log(sl.getServer(), "controller", "Stockpile placed at " + pos.toShortString() + " in " + s.get().name()

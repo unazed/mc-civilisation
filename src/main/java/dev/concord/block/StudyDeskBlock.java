@@ -53,10 +53,11 @@ public class StudyDeskBlock extends Block {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) {
-            Optional<Settlement> s = Accessories.hallOf(sl, ConcordData.get(sl.getServer()), pos);
+            Optional<Settlement> s = ConcordData.get(sl.getServer()).claimOwner(
+                    dev.concord.settlement.SettlementService.dimensionId(sl), net.minecraft.world.level.ChunkPos.asLong(pos));
             player.sendSystemMessage(s.isPresent()
                     ? Component.translatable("concord.desk.placed", s.get().name())
-                    : Component.translatable("concord.accessory.outside_hall", Component.translatable("block.concord.study_desk")));
+                    : Component.translatable("concord.desk.outside_claim"));
         }
     }
 

@@ -50,6 +50,14 @@ public final class SettlementIntegrity {
     }
 
     private static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (event.getLevel() instanceof ServerLevel sl) {
+            var refused = Accessories.refusal(sl, event.getPos(), event.getPlacedBlock().getBlock());
+            if (refused.isPresent()) {
+                event.setCanceled(true);
+                if (event.getEntity() instanceof ServerPlayer player) player.displayClientMessage(refused.get(), true);
+                return;
+            }
+        }
         if (event.getLevel() instanceof Level level) {
             queue(level, event.getPos());
             if (level instanceof ServerLevel sl) {

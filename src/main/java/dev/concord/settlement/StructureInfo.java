@@ -75,6 +75,9 @@ public final class StructureInfo {
                 ? Component.translatable("concord.structure.room_ok", room.volume()).withStyle(ChatFormatting.GREEN)
                 : Component.translatable("concord.structure.room_broken",
                 Component.translatable("concord.integrity.reason." + room.outcome().name().toLowerCase())).withStyle(ChatFormatting.RED));
+        if (!farm && room.ok() && !(block instanceof TownHallBlock) && Accessories.isHallRoom(level, data, room)) {
+            lines.add(Component.translatable("concord.structure.in_hall").withStyle(ChatFormatting.RED));
+        }
         if (!farm && room.ok()) {
             Set<Long> space = RoomCheck.space(level, room);
             int working = RoomBoxes.clip(space, data.marks(dim, pos)).size();

@@ -89,6 +89,7 @@ public final class Stockpile {
         if (!room.ok()) {
             return Optional.of("concord.stockpile.broken");
         }
+        if (Accessories.isHallRoom(level, ConcordData.get(level.getServer()), room)) return Optional.of("concord.structure.in_hall");
         if (ConcordData.get(level.getServer()).marks(SettlementService.dimensionId(level), controller).isEmpty()) {
             return Optional.of("concord.stockpile.no_space");
         }

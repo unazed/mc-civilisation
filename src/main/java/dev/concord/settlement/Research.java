@@ -40,17 +40,23 @@ public final class Research {
 
     // ---- desks ----
 
-    /** Study Desks in a settlement's Town Hall working space that have somewhere to stand. */
+    /**
+     * Study Desks a settlement can staff: anywhere in its claim (found through the desk's point of
+     * interest, so nothing has to be scanned) outside every working space, with somewhere to stand.
+     */
     public static List<BlockPos> desks(ServerLevel level, ConcordData data, Settlement s) {
         List<BlockPos> out = new ArrayList<>();
-        if (!level.isLoaded(s.townHall())) return out;
-        Set<Long> working = Accessories.hallWorking(level, data, s);
-        for (long p : working) {
-            BlockPos pos = Farms.unpack(p);
-            if (level.getBlockState(pos).getBlock() instanceof StudyDeskBlock
-                    && Access.destination(level, pos, List.of(pos), working) != null) {
-                out.add(pos);
-            }
+        if (!s.dimension().equals(SettlementService.dimensionId(level))) return out;
+        net.minecraft.world.entity.ai.village.poi.PoiManager poi = level.getPoiManager();
+        for (long c : s.chunks()) {
+            net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(c);
+            if (!level.hasChunk(cp.x, cp.z)) continue;
+            poi.getInChunk(h -> h.is(dev.concord.ConcordRegistry.DESK_POI.getKey()), cp,
+                            net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY)
+                    .map(net.minecraft.world.entity.ai.village.poi.PoiRecord::getPos)
+                    .filter(pos -> isDesk(level, pos) && Accessories.areaAt(level, data, pos).isEmpty()
+                            && deskDestination(level, data, s, pos) != null)
+                    .forEach(pos -> out.add(pos.immutable()));
         }
         out.sort(java.util.Comparator.comparingLong(BlockPos::asLong));
         return out;
@@ -58,7 +64,11 @@ public final class Research {
 
     /** Beside the desk, never on it. */
     public static Access.Destination deskDestination(ServerLevel level, ConcordData data, Settlement s, BlockPos desk) {
-        Access.Destination d = Access.destination(level, desk, List.of(desk), Accessories.hallWorking(level, data, s));
+        Set<Long> near = new java.util.HashSet<>();
+        for (BlockPos p : BlockPos.betweenClosed(desk.offset(-2, -2, -2), desk.offset(2, 2, 2))) {
+            near.add(dev.concord.room.RoomScanner.pack(p.getX(), p.getY(), p.getZ()));
+        }
+        Access.Destination d = Access.destination(level, desk, List.of(desk), near);
         if (d == null) return null;
         List<BlockPos> beside = d.spots().stream().filter(c -> !c.equals(desk.above())).toList();
         return beside.isEmpty() ? null : new Access.Destination(d.key(), d.blocks(), beside);
@@ -75,10 +85,14 @@ public final class Research {
 
     /** Right-clicking a desk: who works it, their skill, and their rate. */
     public static Component deskStatus(ServerLevel level, ConcordData data, BlockPos desk) {
-        Optional<Settlement> s = Accessories.hallOf(level, data, desk);
-        if (s.isEmpty()) {
-            return Component.translatable("concord.accessory.outside_hall", Component.translatable("block.concord.study_desk"));
+        Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(desk));
+        if (s.isEmpty()) return Component.translatable("concord.desk.outside_claim");
+        Optional<BlockPos> area = Accessories.areaAt(level, data, desk);
+        if (area.isPresent()) {
+            return Component.translatable("concord.accessory.wrong_area", Component.translatable("block.concord.study_desk"),
+                    level.getBlockState(area.get()).getBlock().getName());
         }
+        if (deskDestination(level, data, s.get(), desk) == null) return Component.translatable("concord.desk.no_stand");
         for (VillagerRecord v : data.villagersOf(s.get())) {
             if (Shifts.placesOf(data, v).contains(desk)) {
                 Techs.Skill skill = Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.id()));

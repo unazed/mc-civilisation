@@ -67,6 +67,10 @@ public class HouseBlock extends Block implements ControllerBlock {
             player.sendSystemMessage(Component.translatable("concord.house.broken"));
             return;
         }
+        if (dev.concord.settlement.Accessories.isHallRoom(sl, data, room)) {
+            player.sendSystemMessage(Component.translatable("concord.structure.in_hall"));
+            return;
+        }
         Set<Long> space = RoomCheck.space(sl, room);
         List<Box> working = Marking.defaultWorking(sl, pos, space);
         data.setMarks(SettlementService.dimensionId(sl), pos, working);

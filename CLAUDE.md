@@ -294,6 +294,27 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   alone: `LabourValue.added`), not the wheat's value. A trace with a bakehouse in it won't replay
   exactly yet (Replay doesn't know processes). The chains page's milling and baking steps are built. Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
+- **Rooms (in slices).** Agreed design (2026-12-02, the owner's calls): controllers stop owning a
+  room. A room (the structural area) only has to pass the enclosure check; several controllers may
+  share one, each with its own marked working space, which can't overlap another's and can't hold
+  an accessory of another kind. A controller is a logical grouping of its accessories (a Bakehouse
+  groups querns and ovens, later cake and other milled food), with its own imports and exports.
+  Houses stay as they are (beds). Farms and Mines stay their own structures (land, not a room). The
+  Town Hall is the settlement's anchor and its room is its own: no other controller may share it,
+  and its only accessory is the Workbench. Study Desks go anywhere in the claim, outside every
+  working space. Fresh world expected. Slices: 1 (done) the rules: `Accessories.homeOf`/`kindOf`/
+  `belongs` (Workbench to the hall, Quern and Oven to a Bakehouse, Granary to a Stockpile, the Study
+  Desk to none), placing an accessory in another kind's working space is refused
+  (`Accessories.refusal` from `SettlementIntegrity.onPlace`), marking over one is refused
+  (`concord.mark.rejected.foreign`) and a new controller's default space leaves them out, a
+  Stockpile, Bakehouse or House in the hall's room has the problem `concord.structure.in_hall`
+  (`Accessories.isHallRoom`), and desks are found through a point of interest (`ConcordRegistry.DESK_POI`,
+  `Research.desks` asks the claim's loaded chunks). 2: controllers sharing a room trade goods in
+  place: a link between them costs no walk (hauls and fetches stop there without walking). 3: the
+  Logistics page: a room with two or more controllers is drawn as a box around them (only a visual
+  grouping, never a node); a room with one controller is just that controller, as now. While a line
+  is pulled every controller that can take one of its goods lights up and the rest dim; the drop is
+  onto one controller. Links inside a room are dashed and the side panel says "in room". 4: docs.
 - **Minerals and the creative tab:** every raw mineral the deposit families name is a plain item of
   the mod (46: `ConcordRegistry.MINERAL_IDS`, `MINERALS`; ids match the family files, so
   `concord:hematite` is the item). No vanilla resource comes out of the ground (the owner's call):

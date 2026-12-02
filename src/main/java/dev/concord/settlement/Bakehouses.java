@@ -64,6 +64,7 @@ public final class Bakehouses {
     public static Optional<String> problem(ServerLevel level, BlockPos controller) {
         RoomScanner.Result room = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
         if (!room.ok()) return Optional.of("concord.bakehouse.broken");
+        if (Accessories.isHallRoom(level, ConcordData.get(level.getServer()), room)) return Optional.of("concord.structure.in_hall");
         if (ConcordData.get(level.getServer()).marks(SettlementService.dimensionId(level), controller).isEmpty()) {
             return Optional.of("concord.bakehouse.no_space");
         }

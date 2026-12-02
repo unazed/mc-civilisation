@@ -43,12 +43,21 @@ public final class Marking {
 
     /**
      * A new structure's working boundary: its whole room, minus any part already used by another
-     * structure's working boundary. Can be empty if the room is fully taken.
+     * structure's working boundary and any accessory of another kind. Can be empty if the room is
+     * fully taken.
      */
     public static List<Box> defaultWorking(ServerLevel level, BlockPos controller, Set<Long> room) {
         ConcordData data = ConcordData.get(level.getServer());
         List<Box> others = data.otherMarksNear(SettlementService.dimensionId(level), controller, OVERLAP_SEARCH);
-        return RoomBoxes.decompose(RoomBoxes.unclaimed(room, others));
+        Set<Long> free = new java.util.HashSet<>(RoomBoxes.unclaimed(room, others));
+        free.removeIf(p -> foreign(level, controller, p));
+        return RoomBoxes.decompose(free);
+    }
+
+    /** Whether a cell holds an accessory that can't stand in this controller's working space. */
+    private static boolean foreign(ServerLevel level, BlockPos controller, long p) {
+        BlockPos pos = new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p));
+        return !Accessories.belongs(level.getBlockState(pos).getBlock(), level.getBlockState(controller).getBlock());
     }
 
     private Marking() {
@@ -193,6 +202,15 @@ public final class Marking {
             player.displayClientMessage(Component.translatable("concord.mark.rejected." + result.verdict().name().toLowerCase(),
                     ConcordConfig.MAX_MARK_SIDE.get(), ConcordConfig.MAX_MARKED_VOLUME.get(), result.box() + 1), true);
             return;
+        }
+        for (int i = 0; i < draft.size(); i++) {
+            for (long p : RoomBoxes.clip(room.get(), List.of(draft.get(i)))) {
+                if (!foreign(level, controller, p)) continue;
+                BlockPos at = new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p));
+                player.displayClientMessage(Component.translatable("concord.mark.rejected.foreign", i + 1,
+                        level.getBlockState(at).getBlock().getName(), level.getBlockState(controller).getBlock().getName()), true);
+                return;
+            }
         }
         boolean farm = Farms.isFarm(level, controller);
         List<Box> merged;

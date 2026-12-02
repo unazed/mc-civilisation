@@ -156,7 +156,7 @@ public final class Homes {
         double makeshiftQuality = ConcordConfig.MAKESHIFT_HOUSING.get();
         for (BlockPos c : controllers) {
             RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
-            if (!room.ok()) continue;
+            if (!room.ok() || Accessories.isHallRoom(level, data, room)) continue;
             Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(dim, c));
             List<Access.Destination> beds = new ArrayList<>();
             List<BlockPos> blocked = new ArrayList<>();
