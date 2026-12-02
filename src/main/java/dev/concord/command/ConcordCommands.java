@@ -35,7 +35,7 @@ import java.util.Optional;
  * delete / assign; villagers reset (back to the starting villagers); villager info, fatigue and birth (a child born at once) for
  * testing; market clear (the Market page's history: all of it, or one item's); time set / query in clock time; trace
  * start / stop / status to record the economy's steps (see settlement.Traces); forecast export / run
- * (see settlement.Forecasts).
+ * (see settlement.Forecasts); deposit here / dig / survey / reset for the chunk you stand in (see settlement.Mines).
  */
 public final class ConcordCommands {
     private ConcordCommands() {
@@ -82,6 +82,12 @@ public final class ConcordCommands {
                                 .suggests((ctx, b) -> SharedSuggestionProvider.suggest(marketItems(ctx.getSource()), b))
                                 .executes(ctx -> clearMarket(ctx,
                                         net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx, "item").toString())))))
+                .then(Commands.literal("deposit")
+                        .then(Commands.literal("here").executes(ConcordCommands::depositHere))
+                        .then(Commands.literal("dig").then(Commands.argument("hours", DoubleArgumentType.doubleArg(0, 100000))
+                                .executes(ConcordCommands::depositDig)))
+                        .then(Commands.literal("survey").executes(ConcordCommands::depositSurvey))
+                        .then(Commands.literal("reset").executes(ConcordCommands::depositReset)))
                 .then(Commands.literal("time")
                         .then(Commands.literal("query").executes(ConcordCommands::queryTime))
                         .then(Commands.literal("set").then(Commands.argument("hour", IntegerArgumentType.integer(0, 23))
@@ -245,6 +251,66 @@ public final class ConcordCommands {
         long t = src.getLevel().getDayTime();
         src.sendSuccess(() -> Component.translatable("concord.command.time.query", Timetables.clock(t), Math.floorDiv(t, 24000L) + 1), false);
         return (int) Math.floorMod(t, 24000L);
+    }
+
+    // ---- deposits ----
+
+    private static Component mineral(String id) {
+        net.minecraft.world.item.Item item = dev.concord.settlement.Mines.item(id);
+        return item == null ? Component.literal(id) : item.getDescription();
+    }
+
+    private static String units(double v) {
+        return v < 10 ? String.format(java.util.Locale.ROOT, "%.1f", v) : String.format(java.util.Locale.ROOT, "%,.0f", v);
+    }
+
+    /** What the chunk the player stands in holds now. */
+    private static int depositHere(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        ServerPlayer p = src.getPlayerOrException();
+        net.minecraft.world.level.ChunkPos chunk = p.chunkPosition();
+        List<dev.concord.sim.mining.Geology.Lode> lodes = dev.concord.settlement.Mines.lodes(p.serverLevel(), chunk);
+        src.sendSuccess(() -> Component.translatable("concord.command.deposit.here", chunk.x, chunk.z), false);
+        for (dev.concord.sim.mining.Geology.Lode l : lodes) {
+            src.sendSuccess(() -> Component.translatable("concord.command.deposit.line", mineral(l.mineral()),
+                    Component.translatable("concord.reading." + dev.concord.sim.mining.Reading.of(l.now()).name().toLowerCase(java.util.Locale.ROOT)),
+                    units(l.left()), String.format(java.util.Locale.ROOT, "%.2f", l.rate())), false);
+        }
+        return lodes.size();
+    }
+
+    /** Digs the player's chunk for that many miner-hours, everything by what's there. */
+    private static int depositDig(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        ServerPlayer p = src.getPlayerOrException();
+        double hours = DoubleArgumentType.getDouble(ctx, "hours");
+        java.util.Map<String, Double> dug = dev.concord.settlement.Mines.dig(p.serverLevel(), p.chunkPosition(), java.util.Map.of(), hours);
+        src.sendSuccess(() -> Component.translatable("concord.command.deposit.dug", units(hours)), true);
+        dug.forEach((m, u) -> src.sendSuccess(() -> Component.translatable("concord.command.deposit.dug_line", mineral(m), units(u)), false));
+        return dug.size();
+    }
+
+    /** Has the player's colony look at the chunk, and says what it now knows. */
+    private static int depositSurvey(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        ServerPlayer p = src.getPlayerOrException();
+        net.minecraft.world.level.ChunkPos chunk = p.chunkPosition();
+        dev.concord.sim.mining.Survey s = dev.concord.settlement.Mines.survey(p.serverLevel(), c.get(), chunk);
+        src.sendSuccess(() -> Component.translatable("concord.command.deposit.surveyed", chunk.x, chunk.z), true);
+        s.abundance().keySet().forEach(m -> src.sendSuccess(() -> Component.translatable("concord.command.deposit.survey_line", mineral(m),
+                Component.translatable("concord.reading." + s.reading(m).name().toLowerCase(java.util.Locale.ROOT))), false));
+        return s.abundance().size();
+    }
+
+    /** Puts back everything taken out of the player's chunk. */
+    private static int depositReset(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        ServerPlayer p = src.getPlayerOrException();
+        ConcordData.get(src.getServer()).forgetTaken(dev.concord.settlement.SettlementService.dimensionId(p.serverLevel()), p.chunkPosition().toLong());
+        src.sendSuccess(() -> Component.translatable("concord.command.deposit.reset"), true);
+        return 1;
     }
 
     // ---- market ----

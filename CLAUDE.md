@@ -270,6 +270,31 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `tools/textures/minerals.py` (Pillow; `python tools/textures/minerals.py <dir>` writes the PNGs and a
   `_sheet.png` at 8× to look at): change a mineral there and copy its PNG into `textures/item`. Every
   item of the mod is in the Concord creative tab (`ConcordRegistry.TAB`): add new ones to its list.
+- **Mining (in slices).** Agreed design (the owner's calls): extraction is abstract, a chunk's stock is a
+  number and nothing in the world is dug. A mine works the one chunk its controller is in. Its only
+  structural rule is a 3 × 3 shaft from under the controller down to bedrock (no room, no working
+  space), which reaches every family's depth band. Miners walk to the controller and work unseen for
+  the shift (their body put away, the `Unseen` way), coming up with full hands, for the meal and at the
+  end. What's dug is shares by mineral like a crop mix; until the chief sets one, everything by what's
+  there, trace included. A mine on no deposit works the trace minerals at 0.2×. A colony knows a chunk
+  once the prospector's pick has read it or a mine there has been manned; until then the mine doesn't
+  say what it has. Slice 1 (done): the model and the saved data. `sim/mining`: `Geology` (units a
+  chunk holds: a fundamental mineral's trace is 200 × its rarity and never runs out, a perfect core
+  is 437.5× that, so 70,000 of iron; a family's main mineral is as abundant as the family, a
+  companion that × its ratio, the richest family counts; `Lode`: start, left, abundance now, rate
+  0.2 + 1.8a, `less`), `Digging` (`PER_HOUR` 8 units a miner-hour at rate 1, a placeholder; `natural`
+  shares, `shares` from a mix, `dig`), `Reading` (the verbal scale) and `Survey` (a chunk's
+  abundances as they were when looked at). The vanilla ores' trace minerals are hematite (iron),
+  malachite (copper), lazurite (lapis) and beryl (emerald) beside coal, redstone, gold and diamond;
+  rarities beyond the design page's eight are placeholders in `Geology`. `ConcordData.taken` (per
+  dimension and chunk, by mineral: only what's been taken is saved) and `Colony`'s surveys;
+  `settlement/Mines` (`lodes`, `dig`, `survey`, `known`, `item`: coal, diamond, redstone, obsidian,
+  basalt, amethyst, quartz and gold are vanilla's items, raw gold for gold). `/concord deposit
+  here|dig <hours>|survey|reset` works the chunk you stand in. Next: slice 2, the prospector's pick
+  (the clicked chunk, a verbal reading, writes the colony's survey); slice 3, the mine (controller,
+  shaft check, miner profession in `Professions`, `MinerWork`, exports by the logistics rules, its
+  screen after a mock-up). Open: hematite, malachite, lazurite and beryl have no use yet, so a
+  trace mine's only useful output today is coal.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
@@ -289,8 +314,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, its machines), `BakerWork` and `FarmerWork` (a baker's and a farmer's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (a quern's and an oven's work, a baker's fetch, the pass's batches, fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, its machines), `BakerWork` and `FarmerWork` (a baker's and a farmer's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Mines` (what a chunk holds now, digging it, a colony's surveys), `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (a quern's and an oven's work, a baker's fetch, the pass's batches, fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes`; `sim/mining`: `Geology`, `Digging`, `Reading`, `Survey` |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork` (walks `FarmerWork`), `BakeWork` (walks `BakerWork`), `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
@@ -490,7 +515,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 ## Discussed but not built (don't start without being asked)
 
-- Ore part 2: yields, depletion, mineral names, prospector's pick, research visibility.
+- Ore part 2: mining is being built (see Mining above). Still only discussed: hand mining depleting
+  deposits, host rock drops, mineral names on vanilla ore blocks, the later survey tools, research visibility.
 - Where the Timekeeping tech sits in the research web (it exists, granted by command for now).
 - Freezing or versioning the deposit layout so updates don't change existing worlds (declined for now).
 - Zoning: marking internal job zones (where to eat, etc.).

@@ -813,5 +813,18 @@
   "item.concord.beryl": "Beryl",
   "item.concord.garnet": "Garnet",
   "item.concord.jade": "Jade",
-  "item.concord.lazurite": "Lazurite"
+  "item.concord.lazurite": "Lazurite",
+  "concord.reading.trace": "trace amounts",
+  "concord.reading.little": "little",
+  "concord.reading.some": "some",
+  "concord.reading.moderate": "moderate",
+  "concord.reading.plenty": "plenty",
+  "concord.reading.abundant": "abundant",
+  "concord.command.deposit.here": "Chunk %s, %s holds:",
+  "concord.command.deposit.line": "  %s: %s, %s left, %s×",
+  "concord.command.deposit.dug": "%s miner-hours dug:",
+  "concord.command.deposit.dug_line": "  %s: %s",
+  "concord.command.deposit.surveyed": "Your colony has surveyed chunk %s, %s:",
+  "concord.command.deposit.survey_line": "  %s: %s",
+  "concord.command.deposit.reset": "This chunk's deposits are as the seed made them again."
 }

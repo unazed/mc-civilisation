@@ -103,6 +103,17 @@ public final class Colony {
         return timetables.removeIf(t -> t.name().equals(name));
     }
 
+    /** What the colony knows of the ground: per dimension, per chunk (ChunkPos.toLong), as it was when looked at. */
+    private final java.util.Map<String, java.util.Map<Long, dev.concord.sim.mining.Survey>> surveys = new java.util.HashMap<>();
+
+    java.util.Optional<dev.concord.sim.mining.Survey> survey(String dimension, long chunk) {
+        return java.util.Optional.ofNullable(surveys.getOrDefault(dimension, java.util.Map.of()).get(chunk));
+    }
+
+    void putSurvey(String dimension, long chunk, dev.concord.sim.mining.Survey s) {
+        surveys.computeIfAbsent(dimension, k -> new java.util.HashMap<>()).put(chunk, s);
+    }
+
     /** Settlement ids in founding order. */
     public List<UUID> settlements() {
         return settlements;
@@ -134,6 +145,18 @@ public final class Colony {
             ev.add(t);
         }
         tag.put("events", ev);
+        ListTag sv = new ListTag();
+        surveys.forEach((dim, chunks) -> chunks.forEach((chunk, s) -> {
+            CompoundTag t = new CompoundTag();
+            t.putString("dimension", dim);
+            t.putLong("chunk", chunk);
+            t.putLong("time", s.time());
+            CompoundTag m = new CompoundTag();
+            s.abundance().forEach(m::putDouble);
+            t.put("minerals", m);
+            sv.add(t);
+        }));
+        tag.put("surveys", sv);
         return tag;
     }
 
@@ -185,6 +208,13 @@ public final class Colony {
             c.timetables.add(loadWeek((CompoundTag) t));
         }
         if (tag.contains("standard")) c.standard = loadWeek(tag.getCompound("standard"));
+        for (Tag t : tag.getList("surveys", Tag.TAG_COMPOUND)) {
+            CompoundTag s = (CompoundTag) t;
+            java.util.Map<String, Double> minerals = new java.util.TreeMap<>();
+            CompoundTag m = s.getCompound("minerals");
+            for (String k : m.getAllKeys()) minerals.put(k, m.getDouble(k));
+            c.putSurvey(s.getString("dimension"), s.getLong("chunk"), new dev.concord.sim.mining.Survey(s.getLong("time"), minerals));
+        }
         return c;
     }
 

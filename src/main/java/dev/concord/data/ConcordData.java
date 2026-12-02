@@ -66,6 +66,8 @@ public final class ConcordData extends SavedData {
     private final Map<String, Map<Long, Long>> heat = new HashMap<>();
     /** What villagers without a body are carrying, by villager. */
     private final Map<UUID, List<ItemStack>> hands = new HashMap<>();
+    /** Units taken out of the ground so far: per dimension, per chunk (ChunkPos.toLong), by mineral. */
+    private final Map<String, Map<Long, Map<String, Double>>> taken = new HashMap<>();
 
     // Derived indexes (not saved).
     private final Map<UUID, UUID> colonyByOwner = new HashMap<>();
@@ -417,6 +419,42 @@ public final class ConcordData extends SavedData {
     public void forgetCropMix(String dimension, BlockPos farm) {
         Map<Long, Map<String, Integer>> dim = cropMix.get(dimension);
         if (dim != null && dim.remove(farm.asLong()) != null) setDirty();
+    }
+
+    // ---- mining ----
+
+    /** Units taken out of a chunk so far, by mineral: what it started with always comes from the seed. */
+    public Map<String, Double> taken(String dimension, long chunk) {
+        Map<Long, Map<String, Double>> dim = taken.get(dimension);
+        Map<String, Double> m = dim == null ? null : dim.get(chunk);
+        return m == null ? Map.of() : java.util.Collections.unmodifiableMap(m);
+    }
+
+    public void setTaken(String dimension, long chunk, String mineral, double units) {
+        if (units > 0) {
+            taken.computeIfAbsent(dimension, k -> new HashMap<>()).computeIfAbsent(chunk, k -> new java.util.TreeMap<>()).put(mineral, units);
+        } else {
+            Map<String, Double> m = taken.getOrDefault(dimension, Map.of()).get(chunk);
+            if (m == null || m.remove(mineral) == null) return;
+            if (m.isEmpty()) taken.get(dimension).remove(chunk);
+        }
+        setDirty();
+    }
+
+    /** The chunk is as the seed made it again. */
+    public void forgetTaken(String dimension, long chunk) {
+        Map<Long, Map<String, Double>> dim = taken.get(dimension);
+        if (dim != null && dim.remove(chunk) != null) setDirty();
+    }
+
+    /** What a colony knows of a chunk, if it has looked. */
+    public Optional<dev.concord.sim.mining.Survey> survey(Colony c, String dimension, long chunk) {
+        return c.survey(dimension, chunk);
+    }
+
+    public void setSurvey(Colony c, String dimension, long chunk, dev.concord.sim.mining.Survey s) {
+        c.putSurvey(dimension, chunk, s);
+        setDirty();
     }
 
     // ---- logistics ----
@@ -910,6 +948,17 @@ public final class ConcordData extends SavedData {
             hl.add(h);
         });
         tag.put("hands", hl);
+        ListTag tl = new ListTag();
+        taken.forEach((dim, chunks) -> chunks.forEach((chunk, minerals) -> {
+            CompoundTag c = new CompoundTag();
+            c.putString("dimension", dim);
+            c.putLong("chunk", chunk);
+            CompoundTag m = new CompoundTag();
+            minerals.forEach(m::putDouble);
+            c.put("minerals", m);
+            tl.add(c);
+        }));
+        tag.put("taken", tl);
         return tag;
     }
 
@@ -1020,6 +1069,13 @@ public final class ConcordData extends SavedData {
             List<ItemStack> load = new ArrayList<>();
             for (Tag it : h.getList("items", Tag.TAG_COMPOUND)) ItemStack.parse(registries, it).ifPresent(load::add);
             if (!load.isEmpty()) data.hands.put(h.getUUID("villager"), load);
+        }
+        for (Tag t : tag.getList("taken", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            Map<String, Double> minerals = new java.util.TreeMap<>();
+            CompoundTag m = c.getCompound("minerals");
+            for (String k : m.getAllKeys()) if (m.getDouble(k) > 0) minerals.put(k, m.getDouble(k));
+            if (!minerals.isEmpty()) data.taken.computeIfAbsent(c.getString("dimension"), k -> new HashMap<>()).put(c.getLong("chunk"), minerals);
         }
         return data;
     }
