@@ -526,7 +526,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   only blocks (the pick). Mock-up approved in chat. `/concord research add <tech>` grants one.
 - **Commands for testing** (operators): `/concord market clear [item]` (the Market page's history,
   `History.clear`; the live economy is untouched), `/concord villager <name> birth` (their child is
-  due now: `setDue`), `villager <name> fatigue`, `villagers reset`, `time set`, `research mineral read|forget <mineral|all>`
+  due now: `setDue`), `villager <name> fatigue`, `villagers add <count>` (records at once, for trying things at size), `villagers reset`, `time set`, `research mineral read|forget <mineral|all>`
   (a mineral read in full at once, or never come across), `deposit here|dig|survey|reset`. See the README's list.
 
 ## Gotchas learnt the hard way

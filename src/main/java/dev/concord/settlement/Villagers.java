@@ -83,6 +83,17 @@ public final class Villagers {
         }
     }
 
+    /**
+     * So many more villagers at once, for trying things at size: records only, and the next pass
+     * gives them bodies up to the cap. Not noted as events (they'd push everything else off the list).
+     */
+    public static void add(ServerLevel level, ConcordData data, Settlement s, int count) {
+        for (int i = 0; i < count; i++) {
+            data.addVillager(s, randomName(level), level.getGameTime(), level.random.nextDouble(), level.random.nextDouble());
+        }
+        DebugLog.log(level.getServer(), "villager", count + " villagers added to " + s.name());
+    }
+
     private static void spawnBody(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, double x, double y, double z) {
         ConcordVillager body = ConcordRegistry.VILLAGER.get().create(level);
         if (body == null) return;

@@ -375,6 +375,7 @@
   "concord.research.done_plain": "Research complete: %s",
   "concord.command.no_colony": "%s has no colony",
   "concord.command.not_player": "Name a player, or run this as one",
+  "concord.command.villagers.added": "%1$s: %2$s villagers added, %3$s now",
   "concord.command.villagers.reset": "%1$s: %2$s villagers gone, %3$s start again at the capital",
   "concord.command.villagers.unloaded": "%s: its capital isn't loaded, so nothing was reset",
   "concord.command.unknown_tech": "No tech called %s",

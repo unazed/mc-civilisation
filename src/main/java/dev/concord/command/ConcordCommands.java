@@ -98,7 +98,10 @@ public final class ConcordCommands {
                                 .then(Commands.argument("minute", IntegerArgumentType.integer(0, 59))
                                         .executes(ctx -> setTime(ctx, IntegerArgumentType.getInteger(ctx, "hour"),
                                                 IntegerArgumentType.getInteger(ctx, "minute")))))))
-                .then(Commands.literal("villagers").then(Commands.literal("reset")
+                .then(Commands.literal("villagers")
+                        .then(Commands.literal("add").then(Commands.argument("count", IntegerArgumentType.integer(1, 1000))
+                                .executes(ctx -> addVillagers(ctx, IntegerArgumentType.getInteger(ctx, "count")))))
+                        .then(Commands.literal("reset")
                         .executes(ctx -> resetVillagers(ctx, null))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ctx -> resetVillagers(ctx, EntityArgument.getPlayer(ctx, "player"))))))
@@ -135,6 +138,31 @@ public final class ConcordCommands {
     }
 
     // ---- villagers ----
+
+    /** So many more villagers for the settlement the player stands in (their capital anywhere else): for trying things at size. */
+    private static int addVillagers(CommandContext<CommandSourceStack> ctx, int count) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        ConcordData data = ConcordData.get(src.getServer());
+        String dim = dev.concord.settlement.SettlementService.dimensionId(src.getLevel());
+        long chunk = net.minecraft.world.level.ChunkPos.asLong(net.minecraft.core.BlockPos.containing(src.getPosition()));
+        Settlement here = data.claimOwner(dim, chunk).filter(s -> s.colonyId().equals(c.get().id())).orElse(null);
+        if (here == null) {
+            for (Settlement s : data.settlementsOf(c.get())) if (s.capital()) here = s;
+        }
+        net.minecraft.server.level.ServerLevel level = here == null ? null
+                : dev.concord.settlement.Villagers.levelOf(src.getServer(), here.dimension());
+        if (level == null) {
+            src.sendFailure(Component.translatable("concord.command.villagers.unloaded", c.get().name()));
+            return 0;
+        }
+        Settlement to = here;
+        dev.concord.settlement.Villagers.add(level, data, to, count);
+        int now = data.villagersOf(to).size();
+        src.sendSuccess(() -> Component.translatable("concord.command.villagers.added", to.name(), count, now), true);
+        return count;
+    }
 
     /** Every villager of the colony goes, and its capital starts again with the starting villagers. */
     private static int resetVillagers(CommandContext<CommandSourceStack> ctx, ServerPlayer target) throws CommandSyntaxException {
