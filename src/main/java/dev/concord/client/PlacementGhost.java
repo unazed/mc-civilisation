@@ -52,16 +52,17 @@ public final class PlacementGhost {
         if (axis == Direction.Axis.X) pose.mulPose(Axis.ZP.rotation((float) (-Math.PI / 2)));
         else if (axis == Direction.Axis.Z) pose.mulPose(Axis.XP.rotation((float) (Math.PI / 2)));
         pose.translate(-0.5, -0.5, -0.5);
-        VertexConsumer v = new Faded(buffers.getBuffer(RenderType.translucent()), 0.45f);
+        // The model renderer only tints quads marked for it, so the red goes on as the vertices pass.
+        VertexConsumer v = new Faded(buffers.getBuffer(RenderType.translucent()), 0.45f, bad ? 0.25f : 1f);
         mc.getBlockRenderer().getModelRenderer().renderModel(pose.last(), v, state,
-                mc.getModelManager().getModel(at), 1f, bad ? 0.3f : 1f, bad ? 0.3f : 1f,
+                mc.getModelManager().getModel(at), 1f, 1f, 1f,
                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.translucent());
         pose.popPose();
         buffers.endBatch(RenderType.translucent());
     }
 
-    /** Passes vertices on with their alpha scaled. */
-    private record Faded(VertexConsumer to, float alpha) implements VertexConsumer {
+    /** Passes vertices on with their alpha scaled, and green and blue by gb (below 1: red). */
+    private record Faded(VertexConsumer to, float alpha, float gb) implements VertexConsumer {
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
             to.addVertex(x, y, z);
@@ -70,7 +71,7 @@ public final class PlacementGhost {
 
         @Override
         public VertexConsumer setColor(int r, int g, int b, int a) {
-            to.setColor(r, g, b, Math.round(a * alpha));
+            to.setColor(r, Math.round(g * gb), Math.round(b * gb), Math.round(a * alpha));
             return this;
         }
 
