@@ -388,7 +388,7 @@
   "concord.wheel.read.hub": "Not assembled: build a ring of paddles round it and right-click it.",
   "concord.wheel.read.blocked": "Held still: something solid is in the wheel's sweep at %s.",
   "concord.wheel.read.dry": "No paddle is in water.",
-  "concord.wheel.read.water": "%1$s paddles wet · the water pushes %2$s N·m one way and %3$s the other: %4$s N·m net, freewheeling at %5$s rpm.",
+  "concord.wheel.read.water": "%1$s paddles wet · the water pushes %2$s N·m one way and %3$s the other: %4$s N·m net held still, %6$s N·m now, freewheeling at %5$s rpm.",
   "item.concord.tachometer": "Tachometer",
   "concord.power.sheared": "%1$s sheared at %2$s N·m (rated %3$s N·m).",
   "concord.power.reading": "%1$s · %2$s rpm · %3$s / %4$s N·m (%5$s%%) · a network of %6$s parts",

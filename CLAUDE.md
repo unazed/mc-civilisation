@@ -401,7 +401,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   is also caught and carried down: its weight, `CAUGHT` 40 kg × g × r along the turn, whatever the
   speed. That's where an overshot wheel's advantage comes from, as on real ones (the owner expected
   it; the first version only had the splash, so overshot was barely ahead). Still pool water floats,
-  so only falling water's weight counts. Anything solid in the wheel's disc holds it still. A `BaffleBlock` (the owner's ask) keeps water out of
+  so only falling water's weight counts. The weight's push fades as the rim nears the falling water's
+  speed (buckets fill less), adding drag `CAUGHT`·g·r·|t_y|·r / `FALL`, so an overshot wheel can't run
+  away past its water (it once freewheeled at 34 rpm). The tachometer's wheel line gives the push held
+  still and now (at the wheel's speed): joined to something faster, a wheel or engine past its free
+  speed pushes back and brakes. Anything solid in the wheel's disc holds it still. A `BaffleBlock` (the owner's ask) keeps water out of
   its cell but has no collision, so paddles sweep through it: for shielding half a wheel from the
   current (`forceSolidOn` makes water treat it as solid; wheels only look at collision shapes). The tachometer on a hub adds a line from the last
   reading: not assembled, held still by a block (highlighted), no paddle wet, or wet paddles with

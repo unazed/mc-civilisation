@@ -190,13 +190,20 @@ public class WheelBlockEntity extends KineticBlockEntity {
                 v = t.scale(RIVER); // rivers are still water in the game: a weak current past the paddles
             }
             double tq = K * r * v.dot(t);
-            // Falling water is caught and carried down: its weight turns the wheel whatever its speed.
-            // That's most of an overshot wheel's power (water in a pool floats, so only falling water counts).
-            if (falling) tq += CAUGHT * G * r * -t.y;
+            // Falling water is caught and carried down: its weight turns the wheel. That's most of an
+            // overshot wheel's power (water in a pool floats, so only falling water counts). Buckets fill
+            // less the faster the rim passes the falling water, none at its speed, so the weight's push
+            // fades with speed: it adds drag as well, and the wheel can't run away past its water.
+            double weightDrag = 0;
+            if (falling) {
+                double s = -t.y;
+                tq += CAUGHT * G * r * s;
+                weightDrag = CAUGHT * G * r * Math.abs(s) * r / FALL;
+            }
             push += tq;
             if (tq > 0) ahead += tq;
             else back -= tq;
-            hold += K * r * r;
+            hold += K * r * r + weightDrag;
             n++;
         }
         drive = push;
@@ -214,8 +221,11 @@ public class WheelBlockEntity extends KineticBlockEntity {
         if (obstructed) return Component.translatable("concord.wheel.read.blocked", blocker.toShortString());
         if (wet == 0) return Component.translatable("concord.wheel.read.dry");
         double free = drag > 0 ? Math.abs(drive) / drag * 60 / (2 * Math.PI) : 0;
+        dev.concord.sim.kinetics.Network n = Power.networkAt(level, getBlockPos());
+        double w = n == null ? 0 : n.speed(getBlockPos().asLong());
+        double now = drive - drag * w;
         return Component.translatable("concord.wheel.read.water", wet, Math.round(forward), Math.round(backward),
-                Math.round(Math.abs(drive)), Math.round(free));
+                Math.round(Math.abs(drive)), Math.round(free), Math.round(now));
     }
 
     public BlockPos blocker() {
