@@ -6,7 +6,7 @@ import java.util.Locale;
 /**
  * Work timetables. A week is seven days under one name, and a villager keeps one week; each day
  * (a Timetable) is a list of blocks, each a kind of work over a span of clock
- * hours: "job" is whatever job allocation gives the villager; every profession's block kind
+ * hours: "job" is whatever job allocation gives the villager (in as many stretches a day as wanted); every profession's block kind
  * (Professions: farm, bake, study) is filled by shift allocation. Hours are kept as 24-bit masks
  * (bit h = the hour starting h:00), and a block may run past midnight. Every timetable also has a
  * fixed one-hour meal: work blocks may cover it, but its hour is never worked (see work). Days
@@ -189,7 +189,6 @@ public final class Timetables {
     public static String problem(List<Block> blocks, Block add) {
         if (!KINDS.contains(add.kind())) return "kind";
         if (add.start() < 0 || add.start() > 23 || add.end() < 0 || add.end() > 24 || add.start() == add.end()) return "hours";
-        if (add.kind().equals(JOB) && blocks.stream().anyMatch(b -> b.kind().equals(JOB))) return "two_jobs";
         for (Block b : blocks) if ((b.mask() & add.mask()) != 0) return "overlap";
         return null;
     }

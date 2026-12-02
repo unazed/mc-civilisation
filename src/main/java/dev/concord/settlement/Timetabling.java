@@ -106,7 +106,7 @@ public final class Timetabling {
         return Optional.of(t.with(List.copyOf(blocks)));
     }
 
-    /** The next kind that fits (a second job block doesn't). */
+    /** The next kind that fits. */
     private static Timetables.Block nextKind(List<Timetables.Block> others, Timetables.Block b) {
         int i = Timetables.KINDS.indexOf(b.kind());
         for (int step = 1; step < Timetables.KINDS.size(); step++) {

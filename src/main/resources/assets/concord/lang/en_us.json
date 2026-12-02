@@ -392,7 +392,6 @@
   "concord.command.timetable.assigned": "%1$s now keeps the %2$s timetable",
   "concord.command.timetable.problem.kind": "Block kinds are job, farm and study",
   "concord.command.timetable.problem.hours": "A block needs a start from 0 to 23 and a different end from 0 to 24",
-  "concord.command.timetable.problem.two_jobs": "A timetable has at most one job block",
   "concord.command.timetable.problem.overlap": "That overlaps another block",
   "concord.command.villager.ambiguous": "%1$s villagers are called %2$s: add #1, #2...",
   "concord.command.villager.unknown": "No villager called %s in your colony",

@@ -60,7 +60,9 @@ class TimetablesTest {
         assertEquals("overlap", Timetables.problem(farmMorning, new Timetables.Block("study", 11, 19)));
         assertEquals("kind", Timetables.problem(farmMorning, new Timetables.Block("mine", 12, 19)));
         assertEquals("hours", Timetables.problem(farmMorning, new Timetables.Block("study", 12, 12)));
-        assertEquals("two_jobs", Timetables.problem(List.of(new Timetables.Block("job", 6, 10)), new Timetables.Block("job", 12, 14)));
+        // a job can be worked in several stretches a day, as long as they don't overlap
+        assertEquals(null, Timetables.problem(List.of(new Timetables.Block("job", 6, 10)), new Timetables.Block("job", 12, 14)));
+        assertEquals("overlap", Timetables.problem(List.of(new Timetables.Block("job", 6, 10)), new Timetables.Block("job", 9, 14)));
     }
 
     private static ShiftAllocation.Place farm(String key, double wanted, int priority) {
