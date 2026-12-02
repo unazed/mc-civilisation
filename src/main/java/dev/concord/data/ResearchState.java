@@ -30,8 +30,13 @@ public final class ResearchState {
         return java.util.Collections.unmodifiableMap(minerals);
     }
 
+    /** A copy of the techs done: to keep or go through. To ask about one, {@link #isDone} (no copy: it's asked often). */
     public Set<String> done() {
         return Set.copyOf(done);
+    }
+
+    public boolean isDone(String tech) {
+        return done.contains(tech);
     }
 
     public double progress(String tech) {

@@ -52,7 +52,7 @@ public final class Shifts {
     }
 
     public static boolean timekeeping(Colony c) {
-        return c.research().done().contains(Techs.TIMEKEEPING.id());
+        return c.research().isDone(Techs.TIMEKEEPING.id());
     }
 
     /** A colony's standard week: the chief's own once they keep time and have changed it, else the config's. */

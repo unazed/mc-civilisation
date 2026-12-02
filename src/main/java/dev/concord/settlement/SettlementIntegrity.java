@@ -42,14 +42,20 @@ public final class SettlementIntegrity {
     private static void onBreak(BlockEvent.BreakEvent event) {
         if (event.getLevel() instanceof Level level) {
             queue(level, event.getPos());
-            if (level instanceof ServerLevel sl) Homes.touched(sl, event.getPos(), event.getState());
+            if (level instanceof ServerLevel sl) {
+                Homes.touched(sl, event.getPos(), event.getState());
+                Farms.touched(sl, event.getPos(), event.getState());
+            }
         }
     }
 
     private static void onPlace(BlockEvent.EntityPlaceEvent event) {
         if (event.getLevel() instanceof Level level) {
             queue(level, event.getPos());
-            if (level instanceof ServerLevel sl) Homes.touched(sl, event.getPos(), event.getPlacedBlock());
+            if (level instanceof ServerLevel sl) {
+                Homes.touched(sl, event.getPos(), event.getPlacedBlock());
+                Farms.touched(sl, event.getPos(), event.getPlacedBlock());
+            }
         }
     }
 

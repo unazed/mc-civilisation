@@ -714,7 +714,7 @@ public final class ConcordCommands {
         if (c.isEmpty()) return 0;
         List<String> names = new ArrayList<>();
         for (Techs.Tech t : Techs.ALL) {
-            if (c.get().research().done().contains(t.id())) names.add(Component.translatable("concord.tech." + t.id()).getString());
+            if (c.get().research().isDone(t.id())) names.add(Component.translatable("concord.tech." + t.id()).getString());
         }
         String joined = names.isEmpty() ? "-" : String.join(", ", names);
         src.sendSuccess(() -> Component.translatable("concord.command.research.list", c.get().name(), joined), false);

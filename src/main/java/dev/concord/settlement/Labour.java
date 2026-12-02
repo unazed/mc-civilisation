@@ -61,7 +61,7 @@ public final class Labour {
     public static List<Patches.Plot> plots(ServerLevel level, ConcordData data, BlockPos farm) {
         long now = level.getGameTime();
         Cached c = LOADS.get(key(level, farm));
-        if (c != null && now - c.at() < CACHE_TICKS) return c.plots();
+        if (c != null && now >= c.at() && now - c.at() < CACHE_TICKS) return c.plots();
         Set<Long> all = Farms.plots(level, data, SettlementService.dimensionId(level), farm);
         Set<Long> bad = Farms.unreachable(level, data, farm);
         Map<String, Integer> mix = Planting.mix(level, data, farm);
@@ -107,11 +107,31 @@ public final class Labour {
                 Shifts.hoursAt(level, data, v, farm) / ConcordConfig.FATIGUE_BASELINE.get(), Productivity.multiplier(v));
     }
 
+    private record Workers(List<VillagerRecord> list, long at) {
+    }
+
+    private static final Map<String, Workers> WORKERS = new HashMap<>();
+    private static final long WORKERS_TICKS = 20;
+
+    /**
+     * A farm's workers, looked up at most once a second: every farming body asks for its patch
+     * every 20 ticks, and the lookup goes through every villager of the settlement.
+     */
+    private static List<VillagerRecord> workers(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
+        long now = level.getGameTime();
+        String k = key(level, farm);
+        Workers w = WORKERS.get(k);
+        if (w != null && now >= w.at() && now - w.at() < WORKERS_TICKS) return w.list();
+        List<VillagerRecord> list = Jobs.workersOf(data, s, farm);
+        WORKERS.put(k, new Workers(list, now));
+        return list;
+    }
+
     public static Plan plan(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         long now = level.getGameTime();
         Plan cached = PLANS.get(key(level, farm));
-        List<VillagerRecord> workers = Jobs.workersOf(data, s, farm);
-        if (cached != null && now - cached.at() < CACHE_TICKS && sameWorkers(cached, workers)) return cached;
+        List<VillagerRecord> workers = workers(level, data, s, farm);
+        if (cached != null && now >= cached.at() && now - cached.at() < CACHE_TICKS && sameWorkers(cached, workers)) return cached;
         List<Patches.Plot> plots = plots(level, data, farm);
         List<Patches.Farmer> farmers = new ArrayList<>();
         Map<UUID, Double> capacity = new HashMap<>();

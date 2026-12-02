@@ -101,7 +101,7 @@ public final class Construction {
     }
 
     static boolean researched(ConcordData data, Settlement s, String tech) {
-        return data.colony(s.colonyId()).map(c -> c.research().done().contains(tech)).orElse(false);
+        return data.colony(s.colonyId()).map(c -> c.research().isDone(tech)).orElse(false);
     }
 
     public static WorkbenchViewPayload view(ServerLevel level, ConcordData data, Settlement s, BlockPos bench) {
@@ -110,7 +110,7 @@ public final class Construction {
         List<WorkbenchViewPayload.Option> options = new ArrayList<>();
         for (Recipe r : RECIPES) {
             String tech = Techs.unlocking(r.block()).map(Techs.Tech::id).orElse("");
-            boolean unlocked = tech.isEmpty() || (colony != null && colony.research().done().contains(tech));
+            boolean unlocked = tech.isEmpty() || (colony != null && colony.research().isDone(tech));
             List<WorkbenchViewPayload.Need> needs = new ArrayList<>();
             for (Cost c : r.costs()) needs.add(new WorkbenchViewPayload.Need(c.label(), c.count(), have(stock, c)));
             ItemStack icon = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(r.block())));

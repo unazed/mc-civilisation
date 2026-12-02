@@ -114,7 +114,7 @@ public final class Economy {
     }
 
     public static boolean granary(ConcordData data, Settlement s) {
-        return data.colony(s.colonyId()).map(c -> c.research().done().contains(GRANARY)).orElse(false);
+        return data.colony(s.colonyId()).map(c -> c.research().isDone(GRANARY)).orElse(false);
     }
 
     // ---- logging ----

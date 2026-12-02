@@ -50,7 +50,7 @@ public final class Logistics {
     }
 
     public static boolean unlocked(ConcordData data, Settlement s) {
-        return data.colony(s.colonyId()).map(c -> c.research().done().contains(Techs.LOGISTICS.id())).orElse(false);
+        return data.colony(s.colonyId()).map(c -> c.research().isDone(Techs.LOGISTICS.id())).orElse(false);
     }
 
     /** Whether farms here keep their own seed before sending anything on. */

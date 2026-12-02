@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,12 +40,15 @@ import java.util.Set;
  * and every plot must be walkable-to from the top of the controller. Crops sit on top of plots.
  */
 public final class Farms {
-    /** How long a farm's reach check is trusted. */
-    private static final long FRESH_TICKS = 600;
+    /**
+     * How long a farm's reach check is trusted (5 min). Blocks placed or broken near a farm, a new
+     * working boundary and opening its screen all drop it sooner ({@link #touched}, {@link #forget}).
+     */
+    private static final long FRESH_TICKS = 6000;
     /** Spots tried per plot when looking for a path (nearest first); keeps a bad farm's check bounded. */
     private static final int SPOTS_TRIED = 3;
 
-    private record Reach(Set<Long> unreachable, long at) {
+    private record Reach(BlockPos controller, Set<Long> unreachable, long at) {
     }
 
     private static final Map<String, Reach> REACH = new HashMap<>();
@@ -145,9 +149,15 @@ public final class Farms {
         return controller.above();
     }
 
+    /** Plots whose spots one search looks for together: few enough that the search, which weighs every target at each step, stays cheap. */
+    private static final int BATCH = 16;
+
     /**
      * Plots that can't be walked to from the top of the controller. One stand-in villager plans
-     * the paths; every cell a found path crosses counts as reached, so most plots need no path of their own.
+     * the paths; every cell a found path crosses counts as reached, so most plots need no path of
+     * their own. The nearest plots not reached yet are looked for together, a batch at a time, so a
+     * search that fails (one that can't get there costs the whole node budget) answers for the
+     * whole batch at once rather than for one spot of one plot.
      */
     public static Set<Long> findUnreachable(ServerLevel level, BlockPos controller, Set<Long> plots) {
         Set<Long> bad = new HashSet<>();
@@ -164,24 +174,35 @@ public final class Farms {
         // Nearest plots first, so the paths found cover the far ones on the way.
         List<Long> order = new ArrayList<>(plots);
         order.sort(Comparator.comparingDouble(p -> unpack(p).distSqr(top)));
+        Map<Long, List<BlockPos>> spotsOf = new LinkedHashMap<>();
         for (long p : order) {
             Access.Destination d = destination(level, unpack(p));
             if (d == null) {
                 bad.add(p);
                 continue;
             }
-            if (d.spots().stream().anyMatch(reached::contains)) continue;
             List<BlockPos> spots = new ArrayList<>(d.spots());
             spots.sort(Comparator.comparingDouble(c -> c.distSqr(top)));
-            boolean ok = false;
-            for (int i = 0; i < Math.min(SPOTS_TRIED, spots.size()) && !ok; i++) {
-                Path path = probe.getNavigation().createPath(spots.get(i), 0);
-                if (path != null && path.canReach()) {
-                    ok = true;
-                    for (int n = 0; n < path.getNodeCount(); n++) reached.add(path.getNode(n).asBlockPos());
-                }
+            spotsOf.put(p, spots);
+        }
+        List<Long> left = new ArrayList<>(spotsOf.keySet());
+        while (true) {
+            left.removeIf(p -> spotsOf.get(p).stream().anyMatch(reached::contains));
+            if (left.isEmpty()) break;
+            List<Long> batch = new ArrayList<>(left.subList(0, Math.min(BATCH, left.size())));
+            Set<BlockPos> targets = new HashSet<>();
+            for (long p : batch) {
+                List<BlockPos> spots = spotsOf.get(p);
+                targets.addAll(spots.subList(0, Math.min(SPOTS_TRIED, spots.size())));
             }
-            if (!ok) bad.add(p);
+            Path path = probe.getNavigation().createPath(targets, 0);
+            if (path != null && path.canReach()) {
+                for (int n = 0; n < path.getNodeCount(); n++) reached.add(path.getNode(n).asBlockPos());
+                reached.add(path.getTarget()); // the spot got to: its plot is done, so every round gets somewhere
+            } else {
+                bad.addAll(batch); // none of their spots can be got to
+                left.removeAll(batch);
+            }
         }
         return bad;
     }
@@ -193,7 +214,8 @@ public final class Farms {
     /** The last reach check's unreachable plots (rechecked when stale). */
     public static Set<Long> unreachable(ServerLevel level, ConcordData data, BlockPos controller) {
         Reach r = REACH.get(key(level, controller));
-        if (r == null || level.getGameTime() - r.at() > FRESH_TICKS) {
+        long now = level.getGameTime();
+        if (r == null || now < r.at() || now - r.at() > FRESH_TICKS) {
             r = recheck(level, data, controller);
         }
         return r.unreachable();
@@ -202,7 +224,7 @@ public final class Farms {
     private static Reach recheck(ServerLevel level, ConcordData data, BlockPos controller) {
         Set<Long> plots = plots(level, data, SettlementService.dimensionId(level), controller);
         Reach before = REACH.get(key(level, controller));
-        Reach now = new Reach(findUnreachable(level, controller, plots), level.getGameTime());
+        Reach now = new Reach(controller.immutable(), findUnreachable(level, controller, plots), level.getGameTime());
         REACH.put(key(level, controller), now);
         if (before == null ? !now.unreachable().isEmpty() : before.unreachable().size() != now.unreachable().size()) {
             DebugLog.log(level.getServer(), "reach", "Farm at " + controller.toShortString() + ": "
@@ -214,6 +236,26 @@ public final class Farms {
     /** Drops a cached answer (after the working boundary changes). */
     public static void forget(ServerLevel level, BlockPos controller) {
         REACH.remove(key(level, controller));
+    }
+
+    /** Blocks beyond a farm's range that still count as near it: a path to a plot can go round outside. */
+    private static final int TOUCH_MARGIN = 8;
+
+    /**
+     * A block was placed or broken (by a player): farms near it check their reach again when next
+     * asked. Crops come and go all the time and never block a path, so they're left out.
+     */
+    public static void touched(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof CropBlock || REACH.isEmpty()) return;
+        String dim = SettlementService.dimensionId(level) + "@";
+        REACH.entrySet().removeIf(e -> e.getKey().startsWith(dim) && near(e.getValue().controller(), pos));
+    }
+
+    private static boolean near(BlockPos controller, BlockPos pos) {
+        Box r = range(controller);
+        int m = TOUCH_MARGIN;
+        return pos.getX() >= r.minX() - m && pos.getX() <= r.maxX() + m && pos.getY() >= r.minY() - m && pos.getY() <= r.maxY() + m
+                && pos.getZ() >= r.minZ() - m && pos.getZ() <= r.maxZ() + m;
     }
 
     // ---- crops ----

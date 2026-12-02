@@ -220,7 +220,7 @@ public final class Research {
     /** Marks a tech researched without points (the debug command). False if it already was. */
     public static boolean grant(MinecraftServer server, Colony c, Techs.Tech tech) {
         ConcordData data = ConcordData.get(server);
-        if (c.research().done().contains(tech.id())) return false;
+        if (c.research().isDone(tech.id())) return false;
         data.finishResearch(c, tech.id());
         announce(server, c, tech);
         refresh(server, c);
@@ -230,7 +230,7 @@ public final class Research {
     /** Takes a tech back (the debug command). Techs needing it stay researched. False if it wasn't. */
     public static boolean revoke(MinecraftServer server, Colony c, Techs.Tech tech) {
         ConcordData data = ConcordData.get(server);
-        if (!c.research().done().contains(tech.id())) return false;
+        if (!c.research().isDone(tech.id())) return false;
         data.revokeResearch(c, tech.id());
         DebugLog.log(server, "research", c.name() + " lost " + tech.id());
         refresh(server, c);
@@ -316,7 +316,7 @@ public final class Research {
         ConcordData data = ConcordData.get(player.server);
         Optional<Colony> c = data.colonyOf(player.getUUID());
         if (c.isEmpty() || Techs.get(tech).isEmpty() || Techs.get(tech).get().manual()
-                || c.get().research().done().contains(tech)) return;
+                || c.get().research().isDone(tech)) return;
         ResearchState r = c.get().research();
         switch (action) {
             case "more" -> data.setResearchShare(c.get(), tech, Math.min(10, r.share(tech) + 1));
