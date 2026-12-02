@@ -329,7 +329,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   hour 1.125×, the 10th 1.375×; `VillagerRecord.awake`, saved, reset by a whole block of sleep)
   (`Productivity.worked`/`tire` → `Fatigue.afterWorking`, called where experience is added). Walking
   doesn't tire (the owner's call; it still counts for hunger). A standard 8 h day adds 8 and a
-  night's sleep takes ~10 off. Output drops past `threshold` (8). The day roll only settles strain:
+  night's sleep (bed hours, 8 h) takes 8 off, so overtime only comes off in naps or on a free day. Output drops past `threshold` (8). The day roll only settles strain:
   a day whose peak (`VillagerRecord.peak`, saved) went past threshold + `strainSlack` (1). Overtime strains.
   Night work (the owner's call, both): loyalty's work factor × (1 − `nightWorkLoss` 0.5 × the share
   of their work hours in `nightHours`; `Productivity.nightShare`, `Fatigue.workFactor` with night),
@@ -347,7 +347,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   meal inside, so 09–18). Days start at 06:00 (`Timetables.day(dayTime)`, day 0 is Monday), so a
   night shift stays in the day it starts. `Shifts.today()` is kept by `Meals` every tick;
   `Shifts.of` is today's day, `Shifts.week` the lot, `placesOf` every workplace of the week
-  (who's on a farm's list), `placesToday` today's (walking). A day with no blocks is a free day:
+  (who's on a farm's list), `placesToday` today's (walking). Blocks can't overlap, but a day can
+  have several of a kind, job included (the one-job-block rule is gone). A day with no blocks is a free day:
   they keep their job and the workplace is short that day (the chief's to cover). Shift places are
   kept by `Timetables.slot(day, block)`; `Jobs.shifts` places every day by itself and job openings
   come from the week's mean cover, so they don't change as days turn. Old saves' single days load
@@ -395,7 +396,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (stand-in, kept a day; arriving is standing anywhere in the 3 × 3 × 3 around the target block)
   home↔Hall↔work and farm→nearest stockpile; a day's walks × a multiplier
   drawn around the learnt real/planned ratio (`SettlementEcon.walking`). Inside work hours it cuts
-  the shift (bodiless harvests as a tick budget, desk research); outside it counts as work
+  the shift (`Walking.workShare`: unseen farmers' and bakers' time, desk research); outside it counts as work
   (`VillagerRecord.walked`, fed into hunger and fatigue). Farmers in the world carry harvests
   (`ConcordVillager.carried`, `farms.carry`) to the stockpile; `EatGoal` walks them to the Hall
   at each sitting. Traces `TravelDay`. Not in the forecast yet. Clicking a walking figure (People →
@@ -432,6 +433,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   most of the mix's main crop). Tending makes a patch grow 1.5× while its farmer is there by day.
 - **Research:** colony-wide, a base rate plus Study Desks × skill. Points split by share; samples
   are optional per tech. Workbench → Agriculture → Granary, Logistics, Baking. `/concord research add <tech>` grants one.
+- **Commands for testing** (operators): `/concord market clear [item]` (the Market page's history,
+  `History.clear`; the live economy is untouched), `/concord villager <name> birth` (their child is
+  due now: `setDue`), `villager <name> fatigue`, `villagers reset`, `time set`. See the README's list.
 
 ## Gotchas learnt the hard way
 
@@ -475,7 +479,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 ## Discussed but not built (don't start without being asked)
 
 - Ore part 2: yields, depletion, mineral names, prospector's pick, research visibility.
-- Timekeeping tech (work hours and overwork costs) off the Workbench branch.
+- Where the Timekeeping tech sits in the research web (it exists, granted by command for now).
 - Freezing or versioning the deposit layout so updates don't change existing worlds (declined for now).
 - Zoning: marking internal job zones (where to eat, etc.).
 - Bakehouse (built through part 4; see Logistics above for how it works). Still open: the Bakehouse screen doesn't list what
