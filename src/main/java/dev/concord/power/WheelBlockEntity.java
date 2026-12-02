@@ -37,6 +37,10 @@ public class WheelBlockEntity extends KineticBlockEntity {
     private int radius;
     private double drive, drag;
     private boolean obstructed;
+    /** From the last reading, for the tachometer: what's in the way, wet paddles, and the water's push each way (N·m). */
+    private BlockPos blocker;
+    private int wet;
+    private double forward, backward;
 
     public WheelBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.WHEEL_ENTITY.get(), pos, state);
@@ -152,14 +156,16 @@ public class WheelBlockEntity extends KineticBlockEntity {
         Direction.Axis axis = axis();
         BlockPos hub = getBlockPos();
         Vec3 e = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
-        double push = 0, hold = 0;
-        boolean blocked = false;
-        for (int a = -radius; a <= radius && !blocked; a++) {
+        double push = 0, hold = 0, ahead = 0, back = 0;
+        int n = 0;
+        BlockPos block = null;
+        for (int a = -radius; a <= radius && block == null; a++) {
             for (int c = -radius; c <= radius; c++) {
                 if (a == 0 && c == 0) continue;
                 if (Math.sqrt(a * a + c * c) > radius + 0.5) continue;
-                if (Wheel.solid(level, Wheel.at(hub, axis, a, c))) {
-                    blocked = true;
+                BlockPos p = Wheel.at(hub, axis, a, c);
+                if (Wheel.solid(level, p)) {
+                    block = p.immutable();
                     break;
                 }
             }
@@ -179,12 +185,34 @@ public class WheelBlockEntity extends KineticBlockEntity {
             } else if (level.getBiome(p).is(BiomeTags.IS_RIVER)) {
                 v = t.scale(RIVER); // rivers are still water in the game: a weak current past the paddles
             }
-            push += K * r * v.dot(t);
+            double tq = K * r * v.dot(t);
+            push += tq;
+            if (tq > 0) ahead += tq;
+            else back -= tq;
             hold += K * r * r;
+            n++;
         }
         drive = push;
         drag = hold;
-        obstructed = blocked;
+        obstructed = block != null;
+        blocker = block;
+        wet = n;
+        forward = ahead;
+        backward = back;
+    }
+
+    /** The tachometer's line about the water, and the block in the way if something is. */
+    public Component reading() {
+        if (!assembled()) return Component.translatable("concord.wheel.read.hub");
+        if (obstructed) return Component.translatable("concord.wheel.read.blocked", blocker.toShortString());
+        if (wet == 0) return Component.translatable("concord.wheel.read.dry");
+        double free = drag > 0 ? Math.abs(drive) / drag * 60 / (2 * Math.PI) : 0;
+        return Component.translatable("concord.wheel.read.water", wet, Math.round(forward), Math.round(backward),
+                Math.round(Math.abs(drive)), Math.round(free));
+    }
+
+    public BlockPos blocker() {
+        return obstructed ? blocker : null;
     }
 
     // ---- saving ----

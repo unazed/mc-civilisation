@@ -30,6 +30,13 @@ public class TachometerItem extends Item {
         BlockPos pos = context.getClickedPos();
         if (!(level.getBlockState(pos).getBlock() instanceof KineticBlock)) return InteractionResult.PASS;
         player.sendSystemMessage(reading(level, pos));
+        if (level.getBlockEntity(pos) instanceof dev.concord.power.WheelBlockEntity w) {
+            player.sendSystemMessage(w.reading());
+            if (w.blocker() != null) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                        new dev.concord.network.HighlightPayload(java.util.List.of(w.blocker()), true));
+            }
+        }
         return InteractionResult.CONSUME;
     }
 
