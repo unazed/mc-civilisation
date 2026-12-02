@@ -29,6 +29,9 @@ public class QuernBlockEntity extends MachineBlockEntity {
     private int baking;
     private String worker = "";
     private long workedAt;
+    /** When the stone last moved (game time); it shows as turning for a moment after. */
+    private long turnedAt = Long.MIN_VALUE / 2;
+    private static final long TURNING = 10;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -59,6 +62,11 @@ public class QuernBlockEntity extends MachineBlockEntity {
         if (!(level instanceof ServerLevel sl)) return;
         if (bakehouse() == null) work(1, "");
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
+        boolean turning = sl.getGameTime() - turnedAt < TURNING;
+        BlockState state = getBlockState();
+        if (state.hasProperty(QuernBlock.WORKING) && state.getValue(QuernBlock.WORKING) != turning) {
+            sl.setBlock(worldPosition, state.setValue(QuernBlock.WORKING, turning), 3);
+        }
     }
 
     /** Whether there's milling to do: wheat in it, and room for the flour. */
@@ -75,6 +83,7 @@ public class QuernBlockEntity extends MachineBlockEntity {
             hold(FLOUR, ConcordRegistry.FLOUR.get(), now.flour());
             progress = now.progress();
             setChanged();
+            if (level != null) turnedAt = level.getGameTime();
             BlockPos house = bakehouse();
             if (house != null && level instanceof ServerLevel sl) {
                 dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.flour() - was.flour(), Baking.STANDARD.millTicks());

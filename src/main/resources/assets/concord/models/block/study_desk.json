@@ -1,10 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/bookshelf",
-    "top": "minecraft:block/bookshelf",
-    "side": "minecraft:block/spruce_planks",
-    "leg": "minecraft:block/spruce_log"
+    "particle": "concord:block/study_desk_top",
+    "top": "concord:block/study_desk_top",
+    "side": "concord:block/study_desk_side",
+    "leg": "minecraft:block/spruce_log",
+    "bottom": "concord:block/study_desk_bottom"
   },
   "elements": [
     {
@@ -35,7 +36,7 @@
           "texture": "#top"
         },
         "down": {
-          "texture": "#top"
+          "texture": "#bottom"
         }
       }
     },

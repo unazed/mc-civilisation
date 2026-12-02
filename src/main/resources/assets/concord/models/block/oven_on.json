@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "concord:block/oven_front_on",
+    "side": "concord:block/oven_side",
+    "top": "concord:block/oven_top"
+  }
+}

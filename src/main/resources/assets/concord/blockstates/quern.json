@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "working=false": {
       "model": "concord:block/quern"
+    },
+    "working=true": {
+      "model": "concord:block/quern_working"
     }
   }
 }

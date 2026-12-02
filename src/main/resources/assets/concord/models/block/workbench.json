@@ -1,10 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/crafting_table_top",
-    "top": "minecraft:block/crafting_table_top",
-    "side": "minecraft:block/crafting_table_front",
-    "leg": "minecraft:block/spruce_log"
+    "particle": "concord:block/workbench_top",
+    "top": "concord:block/workbench_top",
+    "side": "concord:block/workbench_side",
+    "leg": "minecraft:block/spruce_log",
+    "bottom": "concord:block/workbench_bottom"
   },
   "elements": [
     {
@@ -35,7 +36,7 @@
           "texture": "#top"
         },
         "down": {
-          "texture": "#top"
+          "texture": "#bottom"
         }
       }
     },

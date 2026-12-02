@@ -57,6 +57,7 @@ public class OvenBlockEntity extends MachineBlockEntity {
         Baking.Oven was = new Baking.Oven(count(FLOUR), fuel.getCount(), count(BREAD), burn, progress);
         int fuelBurn = fuel.isEmpty() ? 0 : Bakehouses.burn(fuel.getItem());
         Baking.Oven now = Baking.bake(was, fuelBurn, HOLDS, 1, Baking.STANDARD);
+        showLit(now.progress() != was.progress() || now.bread() != was.bread());
         if (now.equals(was)) return;
         if (now.fuel() < was.fuel()) {
             take(FUEL, was.fuel() - now.fuel());
@@ -70,6 +71,14 @@ public class OvenBlockEntity extends MachineBlockEntity {
         BlockPos house = bakehouse();
         if (house != null && level instanceof net.minecraft.server.level.ServerLevel sl) {
             Bakehouses.made(sl, house, Items.BREAD, now.bread() - was.bread(), Baking.STANDARD.bakeTicks());
+        }
+    }
+
+    private void showLit(boolean baking) {
+        if (level == null || level.isClientSide) return;
+        BlockState state = getBlockState();
+        if (state.hasProperty(OvenBlock.LIT) && state.getValue(OvenBlock.LIT) != baking) {
+            level.setBlock(worldPosition, state.setValue(OvenBlock.LIT, baking), 3);
         }
     }
 

@@ -298,6 +298,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `tools/textures/minerals.py` (Pillow; `python tools/textures/minerals.py <dir>` writes the PNGs and a
   `_sheet.png` at 8× to look at): change a mineral there and copy its PNG into `textures/item`. Every
   item of the mod is in the Concord creative tab (`ConcordRegistry.TAB`): add new ones to its list.
+- **Block textures:** drawn by `tools/textures/blocks.py` (Pillow, like the minerals; writes the PNGs, two
+  8× sheets with cube previews and GIFs of the animations). Controllers share one signature: a dark oak
+  frame, iron corner brackets and a brass plaque with the structure's emblem on all four sides and the
+  top (bell, crate, wheat, house, loaf, pick), over its material; no facing. Accessories are their own
+  thing: the quern animates while it turns (`QuernBlock.WORKING`, set from `QuernBlockEntity` for 10
+  ticks after the stone last moved), the oven faces its placer and shows fire and gives light 13 while
+  baking (`OvenBlock.FACING`, `LIT`, from `OvenBlockEntity.serverTick`), the study desk's candle
+  flickers. Animated textures are vertical strips with a `.mcmeta` beside them in `textures/block`.
+  The table tops (Workbench, Study Desk) have their own bottom face; legs are still vanilla spruce log.
 - **Mining (in slices).** Agreed design (the owner's calls): extraction is abstract, a chunk's stock is a
   number and nothing in the world is dug. A mine works the one chunk its controller is in. Its only
   structural rule is a 3 × 3 shaft from under the controller down to bedrock (no room, no working

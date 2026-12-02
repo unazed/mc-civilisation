@@ -1,8 +1,8 @@
 {
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "side": "minecraft:block/stripped_spruce_log",
-    "top": "minecraft:block/spruce_trapdoor",
-    "bottom": "minecraft:block/cobblestone"
+    "side": "concord:block/mine_side",
+    "top": "concord:block/mine_top",
+    "bottom": "concord:block/mine_bottom"
   }
 }

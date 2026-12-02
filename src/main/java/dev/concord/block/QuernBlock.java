@@ -14,6 +14,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
@@ -24,8 +27,17 @@ import net.minecraft.world.phys.BlockHitResult;
 public class QuernBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
     public static final MapCodec<QuernBlock> CODEC = simpleCodec(QuernBlock::new);
 
+    /** Turning right now: the stone's top and side are animated. */
+    public static final BooleanProperty WORKING = BooleanProperty.create("working");
+
     public QuernBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(WORKING, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(WORKING);
     }
 
     @Override

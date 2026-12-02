@@ -130,6 +130,7 @@ public final class ConcordRegistry {
             () -> new dev.concord.block.OvenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
                     .strength(2.0f, 6.0f)
+                    .lightLevel(s -> s.getValue(dev.concord.block.OvenBlock.LIT) ? 13 : 0)
                     .sound(SoundType.STONE)));
 
     public static final DeferredBlock<dev.concord.block.MineBlock> MINE = BLOCKS.register("mine",
