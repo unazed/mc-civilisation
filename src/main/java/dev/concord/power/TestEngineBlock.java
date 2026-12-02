@@ -38,7 +38,8 @@ public class TestEngineBlock extends KineticBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite());
+        BlockState s = defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite());
+        return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
     }
 
     @Override

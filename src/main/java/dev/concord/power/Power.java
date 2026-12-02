@@ -114,7 +114,7 @@ public final class Power {
             int a = d[0], c = d[1];
             boolean orth = Math.abs(a) + Math.abs(c) == 1, diag = Math.abs(a) == 1 && Math.abs(c) == 1,
                     far = Math.abs(a) + Math.abs(c) == 2 && (a == 0 || c == 0);
-            BlockPos np = offset(pos, axis, a, c);
+            BlockPos np = Cogs.offset(pos, axis, a, c);
             KineticBlock nb = kinetic(level, np);
             if (nb == null) continue;
             BlockState ns = level.getBlockState(np);
@@ -131,15 +131,6 @@ public final class Power {
     }
 
     private static final int[][] PLANE = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}};
-
-    /** A step of (a, c) in the plane square to axis. */
-    private static BlockPos offset(BlockPos p, Direction.Axis axis, int a, int c) {
-        return switch (axis) {
-            case X -> p.offset(0, a, c);
-            case Y -> p.offset(a, 0, c);
-            case Z -> p.offset(a, c, 0);
-        };
-    }
 
     // ---- the tick ----
 

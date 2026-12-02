@@ -61,7 +61,8 @@ public class ShaftBlock extends KineticBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(AXIS, context.getClickedFace().getAxis());
+        BlockState s = defaultBlockState().setValue(AXIS, Cogs.axisFor(context));
+        return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
     }
 
     @Override

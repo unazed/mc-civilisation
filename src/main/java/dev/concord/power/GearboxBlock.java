@@ -32,6 +32,12 @@ public class GearboxBlock extends KineticBlock {
     }
 
     @Override
+    public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+        BlockState s = defaultBlockState();
+        return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
+    }
+
+    @Override
     public boolean turns() {
         return false;
     }

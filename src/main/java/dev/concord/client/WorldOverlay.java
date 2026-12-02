@@ -67,6 +67,7 @@ public final class WorldOverlay {
             drawTrace(pose, buffers);
         } else {
             StressView.render(pose, buffers, mc);
+            PlacementGhost.render(pose, buffers, mc);
         }
         if (!onTop && ClientState.bordersOn() && ClientState.borders().payload() != null
                 && ClientState.borders().payload().dimension().equals(dim)) {
