@@ -92,6 +92,14 @@ public final class ConcordRegistry {
             () -> new dev.concord.power.TestEngineBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
                     .sound(SoundType.METAL)));
 
+    public static final DeferredBlock<dev.concord.power.WaterWheelBlock> WATER_WHEEL = BLOCKS.register("water_wheel",
+            () -> new dev.concord.power.WaterWheelBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
+                    .sound(SoundType.WOOD).noOcclusion()));
+
+    public static final DeferredBlock<dev.concord.power.PaddleBlock> PADDLE = BLOCKS.register("paddle",
+            () -> new dev.concord.power.PaddleBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 3.0f)
+                    .sound(SoundType.WOOD)));
+
     public static final DeferredBlock<dev.concord.power.TestLoadBlock> TEST_LOAD = BLOCKS.register("test_load",
             () -> new dev.concord.power.TestLoadBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
                     .sound(SoundType.METAL)));
@@ -185,6 +193,8 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> GEARBOX_ITEM = ITEMS.registerSimpleBlockItem("gearbox", GEARBOX);
     public static final DeferredItem<BlockItem> TEST_ENGINE_ITEM = ITEMS.registerSimpleBlockItem("test_engine", TEST_ENGINE);
     public static final DeferredItem<BlockItem> TEST_LOAD_ITEM = ITEMS.registerSimpleBlockItem("test_load", TEST_LOAD);
+    public static final DeferredItem<BlockItem> WATER_WHEEL_ITEM = ITEMS.registerSimpleBlockItem("water_wheel", WATER_WHEEL);
+    public static final DeferredItem<BlockItem> PADDLE_ITEM = ITEMS.registerSimpleBlockItem("paddle", PADDLE);
 
     public static final DeferredItem<BlockItem> WORKBENCH_ITEM = ITEMS.registerSimpleBlockItem("workbench", WORKBENCH);
 
@@ -254,6 +264,8 @@ public final class ConcordRegistry {
                         out.accept(GEARBOX_ITEM);
                         out.accept(TEST_ENGINE_ITEM);
                         out.accept(TEST_LOAD_ITEM);
+                        out.accept(WATER_WHEEL_ITEM);
+                        out.accept(PADDLE_ITEM);
                         out.accept(ConcordRegistry.TACHOMETER.get());
                         out.accept(STUDY_DESK_ITEM);
                         out.accept(WORKBENCH_ITEM);
@@ -309,6 +321,11 @@ public final class ConcordRegistry {
             BLOCK_ENTITIES.register("kinetic", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(),
                             TEST_ENGINE.get(), TEST_LOAD.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.WheelBlockEntity>> WHEEL_ENTITY =
+            BLOCK_ENTITIES.register("water_wheel", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.power.WheelBlockEntity::new, WATER_WHEEL.get()).build(null));
 
     /** The engineer's tool: the stress view while held, a part's numbers when used on it. */
     public static final DeferredItem<dev.concord.item.TachometerItem> TACHOMETER = ITEMS.register("tachometer",

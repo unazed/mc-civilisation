@@ -46,11 +46,15 @@ public final class ConcordClient {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, e -> {
             e.registerEntityRenderer(ConcordRegistry.VILLAGER.get(), ConcordVillagerRenderer::new);
             e.registerBlockEntityRenderer(ConcordRegistry.KINETIC_ENTITY.get(), KineticRenderer::new);
+            e.registerBlockEntityRenderer(ConcordRegistry.WHEEL_ENTITY.get(), WheelRenderer::new);
         });
         modBus.addListener(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional.class, e -> {
             e.register(KineticRenderer.SHAFT);
             e.register(KineticRenderer.COGWHEEL);
             e.register(KineticRenderer.LARGE_COGWHEEL);
+            e.register(WheelRenderer.HUB);
+            e.register(WheelRenderer.PADDLE);
+            e.register(WheelRenderer.SPOKE);
         });
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(WorldOverlay::onRenderLevel);

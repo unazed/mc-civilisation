@@ -380,7 +380,22 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   shaft or cogwheel set against the side of a shaft or cogwheel takes its axis. Holding one shows a
   see-through ghost where it would go, red where it can't (`client/PlacementGhost`).
   Textures are vanilla placeholders. Not yet: a network spanning unloaded chunks is cut at the
-  edge (the cut part stops). 2b: the water wheel and windmill as multiblocks. The stress view (the owner asked
+  edge (the cut part stops). 2b: the water wheel and windmill as multiblocks (the owner chose
+  assembling from parts over a hub that draws a whole wheel). Water wheel (done, with its reading
+  of the water): `WaterWheelBlock` (the hub, an axle out of both ends) and `PaddleBlock`. Build a
+  ring of paddles round the hub in the plane square to its axle, radius 1 to 4 (3 to 9 across; a
+  cell is on the ring when its distance rounds to the radius, `power/Wheel`), right-click the hub
+  with an empty hand: the ring is checked (gaps, stray paddles, anything solid inside, each with
+  its place) and the paddles are taken into `WheelBlockEntity`, their cells left empty for water;
+  sneak-right-click puts them back (or drops what doesn't fit), breaking the hub drops them.
+  Every second each ring cell is read: water's speed along the wheel's tangent there (flowing 2 m/s
+  along `FluidState.getFlow`, falling adds 4 m/s down, a river's still water 0.4 m/s past the
+  paddles), each wet paddle pushing K 100 N·s/m × r × v and dragging K × r² (so the wheel
+  freewheels where its rim keeps pace with the water; overshot beats undershot by itself; water on
+  both sides cancels). Anything solid in the wheel's disc holds it still. Inertia 2 + paddles × 5 kg
+  × r²; the hub is rated 2500 N·m. `client/WheelRenderer`: hub, a paddle at every ring cell lying
+  along its spoke, all turning. Numbers are placeholders. Next: the windmill (sails on the same
+  pattern, the wind field). The stress view (the owner asked
   for room for it before the blocks): holding the tachometer tints every part of the networks
   around by its load, green under half, yellow, orange past 80%, red past 100%; looking at a part
   shows its name, torque over rating and rpm; a jammed network flashes its jam link. Drawn as

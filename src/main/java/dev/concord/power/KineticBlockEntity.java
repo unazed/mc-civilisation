@@ -24,6 +24,10 @@ public class KineticBlockEntity extends BlockEntity {
         super(ConcordRegistry.KINETIC_ENTITY.get(), pos, state);
     }
 
+    protected KineticBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
     public float speed() {
         return speed;
     }

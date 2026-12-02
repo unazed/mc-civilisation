@@ -1,0 +1,108 @@
+package dev.concord.power;
+
+import com.mojang.serialization.MapCodec;
+import dev.concord.ConcordRegistry;
+import dev.concord.sim.kinetics.Kinetics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.BlockHitResult;
+
+/**
+ * A water wheel's hub. Build a ring of paddles round it in the plane square to its axle (3 to 9
+ * blocks across), then right-click it with an empty hand to assemble the wheel; sneak and
+ * right-click to take it apart again. An axle comes out of both its ends.
+ */
+public class WaterWheelBlock extends KineticBlock {
+    public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
+    public static final MapCodec<WaterWheelBlock> CODEC = simpleCodec(WaterWheelBlock::new);
+    public static final double RATING = 2500, FRICTION = 5;
+
+    public WaterWheelBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.X));
+    }
+
+    @Override
+    protected MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(AXIS);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState s = defaultBlockState().setValue(AXIS, Cogs.axisFor(context));
+        return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
+    }
+
+    @Override
+    public Direction.Axis axis(BlockState state) {
+        return state.getValue(AXIS);
+    }
+
+    @Override
+    public boolean axle(BlockState state, Direction face) {
+        return face.getAxis() == state.getValue(AXIS);
+    }
+
+    @Override
+    public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!(level.getBlockEntity(pos) instanceof WheelBlockEntity w) || !w.assembled()) {
+            return new Kinetics.Part(pos.asLong(), 1, RATING, 0, 0, FRICTION);
+        }
+        double friction = w.obstructed() ? 1e9 : FRICTION; // something in the way holds it still
+        return new Kinetics.Part(pos.asLong(), w.inertia(), RATING, w.drive(), w.drag(), friction);
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new WheelBlockEntity(pos, state);
+    }
+
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide || type != ConcordRegistry.WHEEL_ENTITY.get()) return null;
+        return (l, p, s, be) -> ((WheelBlockEntity) be).serverTick();
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (!(level instanceof ServerLevel sl) || !(level.getBlockEntity(pos) instanceof WheelBlockEntity w)) return InteractionResult.PASS;
+        if (w.assembled()) {
+            if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+            w.disassemble(sl, false);
+            player.displayClientMessage(Component.translatable("concord.wheel.taken_apart"), true);
+            return InteractionResult.CONSUME;
+        }
+        var refused = w.assemble(sl);
+        player.displayClientMessage(refused.orElse(Component.translatable("concord.wheel.assembled",
+                Wheel.ring(w.radius()).size(), 2 * w.radius() + 1)), true);
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moving) {
+        if (!now.is(state.getBlock()) && level instanceof ServerLevel sl && level.getBlockEntity(pos) instanceof WheelBlockEntity w) {
+            w.disassemble(sl, true);
+        }
+        super.onRemove(state, level, pos, now, moving);
+    }
+}

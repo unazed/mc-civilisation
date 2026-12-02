@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "concord:block/water_wheel"
+    },
+    "axis=y": {
+      "model": "concord:block/water_wheel"
+    },
+    "axis=z": {
+      "model": "concord:block/water_wheel"
+    }
+  }
+}

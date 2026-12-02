@@ -1,0 +1,215 @@
+package dev.concord.power;
+
+import dev.concord.ConcordRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * A water wheel's hub: its assembled ring (radius 0 while it's only a hub) and what the water does
+ * to it. Every second each paddle cell is read: water flowing past pushes the paddle along the
+ * wheel's turn by its speed along the tangent (falling water hard, down), so the wheel's stall
+ * torque is Σ k·r·v and its drag Σ k·r² over the wet paddles, and it freewheels where the paddles
+ * keep pace with the water. Still water does nothing, but a river's carries a weak current.
+ * Anything solid in the wheel's disc stops it.
+ */
+public class WheelBlockEntity extends KineticBlockEntity {
+    /** N·s/m: a wet paddle's push for each m/s the water outruns it. Paddle mass (kg), placeholder. */
+    public static final double K = 100, PADDLE_MASS = 5, FLOW = 2, FALL = 4, RIVER = 0.4;
+    private static final int SAMPLE = 20;
+
+    private int radius;
+    private double drive, drag;
+    private boolean obstructed;
+
+    public WheelBlockEntity(BlockPos pos, BlockState state) {
+        super(ConcordRegistry.WHEEL_ENTITY.get(), pos, state);
+    }
+
+    public int radius() {
+        return radius;
+    }
+
+    public boolean assembled() {
+        return radius > 0;
+    }
+
+    public double drive() {
+        return obstructed ? 0 : drive;
+    }
+
+    public double drag() {
+        return drag;
+    }
+
+    public boolean obstructed() {
+        return obstructed;
+    }
+
+    public double inertia() {
+        return 2 + Wheel.ring(radius).size() * PADDLE_MASS * radius * radius;
+    }
+
+    private Direction.Axis axis() {
+        return getBlockState().getValue(WaterWheelBlock.AXIS);
+    }
+
+    // ---- assembly ----
+
+    /** Takes the ring of paddles round the hub into the wheel, or says why it can't. */
+    public Optional<Component> assemble(ServerLevel level) {
+        Direction.Axis axis = axis();
+        BlockPos hub = getBlockPos();
+        int best = 0, found = 0;
+        for (int r = Wheel.MIN; r <= Wheel.MAX; r++) {
+            int n = 0;
+            for (int[] d : Wheel.ring(r)) if (level.getBlockState(Wheel.at(hub, axis, d[0], d[1])).is(ConcordRegistry.PADDLE.get())) n++;
+            if (n > found) {
+                found = n;
+                best = r;
+            }
+        }
+        if (best == 0) return Optional.of(Component.translatable("concord.wheel.none"));
+        for (int[] d : Wheel.ring(best)) {
+            BlockPos p = Wheel.at(hub, axis, d[0], d[1]);
+            if (!level.getBlockState(p).is(ConcordRegistry.PADDLE.get())) return Optional.of(Component.translatable("concord.wheel.gap", p.toShortString()));
+        }
+        for (int a = -Wheel.MAX - 1; a <= Wheel.MAX + 1; a++) {
+            for (int c = -Wheel.MAX - 1; c <= Wheel.MAX + 1; c++) {
+                BlockPos p = Wheel.at(hub, axis, a, c);
+                if (!Wheel.onRing(a, c, best) && level.getBlockState(p).is(ConcordRegistry.PADDLE.get())) {
+                    return Optional.of(Component.translatable("concord.wheel.stray", p.toShortString()));
+                }
+                if (Wheel.inside(a, c, best) && Wheel.solid(level, p)) return Optional.of(Component.translatable("concord.wheel.inside", p.toShortString()));
+            }
+        }
+        for (int[] d : Wheel.ring(best)) level.setBlock(Wheel.at(hub, axis, d[0], d[1]), Blocks.AIR.defaultBlockState(), 3);
+        radius = best;
+        sample(level);
+        sync();
+        Power.changed(level, hub); // its inertia has grown: rebuild
+        return Optional.empty();
+    }
+
+    /** Puts the paddles back where they fit and drops the rest. */
+    public void disassemble(ServerLevel level, boolean drop) {
+        if (!assembled()) return;
+        Direction.Axis axis = axis();
+        int count = 0;
+        for (int[] d : Wheel.ring(radius)) {
+            BlockPos p = Wheel.at(getBlockPos(), axis, d[0], d[1]);
+            if (!drop && level.getBlockState(p).canBeReplaced()) level.setBlock(p, ConcordRegistry.PADDLE.get().defaultBlockState(), 3);
+            else count++;
+        }
+        if (count > 0) Block.popResource(level, getBlockPos(), new ItemStack(ConcordRegistry.PADDLE_ITEM.get(), count));
+        radius = 0;
+        drive = drag = 0;
+        obstructed = false;
+        sync();
+        if (!drop) Power.changed(level, getBlockPos());
+    }
+
+    private void sync() {
+        setChanged();
+        if (level != null) level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), 2);
+    }
+
+    // ---- the water ----
+
+    public void serverTick() {
+        if (!(level instanceof ServerLevel sl) || !assembled() || sl.getGameTime() % SAMPLE != 0) return;
+        double d = drive, g = drag;
+        boolean o = obstructed;
+        sample(sl);
+        if (d != drive || g != drag || o != obstructed) {
+            Power.update(sl, getBlockPos(), ((WaterWheelBlock) getBlockState().getBlock()).part(sl, getBlockPos(), getBlockState()));
+        }
+    }
+
+    private void sample(ServerLevel level) {
+        Direction.Axis axis = axis();
+        BlockPos hub = getBlockPos();
+        Vec3 e = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
+        double push = 0, hold = 0;
+        boolean blocked = false;
+        for (int a = -radius; a <= radius && !blocked; a++) {
+            for (int c = -radius; c <= radius; c++) {
+                if (a == 0 && c == 0) continue;
+                if (Math.sqrt(a * a + c * c) > radius + 0.5) continue;
+                if (Wheel.solid(level, Wheel.at(hub, axis, a, c))) {
+                    blocked = true;
+                    break;
+                }
+            }
+        }
+        for (int[] d : Wheel.ring(radius)) {
+            BlockPos p = Wheel.at(hub, axis, d[0], d[1]);
+            FluidState fs = level.getFluidState(p);
+            if (!fs.is(FluidTags.WATER)) continue;
+            Vec3 rel = Vec3.atLowerCornerOf(p.subtract(hub));
+            double r = rel.length();
+            Vec3 t = e.cross(rel).normalize(); // the way a paddle here moves when the wheel turns positively
+            Vec3 v = Vec3.ZERO;
+            if (!fs.isSource()) {
+                Vec3 flow = fs.getFlow(level, p);
+                v = new Vec3(flow.x, 0, flow.z).scale(FLOW);
+                if (fs.hasProperty(FlowingFluid.FALLING) && fs.getValue(FlowingFluid.FALLING)) v = v.add(0, -FALL, 0);
+            } else if (level.getBiome(p).is(BiomeTags.IS_RIVER)) {
+                v = t.scale(RIVER); // rivers are still water in the game: a weak current past the paddles
+            }
+            push += K * r * v.dot(t);
+            hold += K * r * r;
+        }
+        drive = push;
+        drag = hold;
+        obstructed = blocked;
+    }
+
+    // ---- saving ----
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putInt("radius", radius);
+        tag.putDouble("drive", drive);
+        tag.putDouble("drag", drag);
+        tag.putBoolean("obstructed", obstructed);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        radius = tag.getInt("radius");
+        drive = tag.getDouble("drive");
+        drag = tag.getDouble("drag");
+        obstructed = tag.getBoolean("obstructed");
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        tag.putInt("radius", radius);
+        return tag;
+    }
+
+    /** The paddles' places for drawing, as (a, c) steps in the plane. */
+    public List<int[]> paddles() {
+        return assembled() ? Wheel.ring(radius) : new ArrayList<>();
+    }
+}
