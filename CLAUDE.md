@@ -516,7 +516,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   are optional per tech. Workbench → Agriculture → Granary, Logistics, Baking; Workbench → Mining.
   The Research page is a web (the owner's call): the kit's `Graph` laid out by `Techs.web` (a tree
   growing right, a branch end to a row), solid for researched, a dashed line to a locked tech, and a
-  `Split` panel for the picked tech (bar, share stepper, samples, what it unlocks). Once Mining is
+  `Split` panel for the picked tech (bar, share stepper, samples, what it unlocks). Techs more than
+  one step past what's open are in signs, node and panel alike (the owner's call; `Graph.Node.hidden`). Once Mining is
   researched it has `Tabs`: Web and Minerals (a `Table` of every mineral: name and families in signs
   until read, a bar while being read). A tech's `unlocks` can be any item the Workbench makes, not
   only blocks (the pick). Mock-up approved in chat. `/concord research add <tech>` grants one.

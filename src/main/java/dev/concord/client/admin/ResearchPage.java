@@ -204,6 +204,7 @@ public final class ResearchPage implements Page {
             edges.add(new Graph.Edge(l.from(), l.to(), byId.get(l.to()).state() == 2, false, null, routes.get(i)));
         }
         List<Graph.Node> nodes = new ArrayList<>();
+        Set<String> hidden = hidden();
         for (Techs.Tech t : shown) {
             TechView v = byId.get(t.id());
             Layout.Cell c = cells.get(t.id());
@@ -212,7 +213,7 @@ public final class ResearchPage implements Page {
                 case 1 -> fmt(v.progress().done()) + " / " + fmt(v.progress().cost());
                 default -> Component.translatable("concord.screen.research.node.needs", needs(v)).getString();
             };
-            nodes.add(new Graph.Node(t.id(), c.col(), c.row(), techName(t.id()), sub, v.state() == 0, null));
+            nodes.add(new Graph.Node(t.id(), c.col(), c.row(), techName(t.id()), sub, v.state() == 0, null, hidden.contains(t.id())));
         }
         graph.set(nodes, edges);
         if (!picked) {
@@ -221,6 +222,25 @@ public final class ResearchPage implements Page {
             if (!open.isEmpty()) graph.select(open.get(0).id());
             picked = true;
         }
+    }
+
+    /**
+     * Techs too far off to be known yet: locked, and needing a tech that isn't open either. Those
+     * one step past what can be researched now are named; anything deeper is in signs.
+     */
+    private Set<String> hidden() {
+        Set<String> near = new HashSet<>();
+        for (TechView o : data.get().research().techs()) if (o.state() != 2) near.add(o.id());
+        Set<String> out = new HashSet<>();
+        for (TechView t : techs(data.get(), 2)) {
+            for (String id : t.requires().split(",")) {
+                if (!id.isEmpty() && !near.contains(id)) {
+                    out.add(t.id());
+                    break;
+                }
+            }
+        }
+        return out;
     }
 
     /** The techs a locked one still waits for, by name. */
@@ -296,6 +316,20 @@ public final class ResearchPage implements Page {
         if (t == null) return;
         var font = ui.font();
         int x = r.x(), w = r.w(), y = r.y();
+        if (hidden().contains(t.id())) { // too far off: what it is, needs and unlocks are all signs
+            g.enableScissor(x, y - 1, x + w, r.bottom());
+            g.drawString(font, Glyphs.of(techName(t.id())), x, y, GOLD);
+            y += ROW;
+            g.drawString(font, Glyphs.of(needs(t)), x, y, DIM);
+            List<String> unlocks = Techs.get(t.id()).map(Techs.Tech::unlocks).orElse(List.of());
+            y += ROW + 6;
+            for (String id : unlocks) {
+                g.drawString(font, Glyphs.of(itemName(id)), x, y, DIM);
+                y += ROW;
+            }
+            g.disableScissor();
+            return;
+        }
         Page.text(g, font, techName(t.id()), x, y, w, GOLD);
         y += ROW;
         if (t.state() == 0) {

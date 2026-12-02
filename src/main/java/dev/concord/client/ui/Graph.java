@@ -20,8 +20,14 @@ import java.util.function.Consumer;
  * of it instead: the nodes it may be dropped on light up, and a drop on one calls back.
  */
 public final class Graph {
-    /** filled: drawn solid (hollow otherwise). note: a line under the node in amber, which also outlines it (null for none). */
-    public record Node(String id, int col, int row, String title, String sub, boolean filled, String note) {
+    /**
+     * filled: drawn solid (hollow otherwise). note: a line under the node in amber, which also
+     * outlines it (null for none). hidden: its title and sub are drawn in the enchanting table's signs.
+     */
+    public record Node(String id, int col, int row, String title, String sub, boolean filled, String note, boolean hidden) {
+        public Node(String id, int col, int row, String title, String sub, boolean filled, String note) {
+            this(id, col, row, title, sub, filled, note, false);
+        }
     }
 
     /** both: an arrow at each end. label is drawn beside one of the edge's stretches, clear of boxes and other labels (null for none). */
@@ -225,8 +231,15 @@ public final class Graph {
             boolean chosen = n.id().equals(selected);
             g.renderOutline(b.x(), b.y(), b.w(), b.h(), target ? LINK : chosen ? WHITE : n.note() != null ? AMBER : n.filled() ? GREY : DIM);
             if (chosen) g.renderOutline(b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, WHITE);
-            Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, WHITE, titles);
-            Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, GREY);
+            if (n.hidden()) {
+                g.enableScissor(b.x() + 4, b.y() + 2, b.right() - 4, b.bottom() - 1);
+                g.drawString(font, dev.concord.Glyphs.of(n.title()), b.x() + 4, b.y() + 3, GREY);
+                g.drawString(font, dev.concord.Glyphs.of(n.sub()), b.x() + 4, b.y() + 13, DIM);
+                g.disableScissor();
+            } else {
+                Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, WHITE, titles);
+                Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, GREY);
+            }
             if (n.note() != null) g.drawString(font, n.note(), b.x() + b.w() / 2 - font.width(n.note()) / 2, b.bottom() + 2, AMBER);
         }
         g.disableScissor();
