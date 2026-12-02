@@ -60,6 +60,7 @@ public final class Concord {
             event.accept(ConcordRegistry.FLOUR);
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(ConcordRegistry.MARKING_TOOL);
+            event.accept(ConcordRegistry.PROSPECTORS_PICK);
             event.accept(ConcordRegistry.DEBUG_TOOL);
         }
     }

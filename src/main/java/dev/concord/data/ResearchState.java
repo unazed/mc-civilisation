@@ -12,7 +12,8 @@ import java.util.Set;
 
 /**
  * A colony's research: techs done, progress on the rest, how points are split (shares, 1 when
- * unset), which techs use samples, whose samples have been taken, and points waiting in the pool.
+ * unset), which techs use samples, whose samples have been taken, points waiting in the pool, and
+ * how far each mineral it has come across is read.
  * Change it through ConcordData so it's saved.
  */
 public final class ResearchState {
@@ -22,6 +23,12 @@ public final class ResearchState {
     final Set<String> useSamples = new LinkedHashSet<>();
     final Set<String> samplesTaken = new LinkedHashSet<>();
     double pool;
+    /** Minerals the colony has come across, and the points put into reading each (sim.mining.Lore). */
+    final Map<String, Double> minerals = new HashMap<>();
+
+    public Map<String, Double> minerals() {
+        return java.util.Collections.unmodifiableMap(minerals);
+    }
 
     public Set<String> done() {
         return Set.copyOf(done);
@@ -63,6 +70,9 @@ public final class ResearchState {
         t.put("samples", strings(useSamples));
         t.put("samplesTaken", strings(samplesTaken));
         t.putDouble("pool", pool);
+        CompoundTag m = new CompoundTag();
+        minerals.forEach(m::putDouble);
+        t.put("minerals", m);
         return t;
     }
 
@@ -76,6 +86,8 @@ public final class ResearchState {
         read(t.getList("samples", Tag.TAG_STRING), r.useSamples);
         read(t.getList("samplesTaken", Tag.TAG_STRING), r.samplesTaken);
         r.pool = t.getDouble("pool");
+        CompoundTag m = t.getCompound("minerals");
+        for (String k : m.getAllKeys()) r.minerals.put(k, m.getDouble(k));
         return r;
     }
 

@@ -457,6 +457,22 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** The colony has come across these minerals: its scholars start on the ones that are new to it. */
+    public void beginMinerals(Colony c, Collection<String> minerals) {
+        boolean any = false;
+        for (String m : minerals) any |= dev.concord.sim.mining.Lore.begin(c.research().minerals, m);
+        if (any) setDirty();
+    }
+
+    /** Puts points into reading the colony's minerals; returns the ones read in full just now. */
+    public List<String> studyMinerals(Colony c, double points) {
+        ResearchState r = c.research();
+        if (points <= 0 || r.minerals.values().stream().allMatch(v -> v >= dev.concord.sim.mining.Lore.COST)) return List.of();
+        List<String> read = dev.concord.sim.mining.Lore.study(r.minerals, points);
+        setDirty();
+        return read;
+    }
+
     // ---- logistics ----
 
     public static final int LINK_FROM = 0, LINK_TO = 1;

@@ -1,31 +1,76 @@
 package dev.concord.client.admin;
 
+import dev.concord.Glyphs;
+import dev.concord.client.ui.Cell;
+import dev.concord.client.ui.FlatButton;
+import dev.concord.client.ui.Graph;
 import dev.concord.client.ui.Page;
 import dev.concord.client.ui.Rect;
+import dev.concord.client.ui.Split;
+import dev.concord.client.ui.Table;
+import dev.concord.client.ui.Tabs;
 import dev.concord.client.ui.UiContext;
 import dev.concord.network.AdminSnapshotPayload;
+import dev.concord.network.AdminSnapshotPayload.MineralView;
 import dev.concord.network.AdminSnapshotPayload.Progress;
 import dev.concord.network.AdminSnapshotPayload.ResearchView;
 import dev.concord.network.AdminSnapshotPayload.TechView;
 import dev.concord.network.ResearchActionPayload;
+import dev.concord.sim.Techs;
+import dev.concord.sim.logistics.Layout;
+import dev.concord.sim.logistics.Routes;
+import dev.concord.sim.mining.Lore;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static dev.concord.client.admin.Admin.*;
 
-/** The colony's research: each open tech with its share and samples, then what's done and what's locked. */
+/**
+ * The colony's research. Web: the techs as a graph (solid: researched; a line to a tech that's
+ * still locked is dashed), with the picked tech's progress, share and samples beside it. Minerals,
+ * once Mining is researched: every mineral, its name in signs until the colony's scholars have read it.
+ */
 public final class ResearchPage implements Page {
-    private static final int TECH_ROW = 38;
+    private static final int PANEL = 150, TOP = ROW + 6;
     private final Supplier<AdminSnapshotPayload> data;
+    private final Graph graph = new Graph("admin:research");
+    private final Split split = new Split("admin:research", Split.Keep.RIGHT, PANEL, 120, 110, 10);
+    private final Tabs tabs = new Tabs("admin:research", List.of(
+            Component.translatable("concord.screen.research.tab.web"), Component.translatable("concord.screen.research.tab.minerals")));
+    private final Table<MineralView> minerals;
+    /** The techs the graph was last built from: it's laid out again only when they change. */
+    private String shape = "";
+    private boolean picked;
+    /** Families with a mineral the colony can read: their names are plain. */
+    private Set<String> readFamilies = Set.of();
 
     public ResearchPage(Supplier<AdminSnapshotPayload> data) {
         this.data = data;
+        minerals = new Table<MineralView>(MineralView::id)
+                .unselectable()
+                .column(Table.Column.<MineralView>cells(Component.translatable("concord.screen.research.col.mineral"), 130,
+                        m -> Cell.rich(mineralName(m), m.done() < 0 ? DIM : WHITE)))
+                .column(Table.Column.<MineralView>cells(Component.translatable("concord.screen.research.col.found"), 0,
+                        m -> Cell.rich(families(m), GREY)))
+                .column(Table.Column.<MineralView>cells(Component.translatable("concord.screen.research.col.deciphered"), 90,
+                        m -> m.done() >= Lore.COST ? Cell.text(Component.translatable("concord.screen.research.known").getString(), GREEN)
+                                : m.done() < 0 ? Cell.text(Component.translatable("concord.screen.research.not_started").getString(), DIM)
+                                : Cell.progress(m.done() / Lore.COST, 0xFF60A0E0))
+                        .sort(Comparator.comparingDouble((MineralView m) -> -m.done())));
     }
 
     static List<TechView> techs(AdminSnapshotPayload s, int state) {
@@ -34,6 +79,27 @@ public final class ResearchPage implements Page {
 
     static String techName(String id) {
         return Component.translatable("concord.tech." + id).getString();
+    }
+
+    private static String itemName(String id) {
+        ResourceLocation at = ResourceLocation.tryParse(id);
+        return at == null || !BuiltInRegistries.ITEM.containsKey(at) ? id : BuiltInRegistries.ITEM.get(at).getDescription().getString();
+    }
+
+    private static Component mineralName(MineralView m) {
+        return Glyphs.name(itemName(m.id()), m.done() / Lore.COST);
+    }
+
+    /** The families a mineral is found in: in signs until one of the family's minerals can be read. */
+    private Component families(MineralView m) {
+        MutableComponent out = Component.empty();
+        for (int i = 0; i < m.families().size(); i++) {
+            String f = m.families().get(i);
+            String name = Component.translatable("concord.family." + f.replace(':', '.')).getString();
+            if (i > 0) out.append(", ");
+            out.append(readFamilies.contains(f) ? Component.literal(name) : Glyphs.of(name));
+        }
+        return out;
     }
 
     /** Where the day's research points come from. */
@@ -83,9 +149,93 @@ public final class ResearchPage implements Page {
         g.drawString(ui.font(), e, x + w - ui.font().width(e), y, GREY);
     }
 
+    // ---- layout ----
+
+    private boolean hasMinerals() {
+        return !data.get().research().minerals().isEmpty();
+    }
+
+    private boolean onMinerals() {
+        return hasMinerals() && tabs.open() == 1;
+    }
+
+    /** Under the rate line; the tab strip is at its top when there are tabs. */
+    private Rect tabStrip(Rect a) {
+        return a.below(TOP, 0);
+    }
+
+    private Rect body(Rect a) {
+        Rect r = tabStrip(a);
+        return hasMinerals() ? r.below(Tabs.HEIGHT, 2) : r;
+    }
+
+    private Rect graphRect(Rect a) {
+        return split.left(body(a));
+    }
+
+    private TechView selected() {
+        String id = graph.selected();
+        if (id == null) return null;
+        for (TechView t : data.get().research().techs()) if (t.id().equals(id)) return t;
+        return null;
+    }
+
+    /** Lays the web out again when the techs or their states have changed, and only then. */
+    private void build() {
+        List<TechView> views = data.get().research().techs();
+        StringBuilder sb = new StringBuilder();
+        for (TechView t : views) sb.append(t.id()).append(t.state()).append(Math.round(t.progress().done())).append(';');
+        if (sb.toString().equals(shape)) return;
+        shape = sb.toString();
+        Map<String, TechView> byId = new LinkedHashMap<>();
+        List<Techs.Tech> shown = new ArrayList<>();
+        for (TechView t : views) {
+            byId.put(t.id(), t);
+            Techs.get(t.id()).ifPresent(shown::add);
+        }
+        Map<String, Layout.Cell> cells = new LinkedHashMap<>();
+        Techs.web(shown).forEach((id, spot) -> cells.put(id, new Layout.Cell(spot.col(), spot.row())));
+        List<Routes.Link> links = new ArrayList<>();
+        for (Techs.Tech t : shown) for (String r : t.requires()) if (cells.containsKey(r)) links.add(new Routes.Link(r, t.id()));
+        List<Routes.Route> routes = Routes.route(cells, links);
+        List<Graph.Edge> edges = new ArrayList<>();
+        for (int i = 0; i < links.size(); i++) {
+            Routes.Link l = links.get(i);
+            edges.add(new Graph.Edge(l.from(), l.to(), byId.get(l.to()).state() == 2, false, null, routes.get(i)));
+        }
+        List<Graph.Node> nodes = new ArrayList<>();
+        for (Techs.Tech t : shown) {
+            TechView v = byId.get(t.id());
+            Layout.Cell c = cells.get(t.id());
+            String sub = switch (v.state()) {
+                case 0 -> Component.translatable("concord.screen.research.node.done").getString();
+                case 1 -> fmt(v.progress().done()) + " / " + fmt(v.progress().cost());
+                default -> Component.translatable("concord.screen.research.node.needs", needs(v)).getString();
+            };
+            nodes.add(new Graph.Node(t.id(), c.col(), c.row(), techName(t.id()), sub, v.state() == 0, null));
+        }
+        graph.set(nodes, edges);
+        if (!picked) {
+            // Start on something being researched, so the page opens with its controls showing.
+            List<TechView> open = techs(data.get(), 1);
+            if (!open.isEmpty()) graph.select(open.get(0).id());
+            picked = true;
+        }
+    }
+
+    /** The techs a locked one still waits for, by name. */
+    private String needs(TechView t) {
+        Set<String> done = new HashSet<>();
+        for (TechView o : techs(data.get(), 0)) done.add(o.id());
+        List<String> out = new ArrayList<>();
+        for (String id : t.requires().split(",")) if (!id.isEmpty() && !done.contains(id)) out.add(techName(id));
+        return String.join(", ", out);
+    }
+
     @Override
     public String widgetKey() {
         StringBuilder b = new StringBuilder();
+        b.append(onMinerals()).append(graph.selected()).append('|');
         for (TechView t : data.get().research().techs()) {
             b.append(t.id()).append(t.state()).append(t.progress().share()).append(t.samples().use()).append(t.samples().taken()).append(';');
         }
@@ -94,19 +244,19 @@ public final class ResearchPage implements Page {
 
     @Override
     public void init(UiContext ui, Rect a) {
-        int y = a.y() + 26;
-        for (TechView t : techs(data.get(), 1)) {
-            int right = a.right();
-            ui.add(dev.concord.client.ui.FlatButton.of(Component.literal("-"), b -> act(t.id(), "less")).bounds(right - 150, y + 12, 16, 16).build())
-                    .active = t.progress().share() > 0;
-            ui.add(dev.concord.client.ui.FlatButton.of(Component.literal("+"), b -> act(t.id(), "more")).bounds(right - 108, y + 12, 16, 16).build())
-                    .active = t.progress().share() < 10;
-            Button samples = ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable(t.samples().taken() ? "concord.screen.research.samples_taken"
-                            : t.samples().use() ? "concord.screen.research.samples_on" : "concord.screen.research.samples_off"),
-                    b -> act(t.id(), "samples")).bounds(right - 86, y + 12, 86, 16).build());
-            samples.active = !t.samples().taken();
-            y += TECH_ROW;
-        }
+        build();
+        TechView t = selected();
+        if (onMinerals() || t == null || t.state() != 1) return;
+        Rect r = split.right(body(a));
+        int y = r.y() + 36;
+        ui.add(FlatButton.of(Component.literal("-"), b -> act(t.id(), "less")).bounds(r.x(), y, 16, 16).build())
+                .active = t.progress().share() > 0;
+        ui.add(FlatButton.of(Component.literal("+"), b -> act(t.id(), "more")).bounds(r.x() + 42, y, 16, 16).build())
+                .active = t.progress().share() < 10;
+        Button samples = ui.add(FlatButton.of(Component.translatable(t.samples().taken() ? "concord.screen.research.samples_taken"
+                        : t.samples().use() ? "concord.screen.research.samples_on" : "concord.screen.research.samples_off"),
+                b -> act(t.id(), "samples")).bounds(r.x(), y + 22, Math.min(86, r.w()), 16).build());
+        samples.active = !t.samples().taken();
     }
 
     private static void act(String tech, String action) {
@@ -117,48 +267,104 @@ public final class ResearchPage implements Page {
     public void render(GuiGraphics g, UiContext ui, Rect a) {
         var font = ui.font();
         ResearchView r = data.get().research();
-        int left = a.x(), w = a.w(), y = a.y();
         Component rate = Component.translatable("concord.screen.research.rate", fmt(r.perDay()));
-        g.drawString(font, rate, left, y, WHITE);
-        ui.tooltipIf(new Rect(left, y - 1, font.width(rate), 10), rateTip(r));
+        g.drawString(font, rate, a.x(), a.y(), WHITE);
+        ui.tooltipIf(new Rect(a.x(), a.y() - 1, font.width(rate), 10), rateTip(r));
         if (r.pool() > 0.05) {
             Component pool = Component.translatable("concord.screen.research.pool", fmt(r.pool()));
-            g.drawString(font, pool, left + w - font.width(pool), y, AMBER);
+            g.drawString(font, pool, a.right() - font.width(pool), a.y(), AMBER);
         }
-        y += 26;
-        List<TechView> open = techs(data.get(), 1);
-        int shares = open.stream().mapToInt(t -> t.progress().share()).sum();
-        if (open.isEmpty()) {
-            g.drawString(font, Component.translatable("concord.screen.research.nothing_open"), left, y, GREY);
-            y += ROW + 6;
+        if (hasMinerals()) tabs.render(g, ui, tabStrip(a));
+        Rect body = body(a);
+        if (onMinerals()) {
+            Set<String> read = new HashSet<>();
+            for (MineralView m : r.minerals()) if (m.done() >= Lore.COST) read.addAll(m.families());
+            readFamilies = read;
+            minerals.setRows(r.minerals());
+            minerals.render(g, ui, body);
+            return;
         }
-        for (TechView t : open) {
+        build();
+        graph.render(g, ui, graphRect(a));
+        split.render(g, body, ui.mouseX(), ui.mouseY());
+        panel(g, ui, split.right(body));
+    }
+
+    /** The picked tech: where it stands, and what it unlocks. Its buttons are added in init at the same spots. */
+    private void panel(GuiGraphics g, UiContext ui, Rect r) {
+        TechView t = selected();
+        if (t == null) return;
+        var font = ui.font();
+        int x = r.x(), w = r.w(), y = r.y();
+        Page.text(g, font, techName(t.id()), x, y, w, GOLD);
+        y += ROW;
+        if (t.state() == 0) {
+            g.drawString(font, Component.translatable("concord.screen.research.researched"), x, y, GREEN);
+            y += ROW;
+        } else if (t.state() == 2) {
+            y = Page.wrapped(g, font, Component.translatable("concord.screen.research.node.needs", needs(t)), x, y, w, DIM);
+        } else {
             Progress p = t.progress();
-            g.drawString(font, techName(t.id()), left, y, GOLD);
-            String pts = fmt(p.done()) + " / " + fmt(p.cost());
-            g.drawString(font, pts, left + 150 - font.width(pts), y, GREY);
-            bar(g, ui, p, left + 156, y, w - 156);
-            ui.tooltipIf(new Rect(left, y - 1, w, 10), techTip(t));
-            int pct = shares == 0 ? 0 : Math.round(100f * p.share() / shares);
-            g.drawString(font, Component.translatable("concord.screen.research.share", p.share(), pct), left, y + 16, WHITE);
+            bar(g, ui, p, x, y, w);
+            ui.tooltipIf(new Rect(x, y - 1, w, 10), techTip(t));
+            g.drawString(font, fmt(p.done()) + " / " + fmt(p.cost()), x, y + 10, GREY);
+            y = r.y() + 36;
             String share = String.valueOf(p.share());
-            g.drawString(font, share, left + w - 121 - font.width(share) / 2, y + 16, WHITE);
-            g.drawString(font, Component.translatable("concord.screen.research.samples", t.samples().text()), left + 8, y + 27,
+            g.drawString(font, share, x + 29 - font.width(share) / 2, y + 4, WHITE);
+            int shares = techs(data.get(), 1).stream().mapToInt(o -> o.progress().share()).sum();
+            int pct = shares == 0 ? 0 : Math.round(100f * p.share() / shares);
+            Page.text(g, font, Component.translatable("concord.screen.research.share_of", pct).getString(), x + 64, y + 4, w - 64, GREY);
+            y += 42;
+            y = Page.wrapped(g, font, Component.literal(t.samples().text()), x, y, w,
                     t.samples().available() || t.samples().taken() ? GREY : 0xFFB07070);
-            y += TECH_ROW;
         }
-        y += 4;
-        List<TechView> done = techs(data.get(), 0);
-        if (!done.isEmpty()) {
-            g.drawString(font, Component.translatable("concord.screen.research.done",
-                    String.join(", ", done.stream().map(t -> techName(t.id())).toList())), left, y, GREEN);
+        List<String> unlocks = Techs.get(t.id()).map(Techs.Tech::unlocks).orElse(List.of());
+        if (unlocks.isEmpty()) return;
+        y += 6;
+        g.drawString(font, Component.translatable("concord.screen.research.unlocks"), x, y, GREY);
+        y += ROW;
+        for (String id : unlocks) {
+            Page.text(g, font, itemName(id), x, y, w, WHITE);
             y += ROW;
         }
-        for (TechView t : techs(data.get(), 2)) {
-            List<String> needs = new ArrayList<>();
-            for (String id : t.requires().split(",")) if (!id.isEmpty()) needs.add(techName(id));
-            g.drawString(font, Component.translatable("concord.screen.research.locked", techName(t.id()), String.join(", ", needs)), left, y, DIM);
-            y += ROW;
+    }
+
+    @Override
+    public boolean click(UiContext ui, Rect a, double x, double y, int button) {
+        if (hasMinerals() && tabs.click(ui, tabStrip(a), x, y)) {
+            ui.rebuild();
+            return true;
         }
+        if (onMinerals()) return minerals.click(ui, body(a), x, y, button);
+        if (button != 0) return false;
+        if (split.press(body(a), x, y)) {
+            if (!split.dragging()) ui.rebuild();
+            return true;
+        }
+        return graph.press(graphRect(a), x, y);
+    }
+
+    @Override
+    public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
+        return onMinerals() && minerals.scroll(body(a), x, y, amount);
+    }
+
+    @Override
+    public boolean drag(UiContext ui, Rect a, double x, double y) {
+        if (onMinerals()) return false;
+        return split.drag(body(a), x) || graph.drag(graphRect(a), x, y);
+    }
+
+    @Override
+    public boolean release(UiContext ui, Rect a) {
+        if (onMinerals()) return false;
+        if (split.release()) {
+            ui.rebuild();
+            return true;
+        }
+        String before = graph.selected();
+        boolean used = graph.release(graphRect(a));
+        if (!java.util.Objects.equals(before, graph.selected())) ui.rebuild();
+        return used;
     }
 }

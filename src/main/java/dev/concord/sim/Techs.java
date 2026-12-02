@@ -48,10 +48,18 @@ public final class Techs {
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:bread", 2)),
             List.of("concord:bakehouse", "concord:quern", "concord:oven"));
 
+    /**
+     * Mining: the prospector's pick, and reading what's in the ground (minerals are deciphered once
+     * the colony has come across them). Beside farming, not after it. Cost and samples are placeholders.
+     */
+    public static final Tech MINING = new Tech("mining", List.of("workbench"), 200,
+            List.of(new Sample("minecraft:cobblestone", 16), new Sample("minecraft:flint", 4)),
+            List.of("concord:prospectors_pick"));
+
     /** Work timetables and overwork. On its own outside the web until it has a place in it. */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);
 
-    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, LOGISTICS, BAKING, TIMEKEEPING);
+    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, LOGISTICS, BAKING, MINING, TIMEKEEPING);
 
     private Techs() {
     }
@@ -67,6 +75,57 @@ public final class Techs {
             if (!t.manual() && !done.contains(t.id()) && done.containsAll(t.requires())) out.add(t);
         }
         return out;
+    }
+
+    /** Where a tech sits when the web is drawn: its column is how many techs deep it is, rows run down. */
+    public record Spot(int col, int row) {
+    }
+
+    /**
+     * Lays the given techs out as a tree growing to the right: a tech one column after the deepest
+     * tech it needs, the techs that end a branch one to a row, and every other tech level with the
+     * middle of the techs that grow from it. A tech needing several hangs from the first it lists.
+     * Techs that need nothing start a tree each, one under the other.
+     */
+    public static Map<String, Spot> web(Collection<Tech> shown) {
+        Map<String, Tech> byId = new LinkedHashMap<>();
+        for (Tech t : shown) byId.put(t.id(), t);
+        Map<String, List<Tech>> children = new LinkedHashMap<>();
+        List<Tech> roots = new ArrayList<>();
+        for (Tech t : shown) {
+            String parent = t.requires().stream().filter(byId::containsKey).findFirst().orElse(null);
+            if (parent == null) roots.add(t);
+            else children.computeIfAbsent(parent, k -> new ArrayList<>()).add(t);
+        }
+        Map<String, Spot> out = new LinkedHashMap<>();
+        int[] next = {0};
+        for (Tech r : roots) place(r, byId, children, out, next);
+        return out;
+    }
+
+    private static int place(Tech t, Map<String, Tech> byId, Map<String, List<Tech>> children, Map<String, Spot> out, int[] next) {
+        int col = 0;
+        for (String r : t.requires()) {
+            Spot s = out.get(r);
+            if (s != null) col = Math.max(col, s.col() + 1);
+        }
+        // Its own spot first (a row to be settled), so its children know their column.
+        out.put(t.id(), new Spot(col, 0));
+        List<Tech> kids = children.getOrDefault(t.id(), List.of());
+        int row;
+        if (kids.isEmpty()) {
+            row = next[0]++;
+        } else {
+            int first = Integer.MAX_VALUE, last = Integer.MIN_VALUE;
+            for (Tech k : kids) {
+                int r = place(k, byId, children, out, next);
+                first = Math.min(first, r);
+                last = Math.max(last, r);
+            }
+            row = (first + last) / 2;
+        }
+        out.put(t.id(), new Spot(col, row));
+        return row;
     }
 
     /** The tech that unlocks a block at the Workbench, if any. */

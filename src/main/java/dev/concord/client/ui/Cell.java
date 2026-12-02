@@ -10,8 +10,9 @@ import java.util.function.IntConsumer;
 /**
  * What a Table cell shows and does. Text by default; a stepper ("-  value  +": click either half,
  * shift for a big step), a dropdown ("value ▾": a Popup under the cell), a toggle (yes / no), a
- * link (text that does something), an expander (folds a Tree group) or bars (a signal-strength meter: so many of
- * n rising bars lit). Kinds can differ row by row, so a table also works as a form.
+ * link (text that does something), an expander (folds a Tree group), bars (a signal-strength meter: so many of
+ * n rising bars lit), rich (text with its own styling) or progress (a bar filled so far). Kinds can
+ * differ row by row, so a table also works as a form.
  */
 public interface Cell {
     int WHITE = 0xFFFFFFFF, LINK = 0xFFA0C8FF;
@@ -174,5 +175,35 @@ public interface Cell {
 
     static Cell toggle(boolean on, Runnable flip) {
         return link(Component.translatable(on ? "concord.ui.yes" : "concord.ui.no").getString(), LINK, flip);
+    }
+
+    /** Text with its own styling (a name partly in another font, say). Drawn whole: it isn't cut to fit. */
+    static Cell rich(Component text, int colour) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                int sw = ui.font().width(text);
+                int x = switch (align) {
+                    case LEFT -> r.x() + 2;
+                    case CENTRE -> r.x() + (r.w() - sw) / 2;
+                    case RIGHT -> r.right() - 4 - sw;
+                };
+                g.drawString(ui.font(), text, x, r.y() + (r.h() - 8) / 2, colour);
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return font.width(text) + 6;
+            }
+        };
+    }
+
+    /** A bar across the cell, filled as far as fraction (0..1). */
+    static Cell progress(double fraction, int colour) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                int x = r.x() + 2, w = Math.max(0, r.w() - 8), y = r.y() + (r.h() - 5) / 2;
+                g.fill(x, y, x + w, y + 5, 0xFF303030);
+                g.fill(x, y, x + (int) Math.round(w * Math.max(0, Math.min(1, fraction))), y + 5, colour);
+            }
+        };
     }
 }

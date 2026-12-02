@@ -64,20 +64,49 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 TechView::new);
     }
 
+    /** Where the research points come from: desks, the base rate, then one "name|skill|points a day" per scholar. */
+    public record Sources(int desks, double base, List<String> scholars) {
+        public static final StreamCodec<ByteBuf, Sources> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Sources::desks,
+                ByteBufCodecs.DOUBLE, Sources::base,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Sources::scholars,
+                Sources::new);
+    }
+
+    /** A mineral: the points put into reading it (under 0: not come across yet; sim.mining.Lore.COST reads it all) and its families' ids. */
+    public record MineralView(String id, double done, List<String> families) {
+        public static final StreamCodec<ByteBuf, MineralView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, MineralView::id,
+                ByteBufCodecs.DOUBLE, MineralView::done,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), MineralView::families,
+                MineralView::new);
+    }
+
     /**
-     * The colony's research: every tech, points per day, the unspent pool, desks, and where the
-     * points come from: the base rate, then one "name|skill|points a day" per scholar.
+     * The colony's research: every tech, points per day, the unspent pool, where the points come
+     * from, and (once Mining is researched) every mineral.
      */
-    public record ResearchView(List<TechView> techs, double perDay, double pool, int desks, double base, List<String> scholars) {
-        public static final ResearchView EMPTY = new ResearchView(List.of(), 0, 0, 0, 0, List.of());
+    public record ResearchView(List<TechView> techs, double perDay, double pool, Sources sources, List<MineralView> minerals) {
+        public static final ResearchView EMPTY = new ResearchView(List.of(), 0, 0, new Sources(0, 0, List.of()), List.of());
         public static final StreamCodec<ByteBuf, ResearchView> STREAM_CODEC = StreamCodec.composite(
                 TechView.STREAM_CODEC.apply(ByteBufCodecs.list()), ResearchView::techs,
                 ByteBufCodecs.DOUBLE, ResearchView::perDay,
                 ByteBufCodecs.DOUBLE, ResearchView::pool,
-                ByteBufCodecs.VAR_INT, ResearchView::desks,
-                ByteBufCodecs.DOUBLE, ResearchView::base,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), ResearchView::scholars,
+                Sources.STREAM_CODEC, ResearchView::sources,
+                MineralView.STREAM_CODEC.apply(ByteBufCodecs.list()), ResearchView::minerals,
                 ResearchView::new);
+
+        public int desks() {
+            return sources.desks();
+        }
+
+        public double base() {
+            return sources.base();
+        }
+
+        public List<String> scholars() {
+            return sources.scholars();
+        }
     }
 
     /** Where a settlement is and its state. */

@@ -9,6 +9,7 @@ import dev.concord.sim.mining.Survey;
 import dev.concord.world.DepositField;
 import dev.concord.world.Family;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -58,15 +59,47 @@ public final class Mines {
         return dug;
     }
 
-    /** Looks at the chunk for a colony: what it knows from now on, until it looks again. */
+    /**
+     * Looks at the chunk for a colony: what it knows from now on, until it looks again. Its scholars
+     * start reading any mineral there that's new to them.
+     */
     public static Survey survey(ServerLevel level, Colony colony, ChunkPos chunk) {
         Survey s = Survey.of(level.getDayTime(), lodes(level, chunk));
-        ConcordData.get(level.getServer()).setSurvey(colony, SettlementService.dimensionId(level), chunk.toLong(), s);
+        ConcordData data = ConcordData.get(level.getServer());
+        data.setSurvey(colony, SettlementService.dimensionId(level), chunk.toLong(), s);
+        data.beginMinerals(colony, s.abundance().keySet());
         return s;
     }
 
     public static Optional<Survey> known(ServerLevel level, Colony colony, ChunkPos chunk) {
         return ConcordData.get(level.getServer()).survey(colony, SettlementService.dimensionId(level), chunk.toLong());
+    }
+
+    /** A mineral's name as a colony can read it so far (null: nobody's, all of it in signs). */
+    public static Component name(Colony colony, String mineral) {
+        Item item = item(mineral);
+        String name = item == null ? mineral : item.getDescription().getString();
+        return dev.concord.Glyphs.name(name, colony == null ? -1 : dev.concord.sim.mining.Lore.fraction(colony.research().minerals(), mineral));
+    }
+
+    /** Every mineral the families have, in the creative tab's order, then any a data pack adds. */
+    public static List<String> all() {
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        for (Family f : Deposits.families()) {
+            seen.add(f.main());
+            seen.addAll(f.companions().keySet());
+        }
+        List<String> out = new ArrayList<>();
+        for (String id : dev.concord.ConcordRegistry.MINERAL_IDS) if (seen.remove("concord:" + id)) out.add("concord:" + id);
+        out.addAll(seen);
+        return out;
+    }
+
+    /** The families a mineral is found in, by id. */
+    public static List<String> familiesOf(String mineral) {
+        List<String> out = new ArrayList<>();
+        for (Family f : Deposits.families()) if (f.main().equals(mineral) || f.companions().containsKey(mineral)) out.add(f.id());
+        return out;
     }
 
     /** The item a unit of a mineral is: the mod's item of the same id, or null if there's none (a data pack's mineral). */

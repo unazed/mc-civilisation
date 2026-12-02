@@ -13,10 +13,10 @@ class TechsTest {
     @Test
     void onlyTheRootIsAvailableAtFirst() {
         assertEquals(List.of(Techs.WORKBENCH), Techs.available(Set.of()));
-        assertEquals(List.of(Techs.AGRICULTURE), Techs.available(Set.of("workbench")));
-        assertEquals(List.of(Techs.GRANARY, Techs.LOGISTICS, Techs.BAKING), Techs.available(Set.of("workbench", "agriculture")));
-        assertEquals(List.of(Techs.LOGISTICS, Techs.BAKING), Techs.available(Set.of("workbench", "agriculture", "granary")));
-        assertTrue(Techs.available(Set.of("workbench", "agriculture", "granary", "logistics", "baking")).isEmpty());
+        assertEquals(List.of(Techs.AGRICULTURE, Techs.MINING), Techs.available(Set.of("workbench")));
+        assertEquals(List.of(Techs.GRANARY, Techs.LOGISTICS, Techs.BAKING, Techs.MINING), Techs.available(Set.of("workbench", "agriculture")));
+        assertEquals(List.of(Techs.LOGISTICS, Techs.BAKING, Techs.MINING), Techs.available(Set.of("workbench", "agriculture", "granary")));
+        assertTrue(Techs.available(Set.of("workbench", "agriculture", "granary", "logistics", "baking", "mining")).isEmpty());
     }
 
     @Test
@@ -52,7 +52,30 @@ class TechsTest {
     }
 
     @Test
+    void theWebGrowsToTheRightOneBranchEndToARow() {
+        Map<String, Techs.Spot> web = Techs.web(Techs.ALL);
+        assertEquals(new Techs.Spot(0, 2), web.get("workbench"));
+        assertEquals(new Techs.Spot(1, 1), web.get("agriculture"));
+        assertEquals(new Techs.Spot(2, 0), web.get("granary"));
+        assertEquals(new Techs.Spot(2, 1), web.get("logistics"));
+        assertEquals(new Techs.Spot(2, 2), web.get("baking"));
+        assertEquals(new Techs.Spot(1, 3), web.get("mining"));
+        // A tech that needs nothing starts its own tree under the rest.
+        assertEquals(new Techs.Spot(0, 4), web.get("timekeeping"));
+        // No two techs share a spot.
+        assertEquals(web.size(), Set.copyOf(web.values()).size());
+    }
+
+    @Test
+    void aTechWhoseNeedsArentShownStartsATree() {
+        Map<String, Techs.Spot> web = Techs.web(List.of(Techs.AGRICULTURE, Techs.BAKING));
+        assertEquals(new Techs.Spot(0, 0), web.get("agriculture"));
+        assertEquals(new Techs.Spot(1, 0), web.get("baking"));
+    }
+
+    @Test
     void unlockedBlocks() {
+        assertEquals("mining", Techs.unlocking("concord:prospectors_pick").orElseThrow().id());
         assertEquals("agriculture", Techs.unlocking("concord:farm").orElseThrow().id());
         assertEquals("workbench", Techs.unlocking("concord:house").orElseThrow().id());
         assertEquals("granary", Techs.unlocking("concord:granary").orElseThrow().id());

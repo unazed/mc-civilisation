@@ -201,6 +201,7 @@ public final class ConcordRegistry {
                         out.accept(STUDY_DESK_ITEM);
                         out.accept(WORKBENCH_ITEM);
                         out.accept(ConcordRegistry.MARKING_TOOL);
+                        out.accept(ConcordRegistry.PROSPECTORS_PICK);
                         out.accept(ConcordRegistry.DEBUG_TOOL);
                         out.accept(FLOUR);
                         MINERALS.values().forEach(out::accept);
@@ -251,6 +252,10 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<MarkingToolItem> MARKING_TOOL = ITEMS.register("marking_tool",
             () -> new MarkingToolItem(new Item.Properties().stacksTo(1)));
+
+    /** Reads what the ground under a clicked block holds. Made at the Workbench once Mining is researched. */
+    public static final DeferredItem<dev.concord.item.ProspectorsPickItem> PROSPECTORS_PICK = ITEMS.register("prospectors_pick",
+            () -> new dev.concord.item.ProspectorsPickItem(new Item.Properties().stacksTo(1)));
 
     private ConcordRegistry() {
     }

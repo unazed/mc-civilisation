@@ -134,7 +134,7 @@ def box(x, y, w, h, d, lv=(5, 3, 2)):
     return s
 
 
-def blade(x0, y0, x1, y1, w, lv=(5, 3)):
+def blade(x0, y0, x1, y1, w, lv=(5, 3), point=False):
     """A long crystal from its base (x0, y0) to its tip (x1, y1), lighter on the side facing the light."""
     s = {}
     dx, dy = x1 - x0, y1 - y0
@@ -147,7 +147,7 @@ def blade(x0, y0, x1, y1, w, lv=(5, 3)):
             c = px * -uy + py * ux
             if a < 0 or a > L:
                 continue
-            half = w / 2 * min(1.0, (L - a) / 1.6 + 0.25)
+            half = w / 2 * (max(0.18, 1 - a / L) if point else min(1.0, (L - a) / 1.6 + 0.25))
             if abs(c) <= half:
                 # the normal (-uy, ux); the light comes from (-1, -1)
                 side = c * (uy - ux)
@@ -846,6 +846,20 @@ def m_obsidian(c):
     c.px[(6, 5)] = hexc('#ffffff')
 
 
+def t_prospectors_pick(c):
+    wood = R('#2a1a0c', '#4e3418', '#6b4a24', '#886232', '#a67c44', '#c49a5c')
+    steel = P['galena']
+    c.paint(blade(1.2, 14.8, 10.5, 5.5, 2.3, lv=(4, 2)), wood)
+    # the head across the handle's end: a point one way, a square face the other
+    c.paint(blade(13.6, 9.6, 9.0, 5.0, 4.4, lv=(4, 2)), steel)
+    c.paint(blade(11.0, 7.0, 3.6, -0.4, 4.2, lv=(5, 3), point=True), steel)
+    for p in ((12, 9), (13, 10), (13, 9)):
+        if p in c.px and c.px[p] != steel[0]:
+            c.px[p] = steel[1]
+
+
+TOOLS = ['prospectors_pick']
+
 ORDER = ['hematite', 'magnetite', 'limonite', 'siderite', 'pyrite', 'chalcopyrite', 'malachite', 'galena',
          'sphalerite', 'cassiterite', 'wolframite', 'chromite', 'pentlandite', 'bauxite', 'pyrolusite',
          'gold', 'placer_gold', 'cinnabar', 'graphite', 'sulfur', 'peat', 'lignite', 'bituminous_coal', 'anthracite', 'halite', 'sylvite', 'gypsum', 'borax', 'nitre',
@@ -872,5 +886,9 @@ if __name__ == '__main__':
             y = (i // cols) * cellh + 6 + half * rows * cellh
             sheet.paste(big, (x, y), big)
             d.text((x, y + N * S + 4), name, fill=(255, 255, 255))
+    for name in TOOLS:
+        c = Canvas()
+        globals()['t_' + name](c)
+        c.image().save(os.path.join(out, name + '.png'))
     sheet.save(os.path.join(out, '_sheet.png'))
     print(len(ORDER), 'textures')

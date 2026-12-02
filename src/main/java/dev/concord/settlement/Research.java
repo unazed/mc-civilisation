@@ -115,6 +115,19 @@ public final class Research {
                 for (double rate : best.values()) points += rate * PASS / day;
             }
             spend(server, data, c, points);
+            decipher(server, data, c, points);
+        }
+    }
+
+    /** Reading the minerals the colony has come across: paid for beside the techs, not out of them. */
+    private static void decipher(MinecraftServer server, ConcordData data, Colony c, double points) {
+        for (String mineral : data.studyMinerals(c, points * dev.concord.sim.mining.Lore.SHARE)) {
+            net.minecraft.world.item.Item item = Mines.item(mineral);
+            String name = item == null ? mineral : item.getDescription().getString();
+            data.log(c, "deciphered", name);
+            DebugLog.log(server, "research", c.name() + " can read " + mineral);
+            ServerPlayer owner = server.getPlayerList().getPlayer(c.owner());
+            if (owner != null) owner.sendSystemMessage(Component.translatable("concord.research.deciphered", name).withStyle(ChatFormatting.GREEN));
         }
     }
 
@@ -278,7 +291,15 @@ public final class Research {
                             daily.getOrDefault(t.id(), 0.0) * (r.samplesTaken(t.id()) ? ConcordConfig.SAMPLE_BOOST.get() : 1)),
                     new AdminSnapshotPayload.Samples(r.usesSamples(t.id()), r.samplesTaken(t.id()), String.join(", ", parts), have)));
         }
-        return new AdminSnapshotPayload.ResearchView(techs, perDay, r.pool(), desks, ConcordConfig.RESEARCH_BASE.get(), scholars);
+        List<AdminSnapshotPayload.MineralView> minerals = new ArrayList<>();
+        if (done.contains(Techs.MINING.id())) {
+            for (String m : Mines.all()) {
+                Double at = r.minerals().get(m);
+                minerals.add(new AdminSnapshotPayload.MineralView(m, at == null ? -1 : at, Mines.familiesOf(m)));
+            }
+        }
+        return new AdminSnapshotPayload.ResearchView(techs, perDay, r.pool(),
+                new AdminSnapshotPayload.Sources(desks, ConcordConfig.RESEARCH_BASE.get(), scholars), minerals);
     }
 
     /** A change from the research tab: "more", "less" (share) or "samples" (toggle). */
