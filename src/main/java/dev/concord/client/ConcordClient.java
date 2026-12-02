@@ -40,6 +40,7 @@ public final class ConcordClient {
 
     public ConcordClient(IEventBus modBus, ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        dev.concord.item.MineralItem.namer(ClientState::goodName);
         modBus.addListener(ConcordClient::registerKeys);
         modBus.addListener(ConcordClient::registerScreens);
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,

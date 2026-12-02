@@ -310,8 +310,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   read). On the client every good's name in the mod's screens goes through `ClientState.goodName`
   (a mineral in signs as far as the colony reads it, from `LorePayload`: sent on login, on a
   survey, every research pass while minerals are being read, and by the commands). Build such a
-  name onto `Component.empty()` before appending to it, or what follows takes the signs' font;
-  item names and tooltips are always plain (signs on items were judged not worth it). Slice 3 (done): the mine. `block/MineBlock` (made at the
+  name onto `Component.empty()` before appending to it, or what follows takes the signs' font.
+  The items say it too: minerals are `item/MineralItem`, whose `getName` asks a namer the client
+  sets at start-up (`ClientState.goodName`), so a stack's name is the viewer's reading and nothing
+  about the stack changes as it's read (the owner's worry was duplicate hidden items needing
+  conversion). The server sees plain names. Slice 3 (done): the mine. `block/MineBlock` (made at the
   Workbench once Mining is researched; placeholder recipe and vanilla textures); its one marked box
   is itself (what puts it in `controllersIn`), the marking tool refuses it. `Mines.shaft` checks the
   3 × 3 under it is open (no collision, or climbable) down to bedrock, cached 5 s; `Mines.problem`.

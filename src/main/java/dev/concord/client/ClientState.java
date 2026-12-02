@@ -22,7 +22,8 @@ public final class ClientState {
     /** Client-side cap on a typed name; the server cuts to its own limit. */
     public static final int NAME_MAX = 32;
 
-    private static final Map<String, Double> LORE = new java.util.HashMap<>();
+    /** Read from the integrated server's thread too (item names), so it's a concurrent map. */
+    private static final Map<String, Double> LORE = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** How far the player's colony reads each mineral it has come across (from the server). */
     public static void lore(Map<String, Double> done) {
@@ -257,6 +258,7 @@ public final class ClientState {
     }
 
     public static void reset() {
+        LORE.clear();
         mapView.set(null);
         located = null;
         borderView.set(null);

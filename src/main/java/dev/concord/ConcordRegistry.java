@@ -184,7 +184,7 @@ public final class ConcordRegistry {
 
     private static java.util.Map<String, DeferredItem<Item>> minerals() {
         java.util.Map<String, DeferredItem<Item>> items = new java.util.LinkedHashMap<>();
-        for (String id : MINERAL_IDS) items.put(id, ITEMS.registerSimpleItem(id));
+        for (String id : MINERAL_IDS) items.put(id, ITEMS.register(id, () -> new dev.concord.item.MineralItem(new Item.Properties())));
         return java.util.Collections.unmodifiableMap(items);
     }
 
