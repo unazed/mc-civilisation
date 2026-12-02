@@ -44,22 +44,32 @@ public final class Timetabling {
                 data.putTimetable(c, t.named(n));
                 for (VillagerRecord v : on) data.setTimetable(v, n);
             });
-            case "delete" -> data.removeTimetable(c, name);
+            case "delete" -> {
+                if (!name.isEmpty()) data.removeTimetable(c, name);
+            }
+            case "reset" -> {
+                if (name.isEmpty()) data.removeTimetable(c, "");
+            }
             case "assign" -> data.villager(p.villager())
                     .filter(v -> data.settlement(v.settlementId()).map(s -> s.colonyId().equals(c.id())).orElse(false))
                     .filter(v -> name.isEmpty() || c.timetable(name).isPresent())
                     .ifPresent(v -> data.setTimetable(v, name));
-            case "copy" -> c.timetable(name).filter(w -> ok(p.day())).ifPresent(w -> {
+            case "copy" -> week(c, name).filter(w -> ok(p.day())).ifPresent(w -> {
                 Timetables.Week next = w;
                 for (char ch : p.value().toCharArray()) {
                     if (ch >= '0' && ch < '0' + Timetables.DAYS) next = next.with(ch - '0', w.day(p.day()));
                 }
                 if (!next.equals(w)) data.putTimetable(c, next);
             });
-            default -> c.timetable(name).filter(w -> ok(p.day()))
+            default -> week(c, name).filter(w -> ok(p.day()))
                     .flatMap(w -> edit(w.day(p.day()), p.action(), p.index()).map(t -> w.with(p.day(), t)))
                     .ifPresent(w -> data.putTimetable(c, w));
         }
+    }
+
+    /** The week an edit is to: a named timetable, or with no name the colony's standard week. */
+    private static Optional<Timetables.Week> week(Colony c, String name) {
+        return name.isEmpty() ? Optional.of(Shifts.standardOf(c)) : c.timetable(name);
     }
 
     private static boolean ok(int day) {

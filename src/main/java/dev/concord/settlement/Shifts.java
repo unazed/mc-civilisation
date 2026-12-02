@@ -15,8 +15,8 @@ import java.util.Optional;
 
 /**
  * When villagers work, and where. A villager keeps the standard week (every day one job block of
- * baselineHours from standardStart) unless their colony has Timekeeping and has put them on one
- * of its timetables, a week of days each. A block's hours only count inside its workplace's window
+ * baselineHours from standardStart, until a colony with Timekeeping changes its own) unless their
+ * colony has put them on one of its timetables, a week of days each. A block's hours only count inside its workplace's window
  * (its profession's working hours: farms by day, desks into the evening, bakehouses at any hour).
  * What they do now is today's day of their week; a day off leaves their workplaces short.
  */
@@ -55,12 +55,17 @@ public final class Shifts {
         return c.research().done().contains(Techs.TIMEKEEPING.id());
     }
 
+    /** A colony's standard week: the chief's own once they keep time and have changed it, else the config's. */
+    public static Timetables.Week standardOf(Colony c) {
+        return timekeeping(c) ? c.standard().orElseGet(Shifts::standardWeek) : standardWeek();
+    }
+
     /** The week they keep. */
     public static Timetables.Week week(ConcordData data, VillagerRecord v) {
-        if (v.timetable().isEmpty()) return standardWeek();
         Optional<Colony> c = data.settlement(v.settlementId()).flatMap(s -> data.colony(s.colonyId()));
         if (c.isEmpty() || !timekeeping(c.get())) return standardWeek();
-        return c.get().timetable(v.timetable()).orElse(standardWeek());
+        if (v.timetable().isEmpty()) return standardOf(c.get());
+        return c.get().timetable(v.timetable()).orElseGet(() -> standardOf(c.get()));
     }
 
     /** Today's day of their week. */

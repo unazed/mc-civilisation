@@ -733,7 +733,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             for (VillagerRecord v : all) if (unlocked && v.timetable().equals(t.name())) members.add(v.id());
             list.add(new TimetableView(t.name(), days(t), members));
         }
-        return new TimetablesView(unlocked, new TimetableView("", days(dev.concord.settlement.Shifts.standardWeek()), List.of()), list,
+        return new TimetablesView(unlocked, new TimetableView("", days(dev.concord.settlement.Shifts.standardOf(colony)), List.of()), list,
                 ConcordConfig.FATIGUE_BASELINE.get(), List.copyOf(ConcordConfig.windows().values()), dev.concord.settlement.Shifts.today());
     }
 

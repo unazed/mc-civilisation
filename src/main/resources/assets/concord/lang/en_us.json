@@ -462,6 +462,7 @@
   "concord.screen.timetables.add_block": "+ Block",
   "concord.screen.timetables.rename": "Rename…",
   "concord.screen.timetables.delete": "Delete",
+  "concord.screen.timetables.reset": "Reset",
   "concord.screen.timetables.sure": "Sure?",
   "concord.screen.timetables.save": "Save",
   "concord.screen.timetables.cancel": "Cancel",

@@ -337,7 +337,7 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
-    /** Adds or replaces a colony timetable. Villagers on one that changed start their shift places over. */
+    /** Adds or replaces a colony timetable (with no name: its standard week). Villagers on one that changed start their shift places over. */
     public void putTimetable(Colony c, dev.concord.sim.Timetables.Week t) {
         c.putTimetable(t);
         for (Settlement s : settlementsOf(c)) {
@@ -346,11 +346,18 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
-    /** Removes a colony timetable; anyone on it goes back to the standard day. */
+    /**
+     * Removes a colony timetable; anyone on it goes back to the standard week. With no name: the
+     * standard week itself goes back to the config's.
+     */
     public boolean removeTimetable(Colony c, String name) {
         if (!c.removeTimetable(name)) return false;
         for (Settlement s : settlementsOf(c)) {
-            for (VillagerRecord v : villagersOf(s)) if (v.timetable().equals(name)) v.setTimetable("");
+            for (VillagerRecord v : villagersOf(s)) {
+                if (!v.timetable().equals(name)) continue;
+                if (name.isEmpty()) v.setShiftPlaces(Map.of());
+                else v.setTimetable("");
+            }
         }
         setDirty();
         return true;

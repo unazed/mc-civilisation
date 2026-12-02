@@ -30,7 +30,7 @@ import java.util.function.Supplier;
 import static dev.concord.client.admin.Admin.*;
 
 /**
- * The colony's timetables: a list on the left (the standard week first, read-only), the selected
+ * The colony's timetables: a list on the left (the standard week first: it can be changed and reset, not renamed or deleted), the selected
  * one on the right as its seven days, a 24-hour strip each (hours outside a block's window dimmed,
  * now marked by a red dot on today's). Clicking a day picks it: its blocks are under the week as a
  * form table: kind (a dropdown), start and end (steppers), remove, and "Copy to" puts the day on
@@ -72,7 +72,7 @@ public final class TimetablesPage implements Page {
                     .tip(i -> isMeal(i) ? null : windowTip(view(), block(i))))
             .column(Table.Column.<Integer>cells(Component.empty(), 50, i -> hourCell(i, "start")).centre())
             .column(Table.Column.<Integer>cells(Component.empty(), 50, i -> hourCell(i, "end")).centre())
-            .column(Table.Column.<Integer>cells(Component.empty(), 16, i -> selected.isEmpty() || isMeal(i) ? Cell.text("", 0)
+            .column(Table.Column.<Integer>cells(Component.empty(), 16, i -> isMeal(i) ? Cell.text("", 0)
                     : Cell.link("×", RED, () -> send(selected, "remove", i, ""))).centre());
 
     public TimetablesPage(Supplier<AdminSnapshotPayload> data) {
@@ -161,12 +161,25 @@ public final class TimetablesPage implements Page {
         }
 
         TimetableView t = current();
-        if (t == null || selected.isEmpty()) return;
+        if (t == null) return;
         int y = e.y() + BLOCKS_TOP + (dayView().blocks().size() + 1) * BLOCK_ROW;
         ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.timetables.add_block"), b -> send(selected, "add_block", 0, ""))
                 .bounds(e.x(), y + 2, 60, 16).build());
 
         int by = a.bottom() - 20;
+        if (selected.isEmpty()) {
+            // The standard week can't be renamed or deleted, only put back as it was.
+            ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable(armed() ? "concord.screen.timetables.sure" : "concord.screen.timetables.reset"), b -> {
+                if (armed()) {
+                    send("", "reset", 0, "");
+                    deleteArmed = 0;
+                } else {
+                    deleteArmed = Util.getMillis();
+                }
+                ui.rebuild();
+            }).bounds(e.x(), by, 70, 20).build());
+            return;
+        }
         ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.timetables.rename"), b -> {
             naming = "rename";
             draft = selected;
@@ -204,7 +217,7 @@ public final class TimetablesPage implements Page {
         split.render(g, new Rect(a.x(), a.y() - 2, a.w(), a.h() + 2), ui.mouseX(), ui.mouseY());
         int y = a.y();
         int lw = listW(a);
-        row(g, ui, a, lw, y, Component.translatable("concord.screen.timetables.standard").getString(), selected.isEmpty(), DIM);
+        row(g, ui, a, lw, y, Component.translatable("concord.screen.timetables.standard").getString(), selected.isEmpty(), WHITE);
         for (TimetableView t : v.list()) {
             y += ROW;
             row(g, ui, a, lw, y, t.name(), t.name().equals(selected), WHITE);
@@ -233,7 +246,7 @@ public final class TimetablesPage implements Page {
         int hy = e.y() + DAY_HEAD;
         String dayName = Component.translatable("concord.day." + day).getString();
         g.drawString(font, dayName, e.x(), hy, WHITE);
-        if (!selected.isEmpty()) {
+        {
             String copy = Component.translatable("concord.screen.timetables.copy").getString() + " ▾";
             int cx = e.x() + font.width(dayName) + 10;
             g.drawString(font, copy, cx, hy, LINK);
@@ -326,25 +339,23 @@ public final class TimetablesPage implements Page {
         return (g, ui, r, align) -> g.fill(r.x(), r.y() + 1, r.x() + 3, r.bottom() - 2, colour);
     }
 
-    /** The kind: a menu for your own timetables, plain for the standard day. */
+    /** The kind: a menu (plain for the meal). */
     private Cell kindCell(int i) {
         BlockView b = block(i);
         String kind = Component.translatable("concord.timetable.kind." + b.kind()).getString();
         if (isMeal(i)) return Cell.text(kind, AMBER);
-        if (selected.isEmpty()) return Cell.text(kind, WHITE);
         List<Component> opts = Timetables.KINDS.stream().map(k -> (Component) Component.translatable("concord.timetable.kind." + k)).toList();
         return Cell.dropdown(kind, WHITE, opts, Timetables.KINDS.indexOf(b.kind()), k -> send(selected, "kind:" + Timetables.KINDS.get(k), i, ""));
     }
 
-    /** A block's start or end hour: a stepper for your own timetables, plain for the standard day. */
+    /** A block's start or end hour: a stepper (the meal's end is plain). */
     private Cell hourCell(int i, String which) {
         BlockView b = block(i);
         String value = String.format("%02d", which.equals("start") ? b.start() : b.end());
         if (isMeal(i)) {
-            if (selected.isEmpty() || which.equals("end")) return Cell.text(value, GREY);
+            if (which.equals("end")) return Cell.text(value, GREY);
             return Cell.stepper(value, WHITE, (dir, big) -> send(selected, dir < 0 ? "meal-" : "meal+", i, ""));
         }
-        if (selected.isEmpty()) return Cell.text(value, WHITE);
         return Cell.stepper(value, WHITE, (dir, big) -> send(selected, which + (dir < 0 ? "-" : "+"), i, ""));
     }
 

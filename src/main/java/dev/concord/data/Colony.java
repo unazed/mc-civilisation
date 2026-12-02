@@ -67,12 +67,24 @@ public final class Colony {
         return List.copyOf(timetables);
     }
 
+    /** The standard week as the chief has changed it, or null: then it's the config's (Shifts.standardWeek). */
+    private dev.concord.sim.Timetables.Week standard;
+
+    public java.util.Optional<dev.concord.sim.Timetables.Week> standard() {
+        return java.util.Optional.ofNullable(standard);
+    }
+
+    /** A named timetable; the standard week has no name and isn't one of these. */
     public java.util.Optional<dev.concord.sim.Timetables.Week> timetable(String name) {
         return timetables.stream().filter(t -> t.name().equals(name)).findFirst();
     }
 
     /** Adds or replaces (by name) a timetable. */
     void putTimetable(dev.concord.sim.Timetables.Week t) {
+        if (t.name().isEmpty()) { // the standard week
+            standard = t;
+            return;
+        }
         for (int i = 0; i < timetables.size(); i++) {
             if (timetables.get(i).name().equals(t.name())) {
                 timetables.set(i, t);
@@ -83,6 +95,11 @@ public final class Colony {
     }
 
     boolean removeTimetable(String name) {
+        if (name.isEmpty()) { // the standard week goes back to the config's
+            boolean was = standard != null;
+            standard = null;
+            return was;
+        }
         return timetables.removeIf(t -> t.name().equals(name));
     }
 
@@ -103,28 +120,9 @@ public final class Colony {
         tag.put("settlements", list);
         tag.put("research", research.save());
         ListTag tt = new ListTag();
-        for (dev.concord.sim.Timetables.Week w : timetables) {
-            CompoundTag e = new CompoundTag();
-            e.putString("name", w.name());
-            ListTag days = new ListTag();
-            for (dev.concord.sim.Timetables.Timetable t : w.days()) {
-                CompoundTag d = new CompoundTag();
-                ListTag blocks = new ListTag();
-                for (dev.concord.sim.Timetables.Block b : t.blocks()) {
-                    CompoundTag bt = new CompoundTag();
-                    bt.putString("kind", b.kind());
-                    bt.putInt("start", b.start());
-                    bt.putInt("end", b.end());
-                    blocks.add(bt);
-                }
-                d.put("blocks", blocks);
-                d.putInt("meal", t.meal());
-                days.add(d);
-            }
-            e.put("days", days);
-            tt.add(e);
-        }
+        for (dev.concord.sim.Timetables.Week w : timetables) tt.add(saveWeek(w));
         tag.put("timetables", tt);
+        if (standard != null) tag.put("standard", saveWeek(standard));
         ListTag ev = new ListTag();
         for (Event e : events) {
             CompoundTag t = new CompoundTag();
@@ -137,6 +135,38 @@ public final class Colony {
         }
         tag.put("events", ev);
         return tag;
+    }
+
+    private static CompoundTag saveWeek(dev.concord.sim.Timetables.Week w) {
+        CompoundTag e = new CompoundTag();
+        e.putString("name", w.name());
+        ListTag days = new ListTag();
+        for (dev.concord.sim.Timetables.Timetable t : w.days()) {
+            CompoundTag d = new CompoundTag();
+            ListTag blocks = new ListTag();
+            for (dev.concord.sim.Timetables.Block b : t.blocks()) {
+                CompoundTag bt = new CompoundTag();
+                bt.putString("kind", b.kind());
+                bt.putInt("start", b.start());
+                bt.putInt("end", b.end());
+                blocks.add(bt);
+            }
+            d.put("blocks", blocks);
+            d.putInt("meal", t.meal());
+            days.add(d);
+        }
+        e.put("days", days);
+        return e;
+    }
+
+    private static dev.concord.sim.Timetables.Week loadWeek(CompoundTag e) {
+        String name = e.getString("name");
+        ListTag days = e.getList("days", Tag.TAG_COMPOUND);
+        // From before weeks: one day, kept every day.
+        if (days.size() != dev.concord.sim.Timetables.DAYS) return dev.concord.sim.Timetables.Week.of(day(name, e));
+        List<dev.concord.sim.Timetables.Timetable> week = new ArrayList<>();
+        for (Tag d : days) week.add(day(name, (CompoundTag) d));
+        return new dev.concord.sim.Timetables.Week(name, week);
     }
 
     static Colony load(CompoundTag tag) {
@@ -152,18 +182,9 @@ public final class Colony {
             c.events.add(new Event(e.getLong("time"), e.getString("kind"), List.copyOf(args)));
         }
         for (Tag t : tag.getList("timetables", Tag.TAG_COMPOUND)) {
-            CompoundTag e = (CompoundTag) t;
-            String name = e.getString("name");
-            ListTag days = e.getList("days", Tag.TAG_COMPOUND);
-            if (days.size() != dev.concord.sim.Timetables.DAYS) {
-                // From before weeks: one day, kept every day.
-                c.timetables.add(dev.concord.sim.Timetables.Week.of(day(name, e)));
-                continue;
-            }
-            List<dev.concord.sim.Timetables.Timetable> week = new ArrayList<>();
-            for (Tag d : days) week.add(day(name, (CompoundTag) d));
-            c.timetables.add(new dev.concord.sim.Timetables.Week(name, week));
+            c.timetables.add(loadWeek((CompoundTag) t));
         }
+        if (tag.contains("standard")) c.standard = loadWeek(tag.getCompound("standard"));
         return c;
     }
 

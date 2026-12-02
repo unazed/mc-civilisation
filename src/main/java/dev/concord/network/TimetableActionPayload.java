@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * Client to server: a change from the Timetables page or the People page. Actions on timetable:
- * "new" and "rename" (to value), "delete"; on its day (0 to 6) "add_block", "meal+", "meal-",
+ * "new" and "rename" (to value), "delete" ("" is the standard week: it can't be renamed or
+ * deleted, "reset" puts it back to the config's); on its day (0 to 6) "add_block", "meal+", "meal-",
  * "copy" (that day onto the days in value, digits: "0123456" for every day), and on the day's
  * block at index "kind" (cycle), "kind:job", "kind:farm", "kind:study",
  * "start+", "start-", "end+", "end-", "remove". "assign" puts villager on timetable ("" for the

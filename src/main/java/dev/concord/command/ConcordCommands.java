@@ -323,7 +323,7 @@ public final class ConcordCommands {
         CommandSourceStack src = ctx.getSource();
         Optional<Colony> c = colony(src, null);
         if (c.isEmpty()) return 0;
-        src.sendSuccess(() -> describe(Shifts.standard()), false);
+        src.sendSuccess(() -> describe(Shifts.standardOf(c.get()).day(Shifts.today())), false);
         for (Timetables.Week w : c.get().timetables()) src.sendSuccess(() -> describe(w.day(Shifts.today())), false);
         return c.get().timetables().size();
     }

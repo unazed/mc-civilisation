@@ -353,7 +353,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   come from the week's mean cover, so they don't change as days turn. Old saves' single days load
   as the same day all week. The Timetables page shows the week as seven strips (click a day to edit
   its blocks, "Copy to" puts it on others: `TimetableActionPayload.day`, action "copy").
-  `/concord timetable add|clear` work on every day. Hunger, pay's meals a day, night share and
+  The standard week can be changed too (the owner's call): `Colony.standard` (saved, null until
+  edited) through the same page and actions under the name "" (`Shifts.standardOf(colony)`: the
+  chief's own with Timekeeping, else the config's; "reset" puts it back; it can't be renamed or
+  deleted). `/concord timetable add|clear` work on every day. Hunger, pay's meals a day, night share and
   sittings all go by today's day. The forecast knows one day only.
 - **Calendar** (`sim/Calendar`, pure): four weeks a month, twelve months a year (336 days), from
   the level's day time like the week; day 0 is Monday 1 January, year 1. Shown on the claim map
