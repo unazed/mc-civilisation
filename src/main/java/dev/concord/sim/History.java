@@ -84,6 +84,18 @@ public final class History {
         return true;
     }
 
+    /** Forgets every item's history: how many there were. The clock stays, so sampling carries on from the next hour. */
+    public int clear() {
+        int n = tracks.size();
+        tracks.clear();
+        return n;
+    }
+
+    /** Forgets one item's history; false if it had none. */
+    public boolean clear(String item) {
+        return tracks.remove(item) != null;
+    }
+
     /** The item's track, made if there's room (null if the cap is reached). */
     public Track track(String item, long day, int cap) {
         Track t = tracks.get(item);

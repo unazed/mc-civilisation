@@ -33,7 +33,7 @@ import java.util.Optional;
 /**
  * /concord ... for operators: research add / remove / list; timetable list / new / add / clear /
  * delete / assign; villagers reset (back to the starting villagers); villager info and fatigue for
- * testing; time set / query in clock time; trace
+ * testing; market clear (the Market page's history: all of it, or one item's); time set / query in clock time; trace
  * start / stop / status to record the economy's steps (see settlement.Traces); forecast export / run
  * (see settlement.Forecasts).
  */
@@ -76,6 +76,12 @@ public final class ConcordCommands {
                                 .then(Commands.argument("timetable", StringArgumentType.word())
                                         .suggests((ctx, b) -> SharedSuggestionProvider.suggest(timetableNames(ctx.getSource(), true), b))
                                         .executes(ConcordCommands::assign)))))
+                .then(Commands.literal("market").then(Commands.literal("clear")
+                        .executes(ctx -> clearMarket(ctx, null))
+                        .then(Commands.argument("item", net.minecraft.commands.arguments.ResourceLocationArgument.id())
+                                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(marketItems(ctx.getSource()), b))
+                                .executes(ctx -> clearMarket(ctx,
+                                        net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx, "item").toString())))))
                 .then(Commands.literal("time")
                         .then(Commands.literal("query").executes(ConcordCommands::queryTime))
                         .then(Commands.literal("set").then(Commands.argument("hour", IntegerArgumentType.integer(0, 23))
@@ -238,6 +244,42 @@ public final class ConcordCommands {
         long t = src.getLevel().getDayTime();
         src.sendSuccess(() -> Component.translatable("concord.command.time.query", Timetables.clock(t), Math.floorDiv(t, 24000L) + 1), false);
         return (int) Math.floorMod(t, 24000L);
+    }
+
+    // ---- market ----
+
+    /** Every commodity with market history in the player's colony. */
+    private static List<String> marketItems(CommandSourceStack src) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        ServerPlayer p = src.getPlayer();
+        if (p == null) return List.of();
+        ConcordData data = ConcordData.get(src.getServer());
+        dev.concord.data.EconomyData eco = dev.concord.data.EconomyData.get(src.getServer());
+        data.colonyOf(p.getUUID()).ifPresent(c -> data.settlementsOf(c).forEach(s -> out.addAll(eco.settlement(s.id()).history.tracks.keySet())));
+        return List.copyOf(out);
+    }
+
+    /** Clears the market history (the Market page's graphs) of every settlement in the colony: all of it, or one commodity's. */
+    private static int clearMarket(CommandContext<CommandSourceStack> ctx, String item) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        ConcordData data = ConcordData.get(src.getServer());
+        dev.concord.data.EconomyData eco = dev.concord.data.EconomyData.get(src.getServer());
+        int cleared = 0;
+        for (var s : data.settlementsOf(c.get())) {
+            dev.concord.sim.History h = eco.settlement(s.id()).history;
+            cleared += item == null ? h.clear() : h.clear(item) ? 1 : 0;
+        }
+        eco.setDirty();
+        int n = cleared;
+        if (item != null && n == 0) {
+            src.sendFailure(Component.translatable("concord.command.market.none", item));
+            return 0;
+        }
+        src.sendSuccess(() -> item == null ? Component.translatable("concord.command.market.cleared", n)
+                : Component.translatable("concord.command.market.cleared_item", item), true);
+        return n;
     }
 
     // ---- timetables ----

@@ -79,4 +79,21 @@ class HistoryTest {
         assertEquals(5, h.dayMean("carrot", 2)[History.STOCK], 1e-6);
         assertTrue(h.dayMean("carrot", 1) == null);
     }
+
+    @Test
+    void clearingForgetsItemsButKeepsTheClock() {
+        History h = new History(30);
+        h.startHour(100);
+        h.putHour(h.track("wheat", 4, 10), v(1));
+        h.putHour(h.track("bread", 4, 10), v(2));
+        assertTrue(h.clear("wheat"));
+        assertTrue(!h.clear("wheat"));
+        assertEquals(1, h.tracks.size());
+        assertEquals(1, h.clear());
+        assertEquals(0, h.tracks.size());
+        assertTrue(!h.startHour(100)); // the same hour isn't sampled twice
+        assertTrue(h.startHour(101));
+        h.putHour(h.track("wheat", 4, 10), v(3));
+        assertEquals(3, h.hours("wheat")[(History.HOURS - 1) * History.STATS], 1e-6);
+    }
 }
