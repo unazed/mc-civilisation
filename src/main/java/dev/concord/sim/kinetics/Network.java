@@ -178,6 +178,28 @@ public final class Network {
         return out;
     }
 
+    /**
+     * Every part's load (torque over rating) at once, for the stress view: the worst of the links it
+     * carries, each at its own speed (its link to its parent, and each child's). 0 for an unrated part.
+     */
+    public Map<Long, Double> loads() {
+        refresh();
+        int n = parts.length;
+        double[] carried = new double[n];
+        for (int i = 1; i < n; i++) {
+            double t = torque(parts[i].id());
+            carried[i] = Math.max(carried[i], t);
+            int p = parent[i];
+            carried[p] = Math.max(carried[p], t * Math.abs(k[i] / k[p]));
+        }
+        Map<Long, Double> out = new HashMap<>();
+        for (int i = 0; i < n; i++) {
+            double r = parts[i].rating();
+            out.put(parts[i].id(), r > 0 && !Double.isInfinite(r) ? carried[i] / r : 0);
+        }
+        return out;
+    }
+
     /** A part's torque against its rating; past 1 it breaks. */
     public record Strain(long part, double torque, double rating) {
         public double load() {

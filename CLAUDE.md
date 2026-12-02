@@ -346,10 +346,16 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   on the tree (loop links carry nothing); the reduced model can keep running unloaded. Slices: 1
   (done) the pure model, `sim/kinetics` (`Kinetics.build`: parts and links into networks, factors,
   jams; `Network`: step with drag implicit, friction that stops but never reverses, `settled`,
-  `update` in O(1), `torque` per part from subtree sums, `worst` for breaking; a jammed network
+  `update` in O(1), `torque` per part from subtree sums, `worst` for breaking, `loads` every part's load at once
+  (the worst of its links, each at its own speed); a jammed network
   holds like an anchor at the jam, so its wheels' stall torque goes into the parts between), tests
   in `KineticsTest`. 2: the blocks (wooden shaft, small and large cogwheels, a gearbox, the water
-  wheel and windmill as multiblocks, rotation rendered, the tachometer). 3: reading the world
+  wheel and windmill as multiblocks, rotation rendered, the tachometer). The stress view (the owner asked
+  for room for it before the blocks): holding the tachometer tints every part of the networks
+  around by its load, green under half, yellow, orange past 80%, red past 100%; looking at a part
+  shows its name, torque over rating and rpm; a jammed network flashes its jam link. Drawn as
+  boxes over the blocks like the walk overlay; loads sent only to a player holding the tool,
+  quantised, a few times a second. 3: reading the world
   (paddle cells against water flow, the wind field). 4: the first consumer, a stamp mill crushing
   ore in a room.
 - **Minerals and the creative tab:** every raw mineral the deposit families name is a plain item of

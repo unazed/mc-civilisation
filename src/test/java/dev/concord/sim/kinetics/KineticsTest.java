@@ -136,6 +136,20 @@ class KineticsTest {
     }
 
     @Test
+    void aPartsLoadIsTheWorstOfItsLinksAndAgreesWithTheWorst() {
+        // Shaft 2 feeds two loads: 10 down one branch, 30 down the other, so it carries 40 into its root side.
+        Network n = one(List.of(wheel(1, 100, 4), shaft(2, 80), shaft(3, 80), load(4, 10), shaft(5, 80), load(6, 30)),
+                List.of(along(1, 2), along(2, 3), along(3, 4), along(2, 5), along(5, 6)));
+        run(n, 60);
+        java.util.Map<Long, Double> loads = n.loads();
+        assertEquals(40 / 80.0, loads.get(2L), 1e-2);
+        assertEquals(10 / 80.0, loads.get(3L), 1e-2);
+        assertEquals(30 / 80.0, loads.get(5L), 1e-2);
+        assertEquals(0, loads.get(1L), 0, "unrated");
+        assertEquals(n.worst().load(), loads.values().stream().mapToDouble(d -> d).max().orElse(0), 1e-9);
+    }
+
+    @Test
     void aJammedNetworkPutsTheWheelsStallTorqueIntoItsShafts() {
         Network n = one(List.of(wheel(1, 100, 4), shaft(2, 80), shaft(3, 80)),
                 List.of(along(1, 2), along(2, 3), new Kinetics.Link(1, 3, -1)));
