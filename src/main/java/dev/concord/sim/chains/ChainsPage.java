@@ -63,7 +63,9 @@ public final class ChainsPage {
             List<Chains.Use> uses = k == 0 ? chains.usedBy(c) : List.of();
             if (!uses.isEmpty()) {
                 b.append("<div class=\"uses\"><span class=\"k\">Used by</span>");
+                Set<String> shown = new java.util.HashSet<>();
                 for (Chains.Use u : uses) {
+                    if (!shown.add(u.structure())) continue;
                     if (u.chain() == null) b.append("<span class=\"use\">").append(esc(u.structure())).append("</span>");
                     else b.append("<a class=\"use\" href=\"#").append(esc(u.chain())).append("\">").append(esc(u.structure())).append("</a>");
                 }
@@ -73,7 +75,9 @@ public final class ChainsPage {
             if (food) stat(b, "Meals per " + raw, num(chains.meals(c.raw())) + " → " + num(p.yield() * chains.meals(p.leaf())));
             stat(b, "Labour in 1 " + leaf, hours(p.hours()));
             b.append("</div></div>\n<div class=\"flow\">");
-            String from = src == null || src.structure() == null ? "" : src.structure() + " · ";
+            Chains.Step by = src == null ? chains.producer(c.raw()) : null;
+            String from = src != null && src.structure() != null ? src.structure() + " · "
+                    : by != null ? "from " + by.structure() + " · " : "";
             good(b, chains, c.raw(), from, food, false);
             for (int h = 0; h < p.hops().size(); h++) {
                 Chains.Hop hop = p.hops().get(h);

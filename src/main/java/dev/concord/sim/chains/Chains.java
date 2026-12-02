@@ -94,7 +94,7 @@ public final class Chains {
         Set<String> ids = new HashSet<>();
         for (Step s : steps()) {
             String raw = s.main().item();
-            if (producer(raw) != null || chainOf.containsKey(raw)) continue;
+            if (!root(raw) || chainOf.containsKey(raw)) continue;
             List<Path> paths = new ArrayList<>();
             Map<String, Double> labour = new LinkedHashMap<>();
             labour.put(rawWork(raw), rawHours(raw));
@@ -104,6 +104,17 @@ public final class Chains {
             chainOf.putIfAbsent(raw, id);
             for (Path p : paths) for (Hop h : p.hops()) chainOf.putIfAbsent(h.good(), id);
         }
+    }
+
+    /**
+     * Whether a good starts a chain of its own: it has a source (a mined good stays raw even when a
+     * step also gives some off), or no step makes it as its main output (a byproduct, worked on
+     * further by steps of its own).
+     */
+    private boolean root(String item) {
+        if (source(item) != null) return true;
+        for (Step s : steps()) if (s.made().item().equals(item)) return false;
+        return true;
     }
 
     private static void check(Step s, Amount a) {
@@ -184,6 +195,7 @@ public final class Chains {
     }
 
     private double labour(String item, Set<String> seen) {
+        if (source(item) != null) return rawHours(item);
         Step s = producer(item);
         if (s == null || !seen.add(item)) return rawHours(item);
         double sum = s.hours();
@@ -212,10 +224,10 @@ public final class Chains {
 
     /** Whether a good can't be had yet: its step, or a raw good's source, is only planned. */
     public boolean planned(String item) {
-        Step s = producer(item);
-        if (s != null) return s.planned();
         Source src = source(item);
-        return src != null && PLANNED.equals(src.status());
+        if (src != null) return PLANNED.equals(src.status());
+        Step s = producer(item);
+        return s != null && s.planned();
     }
 
     /** Whether nothing on the chain is built past its raw good. */
@@ -231,8 +243,18 @@ public final class Chains {
 
     /** The filter a chain sits under: its source's group, else Food when something on it ends up eaten. */
     public String group(Chain c) {
+        return group(c, new HashSet<>());
+    }
+
+    /** A byproduct's chain sits with the chain that gives it off. */
+    private String group(Chain c, Set<String> seen) {
         Source src = source(c.raw());
         if (src != null && src.group() != null) return src.group();
+        Step from = producer(c.raw());
+        if (from != null && seen.add(c.id())) {
+            String on = chainOf(from.main().item());
+            for (Chain other : chains) if (other.id().equals(on)) return group(other, seen);
+        }
         return food(c) ? "Food" : "Other";
     }
 

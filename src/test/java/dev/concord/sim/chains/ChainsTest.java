@@ -144,6 +144,28 @@ class ChainsTest {
     }
 
     @Test
+    void aByproductWorkedFurtherStartsAChainInItsMakersGroup() {
+        List<Chains.Step> steps = new ArrayList<>(bread());
+        steps.add(step("Mill", "planned", 0.1, List.of(of(BRAN, 2)), List.of(of("x:feed", 1))));
+        Chains c = chains(steps);
+        Chains.Chain bran = c.chains().stream().filter(ch -> ch.raw().equals(BRAN)).findFirst().orElseThrow();
+        assertEquals("Food", c.group(bran));
+        assertEquals(0, c.labour(BRAN), 0);
+        assertEquals("x:feed", bran.paths().get(0).leaf());
+        assertTrue(ChainsPage.html(c, "t").contains("from Quern"));
+    }
+
+    @Test
+    void aMinedGoodStaysRawWhenAStepAlsoGivesItOff() {
+        List<Chains.Step> steps = new ArrayList<>(bread());
+        steps.add(step("Roaster", "planned", 0.1, List.of(of(LOG, 1)), List.of(of(CHARCOAL, 1), of(WHEAT, 0.5))));
+        Chains c = chains(steps);
+        assertEquals(0.1, c.labour(WHEAT), 1e-9);
+        assertFalse(c.planned(WHEAT));
+        assertTrue(c.chains().stream().anyMatch(ch -> ch.raw().equals(WHEAT)));
+    }
+
+    @Test
     void aStepNeedsAmounts() {
         assertThrows(IllegalArgumentException.class, () -> chains(List.of(step("Quern", "built", 0, List.of(), List.of(of(FLOUR, 1))))));
         assertThrows(IllegalArgumentException.class, () -> chains(List.of(step("Quern", "built", 0, List.of(of(WHEAT, 0)), List.of(of(FLOUR, 1))))));

@@ -111,6 +111,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Processing chains page:** `docs/chains.json` lists the steps (structure, work, hours a batch, inputs
   with the main one first, outputs, `status` built or planned) and raw goods' sources; `gradlew chains`
   (`sim/chains`: `Chains` for paths, yields and labour, `ChainsPage`, `ChainsMain`) writes `docs/chains.html`.
+  A chain starts at every good with a source (mined minerals stay raw even where a step gives some
+  off, like roasting's sulfur) and at every byproduct that steps work further (slag, coal tar, silver,
+  beryl offcuts: their cards sit in the group of the chain that gives them off, labour free).
+  Rough chains for every mineral are in as planned steps (2026-12-02, the owner asked for them as a
+  first idea of ore processing; structures, amounts and hours are all placeholders): iron by bloomery
+  or blast furnace to wrought iron, cast iron and steels, copper/tin/lead/zinc/silver and their alloys,
+  gold by stamp mill and amalgam or sluice, the alloying metals, salts and acids, glass, building
+  materials and gems.
   Nutrition and base hours come from `balance/vanilla.tables.json`. `ChainsTest` fails when the committed
   page is out of date: regenerate after changing the JSON or the generator. Planned steps' hours and fuel
   amounts are placeholders until their structures are designed.
