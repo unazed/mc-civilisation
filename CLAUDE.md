@@ -63,6 +63,24 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Tests:** pure-Java classes in `sim/` (and `sim/econ`), `world/`, `room/` with JUnit-style tests under
   `src/test`: `tools/check/test.sh` (a tiny JUnit stand-in in `tools/check/junit`; it runs from the repo
   root, since `ReplayTest` reads golden traces from `src/test/resources/traces`).
+- **Profiling** (spark, `run/mods/spark-1.10.124-neoforge.jar`; `/spark` is the integrated server,
+  `/sparkc` the client). The routine: copy the world folder in `run/saves` first and restore it before
+  every run (sprinted days bring births, deaths and fuller stockpiles, so runs from different states
+  don't compare); stand still at the settlement; `/spark profiler start`, `/tick sprint 3d`, then
+  `/spark profiler stop --save-to-file --comment <name>` (files in `run/config/spark`); a second run
+  with `--only-ticks-over 50` and `1d` for the spikes. The sprint's "ms per tick" line in the log is
+  the headline number. Read the files with `tools/profile/profile_report.py` (share, top, drill; its
+  docstring says how to generate spark's protobuf classes in the cloud). On Windows spark falls back
+  to its Java sampler (4 ms), so small entries are fuzzy; `/spark tickmonitor` in singleplayer reports
+  the ~50 ms gap between ticks, not work. Scale with `/concord villagers add <count>`.
+  First round (2026-12-02, one settlement, one farm, 71 villagers, 16 bodies): 1.26 ms a tick in a
+  sprint, the mod 0.45 of it, 46 ticks over 50 ms a day (about 120 ms each, all the farm reach check).
+  After `cf1aa51`: 1.07 ms, the mod 0.21, 6 ticks over 50 ms a day (still about 110 ms each: one farm
+  check is many successful searches, so fewer checks helped, batching barely did). Left on top, about
+  3% each: the Hall's bed reach (`Homes.checkFromHall`), `ConcordData.villagersOf` (scans and sorts
+  every villager in the world, 56 callers), `Economy.tick`. Stockpile opens, room scans and
+  `Planting.seeds` were all under 1%. Growing with villagers: roughly linear (bodies are capped);
+  growing with farms: one spike a farm every 5 minutes, bigger with the farm.
 - **Economy refactor (in stages):** the economy's logic is moving from `settlement/Economy` into pure
   `sim/econ` modules, with no behaviour change. Guarded by golden traces: `/concord trace` records
   every step's inputs and outputs (`sim/econ/Trace`), `Replay` (test side) recomputes them. Every
@@ -146,7 +164,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   stockpile shows "no rest" in the screen. Amounts a day are counted when goods really go in
   (`ConcordData.sent`, saved, a new count each day-night cycle); a plan works on a copy
   (`Tally.copy`), and only what shares are left owed is kept from it. Bodiless harvests go through the
-  same plan with nobody to keep seed in hand (`Logistics.takes`, `Logistics.deliver`): left standing
+  same plan with nobody to keep seed in hand (`Logistics.takes`; `Logistics.deliver` is gone, unseen farmers haul through `FarmerWork`): left standing
   only when the stockpiles would take none of it. The Farm screen has a Distribution section (a
   `Table` of goods and their rules; an amount is typed over with `TitleEdit.open`). On the Logistics
   page the way a line is pulled says what it is: farm onto stockpile carries the harvest there, after
@@ -175,7 +193,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   productivity) to their bakehouse and works batches as there's time for a whole one (`sim/Baking`:
   a batch is a carry-load of wheat milled, or of flour if there's no quern or no wheat; never cut
   short; `Baking.load` sizes it so the wheat or flour and the fuel taken for it fit in the hands together). Inputs come out of the stockpiles the bakehouse takes from (a draw for use, so wheat and
-  fuel are in demand); flour and bread go out by its rules (`Logistics.deliver`), and nothing is
+  fuel are in demand); flour and bread go out by its rules (`Logistics.deliver`, since removed), and nothing is
   worked when the stockpiles would take none of it. The share baked is what flour's rules give the
   bakehouse itself (`Logistics.toBake`; the default list starts with itself when it has an oven). Fuel:
   any furnace fuel on the bakehouse's allow-list (`ConcordData.fuels`; coal and charcoal until the
@@ -515,6 +533,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   beetroot 1, carrots and potatoes 2. A novice carries 32 (more with skill). Staffing comes from the
   mix's load, so it's stable across harvests. Patches go best-fit (best farmer to the fields growing
   most of the mix's main crop). Tending makes a patch grow 1.5× while its farmer is there by day.
+  Which plots can be walked to (`Farms.findUnreachable`) is looked for 16 unreached plots at a time in
+  one search, and trusted for 5 minutes (`FRESH_TICKS` 6000); a block placed or broken by a player
+  within a farm's range plus 8 (crops aside: `Farms.touched`, from `SettlementIntegrity`), a new
+  marking and opening the Farm screen drop it sooner. Other changes (explosions, water, pistons, a hoe
+  tilling new farmland) wait for the 5 minutes. `Labour.plan` looks a farm's workers up at most once
+  a second (every farming body asks for its patch every 20 ticks).
 - **Research:** colony-wide, a base rate plus Study Desks × skill. Points split by share; samples
   are optional per tech. Workbench → Agriculture → Granary, Logistics, Baking; Workbench → Mining.
   The Research page is a web (the owner's call): the kit's `Graph` laid out by `Techs.web` (a tree
@@ -530,6 +554,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (a mineral read in full at once, or never come across), `deposit here|dig|survey|reset`. See the README's list.
 
 ## Gotchas learnt the hard way
+
+- `ResearchState.done()` copies the set: to ask about one tech use `isDone` (it once cost 4% of the
+  tick through `Shifts.week`, asked for every villager every time).
 
 - `StreamCodec.composite` takes at most 6 fields: nest records.
 - Running goals are only re-checked every other tick (parity by entity id), so never gate a goal
@@ -585,4 +612,23 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - Pathing hardening: hysteresis on reach, flip counters (beds are sticky now: see Beds above).
 - Optimism as −1..1 instead of 0..1.
 - Commute numbers in the Farm screen (they're in People → Work for now); desk renaming (no screen yet).
+- Structure integrity as publish/subscribe (the owner's design, 2026-12-02, paused to pick up later):
+  one publisher sees every block change in loaded dimensions (`BlockEvent.NeighborNotifyEvent` plus
+  the player events, or a mixin on `ServerLevel.onBlockStateChange`, which gets old and new state for
+  practically every change); an index from chunk section to the structures covering it; each
+  structure has a validation, subscribes to its footprint (a room's cells and lining, re-subscribed
+  after each check) and filters changes that can't matter (open vs solid, doors, farmland,
+  containers); a change marks it dirty, and it's revalidated when something next asks (its screen, job
+  allocation) plus a small background drain a tick, so no caller takes the spike. Structures publish
+  "changed" for those depending on them (stations on a bakehouse's room, housing on Houses). Chunk
+  loads mark what they overlap dirty. Validation could run off-thread on a copy of the footprint's
+  blocks, with a version a structure so a stale result is dropped (pathfinding doesn't fit that).
+  Open question: path reach (the Hall to beds) has no footprint; the whole claim, or timers. Rooms
+  first, then farms' plot sets.
+- Performance, found while profiling and not done yet: spreading the farm reach check over ticks (the
+  one spike left); staggering the 100-tick pass by settlement (every settlement runs on the same tick);
+  a per-settlement villager index for `villagersOf`; clearing the static caches on server stop
+  (`Travel.LAST_TRIP` checks `now - last` unguarded, so a younger world keeps teleport on cooldown;
+  `Walking.LENGTHS` likewise trusts stale paths after loading an older save); `Stranded.tick` path
+  checks every body on one tick.
 - Declined: openings rounding to nearest; walking credit with the daylight cycle off.
