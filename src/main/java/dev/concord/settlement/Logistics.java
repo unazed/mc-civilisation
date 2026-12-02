@@ -68,7 +68,7 @@ public final class Logistics {
         String dim = SettlementService.dimensionId(level);
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos c : data.controllersIn(dim)) {
-            if (storeOf(level, data, s, dim, c) && Stockpile.open(level, c).isPresent()) out.add(c.immutable());
+            if (storeOf(level, data, s, dim, c) && Stockpile.problem(level, c).isEmpty()) out.add(c.immutable());
         }
         out.sort(Comparator.comparingLong(BlockPos::asLong));
         return out;
@@ -84,7 +84,7 @@ public final class Logistics {
         if (list == null) return null;
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos c : list) {
-            if (storeOf(level, data, s, dim, c) && Stockpile.open(level, c).isPresent()) out.add(c);
+            if (storeOf(level, data, s, dim, c) && Stockpile.problem(level, c).isEmpty()) out.add(c);
             else if (side == ConcordData.LINK_TO && !offer(level, data, s, structure, c).isEmpty()) out.add(c);
         }
         return out;
@@ -523,7 +523,11 @@ public final class Logistics {
         } catch (IllegalArgumentException e) {
             // not a kind or a number: nothing changes
         }
-        if (next != now) data.setRules(dim, p.farm(), p.good(), next);
+        if (next != now) {
+            data.setRules(dim, p.farm(), p.good(), next);
+            VIEWS.remove(s.id());
+            NODES.remove(s.id());
+        }
         dev.concord.block.FarmControllerBlock.sendView(player, level, p.farm(), true);
         dev.concord.block.BakehouseBlock.sendView(player, level, p.farm(), true);
         dev.concord.block.MineBlock.sendView(player, level, p.farm(), true);
@@ -706,30 +710,6 @@ public final class Logistics {
     /** Whether any of a harvest nobody carries would be taken by the stockpiles its farm's rules send it to. */
     public static boolean takes(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, List<ItemStack> drops) {
         return !plan(level, data, s, farm, farm, drops, Set.of(), Set.of(), false, false).stops().isEmpty();
-    }
-
-    /**
-     * Shares out a harvest nobody carries straight into the stockpiles, by the farm's rules. What
-     * they don't take is thrown away. The drops are used up.
-     */
-    public static void deliver(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, List<ItemStack> drops) {
-        for (Stop stop : plan(level, data, s, farm, farm, drops, Set.of(), Set.of(), false, true).stops()) {
-            boolean into = holds(level, stop.store());
-            Optional<Stockpile> sp = into ? Optional.empty() : Stockpile.open(level, stop.store());
-            if (sp.isEmpty() && !into) continue;
-            stop.goods().forEach((item, n) -> {
-                int want = n;
-                for (ItemStack d : drops) {
-                    if (want <= 0) break;
-                    if (d.isEmpty() || !d.is(item)) continue;
-                    ItemStack part = d.split(want);
-                    want -= part.getCount();
-                    ItemStack left = into ? putIn(level, data, stop.store(), part) : sp.get().insert(part);
-                    sent(level, stop, item, part.getCount() - left.getCount());
-                }
-            });
-        }
-        for (ItemStack d : drops) d.setCount(0);
     }
 
     /** The stockpile a farm with no list delivers to: the nearest by path, else the nearest its workers can stand by. */
@@ -998,6 +978,7 @@ public final class Logistics {
             });
         }
         VIEWS.remove(s.id());
+        NODES.remove(s.id());
         Economy.forgetPantry(s);
     }
 }

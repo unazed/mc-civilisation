@@ -8,7 +8,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -44,6 +50,17 @@ public final class Access {
     private Access() {
     }
 
+    /** What's remembered here belongs to one world: it goes when the server stops, a level's stand-in when the level does. */
+    public static void register(IEventBus bus) {
+        bus.addListener(ServerStoppedEvent.class, e -> {
+            REACH.clear();
+            PLANNERS.clear();
+        });
+        bus.addListener(LevelEvent.Unload.class, e -> {
+            if (e.getLevel() instanceof ServerLevel sl) PLANNERS.remove(sl);
+        });
+    }
+
     /**
      * A destination occupying {@code blocks}, usable from standable cells inside {@code working}
      * that are beside any of them, level or one up or down (reaching up to a top bunk or a stacked
@@ -67,9 +84,22 @@ public final class Access {
     }
 
     public static boolean standable(Level level, BlockPos c) {
-        return level.getBlockState(c).getCollisionShape(level, c).isEmpty()
+        return underfoot(level, c)
                 && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty()
                 && level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP);
+    }
+
+    /** The most a floor covering stands up from the floor: four layers of snow. */
+    private static final double COVERING = 0.375;
+
+    /**
+     * Whether feet fit in a cell: nothing in the way, or a low covering (carpet, a few layers of
+     * snow) that vanilla's pathfinder walks through too, so a path can end there.
+     */
+    private static boolean underfoot(Level level, BlockPos c) {
+        BlockState state = level.getBlockState(c);
+        VoxelShape shape = state.getCollisionShape(level, c);
+        return shape.isEmpty() || (shape.max(Direction.Axis.Y) <= COVERING && state.isPathfindable(PathComputationType.LAND));
     }
 
     /**
@@ -92,26 +122,23 @@ public final class Access {
 
     /**
      * As {@link #path(PathfinderMob, Destination)}, recording the answer under {@code key}. When the
-     * mob's own search gives up short (its node budget ran out), a stand-in at its feet settles
-     * whether the spot is reachable, and the mob gets the partial path to start along.
+     * mob's own search gives up short (its node budget ran out), a stand-in at its feet finds a
+     * spot that can be reached, and the mob gets a partial path towards that one to start along.
      */
     public static Path path(PathfinderMob mob, UUID key, Destination d) {
         List<BlockPos> spots = spots(mob, d);
         if (spots == null) return null; // not an answer: nothing recorded
-        BlockPos partialAt = null;
         for (BlockPos c : spots) {
             Path p = mob.getNavigation().createPath(c, 0);
             if (p != null && p.canReach()) {
                 record(mob, key, d, true);
                 return p;
             }
-            if (p != null && partialAt == null) partialAt = c;
         }
         PathfinderMob planner = planner(mob);
-        boolean ok = planner != mob && reaches(planner, spots);
-        record(mob, key, d, ok);
-        if (!ok || partialAt == null) return null;
-        return mob.getNavigation().createPath(partialAt, 0); // again, so its navigation's target is this spot
+        BlockPos spot = planner == mob ? null : reached(planner, spots);
+        record(mob, key, d, spot != null);
+        return spot == null ? null : mob.getNavigation().createPath(spot, 0); // again, so its navigation's target is this spot
     }
 
     /**
@@ -121,7 +148,7 @@ public final class Access {
     public static Boolean check(PathfinderMob mob, UUID key, Destination d) {
         List<BlockPos> spots = spots(mob, d);
         if (spots == null) return null;
-        boolean ok = reaches(planner(mob), spots);
+        boolean ok = reached(planner(mob), spots) != null;
         record(mob, key, d, ok);
         return ok;
     }
@@ -136,12 +163,11 @@ public final class Access {
         return spots;
     }
 
-    private static boolean reaches(PathfinderMob planner, List<BlockPos> spots) {
-        for (BlockPos c : spots) {
-            Path p = planner.getNavigation().createPath(c, 0);
-            if (p != null && p.canReach()) return true;
-        }
-        return false;
+    /** A spot the planner can get to, or null: one search for all of them, so a destination out of reach costs one node budget, not one a spot. */
+    private static BlockPos reached(PathfinderMob planner, List<BlockPos> spots) {
+        if (spots.isEmpty()) return null;
+        Path p = planner.getNavigation().createPath(Set.copyOf(spots), 0);
+        return p != null && p.canReach() ? p.getTarget() : null;
     }
 
     /** Re-checks a destination if the last answer is stale. */
@@ -191,8 +217,8 @@ public final class Access {
 
     private static final double PROBE_RANGE = 128;
 
-    /** One stand-in per level that plans on behalf of villagers in the world. */
-    private static final Map<ServerLevel, PathfinderMob> PLANNERS = new java.util.WeakHashMap<>();
+    /** One stand-in per level that plans on behalf of villagers in the world. A stand-in holds its level, so weak keys would never let go: see {@link #register}. */
+    private static final Map<ServerLevel, PathfinderMob> PLANNERS = new HashMap<>();
 
     /**
      * Who checks reach for mob: for a villager in the world, the level's stand-in moved to its feet.

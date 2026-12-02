@@ -75,12 +75,17 @@ public final class Stockpile {
      * working boundary; the reason is left to the caller (see {@link #problem}).
      */
     public static Optional<Stockpile> open(ServerLevel level, BlockPos controller) {
-        return problem(level, controller).isPresent() ? Optional.empty() : Optional.of(scan(level, controller));
+        RoomScanner.Result room = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
+        return problem(level, controller, room).isPresent() ? Optional.empty() : Optional.of(scan(level, controller, room));
     }
 
     /** Why a stockpile can't be used right now, as a translation key, or empty if it can. */
     public static Optional<String> problem(ServerLevel level, BlockPos controller) {
-        RoomScanner.Result room = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
+        return problem(level, controller, RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get()));
+    }
+
+    /** As above, with its room already scanned: the scan is the dear part, so it's done once and handed on. */
+    private static Optional<String> problem(ServerLevel level, BlockPos controller, RoomScanner.Result room) {
         if (!room.ok()) {
             return Optional.of("concord.stockpile.broken");
         }
@@ -92,19 +97,18 @@ public final class Stockpile {
 
     /** The stockpile's working space and the blocks lining it (where its containers and accessories go); empty if it can't be used. */
     public static Set<Long> reach(ServerLevel level, BlockPos controller) {
-        if (problem(level, controller).isPresent()) return Set.of();
-        ConcordData data = ConcordData.get(level.getServer());
         RoomScanner.Result room = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
+        if (problem(level, controller, room).isPresent()) return Set.of();
+        ConcordData data = ConcordData.get(level.getServer());
         Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(SettlementService.dimensionId(level), controller));
         Set<Long> out = new java.util.HashSet<>(working);
         out.addAll(RoomBoxes.lining(working));
         return out;
     }
 
-    private static Stockpile scan(ServerLevel level, BlockPos controller) {
+    private static Stockpile scan(ServerLevel level, BlockPos controller, RoomScanner.Result room) {
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
-        RoomScanner.Result room = RoomCheck.around(level, controller, ConcordConfig.MAX_ROOM_VOLUME.get());
         List<Box> boxes = data.marks(dim, controller);
         Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), boxes);
 
