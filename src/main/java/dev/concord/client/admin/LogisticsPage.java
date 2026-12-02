@@ -265,7 +265,10 @@ public final class LogisticsPage implements Page {
         for (Map.Entry<String, BuildingView> e : byId.entrySet()) {
             BuildingView b = e.getValue();
             Layout.Cell c = cells.get(e.getKey());
-            boolean imports = worked(b) || b.block().equals(HALL);
+            boolean imports = b.block().equals(HALL);
+            for (AdminSnapshotPayload.Exports x : s.structures().exports()) {
+                if (x.structure().equals(b.pos())) imports = !x.imports().isEmpty(); // a mine imports nothing
+            }
             nodes.add(new Graph.Node(e.getKey(), c.col(), c.row(), title(b), b.name().isEmpty() ? b.pos().getX() + " " + b.pos().getZ() : kind(b),
                     worked(b), imports && !supplied.contains(e.getKey()) ? missing : null));
         }
