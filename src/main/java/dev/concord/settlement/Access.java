@@ -56,6 +56,7 @@ public final class Access {
             REACH.clear();
             PLANNERS.clear();
             Rooms.clear();
+            Library.clear();
         });
         bus.addListener(LevelEvent.Unload.class, e -> {
             if (e.getLevel() instanceof ServerLevel sl) PLANNERS.remove(sl);

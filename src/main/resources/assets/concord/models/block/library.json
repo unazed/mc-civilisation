@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/library_side",
+    "top": "concord:block/library_top",
+    "bottom": "concord:block/library_bottom"
+  }
+}

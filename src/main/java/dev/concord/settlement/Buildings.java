@@ -43,6 +43,11 @@ public final class Buildings {
             } else if (block instanceof StockpileBlock) {
                 boolean ok = Stockpile.open(level, c).isPresent();
                 out.add(new BuildingView(id, c, ok ? "working" : "broken", ok, data.structureName(dim, c)));
+            } else if (block instanceof dev.concord.block.LibraryBlock) {
+                boolean ok = Library.problem(level, c).isEmpty();
+                Library.Contents lc = Library.contents(level, c);
+                out.add(new BuildingView(id, c, !ok ? "broken" : lc.desks().isEmpty() ? "no_desks"
+                        : "library|" + lc.desks().size() + "|" + lc.shelves(), ok && !lc.desks().isEmpty(), data.structureName(dim, c)));
             } else if (Bakehouses.isBakehouse(level, c)) {
                 if (Bakehouses.problem(level, c).isPresent()) {
                     out.add(new BuildingView(id, c, "broken", false, data.structureName(dim, c)));

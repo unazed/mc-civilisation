@@ -72,6 +72,13 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .pushReaction(PushReaction.BLOCK)));
 
+    public static final DeferredBlock<dev.concord.block.LibraryBlock> LIBRARY = BLOCKS.register("library",
+            () -> new dev.concord.block.LibraryBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
     public static final DeferredBlock<StockpileBlock> STOCKPILE = BLOCKS.register("stockpile",
             () -> new StockpileBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
@@ -147,6 +154,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> HOUSE_ITEM = ITEMS.registerSimpleBlockItem("house", HOUSE);
 
     public static final DeferredItem<BlockItem> STUDY_DESK_ITEM = ITEMS.registerSimpleBlockItem("study_desk", STUDY_DESK);
+    public static final DeferredItem<BlockItem> LIBRARY_ITEM = ITEMS.registerSimpleBlockItem("library", LIBRARY);
 
     public static final DeferredItem<BlockItem> WORKBENCH_ITEM = ITEMS.registerSimpleBlockItem("workbench", WORKBENCH);
 
@@ -209,6 +217,7 @@ public final class ConcordRegistry {
                         out.accept(QUERN_ITEM);
                         out.accept(OVEN_ITEM);
                         out.accept(MINE_ITEM);
+                        out.accept(LIBRARY_ITEM);
                         out.accept(STUDY_DESK_ITEM);
                         out.accept(WORKBENCH_ITEM);
                         out.accept(ConcordRegistry.MARKING_TOOL);
@@ -242,16 +251,6 @@ public final class ConcordRegistry {
 
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> OVEN_MENU = MENUS.register("oven",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.OVEN, id, inv, extra)));
-
-    // ---- points of interest ----
-
-    public static final DeferredRegister<net.minecraft.world.entity.ai.village.poi.PoiType> POIS =
-            DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, Concord.MODID);
-
-    /** Study Desks, so a settlement finds its desks anywhere in its claim without scanning it. */
-    public static final DeferredHolder<net.minecraft.world.entity.ai.village.poi.PoiType, net.minecraft.world.entity.ai.village.poi.PoiType> DESK_POI =
-            POIS.register("study_desk", () -> new net.minecraft.world.entity.ai.village.poi.PoiType(
-                    java.util.Set.copyOf(STUDY_DESK.get().getStateDefinition().getPossibleStates()), 0, 1));
 
     // ---- block entities ----
 
@@ -288,7 +287,6 @@ public final class ConcordRegistry {
         TABS.register(modBus);
         MENUS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
-        POIS.register(modBus);
         ENTITIES.register(modBus);
         modBus.addListener(EntityAttributeCreationEvent.class,
                 e -> e.put(VILLAGER.get(), ConcordVillager.createAttributes().build()));

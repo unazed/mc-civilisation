@@ -106,6 +106,28 @@ def limewash(t, wash, brick, seed):
             t.set(x, y, c)
 
 
+def shelves(t, wood, seed):
+    """Bookshelf: a board every 8 rows, book spines of mixed colours between."""
+    rnd = random.Random(seed)
+    spines = R('#6e2a22', '#2e4a6e', '#3e5e2e', '#7a6430', '#5a3a5e', '#8a4a2a')
+    for y in range(N):
+        for x in range(N):
+            t.set(x, y, wood[2] if rnd.random() < 0.8 else wood[1])
+    for band in (1, 9):
+        x = 0
+        while x < N:
+            w = rnd.choice((1, 2, 2))
+            c = rnd.choice(spines)
+            top = band + rnd.choice((0, 0, 1, 2))
+            for i in range(w):
+                for y in range(top, band + 6):
+                    t.set(x + i, y, c if i == 0 or w == 1 else tuple(max(0, v - 25) for v in c))
+            x += w + (1 if rnd.random() < 0.15 else 0)
+    for y in (0, 7, 8, 15):
+        for x in range(N):
+            t.set(x, y, wood[3] if y in (0, 8) else wood[0])
+
+
 def bricks(t, ramp, mortar, seed):
     rnd = random.Random(seed)
     for y in range(N):
@@ -260,6 +282,16 @@ EMBLEMS = {
         '.#######',
         '........',
     ],
+    'library': [  # an open book
+        '........',
+        '.##..##.',
+        '#..##..#',
+        '#.+##+.#',
+        '#..##..#',
+        '#.+##+.#',
+        '#..##..#',
+        '###..###',
+    ],
     'mine': [  # a pick
         '..####..',
         '.#..###.',
@@ -278,6 +310,7 @@ MATERIALS = {
     'farm': lambda t: soil(t, R('#2a1a0e', '#3e2816', '#523620', '#66452a'), 3),
     'house': lambda t: bricks(t, R('#4e2418', '#7a3a26', '#94492e', '#ab5a3a'), hexc('#8c8478'), 4),
     'bakehouse': lambda t: limewash(t, R('#a9aeb2', '#cfd3d4', '#e2e5e4', '#f1f2ef'), R('#5e2c1c', '#8a4230', '#9c5038'), 11),
+    'library': lambda t: shelves(t, R('#1e140c', '#32231a', '#443022', '#56402c', '#6a4f36'), 7),
     'mine': lambda t: stone(t, R('#2e2e30', '#555558', '#6e6e72', '#88888c', '#a0a0a4'), 6),
 }
 

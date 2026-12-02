@@ -14,8 +14,8 @@ import java.util.Set;
 
 /**
  * Accessories: blocks that work as part of a controller of one kind. The Workbench belongs to the
- * Town Hall, the Quern and Oven to a Bakehouse, the Granary to a Stockpile; the Study Desk to none
- * (it works anywhere in a claim outside every working space). Several controllers may share a
+ * Town Hall, the Quern and Oven to a Bakehouse, the Granary to a Stockpile, the Study Desk to a
+ * Library. Several controllers may share a
  * room (the owner's call): the room only has to be enclosed, and each controller's marked working
  * space says which accessories are its own. A working space never holds an accessory of another
  * kind (placing one there is refused, and so is marking over one). The Town Hall's room is its
@@ -25,15 +25,15 @@ public final class Accessories {
     private Accessories() {
     }
 
-    /** The kinds of controller accessories belong to. NONE: an accessory of no controller (the Study Desk). */
-    public enum Home { HALL, BAKEHOUSE, STOCKPILE, NONE }
+    /** The kinds of controller accessories belong to. NONE: an accessory of no controller (none so far). */
+    public enum Home { HALL, BAKEHOUSE, STOCKPILE, LIBRARY, NONE }
 
     /** The controller kind an accessory belongs to, or null for a block that isn't an accessory. */
     public static Home homeOf(net.minecraft.world.level.block.Block b) {
         if (b instanceof dev.concord.block.WorkbenchBlock) return Home.HALL;
         if (b instanceof dev.concord.block.QuernBlock || b instanceof dev.concord.block.OvenBlock) return Home.BAKEHOUSE;
         if (b instanceof dev.concord.block.GranaryBlock) return Home.STOCKPILE;
-        if (b instanceof dev.concord.block.StudyDeskBlock) return Home.NONE;
+        if (b instanceof dev.concord.block.StudyDeskBlock) return Home.LIBRARY;
         return null;
     }
 
@@ -42,6 +42,7 @@ public final class Accessories {
         if (controller instanceof dev.concord.block.TownHallBlock) return Home.HALL;
         if (controller instanceof dev.concord.block.BakehouseBlock) return Home.BAKEHOUSE;
         if (controller instanceof dev.concord.block.StockpileBlock) return Home.STOCKPILE;
+        if (controller instanceof dev.concord.block.LibraryBlock) return Home.LIBRARY;
         return null;
     }
 
