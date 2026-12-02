@@ -32,6 +32,8 @@ import java.util.Optional;
 public class WheelBlockEntity extends KineticBlockEntity {
     /** N·s/m: a wet paddle's push for each m/s the water outruns it. Paddle mass (kg), placeholder. */
     public static final double K = 100, PADDLE_MASS = 5, FLOW = 2, FALL = 4, RIVER = 0.4;
+    /** kg of falling water a paddle catches and carries down (an overshot wheel's buckets), and g. */
+    public static final double CAUGHT = 40, G = 9.81;
     private static final int SAMPLE = 20;
 
     private int radius;
@@ -178,14 +180,19 @@ public class WheelBlockEntity extends KineticBlockEntity {
             double r = rel.length();
             Vec3 t = e.cross(rel).normalize(); // the way a paddle here moves when the wheel turns positively
             Vec3 v = Vec3.ZERO;
+            boolean falling = false;
             if (!fs.isSource()) {
                 Vec3 flow = fs.getFlow(level, p);
                 v = new Vec3(flow.x, 0, flow.z).scale(FLOW);
-                if (fs.hasProperty(FlowingFluid.FALLING) && fs.getValue(FlowingFluid.FALLING)) v = v.add(0, -FALL, 0);
+                falling = fs.hasProperty(FlowingFluid.FALLING) && fs.getValue(FlowingFluid.FALLING);
+                if (falling) v = v.add(0, -FALL, 0);
             } else if (level.getBiome(p).is(BiomeTags.IS_RIVER)) {
                 v = t.scale(RIVER); // rivers are still water in the game: a weak current past the paddles
             }
             double tq = K * r * v.dot(t);
+            // Falling water is caught and carried down: its weight turns the wheel whatever its speed.
+            // That's most of an overshot wheel's power (water in a pool floats, so only falling water counts).
+            if (falling) tq += CAUGHT * G * r * -t.y;
             push += tq;
             if (tq > 0) ahead += tq;
             else back -= tq;

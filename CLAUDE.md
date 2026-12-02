@@ -391,8 +391,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Every second each ring cell is read: water's speed along the wheel's tangent there (flowing 2 m/s
   along `FluidState.getFlow`, falling adds 4 m/s down, a river's still water 0.4 m/s past the
   paddles), each wet paddle pushing K 100 N·s/m × r × v and dragging K × r² (so the wheel
-  freewheels where its rim keeps pace with the water; overshot beats undershot by itself; water on
-  both sides cancels). Anything solid in the wheel's disc holds it still. A `BaffleBlock` (the owner's ask) keeps water out of
+  freewheels where its rim keeps pace with the water; water on both sides cancels). Falling water
+  is also caught and carried down: its weight, `CAUGHT` 40 kg × g × r along the turn, whatever the
+  speed. That's where an overshot wheel's advantage comes from, as on real ones (the owner expected
+  it; the first version only had the splash, so overshot was barely ahead). Still pool water floats,
+  so only falling water's weight counts. Anything solid in the wheel's disc holds it still. A `BaffleBlock` (the owner's ask) keeps water out of
   its cell but has no collision, so paddles sweep through it: for shielding half a wheel from the
   current (`forceSolidOn` makes water treat it as solid; wheels only look at collision shapes). The tachometer on a hub adds a line from the last
   reading: not assembled, held still by a block (highlighted), no paddle wet, or wet paddles with
