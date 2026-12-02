@@ -464,6 +464,22 @@ public final class ConcordData extends SavedData {
         if (any) setDirty();
     }
 
+    /** Reads a mineral in full at once (the debug command); false if it already was. */
+    public boolean readMineral(Colony c, String mineral) {
+        Map<String, Double> m = c.research().minerals;
+        if (m.getOrDefault(mineral, 0.0) >= dev.concord.sim.mining.Lore.COST) return false;
+        m.put(mineral, dev.concord.sim.mining.Lore.COST);
+        setDirty();
+        return true;
+    }
+
+    /** As if the colony had never come across a mineral (the debug command); false if it hadn't. */
+    public boolean forgetMineral(Colony c, String mineral) {
+        if (c.research().minerals.remove(mineral) == null) return false;
+        setDirty();
+        return true;
+    }
+
     /** Puts points into reading the colony's minerals; returns the ones read in full just now. */
     public List<String> studyMinerals(Colony c, double points) {
         ResearchState r = c.research();

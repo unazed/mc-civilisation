@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * /concord ... for operators: research add / remove / list; timetable list / new / add / clear /
+ * /concord ... for operators: research add / remove / list, research mineral read / forget; timetable list / new / add / clear /
  * delete / assign; villagers reset (back to the starting villagers); villager info, fatigue and birth (a child born at once) for
  * testing; market clear (the Market page's history: all of it, or one item's); time set / query in clock time; trace
  * start / stop / status to record the economy's steps (see settlement.Traces); forecast export / run
@@ -56,6 +56,9 @@ public final class ConcordCommands {
                                 "concord.command.research.added", "concord.command.research.already"))
                         .then(change("remove", (src, c, t) -> Research.revoke(src.getServer(), c, t),
                                 "concord.command.research.removed", "concord.command.research.missing"))
+                        .then(Commands.literal("mineral")
+                                .then(mineral("read", true))
+                                .then(mineral("forget", false)))
                         .then(Commands.literal("list")
                                 .executes(ctx -> list(ctx, null))
                                 .then(Commands.argument("player", EntityArgument.player())
@@ -631,6 +634,49 @@ public final class ConcordCommands {
         }
         src.sendSuccess(() -> Component.translatable(done, techName, c.get().name()), true);
         return 1;
+    }
+
+    /** research mineral read|forget <mineral or all> [player]: reads a mineral in full, or forgets it was ever come across. */
+    private static ArgumentBuilder<CommandSourceStack, ?> mineral(String name, boolean read) {
+        return Commands.literal(name)
+                .then(Commands.argument("mineral", StringArgumentType.word())
+                        .suggests((ctx, b) -> {
+                            List<String> all = new ArrayList<>(List.of("all"));
+                            for (String m : dev.concord.settlement.Mines.all()) all.add(m.startsWith("concord:") ? m.substring(8) : m);
+                            return SharedSuggestionProvider.suggest(all, b);
+                        })
+                        .executes(ctx -> mineral(ctx, null, read))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> mineral(ctx, EntityArgument.getPlayer(ctx, "player"), read))));
+    }
+
+    private static int mineral(CommandContext<CommandSourceStack> ctx, ServerPlayer target, boolean read) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        String arg = StringArgumentType.getString(ctx, "mineral");
+        List<String> all = dev.concord.settlement.Mines.all();
+        List<String> which;
+        if (arg.equals("all")) which = all;
+        else {
+            String id = arg.contains(":") ? arg : "concord:" + arg;
+            if (!all.contains(id)) {
+                src.sendFailure(Component.translatable("concord.command.mineral.unknown", arg));
+                return 0;
+            }
+            which = List.of(id);
+        }
+        Optional<Colony> c = colony(src, target);
+        if (c.isEmpty()) return 0;
+        ConcordData data = ConcordData.get(src.getServer());
+        int n = 0;
+        for (String m : which) n += (read ? data.readMineral(c.get(), m) : data.forgetMineral(c.get(), m)) ? 1 : 0;
+        int changed = n;
+        if (changed == 0) {
+            src.sendFailure(Component.translatable(read ? "concord.command.mineral.already" : "concord.command.mineral.never", c.get().name()));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable(read ? "concord.command.mineral.read" : "concord.command.mineral.forgot",
+                c.get().name(), changed), true);
+        return changed;
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx, ServerPlayer target) throws CommandSyntaxException {

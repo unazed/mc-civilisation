@@ -855,5 +855,10 @@
   "concord.screen.research.col.deciphered": "Deciphered",
   "concord.screen.research.known": "known",
   "concord.screen.research.not_started": "not found yet",
-  "concord.screen.research.share_of": "%s%% of points"
+  "concord.screen.research.share_of": "%s%% of points",
+  "concord.command.mineral.unknown": "No mineral called %s",
+  "concord.command.mineral.already": "%s can already read that",
+  "concord.command.mineral.never": "%s hasn't come across that",
+  "concord.command.mineral.read": "%s can now read %s mineral(s)",
+  "concord.command.mineral.forgot": "%s has forgotten %s mineral(s)"
 }
