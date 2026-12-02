@@ -105,7 +105,8 @@ public final class LogisticsPage implements Page {
     /**
      * A link was pulled from a onto b. From a farm onto a stockpile: the farm carries its harvest
      * there, once the goods are picked. Onto a farm or the Town Hall, or from the Hall: that
-     * structure takes from the stockpile.
+     * structure takes from the stockpile. A structure that takes nothing in (a mine) carries,
+     * whichever end the line was pulled from.
      */
     private void link(String a, String b) {
         BuildingView x = byId.get(a), y = byId.get(b);
@@ -118,10 +119,13 @@ public final class LogisticsPage implements Page {
             return;
         }
         BuildingView store = x.block().equals(STOCKPILE) ? x : y, other = store == x ? y : x;
-        boolean draw = other != x || !worked(other);
+        AdminSnapshotPayload.Exports mine = null;
+        for (AdminSnapshotPayload.Exports e : exports) if (e.structure().equals(other.pos())) mine = e;
+        // A worked structure that imports nothing (a mine) only ever carries: either way of pulling links it so.
+        boolean takesNothing = worked(other) && mine != null && mine.imports().isEmpty();
+        boolean draw = (other != x || !worked(other)) && !takesNothing;
         String action = draw ? "draw" : "deliver";
-        List<String> goods = List.of();
-        for (AdminSnapshotPayload.Exports e : exports) if (e.structure().equals(other.pos())) goods = draw ? e.imports() : e.goods();
+        List<String> goods = mine == null ? List.of() : draw ? mine.imports() : mine.goods();
         if (draw ? goods.size() <= 1 : goods.isEmpty()) send(other, store, action, List.of()); // nothing to choose between
         else pending = new Pending(other, store, action, goods, new HashSet<>(goods));
     }
@@ -130,10 +134,10 @@ public final class LogisticsPage implements Page {
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(new LinkPayload(structure.pos(), store.pos(), action, goods));
     }
 
-    private static String goodName(String id) {
-        if (id.equals(dev.concord.settlement.Logistics.FUEL)) return Component.translatable("concord.screen.logistics.fuel").getString();
-        if (id.equals(dev.concord.settlement.Logistics.FOOD)) return Component.translatable("concord.screen.logistics.food").getString();
-        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)).getDescription().getString();
+    private static Component goodName(String id) {
+        if (id.equals(dev.concord.settlement.Logistics.FUEL)) return Component.translatable("concord.screen.logistics.fuel");
+        if (id.equals(dev.concord.settlement.Logistics.FOOD)) return Component.translatable("concord.screen.logistics.food");
+        return dev.concord.client.ClientState.goodName(id);
     }
 
     /** The new link's panel, over the middle of the network: its ends, a tick for each good, Link and Cancel. */
@@ -350,7 +354,9 @@ public final class LogisticsPage implements Page {
     /** One row: a good's name, and a figure on the right. */
     private static void row(GuiGraphics g, UiContext ui, Rect r, int y, String good, String figure, int colour) {
         int fw = ui.font().width(figure);
-        Page.text(g, ui.font(), goodName(good), r.x(), y, Math.max(0, r.w() - fw - 6), colour);
+        g.enableScissor(r.x(), y - 1, r.x() + Math.max(0, r.w() - fw - 6), y + 9);
+        g.drawString(ui.font(), goodName(good), r.x(), y, colour);
+        g.disableScissor();
         g.drawString(ui.font(), figure, r.right() - fw, y, colour);
     }
 
@@ -434,7 +440,7 @@ public final class LogisticsPage implements Page {
     private static List<Component> tip(LinkView l) {
         List<Component> out = new ArrayList<>();
         for (AdminSnapshotPayload.LinkLine line : l.lines()) {
-            String good = goodName(line.good());
+            Component good = goodName(line.good());
             out.add(switch (line.kind()) {
                 case "HELD" -> line.count() > 0 ? Component.translatable("concord.screen.logistics.tip.held", good, line.count())
                         : Component.translatable("concord.screen.logistics.tip.none", good);

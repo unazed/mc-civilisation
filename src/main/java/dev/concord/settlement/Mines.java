@@ -68,7 +68,25 @@ public final class Mines {
         ConcordData data = ConcordData.get(level.getServer());
         data.setSurvey(colony, SettlementService.dimensionId(level), chunk.toLong(), s);
         data.beginMinerals(colony, s.abundance().keySet());
+        sendLore(level.getServer(), colony);
         return s;
+    }
+
+    /** Tells the colony's owner, if they're on, how far it reads each mineral: names everywhere follow it. */
+    public static void sendLore(net.minecraft.server.MinecraftServer server, Colony colony) {
+        net.minecraft.server.level.ServerPlayer owner = server.getPlayerList().getPlayer(colony.owner());
+        if (owner != null) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(owner,
+                    new dev.concord.network.LorePayload(new java.util.HashMap<>(colony.research().minerals())));
+        }
+    }
+
+    /** On joining, a player learns how far their colony reads each mineral. */
+    public static void register(net.neoforged.bus.api.IEventBus bus) {
+        bus.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class, e -> {
+            if (!(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p)) return;
+            ConcordData.get(p.server).colonyOf(p.getUUID()).ifPresent(c -> sendLore(p.server, c));
+        });
     }
 
     public static Optional<Survey> known(ServerLevel level, Colony colony, ChunkPos chunk) {

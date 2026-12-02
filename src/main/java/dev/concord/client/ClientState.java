@@ -22,6 +22,29 @@ public final class ClientState {
     /** Client-side cap on a typed name; the server cuts to its own limit. */
     public static final int NAME_MAX = 32;
 
+    private static final Map<String, Double> LORE = new java.util.HashMap<>();
+
+    /** How far the player's colony reads each mineral it has come across (from the server). */
+    public static void lore(Map<String, Double> done) {
+        LORE.clear();
+        LORE.putAll(done);
+    }
+
+    /**
+     * An item's name as the player can read it: a mineral of the mod's in signs as far as their
+     * colony hasn't read it (all of it, if it's never been come across); anything else plain.
+     */
+    public static net.minecraft.network.chat.Component goodName(String id) {
+        net.minecraft.resources.ResourceLocation at = net.minecraft.resources.ResourceLocation.tryParse(id);
+        if (at == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(at)) return net.minecraft.network.chat.Component.literal(id);
+        String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(at).getDescription().getString();
+        if (!at.getNamespace().equals(dev.concord.Concord.MODID) || !dev.concord.ConcordRegistry.MINERAL_IDS.contains(at.getPath())) {
+            return net.minecraft.network.chat.Component.literal(name);
+        }
+        Double done = LORE.get(id);
+        return dev.concord.Glyphs.name(name, done == null ? -1 : done / dev.concord.sim.mining.Lore.COST);
+    }
+
     public static void names(dev.concord.network.AdminSnapshotPayload snapshot) {
         NAMES.clear();
         for (var s : snapshot.settlements()) {

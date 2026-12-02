@@ -121,7 +121,11 @@ public final class Research {
 
     /** Reading the minerals the colony has come across: paid for beside the techs, not out of them. */
     private static void decipher(MinecraftServer server, ConcordData data, Colony c, double points) {
-        for (String mineral : data.studyMinerals(c, points * dev.concord.sim.mining.Lore.SHARE)) {
+        boolean reading = c.research().minerals().values().stream().anyMatch(v -> v < dev.concord.sim.mining.Lore.COST);
+        if (!reading) return;
+        List<String> read = data.studyMinerals(c, points * dev.concord.sim.mining.Lore.SHARE);
+        Mines.sendLore(server, c); // names come a letter at a time: keep the owner's screens up to date
+        for (String mineral : read) {
             net.minecraft.world.item.Item item = Mines.item(mineral);
             String name = item == null ? mineral : item.getDescription().getString();
             data.log(c, "deciphered", name);

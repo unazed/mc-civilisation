@@ -46,8 +46,8 @@ public class BakehouseScreen extends KitScreen {
 
     private final Table<Fuel> fuels = new Table<Fuel>(Fuel::item)
             .unselectable()
-            .column(new Table.Column<Fuel>(Component.translatable("concord.screen.bakehouse.col.fuel"), 0, f -> DistributionList.goodName(f.item()))
-                    .colour(f -> f.allowed() ? WHITE : GREY))
+            .column(Table.Column.<Fuel>cells(Component.translatable("concord.screen.bakehouse.col.fuel"), 0,
+                    f -> Cell.rich(DistributionList.goodName(f.item()), f.allowed() ? WHITE : GREY)))
             .column(new Table.Column<Fuel>(Component.translatable("concord.screen.bakehouse.col.loaves"), 56, f -> number(f.loaves()))
                     .colour(f -> GREY).right())
             .column(new Table.Column<Fuel>(Component.translatable("concord.screen.bakehouse.col.stock"), 56, f -> String.valueOf(f.stock()))

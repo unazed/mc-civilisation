@@ -670,6 +670,7 @@ public final class ConcordCommands {
         int n = 0;
         for (String m : which) n += (read ? data.readMineral(c.get(), m) : data.forgetMineral(c.get(), m)) ? 1 : 0;
         int changed = n;
+        dev.concord.settlement.Mines.sendLore(src.getServer(), c.get());
         if (changed == 0) {
             src.sendFailure(Component.translatable(read ? "concord.command.mineral.already" : "concord.command.mineral.never", c.get().name()));
             return 0;

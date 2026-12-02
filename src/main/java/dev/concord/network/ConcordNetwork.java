@@ -271,6 +271,9 @@ public final class ConcordNetwork {
         registrar.playToClient(GranaryViewPayload.TYPE, GranaryViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openGranary(payload)));
 
+        registrar.playToClient(LorePayload.TYPE, LorePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.lore(payload.done())));
+
         registrar.playToClient(MineViewPayload.TYPE, MineViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openMine(payload)));
 

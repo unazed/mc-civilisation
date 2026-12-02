@@ -105,8 +105,9 @@ public final class DistributionList {
     }
 
     /** An item's name from its id. */
-    public static String goodName(String id) {
-        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)).getDescription().getString();
+    /** A good's name as the player can read it (a mineral in signs until their colony has read it). */
+    public static Component goodName(String id) {
+        return ClientState.goodName(id);
     }
 
     /** A destination's name: the farm itself, a stockpile's own name, or "Stockpile x z". */
@@ -137,7 +138,7 @@ public final class DistributionList {
     }
 
     private Cell toCell(Line l) {
-        if (l.heading()) return Cell.text(goodName(l.good().id()), GOLD);
+        if (l.heading()) return Cell.rich(goodName(l.good().id()), GOLD);
         if (l.adder()) {
             List<FarmViewPayload.Dest> options = free(l.good(), null);
             String label = Component.translatable("concord.screen.farm.share.add").getString();

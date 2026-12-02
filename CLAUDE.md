@@ -307,7 +307,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   nothing from the techs: `Research.decipher` gives the minerals in hand `Lore.SHARE` 0.25 of the
   points made, on top of them, shared equally (the owner didn't want points wasted on minerals).
   Progress is `ResearchState.minerals`. The pick's readout uses `Mines.name` (signs for what can't be
-  read); item names and tooltips are always plain (signs on items were judged not worth it). Slice 3 (done): the mine. `block/MineBlock` (made at the
+  read). On the client every good's name in the mod's screens goes through `ClientState.goodName`
+  (a mineral in signs as far as the colony reads it, from `LorePayload`: sent on login, on a
+  survey, every research pass while minerals are being read, and by the commands). Build such a
+  name onto `Component.empty()` before appending to it, or what follows takes the signs' font;
+  item names and tooltips are always plain (signs on items were judged not worth it). Slice 3 (done): the mine. `block/MineBlock` (made at the
   Workbench once Mining is researched; placeholder recipe and vanilla textures); its one marked box
   is itself (what puts it in `controllersIn`), the marking tool refuses it. `Mines.shaft` checks the
   3 × 3 under it is open (no collision, or climbable) down to bedrock, cached 5 s; `Mines.problem`.

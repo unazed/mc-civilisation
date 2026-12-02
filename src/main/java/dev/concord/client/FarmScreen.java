@@ -186,7 +186,7 @@ public class FarmScreen extends KitScreen {
         if (hands.held().isEmpty()) return null;
         List<Component> out = new ArrayList<>();
         out.add(Component.translatable("concord.screen.admin.carrying", hands.count(), hands.limit()).withColor(GOLD));
-        for (FarmViewPayload.Held h : hands.held()) out.add(Component.literal(h.count() + " " + DistributionList.goodName(h.item())));
+        for (FarmViewPayload.Held h : hands.held()) out.add(Component.literal(h.count() + " ").append(DistributionList.goodName(h.item())));
         return out;
     }
 

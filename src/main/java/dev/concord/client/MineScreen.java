@@ -144,7 +144,7 @@ public class MineScreen extends KitScreen {
         int problemY = y;
         if (!view.problem().key().isEmpty()) y += HEADING + 4;
         int cy = y;
-        y += LINE;
+        y += LINE + 2;
         int ty = y;
         y += LINE + GAP;
         int my = y, traceY = y, ageY = y;
@@ -201,12 +201,17 @@ public class MineScreen extends KitScreen {
         return Component.translatable(key).getString();
     }
 
-    /** The target's number: where it's drawn, so a click there types over it. */
+    /** The target line's words either side of the number. */
+    private String[] targetWords() {
+        String all = Component.translatable("concord.screen.mine.target", "\u0000").getString();
+        int cut = all.indexOf('\u0000');
+        return cut < 0 ? new String[]{all, ""} : new String[]{all.substring(0, cut), all.substring(cut + 1)};
+    }
+
+    /** The target's number in its field: where it's drawn, so a click there types over it. */
     private Rect targetNumber(int y) {
-        String before = Component.translatable("concord.screen.mine.target", "\u0000").getString();
-        int cut = before.indexOf('\u0000');
-        int x = left() + font.width(cut < 0 ? "" : before.substring(0, cut));
-        return new Rect(x - 1, y, font.width(units(view.plan().target().units())) + 2, 10);
+        int x = left() + font.width(targetWords()[0]);
+        return new Rect(x, y - 2, Math.max(28, font.width(units(view.plan().target().units())) + 8), 12);
     }
 
     private List<Component> targetTip() {
@@ -216,7 +221,8 @@ public class MineScreen extends KitScreen {
             out.add(Component.translatable("concord.screen.mine.target.tip.one", units(t.one())).withColor(GREY));
             for (Row r : view.body().rows()) {
                 if (r.ofTarget() < 0.05) continue;
-                out.add(name(r).copy().append(Component.literal("  " + units(r.ofTarget())).withColor(WHITE)));
+                // Built from empty: appended to the name itself, the number would take on its signs' font.
+                out.add(Component.empty().append(name(r)).append(Component.literal("  " + units(r.ofTarget())).withColor(WHITE)));
             }
         }
         out.add(Component.translatable(t.set() ? "concord.screen.mine.target.tip.reset" : "concord.screen.mine.target.tip.default").withColor(DIM));
@@ -246,14 +252,22 @@ public class MineScreen extends KitScreen {
         }
         g.drawString(font, Component.translatable("concord.screen.mine.chunk", view.plan().x(), view.plan().z()), left, l.chunkY(), GREY);
         MineViewPayload.Target t = view.plan().target();
-        Component target = Component.translatable("concord.screen.mine.target", units(t.units()));
+        String[] words = targetWords();
         Rect number = targetNumber(l.targetY());
         boolean over = number.contains(mouseX(), mouseY());
-        g.drawString(font, target, left, l.targetY(), WHITE);
-        if (over) g.fill(number.x(), number.y() + 9, number.right(), number.y() + 10, LINK);
+        g.drawString(font, words[0], left, l.targetY(), WHITE);
+        if (!targetEdit.editing()) {
+            // A field, so it reads as something to type in: dark inside, outlined, brighter under the mouse.
+            g.fill(number.x(), number.y(), number.right(), number.bottom(), 0xFF000000);
+            g.renderOutline(number.x(), number.y(), number.w(), number.h(), over ? WHITE : 0xFF8A8A8A);
+            String n = units(t.units());
+            g.drawString(font, n, number.x() + 4, l.targetY(), t.set() ? WHITE : GREY);
+        }
+        int after = number.right() + 2;
+        g.drawString(font, words[1], after, l.targetY(), WHITE);
         Component crew = Component.literal(" · ").append(Component.translatable("concord.screen.mine.crew", t.crew()));
-        g.drawString(font, crew, left + font.width(target), l.targetY(), GREY);
-        if (new Rect(left, l.targetY() - 1, font.width(target) + font.width(crew), 10).contains(mouseX(), mouseY())) tooltip(targetTip());
+        g.drawString(font, crew, after + font.width(words[1]), l.targetY(), GREY);
+        if (new Rect(left, l.targetY() - 2, after + font.width(words[1]) + font.width(crew) - left, 12).contains(mouseX(), mouseY())) tooltip(targetTip());
         if (surveyed()) {
             heading(g, l.mineralsY(), "minerals", label("concord.screen.mine.minerals"));
             if (sections.isOpen("minerals")) {
