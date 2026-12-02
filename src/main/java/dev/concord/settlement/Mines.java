@@ -400,7 +400,7 @@ public final class Mines {
                 int next = Math.max(0, Math.min(100, now + p.step() * STEP));
                 if (next - now > 100 - total) return;
                 mix.put(p.mineral(), next);
-                data.setCropMix(dim, p.mine(), mix);
+                data.setMineMix(dim, p.mine(), mix);
             }
             case "target" -> {
                 try {

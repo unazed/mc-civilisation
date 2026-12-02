@@ -322,7 +322,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   right-click for the default, one novice's standard day here), and the mine wants
   `Digging.crew` = target ÷ one novice's day, rounded up, so a depleting chunk asks for more people
   for the same target. Shares are a mix like a farm's (`ConcordData.cropMix`, steps of 10%; the
-  first change turns the natural shares into its own, `Digging.asMix`); target is
+  first change turns the natural shares into its own, `Digging.asMix`; kept with its zeros by
+  `ConcordData.setMineMix`, so a mix with every share at nothing stays set and digs nothing); target is
   `ConcordData.mineTarget`. Miners (`Professions.MINER`, heavy, tiring 1.2, any hour) follow
   `settlement/MinerWork` (to the mine, dig until `Mines.CARRY` 64 in hand, haul by the rules,
   `Logistics.round` with the mine as the structure); a body walks it (`entity/MineWorkGoal`) and is

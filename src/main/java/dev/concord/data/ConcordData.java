@@ -418,6 +418,12 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A mine's mix: kept as given, zeros and all, so a mix with every share at nothing stays set. */
+    public void setMineMix(String dimension, BlockPos mine, Map<String, Integer> mix) {
+        cropMix.computeIfAbsent(dimension, k -> new HashMap<>()).put(mine.asLong(), new java.util.LinkedHashMap<>(mix));
+        setDirty();
+    }
+
     public void forgetCropMix(String dimension, BlockPos farm) {
         Map<Long, Map<String, Integer>> dim = cropMix.get(dimension);
         if (dim != null && dim.remove(farm.asLong()) != null) setDirty();

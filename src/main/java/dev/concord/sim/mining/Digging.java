@@ -29,10 +29,13 @@ public final class Digging {
 
     /**
      * Shares from a chosen mix (percent by mineral, scaled to their total), over the minerals still
-     * there. With none of them there, or nothing chosen, the natural shares.
+     * there. No mix at all: the natural shares; the same when every mineral chosen has run out. A
+     * mix that's been set but has every share at nothing digs nothing.
      */
     public static Map<String, Double> shares(Map<String, Integer> mix, List<Lode> lodes) {
         Map<String, Double> out = new LinkedHashMap<>();
+        if (mix.isEmpty()) return natural(lodes);
+        if (mix.values().stream().allMatch(p -> p <= 0)) return out;
         double sum = 0;
         for (Lode l : lodes) {
             int p = mix.getOrDefault(l.mineral(), 0);

@@ -56,7 +56,16 @@ class DiggingTest {
         List<Lode> lodes = Geology.lodes(List.of(), Map.of());
         assertEquals(Digging.natural(lodes), Digging.shares(Map.of("concord:fireclay", 100), lodes));
         assertEquals(Digging.natural(lodes), Digging.shares(Map.of(), lodes));
-        assertEquals(Digging.natural(lodes), Digging.shares(Map.of("concord:bituminous_coal", 0), lodes));
+    }
+
+    @Test
+    void aMixWithEveryShareAtNothingDigsNothing() {
+        List<Lode> lodes = Geology.lodes(List.of(), Map.of());
+        assertTrue(Digging.shares(Map.of("concord:bituminous_coal", 0, "concord:hematite", 0), lodes).isEmpty());
+        assertTrue(Digging.dig(lodes, Digging.shares(Map.of("concord:hematite", 0), lodes), 8).isEmpty());
+        assertEquals(0, Digging.crew(100, lodes, Digging.shares(Map.of("concord:hematite", 0), lodes), 8));
+        // Zeros beside a share still dig only that one.
+        assertEquals(Map.of("concord:hematite", 1.0), Digging.shares(Map.of("concord:hematite", 10, "concord:bituminous_coal", 0), lodes));
     }
 
     @Test
