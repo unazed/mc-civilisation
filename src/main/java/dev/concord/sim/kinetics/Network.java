@@ -13,7 +13,8 @@ import java.util.Map;
  * and the jam, which holds like an anchor.
  *
  * <p>The torque a part carries comes from the spanning tree: everything on the far side of it,
- * reflected to its speed. Loop links (that agree) are taken to carry nothing: slightly wrong for
+ * reflected to its speed. At rest, friction holds against the drives in proportion to what each part
+ * can hold, so what a part carries doesn't depend on which end the tree grew from. Loop links (that agree) are taken to carry nothing: slightly wrong for
  * real gears, which share load by flexing, but never more forgiving than the truth on the tree.
  */
 public final class Network {
@@ -151,7 +152,11 @@ public final class Network {
             }
             double next = (inertia * w + dt * (a - c * s)) / (inertia + dt * b);
             // Friction stops it; it never turns it the other way.
-            if (Math.signum(next) != s) next = 0;
+            if (Math.signum(next) != s) {
+                w = 0;
+                alpha = 0; // held by friction from here: the torques balance, nothing is accelerating
+                return;
+            }
             w = next;
         }
         alpha = dt > 0 ? (w - before) / dt : 0;
@@ -168,8 +173,12 @@ public final class Network {
             return Math.abs(x / k[i]);
         }
         if (i == 0) return 0; // the root passes nothing on: everything is beyond it
-        double s = Math.signum(w);
-        double x = sa[i] - sb[i] * w - si[i] * alpha - sc[i] * s;
+        // Turning, friction pushes against the turn at its full size. At rest it holds: every part's
+        // friction takes its share of the drives (in proportion to what it can hold), so the parts
+        // between a stalled wheel and what holds it carry the wheel's torque, whichever end is the root.
+        double f = w != 0 ? Math.signum(w) : c > 0 ? Math.max(-1, Math.min(1, a / c)) : 0;
+        double al = w != 0 ? alpha : 0;
+        double x = sa[i] - sb[i] * w - si[i] * al - sc[i] * f;
         return Math.abs(x / k[i]);
     }
 

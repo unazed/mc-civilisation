@@ -150,6 +150,47 @@ class KineticsTest {
     }
 
     @Test
+    void aStalledWheelsTorqueReachesWhatHoldsItWhicheverEndIsTheRoot() {
+        // The load holds 2000 against a 1500 stall: nothing turns, and the shaft between carries 1500
+        // whether the wheel (id 1) or the load (id 1) is where the tree starts.
+        Network wheelFirst = one(List.of(wheel(1, 1500, 2), shaft(2, 3000), load(3, 2000)), List.of(along(1, 2), along(2, 3)));
+        Network loadFirst = one(List.of(load(1, 2000), shaft(2, 3000), wheel(3, 1500, 2)), List.of(along(1, 2), along(2, 3)));
+        run(wheelFirst, 5);
+        run(loadFirst, 5);
+        assertEquals(0, wheelFirst.speed(), 0);
+        assertEquals(1500, wheelFirst.torque(2), 1e-6);
+        assertEquals(1500, loadFirst.torque(2), 1e-6);
+    }
+
+    @Test
+    void aTurningNetworksTorquesDontDependOnTheRootEither() {
+        Network a = one(List.of(wheel(1, 100, 4), shaft(2, 1000), shaft(3, 1000), load(4, 20)),
+                List.of(along(1, 2), new Kinetics.Link(2, 3, 2), along(3, 4)));
+        Network b = one(List.of(load(1, 20), shaft(2, 1000), shaft(3, 1000), wheel(4, 100, 4)),
+                List.of(along(1, 2), new Kinetics.Link(3, 2, 2), along(3, 4)));
+        // A part's load is the worst of its links: the same links whichever end the tree grew from.
+        for (int i = 0; i < 40; i++) {
+            a.step(TICK);
+            b.step(TICK);
+            assertEquals(a.loads().get(2L), b.loads().get(3L), 1e-9, "the wheel's side, tick " + i);
+            assertEquals(a.loads().get(3L), b.loads().get(2L), 1e-9, "the load's side, tick " + i);
+        }
+    }
+
+    @Test
+    void stoppingDoesntSpikeTheTorque() {
+        Network n = one(List.of(wheel(1, 100, 4), shaft(2, 1000), load(3, 40)), List.of(along(1, 2), along(2, 3)));
+        run(n, 30);
+        n.update(wheel(1, 0, 4));
+        double most = 0;
+        for (int i = 0; i < 200; i++) {
+            n.step(TICK);
+            most = Math.max(most, n.torque(2));
+        }
+        assertTrue(most <= 40 + 1e-6, "never more than the load holds back: " + most);
+    }
+
+    @Test
     void aJammedNetworkPutsTheWheelsStallTorqueIntoItsShafts() {
         Network n = one(List.of(wheel(1, 100, 4), shaft(2, 80), shaft(3, 80)),
                 List.of(along(1, 2), along(2, 3), new Kinetics.Link(1, 3, -1)));

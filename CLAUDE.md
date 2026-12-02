@@ -348,7 +348,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   jams; `Network`: step with drag implicit, friction that stops but never reverses, `settled`,
   `update` in O(1), `torque` per part from subtree sums, `worst` for breaking, `loads` every part's load at once
   (the worst of its links, each at its own speed); a jammed network
-  holds like an anchor at the jam, so its wheels' stall torque goes into the parts between), tests
+  holds like an anchor at the jam, so its wheels' stall torque goes into the parts between; at rest
+  friction holds against the drives in proportion to what each part can hold, so a stalled wheel's
+  torque reaches whatever holds it whichever end the tree grew from: before this, a stalled network
+  only strained its parts if the tree happened to start at the load, so a gear sometimes sheared and
+  sometimes didn't), tests
   in `KineticsTest`. 2a (done): the transmission in the world, package `power`.
   `KineticBlock` (axis, which faces have an axle, gear kind, its `Kinetics.Part`; placing,
   breaking, loading and unloading mark it changed) with `ShaftBlock` (shaft, cogwheel, large
