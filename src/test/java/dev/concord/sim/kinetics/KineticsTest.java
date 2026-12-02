@@ -1,0 +1,166 @@
+package dev.concord.sim.kinetics;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class KineticsTest {
+    private static final double TICK = 0.05;
+
+    /** A source with this stall torque and free speed. */
+    private static Kinetics.Part wheel(long id, double stall, double free) {
+        return new Kinetics.Part(id, 10, Double.POSITIVE_INFINITY, stall, stall / free, 0);
+    }
+
+    private static Kinetics.Part shaft(long id, double rating) {
+        return Kinetics.Part.shaft(id, 0.1, rating, 0);
+    }
+
+    private static Kinetics.Part load(long id, double torque) {
+        return new Kinetics.Part(id, 1, Double.POSITIVE_INFINITY, 0, 0, torque);
+    }
+
+    private static Kinetics.Link along(long a, long b) {
+        return new Kinetics.Link(a, b, 1);
+    }
+
+    private static Network one(List<Kinetics.Part> parts, List<Kinetics.Link> links) {
+        List<Network> n = Kinetics.build(parts, links);
+        assertEquals(1, n.size());
+        return n.get(0);
+    }
+
+    private static void run(Network n, double seconds) {
+        for (int i = 0; i < seconds / TICK; i++) n.step(TICK);
+    }
+
+    @Test
+    void partsNotJoinedAreSeparateNetworks() {
+        List<Network> n = Kinetics.build(List.of(shaft(1, 100), shaft(2, 100), shaft(3, 100)), List.of(along(1, 2)));
+        assertEquals(2, n.size());
+        assertTrue(n.get(0).contains(1) && n.get(0).contains(2));
+        assertTrue(n.get(1).contains(3));
+    }
+
+    @Test
+    void factorsMultiplyAlongTheChainAndAMeshTurnsTheOtherWay() {
+        Network n = one(List.of(shaft(1, 100), shaft(2, 100), shaft(3, 100)),
+                List.of(new Kinetics.Link(1, 2, -2), new Kinetics.Link(2, 3, -3)));
+        assertEquals(1, n.factor(1), 1e-12);
+        assertEquals(-2, n.factor(2), 1e-12);
+        assertEquals(6, n.factor(3), 1e-12);
+        assertNull(n.jam());
+    }
+
+    @Test
+    void aLoopThatAgreesTurnsAndOneThatDoesntJams() {
+        List<Kinetics.Part> parts = List.of(shaft(1, 100), shaft(2, 100), shaft(3, 100));
+        Network fine = one(parts, List.of(new Kinetics.Link(1, 2, 2), new Kinetics.Link(2, 3, 3), new Kinetics.Link(1, 3, 6)));
+        assertNull(fine.jam());
+        Network stuck = one(parts, List.of(new Kinetics.Link(1, 2, 2), new Kinetics.Link(2, 3, 3), new Kinetics.Link(1, 3, -6)));
+        assertNotNull(stuck.jam());
+        stuck.seed(1, 5);
+        stuck.step(TICK);
+        assertEquals(0, stuck.speed(), 0);
+    }
+
+    @Test
+    void aWheelAloneRunsUpToItsFreeSpeedAndTakesItsTimeAboutIt() {
+        Network n = one(List.of(wheel(1, 100, 4)), List.of());
+        n.step(TICK);
+        assertTrue(n.speed() > 0 && n.speed() < 1, "inertia: a tick only gets it going");
+        run(n, 60);
+        assertEquals(4, n.speed(), 1e-3);
+        assertEquals(4, n.settled(), 1e-12);
+    }
+
+    @Test
+    void aLoadSlowsItWhereTorquesBalance() {
+        // 100·(1 − w/4) = 40 at w = 2.4
+        Network n = one(List.of(wheel(1, 100, 4), shaft(2, 1000), load(3, 40)), List.of(along(1, 2), along(2, 3)));
+        run(n, 60);
+        assertEquals(2.4, n.speed(), 1e-3);
+        assertEquals(2.4, n.settled(), 1e-12);
+    }
+
+    @Test
+    void gearingUpTradesTorqueForSpeedAtTheLoad() {
+        // The load turns twice as fast, so it needs twice its torque from the wheel: 100·(1 − w/4) = 2·20.
+        Network n = one(List.of(wheel(1, 100, 4), load(2, 20)), List.of(new Kinetics.Link(1, 2, 2)));
+        run(n, 60);
+        assertEquals(2.4, n.speed(1), 1e-3);
+        assertEquals(4.8, n.speed(2), 1e-3);
+    }
+
+    @Test
+    void frictionHoldsItStillUntilTheDriveBeatsIt() {
+        Network n = one(List.of(wheel(1, 30, 4), load(2, 40)), List.of(along(1, 2)));
+        run(n, 5);
+        assertEquals(0, n.speed(), 0);
+        n.update(wheel(1, 50, 4));
+        run(n, 60);
+        assertEquals(0.8, n.speed(), 1e-3);
+    }
+
+    @Test
+    void frictionStopsItButNeverTurnsItBack() {
+        Network n = one(List.of(wheel(1, 100, 4), load(2, 40)), List.of(along(1, 2)));
+        run(n, 30);
+        n.update(wheel(1, 0, 4));
+        run(n, 30);
+        assertEquals(0, n.speed(), 0);
+    }
+
+    @Test
+    void aShaftCarriesWhatIsBeyondItAndLessOnTheFastSideOfAGear() {
+        Network n = one(List.of(wheel(1, 100, 4), shaft(2, 1000), shaft(3, 1000), load(4, 20)),
+                List.of(along(1, 2), new Kinetics.Link(2, 3, 2), along(3, 4)));
+        run(n, 60);
+        assertEquals(20, n.torque(3), 1e-2);
+        assertEquals(40, n.torque(2), 1e-2);
+    }
+
+    @Test
+    void theWeakestPartForItsLoadIsTheOneThatBreaks() {
+        Network n = one(List.of(wheel(1, 100, 4), shaft(2, 30), load(3, 40)), List.of(along(1, 2), along(2, 3)));
+        run(n, 60);
+        Network.Strain s = n.worst();
+        assertEquals(2, s.part());
+        assertTrue(s.breaks());
+        assertEquals(40 / 30.0, s.load(), 1e-2);
+    }
+
+    @Test
+    void aJammedNetworkPutsTheWheelsStallTorqueIntoItsShafts() {
+        Network n = one(List.of(wheel(1, 100, 4), shaft(2, 80), shaft(3, 80)),
+                List.of(along(1, 2), along(2, 3), new Kinetics.Link(1, 3, -1)));
+        n.step(TICK);
+        assertTrue(n.jammed());
+        assertTrue(n.worst().breaks(), "the wheel can't turn, so its full torque is in the shaft");
+    }
+
+    @Test
+    void anUpdateMovesTheSumsAsARebuildWould() {
+        List<Kinetics.Link> links = List.of(along(1, 2), new Kinetics.Link(2, 3, -3));
+        Network n = one(List.of(wheel(1, 100, 4), shaft(2, 1000), load(3, 5)), links);
+        n.update(load(3, 10));
+        Network fresh = one(List.of(wheel(1, 100, 4), shaft(2, 1000), load(3, 10)), links);
+        assertEquals(fresh.settled(), n.settled(), 1e-12);
+        run(n, 60);
+        run(fresh, 60);
+        assertEquals(fresh.torque(2), n.torque(2), 1e-9);
+    }
+
+    @Test
+    void aSeededSpeedIsKeptAcrossARebuild() {
+        Network n = one(List.of(shaft(1, 100), shaft(2, 100)), List.of(new Kinetics.Link(1, 2, -2)));
+        n.seed(2, 6);
+        assertEquals(-3, n.speed(1), 1e-12);
+        assertEquals(6, n.speed(2), 1e-12);
+    }
+}

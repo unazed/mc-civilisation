@@ -1,0 +1,215 @@
+package dev.concord.sim.kinetics;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * One connected set of parts, reduced to its root's speed w: every part turns at k·w. Reflected
+ * to the root, the parts' torques sum to A − B·w − C·sign(w) and their inertias to I, so a tick is
+ * one scalar step whatever the size: I·dw/dt = A − B·w − C·sign(w), the drag implicit so stiff
+ * networks stay stable. Friction can stop a network but never turn it back; a network at rest
+ * stays there while |A| is no more than C. A jammed network (a loop whose ratios disagree) can't
+ * turn at all, so its sources stall and push their full stall torque into the parts between them
+ * and the jam, which holds like an anchor.
+ *
+ * <p>The torque a part carries comes from the spanning tree: everything on the far side of it,
+ * reflected to its speed. Loop links (that agree) are taken to carry nothing: slightly wrong for
+ * real gears, which share load by flexing, but never more forgiving than the truth on the tree.
+ */
+public final class Network {
+    private final Kinetics.Part[] parts;
+    private final double[] k;
+    private final int[] parent;
+    private final Kinetics.Link jam;
+    private final Map<Long, Integer> index = new HashMap<>();
+    /** In a jam, the parts from the jam's end up to the root. */
+    private final java.util.Set<Integer> towardJam = new java.util.HashSet<>();
+    private double a, b, c, inertia;
+    /** Subtree sums for every part, refreshed when a part changes (dirty). */
+    private double[] sa, sb, sc, si;
+    private boolean dirty = true;
+    private double w, alpha;
+
+    Network(Kinetics.Part[] parts, double[] k, int[] parent, Kinetics.Link jam) {
+        this.parts = parts.clone();
+        for (int i = 0; i < parts.length; i++) index.put(parts[i].id(), i);
+        this.k = k;
+        this.parent = parent;
+        this.jam = jam;
+        if (jam != null) {
+            // The jam holds still like an anchor: a part carries what drives the side away from it.
+            for (int i = index.get(jam.a()); i >= 0; i = parent[i]) towardJam.add(i);
+        }
+        sums();
+    }
+
+    private void sums() {
+        a = b = c = inertia = 0;
+        for (int i = 0; i < parts.length; i++) {
+            Kinetics.Part p = parts[i];
+            a += k[i] * p.drive();
+            b += k[i] * k[i] * p.drag();
+            c += Math.abs(k[i]) * p.friction();
+            inertia += k[i] * k[i] * p.inertia();
+        }
+    }
+
+    public long root() {
+        return parts[0].id();
+    }
+
+    public int size() {
+        return parts.length;
+    }
+
+    public boolean contains(long id) {
+        return index.containsKey(id);
+    }
+
+    public Iterable<Long> ids() {
+        return index.keySet();
+    }
+
+    /** The link that closes a loop against the others, or null. */
+    public Kinetics.Link jam() {
+        return jam;
+    }
+
+    public boolean jammed() {
+        return jam != null;
+    }
+
+    /** The part's speed as a multiple of the root's. */
+    public double factor(long id) {
+        return k[index.get(id)];
+    }
+
+    /** The root's speed (rad/s). */
+    public double speed() {
+        return w;
+    }
+
+    /** A part's speed (rad/s). */
+    public double speed(long id) {
+        return k[index.get(id)] * w;
+    }
+
+    /** Sets the network turning so that this part has this speed (keeping a speed across a rebuild). */
+    public void seed(long id, double partSpeed) {
+        if (jammed()) return;
+        w = partSpeed / k[index.get(id)];
+    }
+
+    /** Where the network settles: the speed (root) at which the torques balance, 0 when friction holds it. */
+    public double settled() {
+        if (jammed() || Math.abs(a) <= c) return 0;
+        if (!(b > 0)) return Double.POSITIVE_INFINITY * Math.signum(a);
+        return (a - c * Math.signum(a)) / b;
+    }
+
+    /** A part's drive, drag or friction has changed (water on a wheel, a machine starting). */
+    public void update(Kinetics.Part p) {
+        Integer i = index.get(p.id());
+        if (i == null) return;
+        Kinetics.Part old = parts[i];
+        a += k[i] * (p.drive() - old.drive());
+        b += k[i] * k[i] * (p.drag() - old.drag());
+        c += Math.abs(k[i]) * (p.friction() - old.friction());
+        inertia += k[i] * k[i] * (p.inertia() - old.inertia());
+        parts[i] = p;
+        dirty = true;
+    }
+
+    /** Moves the network on by dt seconds. */
+    public void step(double dt) {
+        double before = w;
+        if (jammed()) {
+            w = 0;
+        } else if (!(inertia > 0)) {
+            w = settled();
+        } else {
+            double s = Math.signum(w);
+            if (s == 0) {
+                if (Math.abs(a) <= c) {
+                    alpha = 0;
+                    return;
+                }
+                s = Math.signum(a);
+            }
+            double next = (inertia * w + dt * (a - c * s)) / (inertia + dt * b);
+            // Friction stops it; it never turns it the other way.
+            if (Math.signum(next) != s) next = 0;
+            w = next;
+        }
+        alpha = dt > 0 ? (w - before) / dt : 0;
+    }
+
+    /** The torque a part carries right now (N·m, at its own speed): what the parts beyond it on the tree need. */
+    public double torque(long id) {
+        refresh();
+        int i = index.get(id);
+        if (jammed()) {
+            // Nothing turns, so only the drives push, against the jam: the side of this part's link away from it.
+            if (i == 0) return 0;
+            double x = towardJam.contains(i) ? a - sa[i] : sa[i];
+            return Math.abs(x / k[i]);
+        }
+        if (i == 0) return 0; // the root passes nothing on: everything is beyond it
+        double s = Math.signum(w);
+        double x = sa[i] - sb[i] * w - si[i] * alpha - sc[i] * s;
+        return Math.abs(x / k[i]);
+    }
+
+    /** The part carrying the most torque for its rating, as torque over rating; null with nothing rated. */
+    public Strain worst() {
+        refresh();
+        Strain out = null;
+        for (int i = 1; i < parts.length; i++) {
+            double r = parts[i].rating();
+            if (!(r > 0) || Double.isInfinite(r)) continue;
+            double t = torque(parts[i].id());
+            // The part on the parent side of the link carries it at its own speed too.
+            int p = parent[i];
+            double tp = t * Math.abs(k[i] / k[p]);
+            if (out == null || t / r > out.load()) out = new Strain(parts[i].id(), t, r);
+            double rp = parts[p].rating();
+            if (rp > 0 && !Double.isInfinite(rp) && tp / rp > out.load()) out = new Strain(parts[p].id(), tp, rp);
+        }
+        return out;
+    }
+
+    /** A part's torque against its rating; past 1 it breaks. */
+    public record Strain(long part, double torque, double rating) {
+        public double load() {
+            return torque / rating;
+        }
+
+        public boolean breaks() {
+            return torque > rating;
+        }
+    }
+
+    private void refresh() {
+        if (!dirty && sa != null) return;
+        int n = parts.length;
+        sa = new double[n];
+        sb = new double[n];
+        sc = new double[n];
+        si = new double[n];
+        // Parts come in breadth-first order, so children always follow their parents: sum backwards.
+        for (int i = n - 1; i >= 0; i--) {
+            Kinetics.Part p = parts[i];
+            sa[i] += k[i] * p.drive();
+            sb[i] += k[i] * k[i] * p.drag();
+            sc[i] += Math.abs(k[i]) * p.friction();
+            si[i] += k[i] * k[i] * p.inertia();
+            if (parent[i] >= 0) {
+                sa[parent[i]] += sa[i];
+                sb[parent[i]] += sb[i];
+                sc[parent[i]] += sc[i];
+                si[parent[i]] += si[i];
+            }
+        }
+        dirty = false;
+    }
+}

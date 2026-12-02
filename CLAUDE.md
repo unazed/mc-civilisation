@@ -326,6 +326,32 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   is pulled every controller that can take one of its goods lights up and the rest dim; the drop is
   onto one controller. A link inside a room is labelled "in room" (on the page and in the side
   panel) instead of its length; dashed still means a drawn link. 4: docs.
+- **Kinetics (in slices).** Agreed design (2026-12-02, the owner's calls): rotational power,
+  physically realistic and visible, so a processing room feels like a factory. Water wheels and
+  windmills first (no animals). Torque and speed are separate (power = τ·ω); gears trade one for the
+  other; a source has a torque-speed curve τ₀(1 − ω/ω_free); loads slow a network rather than switch
+  it off, and a machine below its minimum speed stalls; inertia (spin-up, coasting, flywheels);
+  parts have torque ratings and break past them (a sound, particles and a chat line); loops whose
+  ratios disagree jam. Mistakes are meant to happen and must be easy to spot: an engineer's tool
+  (tachometer) shows a network's rpm, torque, load and warnings. Sources read the world: a water
+  wheel is a multiblock whose paddle cells take the flowing water's `FluidState.getFlow` along the
+  wheel's tangent (falling water pushes down: overshot beats undershot by itself; water on both
+  sides cancels); vanilla rivers are still water, so river-biome water gets a weak current and a
+  dug race with a drop is the upgrade; wind is a slow noise field (±20%), × height (h^(1/7)) ×
+  exposure × weather, a marginal edge only. Later: bellows on power raise a furnace's heat, flues
+  to chimneys, water channels, steam replacing the river, wires replacing shafts. Efficiency: a
+  connected network has one degree of freedom; every part turns at k times the root, k along a
+  spanning tree; everything reflects to the root (I = Σk²I, torque A − Bω − C·sign ω), so a tick
+  is O(1) a network and only building or breaking is O(size); a part's torque is what's beyond it
+  on the tree (loop links carry nothing); the reduced model can keep running unloaded. Slices: 1
+  (done) the pure model, `sim/kinetics` (`Kinetics.build`: parts and links into networks, factors,
+  jams; `Network`: step with drag implicit, friction that stops but never reverses, `settled`,
+  `update` in O(1), `torque` per part from subtree sums, `worst` for breaking; a jammed network
+  holds like an anchor at the jam, so its wheels' stall torque goes into the parts between), tests
+  in `KineticsTest`. 2: the blocks (wooden shaft, small and large cogwheels, a gearbox, the water
+  wheel and windmill as multiblocks, rotation rendered, the tachometer). 3: reading the world
+  (paddle cells against water flow, the wind field). 4: the first consumer, a stamp mill crushing
+  ore in a room.
 - **Minerals and the creative tab:** every raw mineral the deposit families name is a plain item of
   the mod (46: `ConcordRegistry.MINERAL_IDS`, `MINERALS`; ids match the family files, so
   `concord:hematite` is the item). No vanilla resource comes out of the ground (the owner's call):
