@@ -392,7 +392,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   along `FluidState.getFlow`, falling adds 4 m/s down, a river's still water 0.4 m/s past the
   paddles), each wet paddle pushing K 100 N·s/m × r × v and dragging K × r² (so the wheel
   freewheels where its rim keeps pace with the water; overshot beats undershot by itself; water on
-  both sides cancels). Anything solid in the wheel's disc holds it still. The tachometer on a hub adds a line from the last
+  both sides cancels). Anything solid in the wheel's disc holds it still. A `BaffleBlock` (the owner's ask) keeps water out of
+  its cell but has no collision, so paddles sweep through it: for shielding half a wheel from the
+  current (`forceSolidOn` makes water treat it as solid; wheels only look at collision shapes). The tachometer on a hub adds a line from the last
   reading: not assembled, held still by a block (highlighted), no paddle wet, or wet paddles with
   the water's push each way, the net and the free speed (so water cancelling itself shows). Inertia 2 + paddles × 5 kg
   × r²; the hub is rated 2500 N·m. `client/WheelRenderer`: hub, a paddle at every ring cell lying

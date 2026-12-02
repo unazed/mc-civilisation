@@ -364,6 +364,7 @@
   "block.concord.test_load": "Test Load",
   "block.concord.water_wheel": "Water Wheel Hub",
   "block.concord.paddle": "Wheel Paddle",
+  "block.concord.baffle": "Baffle",
   "concord.wheel.none": "Build a ring of paddles round the hub, in the plane square to its axle, then right-click it.",
   "concord.wheel.gap": "There's a gap in the ring at %s.",
   "concord.wheel.stray": "The paddle at %s isn't on the ring.",
