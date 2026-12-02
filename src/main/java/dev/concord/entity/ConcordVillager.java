@@ -69,6 +69,7 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         goalSelector.addGoal(2, new FarmWorkGoal(this));
         goalSelector.addGoal(2, new StudyGoal(this));
         goalSelector.addGoal(2, new BakeWorkGoal(this));
+        goalSelector.addGoal(2, new MineWorkGoal(this));
         goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 0.6));
         goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 0.5));
         goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 6f));
@@ -294,5 +295,6 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         for (net.minecraft.nbt.Tag t : tag.getList("carried", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             net.minecraft.world.item.ItemStack.parse(registryAccess(), t).ifPresent(carried::add);
         }
+        setInvisible(false); // a body saved while down a mine comes back up: out of sight is only for the dig under way
     }
 }

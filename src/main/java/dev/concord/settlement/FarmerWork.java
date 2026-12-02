@@ -96,8 +96,8 @@ public final class FarmerWork {
         BlockPos farm = onShiftAt(level, v);
         boolean duty = farm != null;
         boolean carrying = hands.carriedCount() > 0;
-        // A baker's load is their batch: off the farm, it's the bake work's to carry.
-        if (!duty && Bakehouses.of(level, data, v) != null) return false;
+        // A baker's load is their batch, a miner's what they dug: off the farm, it's that work's to carry.
+        if (!duty && (Bakehouses.of(level, data, v) != null || Mines.of(level, data, v) != null)) return false;
         if (!carrying) {
             laden = false;
             stops.clear();

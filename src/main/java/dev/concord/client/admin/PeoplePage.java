@@ -81,7 +81,7 @@ public final class PeoplePage implements Page {
                 return Component.translatable("concord.farmer." + v.work().farm().get().status()).getString();
             }
             if (v.work().baker().isPresent() && !v.work().baker().get().status().equals("off_duty")) {
-                return Component.translatable("concord.baker." + v.work().baker().get().status()).getString();
+                return Component.translatable(dev.concord.client.BakehouseScreen.statusKey(v.work().baker().get().status())).getString();
             }
         }
         return Component.translatable("concord.status." + s).getString();
@@ -270,7 +270,8 @@ public final class PeoplePage implements Page {
         }
         if (v.work().baker().isPresent()) {
             dev.concord.network.BakehouseViewPayload.Worker w = v.work().baker().get();
-            g.drawString(font, Component.translatable("concord.baker." + w.status()), x, y, dev.concord.client.BakehouseScreen.statusColour(w.status()));
+            g.drawString(font, Component.translatable(dev.concord.client.BakehouseScreen.statusKey(w.status())), x, y,
+                    dev.concord.client.BakehouseScreen.statusColour(w.status()));
             y += ROW;
             List<Component> carrying = FarmScreen.carryingTip(w.hands());
             if (carrying != null) {

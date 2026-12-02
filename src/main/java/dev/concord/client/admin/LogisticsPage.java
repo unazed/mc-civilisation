@@ -42,7 +42,7 @@ public final class LogisticsPage implements Page {
     private static final int CELL = 16;
     private static final int PANEL = 150, LEGEND = 14;
     private static final String FARM = "block.concord.farm", HOUSE = "block.concord.house", HALL = "block.concord.town_hall",
-            STOCKPILE = "block.concord.stockpile", BAKEHOUSE = "block.concord.bakehouse";
+            STOCKPILE = "block.concord.stockpile", BAKEHOUSE = "block.concord.bakehouse", MINE = "block.concord.mine";
 
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
@@ -97,9 +97,9 @@ public final class LogisticsPage implements Page {
         return List.of();
     }
 
-    /** A structure whose workers carry: a farm, a bakehouse. */
+    /** A structure whose workers carry: a farm, a bakehouse, a mine. */
     private static boolean worked(BuildingView b) {
-        return b.block().equals(FARM) || b.block().equals(BAKEHOUSE);
+        return b.block().equals(FARM) || b.block().equals(BAKEHOUSE) || b.block().equals(MINE);
     }
 
     /**

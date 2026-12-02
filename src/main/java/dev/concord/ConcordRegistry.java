@@ -132,6 +132,13 @@ public final class ConcordRegistry {
                     .strength(2.0f, 6.0f)
                     .sound(SoundType.STONE)));
 
+    public static final DeferredBlock<dev.concord.block.MineBlock> MINE = BLOCKS.register("mine",
+            () -> new dev.concord.block.MineBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
     // ---- items ----
 
     public static final DeferredItem<BlockItem> TOWN_HALL_ITEM = ITEMS.registerSimpleBlockItem("town_hall", TOWN_HALL);
@@ -153,6 +160,8 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> QUERN_ITEM = ITEMS.registerSimpleBlockItem("quern", QUERN);
 
     public static final DeferredItem<BlockItem> OVEN_ITEM = ITEMS.registerSimpleBlockItem("oven", OVEN);
+
+    public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
     /** Milled wheat: what a Quern makes and an Oven bakes. */
     public static final DeferredItem<net.minecraft.world.item.Item> FLOUR = ITEMS.registerSimpleItem("flour");
@@ -198,6 +207,7 @@ public final class ConcordRegistry {
                         out.accept(BAKEHOUSE_ITEM);
                         out.accept(QUERN_ITEM);
                         out.accept(OVEN_ITEM);
+                        out.accept(MINE_ITEM);
                         out.accept(STUDY_DESK_ITEM);
                         out.accept(WORKBENCH_ITEM);
                         out.accept(ConcordRegistry.MARKING_TOOL);

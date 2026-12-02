@@ -55,10 +55,70 @@ public final class Unseen {
 
     private static final Map<UUID, FarmWalker> FARMERS = new HashMap<>();
 
+    private static final class MineWalker {
+        final MinerWork work = new MinerWork();
+        BlockPos at;
+        double walkLeft = Double.NaN;
+    }
+
+    private static final Map<UUID, MineWalker> MINERS = new HashMap<>();
+    /** Time underground is given in pieces this long, so hands fill as on foot. */
+    private static final double DIG_PIECE = 20;
+
     /** They're gone, or have a body again: whatever was under way is dropped. */
     public static void forget(UUID villager) {
         WALKERS.remove(villager);
         FARMERS.remove(villager);
+        MINERS.remove(villager);
+        Mines.forget(villager);
+    }
+
+    /** No mining for them to do unseen: what was under way is dropped. */
+    public static void forgetMining(UUID villager) {
+        if (MINERS.remove(villager) != null) Mines.setStatus(villager, null);
+    }
+
+    /** A miner's pass of work: ticks of time, spent walking, underground and at the stockpiles as a miner on foot would. */
+    public static void mine(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, double ticks) {
+        MineWalker w = MINERS.computeIfAbsent(v.id(), k -> new MineWalker());
+        Carrier hands = hands(level, data, v);
+        if (w.at == null) {
+            BlockPos mine = Mines.of(level, data, v);
+            BlockPos near = mine == null ? null : Walking.standNear(level, mine);
+            w.at = near != null ? near : Walking.hallSpot(level, data, s);
+        }
+        if (w.at == null) return;
+        Trace.TravelDay day = Walking.today(level, data, s, v);
+        double m = day == null ? TravelModule.Walking.DEFAULT.mean() : day.multiplier();
+        MinerWork work = w.work;
+        for (int i = 0; i < STEPS && ticks > 0; i++) {
+            if (work.target() == null) {
+                if (!work.choose(level, data, s, v, hands, w.at)) return; // nothing to do, or a breather: this pass is spent
+                w.walkLeft = Double.NaN;
+            }
+            if (Double.isNaN(w.walkLeft)) {
+                double blocks = Walking.length(level, w.at, work.target().key());
+                if (Double.isNaN(blocks)) {
+                    work.giveUp(level, data, s, v, hands, w.at);
+                    continue;
+                }
+                w.walkLeft = TravelModule.ticks(blocks, Walking.rules(), m);
+            }
+            if (w.walkLeft > 0) {
+                double step = Math.min(ticks, w.walkLeft);
+                w.walkLeft -= step;
+                ticks -= step;
+                if (w.walkLeft > 0) return; // still on the way
+                w.at = spot(level, work.target());
+            }
+            double used = work.arrive(level, data, s, v, hands, w.at, Math.min(ticks, DIG_PIECE));
+            if (used > 0) {
+                ticks -= used; // still underground
+            } else {
+                ticks -= 1; // a step at a place takes a tick, as on foot
+                w.walkLeft = Double.NaN;
+            }
+        }
     }
 
     /** No baking for them to do unseen: what was under way is dropped. */

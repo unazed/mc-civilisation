@@ -238,7 +238,7 @@ public final class Walking {
         double hallToWork = length(level, hall, work);
         double workToHall = length(level, atWork, s.townHall());
         double toStock = Double.NaN;
-        if (Farms.isFarm(level, work) || Bakehouses.isBakehouse(level, work)) {
+        if (Farms.isFarm(level, work) || Bakehouses.isBakehouse(level, work) || Mines.isMine(level, work)) {
             BlockPos stock = stockpileFor(level, data, s, work);
             if (stock != null) toStock = length(level, atWork, stock);
         }

@@ -102,6 +102,304 @@ public final class Mines {
         return out;
     }
 
+    // ---- the structure ----
+
+    /** What a miner carries up before coming to the surface. */
+    public static final int CARRY = 64;
+    /** A mineral's share of the work goes up and down in steps this big (percent). */
+    public static final int STEP = 10;
+    /** Blocks a shaft may hold and still be open: anything you can fall or climb through. */
+    private static final int SHAFT = 1;
+
+    public static boolean isMine(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof dev.concord.block.MineBlock;
+    }
+
+    /** A settlement's mines, in a set order. */
+    public static List<net.minecraft.core.BlockPos> minesOf(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
+        String dim = SettlementService.dimensionId(level);
+        List<net.minecraft.core.BlockPos> out = new ArrayList<>();
+        for (net.minecraft.core.BlockPos c : data.controllersIn(dim)) {
+            if (!isMine(level, c)) continue;
+            if (data.claimOwner(dim, ChunkPos.asLong(c)).filter(o -> o.id().equals(s.id())).isPresent()) out.add(c.immutable());
+        }
+        out.sort(java.util.Comparator.comparingLong(net.minecraft.core.BlockPos::asLong));
+        return out;
+    }
+
+    /** The mine a villager is working now, else the first they're down for, or null. */
+    public static net.minecraft.core.BlockPos of(ServerLevel level, ConcordData data, dev.concord.data.VillagerRecord v) {
+        net.minecraft.core.BlockPos now = Shifts.workingAt(level, v);
+        if (now != null && isMine(level, now)) return now;
+        for (net.minecraft.core.BlockPos p : Shifts.placesOf(data, v)) if (isMine(level, p)) return p;
+        return null;
+    }
+
+    private record Shaft(int blockedAt, long at) {
+    }
+
+    private static final Map<String, Shaft> SHAFTS = new java.util.HashMap<>();
+    private static final long FRESH = 100;
+
+    /**
+     * Where the shaft under a mine is blocked, or Integer.MIN_VALUE when it's open: the 3 × 3 under
+     * the controller, every block down to bedrock one you can fall or climb through. Looked at every
+     * five seconds at most.
+     */
+    public static int shaft(ServerLevel level, net.minecraft.core.BlockPos controller) {
+        String key = SettlementService.dimensionId(level) + "@" + controller.asLong();
+        long now = level.getGameTime();
+        Shaft k = SHAFTS.get(key);
+        if (k != null && now >= k.at() && now - k.at() < FRESH) return k.blockedAt();
+        int found = Integer.MIN_VALUE;
+        net.minecraft.core.BlockPos.MutableBlockPos c = new net.minecraft.core.BlockPos.MutableBlockPos();
+        scan:
+        for (int dx = -SHAFT; dx <= SHAFT; dx++) {
+            for (int dz = -SHAFT; dz <= SHAFT; dz++) {
+                for (int y = controller.getY() - 1; y >= level.getMinBuildHeight(); y--) {
+                    c.set(controller.getX() + dx, y, controller.getZ() + dz);
+                    net.minecraft.world.level.block.state.BlockState st = level.getBlockState(c);
+                    if (st.is(net.minecraft.world.level.block.Blocks.BEDROCK)) break;
+                    if (st.getCollisionShape(level, c).isEmpty() || st.is(net.minecraft.tags.BlockTags.CLIMBABLE)) continue;
+                    found = y;
+                    break scan;
+                }
+            }
+        }
+        SHAFTS.put(key, new Shaft(found, now));
+        return found;
+    }
+
+    /** Why a mine can't be worked, as a translation key (with the blocked height), or empty if it can. */
+    public static Optional<String> problem(ServerLevel level, net.minecraft.core.BlockPos controller) {
+        ConcordData data = ConcordData.get(level.getServer());
+        if (data.claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(controller)).isEmpty()) return Optional.of("concord.mine.outside");
+        return shaft(level, controller) == Integer.MIN_VALUE ? Optional.empty() : Optional.of("concord.mine.blocked");
+    }
+
+    /** Where miners stand to go down: the standable cells round the controller. Null if there are none. */
+    public static Access.Destination destination(ServerLevel level, net.minecraft.core.BlockPos controller) {
+        List<net.minecraft.core.BlockPos> spots = new ArrayList<>(Walking.around(level, controller));
+        spots.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(controller)));
+        return spots.isEmpty() ? null : new Access.Destination(controller.immutable(), List.of(controller.immutable()), List.copyOf(spots));
+    }
+
+    /** The mineral mix the chief set (percent by mineral), or empty: then everything by what's there. */
+    public static Map<String, Integer> mix(ServerLevel level, ConcordData data, net.minecraft.core.BlockPos mine) {
+        return data.cropMix(SettlementService.dimensionId(level), mine);
+    }
+
+    /** Each mineral's share of the work at a mine. */
+    public static Map<String, Double> shares(ServerLevel level, ConcordData data, net.minecraft.core.BlockPos mine, List<Lode> lodes) {
+        return Digging.shares(mix(level, data, mine), lodes);
+    }
+
+    /** Hours in a standard day: what a novice's day is counted at. */
+    public static double dayHours() {
+        return dev.concord.ConcordConfig.FATIGUE_BASELINE.get();
+    }
+
+    /** A mine's target in units a day: the chief's, else what one novice brings up in a standard day. */
+    public static double target(ServerLevel level, ConcordData data, net.minecraft.core.BlockPos mine, List<Lode> lodes, Map<String, Double> shares) {
+        return data.mineTarget(SettlementService.dimensionId(level), mine).orElseGet(() -> Digging.total(lodes, shares, dayHours()));
+    }
+
+    /** Miners a mine wants: as many as it takes to bring up its target, none while it can't be worked. */
+    public static int wanted(ServerLevel level, ConcordData data, net.minecraft.core.BlockPos mine) {
+        if (problem(level, mine).isPresent()) return 0;
+        List<Lode> lodes = lodes(level, new ChunkPos(mine));
+        Map<String, Double> shares = shares(level, data, mine, lodes);
+        return Digging.crew(target(level, data, mine, lodes, shares), lodes, shares, dayHours());
+    }
+
+    /** What's left over of each mineral after the whole units, per miner: a dig's fractions carry over to the next. */
+    private static final Map<java.util.UUID, Map<String, Double>> FRACTIONS = new java.util.HashMap<>();
+
+    /**
+     * A miner digs for ticks of time: what comes out (whole units, as items) is taken off the chunk
+     * and counted towards the minerals' labour; fractions wait for the next dig.
+     */
+    public static List<net.minecraft.world.item.ItemStack> dig(ServerLevel level, ConcordData data, dev.concord.data.Settlement s,
+                                                                dev.concord.data.VillagerRecord v, net.minecraft.core.BlockPos mine, double ticks) {
+        if (ticks <= 0) return List.of();
+        double hours = ticks / 1000.0 * dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.id())).multiplier
+                * Productivity.multiplier(v);
+        ChunkPos chunk = new ChunkPos(mine);
+        List<Lode> lodes = lodes(level, chunk);
+        Map<String, Double> shares = shares(level, data, mine, lodes);
+        Map<String, Double> dug = Digging.dig(lodes, shares, hours);
+        String dim = SettlementService.dimensionId(level);
+        Map<String, Double> left = FRACTIONS.computeIfAbsent(v.id(), k -> new java.util.HashMap<>());
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
+        for (Lode l : lodes) {
+            Double units = dug.get(l.mineral());
+            if (units == null) continue;
+            data.setTaken(dim, chunk.toLong(), l.mineral(), l.less(units).taken());
+            double have = left.getOrDefault(l.mineral(), 0.0) + units;
+            int whole = (int) Math.floor(have + 1e-9);
+            left.put(l.mineral(), have - whole);
+            Item item = item(l.mineral());
+            if (whole <= 0 || item == null) continue;
+            out.add(new net.minecraft.world.item.ItemStack(item, whole));
+            Economy.made(level.getServer(), s, mine, l.mineral(), whole, ticks * shares.getOrDefault(l.mineral(), 0.0));
+        }
+        return out;
+    }
+
+    private static final Map<java.util.UUID, String> STATUS = new java.util.HashMap<>();
+
+    /** What a miner is doing right now (from MinerWork), as a lang key's last part, or null for nothing. */
+    public static void setStatus(java.util.UUID villager, String status) {
+        if (status == null) STATUS.remove(villager);
+        else STATUS.put(villager, status);
+    }
+
+    /** A miner's status as a lang key: going, digging, hauling, waiting, blocked, unreachable or off_duty (concord.miner.*). */
+    public static String status(ServerLevel level, dev.concord.data.VillagerRecord v, net.minecraft.core.BlockPos mine) {
+        if (!mine.equals(Shifts.workingAt(level, v))) return "concord.miner.off_duty";
+        return "concord.miner." + STATUS.getOrDefault(v.id(), "waiting");
+    }
+
+    /** A miner as their mine's screen and the People page show them. */
+    public static dev.concord.network.BakehouseViewPayload.Worker worker(ServerLevel level, dev.concord.data.VillagerRecord v,
+                                                                          net.minecraft.core.BlockPos mine) {
+        Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+        for (net.minecraft.world.item.ItemStack it : Logistics.carried(level, v)) counts.merge(Planting.id(it.getItem()), it.getCount(), Integer::sum);
+        List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
+        counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
+        held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
+        return new dev.concord.network.BakehouseViewPayload.Worker(v.name(),
+                dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.id())).name().toLowerCase(java.util.Locale.ROOT),
+                status(level, v, mine), new dev.concord.network.FarmViewPayload.Hands(CARRY, held));
+    }
+
+    /**
+     * Each pass: miners at work gain experience and their hours go into the mine's labour, and
+     * miners without a body in the world work through the same steps as a miner on foot (Unseen).
+     */
+    public static void tick(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
+        java.util.Set<net.minecraft.core.BlockPos> mines = new java.util.HashSet<>(minesOf(level, data, s));
+        for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
+            net.minecraft.core.BlockPos w = Shifts.workingAt(level, v);
+            boolean here = w != null && mines.contains(w);
+            if (here) {
+                Productivity.worked(level, data, v, dev.concord.sim.Professions.MINER, 100);
+                Economy.mineWork(level.getServer(), s, v, w, 100);
+            }
+            if (Jobs.inPerson(level, v)) {
+                Unseen.forgetMining(v.id());
+                continue; // a miner in the world goes down in person (MineWorkGoal)
+            }
+            if (!here && (of(level, data, v) == null || Unseen.hands(level, data, v).carriedCount() == 0)) {
+                Unseen.forgetMining(v.id());
+                continue;
+            }
+            Unseen.mine(level, data, s, v, here ? 100 * Walking.workShare(level, data, s, v, w) : 100);
+        }
+    }
+
+    /** They're gone: what they had dug towards the next unit is dropped. */
+    public static void forget(java.util.UUID villager) {
+        FRACTIONS.remove(villager);
+        STATUS.remove(villager);
+    }
+
+    // ---- the screen ----
+
+    /** The mine screen's data. */
+    public static dev.concord.network.MineViewPayload view(ServerLevel level, ConcordData data, dev.concord.data.Settlement s,
+                                                           net.minecraft.core.BlockPos mine) {
+        String problem = problem(level, mine).orElse("");
+        int blocked = problem.equals("concord.mine.blocked") ? shaft(level, mine) : 0;
+        ChunkPos chunk = new ChunkPos(mine);
+        List<Lode> lodes = lodes(level, chunk);
+        Map<String, Double> shares = shares(level, data, mine, lodes);
+        Map<String, Integer> mix = mix(level, data, mine);
+        double one = Digging.total(lodes, shares, dayHours());
+        double target = target(level, data, mine, lodes, shares);
+        boolean set = data.mineTarget(SettlementService.dimensionId(level), mine).isPresent();
+        List<dev.concord.network.BakehouseViewPayload.Worker> workers = new ArrayList<>();
+        double crewDay = 0;
+        for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
+            if (!Shifts.placesOf(data, v).contains(mine)) continue;
+            workers.add(worker(level, v, mine));
+            crewDay += Shifts.hoursAt(level, data, v, mine) * dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.id())).multiplier
+                    * Productivity.multiplier(v);
+        }
+        Colony colony = data.colony(s.colonyId()).orElse(null);
+        Optional<Survey> known = colony == null ? Optional.empty() : known(level, colony, chunk);
+        List<dev.concord.network.MineViewPayload.Row> rows = new ArrayList<>();
+        Map<String, Double> perDay = Digging.day(lodes, shares, crewDay);
+        Map<String, Double> perTarget = new java.util.LinkedHashMap<>();
+        Digging.day(lodes, shares, dayHours()).forEach((m, u) -> perTarget.put(m, one <= 0 ? 0 : u / one * target));
+        if (known.isPresent()) {
+            Map<String, Double> natural = Digging.natural(lodes);
+            for (Map.Entry<String, Double> e : known.get().abundance().entrySet()) {
+                String m = e.getKey();
+                double read = colony == null ? -1 : dev.concord.sim.mining.Lore.fraction(colony.research().minerals(), m);
+                int pct = mix.isEmpty() ? (int) Math.round(natural.getOrDefault(m, 0.0) * 100) : mix.getOrDefault(m, 0);
+                rows.add(new dev.concord.network.MineViewPayload.Row(m, read,
+                        dev.concord.sim.mining.Reading.of(e.getValue()).name().toLowerCase(java.util.Locale.ROOT), pct,
+                        perDay.getOrDefault(m, 0.0), perTarget.getOrDefault(m, 0.0)));
+            }
+        }
+        long surveyed = known.map(Survey::time).orElse(-1L);
+        return new dev.concord.network.MineViewPayload(mine, Naming.place(level, mine), problem, blocked,
+                new dev.concord.network.MineViewPayload.Plan(chunk.x, chunk.z, surveyed < 0 ? -1 : Math.max(0, level.getDayTime() - surveyed),
+                        new dev.concord.network.MineViewPayload.Target(target, set, one, problem.isEmpty() ? Digging.crew(target, lodes, shares, dayHours()) : 0),
+                        !mix.isEmpty()),
+                rows, new dev.concord.network.BakehouseViewPayload.Staff(workers, problem.isEmpty() ? Digging.crew(target, lodes, shares, dayHours()) : 0),
+                known.isPresent() ? Logistics.sharing(level, data, s, mine) : dev.concord.network.FarmViewPayload.Sharing.NONE);
+    }
+
+    /** The settlement whose mine this is, if this player may run it; nothing otherwise. */
+    private static Optional<dev.concord.data.Settlement> runs(net.minecraft.server.level.ServerPlayer player, ServerLevel level, net.minecraft.core.BlockPos mine) {
+        if (!isMine(level, mine) || player.distanceToSqr(mine.getCenter()) > 16 * 16) return Optional.empty();
+        ConcordData data = ConcordData.get(level.getServer());
+        return data.claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(mine)).filter(st -> SettlementService.canBuild(player, data, st));
+    }
+
+    /**
+     * A change from the mine's screen: "share" (a mineral's share up or down a step; the first
+     * change turns the natural shares into the mine's own mix), "target" (units a day, typed) or
+     * "reset" (the target back to one novice's day).
+     */
+    public static void act(net.minecraft.server.level.ServerPlayer player, dev.concord.network.MinePayload p) {
+        if (!(player.level() instanceof ServerLevel level)) return;
+        Optional<dev.concord.data.Settlement> s = runs(player, level, p.mine());
+        if (s.isEmpty()) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        switch (p.action()) {
+            case "share" -> {
+                if (Math.abs(p.step()) != 1) return;
+                List<Lode> lodes = lodes(level, new ChunkPos(p.mine()));
+                if (lodes.stream().noneMatch(l -> l.mineral().equals(p.mineral()))) return;
+                Map<String, Integer> mix = new java.util.LinkedHashMap<>(mix(level, data, p.mine()));
+                if (mix.isEmpty()) mix.putAll(Digging.asMix(Digging.natural(lodes), STEP));
+                int total = mix.values().stream().mapToInt(Integer::intValue).sum();
+                int now = mix.getOrDefault(p.mineral(), 0);
+                int next = Math.max(0, Math.min(100, now + p.step() * STEP));
+                if (next - now > 100 - total) return;
+                mix.put(p.mineral(), next);
+                data.setCropMix(dim, p.mine(), mix);
+            }
+            case "target" -> {
+                try {
+                    double units = Double.parseDouble(p.value().strip());
+                    if (Double.isFinite(units) && units >= 0 && units <= 1_000_000) data.setMineTarget(dim, p.mine(), units);
+                } catch (NumberFormatException e) {
+                    return; // not a number: the target stays
+                }
+            }
+            case "reset" -> data.setMineTarget(dim, p.mine(), null);
+            default -> {
+                return;
+            }
+        }
+        dev.concord.block.MineBlock.sendView(player, level, p.mine(), true);
+    }
+
     /** The item a unit of a mineral is: the mod's item of the same id, or null if there's none (a data pack's mineral). */
     public static Item item(String mineral) {
         ResourceLocation id = ResourceLocation.tryParse(mineral);

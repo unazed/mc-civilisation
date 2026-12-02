@@ -47,6 +47,52 @@ public final class Digging {
     }
 
     /**
+     * A mix as the screen starts it when the chief first changes it: the natural shares in steps
+     * of step percent, rounded down, with what's left over going to the largest. Never over 100.
+     */
+    public static Map<String, Integer> asMix(Map<String, Double> shares, int step) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        String largest = null;
+        int total = 0;
+        for (Map.Entry<String, Double> e : shares.entrySet()) {
+            int p = (int) Math.floor(e.getValue() * 100 / step + 1e-9) * step;
+            out.put(e.getKey(), p);
+            total += p;
+            if (largest == null || e.getValue() > shares.get(largest)) largest = e.getKey();
+        }
+        if (largest != null) out.merge(largest, (100 - total) / step * step, Integer::sum);
+        out.values().removeIf(p -> p <= 0);
+        return out;
+    }
+
+    /** Units of each mineral a miner's day of this many hours brings up, skill and productivity already in the hours. */
+    public static Map<String, Double> day(List<Lode> lodes, Map<String, Double> shares, double hours) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        for (Lode l : lodes) {
+            double share = shares.getOrDefault(l.mineral(), 0.0);
+            if (share > 0 && l.available() > 0) out.put(l.mineral(), PER_HOUR * hours * share * l.rate());
+        }
+        return out;
+    }
+
+    /** What one day of this many hours brings up in all. */
+    public static double total(List<Lode> lodes, Map<String, Double> shares, double hours) {
+        double n = 0;
+        for (double v : day(lodes, shares, hours).values()) n += v;
+        return n;
+    }
+
+    /**
+     * Miners it takes to bring up target units a day, each working a novice's standard day of
+     * this many hours: rounded up, none for a target of none or nothing to dig.
+     */
+    public static int crew(double target, List<Lode> lodes, Map<String, Double> shares, double hours) {
+        double one = total(lodes, shares, hours);
+        if (target <= 0 || one <= 0) return 0;
+        return (int) Math.ceil(target / one - 1e-9);
+    }
+
+    /**
      * Units of each mineral that come out of the given miner-hours (skill and productivity already
      * in them): never more than is there.
      */

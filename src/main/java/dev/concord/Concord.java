@@ -54,6 +54,7 @@ public final class Concord {
             event.accept(ConcordRegistry.BAKEHOUSE_ITEM);
             event.accept(ConcordRegistry.QUERN_ITEM);
             event.accept(ConcordRegistry.OVEN_ITEM);
+            event.accept(ConcordRegistry.MINE_ITEM);
             event.accept(ConcordRegistry.STUDY_DESK_ITEM);
             event.accept(ConcordRegistry.WORKBENCH_ITEM);
         } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {

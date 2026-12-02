@@ -33,9 +33,11 @@ public final class Professions {
     public static final Profession FARMER = new Profession("farmer", "farm", "farm", true, false, 6, 18, 0xFF5DCAA5, 1.0);
     public static final Profession BAKER = new Profession("baker", "bake", "bakehouse", true, true, 0, 24, 0xFFD8B26A, 1.0);
     public static final Profession SCHOLAR = new Profession("scholar", "study", "desk", false, true, 6, 22, 0xFFAFA9EC, 0.6);
+    /** Mining: underground, so any hour; as heavy as farming and a little more tiring. */
+    public static final Profession MINER = new Profession("miner", "mine", "mine", true, false, 0, 24, 0xFF9A8F80, 1.2);
 
-    /** Every profession, in the order ties are broken (food first). */
-    public static final List<Profession> ALL = List.of(FARMER, BAKER, SCHOLAR);
+    /** Every profession, in the order ties are broken (food first). New ones go at the end: the People page lists skills in this order. */
+    public static final List<Profession> ALL = List.of(FARMER, BAKER, SCHOLAR, MINER);
 
     public static Profession byId(String id) {
         for (Profession p : ALL) if (p.id().equals(id)) return p;

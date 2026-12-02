@@ -8,6 +8,7 @@
     "concord:study_desk",
     "concord:workbench",
     "concord:granary",
-    "concord:bakehouse"
+    "concord:bakehouse",
+    "concord:mine"
   ]
 }

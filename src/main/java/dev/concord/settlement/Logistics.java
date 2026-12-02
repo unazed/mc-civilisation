@@ -93,6 +93,19 @@ public final class Logistics {
     // ---- structures linked to each other ----
 
     /** Whether goods can be put into a structure itself (a bakehouse's machines); farms and the Town Hall hold nothing. */
+    /** A settlement's worked structures, whose workers carry: farms, bakehouses, mines. */
+    public static List<BlockPos> worked(ServerLevel level, ConcordData data, Settlement s) {
+        List<BlockPos> out = new ArrayList<>(Farms.farmsOf(level, data, s));
+        out.addAll(Bakehouses.bakehousesOf(level, data, s));
+        out.addAll(Mines.minesOf(level, data, s));
+        return out;
+    }
+
+    /** Whether a structure is worked: a farm, a bakehouse or a mine. */
+    public static boolean isWorked(ServerLevel level, BlockPos pos) {
+        return Farms.isFarm(level, pos) || Bakehouses.isBakehouse(level, pos) || Mines.isMine(level, pos);
+    }
+
     public static boolean holds(ServerLevel level, BlockPos structure) {
         return level.isLoaded(structure) && Bakehouses.isBakehouse(level, structure);
     }
@@ -105,7 +118,7 @@ public final class Logistics {
         if (from.equals(to) || !holds(level, to) || !level.isLoaded(from)) return List.of();
         String dim = SettlementService.dimensionId(level);
         if (data.claimOwner(dim, ChunkPos.asLong(to)).filter(o -> o.id().equals(s.id())).isEmpty()) return List.of();
-        if (!Farms.isFarm(level, from) && !Bakehouses.isBakehouse(level, from)) return List.of();
+        if (!isWorked(level, from)) return List.of();
         List<String> out = new ArrayList<>();
         for (String good : goods(level, data, from)) if (importOf(level, data, to, good) != null) out.add(good);
         return out;
@@ -306,10 +319,24 @@ public final class Logistics {
     /**
      * The goods a worked structure gives (item ids), and anything it has rules for. A farm: what
      * the crops in its mix and on its plots drop. A bakehouse: flour if it has a quern, bread if
-     * it has an oven.
+     * it has an oven. A mine: the minerals it digs (those with a share), most of it first.
      */
     public static List<String> goods(ServerLevel level, ConcordData data, BlockPos farm) {
         String dim = SettlementService.dimensionId(level);
+        if (Mines.isMine(level, farm)) {
+            List<dev.concord.sim.mining.Geology.Lode> lodes = Mines.lodes(level, new ChunkPos(farm));
+            List<Map.Entry<String, Double>> shares = new ArrayList<>(Mines.shares(level, data, farm, lodes).entrySet());
+            shares.sort(Map.Entry.<String, Double>comparingByValue().reversed());
+            // Only what the colony knows is down there: an unsurveyed mine doesn't say what it digs.
+            java.util.Set<String> seen = data.claimOwner(dim, ChunkPos.asLong(farm)).flatMap(o -> data.colony(o.colonyId()))
+                    .flatMap(c -> Mines.known(level, c, new ChunkPos(farm))).map(sv -> sv.abundance().keySet()).orElse(java.util.Set.of());
+            java.util.Set<String> dug = new java.util.LinkedHashSet<>();
+            for (Map.Entry<String, Double> e : shares) {
+                if (e.getValue() > 0 && seen.contains(e.getKey()) && Mines.item(e.getKey()) != null) dug.add(e.getKey());
+            }
+            dug.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
+            return new ArrayList<>(dug);
+        }
         if (Bakehouses.isBakehouse(level, farm)) {
             Bakehouses.Stations st = Bakehouses.stations(level, farm);
             java.util.Set<String> made = new java.util.LinkedHashSet<>();
@@ -336,8 +363,7 @@ public final class Logistics {
     /** Every farm's goods, for the logistics page. */
     public static List<dev.concord.network.AdminSnapshotPayload.Exports> exports(ServerLevel level, ConcordData data, Settlement s) {
         List<dev.concord.network.AdminSnapshotPayload.Exports> out = new ArrayList<>();
-        List<BlockPos> worked = new ArrayList<>(Farms.farmsOf(level, data, s));
-        worked.addAll(Bakehouses.bakehousesOf(level, data, s));
+        List<BlockPos> worked = worked(level, data, s);
         for (BlockPos from : worked) {
             List<dev.concord.network.AdminSnapshotPayload.Offer> offers = new ArrayList<>();
             for (BlockPos to : worked) {
@@ -460,7 +486,7 @@ public final class Logistics {
     /** A change to a good's rules from the farm screen. The first change turns the default into the farm's own list. */
     public static void edit(ServerPlayer player, dev.concord.network.RulePayload p) {
         if (!(player.level() instanceof ServerLevel level) || !level.isLoaded(p.farm())) return;
-        if (!Farms.isFarm(level, p.farm()) && !Bakehouses.isBakehouse(level, p.farm())) return;
+        if (!isWorked(level, p.farm())) return;
         if (player.distanceToSqr(p.farm().getCenter()) > 16 * 16) return;
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
@@ -492,6 +518,7 @@ public final class Logistics {
         if (next != now) data.setRules(dim, p.farm(), p.good(), next);
         dev.concord.block.FarmControllerBlock.sendView(player, level, p.farm(), true);
         dev.concord.block.BakehouseBlock.sendView(player, level, p.farm(), true);
+        dev.concord.block.MineBlock.sendView(player, level, p.farm(), true);
     }
 
     // ---- hauls ----
@@ -718,8 +745,7 @@ public final class Logistics {
         List<dev.concord.network.AdminSnapshotPayload.Node> out = new ArrayList<>();
         String dim = SettlementService.dimensionId(level);
         long day = day(level);
-        List<BlockPos> worked = new ArrayList<>(Farms.farmsOf(level, data, s));
-        worked.addAll(Bakehouses.bakehousesOf(level, data, s));
+        List<BlockPos> worked = worked(level, data, s);
         List<BlockPos> all = new ArrayList<>(worked);
         if (level.isLoaded(s.townHall())) all.add(0, s.townHall());
         for (BlockPos c : all) {
@@ -800,8 +826,7 @@ public final class Logistics {
         for (BlockPos store : hall == null ? nearestByImport(level, data, s, s.townHall()) : hall) {
             out.add(drawn(level, data, s.townHall(), store, hallImports, held));
         }
-        List<BlockPos> worked = new ArrayList<>(Farms.farmsOf(level, data, s));
-        worked.addAll(Bakehouses.bakehousesOf(level, data, s));
+        List<BlockPos> worked = worked(level, data, s);
         for (BlockPos farm : worked) {
             List<BlockPos> to = deliveries(level, data, s, farm);
             if (to == null) {
@@ -898,7 +923,7 @@ public final class Logistics {
         if (owner.isEmpty() || !SettlementService.canBuild(player, data, owner.get()) || !unlocked(data, owner.get())) return;
         Settlement s = owner.get();
         // A worked structure (a farm, a bakehouse) takes from stockpiles and carries to them; the Town Hall only takes.
-        boolean farm = Farms.isFarm(level, p.structure()) || Bakehouses.isBakehouse(level, p.structure());
+        boolean farm = isWorked(level, p.structure());
         if (!farm && !p.structure().equals(s.townHall())) return;
         boolean deliver = p.action().equals("deliver") || p.action().equals("undeliver");
         boolean add = p.action().equals("deliver") || p.action().equals("draw");

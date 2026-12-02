@@ -86,6 +86,7 @@ public final class ConcordNetwork {
                         case "workbench" -> dev.concord.settlement.Construction.refresh(player, level, payload.pos());
                         case "farm" -> dev.concord.block.FarmControllerBlock.sendView(player, level, payload.pos(), true);
                         case "bakehouse" -> dev.concord.block.BakehouseBlock.sendView(player, level, payload.pos(), true);
+                        case "mine" -> dev.concord.block.MineBlock.sendView(player, level, payload.pos(), true);
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
                         case "granary" -> dev.concord.settlement.Granary.refresh(player, level, payload.pos());
                         default -> {
@@ -135,6 +136,11 @@ public final class ConcordNetwork {
                         dev.concord.settlement.Logistics.act(player, payload);
                         PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
                     }
+                }));
+
+        registrar.playToServer(MinePayload.TYPE, MinePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Mines.act(player, payload);
                 }));
 
         registrar.playToServer(FuelPayload.TYPE, FuelPayload.STREAM_CODEC,
@@ -264,6 +270,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(GranaryViewPayload.TYPE, GranaryViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openGranary(payload)));
+
+        registrar.playToClient(MineViewPayload.TYPE, MineViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openMine(payload)));
 
         registrar.playToClient(BakehouseViewPayload.TYPE, BakehouseViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openBakehouse(payload)));

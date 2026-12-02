@@ -41,7 +41,7 @@ public class BakehouseScreen extends KitScreen {
             .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.skill"), 80,
                     w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY))
             .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.doing"), 104,
-                    w -> Component.translatable("concord.baker." + w.status()).getString()).colour(w -> statusColour(w.status()))
+                    w -> Component.translatable(statusKey(w.status())).getString()).colour(w -> statusColour(w.status()))
                     .tip(w -> FarmScreen.carryingTip(w.hands())));
 
     private final Table<Fuel> fuels = new Table<Fuel>(Fuel::item)
@@ -75,7 +75,13 @@ public class BakehouseScreen extends KitScreen {
     }
 
     public static int statusColour(String status) {
-        return status.startsWith("waiting") ? GREY : status.equals("off_duty") || status.equals("away") ? DIM : GREEN;
+        String s = status.substring(status.lastIndexOf('.') + 1);
+        return s.startsWith("waiting") || s.equals("blocked") || s.equals("unreachable") ? GREY : s.equals("off_duty") || s.equals("away") ? DIM : GREEN;
+    }
+
+    /** A worker's status as a lang key: a baker's are under concord.baker; another job's come as a whole key (concord.miner.digging). */
+    public static String statusKey(String status) {
+        return status.contains(".") ? status : "concord.baker." + status;
     }
 
     @Override

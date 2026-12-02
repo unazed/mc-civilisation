@@ -45,6 +45,7 @@ public final class Jobs {
     public static Professions.Profession professionAt(ServerLevel level, BlockPos pos) {
         if (Research.isDesk(level, pos)) return Professions.SCHOLAR;
         if (Bakehouses.isBakehouse(level, pos)) return Professions.BAKER;
+        if (Mines.isMine(level, pos)) return Professions.MINER;
         return Professions.FARMER;
     }
 
@@ -71,6 +72,10 @@ public final class Jobs {
         for (BlockPos b : Bakehouses.bakehousesOf(level, data, s)) {
             int n = Bakehouses.wanted(level, b);
             if (n > 0) want.put(b, n);
+        }
+        for (BlockPos m : Mines.minesOf(level, data, s)) {
+            int n = Mines.wanted(level, data, m);
+            if (n > 0) want.put(m, n);
         }
         for (BlockPos d : Research.desks(level, data, s)) want.put(d, 1);
         return want;
@@ -102,6 +107,7 @@ public final class Jobs {
         }
         farmUnseen(level, data, s);
         Bakehouses.tick(level, data, s);
+        Mines.tick(level, data, s);
     }
 
     /**
@@ -282,7 +288,8 @@ public final class Jobs {
             }
             BlockPos w = FarmerWork.onShiftAt(level, v);
             boolean farmer = w != null || Shifts.farmOf(level, data, v) != null;
-            if (!farmer || w == null && (Bakehouses.of(level, data, v) != null || Unseen.hands(level, data, v).carriedCount() == 0)) {
+            if (!farmer || w == null && (Bakehouses.of(level, data, v) != null || Mines.of(level, data, v) != null
+                    || Unseen.hands(level, data, v).carriedCount() == 0)) {
                 Unseen.forgetFarming(v.id());
                 continue;
             }

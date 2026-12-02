@@ -49,12 +49,13 @@ public final class Techs {
             List.of("concord:bakehouse", "concord:quern", "concord:oven"));
 
     /**
-     * Mining: the prospector's pick, and reading what's in the ground (minerals are deciphered once
-     * the colony has come across them). Beside farming, not after it. Cost and samples are placeholders.
+     * Mining: the Mine, the prospector's pick, and reading what's in the ground (minerals are
+     * deciphered once the colony has come across them). Beside farming, not after it. Cost and
+     * samples are placeholders.
      */
     public static final Tech MINING = new Tech("mining", List.of("workbench"), 200,
             List.of(new Sample("minecraft:cobblestone", 16), new Sample("minecraft:flint", 4)),
-            List.of("concord:prospectors_pick"));
+            List.of("concord:mine", "concord:prospectors_pick"));
 
     /** Work timetables and overwork. On its own outside the web until it has a place in it. */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);

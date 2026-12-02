@@ -106,6 +106,10 @@ public final class Marking {
 
     /** Binding (or re-binding) loads the controller's saved boxes into the draft, dropping unsaved edits. */
     public static void bind(ServerPlayer player, ServerLevel level, BlockPos controller, ItemStack tool) {
+        if (Mines.isMine(level, controller)) { // a mine has no working space to mark: its shaft is all it needs
+            player.displayClientMessage(Component.translatable("concord.mark.mine"), true);
+            return;
+        }
         if (editable(player, level, controller).isEmpty()) {
             return;
         }

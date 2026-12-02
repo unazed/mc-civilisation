@@ -830,7 +830,9 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 for (dev.concord.sim.Professions.Profession p : dev.concord.sim.Professions.ALL) worked.add(v.worked(p.id()));
                 Work work = new Work(worked, farmer,
                         java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Bakehouses.of(level, data, v) : null)
-                                .map(house -> dev.concord.settlement.Bakehouses.worker(level, v, house)),
+                                .map(house -> dev.concord.settlement.Bakehouses.worker(level, v, house))
+                                .or(() -> java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Mines.of(level, data, v) : null)
+                                        .map(mine -> dev.concord.settlement.Mines.worker(level, v, mine))),
                         loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty(),
                         loaded ? dev.concord.settlement.Villagers.doing(level, data, v) : "away");
                 List<Parent> parents = new ArrayList<>();

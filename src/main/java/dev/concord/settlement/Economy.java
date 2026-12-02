@@ -174,6 +174,13 @@ public final class Economy {
         f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.BAKER.id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
+    /** A miner worked a mine for some ticks: its day is logged as a farm's is, its minerals as the crops. */
+    public static void mineWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos mine, long ticks) {
+        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(mine.asLong(), k -> new FarmDay());
+        f.ticks += ticks;
+        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.MINER.id())).multiplier * Productivity.multiplier(v), Double::sum);
+    }
+
     /**
      * A bakehouse's machines made so many of a product (flour milled, bread baked). The standard
      * work behind them is their share of the bakers' hours, as a harvest's load is of a farm's.
