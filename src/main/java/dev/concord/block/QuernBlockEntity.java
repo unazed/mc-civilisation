@@ -75,6 +75,10 @@ public class QuernBlockEntity extends MachineBlockEntity {
             hold(FLOUR, ConcordRegistry.FLOUR.get(), now.flour());
             progress = now.progress();
             setChanged();
+            BlockPos house = bakehouse();
+            if (house != null && level instanceof ServerLevel sl) {
+                dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.flour() - was.flour(), Baking.STANDARD.millTicks());
+            }
         }
         if (level != null) workedAt = level.getGameTime();
         name(who);

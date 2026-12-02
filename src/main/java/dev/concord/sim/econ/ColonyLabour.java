@@ -26,6 +26,14 @@ public interface ColonyLabour {
     /** Labour per unit as it stands now: the rolling averages, else recipes or a base value. */
     double labourOf(String item);
 
+    /**
+     * What a unit's makers added to it: for a processed good (flour, bread) the work alone,
+     * without its inputs' value, which their makers were already credited with; else labourOf.
+     */
+    default double addedOf(String item) {
+        return labourOf(item);
+    }
+
     /** The rolling averages moved: anything worked out from them is stale. */
     void labourChanged();
 

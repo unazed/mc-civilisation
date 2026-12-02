@@ -9,10 +9,10 @@
     "minecraft:oak_log": {"structure": "Woodcutter", "work": "felling", "status": "planned", "group": "Fuel"}
   },
   "steps": [
-    {"structure": "Quern", "work": "milling", "status": "planned", "hours": 0.02,
+    {"structure": "Bakehouse", "work": "milling", "status": "built", "hours": 0.02,
      "inputs": [{"item": "minecraft:wheat", "count": 1}],
      "outputs": [{"item": "concord:flour", "count": 1}]},
-    {"structure": "Bakery", "work": "baking", "status": "planned", "hours": 0.05,
+    {"structure": "Bakehouse", "work": "baking", "status": "built", "hours": 0.05,
      "inputs": [{"item": "concord:flour", "count": 3}, {"item": "minecraft:charcoal", "count": 0.125}],
      "outputs": [{"item": "minecraft:bread", "count": 1}]},
     {"structure": "Kitchen", "work": "cooking", "status": "planned", "hours": 0.03,

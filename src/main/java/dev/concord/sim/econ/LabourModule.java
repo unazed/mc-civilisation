@@ -17,7 +17,8 @@ import java.util.function.UnaryOperator;
 /**
  * A colony's labour, at the close of its day. Farm hours go to the crops by the farm's mix (load
  * share), so hours spent growing count even without a harvest; labour per unit (hours, units)
- * rolls on per item; then each farm's output, at its labour value, is shared out by its workers'
+ * rolls on per item; then each farm's output, at its labour value (a bakehouse's, logged the same
+ * way, at the work added: its inputs' value was their makers'), is shared out by its workers'
  * weighted hours, research points at desk hours a point, and each villager's value made rolls on.
  * Labour rows come out sorted by item.
  */
@@ -91,7 +92,7 @@ public final class LabourModule {
             double value = 0;
             List<Trace.CropRow> cropRows = tracing ? new ArrayList<>() : null;
             for (Map.Entry<String, double[]> cr : f.crops().entrySet()) {
-                double lab = c.labourOf(cr.getKey());
+                double lab = c.addedOf(cr.getKey());
                 value += cr.getValue()[1] * lab;
                 if (tracing) cropRows.add(new Trace.CropRow(cr.getKey(), cr.getValue()[0], cr.getValue()[1], lab));
             }

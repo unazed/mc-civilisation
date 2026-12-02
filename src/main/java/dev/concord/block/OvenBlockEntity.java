@@ -67,6 +67,10 @@ public class OvenBlockEntity extends MachineBlockEntity {
         burn = now.burn();
         progress = now.progress();
         setChanged();
+        BlockPos house = bakehouse();
+        if (house != null && level instanceof net.minecraft.server.level.ServerLevel sl) {
+            Bakehouses.made(sl, house, Items.BREAD, now.bread() - was.bread(), Baking.STANDARD.bakeTicks());
+        }
     }
 
     /** The burn it has to hand: its heat, and what the fuel in it would give. */

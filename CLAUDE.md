@@ -252,8 +252,17 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   bakehouse can't feed itself: no quern holds wheat or flour for baking, and no wheat is to be had
   for its querns (owner's call, so flour isn't hauled out and straight back). The pass takes wheat
   and flour from their own sources. "waiting for flour" for an ovens-only bakehouse with none.
-  Part 4: flour's and bread's labour
-  value, and the chains page's steps to built (see Discussed but not built for what's settled). Mock-ups of the page, the
+  Part 4 (done): flour's and bread's labour value. A processed good is its inputs plus the work
+  (`LabourValue.Process` from `Book.process`; the game's is `Economy.RecipeBook.process`, by
+  `Baking.STANDARD`: flour = a wheat + milling, bread = 3 flour + an eighth of the cheaper of coal
+  and charcoal + baking, which beats the vanilla 3-wheat recipe). The work is the standard hours
+  until bakers' own are logged: every pass on shift is `Economy.bakeWork`, and what the machines
+  make is `Economy.made` (from `QuernBlockEntity.work` and `OvenBlockEntity.serverTick` via
+  `Bakehouses.made`, only as a bakehouse's station), kept as that bakehouse's `FarmDay` (products
+  as crops, standard work as the load), so `LabourModule.close` splits the bakers' hours between
+  flour and bread and rolls labour per unit as for farms. Bakers are credited `addedOf` (the work
+  alone: `LabourValue.added`), not the wheat's value. A trace with a bakehouse in it won't replay
+  exactly yet (Replay doesn't know processes). The chains page's milling and baking steps are built. Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
@@ -462,8 +471,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - Timekeeping tech (work hours and overwork costs) off the Workbench branch.
 - Freezing or versioning the deposit layout so updates don't change existing worlds (declined for now).
 - Zoning: marking internal job zones (where to eat, etc.).
-- Bakehouse (built through part 3b; see Logistics above for how it works). Still open: part 4 (flour's
-  and bread's labour value, the chains page's steps to built); the Bakehouse screen doesn't list what
+- Bakehouse (built through part 4; see Logistics above for how it works). Still open: the Bakehouse screen doesn't list what
   its machines hold; fuel is stocked by hand until a kiln exists; meals may later move from the Town
   Hall to canteens or homes. Numbers from the chains page: 1 wheat to 1 flour, 3 flour to 1 bread, 200
   ticks of burn a loaf (1 charcoal for 8 loaves).

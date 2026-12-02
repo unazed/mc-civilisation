@@ -167,6 +167,25 @@ public final class Economy {
         f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.FARMER.id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
+    /** A baker worked a bakehouse for some ticks: its day is logged as a farm's is, its products as the crops. */
+    public static void bakeWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos bakehouse, long ticks) {
+        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(bakehouse.asLong(), k -> new FarmDay());
+        f.ticks += ticks;
+        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.BAKER.id())).multiplier * Productivity.multiplier(v), Double::sum);
+    }
+
+    /**
+     * A bakehouse's machines made so many of a product (flour milled, bread baked). The standard
+     * work behind them is their share of the bakers' hours, as a harvest's load is of a farm's.
+     */
+    public static void made(MinecraftServer server, Settlement s, BlockPos bakehouse, String item, int units, double work) {
+        if (units <= 0) return;
+        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(bakehouse.asLong(), k -> new FarmDay());
+        double[] c = f.crops.computeIfAbsent(item, k -> new double[2]);
+        c[0] += work;
+        c[1] += units;
+    }
+
     /** A crop was harvested at a farm (its drops as they fell: they're in hands or on their way, not yet in the stockpiles). */
     public static void harvested(MinecraftServer server, Settlement s, BlockPos farm, BlockState crop, List<ItemStack> drops) {
         String seed = id(crop.getBlock().asItem());
@@ -661,7 +680,9 @@ public final class Economy {
         return LabourValue.workedChain(ce.labour, ce.cache, id);
     }
 
-    /** Items as labour values see them: recipes (crafting and cooking), whether villagers eat them, base values. */
+    private static final String FLOUR = "concord:flour", BREAD = "minecraft:bread";
+
+    /** Items as labour values see them: recipes (crafting and cooking), what bakehouses process, whether villagers eat them, base values. */
     public record RecipeBook(ServerLevel level) implements LabourValue.Book {
         @Override
         public List<LabourValue.Recipe> recipes(String id) {
@@ -684,6 +705,22 @@ public final class Economy {
             ItemStack stack = new ItemStack(item(id));
             var food = stack.isEmpty() ? null : stack.get(net.minecraft.core.component.DataComponents.FOOD);
             return food != null && Meals.points(level, stack) > 0;
+        }
+
+        /** Flour is milled from wheat and bread baked from flour over fuel, by Baking's standard rules. */
+        @Override
+        public LabourValue.Process process(String id) {
+            dev.concord.sim.Baking.Rules r = dev.concord.sim.Baking.STANDARD;
+            if (id.equals(FLOUR)) {
+                return new LabourValue.Process(r.millTicks() / 1000.0, List.of(new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.WHEAT)), 1)));
+            }
+            if (id.equals(BREAD)) {
+                // Fuel by the loaf: coal or charcoal, whichever is cheaper here.
+                double fuel = r.burnPerLoaf() / (double) Math.max(1, Bakehouses.burn(net.minecraft.world.item.Items.CHARCOAL));
+                return new LabourValue.Process(r.bakeTicks() / 1000.0, List.of(new LabourValue.Input(List.of(FLOUR), r.flourPerLoaf()),
+                        new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.CHARCOAL), Economy.id(net.minecraft.world.item.Items.COAL)), fuel)));
+            }
+            return null;
         }
 
         /** Food nobody here made is worth a base value by its full nutrition (so cooking can't make it cheaper). */
@@ -766,6 +803,10 @@ public final class Economy {
 
         public double labourOf(String item) {
             return Economy.labour(level, ce, item);
+        }
+
+        public double addedOf(String item) {
+            return LabourValue.added(ce.labour, ce.cache, new RecipeBook(level), item);
         }
 
         public void labourChanged() {

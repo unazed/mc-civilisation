@@ -125,6 +125,14 @@ public final class Bakehouses {
         return Optional.empty();
     }
 
+    /** One of a bakehouse's machines made so many of a product, with this much standard work a unit (ticks): for the day's labour books. */
+    public static void made(ServerLevel level, BlockPos bakehouse, net.minecraft.world.item.Item item, int units, double workEach) {
+        if (units <= 0) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        data.claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(bakehouse))
+                .ifPresent(s -> Economy.made(level.getServer(), s, bakehouse, Economy.id(item), units, units * workEach));
+    }
+
     public static dev.concord.block.QuernBlockEntity quern(ServerLevel level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof dev.concord.block.QuernBlockEntity q ? q : null;
     }
@@ -668,7 +676,10 @@ public final class Bakehouses {
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
             boolean here = w != null && houses.contains(w);
-            if (here) Productivity.worked(level, data, v, dev.concord.sim.Professions.BAKER, 100);
+            if (here) {
+                Productivity.worked(level, data, v, dev.concord.sim.Professions.BAKER, 100);
+                Economy.bakeWork(level.getServer(), s, v, w, 100);
+            }
             if (Jobs.inPerson(level, v)) {
                 Unseen.forget(v.id());
                 continue; // a baker in the world works with their own hands (BakeWorkGoal)

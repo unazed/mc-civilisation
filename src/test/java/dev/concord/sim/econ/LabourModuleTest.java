@@ -68,6 +68,13 @@ class LabourModuleTest {
             return LabourModule.worked(l) ? l[0] / l[1] : base.getOrDefault(item, 0.0);
         }
 
+        /** Items whose makers only added this much a unit (processed goods). */
+        final Map<String, Double> added = new HashMap<>();
+
+        public double addedOf(String item) {
+            return added.containsKey(item) ? added.get(item) : labourOf(item);
+        }
+
         public void labourChanged() {
         }
 
@@ -209,5 +216,24 @@ class LabourModuleTest {
         assertEquals(List.of("minecraft:wheat", "minecraft:carrot"), new ArrayList<>(shares.keySet()));
         assertEquals(50, shares.get("minecraft:wheat"), 0);
         assertEquals(100, shares.get("minecraft:carrot"), 0);
+    }
+
+    @Test
+    void aBakehousesWorkersAreCreditedWithTheWorkAdded() {
+        Colony c = new Colony();
+        UUID baker = UUID.randomUUID();
+        c.villager(baker);
+        Replay.Farm f = c.farm(7, 2000); // two hours at the bakehouse
+        f.weight.put(baker, 2000.0);
+        f.crops.put("flour", new double[]{20 * 30, 30}); // standard work as the load
+        f.crops.put("bread", new double[]{50 * 4, 4});
+        c.added.put("flour", 0.05);
+        c.added.put("bread", 0.125);
+        close(c);
+        // hours split by the standard work: 600 to 200
+        assertArrayEquals(new double[]{1.5, 30}, c.labour.get("flour"), 1e-9);
+        assertArrayEquals(new double[]{0.5, 4}, c.labour.get("bread"), 1e-9);
+        // and the baker's value is the work added, not the wheat's
+        assertEquals(30 * 0.05 + 4 * 0.125, c.values.get(baker).made, 1e-9);
     }
 }

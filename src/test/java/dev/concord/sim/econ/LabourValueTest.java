@@ -35,6 +35,20 @@ class LabourValueTest {
         public double base(String item) {
             return food.getOrDefault(item, 0.1);
         }
+
+        final Map<String, LabourValue.Process> processes = new HashMap<>();
+
+        public LabourValue.Process process(String item) {
+            return processes.get(item);
+        }
+
+        /** The wheat chain: flour from a wheat in 0.02 h, bread from three flour and an eighth of a fuel in 0.05 h. */
+        Items baking() {
+            processes.put("flour", new LabourValue.Process(0.02, List.of(new LabourValue.Input(List.of("wheat"), 1))));
+            processes.put("bread", new LabourValue.Process(0.05, List.of(new LabourValue.Input(List.of("flour"), 3),
+                    new LabourValue.Input(List.of("coal", "charcoal"), 0.125))));
+            return this;
+        }
     }
 
     private static double of(Map<String, double[]> labour, Map<String, Double> cache, Items book, String item) {
@@ -114,5 +128,46 @@ class LabourValueTest {
         assertEquals(0.25, of(labour, cache, book, "bread"), 0);
         assertEquals(asked, book.asked);
         assertFalse(cache.isEmpty());
+    }
+
+    @Test
+    void aProcessedGoodIsItsInputsPlusTheStandardWork() {
+        Items book = new Items().baking();
+        Map<String, double[]> labour = Map.of("wheat", new double[]{1, 4}); // 0.25 h a wheat
+        Map<String, Double> cache = new HashMap<>();
+        assertEquals(0.27, of(labour, cache, book, "flour"), 1e-9);
+        // three flour, an eighth of the cheaper fuel (both at the 0.1 base), and the baking
+        assertEquals(3 * 0.27 + 0.125 * 0.1 + 0.05, of(labour, cache, book, "bread"), 1e-9);
+        assertTrue(LabourValue.workedChain(labour, cache, "bread"));
+    }
+
+    @Test
+    void measuredWorkReplacesTheStandardHours() {
+        Items book = new Items().baking();
+        Map<String, double[]> labour = new HashMap<>();
+        labour.put("wheat", new double[]{1, 4});
+        labour.put("flour", new double[]{2, 20}); // 0.1 h of bakers' time a flour
+        assertEquals(0.35, of(labour, new HashMap<>(), book, "flour"), 1e-9);
+        assertEquals(0.1, LabourValue.added(labour, new HashMap<>(), book, "flour"), 1e-9);
+        // unworked: the standard hours; and anything unprocessed adds its whole value
+        assertEquals(0.05, LabourValue.added(labour, new HashMap<>(), book, "bread"), 1e-9);
+        assertEquals(0.25, LabourValue.added(labour, new HashMap<>(), book, "wheat"), 1e-9);
+    }
+
+    @Test
+    void aProcessBeatsARecipeAndTheCheaperFuelCounts() {
+        Items book = new Items().baking().recipe("bread", 1, List.of(List.of("wheat"), List.of("wheat"), List.of("wheat")));
+        book.food.put("bread", 0.5);
+        Map<String, double[]> labour = new HashMap<>();
+        labour.put("wheat", new double[]{1, 100}); // cheap wheat: the recipe would say 0.03, the base 0.5
+        labour.put("charcoal", new double[]{4, 100}); // 0.04, under coal's 0.1 base
+        assertEquals(3 * (0.01 + 0.02) + 0.125 * 0.04 + 0.05, of(labour, new HashMap<>(), book, "bread"), 1e-9);
+    }
+
+    @Test
+    void aProcessThatLoopsCountsTheInputAtItsBase() {
+        Items book = new Items();
+        book.processes.put("a", new LabourValue.Process(0.5, List.of(new LabourValue.Input(List.of("a"), 2))));
+        assertEquals(0.5 + 2 * 0.1, of(Map.of(), new HashMap<>(), book, "a"), 1e-9);
     }
 }
