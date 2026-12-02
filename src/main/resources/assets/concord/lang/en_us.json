@@ -396,6 +396,7 @@
   "concord.command.villager.ambiguous": "%1$s villagers are called %2$s: add #1, #2...",
   "concord.command.villager.unknown": "No villager called %s in your colony",
   "concord.command.villager.info": "%1$s · %2$s: %3$s · worked %4$s h today · fatigue %5$s, strained %6$s days · productivity loyalty ×%7$s, fatigue ×%8$s · work factor %9$s",
+  "concord.command.villager.birth": "%s is having a child",
   "concord.command.villager.fatigue": "%1$s: fatigue %2$s, strained %3$s days",
   "concord.command.market.cleared": "Market history cleared (%s commodities)",
   "concord.command.market.cleared_item": "Market history cleared for %s",

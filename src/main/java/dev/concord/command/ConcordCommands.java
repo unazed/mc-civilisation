@@ -32,7 +32,7 @@ import java.util.Optional;
 
 /**
  * /concord ... for operators: research add / remove / list; timetable list / new / add / clear /
- * delete / assign; villagers reset (back to the starting villagers); villager info and fatigue for
+ * delete / assign; villagers reset (back to the starting villagers); villager info, fatigue and birth (a child born at once) for
  * testing; market clear (the Market page's history: all of it, or one item's); time set / query in clock time; trace
  * start / stop / status to record the economy's steps (see settlement.Traces); forecast export / run
  * (see settlement.Forecasts).
@@ -95,6 +95,7 @@ public final class ConcordCommands {
                                 .executes(ctx -> resetVillagers(ctx, EntityArgument.getPlayer(ctx, "player"))))))
                 .then(Commands.literal("villager").then(villagerArg()
                         .executes(ConcordCommands::villagerInfo)
+                        .then(Commands.literal("birth").executes(ConcordCommands::forceBirth))
                         .then(Commands.literal("fatigue").then(Commands.argument("fatigue", DoubleArgumentType.doubleArg(0))
                                 .executes(ctx -> setFatigue(ctx, 0))
                                 .then(Commands.argument("strain", IntegerArgumentType.integer(0))
@@ -495,6 +496,18 @@ public final class ConcordCommands {
                 places.isEmpty() ? "-" : String.join(", ", places),
                 fmt(v.workToday() / 1000.0), fmt(v.fatigue()), v.strainDays(),
                 fmt(f.loyalty()), fmt(f.fatigue()), fmt(Productivity.work(data, v))), false);
+        return 1;
+    }
+
+    /** Makes a villager's child due now: it's born on the settlement's next pass, whatever the food or their rest. */
+    private static int forceBirth(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        Optional<VillagerRecord> v = villager(ctx, c.get());
+        if (v.isEmpty()) return 0;
+        ConcordData.get(src.getServer()).setDue(v.get(), src.getServer().overworld().getGameTime());
+        src.sendSuccess(() -> Component.translatable("concord.command.villager.birth", v.get().name()), true);
         return 1;
     }
 
