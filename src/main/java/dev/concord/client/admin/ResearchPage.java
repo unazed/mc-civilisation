@@ -271,7 +271,7 @@ public final class ResearchPage implements Page {
         g.drawString(font, rate, a.x(), a.y(), WHITE);
         ui.tooltipIf(new Rect(a.x(), a.y() - 1, font.width(rate), 10), rateTip(r));
         if (r.pool() > 0.05) {
-            Component pool = Component.translatable("concord.screen.research.pool", fmt(r.pool()));
+            Component pool = Component.translatable("concord.screen.research.pool", fmt(r.pool()), fmt(Techs.POOL_CAP));
             g.drawString(font, pool, a.right() - font.width(pool), a.y(), AMBER);
         }
         if (hasMinerals()) tabs.render(g, ui, tabStrip(a));

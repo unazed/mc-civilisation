@@ -78,6 +78,9 @@ public final class Techs {
         return out;
     }
 
+    /** Most research points that can wait unspent (nothing to research, or every share at nothing). A placeholder. */
+    public static final double POOL_CAP = 500;
+
     /** Where a tech sits when the web is drawn: its column is how many techs deep it is, rows run down. */
     public record Spot(int col, int row) {
     }

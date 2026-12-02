@@ -305,7 +305,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   has read it, a letter at a time from the start. Reading starts when a survey first comes across it
   (`ConcordData.beginMinerals` from `Mines.survey`), costs `Lore.COST` 25 points a mineral, and takes
   nothing from the techs: `Research.decipher` gives the minerals in hand `Lore.SHARE` 0.25 of the
-  points made, on top of them, shared equally (the owner didn't want points wasted on minerals).
+  points made, on top of them, shared equally (the owner didn't want points wasted on minerals),
+  and, the owner's call, the points waiting unspent as well, at most as many a pass as are being
+  made. The pool itself is capped (`Techs.POOL_CAP` 500, a placeholder; `ConcordData.setResearchPool`
+  clamps it): past it points are lost.
   Progress is `ResearchState.minerals`. The pick's readout uses `Mines.name` (signs for what can't be
   read). On the client every good's name in the mod's screens goes through `ClientState.goodName`
   (a mineral in signs as far as the colony reads it, from `LorePayload`: sent on login, on a

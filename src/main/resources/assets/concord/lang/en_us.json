@@ -487,7 +487,7 @@
   "concord.screen.admin.tip.hours_today": "Worked %s h today",
   "concord.screen.admin.tab.research": "Research",
   "concord.screen.research.rate": "%s points a day",
-  "concord.screen.research.pool": "%s points waiting",
+  "concord.screen.research.pool": "%s / %s points waiting",
   "concord.screen.research.nothing_open": "Nothing to research right now.",
   "concord.screen.research.share": "Share: %2$s%% of points",
   "concord.screen.research.samples": "Samples: %s",

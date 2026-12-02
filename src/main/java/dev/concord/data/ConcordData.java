@@ -684,8 +684,9 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Points waiting unspent, kept between nothing and the cap (Techs.POOL_CAP): past it they're lost. */
     public void setResearchPool(Colony c, double pool) {
-        c.research().pool = pool;
+        c.research().pool = Math.max(0, Math.min(dev.concord.sim.Techs.POOL_CAP, pool));
         setDirty();
     }
 

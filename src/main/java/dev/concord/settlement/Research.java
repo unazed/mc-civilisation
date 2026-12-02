@@ -119,11 +119,16 @@ public final class Research {
         }
     }
 
-    /** Reading the minerals the colony has come across: paid for beside the techs, not out of them. */
+    /**
+     * Reading the minerals the colony has come across: paid for beside the techs, not out of them,
+     * and out of the points waiting unspent, as fast as points are being made.
+     */
     private static void decipher(MinecraftServer server, ConcordData data, Colony c, double points) {
         boolean reading = c.research().minerals().values().stream().anyMatch(v -> v < dev.concord.sim.mining.Lore.COST);
         if (!reading) return;
-        List<String> read = data.studyMinerals(c, points * dev.concord.sim.mining.Lore.SHARE);
+        double waiting = Math.min(c.research().pool(), points);
+        if (waiting > 0) data.setResearchPool(c, c.research().pool() - waiting);
+        List<String> read = data.studyMinerals(c, points * dev.concord.sim.mining.Lore.SHARE + waiting);
         Mines.sendLore(server, c); // names come a letter at a time: keep the owner's screens up to date
         for (String mineral : read) {
             net.minecraft.world.item.Item item = Mines.item(mineral);
