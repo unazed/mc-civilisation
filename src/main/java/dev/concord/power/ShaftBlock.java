@@ -1,0 +1,97 @@
+package dev.concord.power;
+
+import com.mojang.serialization.MapCodec;
+import dev.concord.sim.kinetics.Kinetics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * A wooden shaft, or a cogwheel on one: turns about its axis, with an axle out of both ends. Its
+ * numbers (placeholders, SI): inertia, rating, friction; a cogwheel also meshes with its neighbours.
+ */
+public class ShaftBlock extends KineticBlock {
+    public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
+    public static final MapCodec<ShaftBlock> CODEC = simpleCodec(p -> new ShaftBlock(p, Gear.NONE));
+
+    private final Gear gear;
+    private final double inertia, rating, friction;
+
+    public ShaftBlock(Properties properties, Gear gear) {
+        super(properties);
+        this.gear = gear;
+        switch (gear) {
+            case SMALL -> {
+                inertia = 1;
+                rating = 800;
+                friction = 2;
+            }
+            case LARGE -> {
+                inertia = 6;
+                rating = 1600;
+                friction = 3;
+            }
+            default -> {
+                inertia = 0.5;
+                rating = 1200;
+                friction = 1;
+            }
+        }
+        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Y));
+    }
+
+    @Override
+    protected MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(AXIS);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(AXIS, context.getClickedFace().getAxis());
+    }
+
+    @Override
+    public Direction.Axis axis(BlockState state) {
+        return state.getValue(AXIS);
+    }
+
+    @Override
+    public boolean axle(BlockState state, Direction face) {
+        return face.getAxis() == state.getValue(AXIS);
+    }
+
+    @Override
+    public Gear gear() {
+        return gear;
+    }
+
+    @Override
+    public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
+        return new Kinetics.Part(pos.asLong(), inertia, rating, 0, 0, friction);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        double r = gear == Gear.NONE ? 2 : 7;
+        double lo = 8 - r, hi = 8 + r;
+        return switch (state.getValue(AXIS)) {
+            case X -> gear == Gear.NONE ? box(0, lo, lo, 16, hi, hi) : box(6, lo, lo, 10, hi, hi);
+            case Y -> gear == Gear.NONE ? box(lo, 0, lo, hi, 16, hi) : box(lo, 6, lo, hi, 10, hi);
+            case Z -> gear == Gear.NONE ? box(lo, lo, 0, hi, hi, 16) : box(lo, lo, 6, hi, hi, 10);
+        };
+    }
+}

@@ -349,8 +349,26 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `update` in O(1), `torque` per part from subtree sums, `worst` for breaking, `loads` every part's load at once
   (the worst of its links, each at its own speed); a jammed network
   holds like an anchor at the jam, so its wheels' stall torque goes into the parts between), tests
-  in `KineticsTest`. 2: the blocks (wooden shaft, small and large cogwheels, a gearbox, the water
-  wheel and windmill as multiblocks, rotation rendered, the tachometer). The stress view (the owner asked
+  in `KineticsTest`. 2a (done): the transmission in the world, package `power`.
+  `KineticBlock` (axis, which faces have an axle, gear kind, its `Kinetics.Part`; placing,
+  breaking, loading and unloading mark it changed) with `ShaftBlock` (shaft, cogwheel, large
+  cogwheel by `Gear`), `GearboxBlock` (axles on every face, straight through reverses) and a
+  creative `TestEngineBlock` (1500 N·m stall, 2 rad/s free, drives the face it was placed against);
+  numbers are placeholders (oak shaft 1200 N·m, cogwheel 800, large 1600, gearbox 1000).
+  `KineticBlockEntity` keeps a part's speed (saved, so a network loaded again starts as it was;
+  sent when it moves 3%). `Power`: per level, a change marks its place and next tick the networks
+  within 2 of it are taken apart and flooded again (speeds kept); every tick each network steps;
+  speeds go to block entities every 2 ticks; every 10 ticks the most strained part of each network
+  past its rating breaks (sound, chat to players within 48); every 10 ticks a player holding the
+  tachometer gets `StressPayload` (every part of the networks within 32 blocks: load, rpm, torque,
+  and a jam's ends). Links: axle to axle on facing faces; cogwheels on one axis: small-small side
+  by side −1, large-small corner to corner −2, large-large two apart −1. Rendering:
+  `client/KineticRenderer` turns rotor models (`block/shaft_rotor`, `cogwheel_rotor`,
+  `large_cogwheel_rotor`, registered as standalone models) onto the axis and by the angle; shafts
+  and cogwheels are `ENTITYBLOCK_ANIMATED`. `client/StressView`: the outlines by load and the
+  aimed part's readout above the hotbar. The tachometer used on a part says its numbers in chat.
+  Textures are vanilla placeholders. Not yet: a network spanning unloaded chunks is cut at the
+  edge (the cut part stops). 2b: the water wheel and windmill as multiblocks. The stress view (the owner asked
   for room for it before the blocks): holding the tachometer tints every part of the networks
   around by its load, green under half, yellow, orange past 80%, red past 100%; looking at a part
   shows its name, torque over rating and rpm; a jammed network flashes its jam link. Drawn as

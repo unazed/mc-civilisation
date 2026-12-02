@@ -43,8 +43,15 @@ public final class ConcordClient {
         dev.concord.item.MineralItem.namer(ClientState::goodName);
         modBus.addListener(ConcordClient::registerKeys);
         modBus.addListener(ConcordClient::registerScreens);
-        modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
-                e -> e.registerEntityRenderer(ConcordRegistry.VILLAGER.get(), ConcordVillagerRenderer::new));
+        modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, e -> {
+            e.registerEntityRenderer(ConcordRegistry.VILLAGER.get(), ConcordVillagerRenderer::new);
+            e.registerBlockEntityRenderer(ConcordRegistry.KINETIC_ENTITY.get(), KineticRenderer::new);
+        });
+        modBus.addListener(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional.class, e -> {
+            e.register(KineticRenderer.SHAFT);
+            e.register(KineticRenderer.COGWHEEL);
+            e.register(KineticRenderer.LARGE_COGWHEEL);
+        });
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(WorldOverlay::onRenderLevel);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onLogout);
@@ -104,6 +111,7 @@ public final class ConcordClient {
             saveSentThisPress = false;
         }
         boolean inWorld = mc.player != null && mc.screen == null;
+        if (inWorld) StressView.readout(mc);
 
         while (OPEN_ADMIN.consumeClick()) {
             if (inWorld) PacketDistributor.sendToServer(RequestAdminPayload.INSTANCE);

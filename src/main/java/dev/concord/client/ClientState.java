@@ -17,6 +17,28 @@ import java.util.Map;
 
 /** What the client currently knows about claims and marks. Reset on logout. */
 public final class ClientState {
+    /** The stress view: the latest loads round a player holding the tachometer, and when they came. */
+    private static java.util.Map<Long, dev.concord.network.StressPayload.Entry> stress = java.util.Map.of();
+    private static java.util.List<net.minecraft.core.BlockPos> jams = java.util.List.of();
+    private static long stressAt;
+
+    public static void setStress(dev.concord.network.StressPayload p) {
+        java.util.Map<Long, dev.concord.network.StressPayload.Entry> m = new java.util.HashMap<>();
+        for (dev.concord.network.StressPayload.Entry e : p.parts()) m.put(e.pos().asLong(), e);
+        stress = m;
+        jams = p.jams();
+        stressAt = System.currentTimeMillis();
+    }
+
+    /** The stress view's parts, or none once it's gone stale (the tool put away, or out of reach). */
+    public static java.util.Map<Long, dev.concord.network.StressPayload.Entry> stress() {
+        return System.currentTimeMillis() - stressAt > 2000 ? java.util.Map.of() : stress;
+    }
+
+    public static java.util.List<net.minecraft.core.BlockPos> jams() {
+        return System.currentTimeMillis() - stressAt > 2000 ? java.util.List.of() : jams;
+    }
+
     /** Names given to structures, by controller position (from the admin snapshot). */
     private static final java.util.Map<Long, String> NAMES = new java.util.HashMap<>();
     /** Client-side cap on a typed name; the server cuts to its own limit. */

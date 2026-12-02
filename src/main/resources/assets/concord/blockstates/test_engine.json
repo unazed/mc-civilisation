@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/test_engine"
+    },
+    "facing=south": {
+      "model": "concord:block/test_engine"
+    },
+    "facing=east": {
+      "model": "concord:block/test_engine"
+    },
+    "facing=west": {
+      "model": "concord:block/test_engine"
+    },
+    "facing=up": {
+      "model": "concord:block/test_engine"
+    },
+    "facing=down": {
+      "model": "concord:block/test_engine"
+    }
+  }
+}

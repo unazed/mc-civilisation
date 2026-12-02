@@ -65,7 +65,10 @@ public final class WorldOverlay {
             }
             drawHighlight(pose, buffers);
             drawTrace(pose, buffers);
-        } else if (ClientState.bordersOn() && ClientState.borders().payload() != null
+        } else {
+            StressView.render(pose, buffers, mc);
+        }
+        if (!onTop && ClientState.bordersOn() && ClientState.borders().payload() != null
                 && ClientState.borders().payload().dimension().equals(dim)) {
             drawBorders(pose, buffers.getBuffer(RenderType.lines()), ClientState.borders().payload(),
                     mc.level.getMinBuildHeight(), mc.level.getMaxBuildHeight());

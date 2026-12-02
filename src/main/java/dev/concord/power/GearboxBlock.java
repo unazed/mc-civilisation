@@ -1,0 +1,43 @@
+package dev.concord.power;
+
+import com.mojang.serialization.MapCodec;
+import dev.concord.sim.kinetics.Kinetics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** A gearbox: an axle out of every face, turning a corner; straight through, it turns the other way. */
+public class GearboxBlock extends KineticBlock {
+    public static final MapCodec<GearboxBlock> CODEC = simpleCodec(GearboxBlock::new);
+
+    public GearboxBlock(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    protected MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public Direction.Axis axis(BlockState state) {
+        return null;
+    }
+
+    @Override
+    public boolean axle(BlockState state, Direction face) {
+        return true;
+    }
+
+    @Override
+    public boolean turns() {
+        return false;
+    }
+
+    @Override
+    public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
+        return new Kinetics.Part(pos.asLong(), 2, 1000, 0, 0, 4);
+    }
+}

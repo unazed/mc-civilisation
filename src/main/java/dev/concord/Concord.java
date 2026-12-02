@@ -42,6 +42,7 @@ public final class Concord {
         dev.concord.settlement.Forecasts.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Deposits.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Mines.register(NeoForge.EVENT_BUS);
+        dev.concord.power.Power.register(NeoForge.EVENT_BUS);
         PathTracker.register(NeoForge.EVENT_BUS);
         dev.concord.command.ConcordCommands.register(NeoForge.EVENT_BUS);
     }

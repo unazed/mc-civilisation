@@ -72,6 +72,26 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .pushReaction(PushReaction.BLOCK)));
 
+    public static final DeferredBlock<dev.concord.power.ShaftBlock> SHAFT = BLOCKS.register("shaft",
+            () -> new dev.concord.power.ShaftBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 3.0f)
+                    .sound(SoundType.WOOD).noOcclusion(), dev.concord.power.KineticBlock.Gear.NONE));
+
+    public static final DeferredBlock<dev.concord.power.ShaftBlock> COGWHEEL = BLOCKS.register("cogwheel",
+            () -> new dev.concord.power.ShaftBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 3.0f)
+                    .sound(SoundType.WOOD).noOcclusion(), dev.concord.power.KineticBlock.Gear.SMALL));
+
+    public static final DeferredBlock<dev.concord.power.ShaftBlock> LARGE_COGWHEEL = BLOCKS.register("large_cogwheel",
+            () -> new dev.concord.power.ShaftBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 3.0f)
+                    .sound(SoundType.WOOD).noOcclusion(), dev.concord.power.KineticBlock.Gear.LARGE));
+
+    public static final DeferredBlock<dev.concord.power.GearboxBlock> GEARBOX = BLOCKS.register("gearbox",
+            () -> new dev.concord.power.GearboxBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
+                    .sound(SoundType.WOOD)));
+
+    public static final DeferredBlock<dev.concord.power.TestEngineBlock> TEST_ENGINE = BLOCKS.register("test_engine",
+            () -> new dev.concord.power.TestEngineBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
+                    .sound(SoundType.METAL)));
+
     public static final DeferredBlock<dev.concord.block.LibraryBlock> LIBRARY = BLOCKS.register("library",
             () -> new dev.concord.block.LibraryBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
@@ -155,6 +175,11 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<BlockItem> STUDY_DESK_ITEM = ITEMS.registerSimpleBlockItem("study_desk", STUDY_DESK);
     public static final DeferredItem<BlockItem> LIBRARY_ITEM = ITEMS.registerSimpleBlockItem("library", LIBRARY);
+    public static final DeferredItem<BlockItem> SHAFT_ITEM = ITEMS.registerSimpleBlockItem("shaft", SHAFT);
+    public static final DeferredItem<BlockItem> COGWHEEL_ITEM = ITEMS.registerSimpleBlockItem("cogwheel", COGWHEEL);
+    public static final DeferredItem<BlockItem> LARGE_COGWHEEL_ITEM = ITEMS.registerSimpleBlockItem("large_cogwheel", LARGE_COGWHEEL);
+    public static final DeferredItem<BlockItem> GEARBOX_ITEM = ITEMS.registerSimpleBlockItem("gearbox", GEARBOX);
+    public static final DeferredItem<BlockItem> TEST_ENGINE_ITEM = ITEMS.registerSimpleBlockItem("test_engine", TEST_ENGINE);
 
     public static final DeferredItem<BlockItem> WORKBENCH_ITEM = ITEMS.registerSimpleBlockItem("workbench", WORKBENCH);
 
@@ -218,6 +243,12 @@ public final class ConcordRegistry {
                         out.accept(OVEN_ITEM);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
+                        out.accept(SHAFT_ITEM);
+                        out.accept(COGWHEEL_ITEM);
+                        out.accept(LARGE_COGWHEEL_ITEM);
+                        out.accept(GEARBOX_ITEM);
+                        out.accept(TEST_ENGINE_ITEM);
+                        out.accept(ConcordRegistry.TACHOMETER.get());
                         out.accept(STUDY_DESK_ITEM);
                         out.accept(WORKBENCH_ITEM);
                         out.accept(ConcordRegistry.MARKING_TOOL);
@@ -266,6 +297,16 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OvenBlockEntity>> OVEN_ENTITY =
             BLOCK_ENTITIES.register("oven", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.OvenBlockEntity::new, OVEN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.KineticBlockEntity>> KINETIC_ENTITY =
+            BLOCK_ENTITIES.register("kinetic", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(),
+                            TEST_ENGINE.get()).build(null));
+
+    /** The engineer's tool: the stress view while held, a part's numbers when used on it. */
+    public static final DeferredItem<dev.concord.item.TachometerItem> TACHOMETER = ITEMS.register("tachometer",
+            () -> new dev.concord.item.TachometerItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredItem<DebugToolItem> DEBUG_TOOL = ITEMS.register("debug_tool",
             () -> new DebugToolItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));

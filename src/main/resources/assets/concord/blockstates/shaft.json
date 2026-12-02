@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "concord:block/shaft"
+    },
+    "axis=y": {
+      "model": "concord:block/shaft"
+    },
+    "axis=z": {
+      "model": "concord:block/shaft"
+    }
+  }
+}

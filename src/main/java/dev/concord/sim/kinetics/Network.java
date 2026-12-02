@@ -79,6 +79,11 @@ public final class Network {
         return jam != null;
     }
 
+    /** A part's rating (N·m; infinite when it can't break). */
+    public double rating(long id) {
+        return parts[index.get(id)].rating();
+    }
+
     /** The part's speed as a multiple of the root's. */
     public double factor(long id) {
         return k[index.get(id)];

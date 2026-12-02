@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "concord:block/large_cogwheel"
+    },
+    "axis=y": {
+      "model": "concord:block/large_cogwheel"
+    },
+    "axis=z": {
+      "model": "concord:block/large_cogwheel"
+    }
+  }
+}

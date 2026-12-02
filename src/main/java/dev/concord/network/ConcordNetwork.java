@@ -289,6 +289,9 @@ public final class ConcordNetwork {
         registrar.playToClient(WalkTracePayload.TYPE, WalkTracePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onWalkTrace(payload)));
 
+        registrar.playToClient(StressPayload.TYPE, StressPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.setStress(payload)));
+
         registrar.playToClient(HighlightPayload.TYPE, HighlightPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onHighlight(payload)));
 
