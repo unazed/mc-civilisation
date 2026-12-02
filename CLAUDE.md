@@ -307,10 +307,26 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   nothing from the techs: `Research.decipher` gives the minerals in hand `Lore.SHARE` 0.25 of the
   points made, on top of them, shared equally (the owner didn't want points wasted on minerals).
   Progress is `ResearchState.minerals`. The pick's readout uses `Mines.name` (signs for what can't be
-  read); item names and tooltips are always plain (signs on items were judged not worth it). Next:
-  slice 3, the mine (controller,
-  shaft check, miner profession in `Professions`, `MinerWork`, exports by the logistics rules, its
-  screen after a mock-up). Open: only the coals have a use yet (fuel); bread's labour
+  read); item names and tooltips are always plain (signs on items were judged not worth it). Slice 3 (done): the mine. `block/MineBlock` (made at the
+  Workbench once Mining is researched; placeholder recipe and vanilla textures); its one marked box
+  is itself (what puts it in `controllersIn`), the marking tool refuses it. `Mines.shaft` checks the
+  3 × 3 under it is open (no collision, or climbable) down to bedrock, cached 5 s; `Mines.problem`.
+  Staffing is the owner's design: the chief sets a target in units a day (typed in the screen;
+  right-click for the default, one novice's standard day here), and the mine wants
+  `Digging.crew` = target ÷ one novice's day, rounded up, so a depleting chunk asks for more people
+  for the same target. Shares are a mix like a farm's (`ConcordData.cropMix`, steps of 10%; the
+  first change turns the natural shares into its own, `Digging.asMix`); target is
+  `ConcordData.mineTarget`. Miners (`Professions.MINER`, heavy, tiring 1.2, any hour) follow
+  `settlement/MinerWork` (to the mine, dig until `Mines.CARRY` 64 in hand, haul by the rules,
+  `Logistics.round` with the mine as the structure); a body walks it (`entity/MineWorkGoal`) and is
+  invisible while down (made visible on stop and on load), `Unseen.mine` runs it without one. A
+  dig is worked out a second at a time (`Mines.dig`: skill × productivity hours, whole units into
+  hands, fractions kept per miner, `Economy.made` for labour). The first dig in a chunk the
+  colony hasn't surveyed surveys it. A mine's goods (`Logistics.goods`) are only the minerals its
+  colony's survey knows, so an unsurveyed mine says nothing of what it digs (and its screen has no
+  Minerals or Distribution yet). Miners show in People through `Work.baker` (statuses as whole keys,
+  `concord.miner.*`; `BakehouseScreen.statusKey`). `Logistics.worked`/`isWorked` now list farms,
+  bakehouses and mines. Screen: `client/MineScreen` (`MineViewPayload`, `MinePayload`). Open: only the coals have a use yet (fuel); bread's labour
   value still prices its fuel as vanilla coal or charcoal (`Economy.RecipeBook`).
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
@@ -331,14 +347,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, its machines), `BakerWork` and `FarmerWork` (a baker's and a farmer's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Mines` (what a chunk holds now, digging it, a colony's surveys, minerals' names as a colony reads them), `Marking`, `StructureInfo` |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, its machines), `BakerWork`, `FarmerWork` and `MinerWork` (a baker's, a farmer's and a miner's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Mines` (what a chunk holds now, digging it, a colony's surveys, minerals' names as a colony reads them; the Mine structure, its shaft, crew, view), `Marking`, `StructureInfo` |
 | `sim` | Pure, unit-tested logic: `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (a quern's and an oven's work, a baker's fetch, the pass's batches, fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes`; `sim/mining`: `Geology`, `Digging`, `Reading`, `Survey`, `Lore` (deciphering) |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
-| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork` (walks `FarmerWork`), `BakeWork` (walks `BakerWork`), `Study`); `Described` gives a goal a debug description |
+| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork` (walks `FarmerWork`), `BakeWork` (walks `BakerWork`), `MineWork` (walks `MinerWork`), `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
 | `block`, `menu` | Blocks; `MachineBlockEntity` with `QuernBlockEntity` and `OvenBlockEntity` (the stock and work inside a Quern or Oven); `StockpileMenu`, `MachineMenu` (a Quern's or Oven's slots, locked as a bakehouse's station) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
-| `client` | Screens (`FarmScreen`, `BakehouseScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `DistributionList` (a worked structure's rules per good, in its screen), `StockpileScreen` and `MachineScreen` (the slot containers, drawn in code), `ClientState` |
+| `client` | Screens (`FarmScreen`, `BakehouseScreen`, `MineScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `DistributionList` (a worked structure's rules per good, in its screen), `StockpileScreen` and `MachineScreen` (the slot containers, drawn in code), `ClientState` |
 | `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Graph` (Logistics page), `Popup`, `Page` (`Page.fit` cuts a name to keep what tells it from its neighbours: "Bake… (flour)"), `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
 | `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Market, Buildings, Logistics, Policies |
 | `debug` | Debug tool: controller inspect; mob path tracking plus a chat log of goal changes (`PathTracker`) |
@@ -361,7 +377,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   each pass on shift. `Jobs.harvest` only fills hands now (`Carrier.asHand` sows from them);
   `Jobs.simulate` and `farms.simulatedHarvests` are gone, and nobody shows "away" at a farm.
   Bakers and farmers have their own walkers in `Unseen` (`forgetBaking`, `forgetFarming`; `forget` drops both).
-- **Professions** (`sim/Professions`) are the one place each job's names live: profession id (saved,
+- **Professions** (`sim/Professions`: farmer, baker, scholar, miner) are the one place each job's names live: profession id (saved,
   wage baskets), timetable block kind (saved), workplace kind (lang), tie order, heavy/light hunger,
   seated (a workplace seats no more than it wants), default hours (config `<block>Hours`) and
   timetable colour. `Jobs.professionAt` is the one place a structure maps to its profession;
