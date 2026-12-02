@@ -38,7 +38,9 @@ public final class TestBench {
         double w = n == null ? 0 : n.speed(pos.asLong()), torque;
         Kinetics.Part p = part(level, pos, engine);
         if (engine) {
-            torque = Math.abs(p.drive() - p.drag() * w);
+            // Its own push at its speed: shown negative when the network turns it past its free speed and it brakes.
+            double own = p.drive() - p.drag() * w;
+            torque = w != 0 && own * w < 0 ? -Math.abs(own) : Math.abs(own);
         } else {
             torque = w != 0 ? p.friction() + p.drag() * Math.abs(w) : p.friction() * (n == null ? 0 : n.restShare());
         }

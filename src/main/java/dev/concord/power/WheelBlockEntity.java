@@ -215,17 +215,28 @@ public class WheelBlockEntity extends KineticBlockEntity {
         backward = back;
     }
 
-    /** The tachometer's line about the water, and the block in the way if something is. */
-    public Component reading() {
-        if (!assembled()) return Component.translatable("concord.wheel.read.hub");
-        if (obstructed) return Component.translatable("concord.wheel.read.blocked", blocker.toShortString());
-        if (wet == 0) return Component.translatable("concord.wheel.read.dry");
+    /** The tachometer's lines about the water (adding to the part's own readout). */
+    public void reading(Readout out) {
+        if (!assembled()) {
+            out.note(Component.translatable("concord.wheel.read.hub"), net.minecraft.ChatFormatting.GRAY);
+            return;
+        }
+        if (obstructed) {
+            out.note(Component.translatable("concord.wheel.read.blocked", blocker.toShortString()), net.minecraft.ChatFormatting.RED);
+            return;
+        }
+        if (wet == 0) {
+            out.note(Component.translatable("concord.wheel.read.dry"), net.minecraft.ChatFormatting.GRAY);
+            return;
+        }
         double free = drag > 0 ? Math.abs(drive) / drag * 60 / (2 * Math.PI) : 0;
         dev.concord.sim.kinetics.Network n = Power.networkAt(level, getBlockPos());
         double w = n == null ? 0 : n.speed(getBlockPos().asLong());
-        double now = drive - drag * w;
-        return Component.translatable("concord.wheel.read.water", wet, Math.round(forward), Math.round(backward),
-                Math.round(Math.abs(drive)), Math.round(free), Math.round(now));
+        out.line("concord.wheel.label.water", Readout.value(Component.translatable("concord.wheel.read.wet", wet)))
+                .line("concord.wheel.label.push", Readout.value(Component.translatable("concord.wheel.read.push", Math.round(forward), Math.round(backward))))
+                .line("concord.wheel.label.held", Readout.value(Component.translatable("concord.power.nm", Math.round(drive))))
+                .line("concord.wheel.label.now", Readout.value(Component.translatable("concord.power.nm", Math.round(drive - drag * w))))
+                .line("concord.wheel.label.free", Readout.value(Component.translatable("concord.power.rpm", Math.round(free))));
     }
 
     public BlockPos blocker() {

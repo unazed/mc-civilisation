@@ -34,9 +34,10 @@ public class TachometerItem extends Item {
         }
         BlockPos pos = context.getClickedPos();
         if (!(level.getBlockState(pos).getBlock() instanceof KineticBlock)) return InteractionResult.PASS;
-        player.sendSystemMessage(reading(level, pos));
+        dev.concord.power.Readout out = reading(level, pos);
+        if (level.getBlockEntity(pos) instanceof dev.concord.power.WheelBlockEntity w) w.reading(out);
+        for (Component line : out.lines()) player.sendSystemMessage(line);
         if (level.getBlockEntity(pos) instanceof dev.concord.power.WheelBlockEntity w) {
-            player.sendSystemMessage(w.reading());
             if (w.blocker() != null) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                         new dev.concord.network.HighlightPayload(java.util.List.of(w.blocker()), true));
@@ -60,19 +61,26 @@ public class TachometerItem extends Item {
         player.displayClientMessage(Component.translatable(on ? "concord.power.pinned" : "concord.power.unpinned"), true);
     }
 
-    public static Component reading(ServerLevel level, BlockPos pos) {
+    public static dev.concord.power.Readout reading(ServerLevel level, BlockPos pos) {
+        dev.concord.power.Readout out = new dev.concord.power.Readout(level.getBlockState(pos).getBlock().getName());
         Network n = Power.networkAt(level, pos);
-        if (n == null) return Component.translatable("concord.power.none");
-        Component name = level.getBlockState(pos).getBlock().getName();
-        if (n.jammed()) return Component.translatable("concord.power.jammed_at", name, n.size());
+        if (n == null) return out.note(Component.translatable("concord.power.none"), net.minecraft.ChatFormatting.GRAY);
+        if (n.jammed()) {
+            out.note(Component.translatable("concord.power.jammed"), net.minecraft.ChatFormatting.RED);
+            return out.line("concord.power.label.network", dev.concord.power.Readout.value(Component.translatable("concord.power.parts", n.size())));
+        }
         long id = pos.asLong();
         Map<Long, Double> loads = n.loads();
         long rpm = Math.round(n.speed(id) * 60 / (2 * Math.PI));
         double torque = Power.carried(n, id, loads), rating = n.rating(id);
+        out.line("concord.power.label.speed", dev.concord.power.Readout.value(Component.translatable("concord.power.rpm", rpm)));
         if (!(rating > 0) || Double.isInfinite(rating)) {
-            return Component.translatable("concord.power.reading_unrated", name, rpm, Math.round(torque), n.size());
+            out.line("concord.power.label.torque", dev.concord.power.Readout.value(Component.translatable("concord.power.nm", Math.round(torque))));
+        } else {
+            out.line("concord.power.label.torque", dev.concord.power.Readout.value(
+                    Component.translatable("concord.power.of_rating", Math.round(torque), Math.round(rating))).append(" ")
+                    .append(dev.concord.power.Readout.percent(loads.getOrDefault(id, 0.0))));
         }
-        return Component.translatable("concord.power.reading", name, rpm, Math.round(torque), Math.round(rating),
-                Math.round(100 * loads.getOrDefault(id, 0.0)), n.size());
+        return out.line("concord.power.label.network", dev.concord.power.Readout.value(Component.translatable("concord.power.parts", n.size())));
     }
 }
