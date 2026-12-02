@@ -62,7 +62,7 @@ public final class ConcordCommands {
                                         .executes(ctx -> list(ctx, EntityArgument.getPlayer(ctx, "player"))))))
                 .then(Commands.literal("timetable")
                         .then(Commands.literal("list").executes(ConcordCommands::timetables))
-                        .then(Commands.literal("new").then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.literal("new").then(Commands.argument("name", StringArgumentType.string())
                                 .executes(ConcordCommands::newTimetable)))
                         .then(Commands.literal("add").then(timetableArg()
                                 .then(Commands.argument("kind", StringArgumentType.word())
@@ -73,8 +73,8 @@ public final class ConcordCommands {
                         .then(Commands.literal("clear").then(timetableArg().executes(ConcordCommands::clearTimetable)))
                         .then(Commands.literal("delete").then(timetableArg().executes(ConcordCommands::deleteTimetable)))
                         .then(Commands.literal("assign").then(villagerArg()
-                                .then(Commands.argument("timetable", StringArgumentType.word())
-                                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(timetableNames(ctx.getSource(), true), b))
+                                .then(Commands.argument("timetable", StringArgumentType.string())
+                                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(quoted(timetableNames(ctx.getSource(), true)), b))
                                         .executes(ConcordCommands::assign)))))
                 .then(Commands.literal("market").then(Commands.literal("clear")
                         .executes(ctx -> clearMarket(ctx, null))
@@ -288,8 +288,13 @@ public final class ConcordCommands {
     private static final String STANDARD = "standard";
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> timetableArg() {
-        return Commands.argument("name", StringArgumentType.word())
-                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(timetableNames(ctx.getSource(), false), b));
+        return Commands.argument("name", StringArgumentType.string())
+                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(quoted(timetableNames(ctx.getSource(), false)), b));
+    }
+
+    /** Names as a command takes them: in quotes where they've a space or anything else a bare word can't hold. */
+    private static List<String> quoted(List<String> names) {
+        return names.stream().map(StringArgumentType::escapeIfRequired).toList();
     }
 
     private static List<String> timetableNames(CommandSourceStack src, boolean withStandard) {
@@ -420,8 +425,9 @@ public final class ConcordCommands {
 
     /** A villager of the runner's colony by name; "Ada#2" picks the second Ada when names repeat. */
     private static RequiredArgumentBuilder<CommandSourceStack, String> villagerArg() {
-        return Commands.argument("villager", StringArgumentType.word())
-                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(villagerNames(ctx.getSource()), b));
+        // A quotable string: names are a first name and a surname ("Hale Harrow"), and repeats take #1, #2.
+        return Commands.argument("villager", StringArgumentType.string())
+                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(quoted(villagerNames(ctx.getSource())), b));
     }
 
     private static List<VillagerRecord> villagersOf(ConcordData data, Colony c) {
@@ -460,9 +466,14 @@ public final class ConcordCommands {
             } catch (NumberFormatException ignored) {
             }
         }
-        final String wanted = name;
-        List<VillagerRecord> matches = villagersOf(ConcordData.get(src.getServer()), c).stream()
-                .filter(v -> v.name().equals(wanted)).toList();
+        final String wanted = name.strip();
+        List<VillagerRecord> all = villagersOf(ConcordData.get(src.getServer()), c);
+        List<VillagerRecord> matches = all.stream().filter(v -> v.name().equals(wanted)).toList();
+        // Failing the whole name: whatever its case, then a first name alone ("Hale" for Hale Harrow).
+        if (matches.isEmpty()) matches = all.stream().filter(v -> v.name().equalsIgnoreCase(wanted)).toList();
+        if (matches.isEmpty()) {
+            matches = all.stream().filter(v -> v.name().split(" ")[0].equalsIgnoreCase(wanted)).toList();
+        }
         if (matches.size() > 1 && hash < 0) {
             src.sendFailure(Component.translatable("concord.command.villager.ambiguous", matches.size(), name));
             return Optional.empty();
