@@ -158,16 +158,18 @@ public final class ConcordRegistry {
     public static final DeferredItem<net.minecraft.world.item.Item> FLOUR = ITEMS.registerSimpleItem("flour");
 
     /**
-     * Raw minerals as they come out of the ground, named as the deposit families name them
-     * ({@code data/concord/concord/family}), in the order the creative tab shows them. Coal, diamond,
-     * redstone, obsidian, basalt, amethyst, quartz and gold are vanilla's own items.
+     * Raw minerals as they come out of the ground: every mineral the deposit families name
+     * ({@code data/concord/concord/family}), under the same id, in the order the creative tab shows
+     * them. None is a vanilla item: coal comes as lignite, bituminous coal and anthracite, redstone's
+     * mineral is cinnabar, and gold, diamond, quartz, amethyst, basalt and obsidian are the mod's own.
      */
     public static final List<String> MINERAL_IDS = List.of(
             "hematite", "magnetite", "limonite", "siderite", "pyrite", "chalcopyrite", "malachite", "galena",
             "sphalerite", "cassiterite", "wolframite", "chromite", "pentlandite", "bauxite", "pyrolusite",
-            "placer_gold", "graphite", "sulfur", "peat", "halite", "sylvite", "gypsum", "borax", "nitre",
-            "fluorite", "limestone", "dolomite", "marble", "pumice", "fireclay", "kaolin", "mica", "beryl",
-            "garnet", "jade", "lazurite");
+            "gold", "placer_gold", "cinnabar", "graphite", "sulfur", "peat", "lignite", "bituminous_coal",
+            "anthracite", "halite", "sylvite", "gypsum", "borax", "nitre", "fluorite", "limestone", "dolomite",
+            "marble", "basalt", "obsidian", "pumice", "fireclay", "kaolin", "mica", "quartz", "amethyst",
+            "beryl", "garnet", "jade", "lazurite", "diamond");
 
     public static final java.util.Map<String, DeferredItem<Item>> MINERALS = minerals();
 

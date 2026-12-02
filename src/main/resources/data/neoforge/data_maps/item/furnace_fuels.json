@@ -1,0 +1,13 @@
+{
+  "values": {
+    "concord:lignite": {
+      "burn_time": 800
+    },
+    "concord:bituminous_coal": {
+      "burn_time": 1600
+    },
+    "concord:anthracite": {
+      "burn_time": 2400
+    }
+  }
+}

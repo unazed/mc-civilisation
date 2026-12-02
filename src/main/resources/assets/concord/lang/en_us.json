@@ -826,5 +826,15 @@
   "concord.command.deposit.dug_line": "  %s: %s",
   "concord.command.deposit.surveyed": "Your colony has surveyed chunk %s, %s:",
   "concord.command.deposit.survey_line": "  %s: %s",
-  "concord.command.deposit.reset": "This chunk's deposits are as the seed made them again."
+  "concord.command.deposit.reset": "This chunk's deposits are as the seed made them again.",
+  "item.concord.lignite": "Lignite",
+  "item.concord.bituminous_coal": "Bituminous Coal",
+  "item.concord.anthracite": "Anthracite",
+  "item.concord.cinnabar": "Cinnabar",
+  "item.concord.gold": "Native Gold",
+  "item.concord.diamond": "Rough Diamond",
+  "item.concord.quartz": "Quartz",
+  "item.concord.amethyst": "Amethyst",
+  "item.concord.basalt": "Basalt Rubble",
+  "item.concord.obsidian": "Obsidian Shard"
 }

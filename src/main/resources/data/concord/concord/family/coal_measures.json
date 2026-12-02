@@ -1,6 +1,7 @@
 {
-  "main": "concord:coal",
+  "main": "concord:bituminous_coal",
   "companions": {
+    "concord:lignite": 0.4,
     "concord:fireclay": 0.15,
     "concord:siderite": 0.1
   },

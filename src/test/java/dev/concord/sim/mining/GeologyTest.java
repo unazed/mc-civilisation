@@ -16,7 +16,7 @@ class GeologyTest {
         return new Family(id, main, companions, new double[]{4, 6}, new double[]{100, 400}, new int[]{0, 64}, List.of(), Map.of());
     }
 
-    private static final Family COAL = family("coal_measures", "concord:coal", Map.of("concord:fireclay", 0.15, "concord:siderite", 0.1));
+    private static final Family COAL = family("coal_measures", "concord:bituminous_coal", Map.of("concord:fireclay", 0.15, "concord:siderite", 0.1));
     private static final Family IRON = family("banded_iron", "concord:hematite", Map.of("concord:magnetite", 0.3));
     private static final Family LATERITE = family("laterite", "concord:bauxite", Map.of("concord:hematite", 0.2));
 
@@ -28,8 +28,8 @@ class GeologyTest {
     void anEmptyChunkHasTheVanillaOresAtTrace() {
         List<Lode> lodes = Geology.lodes(List.of(), Map.of());
         assertEquals(8, lodes.size());
-        assertEquals("concord:coal", lodes.get(0).mineral());
-        assertEquals(200, lode(lodes, "concord:coal").left(), 1e-9);
+        assertEquals("concord:bituminous_coal", lodes.get(0).mineral());
+        assertEquals(200, lode(lodes, "concord:bituminous_coal").left(), 1e-9);
         assertEquals(160, lode(lodes, "concord:hematite").left(), 1e-9);
         assertEquals(100, lode(lodes, "concord:malachite").left(), 1e-9);
         assertEquals(5, lode(lodes, "concord:diamond").left(), 1e-9);
@@ -51,11 +51,11 @@ class GeologyTest {
     @Test
     void companionsAreTheFamilyTimesTheirRatio() {
         List<Lode> lodes = Geology.lodes(List.of(new Seam(COAL, 0.8)), Map.of());
-        assertEquals(0.8, lode(lodes, "concord:coal").abundance(), 1e-12);
+        assertEquals(0.8, lode(lodes, "concord:bituminous_coal").abundance(), 1e-12);
         assertEquals(0.12, lode(lodes, "concord:fireclay").abundance(), 1e-12);
         assertEquals(0.08, lode(lodes, "concord:siderite").abundance(), 1e-12);
         // Coal: 200 + 0.8 × (87,500 − 200); fireclay has no trace: 0.12 × 87,500.
-        assertEquals(200 + 0.8 * 87_300, lode(lodes, "concord:coal").start(), 1e-6);
+        assertEquals(200 + 0.8 * 87_300, lode(lodes, "concord:bituminous_coal").start(), 1e-6);
         assertEquals(0.12 * 87_500, lode(lodes, "concord:fireclay").start(), 1e-6);
         assertEquals(0.2 + 1.8 * 0.12, lode(lodes, "concord:fireclay").rate(), 1e-12);
     }
@@ -141,7 +141,7 @@ class GeologyTest {
         assertEquals(1234, s.time());
         assertEquals(Reading.MODERATE, s.reading("concord:hematite"));
         assertEquals(Reading.SOME, s.reading("concord:magnetite"));
-        assertEquals(Reading.TRACE, s.reading("concord:coal"));
+        assertEquals(Reading.TRACE, s.reading("concord:bituminous_coal"));
         assertEquals(Reading.TRACE, s.reading("concord:nothing"));
     }
 }

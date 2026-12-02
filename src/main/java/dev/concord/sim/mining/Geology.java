@@ -24,8 +24,9 @@ public final class Geology {
     public static final double BASE_RATE = 0.2, CORE_RATE = 1.8;
 
     /**
-     * The vanilla ores as the minerals they are away from any deposit (iron's is hematite, copper's
-     * malachite, lapis lazurite, emerald beryl), with their rarity against coal.
+     * The vanilla ores as the minerals they are away from any deposit (coal is bituminous, iron's is
+     * hematite, copper's malachite, redstone's cinnabar, lapis lazurite, emerald beryl), with their
+     * rarity against coal. None of them is a vanilla item.
      */
     private static final Map<String, Double> FUNDAMENTAL = new LinkedHashMap<>();
     /** Rarity of minerals found only in deposits. Placeholders until their chains give them rates. */
@@ -33,17 +34,17 @@ public final class Geology {
     static final double DEFAULT_RARITY = 0.5;
 
     static {
-        FUNDAMENTAL.put("concord:coal", 1.0);
+        FUNDAMENTAL.put("concord:bituminous_coal", 1.0);
         FUNDAMENTAL.put("concord:hematite", 0.8);
         FUNDAMENTAL.put("concord:malachite", 0.5);
-        FUNDAMENTAL.put("concord:redstone", 0.3);
+        FUNDAMENTAL.put("concord:cinnabar", 0.3);
         FUNDAMENTAL.put("concord:lazurite", 0.15);
         FUNDAMENTAL.put("concord:gold", 0.1);
         FUNDAMENTAL.put("concord:beryl", 0.04);
         FUNDAMENTAL.put("concord:diamond", 0.025);
         for (String iron : List.of("magnetite", "limonite", "siderite")) RARITY.put("concord:" + iron, 0.8);
         for (String rock : List.of("limestone", "dolomite", "marble", "basalt", "obsidian", "pumice", "halite", "gypsum",
-                "peat", "bauxite", "kaolin", "fireclay")) RARITY.put("concord:" + rock, 1.0);
+                "peat", "bauxite", "kaolin", "fireclay", "lignite", "anthracite")) RARITY.put("concord:" + rock, 1.0);
         RARITY.put("concord:placer_gold", 0.1);
         for (String gem : List.of("garnet", "jade", "amethyst")) RARITY.put("concord:" + gem, 0.04);
     }

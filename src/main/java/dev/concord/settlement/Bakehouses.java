@@ -84,7 +84,7 @@ public final class Bakehouses {
     public static final String WHEAT = "minecraft:wheat", FLOUR = "concord:flour", BREAD = "minecraft:bread";
 
     /** What a bakehouse burns until its chief chooses. */
-    private static final Set<String> STANDARD_FUELS = Set.of("minecraft:coal", "minecraft:charcoal");
+    private static final Set<String> STANDARD_FUELS = Set.of("minecraft:coal", "minecraft:charcoal", "concord:bituminous_coal");
 
     private record Known(Stations stations, long at) {
     }
@@ -207,7 +207,7 @@ public final class Bakehouses {
         return n;
     }
 
-    /** The fuels a bakehouse may burn (item ids): its chief's choice, else coal and charcoal. */
+    /** The fuels a bakehouse may burn (item ids): its chief's choice, else coal (vanilla's and bituminous) and charcoal. */
     public static Set<String> fuels(ServerLevel level, ConcordData data, BlockPos controller) {
         Set<String> chosen = data.fuels(SettlementService.dimensionId(level), controller);
         return chosen == null ? STANDARD_FUELS : chosen;

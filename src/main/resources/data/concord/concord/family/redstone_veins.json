@@ -1,5 +1,5 @@
 {
-  "main": "concord:redstone",
+  "main": "concord:cinnabar",
   "companions": {
     "concord:sulfur": 0.05
   },

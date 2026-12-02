@@ -12,7 +12,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 
 import java.util.ArrayList;
@@ -26,12 +25,6 @@ import java.util.Optional;
  * a chunk's stock is a number.
  */
 public final class Mines {
-    /** The minerals vanilla already has an item for. Every other mineral is the mod's item of the same id. */
-    private static final Map<String, Item> VANILLA = Map.of(
-            "concord:coal", Items.COAL, "concord:diamond", Items.DIAMOND, "concord:redstone", Items.REDSTONE,
-            "concord:obsidian", Items.OBSIDIAN, "concord:basalt", Items.BASALT, "concord:amethyst", Items.AMETHYST_SHARD,
-            "concord:quartz", Items.QUARTZ, "concord:gold", Items.RAW_GOLD);
-
     private Mines() {
     }
 
@@ -76,10 +69,8 @@ public final class Mines {
         return ConcordData.get(level.getServer()).survey(colony, SettlementService.dimensionId(level), chunk.toLong());
     }
 
-    /** The item a unit of a mineral is, or null if there's none (a data pack's mineral without an item). */
+    /** The item a unit of a mineral is: the mod's item of the same id, or null if there's none (a data pack's mineral). */
     public static Item item(String mineral) {
-        Item vanilla = VANILLA.get(mineral);
-        if (vanilla != null) return vanilla;
         ResourceLocation id = ResourceLocation.tryParse(mineral);
         return id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
     }

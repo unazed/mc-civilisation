@@ -264,9 +264,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   alone: `LabourValue.added`), not the wheat's value. A trace with a bakehouse in it won't replay
   exactly yet (Replay doesn't know processes). The chains page's milling and baking steps are built. Mock-ups of the page, the
   Distribution list and the popup were approved in chat.
-- **Minerals and the creative tab:** the 36 raw minerals the deposit families name that vanilla has no
-  item for are plain items (`ConcordRegistry.MINERAL_IDS`, `MINERALS`; ids match the family files, so
-  `concord:hematite` is the item). Nothing makes or uses them yet. Their 16 × 16 textures are drawn by
+- **Minerals and the creative tab:** every raw mineral the deposit families name is a plain item of
+  the mod (46: `ConcordRegistry.MINERAL_IDS`, `MINERALS`; ids match the family files, so
+  `concord:hematite` is the item). No vanilla resource comes out of the ground (the owner's call):
+  coal is lignite, bituminous coal (the main mineral of coal measures and the trace one) and
+  anthracite (a companion in metamorphic belts), redstone's mineral is cinnabar, and gold ("Native
+  Gold"), diamond ("Rough Diamond"), quartz, amethyst, basalt and obsidian are the mod's own items.
+  The three coals are furnace fuels (`data/neoforge/data_maps/item/furnace_fuels.json`: 800, 1600,
+  2400 ticks); a bakehouse burns bituminous by default beside vanilla coal and charcoal, the other
+  two once allowed in its screen. Nothing else makes or uses the minerals yet. Their 16 × 16 textures are drawn by
   `tools/textures/minerals.py` (Pillow; `python tools/textures/minerals.py <dir>` writes the PNGs and a
   `_sheet.png` at 8× to look at): change a mineral there and copy its PNG into `textures/item`. Every
   item of the mod is in the Concord creative tab (`ConcordRegistry.TAB`): add new ones to its list.
@@ -284,17 +290,16 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   companion that × its ratio, the richest family counts; `Lode`: start, left, abundance now, rate
   0.2 + 1.8a, `less`), `Digging` (`PER_HOUR` 8 units a miner-hour at rate 1, a placeholder; `natural`
   shares, `shares` from a mix, `dig`), `Reading` (the verbal scale) and `Survey` (a chunk's
-  abundances as they were when looked at). The vanilla ores' trace minerals are hematite (iron),
-  malachite (copper), lazurite (lapis) and beryl (emerald) beside coal, redstone, gold and diamond;
+  abundances as they were when looked at). The vanilla ores' trace minerals are bituminous coal, hematite
+  (iron), malachite (copper), cinnabar (redstone), lazurite (lapis), gold, beryl (emerald) and diamond;
   rarities beyond the design page's eight are placeholders in `Geology`. `ConcordData.taken` (per
   dimension and chunk, by mineral: only what's been taken is saved) and `Colony`'s surveys;
-  `settlement/Mines` (`lodes`, `dig`, `survey`, `known`, `item`: coal, diamond, redstone, obsidian,
-  basalt, amethyst, quartz and gold are vanilla's items, raw gold for gold). `/concord deposit
+  `settlement/Mines` (`lodes`, `dig`, `survey`, `known`, `item`: the mod's item of the mineral's id). `/concord deposit
   here|dig <hours>|survey|reset` works the chunk you stand in. Next: slice 2, the prospector's pick
   (the clicked chunk, a verbal reading, writes the colony's survey); slice 3, the mine (controller,
   shaft check, miner profession in `Professions`, `MinerWork`, exports by the logistics rules, its
-  screen after a mock-up). Open: hematite, malachite, lazurite and beryl have no use yet, so a
-  trace mine's only useful output today is coal.
+  screen after a mock-up). Open: only the coals have a use yet (fuel); bread's labour
+  value still prices its fuel as vanilla coal or charcoal (`Economy.RecipeBook`).
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

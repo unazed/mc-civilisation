@@ -256,6 +256,15 @@ P = {
     'pentlandite': R('#262015', '#5a4c34', '#84744e', '#aa9a6c', '#ccbe90', '#f2e9c6'),
     'jade': R('#0a2715', '#1c5430', '#2c7844', '#48a060', '#7cc48c', '#c4ecc8'),
     'pumice': R('#46443f', '#8a8680', '#a4a09a', '#bcb8b2', '#d2cec8', '#e8e6e0'),
+    'lignite': R('#1c1209', '#3a2614', '#523621', '#6b482e', '#86603f', '#a98258'),
+    'bituminous_coal': R('#050506', '#141416', '#222327', '#33353b', '#50535c', '#8d92a0'),
+    'anthracite': R('#020203', '#0d0e12', '#191b22', '#2a2e3a', '#4c5468', '#c4d0ea'),
+    'cinnabar': R('#33060a', '#6e0e14', '#a3161c', '#cf2a26', '#ea5a44', '#ffb09a'),
+    'gold': R('#4a2c04', '#8c5c0c', '#c48c14', '#ecb824', '#fcdc58', '#fff8b8'),
+    'diamond': R('#2e5466', '#74a6ba', '#a2cfe0', '#c6e6f2', '#e2f5fb', '#ffffff'),
+    'amethyst': R('#1c0a36', '#3e1c74', '#5e30a4', '#8450cc', '#ae84e8', '#e4d0fc'),
+    'basalt': R('#101114', '#26282d', '#363940', '#494d55', '#61656e', '#8a8f99'),
+    'obsidian': R('#020104', '#0c0814', '#161022', '#261c3a', '#4a3c6c', '#c8bcf0'),
 }
 
 
@@ -679,16 +688,174 @@ def m_pumice(c):
     c.paint(s, P['pumice'])
 
 
+def prism(cx, top, base, w, tip=None, slant=0.0, lv=(5, 4, 2)):
+    """A six-sided crystal standing up: a pointed top, light on the left face and dark on the right."""
+    s = {}
+    tip = tip if tip is not None else (w + 1) // 2
+    for y in range(top, base + 1):
+        k = y - top
+        half = min(w / 2.0, (k + 1) * (w / 2.0) / max(1, tip)) if k < tip else w / 2.0
+        off = int(round((base - y) * slant))
+        x0, x1 = int(round(cx - half)), int(round(cx + half)) - 1
+        for x in range(x0, x1 + 1):
+            u = (x - x0) / max(1, x1 - x0) if x1 > x0 else 0.0
+            v = lv[0] if u < 0.34 else (lv[1] if u < 0.67 else lv[2])
+            if k < tip and u >= 0.34:
+                v = max(1, v - 1) if u >= 0.67 else lv[0]
+            s[(x + off, y)] = v
+    return s
+
+
+def m_lignite(c):
+    rng = random.Random(61)
+    s = box(1, 7, 10, 6, 3, lv=(4, 3, 2))
+    for p in list(s):
+        if p[1] in (9, 11) and p[0] < 11:
+            s[p] = max(1, s[p] - 1)
+        elif rng.random() < 0.18:
+            s[p] = max(1, s[p] - 1)
+    for p in ((3, 8), (7, 10), (5, 12), (9, 8)):
+        if p in s:
+            s[p] = 5
+    c.paint(s, P['lignite'])
+
+
+def m_bituminous_coal(c):
+    rng, s = chunk('bituminous_coal', 63, rx=6.2, ry=5.2, n=6, k=6, jit=0.18, jitter=0.6, rot=0.4)
+    for p in list(s):
+        s[p] = max(1, s[p] - 1)
+    # bright and dull bands
+    for (x, y) in list(s):
+        if y % 4 == 1 and (x + y) % 6 != 0 and (x - 1, y) in s and (x + 1, y) in s:
+            s[(x, y)] = min(5, s[(x, y)] + 2)
+    for p in ((5, 4), (6, 4)):
+        if p in s:
+            s[p] = 5
+    c.paint(s, P['bituminous_coal'])
+
+
+def m_anthracite(c):
+    rng, s = chunk('anthracite', 67, rx=6.0, ry=5.4, n=6, k=5, jit=0.24, jitter=1.4, rot=1.0)
+    for p in ((4, 5), (5, 4), (6, 4), (5, 5), (9, 7), (10, 7), (7, 10)):
+        if p in s:
+            s[p] = 5
+    for p in ((6, 5), (10, 8)):
+        if p in s:
+            s[p] = hexc('#ffffff')
+    c.paint(s, P['anthracite'])
+
+
+def m_cinnabar(c):
+    rng = random.Random(71)
+    c.paint(facets(rng, blob(rng, 7.5, 10.5, 6.4, 3.8, 9, 0.18), 6, 0.6), P['rock'])
+    for (cx, cy, rx, ry, sd) in ((5.5, 7.0, 4.0, 3.6, 2), (10.5, 8.0, 3.2, 3.0, 5), (8.0, 4.5, 2.6, 2.2, 9)):
+        rr = random.Random(sd)
+        c.paint(facets(rr, blob(rr, cx, cy, rx, ry, 6, 0.2, 0.4), 5, 1.0), P['cinnabar'])
+    for p in ((4, 5), (9, 6), (7, 3)):
+        c.px[p] = P['cinnabar'][5]
+
+
+def m_gold(c):
+    rng = random.Random(73)
+    c.paint(facets(rng, blob(rng, 7.5, 8.5, 6.3, 5.2, 8, 0.2, 0.3), 7, 0.7), P['quartz'])
+    # gold running through the quartz like a branching wire
+    for (x, y, dx, dy, n) in ((3, 11, 1, -1, 9), (6, 8, 1, 0, 5), (7, 7, 0, -1, 4), (9, 10, 1, 1, 3), (5, 9, -1, -1, 3)):
+        for i in range(n):
+            for q, v in (((x, y), 4), ((x + 1, y), 3)):
+                if q in c.px and c.px[q] != P['quartz'][0]:
+                    c.px[q] = P['gold'][v]
+            x += dx
+            y += dy
+    for p in ((5, 9), (8, 6), (10, 4), (7, 5)):
+        if p in c.px and c.px[p] != P['quartz'][0]:
+            c.px[p] = P['gold'][5]
+    for p in ((4, 11), (9, 9), (11, 11)):
+        if p in c.px and c.px[p] != P['quartz'][0]:
+            c.px[p] = P['gold'][2]
+
+
+def m_diamond(c):
+    s = {}
+    x, top, h = 7, 2, 6
+    for j in range(h):
+        for i in range(-j, j + 2):
+            s[(x + i, top + j)] = 5 if i <= 0 else (4 if i <= (j + 1) // 2 else 3)
+    for j in range(h):
+        w = h - 1 - j
+        for i in range(-w, w + 2):
+            s[(x + i, top + h + j)] = 3 if i < -w // 2 else (2 if i <= 0 else 1)
+    c.paint(s, P['diamond'])
+    for p in ((6, 4), (5, 6), (6, 5)):
+        c.px[p] = hexc('#ffffff')
+    for i in range(-4, 6):
+        if (x + i, top + h) in s:
+            c.px[(x + i, top + h)] = P['diamond'][3 if i > 0 else 5]
+
+
+def m_quartz(c):
+    rng = random.Random(77)
+    for args in ((3, 5, 13, 3, 2, -0.12), (12, 6, 13, 3, 2, 0.12), (10, 3, 13, 4, 2, 0.0), (6, 1, 13, 5, 3, 0.0)):
+        c.paint(prism(args[0], args[1], args[2], args[3], args[4], args[5]), P['quartz'])
+    c.paint(facets(rng, blob(rng, 7.5, 13.2, 6.6, 1.8, 10, 0.1), 5, 0.5), P['rock'])
+
+
+def m_amethyst(c):
+    rng = random.Random(79)
+    c.paint(facets(rng, blob(rng, 7.5, 11.5, 6.6, 3.2, 10, 0.14), 6, 0.6), P['rock'])
+    for args in ((2, 6, 11, 3, 2, 0.0), (13, 7, 11, 3, 2, 0.0), (10, 4, 11, 4, 2, 0.0), (5, 3, 11, 4, 2, 0.0), (8, 6, 12, 3, 2, 0.0)):
+        c.paint(prism(args[0], args[1], args[2], args[3], args[4], args[5]), P['amethyst'])
+    for p in ((4, 5), (9, 6), (7, 8)):
+        if p in c.px:
+            c.px[p] = hexc('#ffffff')
+
+
+def m_basalt(c):
+    # columns, six-sided, seen a little from above
+    for (x, top, w) in ((1, 6, 5), (10, 5, 5), (5, 3, 6)):
+        s = {}
+        for i in range(w):
+            for y in range(top + 2, 14):
+                s[(x + i, y)] = 4 if i < w // 3 + 1 else (3 if i < w - 1 else 2)
+        for i in range(w):
+            s[(x + i, top + 1)] = 5
+        for i in range(1, w - 1):
+            s[(x + i, top)] = 5
+            s[(x + i, top + 2)] = 5 if i < w // 2 else 4
+        for i in range(w):
+            if (x + i, 13) in s:
+                s[(x + i, 13)] = max(1, s[(x + i, 13)] - 1)
+        c.paint(s, P['basalt'])
+    for p in ((6, 9), (2, 10), (12, 11), (8, 12)):
+        c.px[p] = P['basalt'][1]
+
+
+def m_obsidian(c):
+    rng = random.Random(83)
+    pts = [(2.0, 11.5), (4.0, 4.0), (8.5, 1.5), (13.5, 6.0), (12.0, 12.5), (6.0, 14.0)]
+    m = tidy({(x, y) for y in range(1, 15) for x in range(1, 15) if inside(pts, x + 0.5, y + 0.5)})
+    s = facets(rng, m, 4, 0.6)
+    # shell-like fracture: curved bright ribs
+    for (x, y) in list(s):
+        d = math.hypot(x - 11.0, y - 12.0)
+        if int(d) % 3 == 0 and d > 2:
+            s[(x, y)] = min(5, s[(x, y)] + 1)
+    for p in ((5, 5), (6, 4), (7, 3), (5, 6), (8, 3)):
+        if p in s:
+            s[p] = 5
+    c.paint(s, P['obsidian'])
+    c.px[(6, 5)] = hexc('#ffffff')
+
+
 ORDER = ['hematite', 'magnetite', 'limonite', 'siderite', 'pyrite', 'chalcopyrite', 'malachite', 'galena',
          'sphalerite', 'cassiterite', 'wolframite', 'chromite', 'pentlandite', 'bauxite', 'pyrolusite',
-         'placer_gold', 'graphite', 'sulfur', 'peat', 'halite', 'sylvite', 'gypsum', 'borax', 'nitre',
-         'fluorite', 'limestone', 'dolomite', 'marble', 'pumice', 'fireclay', 'kaolin', 'mica',
-         'beryl', 'garnet', 'jade', 'lazurite']
+         'gold', 'placer_gold', 'cinnabar', 'graphite', 'sulfur', 'peat', 'lignite', 'bituminous_coal', 'anthracite', 'halite', 'sylvite', 'gypsum', 'borax', 'nitre',
+         'fluorite', 'limestone', 'dolomite', 'marble', 'basalt', 'obsidian', 'pumice', 'fireclay', 'kaolin', 'mica',
+         'quartz', 'amethyst', 'beryl', 'garnet', 'jade', 'lazurite', 'diamond']
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'out'
     os.makedirs(out, exist_ok=True)
-    S, cols = 8, 9
+    S, cols = 8, 10
     cellw, cellh = N * S + 24, N * S + 30
     rows = (len(ORDER) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * cellw, rows * cellh * 2), (139, 139, 139))

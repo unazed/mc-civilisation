@@ -2,7 +2,8 @@
   "main": "concord:marble",
   "companions": {
     "concord:lazurite": 0.1,
-    "concord:graphite": 0.1
+    "concord:graphite": 0.1,
+    "concord:anthracite": 0.25
   },
   "density": [
     1,
