@@ -55,6 +55,7 @@ public final class Access {
         bus.addListener(ServerStoppedEvent.class, e -> {
             REACH.clear();
             PLANNERS.clear();
+            Rooms.clear();
         });
         bus.addListener(LevelEvent.Unload.class, e -> {
             if (e.getLevel() instanceof ServerLevel sl) PLANNERS.remove(sl);

@@ -203,7 +203,9 @@ public final class Unseen {
                 w.walkLeft = Double.NaN;
             }
             work.renew(level, hands);
-            if (Double.isNaN(w.walkLeft)) {
+            if (Double.isNaN(w.walkLeft) && Rooms.inPlace(level, Shifts.workingAt(level, v), work.target(), null)) {
+                w.walkLeft = 0; // a stockpile sharing the bakehouse's room: no walk
+            } else if (Double.isNaN(w.walkLeft)) {
                 double blocks = Walking.length(level, w.at, work.target().key());
                 if (Double.isNaN(blocks)) {
                     work.giveUp(level, data, s, v, hands, w.at);

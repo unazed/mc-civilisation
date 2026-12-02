@@ -94,7 +94,8 @@ public class BakeWorkGoal extends Goal implements Described {
         BlockPos look = target.blocks().get(target.blocks().size() - 1);
         villager.getLookControl().setLookAt(look.getX() + 0.5, look.getY() + 0.5, look.getZ() + 0.5);
         work.renew(c.level(), villager);
-        if (!near(target)) {
+        BlockPos own = dev.concord.settlement.Shifts.workingAt(c.level(), c.v());
+        if (!near(target) && !dev.concord.settlement.Rooms.inPlace(c.level(), own, target, villager.blockPosition())) {
             if (++walking > WALK_LIMIT) {
                 giveUp(c);
             } else if (villager.getNavigation().isDone() && Access.canPlan(villager)) {
