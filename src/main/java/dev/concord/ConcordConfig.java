@@ -251,6 +251,14 @@ public final class ConcordConfig {
             .comment("Hours asleep, in one stretch, that take restPerSleep off.")
             .defineInRange("sleepHours", 1.0, 0.1, 24.0);
 
+    public static final ModConfigSpec.IntValue BED_HOUR = BUILDER
+            .comment("Clock hour villagers go to bed when they've no work on (work in these hours comes first).")
+            .defineInRange("bedHour", 22, 0, 23);
+
+    public static final ModConfigSpec.IntValue WAKE_HOUR = BUILDER
+            .comment("Clock hour villagers get up, and the hour of the sitting on waking.")
+            .defineInRange("wakeHour", 6, 0, 23);
+
     public static final ModConfigSpec.ConfigValue<java.util.List<? extends Integer>> NIGHT_HOURS = BUILDER
             .comment("The antisocial hours: work in them tires more (start, end; end may be past midnight).")
             .defineList("nightHours", java.util.List.of(22, 6), () -> 22, o -> o instanceof Integer i && i >= 0 && i <= 24);
@@ -274,6 +282,12 @@ public final class ConcordConfig {
     public static final ModConfigSpec.DoubleValue STRAIN_SLACK = BUILDER
             .comment("How far past the threshold a day's fatigue can peak and still not count as a strained day.")
             .defineInRange("strainSlack", 1.0, 0.0, 1000.0);
+
+    /** Whether a clock hour is in bed: from bedHour to wakeHour. */
+    public static boolean bedtime(int hour) {
+        int bed = BED_HOUR.get(), wake = WAKE_HOUR.get();
+        return bed != wake && dev.concord.sim.Timetables.covers(dev.concord.sim.Timetables.mask(bed, wake), hour);
+    }
 
     /** Whether a clock hour is one of the night's antisocial hours. */
     public static boolean antisocial(int hour) {
@@ -331,8 +345,8 @@ public final class ConcordConfig {
     }
 
     public static final ModConfigSpec.IntValue DAY_START = BUILDER
-            .comment("Clock hour the standard work day starts (it lasts productivity.fatigue.baselineHours).")
-            .defineInRange("standardStart", 6, 0, 23);
+            .comment("Clock hour the standard work day starts (it lasts productivity.fatigue.baselineHours, and an hour more when the meal falls inside it).")
+            .defineInRange("standardStart", 9, 0, 23);
 
     /** Each profession's working hours ("&lt;block&gt;Hours": farmHours, bakeHours, studyHours), by its timetable block kind. */
     private static final java.util.Map<String, ModConfigSpec.ConfigValue<java.util.List<? extends Integer>>> HOURS = hoursSettings();

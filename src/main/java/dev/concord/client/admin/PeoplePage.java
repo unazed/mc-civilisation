@@ -275,7 +275,7 @@ public final class PeoplePage implements Page {
             g.drawString(font, name, x + 70, y, GREY);
         }
         y += ROW + 6;
-        TimetablesPage.strip(g, ui, tt, t, x, y, Math.max(1, Math.min(8, d.w() / 24)), true);
+        TimetablesPage.strip(g, ui, tt, t.day(tt.today()), x, y, Math.max(1, Math.min(8, d.w() / 24)), true, true, true);
     }
 
     /** "Walking  1.4 h a day" (amber when it takes over a tenth of the shift): hover for the legs, click to see them walked in the world. */
@@ -478,7 +478,7 @@ public final class PeoplePage implements Page {
                     ? Component.translatable("concord.screen.timetables.standard") : (Component) Component.literal(n)).toList();
             UUID villager = timetableOf;
             ui.popup(new Popup(timetableLink.x(), timetableLink.bottom() + 2, labels, names.indexOf(tt.of(villager).name()),
-                    i -> PacketDistributor.sendToServer(new dev.concord.network.TimetableActionPayload(names.get(i), "assign", 0, "", villager))));
+                    i -> PacketDistributor.sendToServer(new dev.concord.network.TimetableActionPayload(names.get(i), "assign", 0, 0, "", villager))));
             return true;
         }
         Rect body = a.below(ROW + 6, 0);

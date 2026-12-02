@@ -615,15 +615,14 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                 MealView::new);
     }
 
-    /** A timetable: name ("" for the standard day), blocks, the villagers on it, and the sittings it gives. */
-    public record TimetableView(String name, List<BlockView> blocks, List<UUID> members, List<MealView> meals, int meal) {
-        public static final StreamCodec<ByteBuf, TimetableView> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8, TimetableView::name,
-                BlockView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::blocks,
-                UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::members,
-                MealView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::meals,
-                ByteBufCodecs.VAR_INT, TimetableView::meal,
-                TimetableView::new);
+    /** A day of a timetable: its blocks, the sittings it gives, and its meal hour. */
+    public record DayView(List<BlockView> blocks, List<MealView> meals, int meal) {
+        public static final DayView EMPTY = new DayView(List.of(), List.of(), 12);
+        public static final StreamCodec<ByteBuf, DayView> STREAM_CODEC = StreamCodec.composite(
+                BlockView.STREAM_CODEC.apply(ByteBufCodecs.list()), DayView::blocks,
+                MealView.STREAM_CODEC.apply(ByteBufCodecs.list()), DayView::meals,
+                ByteBufCodecs.VAR_INT, DayView::meal,
+                DayView::new);
 
         /** The meal hour as a block, for showing. */
         public BlockView mealBlock() {
@@ -637,19 +636,34 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         }
     }
 
+    /** A timetable: name ("" for the standard week), its seven days, and the villagers on it. */
+    public record TimetableView(String name, List<DayView> days, List<UUID> members) {
+        public static final StreamCodec<ByteBuf, TimetableView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, TimetableView::name,
+                DayView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::days,
+                UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::members,
+                TimetableView::new);
+
+        public DayView day(int day) {
+            return days.isEmpty() ? DayView.EMPTY : days.get(Math.floorMod(day, days.size()));
+        }
+    }
+
     /**
-     * Whether the colony has Timekeeping, the standard day, its timetables, the standard day's
-     * length in hours, and the hours each profession's workplaces can be worked (masks, in Professions.ALL's order).
+     * Whether the colony has Timekeeping, the standard week, its timetables, the standard day's
+     * length in hours, the hours each profession's workplaces can be worked (masks, in
+     * Professions.ALL's order), and the day of the week it is.
      */
     public record TimetablesView(boolean unlocked, TimetableView standard, List<TimetableView> list, double dayHours,
-                                 List<Integer> windows) {
-        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of(), List.of(), 12), List.of(), 8, List.of());
+                                 List<Integer> windows, int today) {
+        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of()), List.of(), 8, List.of(), 0);
         public static final StreamCodec<ByteBuf, TimetablesView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, TimetablesView::unlocked,
                 TimetableView.STREAM_CODEC, TimetablesView::standard,
                 TimetableView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetablesView::list,
                 ByteBufCodecs.DOUBLE, TimetablesView::dayHours,
                 ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), TimetablesView::windows,
+                ByteBufCodecs.VAR_INT, TimetablesView::today,
                 TimetablesView::new);
 
         /** The hours a block kind's workplaces can be worked (a profession's block kind), or 0. */
@@ -671,8 +685,8 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
             return dev.concord.sim.Timetables.effective(b.block(), byBlock());
         }
 
-        /** Hours of a timetable that count. */
-        public int hours(TimetableView t) {
+        /** Hours of a day that count. */
+        public int hours(DayView t) {
             int m = 0;
             for (BlockView b : t.blocks()) m |= effective(b);
             return dev.concord.sim.Timetables.hours(m & ~(1 << Math.floorMod(t.meal(), 24)));
@@ -690,14 +704,17 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         for (Settlement s : data.settlementsOf(colony)) all.addAll(data.villagersOf(s));
         boolean unlocked = dev.concord.settlement.Shifts.timekeeping(colony);
         List<TimetableView> list = new ArrayList<>();
-        for (dev.concord.sim.Timetables.Timetable t : colony.timetables()) {
+        for (dev.concord.sim.Timetables.Week t : colony.timetables()) {
             List<UUID> members = new ArrayList<>();
             for (VillagerRecord v : all) if (unlocked && v.timetable().equals(t.name())) members.add(v.id());
-            list.add(new TimetableView(t.name(), blocks(t), members, meals(t), t.meal()));
+            list.add(new TimetableView(t.name(), days(t), members));
         }
-        return new TimetablesView(unlocked, new TimetableView("", blocks(dev.concord.settlement.Shifts.standard()), List.of(),
-                meals(dev.concord.settlement.Shifts.standard()), dev.concord.settlement.Shifts.standard().meal()), list,
-                ConcordConfig.FATIGUE_BASELINE.get(), List.copyOf(ConcordConfig.windows().values()));
+        return new TimetablesView(unlocked, new TimetableView("", days(dev.concord.settlement.Shifts.standardWeek()), List.of()), list,
+                ConcordConfig.FATIGUE_BASELINE.get(), List.copyOf(ConcordConfig.windows().values()), dev.concord.settlement.Shifts.today());
+    }
+
+    private static List<DayView> days(dev.concord.sim.Timetables.Week w) {
+        return w.days().stream().map(t -> new DayView(blocks(t), meals(t), t.meal())).toList();
     }
 
     private static List<MealView> meals(dev.concord.sim.Timetables.Timetable t) {

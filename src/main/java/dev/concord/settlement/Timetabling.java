@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** Changes to a colony's timetables from the admin menu. Edits that would make a timetable invalid are ignored. */
+/** Changes to a colony's timetables from the admin menu, a day of a week at a time. Edits that would make a day invalid are ignored. */
 public final class Timetabling {
     /** Longest timetable name. */
     public static final int NAME_MAX = 24;
@@ -33,7 +33,7 @@ public final class Timetabling {
         switch (p.action()) {
             case "new" -> {
                 String n = p.value().strip();
-                if (nameOk(c, n)) data.putTimetable(c, new Timetables.Timetable(n, List.of(), dev.concord.ConcordConfig.MEAL_HOUR.get()));
+                if (nameOk(c, n)) data.putTimetable(c, Timetables.Week.of(new Timetables.Timetable(n, List.of(), dev.concord.ConcordConfig.MEAL_HOUR.get())));
             }
             case "rename" -> c.timetable(name).ifPresent(t -> {
                 String n = p.value().strip();
@@ -41,7 +41,7 @@ public final class Timetabling {
                 List<VillagerRecord> on = new ArrayList<>();
                 for (var s : data.settlementsOf(c)) for (VillagerRecord v : data.villagersOf(s)) if (v.timetable().equals(name)) on.add(v);
                 data.removeTimetable(c, name);
-                data.putTimetable(c, new Timetables.Timetable(n, t.blocks(), t.meal()));
+                data.putTimetable(c, t.named(n));
                 for (VillagerRecord v : on) data.setTimetable(v, n);
             });
             case "delete" -> data.removeTimetable(c, name);
@@ -49,11 +49,24 @@ public final class Timetabling {
                     .filter(v -> data.settlement(v.settlementId()).map(s -> s.colonyId().equals(c.id())).orElse(false))
                     .filter(v -> name.isEmpty() || c.timetable(name).isPresent())
                     .ifPresent(v -> data.setTimetable(v, name));
-            default -> c.timetable(name).flatMap(t -> edit(t, p.action(), p.index())).ifPresent(t -> data.putTimetable(c, t));
+            case "copy" -> c.timetable(name).filter(w -> ok(p.day())).ifPresent(w -> {
+                Timetables.Week next = w;
+                for (char ch : p.value().toCharArray()) {
+                    if (ch >= '0' && ch < '0' + Timetables.DAYS) next = next.with(ch - '0', w.day(p.day()));
+                }
+                if (!next.equals(w)) data.putTimetable(c, next);
+            });
+            default -> c.timetable(name).filter(w -> ok(p.day()))
+                    .flatMap(w -> edit(w.day(p.day()), p.action(), p.index()).map(t -> w.with(p.day(), t)))
+                    .ifPresent(w -> data.putTimetable(c, w));
         }
     }
 
-    /** The timetable after a block edit, or empty if the edit isn't allowed. */
+    private static boolean ok(int day) {
+        return day >= 0 && day < Timetables.DAYS;
+    }
+
+    /** A day after a block edit, or empty if the edit isn't allowed. */
     static Optional<Timetables.Timetable> edit(Timetables.Timetable t, String action, int index) {
         List<Timetables.Block> blocks = new ArrayList<>(t.blocks());
         if (action.equals("add_block")) {

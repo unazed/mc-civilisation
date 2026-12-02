@@ -14,10 +14,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * When villagers work, and where. A villager keeps the standard day (one job block of
+ * When villagers work, and where. A villager keeps the standard week (every day one job block of
  * baselineHours from standardStart) unless their colony has Timekeeping and has put them on one
- * of its timetables. A block's hours only count inside its workplace's window (its profession's
- * working hours: farms by day, desks into the evening, bakehouses at any hour).
+ * of its timetables, a week of days each. A block's hours only count inside its workplace's window
+ * (its profession's working hours: farms by day, desks into the evening, bakehouses at any hour).
+ * What they do now is today's day of their week; a day off leaves their workplaces short.
  */
 public final class Shifts {
     private Shifts() {
@@ -27,15 +28,41 @@ public final class Shifts {
         return Timetables.standard(ConcordConfig.DAY_START.get(), ConcordConfig.FATIGUE_BASELINE.get(), ConcordConfig.MEAL_HOUR.get());
     }
 
+    /** The day of the week it is (0 to 6, from 06:00): kept by Meals every tick, for code without a level. */
+    private static volatile int today;
+
+    public static int today() {
+        return today;
+    }
+
+    static void today(ServerLevel overworld) {
+        today = Timetables.day(overworld.getDayTime());
+    }
+
+    public static Timetables.Week standardWeek() {
+        return Timetables.Week.of(standard());
+    }
+
     public static boolean timekeeping(Colony c) {
         return c.research().done().contains(Techs.TIMEKEEPING.id());
     }
 
-    public static Timetables.Timetable of(ConcordData data, VillagerRecord v) {
-        if (v.timetable().isEmpty()) return standard();
+    /** The week they keep. */
+    public static Timetables.Week week(ConcordData data, VillagerRecord v) {
+        if (v.timetable().isEmpty()) return standardWeek();
         Optional<Colony> c = data.settlement(v.settlementId()).flatMap(s -> data.colony(s.colonyId()));
-        if (c.isEmpty() || !timekeeping(c.get())) return standard();
-        return c.get().timetable(v.timetable()).orElse(standard());
+        if (c.isEmpty() || !timekeeping(c.get())) return standardWeek();
+        return c.get().timetable(v.timetable()).orElse(standardWeek());
+    }
+
+    /** Today's day of their week. */
+    public static Timetables.Timetable of(ConcordData data, VillagerRecord v) {
+        return week(data, v).day(today);
+    }
+
+    /** The day before today's of their week. */
+    public static Timetables.Timetable yesterday(ConcordData data, VillagerRecord v) {
+        return week(data, v).day(today - 1);
     }
 
     /** The hours a workplace can be worked: its profession's window. */
@@ -47,9 +74,9 @@ public final class Shifts {
         return Timetables.hour(level.getDayTime());
     }
 
-    /** Where block i of a timetable sends this villager, or null. */
-    private static BlockPos place(VillagerRecord v, Timetables.Block b, int i) {
-        return b.kind().equals(Timetables.JOB) ? v.workplace() : v.shiftPlace(i);
+    /** Where block i of a day of their week sends this villager, or null. */
+    public static BlockPos place(VillagerRecord v, Timetables.Block b, int day, int i) {
+        return b.kind().equals(Timetables.JOB) ? v.workplace() : v.shiftPlace(Timetables.slot(day, i));
     }
 
     /** Where they're working right now, or null if they're off. */
@@ -57,7 +84,7 @@ public final class Shifts {
         return workingAt(level, v, hour(level));
     }
 
-    /** Where they'd be working at this clock hour, or null if they'd be off. */
+    /** Where they'd be working at this clock hour today, or null if they'd be off. */
     public static BlockPos workingAt(ServerLevel level, VillagerRecord v, int hour) {
         ConcordData data = ConcordData.get(level.getServer());
         Timetables.Timetable t = of(data, v);
@@ -65,32 +92,45 @@ public final class Shifts {
         for (int i = 0; i < blocks.size(); i++) {
             Timetables.Block b = blocks.get(i);
             if (!Timetables.covers(t.work(b), hour)) continue;
-            BlockPos p = place(v, b, i);
+            BlockPos p = place(v, b, today, i);
             if (p != null && level.isLoaded(p) && Timetables.covers(window(level, p), hour)) return p;
         }
         return null;
     }
 
-    /** Hours a day their timetable puts them at this workplace (inside its window). */
+    /** Hours today their timetable puts them at this workplace (inside its window). */
     public static int hoursAt(ServerLevel level, ConcordData data, VillagerRecord v, BlockPos pos) {
         int mask = 0;
         Timetables.Timetable t = of(data, v);
         List<Timetables.Block> blocks = t.blocks();
         for (int i = 0; i < blocks.size(); i++) {
-            if (pos.equals(place(v, blocks.get(i), i))) mask |= t.work(blocks.get(i));
+            if (pos.equals(place(v, blocks.get(i), today, i))) mask |= t.work(blocks.get(i));
         }
         return Timetables.hours(mask & window(level, pos));
     }
 
-    /** Every workplace they're down for, their job first. */
+    /** Every workplace they're down for in their week: their job first, then today's, then the other days'. */
     public static List<BlockPos> placesOf(ConcordData data, VillagerRecord v) {
+        Timetables.Week w = week(data, v);
         List<BlockPos> out = new ArrayList<>();
-        List<Timetables.Block> blocks = of(data, v).blocks();
+        if (w.hasJob() && v.workplace() != null) out.add(v.workplace());
+        for (int d = 0; d < Timetables.DAYS; d++) add(out, v, w, today + d);
+        return out;
+    }
+
+    /** The workplaces today's day sends them to, in its blocks' order. */
+    public static List<BlockPos> placesToday(ConcordData data, VillagerRecord v) {
+        List<BlockPos> out = new ArrayList<>();
+        add(out, v, week(data, v), today);
+        return out;
+    }
+
+    private static void add(List<BlockPos> out, VillagerRecord v, Timetables.Week w, int day) {
+        List<Timetables.Block> blocks = w.day(day).blocks();
         for (int i = 0; i < blocks.size(); i++) {
-            BlockPos p = place(v, blocks.get(i), i);
+            BlockPos p = place(v, blocks.get(i), Math.floorMod(day, Timetables.DAYS), i);
             if (p != null && !out.contains(p)) out.add(p);
         }
-        return out;
     }
 
     public static boolean employed(ConcordData data, VillagerRecord v) {

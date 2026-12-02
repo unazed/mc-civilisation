@@ -80,7 +80,7 @@ public final class Traces {
         return new Trace.Settings(ConcordConfig.hunger(), ConcordConfig.market(), ConcordConfig.MEAL_POINTS.get(),
                 ConcordConfig.MEAL_HISTORY.get(), ConcordConfig.DEMAND_WEIGHT.get(), ConcordConfig.WAGE_SHARE.get(),
                 ConcordConfig.WAGE_UNWANTED.get(), ConcordConfig.PAY_CAP.get(), ConcordConfig.PAY_HISTORY.get(),
-                ConcordConfig.BASE_MEAL_HOURS.get(), ConcordConfig.BASE_ITEM_HOURS.get(), ConcordConfig.DAY_START.get(),
+                ConcordConfig.BASE_MEAL_HOURS.get(), ConcordConfig.BASE_ITEM_HOURS.get(), ConcordConfig.WAKE_HOUR.get(),
                 ConcordConfig.HUNGER_FALLBACK.get(), ConcordConfig.HUNGER_MID_MEAL.get(),
                 ConcordConfig.window(dev.concord.sim.Professions.FARMER), ConcordConfig.window(dev.concord.sim.Professions.SCHOLAR), true);
     }

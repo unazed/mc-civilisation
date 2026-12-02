@@ -122,4 +122,46 @@ class TimetablesTest {
         assertEquals(1, ShiftAllocation.openings(16, 8, 8));
         assertEquals(0, ShiftAllocation.openings(16, 20, 8));
     }
+
+    @Test
+    void daysOfTheWeekStartAtSix() {
+        assertEquals(0, Timetables.day(0));       // 06:00 on the first day
+        assertEquals(0, Timetables.day(23999));   // 05:59 the next morning is still that day
+        assertEquals(1, Timetables.day(24000));
+        assertEquals(6, Timetables.day(6 * 24000L + 18000));
+        assertEquals(0, Timetables.day(7 * 24000L));
+        assertEquals(6, Timetables.day(-1));
+    }
+
+    @Test
+    void aWeekKeepsItsDaysApart() {
+        Timetables.Timetable work = new Timetables.Timetable("w", List.of(new Timetables.Block("job", 9, 18)), 12);
+        Timetables.Week week = Timetables.Week.of(work);
+        assertEquals(7, week.days().size());
+        assertTrue(week.hasJob());
+        Timetables.Week off = week.with(6, work.with(List.of()));
+        assertEquals(List.of(), off.day(6).blocks());
+        assertEquals(work, off.day(5));
+        assertEquals(off.day(6), off.day(13));    // days wrap
+        assertEquals(off.day(6), off.day(-1));
+        assertTrue(off.hasJob());
+        Timetables.Week free = week;
+        for (int d = 0; d < Timetables.DAYS; d++) free = free.with(d, work.with(List.of()));
+        assertTrue(!free.hasJob());
+        Timetables.Week renamed = off.named("x");
+        assertEquals("x", renamed.name());
+        assertEquals("x", renamed.day(3).name());
+        assertEquals(work.blocks(), renamed.day(3).blocks());
+        // A day put into a week takes the week's name.
+        assertEquals("w", week.with(2, new Timetables.Timetable("other", List.of(), 7)).day(2).name());
+        assertEquals(7, week.with(2, new Timetables.Timetable("other", List.of(), 7)).day(2).meal());
+    }
+
+    @Test
+    void slotsAreApartByDay() {
+        assertEquals(0, Timetables.slot(0, 0));
+        assertEquals(3, Timetables.slot(0, 3));
+        assertEquals(603, Timetables.slot(6, 3));
+        assertEquals(Timetables.slot(1, 2), Timetables.slot(8, 2));
+    }
 }

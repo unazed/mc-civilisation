@@ -7,6 +7,7 @@ import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.UiContext;
 import dev.concord.network.AdminSnapshotPayload;
 import dev.concord.network.AdminSnapshotPayload.BlockView;
+import dev.concord.network.AdminSnapshotPayload.DayView;
 import dev.concord.network.AdminSnapshotPayload.TimetableView;
 import dev.concord.network.AdminSnapshotPayload.TimetablesView;
 import dev.concord.network.TimetableActionPayload;
@@ -29,13 +30,17 @@ import java.util.function.Supplier;
 import static dev.concord.client.admin.Admin.*;
 
 /**
- * The colony's timetables: a list on the left (the standard day first, read-only), the selected
- * one on the right as a 24-hour strip (hours outside a block's window dimmed, now marked by a red
- * dot) and its blocks as a form table: kind (a dropdown), start and end (steppers), remove. New and Rename take a name in place of the title; Delete
- * needs a second click within 4 s.
+ * The colony's timetables: a list on the left (the standard week first, read-only), the selected
+ * one on the right as its seven days, a 24-hour strip each (hours outside a block's window dimmed,
+ * now marked by a red dot on today's). Clicking a day picks it: its blocks are under the week as a
+ * form table: kind (a dropdown), start and end (steppers), remove, and "Copy to" puts the day on
+ * others. New and Rename take a name in place of the title; Delete needs a second click within 4 s.
  */
 public final class TimetablesPage implements Page {
     private static final int LIST_W = 120, BLOCK_ROW = 14, STRIP_H = 10, BLOCKS_W = 186;
+    /** The week: a row a day, the day's name left of its strip; the picked day's heading and blocks under it. */
+    private static final int DAY_ROW = 14, DAY_LABEL = 26, WEEK_TOP = 18, DAY_HEAD = WEEK_TOP + Timetables.DAYS * DAY_ROW + 10,
+            BLOCKS_TOP = DAY_HEAD + 14;
     /** List | editor: drag to resize. */
     private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:timetables", dev.concord.client.ui.Split.Keep.LEFT, LIST_W, 60, 200, 14);
     private static final long CONFIRM_MS = 4000;
@@ -50,6 +55,10 @@ public final class TimetablesPage implements Page {
     private final Supplier<AdminSnapshotPayload> data;
     /** The selected timetable's name; "" is the standard day. */
     private String selected;
+    /** The day of the week being edited. */
+    private int day;
+    /** Where "Copy to" is drawn, or null. */
+    private Rect copyLink;
     /** "new", "rename" or null. */
     private String naming;
     private String draft = "";
@@ -70,6 +79,7 @@ public final class TimetablesPage implements Page {
         this.data = data;
         List<TimetableView> list = view().list();
         selected = list.isEmpty() ? "" : list.get(0).name();
+        day = view().today();
     }
 
     private TimetablesView view() {
@@ -82,12 +92,18 @@ public final class TimetablesPage implements Page {
         return v.list().stream().filter(t -> t.name().equals(selected)).findFirst().orElse(null);
     }
 
+    /** The picked day of the selected timetable. */
+    private DayView dayView() {
+        TimetableView t = current();
+        return t == null ? DayView.EMPTY : t.day(day);
+    }
+
     private boolean armed() {
         return deleteArmed > 0 && Util.getMillis() - deleteArmed < CONFIRM_MS;
     }
 
     private void send(String timetable, String action, int index, String value) {
-        PacketDistributor.sendToServer(new TimetableActionPayload(timetable, action, index, value, new UUID(0, 0)));
+        PacketDistributor.sendToServer(new TimetableActionPayload(timetable, action, day, index, value, new UUID(0, 0)));
     }
 
     private boolean nameOk(String name) {
@@ -97,11 +113,11 @@ public final class TimetablesPage implements Page {
 
     @Override
     public String widgetKey() {
-        StringBuilder b = new StringBuilder(selected).append('|').append(naming).append('|').append(armed()).append('|');
+        StringBuilder b = new StringBuilder(selected).append('|').append(naming).append('|').append(armed()).append('|').append(day).append('|');
         for (TimetableView t : view().list()) b.append(t.name()).append(',');
-        TimetableView t = current();
-        if (t != null) for (BlockView bl : t.blocks()) b.append(bl.kind()).append(';');
-        if (t != null) b.append("meal").append(t.meal());
+        DayView t = dayView();
+        for (BlockView bl : t.blocks()) b.append(bl.kind()).append(';');
+        b.append("meal").append(t.meal());
         return b.toString();
     }
 
@@ -146,7 +162,7 @@ public final class TimetablesPage implements Page {
 
         TimetableView t = current();
         if (t == null || selected.isEmpty()) return;
-        int y = e.y() + 44 + (t.blocks().size() + 1) * BLOCK_ROW;
+        int y = e.y() + BLOCKS_TOP + (dayView().blocks().size() + 1) * BLOCK_ROW;
         ui.add(Button.builder(Component.translatable("concord.screen.timetables.add_block"), b -> send(selected, "add_block", 0, ""))
                 .bounds(e.x(), y + 2, 60, 16).build());
 
@@ -202,18 +218,38 @@ public final class TimetablesPage implements Page {
         if (naming == null) {
             g.drawString(font, selected.isEmpty() ? Component.translatable("concord.screen.timetables.standard").getString() : t.name(), e.x(), e.y(), GOLD);
         }
-        int hours = v.hours(t);
+        // The week: a strip a day, the picked one lit.
+        copyLink = null;
+        int sx = e.x() + DAY_LABEL, cw = Math.max(1, (e.w() - DAY_LABEL) / 24);
+        for (int d = 0; d < Timetables.DAYS; d++) {
+            int sy = e.y() + WEEK_TOP + d * DAY_ROW;
+            if (d == day) g.fill(e.x() - 2, sy - 4, sx + 24 * cw + 1, sy + STRIP_H, 0x30FFFFFF);
+            g.drawString(font, Component.translatable("concord.day.short." + d), e.x(), sy + 1, d == day ? GOLD : d == v.today() ? WHITE : GREY);
+            strip(g, ui, v, t.day(d), sx, sy, cw, true, d == v.today(), d == Timetables.DAYS - 1);
+        }
+
+        // The picked day: its name, "Copy to", its hours, then its blocks.
+        DayView dv = dayView();
+        int hy = e.y() + DAY_HEAD;
+        String dayName = Component.translatable("concord.day." + day).getString();
+        g.drawString(font, dayName, e.x(), hy, WHITE);
+        if (!selected.isEmpty()) {
+            String copy = Component.translatable("concord.screen.timetables.copy").getString() + " ▾";
+            int cx = e.x() + font.width(dayName) + 10;
+            g.drawString(font, copy, cx, hy, LINK);
+            copyLink = new Rect(cx, hy - 1, font.width(copy), 10);
+        }
+        int hours = v.hours(dv);
         double over = hours - v.dayHours();
         Component total = over > 0
                 ? Component.translatable("concord.screen.timetables.over", hours, fmt(over))
                 : Component.translatable("concord.screen.timetables.hours", hours);
-        if (naming == null) g.drawString(font, total, e.right() - font.width(total), e.y(), over > 0 ? AMBER : GREY);
+        int tx = Math.min(e.right(), e.x() + Math.max(BLOCKS_W, DAY_LABEL + 24 * cw)) - font.width(total);
+        g.drawString(font, total, tx, hy, over > 0 ? AMBER : GREY);
 
-        strip(g, ui, v, t, e.x(), e.y() + 16, Math.max(1, e.w() / 24), false);
-
-        blocks.setRows(java.util.stream.IntStream.range(0, t.blocks().size() + 1).boxed().toList());
+        blocks.setRows(java.util.stream.IntStream.range(0, dv.blocks().size() + 1).boxed().toList());
         blocks.render(g, ui, blocksRect(e));
-        int by = e.y() + 44 + (t.blocks().size() + 1) * BLOCK_ROW;
+        int by = e.y() + BLOCKS_TOP + (dv.blocks().size() + 1) * BLOCK_ROW;
         if (selected.isEmpty()) return;
 
         by += 24;
@@ -224,13 +260,12 @@ public final class TimetablesPage implements Page {
                 : Component.translatable("concord.screen.timetables.members", String.join(", ", on)), e.x(), by, e.w(), GREY);
     }
 
-    /** A colour at a third of its brightness. */
     /**
      * A day as a strip of 24 hours, cw wide each, from y: blocks in their kinds' colours (dimmed
-     * outside their windows), meal marks above, now under it, hour labels below. With tips,
-     * hovering an hour names its block and span. Returns the y under it.
+     * outside their windows), meal marks above, and if asked now under it and hour labels below.
+     * With tips, hovering an hour names its block and span. Returns the y under it.
      */
-    static int strip(GuiGraphics g, UiContext ui, TimetablesView v, TimetableView t, int x, int y, int cw, boolean tips) {
+    static int strip(GuiGraphics g, UiContext ui, TimetablesView v, DayView t, int x, int y, int cw, boolean tips, boolean now, boolean labels) {
         for (int h = 0; h < 24; h++) {
             int colour = 0xFF303030;
             BlockView at = null;
@@ -258,32 +293,32 @@ public final class TimetablesPage implements Page {
                     String.format("%02d:00", m.hour()), Component.translatable("concord.screen.timetables.meal." + m.kind()))));
         }
         var level = net.minecraft.client.Minecraft.getInstance().level;
-        if (level != null) {
+        if (now && level != null) {
             int nx = x + (int) Math.round(Timetables.hours(level.getDayTime()) * cw);
             g.fill(nx - 1, y + STRIP_H + 1, nx + 2, y + STRIP_H + 4, RED);
         }
+        if (!labels) return y + STRIP_H;
         for (int h = 0; h < 24; h += 6) g.drawString(ui.font(), String.format("%02d", h), x + h * cw, y + STRIP_H + 5, DIM);
         return y + STRIP_H + 14;
     }
 
+    /** A colour at a third of its brightness. */
     private static int dim(int c) {
         return 0xFF000000 | ((c >> 16 & 0xFF) / 3) << 16 | ((c >> 8 & 0xFF) / 3) << 8 | (c & 0xFF) / 3;
     }
 
     private Rect blocksRect(Rect e) {
-        return new Rect(e.x(), e.y() + 44, Math.min(e.w(), BLOCKS_W), blocks.height());
+        return new Rect(e.x(), e.y() + BLOCKS_TOP, Math.min(e.w(), BLOCKS_W), blocks.height());
     }
 
     private BlockView block(int i) {
-        TimetableView t = current();
-        if (t == null) return new BlockView(Timetables.JOB, 0, 1);
+        DayView t = dayView();
         return i >= t.blocks().size() ? t.mealBlock() : t.blocks().get(i);
     }
 
     /** The last row is the meal hour: it can be moved, not removed or resized. */
     private boolean isMeal(int i) {
-        TimetableView t = current();
-        return t != null && i >= t.blocks().size();
+        return i >= dayView().blocks().size();
     }
 
     private static Cell swatch(BlockView b) {
@@ -341,6 +376,21 @@ public final class TimetablesPage implements Page {
         Page.text(g, ui.font(), name, a.x(), y, lw - 4, selected ? GOLD : colour);
     }
 
+    /** "Copy to": every day, or one of the others. */
+    private void copyTo(UiContext ui) {
+        List<Integer> days = new ArrayList<>();
+        List<Component> labels = new ArrayList<>();
+        labels.add(Component.translatable("concord.screen.timetables.copy.all"));
+        for (int d = 0; d < Timetables.DAYS; d++) {
+            if (d == day) continue;
+            days.add(d);
+            labels.add(Component.translatable("concord.day." + d));
+        }
+        String all = "0123456";
+        ui.popup(new dev.concord.client.ui.Popup(copyLink.x(), copyLink.bottom() + 2, labels, -1,
+                i -> send(selected, "copy", 0, i == 0 ? all : String.valueOf(days.get(i - 1)))));
+    }
+
     private Map<UUID, String> names() {
         Map<UUID, String> out = new HashMap<>();
         for (var s : data.get().settlements()) for (var v : s.villagers()) out.put(v.id(), v.name());
@@ -354,7 +404,20 @@ public final class TimetablesPage implements Page {
             return true;
         }
         TimetableView t = current();
-        if (t != null && blocks.click(ui, blocksRect(editor(a)), x, y, button)) return true;
+        if (t != null && copyLink != null && copyLink.contains(x, y)) {
+            copyTo(ui);
+            return true;
+        }
+        Rect e = editor(a);
+        int d = (int) Math.floor((y - (e.y() + WEEK_TOP - 4)) / DAY_ROW);
+        if (t != null && x >= e.x() - 2 && x < e.right() && d >= 0 && d < Timetables.DAYS) {
+            if (d != day) {
+                day = d;
+                ui.rebuild();
+            }
+            return true;
+        }
+        if (t != null && blocks.click(ui, blocksRect(e), x, y, button)) return true;
         if (x < a.x() - 2 || x >= a.x() + listW(a)) return false;
         int i = (int) Math.floor((y - a.y() + 2) / ROW);
         List<TimetableView> list = view().list();

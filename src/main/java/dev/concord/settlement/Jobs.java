@@ -126,8 +126,8 @@ public final class Jobs {
         List<dev.concord.sim.JobAllocation.Worker> workers = new ArrayList<>();
         for (VillagerRecord v : villagers) {
             BlockPos w = v.workplace();
-            if (!Shifts.of(data, v).hasJob()) {
-                // No job block in their timetable: no job to hold.
+            if (!Shifts.week(data, v).hasJob()) {
+                // No job block in their week: no job to hold.
                 if (w != null) {
                     data.setWorkplace(v, null);
                     data.setPinned(v, false);
@@ -158,7 +158,11 @@ public final class Jobs {
         return want;
     }
 
-    /** Places villagers' farm and study blocks. Returns the worker-hours placed at each workplace (by key). */
+    /**
+     * Places villagers' farm, bake and study blocks, each day of the week by itself (a block stays
+     * where it was that day last week). Returns the worker-hours a day placed at each workplace (by
+     * key), averaged over the week, so the jobs left to fill don't change as the days turn.
+     */
     private static Map<String, Double> shifts(ServerLevel level, ConcordData data, Settlement s, Map<BlockPos, Integer> want,
                                               List<VillagerRecord> villagers, double day) {
         String dim = SettlementService.dimensionId(level);
@@ -168,29 +172,38 @@ public final class Jobs {
             places.add(new dev.concord.sim.ShiftAllocation.Place(String.valueOf(e.getKey().asLong()), p.block(),
                     data.priority(dim, e.getKey()), p.tie(), e.getValue() * day, p.seated() ? e.getValue() : 0, ConcordConfig.window(p)));
         }
-        List<dev.concord.sim.ShiftAllocation.Shift> shifts = new ArrayList<>();
         Map<String, VillagerRecord> byId = new HashMap<>();
+        Map<VillagerRecord, dev.concord.sim.Timetables.Week> weeks = new HashMap<>();
+        Map<VillagerRecord, Map<Integer, BlockPos>> next = new HashMap<>();
         for (VillagerRecord v : villagers) {
             byId.put(v.id().toString(), v);
-            dev.concord.sim.Timetables.Timetable tt = Shifts.of(data, v);
-            List<dev.concord.sim.Timetables.Block> blocks = tt.blocks();
-            for (int i = 0; i < blocks.size(); i++) {
-                dev.concord.sim.Timetables.Block b = blocks.get(i);
-                if (b.kind().equals(dev.concord.sim.Timetables.JOB)) continue;
-                BlockPos was = v.shiftPlace(i);
-                shifts.add(new dev.concord.sim.ShiftAllocation.Shift(v.id().toString(), i, b.kind(), tt.work(b), v.arrivedGameTime(),
-                        was == null ? null : String.valueOf(was.asLong())));
-            }
+            weeks.put(v, Shifts.week(data, v));
+            next.put(v, new HashMap<>());
         }
-        dev.concord.sim.ShiftAllocation.Result r = dev.concord.sim.ShiftAllocation.assign(places, shifts);
-        Map<VillagerRecord, Map<Integer, BlockPos>> next = new HashMap<>();
-        for (VillagerRecord v : villagers) next.put(v, new HashMap<>());
-        for (dev.concord.sim.ShiftAllocation.Shift sh : shifts) {
-            String key = r.placed().get(sh.id());
-            if (key != null) next.get(byId.get(sh.worker())).put(sh.block(), BlockPos.of(Long.parseLong(key)));
+        Map<String, Double> covered = new HashMap<>();
+        for (int d = 0; d < dev.concord.sim.Timetables.DAYS; d++) {
+            List<dev.concord.sim.ShiftAllocation.Shift> shifts = new ArrayList<>();
+            for (VillagerRecord v : villagers) {
+                dev.concord.sim.Timetables.Timetable tt = weeks.get(v).day(d);
+                List<dev.concord.sim.Timetables.Block> blocks = tt.blocks();
+                for (int i = 0; i < blocks.size(); i++) {
+                    dev.concord.sim.Timetables.Block b = blocks.get(i);
+                    if (b.kind().equals(dev.concord.sim.Timetables.JOB)) continue;
+                    int slot = dev.concord.sim.Timetables.slot(d, i);
+                    BlockPos was = v.shiftPlace(slot);
+                    shifts.add(new dev.concord.sim.ShiftAllocation.Shift(v.id().toString(), slot, b.kind(), tt.work(b), v.arrivedGameTime(),
+                            was == null ? null : String.valueOf(was.asLong())));
+                }
+            }
+            dev.concord.sim.ShiftAllocation.Result r = dev.concord.sim.ShiftAllocation.assign(places, shifts);
+            for (dev.concord.sim.ShiftAllocation.Shift sh : shifts) {
+                String key = r.placed().get(sh.id());
+                if (key != null) next.get(byId.get(sh.worker())).put(sh.block(), BlockPos.of(Long.parseLong(key)));
+            }
+            r.covered().forEach((k, h) -> covered.merge(k, h / dev.concord.sim.Timetables.DAYS, Double::sum));
         }
         next.forEach(data::setShiftPlaces);
-        return r.covered();
+        return covered;
     }
 
     /** The settlement's workplaces for the admin menu. */
@@ -245,7 +258,7 @@ public final class Jobs {
             data.setWorkplaceSettings(dim, pos, data.priority(dim, pos), next);
         } else if (v != null && (action.equals("pin") || action.equals("unpin"))) {
             data.setPinned(v, action.equals("pin") && v.workplace() != null);
-        } else if (v != null && action.equals("assign") && wants.containsKey(pos) && Shifts.of(data, v).hasJob()) {
+        } else if (v != null && action.equals("assign") && wants.containsKey(pos) && Shifts.week(data, v).hasJob()) {
             data.setWorkplace(v, pos);
             data.setPinned(v, true);
         } else {

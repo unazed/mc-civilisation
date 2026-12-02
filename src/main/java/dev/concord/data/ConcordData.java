@@ -327,7 +327,7 @@ public final class ConcordData extends SavedData {
     }
 
     /** Adds or replaces a colony timetable. Villagers on one that changed start their shift places over. */
-    public void putTimetable(Colony c, dev.concord.sim.Timetables.Timetable t) {
+    public void putTimetable(Colony c, dev.concord.sim.Timetables.Week t) {
         c.putTimetable(t);
         for (Settlement s : settlementsOf(c)) {
             for (VillagerRecord v : villagersOf(s)) if (v.timetable().equals(t.name())) v.setShiftPlaces(Map.of());

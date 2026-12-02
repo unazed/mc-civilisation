@@ -53,6 +53,7 @@ public final class Meals {
 
     private static void tick(ServerLevel level) {
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            Shifts.today(level);
             Research.tick(level.getServer(), level.getGameTime());
         }
         ConcordData data = ConcordData.get(level.getServer());

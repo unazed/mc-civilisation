@@ -281,11 +281,15 @@ public final class Economy {
         return windows;
     }
 
-    /** The hours their timetable has them working (a mask), or 0 if they have no work. */
+    /** The hours their timetable has them working today (a mask), or 0 if they have no work. */
     static int workMask(ConcordData data, VillagerRecord v) {
+        return workMask(data, v, Shifts.of(data, v));
+    }
+
+    /** The hours this day of their week has them working (a mask), or 0 if they have no work. */
+    static int workMask(ConcordData data, VillagerRecord v, Timetables.Timetable t) {
         if (!Shifts.employed(data, v)) return 0;
         Map<String, Integer> windows = windows(v);
-        Timetables.Timetable t = Shifts.of(data, v);
         int m = 0;
         for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, windows);
         return m & ~t.mealMask();
@@ -296,12 +300,12 @@ public final class Economy {
         Map<String, Integer> windows = ConcordConfig.windows();
         int m = 0;
         for (Timetables.Block b : t.blocks()) m |= Timetables.effective(b, windows);
-        return Hunger.sittings(m & ~t.mealMask(), t.meal(), ConcordConfig.DAY_START.get(), 18, ConcordConfig.HUNGER_MID_MEAL.get());
+        return Hunger.sittings(m & ~t.mealMask(), t.meal(), ConcordConfig.WAKE_HOUR.get(), 18, ConcordConfig.HUNGER_MID_MEAL.get());
     }
 
     /** Clock hours of their sittings. */
     public static List<Integer> slots(ConcordData data, VillagerRecord v) {
-        int wake = ConcordConfig.DAY_START.get();
+        int wake = ConcordConfig.WAKE_HOUR.get();
         return Hunger.slots(workMask(data, v), Shifts.of(data, v).meal(), wake, 18, ConcordConfig.HUNGER_MID_MEAL.get());
     }
 
@@ -345,7 +349,7 @@ public final class Economy {
     private static List<VillagerRecord> due(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se, long now) {
         boolean daylight = level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT);
         Sittings.Clock clock = new Sittings.Clock(Math.floorDiv(level.getDayTime(), 1000L), now, daylight,
-                ConcordConfig.HUNGER_FALLBACK.get(), ConcordConfig.DAY_START.get(), ConcordConfig.HUNGER_MID_MEAL.get());
+                ConcordConfig.HUNGER_FALLBACK.get(), ConcordConfig.WAKE_HOUR.get(), ConcordConfig.HUNGER_MID_MEAL.get());
         Probe probe = Traces.probe();
         List<VillagerRecord> out = Sittings.due(new MealsOf(data, eco, s, se), clock, data.villagersOf(s), new Records(data, eco),
                 probe, probe.enabled() ? s.id().toString() : null);

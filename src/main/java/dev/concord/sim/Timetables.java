@@ -4,15 +4,19 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Work timetables. A timetable is a list of blocks, each a kind of work over a span of clock
+ * Work timetables. A week is seven days under one name, and a villager keeps one week; each day
+ * (a Timetable) is a list of blocks, each a kind of work over a span of clock
  * hours: "job" is whatever job allocation gives the villager; every profession's block kind
  * (Professions: farm, bake, study) is filled by shift allocation. Hours are kept as 24-bit masks
  * (bit h = the hour starting h:00), and a block may run past midnight. Every timetable also has a
- * fixed one-hour meal: work blocks may cover it, but its hour is never worked (see work). Plain
- * Java, unit tested.
+ * fixed one-hour meal: work blocks may cover it, but its hour is never worked (see work). Days
+ * start at 06:00 (day time 0), so a day's blocks cover 06:00 to 06:00 and a night shift stays in
+ * the day it starts. A day with no blocks is a free day. Plain Java, unit tested.
  */
 public final class Timetables {
     public static final String JOB = "job", MEAL = "meal";
+    /** Days in a week. */
+    public static final int DAYS = 7;
     /** Where a timetable's meal hour starts unless it's been moved. */
     public static final int DEFAULT_MEAL = 12;
     /** Every block kind: a job, then each profession's. */
@@ -64,7 +68,53 @@ public final class Timetables {
         }
     }
 
+    /** A week: a name and its seven days (each carrying the week's name). */
+    public record Week(String name, List<Timetable> days) {
+        public Week {
+            if (days.size() != DAYS) throw new IllegalArgumentException("a week has " + DAYS + " days");
+            days = List.copyOf(days);
+        }
+
+        /** Every day the same. */
+        public static Week of(Timetable day) {
+            return new Week(day.name(), java.util.Collections.nCopies(DAYS, day));
+        }
+
+        public Timetable day(int day) {
+            return days.get(Math.floorMod(day, DAYS));
+        }
+
+        /** The same week with this day replaced. */
+        public Week with(int day, Timetable t) {
+            List<Timetable> next = new java.util.ArrayList<>(days);
+            next.set(Math.floorMod(day, DAYS), new Timetable(name, t.blocks(), t.meal()));
+            return new Week(name, next);
+        }
+
+        /** The same week under another name. */
+        public Week named(String name) {
+            List<Timetable> next = new java.util.ArrayList<>();
+            for (Timetable t : days) next.add(new Timetable(name, t.blocks(), t.meal()));
+            return new Week(name, next);
+        }
+
+        /** Whether any day has a job block. */
+        public boolean hasJob() {
+            return days.stream().anyMatch(Timetable::hasJob);
+        }
+    }
+
     private Timetables() {
+    }
+
+    /** The day of the week of a level's day time: a day starts at 06:00 (day time 0). */
+    public static int day(long dayTime) {
+        return (int) Math.floorMod(Math.floorDiv(dayTime, 24000L), (long) DAYS);
+    }
+
+    /** A block's slot in a week: where villagers keep the workplace of block i of a day. */
+    public static int slot(int day, int block) {
+        return Math.floorMod(day, DAYS) * 100 + block;
     }
 
     /** Hours from start (inclusive) to end (exclusive), 0 to 24, wrapping past midnight when end <= start. */

@@ -282,7 +282,7 @@ public final class ConcordCommands {
         Optional<Colony> c = colony(src, null);
         if (c.isEmpty()) return 0;
         src.sendSuccess(() -> describe(Shifts.standard()), false);
-        for (Timetables.Timetable t : c.get().timetables()) src.sendSuccess(() -> describe(t), false);
+        for (Timetables.Week w : c.get().timetables()) src.sendSuccess(() -> describe(w.day(Shifts.today())), false);
         return c.get().timetables().size();
     }
 
@@ -295,13 +295,13 @@ public final class ConcordCommands {
             src.sendFailure(Component.translatable("concord.command.timetable.exists", name));
             return 0;
         }
-        ConcordData.get(src.getServer()).putTimetable(c.get(), new Timetables.Timetable(name, List.of(), dev.concord.ConcordConfig.MEAL_HOUR.get()));
+        ConcordData.get(src.getServer()).putTimetable(c.get(), Timetables.Week.of(new Timetables.Timetable(name, List.of(), dev.concord.ConcordConfig.MEAL_HOUR.get())));
         src.sendSuccess(() -> Component.translatable("concord.command.timetable.created", name), true);
         return 1;
     }
 
-    private static Optional<Timetables.Timetable> named(CommandSourceStack src, Colony c, String name) {
-        Optional<Timetables.Timetable> t = c.timetable(name);
+    private static Optional<Timetables.Week> named(CommandSourceStack src, Colony c, String name) {
+        Optional<Timetables.Week> t = c.timetable(name);
         if (t.isEmpty()) src.sendFailure(Component.translatable("concord.command.timetable.unknown", name));
         return t;
     }
@@ -310,21 +310,26 @@ public final class ConcordCommands {
         CommandSourceStack src = ctx.getSource();
         Optional<Colony> c = keeping(src);
         if (c.isEmpty()) return 0;
-        Optional<Timetables.Timetable> t = named(src, c.get(), StringArgumentType.getString(ctx, "name"));
+        Optional<Timetables.Week> t = named(src, c.get(), StringArgumentType.getString(ctx, "name"));
         if (t.isEmpty()) return 0;
         Timetables.Block b = new Timetables.Block(StringArgumentType.getString(ctx, "kind"),
                 IntegerArgumentType.getInteger(ctx, "start"), IntegerArgumentType.getInteger(ctx, "end"));
-        String problem = Timetables.problem(t.get().blocks(), b);
-        if (problem != null) {
-            src.sendFailure(Component.translatable("concord.command.timetable.problem." + problem));
-            return 0;
+        // On every day of the week: the screen edits single days.
+        Timetables.Week next = t.get();
+        for (int d = 0; d < Timetables.DAYS; d++) {
+            String problem = Timetables.problem(next.day(d).blocks(), b);
+            if (problem != null) {
+                src.sendFailure(Component.translatable("concord.command.timetable.problem." + problem));
+                return 0;
+            }
+            List<Timetables.Block> blocks = new ArrayList<>(next.day(d).blocks());
+            blocks.add(b);
+            blocks.sort(java.util.Comparator.comparingInt(Timetables.Block::start));
+            next = next.with(d, next.day(d).with(List.copyOf(blocks)));
         }
-        List<Timetables.Block> blocks = new ArrayList<>(t.get().blocks());
-        blocks.add(b);
-        blocks.sort(java.util.Comparator.comparingInt(Timetables.Block::start));
-        Timetables.Timetable next = t.get().with(List.copyOf(blocks));
-        ConcordData.get(src.getServer()).putTimetable(c.get(), next);
-        src.sendSuccess(() -> describe(next), true);
+        Timetables.Week made = next;
+        ConcordData.get(src.getServer()).putTimetable(c.get(), made);
+        src.sendSuccess(() -> describe(made.day(Shifts.today())), true);
         return 1;
     }
 
@@ -332,11 +337,13 @@ public final class ConcordCommands {
         CommandSourceStack src = ctx.getSource();
         Optional<Colony> c = keeping(src);
         if (c.isEmpty()) return 0;
-        Optional<Timetables.Timetable> t = named(src, c.get(), StringArgumentType.getString(ctx, "name"));
+        Optional<Timetables.Week> t = named(src, c.get(), StringArgumentType.getString(ctx, "name"));
         if (t.isEmpty()) return 0;
-        Timetables.Timetable next = t.get().with(List.of());
-        ConcordData.get(src.getServer()).putTimetable(c.get(), next);
-        src.sendSuccess(() -> describe(next), true);
+        Timetables.Week next = t.get();
+        for (int d = 0; d < Timetables.DAYS; d++) next = next.with(d, next.day(d).with(List.of()));
+        Timetables.Week made = next;
+        ConcordData.get(src.getServer()).putTimetable(c.get(), made);
+        src.sendSuccess(() -> describe(made.day(Shifts.today())), true);
         return 1;
     }
 
@@ -436,7 +443,7 @@ public final class ConcordCommands {
         List<String> places = new ArrayList<>();
         for (int i = 0; i < t.blocks().size(); i++) {
             Timetables.Block b = t.blocks().get(i);
-            net.minecraft.core.BlockPos p = b.kind().equals(Timetables.JOB) ? v.workplace() : v.shiftPlace(i);
+            net.minecraft.core.BlockPos p = Shifts.place(v, b, Shifts.today(), i);
             places.add(Component.translatable("concord.timetable.kind." + b.kind()).getString() + " " + Timetables.span(b)
                     + " → " + (p == null ? "-" : p.toShortString()));
         }

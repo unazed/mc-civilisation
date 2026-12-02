@@ -276,7 +276,7 @@ public final class VillagerRecord {
         shiftPlaces.clear();
     }
 
-    /** Where block `i` of their timetable goes, or null. */
+    /** Where a block of their timetable goes (by Timetables.slot: day and index), or null. */
     public net.minecraft.core.BlockPos shiftPlace(int block) {
         return shiftPlaces.get(block);
     }

@@ -14,8 +14,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Sleep, which is what takes fatigue off. Villagers rest at night when they aren't on shift, and
- * by day too (a nap) while their fatigue is past the threshold and they've nothing on: off shift,
+ * Sleep, which is what takes fatigue off. Villagers rest in their bed hours (bedHour to wakeHour)
+ * when they aren't on shift: work comes first. By day too (a nap) while their fatigue is past the
+ * threshold and they've nothing on: off shift,
  * and not at a sitting hour. Each whole block of sleepHours asleep in one stretch takes
  * restPerSleep off; waking starts the count again. A bed or the bare ground rests them the same (the
  * owner's call: what sleeping rough costs is housing, in loyalty). A body counts while it's lying
@@ -29,21 +30,21 @@ public final class Sleep {
     private static final Map<UUID, Double> STRETCH = new HashMap<>();
 
     /**
-     * Whether a villager should be resting now: off shift, and night-time, or by day (not at a
+     * Whether a villager should be resting now: off shift, and in bed hours, or by day (not at a
      * sitting) while tired: someone who works nights sleeps by day until rested, anyone else naps
      * while past the threshold.
      */
     public static boolean wantsRest(ServerLevel level, ConcordData data, VillagerRecord v) {
         if (Shifts.workingAt(level, v) != null) return false;
-        if (level.isNight()) return true;
+        if (ConcordConfig.bedtime(Shifts.hour(level))) return true;
         double until = worksNights(data, v) ? 0 : ConcordConfig.FATIGUE_THRESHOLD.get();
         if (v.fatigue() <= until) return false;
         return !Economy.slots(data, v).contains(Shifts.hour(level));
     }
 
-    /** Whether their timetable has them working any of the night's antisocial hours. */
+    /** Whether today's or yesterday's day of their week has them working any of the night's antisocial hours. */
     private static boolean worksNights(ConcordData data, VillagerRecord v) {
-        int mask = Economy.workMask(data, v);
+        int mask = Economy.workMask(data, v) | Economy.workMask(data, v, Shifts.yesterday(data, v));
         for (int h = 0; h < 24; h++) if ((mask >> h & 1) != 0 && ConcordConfig.antisocial(h)) return true;
         return false;
     }
@@ -71,7 +72,7 @@ public final class Sleep {
             STRETCH.put(v.id(), after);
             int blocks = Fatigue.blocksSlept(before, after, block);
             if (blocks > 0) data.setAwake(v, 0); // slept: the next shift starts fresh
-            double rest = level.isNight() ? per : per * ConcordConfig.DAY_SLEEP.get(); // sleep by day rests less
+            double rest = ConcordConfig.bedtime(Shifts.hour(level)) ? per : per * ConcordConfig.DAY_SLEEP.get(); // sleep out of bed hours rests less
             if (blocks > 0 && v.fatigue() > 0) data.rested(v, Fatigue.afterSleep(v.fatigue(), blocks, rest));
         }
     }

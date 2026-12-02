@@ -316,14 +316,28 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   a day whose peak (`VillagerRecord.peak`, saved) went past threshold + `strainSlack` (1). Overtime strains.
   Night work (the owner's call, both): loyalty's work factor × (1 − `nightWorkLoss` 0.5 × the share
   of their work hours in `nightHours`; `Productivity.nightShare`, `Fatigue.workFactor` with night),
-  and sleep by day (`!level.isNight()`) takes `daySleep` (0.75) of `restPerSleep` off an hour.
+  and sleep out of bed hours (`!ConcordConfig.bedtime(hour)`) takes `daySleep` (0.75) of `restPerSleep` off an hour.
   People → Summary's Work factor has a tooltip for both (`AdminSnapshotPayload.Strain`: strained days, night share). The forecast still uses
   `Fatigue.afterDay`.
 - **Sleep** (`settlement/Sleep`): sleep takes fatigue off, `restPerSleep` per whole `sleepHours` in one stretch (`Fatigue.blocksSlept`; 1 fatigue an hour by default, the owner's call). `Sleep.wantsRest`:
-  off shift and night, or by day when not at a sitting: night workers (timetable touches `nightHours`) until rested, others a nap past the threshold. Bodies: housed (a bed from
+  off shift and in bed hours (config `bedHour` 22 to `wakeHour` 6, not `level.isNight()`; sleep is never a timetable block, work comes first: the owner's call), or by day when not at a sitting: night workers (today's or yesterday's day touches `nightHours`) until rested, others a nap past the threshold. Bodies: housed (a bed from
   `Homes.homeOf`) sleep in it with the old walking code; unhoused lie down (`Pose.SLEEPING` only, no
   sleeping pos): it rests them exactly as a bed does (the owner's call; `roughSleep` is gone). Without a body: counted by the same rule. The forecast still rests by
   the day (`Fatigue.afterDay`, `restPerDay`).
+- **Timetables are weeks** (the owner's call): a `Timetables.Week` is a name and seven days, each a
+  `Timetable` (blocks and its own meal hour); a villager keeps one week (`VillagerRecord.timetable`,
+  "" for the standard week: every day `standardStart` 9 for `baselineHours`, an hour more with the
+  meal inside, so 09–18). Days start at 06:00 (`Timetables.day(dayTime)`, day 0 is Monday), so a
+  night shift stays in the day it starts. `Shifts.today()` is kept by `Meals` every tick;
+  `Shifts.of` is today's day, `Shifts.week` the lot, `placesOf` every workplace of the week
+  (who's on a farm's list), `placesToday` today's (walking). A day with no blocks is a free day:
+  they keep their job and the workplace is short that day (the chief's to cover). Shift places are
+  kept by `Timetables.slot(day, block)`; `Jobs.shifts` places every day by itself and job openings
+  come from the week's mean cover, so they don't change as days turn. Old saves' single days load
+  as the same day all week. The Timetables page shows the week as seven strips (click a day to edit
+  its blocks, "Copy to" puts it on others: `TimetableActionPayload.day`, action "copy").
+  `/concord timetable add|clear` work on every day. Hunger, pay's meals a day, night share and
+  sittings all go by today's day. The forecast knows one day only.
 - **Everything is path-based.** A `Destination` is blocks plus stand spots; only complete paths count.
   Unloaded villagers are judged from the Town Hall's working space (`Access.hallKey`).
 - **Villagers** idle around the Town Hall, or around their farm by day while farming.

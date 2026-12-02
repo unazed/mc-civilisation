@@ -215,8 +215,9 @@ public final class Walking {
     }
 
     /** The day number for travel plans. */
+    /** The day a plan is for: it's made again when the day of the week turns, as the places worked change. */
     private static long day(ServerLevel level) {
-        return Math.floorDiv(level.getGameTime(), 24000L);
+        return Math.floorDiv(level.getGameTime(), 24000L) * 8 + Shifts.today();
     }
 
     /** Today's walking for a villager with work, worked out once a day (traced); null without work or a Town Hall spot. */
@@ -224,7 +225,7 @@ public final class Walking {
         long day = day(level);
         Plan plan = PLANS.get(v.id());
         if (plan != null && plan.day() == day) return plan.travel();
-        List<BlockPos> places = Shifts.placesOf(data, v);
+        List<BlockPos> places = Shifts.placesToday(data, v);
         BlockPos hall = hallSpot(level, data, s);
         if (places.isEmpty() || hall == null) {
             PLANS.put(v.id(), new Plan(day, null));
@@ -265,7 +266,7 @@ public final class Walking {
         double m = t.multiplier();
         double beforeWork = TravelModule.ticks(l.homeToHall(), r, m) + r.eatTicks() + TravelModule.ticks(l.hallToWork(), r, m);
         double overrun = Math.max(0, t.inWork() - beforeWork);
-        List<BlockPos> places = Shifts.placesOf(data, v);
+        List<BlockPos> places = Shifts.placesToday(data, v);
         double shift = places.isEmpty() ? 0 : Shifts.hoursAt(level, data, v, places.get(0)) * 1000.0;
         return Optional.of(new dev.concord.network.AdminSnapshotPayload.WalkView(
                 List.of(leg(l.homeToHall()), leg(l.hallToWork()), leg(l.workToHall()), leg(l.workToStockpile())), m, t.inWork(),
