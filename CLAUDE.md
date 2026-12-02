@@ -342,7 +342,11 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   sittings all go by today's day. The forecast knows one day only.
 - **Calendar** (`sim/Calendar`, pure): four weeks a month, twelve months a year (336 days), from
   the level's day time like the week; day 0 is Monday 1 January, year 1. Shown on the claim map
-  beside the clock. Nothing else goes by it yet.
+  beside the clock and on the Overview. Nothing else goes by it yet.
+- **Colony events** (`Colony.Event`, the last 40, saved): `ConcordData.log(colony or settlement,
+  kind, names...)` notes one at `Shifts.dayTime()`; kinds so far born, died, joined, researched
+  (lang `concord.event.KIND`). They go out as `AdminSnapshotPayload.ColonyView.events` and the
+  Overview lists them newest first under "Recent". Log anything the chief would want to have seen.
 - **Clicking a villager** in the world opens their chief the admin menu on their profile
   (`AdminFocusPayload` then the snapshot → `AdminScreen.profile`: People, them picked, Summary);
   anyone else gets the old status line. People's Status column is `Villagers.doing` (`Work.status`),

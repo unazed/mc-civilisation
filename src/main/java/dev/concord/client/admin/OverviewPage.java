@@ -17,7 +17,10 @@ import java.util.function.Supplier;
 
 import static dev.concord.client.admin.Admin.*;
 
-/** The colony at a glance: research, then each settlement with its problems, each linking to where it's fixed. */
+/**
+ * The colony at a glance: the date and its people, research, each settlement with its food as a
+ * bar and its problems (each linking to where it's fixed), then what's happened lately.
+ */
 public final class OverviewPage implements Page {
     private final Supplier<AdminSnapshotPayload> data;
     private final Links links = new Links();
@@ -52,6 +55,19 @@ public final class OverviewPage implements Page {
         AdminSnapshotPayload snap = data.get();
         int left = a.x(), y = a.y();
         g.drawString(font, Component.translatable("concord.screen.admin.colony", snap.colonyName()), left, y, GOLD);
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level != null) {
+            Component date = date(level.getDayTime(), true);
+            g.drawString(font, date, a.right() - font.width(date), y, GREY);
+        }
+        y += ROW;
+        int people = 0, expecting = 0;
+        for (SettlementView s : snap.settlements()) {
+            people += s.villagers().size();
+            for (var v : s.villagers()) if (v.who().expecting()) expecting++;
+        }
+        g.drawString(font, expecting > 0 ? Component.translatable("concord.screen.admin.people_expecting", people, expecting)
+                : Component.translatable("concord.screen.admin.population", people), left, y, GREY);
         y += ROW + 6;
         ResearchView r = snap.research();
         Component rate = Component.translatable("concord.screen.admin.research_rate", fmt(r.perDay()));
@@ -81,7 +97,15 @@ public final class OverviewPage implements Page {
                 double loyalty = s.averageLoyalty();
                 g.drawString(font, band(loyalty), left + 200, y, bandColour(loyalty));
             }
-            g.drawString(font, food(s, snap.mealsPerDay()), left + 270, y, GREY);
+            double cover = days(s, snap.mealsPerDay());
+            int fx = left + 270;
+            if (!s.villagers().isEmpty() && !Double.isInfinite(cover)) {
+                // Days of food as a bar: a week fills it.
+                g.fill(fx, y + 1, fx + COVER_W, y + 7, 0xFF303030);
+                g.fill(fx, y + 1, fx + (int) Math.round(COVER_W * Math.min(1, cover / COVER_DAYS)), y + 7, cover < 1 ? RED : cover < 3 ? AMBER : GREEN);
+                fx += COVER_W + 6;
+            }
+            g.drawString(font, food(s, snap.mealsPerDay()), fx, y, GREY);
             y += ROW;
             for (Alert alert : alerts(s, snap.mealsPerDay())) {
                 links.draw(g, ui, alert.text(), left + 10, y, RED, page(id, alert.page()), null);
@@ -90,6 +114,39 @@ public final class OverviewPage implements Page {
             y += 4;
             if (y > a.bottom() - ROW) break;
         }
+
+        // What's happened lately, newest first, as far as there's room.
+        List<AdminSnapshotPayload.EventView> events = snap.colony().events();
+        y += 6;
+        if (events.isEmpty() || y > a.bottom() - 2 * ROW) return;
+        g.drawString(font, Component.translatable("concord.screen.admin.recent"), left, y, WHITE);
+        y += ROW;
+        for (int i = events.size() - 1; i >= 0 && y <= a.bottom() - ROW + 2; i--) {
+            AdminSnapshotPayload.EventView e = events.get(i);
+            g.drawString(font, date(e.time(), false), left + 10, y, DIM);
+            Page.text(g, font, text(e).getString(), left + 10 + DATE_W, y, a.w() - 10 - DATE_W, GREY);
+            y += ROW;
+        }
+    }
+
+    private static final int COVER_W = 50, COVER_DAYS = 7, DATE_W = 58;
+
+    /** "Monday 9 March, year 1", or short: "9 Mar y1". */
+    static Component date(long dayTime, boolean full) {
+        dev.concord.sim.Calendar.Date d = dev.concord.sim.Calendar.of(dayTime);
+        if (full) {
+            return Component.translatable("concord.screen.admin.date", Component.translatable("concord.day." + d.weekday()), d.day(),
+                    Component.translatable("concord.month." + d.month()), d.year());
+        }
+        String month = Component.translatable("concord.month." + d.month()).getString();
+        return Component.translatable("concord.screen.admin.date_short", d.day(), month.substring(0, Math.min(3, month.length())), d.year());
+    }
+
+    /** An event in words: a tech's id becomes its name, the rest are names as they were. */
+    private static Component text(AdminSnapshotPayload.EventView e) {
+        Object[] args = e.kind().equals("researched") && !e.args().isEmpty()
+                ? new Object[]{ResearchPage.techName(e.args().get(0))} : e.args().toArray();
+        return Component.translatable("concord.event." + e.kind(), args);
     }
 
     @Override

@@ -35,8 +35,16 @@ public final class Shifts {
         return today;
     }
 
+    /** The overworld's day time, as of this tick. */
+    private static volatile long dayTime;
+
+    public static long dayTime() {
+        return dayTime;
+    }
+
     static void today(ServerLevel overworld) {
-        today = Timetables.day(overworld.getDayTime());
+        dayTime = overworld.getDayTime();
+        today = Timetables.day(dayTime);
     }
 
     public static Timetables.Week standardWeek() {

@@ -74,6 +74,7 @@ public final class Villagers {
         for (int i = 0; i < count; i++) {
             VillagerRecord v = data.addVillager(s, randomName(level), level.getGameTime(), level.random.nextDouble(),
                     level.random.nextDouble());
+            data.log(s, "joined", v.name(), s.name());
             DebugLog.log(level.getServer(), "villager", v.name() + " joined " + s.name() + (spot.isPresent() ? "" : " (no spot to stand: simulated)"));
             if (spot.isPresent() && i < ConcordConfig.PHYSICAL_CAP.get()) {
                 long p = spot.get();
@@ -257,6 +258,7 @@ public final class Villagers {
         Unseen.forget(v.id());
         Bakehouses.setStatus(v.id(), null);
         data.removeVillager(v.id());
+        data.log(s, "died", v.name(), s.name());
         double age = (level.getGameTime() - v.birthday()) / 24000.0;
         DebugLog.log(level.getServer(), "villager", v.name() + " died of old age in " + s.name() + " (" + Economy.fmt(age) + " d)");
         tellOwner(level, data, s, Component.translatable("concord.villager.old_age", v.name(), s.name()).withStyle(ChatFormatting.GRAY));

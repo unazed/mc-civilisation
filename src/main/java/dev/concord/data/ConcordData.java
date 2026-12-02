@@ -311,6 +311,17 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Notes something that happened in a colony, for the admin menu's Overview (kinds: lang concord.event.KIND). */
+    public void log(Colony c, String kind, String... args) {
+        c.log(new Colony.Event(dev.concord.settlement.Shifts.dayTime(), kind, List.of(args)));
+        setDirty();
+    }
+
+    /** The same, for the colony a settlement belongs to. */
+    public void log(Settlement s, String kind, String... args) {
+        colony(s.colonyId()).ifPresent(c -> log(c, kind, args));
+    }
+
     // ---- timetables ----
 
     /** Puts a villager on a timetable ("" for the standard day); their shift places start over. */
@@ -549,7 +560,7 @@ public final class ConcordData extends SavedData {
         r.shares.remove(tech);
         r.useSamples.remove(tech);
         r.samplesTaken.remove(tech);
-        setDirty();
+        log(c, "researched", tech);
     }
 
     public void revokeResearch(Colony c, String tech) {

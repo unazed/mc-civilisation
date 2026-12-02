@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /** Server to client: everything the administration menu shows. Grows as systems are added. */
-public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<SettlementView> settlements, int mealsPerDay,
+public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<SettlementView> settlements, int mealsPerDay,
                                    ResearchView research, TimetablesView timetables)
         implements CustomPacketPayload {
 
@@ -587,9 +587,31 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
     public static final Type<AdminSnapshotPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "admin_snapshot"));
 
+    /** Something that happened in the colony: the day time then, its kind (lang concord.event.KIND) and its names. */
+    public record EventView(long time, String kind, List<String> args) {
+        public static final StreamCodec<ByteBuf, EventView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, EventView::time,
+                ByteBufCodecs.STRING_UTF8, EventView::kind,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), EventView::args,
+                EventView::new);
+    }
+
+    /** The colony itself: its name and its latest events, oldest first. */
+    public record ColonyView(String name, List<EventView> events) {
+        public static final ColonyView NONE = new ColonyView("", List.of());
+        public static final StreamCodec<ByteBuf, ColonyView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, ColonyView::name,
+                EventView.STREAM_CODEC.apply(ByteBufCodecs.list()), ColonyView::events,
+                ColonyView::new);
+    }
+
+    public String colonyName() {
+        return colony.name();
+    }
+
     public static final StreamCodec<ByteBuf, AdminSnapshotPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, AdminSnapshotPayload::hasColony,
-            ByteBufCodecs.STRING_UTF8, AdminSnapshotPayload::colonyName,
+            ColonyView.STREAM_CODEC, AdminSnapshotPayload::colony,
             SettlementView.STREAM_CODEC.apply(ByteBufCodecs.list()), AdminSnapshotPayload::settlements,
             ByteBufCodecs.VAR_INT, AdminSnapshotPayload::mealsPerDay,
             ResearchView.STREAM_CODEC, AdminSnapshotPayload::research,
@@ -732,7 +754,7 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
         int perDay = Math.max(1, 24000 / ConcordConfig.MEAL_INTERVAL.get());
         Colony colony = data.colonyOf(player.getUUID()).orElse(null);
         if (colony == null) {
-            return new AdminSnapshotPayload(false, "", List.of(), perDay, ResearchView.EMPTY, TimetablesView.EMPTY);
+            return new AdminSnapshotPayload(false, ColonyView.NONE, List.of(), perDay, ResearchView.EMPTY, TimetablesView.EMPTY);
         }
         List<SettlementView> list = new ArrayList<>();
         Map<UUID, List<UUID>> children = new HashMap<>();
@@ -807,7 +829,9 @@ public record AdminSnapshotPayload(boolean hasColony, String colonyName, List<Se
                             loaded ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of(),
                             loaded ? dev.concord.settlement.Logistics.nodes(level, data, s) : List.of())));
         }
-        return new AdminSnapshotPayload(true, colony.name(), list, perDay,
+        ColonyView view = new ColonyView(colony.name(),
+                colony.events().stream().map(e -> new EventView(e.time(), e.kind(), e.args())).toList());
+        return new AdminSnapshotPayload(true, view, list, perDay,
                 dev.concord.settlement.Research.view(player.server, data, colony), timetables(data, colony));
     }
 

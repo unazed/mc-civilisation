@@ -19,6 +19,24 @@ public final class Colony {
     /** Named work timetables (a week each), in the order they were made. */
     private final List<dev.concord.sim.Timetables.Week> timetables = new ArrayList<>();
 
+    /** Something that happened: the level's day time then, what kind (lang concord.event.KIND), and its names. */
+    public record Event(long time, String kind, List<String> args) {
+    }
+
+    /** How many events are kept. */
+    public static final int EVENTS = 40;
+    /** The colony's latest events, oldest first. */
+    private final List<Event> events = new ArrayList<>();
+
+    public List<Event> events() {
+        return List.copyOf(events);
+    }
+
+    void log(Event e) {
+        events.add(e);
+        while (events.size() > EVENTS) events.remove(0);
+    }
+
     public Colony(UUID id, UUID owner, String name) {
         this.id = id;
         this.owner = owner;
@@ -107,6 +125,17 @@ public final class Colony {
             tt.add(e);
         }
         tag.put("timetables", tt);
+        ListTag ev = new ListTag();
+        for (Event e : events) {
+            CompoundTag t = new CompoundTag();
+            t.putLong("time", e.time());
+            t.putString("kind", e.kind());
+            ListTag args = new ListTag();
+            for (String a : e.args()) args.add(net.minecraft.nbt.StringTag.valueOf(a));
+            t.put("args", args);
+            ev.add(t);
+        }
+        tag.put("events", ev);
         return tag;
     }
 
@@ -116,6 +145,12 @@ public final class Colony {
             c.settlements.add(NbtUtils.loadUUID(t));
         }
         if (tag.contains("research")) c.research = ResearchState.load(tag.getCompound("research"));
+        for (Tag t : tag.getList("events", Tag.TAG_COMPOUND)) {
+            CompoundTag e = (CompoundTag) t;
+            List<String> args = new ArrayList<>();
+            for (Tag a : e.getList("args", Tag.TAG_STRING)) args.add(a.getAsString());
+            c.events.add(new Event(e.getLong("time"), e.getString("kind"), List.copyOf(args)));
+        }
         for (Tag t : tag.getList("timetables", Tag.TAG_COMPOUND)) {
             CompoundTag e = (CompoundTag) t;
             String name = e.getString("name");

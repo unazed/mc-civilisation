@@ -77,6 +77,7 @@ public final class Births {
             data.setRestUntil(child, born.childRest());
             data.setParent(child, parent, now);
             data.setOtherParent(child, other);
+            data.log(s, "born", child.name(), parent.name(), s.name());
             DebugLog.log(level.getServer(), "villager", child.name() + " was born to " + parent.name()
                     + (other == null ? "" : " and " + other.name()) + " in " + s.name());
             Villagers.tellOwner(level, data, s, (other == null
