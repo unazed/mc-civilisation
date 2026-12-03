@@ -1,0 +1,19 @@
+{
+  "machine": "concord:stamp_battery",
+  "inputs": [
+    {
+      "item": "concord:cassiterite",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:crushed_cassiterite",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "rotation",
+    "amount": 3000
+  }
+}

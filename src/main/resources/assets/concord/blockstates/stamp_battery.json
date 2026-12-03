@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "concord:block/stamp_battery",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z": {
+      "model": "concord:block/stamp_battery",
+      "x": 90
+    }
+  }
+}

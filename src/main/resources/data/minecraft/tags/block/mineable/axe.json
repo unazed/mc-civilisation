@@ -9,6 +9,7 @@
     "concord:workbench",
     "concord:granary",
     "concord:workshop",
-    "concord:mine"
+    "concord:mine",
+    "concord:stamp_battery"
   ]
 }

@@ -128,6 +128,13 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
     }
 
     @Override
+    public double shaftPower() {
+        if (!powered()) return Double.NaN;
+        dev.concord.sim.kinetics.Network n = dev.concord.power.Power.networkAt(level, worldPosition);
+        return QuernBlock.GRIND * (n == null ? 0 : Math.abs(n.speed(worldPosition.asLong())));
+    }
+
+    @Override
     public boolean ready() {
         return milling();
     }

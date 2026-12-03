@@ -164,8 +164,7 @@ public final class ConcordRegistry {
             () -> new dev.concord.block.StudyDeskBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
                     .strength(2.0f, 3.0f)
-                    .sound(SoundType.WOOD)
-                    .noOcclusion()));
+                    .sound(SoundType.WOOD)));
 
     public static final DeferredBlock<dev.concord.block.WorkbenchBlock> WORKBENCH = BLOCKS.register("workbench",
             () -> new dev.concord.block.WorkbenchBlock(BlockBehaviour.Properties.of()
@@ -192,6 +191,13 @@ public final class ConcordRegistry {
                     .mapColor(MapColor.STONE)
                     .strength(2.0f, 6.0f)
                     .sound(SoundType.STONE)));
+
+    public static final DeferredBlock<dev.concord.block.StampBatteryBlock> STAMP_BATTERY = BLOCKS.register("stamp_battery",
+            () -> new dev.concord.block.StampBatteryBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()));
 
     public static final DeferredBlock<dev.concord.block.OvenBlock> OVEN = BLOCKS.register("oven",
             () -> new dev.concord.block.OvenBlock(BlockBehaviour.Properties.of()
@@ -245,10 +251,24 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<BlockItem> OVEN_ITEM = ITEMS.registerSimpleBlockItem("oven", OVEN);
 
+    public static final DeferredItem<BlockItem> STAMP_BATTERY_ITEM = ITEMS.registerSimpleBlockItem("stamp_battery", STAMP_BATTERY);
+
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
     /** Milled wheat: what a Quern makes and an Oven bakes. */
     public static final DeferredItem<net.minecraft.world.item.Item> FLOUR = ITEMS.registerSimpleItem("flour");
+
+    /** What a stamp battery makes of minerals (the chains page's crushing steps). */
+    public static final List<String> CRUSHED_IDS = List.of("crushed_cassiterite", "crushed_gold_ore", "quartz_sand", "pumice_powder",
+            "obsidian_grit", "garnet_abrasive");
+
+    public static final java.util.Map<String, DeferredItem<Item>> CRUSHED = crushed();
+
+    private static java.util.Map<String, DeferredItem<Item>> crushed() {
+        java.util.Map<String, DeferredItem<Item>> items = new java.util.LinkedHashMap<>();
+        for (String id : CRUSHED_IDS) items.put(id, ITEMS.registerSimpleItem(id));
+        return java.util.Collections.unmodifiableMap(items);
+    }
 
     /**
      * Raw minerals as they come out of the ground: every mineral the deposit families name
@@ -291,6 +311,7 @@ public final class ConcordRegistry {
                         out.accept(WORKSHOP_ITEM);
                         out.accept(QUERN_ITEM);
                         out.accept(OVEN_ITEM);
+                        out.accept(STAMP_BATTERY_ITEM);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
                         out.accept(SHAFT_ITEM);
@@ -316,6 +337,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.DEBUG_TOOL);
                         out.accept(FLOUR);
                         MINERALS.values().forEach(out::accept);
+                        CRUSHED.values().forEach(out::accept);
                     })
                     .build());
 
@@ -343,6 +365,9 @@ public final class ConcordRegistry {
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> OVEN_MENU = MENUS.register("oven",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.OVEN, id, inv, extra)));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> STAMPS_MENU = MENUS.register("stamp_battery",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.STAMPS, id, inv, extra)));
+
     // ---- block entities ----
 
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
@@ -357,6 +382,12 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OvenBlockEntity>> OVEN_ENTITY =
             BLOCK_ENTITIES.register("oven", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.OvenBlockEntity::new, OVEN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.ShaftMachineBlockEntity>> STAMP_BATTERY_ENTITY =
+            BLOCK_ENTITIES.register("stamp_battery", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of((pos, state) -> new dev.concord.block.ShaftMachineBlockEntity(ConcordRegistry.STAMP_BATTERY_ENTITY.get(), pos, state,
+                            dev.concord.block.StampBatteryBlock.MACHINE, dev.concord.block.StampBatteryBlock.CRUSH), STAMP_BATTERY.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.KineticBlockEntity>> KINETIC_ENTITY =

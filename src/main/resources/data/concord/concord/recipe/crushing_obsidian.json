@@ -1,0 +1,19 @@
+{
+  "machine": "concord:stamp_battery",
+  "inputs": [
+    {
+      "item": "concord:obsidian",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:obsidian_grit",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "rotation",
+    "amount": 1800
+  }
+}

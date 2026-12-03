@@ -1,0 +1,19 @@
+{
+  "machine": "concord:stamp_battery",
+  "inputs": [
+    {
+      "item": "concord:quartz",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:quartz_sand",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "rotation",
+    "amount": 1800
+  }
+}

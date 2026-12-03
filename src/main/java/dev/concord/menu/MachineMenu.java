@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -32,18 +33,19 @@ import java.util.function.Predicate;
  * same slots to look at, nothing to move, and no inventory.
  */
 public class MachineMenu extends AbstractContainerMenu {
-    public enum Kind { QUERN, OVEN }
+    /** A quern, an oven, or a stamp battery (laid out as a quern: one in, one out). */
+    public enum Kind { QUERN, OVEN, STAMPS }
 
     /**
      * Where a machine's middle row sits (an oven's flour and fuel either side of it), and the
      * lowest edge of its slots: laid out so the gap under the title and the gap under the slots match.
      */
     public static int middle(Kind kind) {
-        return kind == Kind.QUERN ? 24 : 43;
+        return kind == Kind.OVEN ? 43 : 24;
     }
 
     public static int bottom(Kind kind) {
-        return kind == Kind.QUERN ? middle(kind) + 22 : middle(kind) + 39;
+        return kind == Kind.OVEN ? middle(kind) + 39 : middle(kind) + 22;
     }
 
     /** The inventory's first row: its label the same gap below the machine. */
@@ -78,17 +80,23 @@ public class MachineMenu extends AbstractContainerMenu {
     }
 
     private static MenuType<?> type(Kind kind) {
-        return kind == Kind.QUERN ? ConcordRegistry.QUERN_MENU.get() : ConcordRegistry.OVEN_MENU.get();
+        return switch (kind) {
+            case QUERN -> ConcordRegistry.QUERN_MENU.get();
+            case OVEN -> ConcordRegistry.OVEN_MENU.get();
+            case STAMPS -> ConcordRegistry.STAMPS_MENU.get();
+        };
     }
 
     /** The client's side: opened from what {@link #open} wrote. */
     public MachineMenu(Kind kind, int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
-        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.QUERN ? 2 : 3),
-                new SimpleContainerData(kind == Kind.QUERN ? 1 : 3), null);
+        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.OVEN ? 3 : 2),
+                new SimpleContainerData(kind == Kind.OVEN ? 3 : 1), null,
+                kind == Kind.STAMPS ? extra.readCollection(java.util.ArrayList::new, b -> b.readUtf()) : List.of());
     }
 
+    /** takes: the item ids a stamp battery's input slot takes (its recipes are the server's, so they come with the menu). */
     private MachineMenu(Kind kind, int id, Inventory inventory, BlockPos pos, boolean locked, Container slots, ContainerData data,
-                        MachineBlockEntity machine) {
+                        MachineBlockEntity machine, List<String> takes) {
         super(type(kind), id);
         this.kind = kind;
         this.pos = pos;
@@ -97,11 +105,13 @@ public class MachineMenu extends AbstractContainerMenu {
         this.machine = machine;
         if (kind == Kind.QUERN) {
             addSlot(new MachineSlot(slots, 0, 56, middle(kind), s -> s.is(Items.WHEAT)));
+        } else if (kind == Kind.STAMPS) {
+            addSlot(new MachineSlot(slots, 0, 56, middle(kind), s -> takes.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString())));
         } else {
             addSlot(new MachineSlot(slots, 0, 56, middle(kind) - 22, s -> s.is(ConcordRegistry.FLOUR.get())));
             addSlot(new MachineSlot(slots, 1, 56, middle(kind) + 22, s -> dev.concord.settlement.Fuels.burn(s.getItem()) > 0));
         }
-        addSlot(new MachineSlot(slots, kind == Kind.QUERN ? 1 : 2, 116, middle(kind), s -> false));
+        addSlot(new MachineSlot(slots, kind == Kind.OVEN ? 2 : 1, 116, middle(kind), s -> false));
         machineSlots = this.slots.size();
         if (!locked) {
             for (int row = 0; row < 3; row++) {
@@ -127,12 +137,14 @@ public class MachineMenu extends AbstractContainerMenu {
                 return;
             }
         }
+        List<String> takes = kind == Kind.STAMPS ? dev.concord.block.ShaftMachineBlockEntity.takes(dev.concord.block.StampBatteryBlock.MACHINE) : List.of();
         player.openMenu(new SimpleMenuProvider(
-                        (id, inventory, p) -> new MachineMenu(kind, id, inventory, pos, locked, machine.slots(), machine.data(), machine),
+                        (id, inventory, p) -> new MachineMenu(kind, id, inventory, pos, locked, machine.slots(), machine.data(), machine, takes),
                         machine.getBlockState().getBlock().getName()),
                 buf -> {
                     buf.writeBlockPos(pos);
                     buf.writeBoolean(locked);
+                    if (kind == Kind.STAMPS) buf.writeCollection(takes, (o, item) -> o.writeUtf(item));
                 });
     }
 

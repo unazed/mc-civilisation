@@ -1,0 +1,19 @@
+{
+  "machine": "concord:stamp_battery",
+  "inputs": [
+    {
+      "item": "concord:pumice",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:pumice_powder",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "rotation",
+    "amount": 1800
+  }
+}

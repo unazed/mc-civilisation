@@ -97,10 +97,9 @@ public final class Workshops {
         String type = BuiltInRegistries.BLOCK.getKey(b).toString();
         double power = 0;
         boolean shaft = false;
-        if (level.getBlockEntity(pos) instanceof dev.concord.block.QuernBlockEntity q && q.powered()) {
+        if (level.getBlockEntity(pos) instanceof dev.concord.structure.Machine m && !Double.isNaN(m.shaftPower())) {
             shaft = true;
-            dev.concord.sim.kinetics.Network n = dev.concord.power.Power.networkAt(level, pos);
-            power = dev.concord.block.QuernBlock.GRIND * (n == null ? 0 : Math.abs(n.speed(pos.asLong())));
+            power = m.shaftPower();
         }
         List<Recipe> rs = new ArrayList<>();
         for (Recipe r : Processes.all()) {

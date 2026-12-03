@@ -58,6 +58,7 @@ public final class Concord {
             event.accept(ConcordRegistry.WORKSHOP_ITEM);
             event.accept(ConcordRegistry.QUERN_ITEM);
             event.accept(ConcordRegistry.OVEN_ITEM);
+            event.accept(ConcordRegistry.STAMP_BATTERY_ITEM);
             event.accept(ConcordRegistry.MINE_ITEM);
             event.accept(ConcordRegistry.STUDY_DESK_ITEM);
             event.accept(ConcordRegistry.WORKBENCH_ITEM);

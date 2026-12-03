@@ -34,6 +34,11 @@ public interface Machine {
         return false;
     }
 
+    /** What a shaft driving it puts into its work now (W), or NaN: no shaft drives it. */
+    default double shaftPower() {
+        return Double.NaN;
+    }
+
     /** Worked by hand for so many ticks of effort (skill and productivity in), by who. */
     default void work(double ticks, String who) {
     }

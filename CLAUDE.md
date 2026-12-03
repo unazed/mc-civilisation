@@ -56,9 +56,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Before creating a file, check the name isn't taken** (a Write once replaced the teleport `Travel.java`).
 - **Compile check (cloud):** `tools/check/check.sh <neoforge jar>` (the jar from `build/moddev/artifacts`;
   stage it once). javac against the jar plus `tools/check/stubs` (brigadier, DFU, serialization, netty,
-  event bus, FML events, JOML, slf4j, annotations), past errors through flow analysis. 37 errors are expected (GLFW in
-  `Concord`, `ConcordClient`, `KitScreen`, `ShellScreen`; JEI in `compat/jei`); anything else is printed
-  and real, exit 0 means clean. The jar also holds vanilla/NeoForge `.java` sources: javac reports
+  event bus, FML events, JOML, slf4j, annotations), past errors through flow analysis. Expected errors (stub gaps) are JEI's in `compat/jei` and, in `Concord`, `ConcordClient`, `KitScreen` and
+  `ShellScreen`, those naming FML, GLFW or the mod container (about 37); anything else is printed and real,
+  even in those files, and exit 0 means clean. The jar also holds vanilla/NeoForge `.java` sources: javac reports
   errors inside them (ignored by the script), and they're handy to unzip and read vanilla behaviour.
 - **Tests:** pure-Java classes in `sim/` (and `sim/econ`), `world/`, `room/` with JUnit-style tests under
   `src/test`: `tools/check/test.sh` (a tiny JUnit stand-in in `tools/check/junit`; it runs from the repo
@@ -123,7 +123,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   page is out of date: regenerate after changing the JSON or the generator. Planned steps' hours and fuel
   amounts are placeholders until their structures are designed.
 - **Logistics (in slices).** Agreed design: every structure imports and exports goods. Worked
-  structures (farms, later bakehouses) carry; passive ones (Stockpiles, the Town Hall as the place
+  structures (farms, mines, workshops) carry; passive ones (Stockpiles, the Town Hall as the place
   meals are eaten) never do. A link is permission, not a pipe: the worked end's workers walk it (the
   exporter delivers when both ends are worked; farmers at the end of the day), and a passive consumer
   draws from its linked store in place. A link isn't its own object: each exporter keeps, per good, a
@@ -184,73 +184,17 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   hold, and `Economy.held` both (and, since the machines, what querns and ovens hold): the market's hourly samples and daily points use that. The Farm
   screen's seed counts and "no seeds" warning add the seed its workers hold that the farm keeps
   (hover for the split), hovering a worker's Doing lists what they carry, People → Work has a
-  "Carrying n / limit" line, and the Market page's Stock toggle shows the split. Slice 3b: the
-  bakehouse, in four parts. Part 1 (done): the pieces. `BakehouseBlock` is a controller placed like a
-  Stockpile (an enclosed room, a default working boundary); `QuernBlock` and `OvenBlock` are its
-  stations, counted inside its working space or lining it (`settlement/Bakehouses`: `problem`,
-  `reach`, `stations`, `of`). The flour item (`concord:flour`, the mod's first texture of its own),
-  the Baking tech after Agriculture (cost and samples are placeholders) and Workbench recipes for
-  the three blocks (placeholder costs). It shows in Buildings and as a worked node on the Logistics
-  page; right-clicking says what it has. Part 2a (done, since superseded: the batch pass, `ConcordData.heat`
-  and `Bakehouses.known` are gone, bakers without a body go through `BakerWork`, bake is a timetable
-  block and baking is heavy work; see "Bodies and no bodies" and "Professions" below): it works, by the pass. Bakers are a third
-  profession (`Bakehouses.BAKER`; `Jobs.kind` "bakehouse", between farms and desks on a tie; one
-  opening a station; staffed by job blocks only, worked at any hour (`Shifts.window`; `Economy.workMask` knows a
-  bakehouse from `Bakehouses.known`, as of the settlement's last pass) and at the farm's hunger
-  rate, as `Shifts.kind` still says farm). `Bakehouses.tick` adds each baker's time at work (skill ×
-  productivity) to their bakehouse and works batches as there's time for a whole one (`sim/Baking`:
-  a batch is a carry-load of wheat milled, or of flour if there's no quern or no wheat; never cut
-  short; `Baking.load` sizes it so the wheat or flour and the fuel taken for it fit in the hands together). Inputs come out of the stockpiles the bakehouse takes from (a draw for use, so wheat and
-  fuel are in demand); flour and bread go out by its rules (`Logistics.deliver`, since removed), and nothing is
-  worked when the stockpiles would take none of it. The share baked is what flour's rules give the
-  bakehouse itself (`Logistics.toBake`; the default list starts with itself when it has an oven). Fuel:
-  any furnace fuel on the bakehouse's allow-list (`ConcordData.fuels`; coal and charcoal until the
-  chief chooses, in part 3's screen), the longest-burning first, 200 ticks of burn a loaf; what a
-  fuel burns past the need stays as the bakehouse's heat (`ConcordData.heat`, saved). `Logistics`
-  treats farms and bakehouses alike as worked structures (links, goods, rules, the page). Part 2b
-  (done): the baker in the world (`entity/BakeWorkGoal`), and the pass only works for bakers without
-  a body. A batch on foot: `Bakehouses.fetch` plans stops at the stockpiles it takes from (wheat or
-  flour, and the fuel the heat doesn't cover), `pickUp` takes them into the hands; a quern held with
-  `Bakehouses.station` (one baker a station, a claim renewed with `hold`), stood at for the milling's
-  ticks (skill × productivity a tick), wheat in hand becomes flour; an oven the same for the share
-  `Logistics.toBake` keeps, burning fuel from the hands into the bakehouse's heat; then the haul, as a
-  farmer's (`Logistics.round`, its own copy of the stop-to-stop code for now). Off shift, what's held
-  is carried to the stockpiles as it is. `FarmWorkGoal` leaves a baker's load alone. Part 3 (done):
-  the Bakehouse screen (`client/BakehouseScreen`, `BakehouseViewPayload` from `Bakehouses.view`;
-  right-click the controller): a stations line with the heat left as loaves, Workers (skill, what
-  they're doing from `Bakehouses.status`, hover for their load), Fuel (every burnable thing in the
-  stockpiles it takes from and every allowed fuel, longest-burning first, each a yes/no:
-  `FuelPayload` → `Bakehouses.allow`), and Distribution for flour and bread. That list is now its own
-  class shared with the Farm screen (`client/DistributionList`). It can be renamed from its title.
-  People → Work shows a baker's status and load like a farmer's. A baker with every quern or
-  oven taken shows "waiting for a quern" / "an oven" (`waiting_quern`, `waiting_oven`, kept by the goal while it idles).
-  Part 3b (done): the machines hold the stock (the owner's call, replacing "one baker carries a batch
-  through"). Querns and Ovens are block entities (`block/MachineBlockEntity`, `QuernBlockEntity`: wheat
-  and flour; `OvenBlockEntity`: flour, fuel, bread, and its own heat) with a furnace-style menu and
-  screen (`menu/MachineMenu`, `client/MachineScreen`: the mod's slot containers aren't kit screens;
-  drawn in code, no texture). A machine is a bakehouse's station while `Bakehouses.stationOf` finds it
-  (looked up every 2 s): then its screen is locked (look only, no inventory rows; a quern shows who's
-  milling). Anywhere else it's its user's own and works by itself like a furnace, any furnace fuel.
-  In a bakehouse a quern only turns while a baker stands at it (skill × productivity a tick,
-  `QuernBlockEntity.work`); an oven bakes by itself once it has flour and heat (`sim/Baking.mill`,
-  `bake`: 4 burn a tick of baking, a fuel item lit when the heat runs short). Staffing is one baker a
-  quern plus one for all the ovens (`Bakehouses.wanted`). `BakeWorkGoal`'s order on shift: wheat in
-  hand to a quern (held with `hold`, one baker each) and milled; the flour is shared out once, when a baker
-  sees to the quern (`Logistics.share`: one plan with the bakehouse itself taking all its rules give it,
-  `QuernBlockEntity.keep` for that part, "baking"; what leaves is taken with its stops, which `BakerWork`
-  walks as they are (`bound`), since planning flour in hand again shared it out twice; `Logistics.toBake`
-  is only a fetch's estimate now); flour for baking and fuel go into an oven (the one with the most room; a weaker fuel in a
-  short oven is swapped out) and its bread comes out; products in hand are hauled; with empty hands a
-  quern that needs seeing to, an oven with bread worth the walk, then a fetch (`Bakehouses.fetch` →
-  `Baking.fetch`: wheat for a free quern plus the fuel the ovens are short of, `Baking.shortfall`, one
-  load). Products are only taken out while the stockpiles would take them (`Bakehouses.sells`), so a
-  full settlement backs up into the machines instead of throwing bread away. Off shift, what's in the
-  machines stays and what's in the hands goes to the stockpiles. `Economy.held` counts machine
-  contents too (`Economy.inWork` = carried + `Bakehouses.inside`). The pass for bakers without a body
-  is unchanged: a batch at a time from stockpile to stockpile, on `ConcordData.heat`, ignoring the
-  machines. Breaking a machine drops what it held. Mock-ups of the four screens were approved in chat.
+  "Carrying n / limit" line, and the Market page's Stock toggle shows the split. Slice 3b: the bakehouse (built in four
+  parts, then replaced by the workshop: see Workshops below). What's left of it: the flour item
+  (`concord:flour`), the Baking tech (the Quern and the Oven), and the machines holding their own
+  stock as block entities (`block/MachineBlockEntity`, `QuernBlockEntity`, `OvenBlockEntity`) with
+  a furnace-style menu and screen (`menu/MachineMenu`, `client/MachineScreen`: drawn in code, no
+  texture; a locked, look-only mode exists for workshop machines, off: `LOCKED_IN_WORKSHOP`). On
+  its own a machine works by itself like a furnace; in a workshop a quern turns only while worked
+  or driven by a shaft, and an oven bakes once it has flour and heat (4 burn a tick of baking, a
+  fuel item lit when the heat runs short). Breaking a machine drops what it held.
   Imports on draw links (done): each structure lists its imports (`Logistics.imports`: a
-  bakehouse's wheat, flour and `FUEL`, its allowed fuels as one; a farm's seeds in its mix; the
+  workshop's from its flow, `FUEL` for its allowed fuels as one; a farm's seeds in its mix; the
   Town Hall's `FOOD`; what isn't an import, like the Hall's wages, samples and building
   materials, comes from any link). Default links (no list of its own, researched or not; the
   owner's call, replacing "the stockpiles act as one"): a structure draws each good from the
@@ -260,54 +204,50 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Exports go to the nearest stockpile, as before. Default links never join two structures.
   Structure to structure (done; after Logistics research, only made by hand, never by default:
   the owner's call): allowed wherever one's goods meet the other's imports and the other can hold
-  goods (`Logistics.offer`, `holds`: a bakehouse's machines; farms and the Hall hold nothing). The
+  goods (`Logistics.offer`, `holds`: a workshop's machines; farms, mines and the Hall hold nothing). The
   structure goes on the exporter's delivery list (`LINK_TO`); its default rule for a good it
-  imports is MAX (its machines' room, `Bakehouses.roomFor`) after itself and before the
+  imports is MAX (its machines' room, `Workshops.roomFor`) after itself and before the
   stockpiles' REST, and a good it doesn't import never goes there. Hauls stop by one of its
-  stations (`Bakehouses.dropAt`) and put goods into its machines (`putIn`, emptiest first: wheat a
-  quern, flour an oven, an allowed fuel an oven's fuel); the bodiless pass the same. The page
+  machines (`Workshops.dropAt`) and put goods into its machines (`Workshops.putIn`, emptiest first,
+  each machine taking what it has room for). The page
   allows a pull between two structures from `Exports.offers`, with the goods panel. Link tooltips
   (`LinkView.lines`, `LinkLine`): a carried link's rules and today's count (`ConcordData.sentOn`,
   read-only), a drawn link's imports held there. A selected node's side panel lists its Imports
-  (what it wants: a quern's wheat room, ovens' flour room, the fuel its ovens are short of in items
-  of its longest-burning allowed fuel, seed its empty plots wait for, the Hall's servings a day; amber where nothing linked has
+  (what it wants: a workshop's machines' room for each import, for fuel in items of its
+  longest-burning allowed fuel, seed its empty plots wait for, the Hall's servings a day; amber where nothing linked has
   any, hover for what could supply it) and Exports (sent today, `ConcordData.sentTotal`), from
   `Logistics.nodes` (`Structures.nodes`, cached 5 s). A draw link gives the imports picked
   (`ConcordData.draws`, none saved: all; `Logistics.provides` maps an item to its import, and
   items that aren't one always come; per-good `sources`, `Planting.seeds(level, data, s, farm)`).
   On the Logistics page pulling a stockpile onto a structure with imports asks which (the farm's
   goods panel, built from `Exports.imports`), and the side panel names a partial link's goods. A
-  seed added to the mix later isn't on an older partial link. A baker fetches
-  flour for the ovens (`Baking.fetch` with flour; `toOven` in `BakeWorkGoal`) only while the
-  bakehouse can't feed itself: no quern holds wheat or flour for baking, and no wheat is to be had
-  for its querns (owner's call, so flour isn't hauled out and straight back). The pass takes wheat
-  and flour from their own sources. "waiting for flour" for an ovens-only bakehouse with none.
-  Part 4 (done): flour's and bread's labour value. A processed good is its inputs plus the work
+  seed added to the mix later isn't on an older partial link.
+  Labour value of processed goods (done): A processed good is its inputs plus the work
   (`LabourValue.Process` from `Book.process`; the game's is `Economy.RecipeBook.process`, by
   `Baking.STANDARD`: flour = a wheat + milling, bread = 3 flour + an eighth of the cheaper of coal
-  and charcoal + baking, which beats the vanilla 3-wheat recipe). The work is the standard hours
-  until bakers' own are logged: every pass on shift is `Economy.bakeWork`, and what the machines
-  make is `Economy.made` (from `QuernBlockEntity.work` and `OvenBlockEntity.serverTick` via
-  `Bakehouses.made`, only as a bakehouse's station), kept as that bakehouse's `FarmDay` (products
-  as crops, standard work as the load), so `LabourModule.close` splits the bakers' hours between
-  flour and bread and rolls labour per unit as for farms. Bakers are credited `addedOf` (the work
-  alone: `LabourValue.added`), not the wheat's value. A trace with a bakehouse in it won't replay
-  exactly yet (Replay doesn't know processes). The chains page's milling and baking steps are built. Mock-ups of the page, the
-  Distribution list and the popup were approved in chat.
+  and charcoal + baking, which beats the vanilla 3-wheat recipe). Every pass a worker is on shift
+  at a workshop is `Economy.workshopWork`, and what its machines make is `Economy.made` (via
+  `Workshops.made`, with the standard work a unit: a hand quern's milling, an oven's baking, 0 off
+  a shaft, so labour per unit falls as shafts take over), kept as the workshop's `FarmDay`
+  (products as crops, standard work as the load), so `LabourModule.close` splits its workers'
+  hours between its products and rolls labour per unit as for farms. Workers are credited
+  `addedOf` (the work alone: `LabourValue.added`). A trace with a workshop in it won't replay
+  exactly yet (Replay doesn't know processes). Mock-ups of the Logistics page, the Distribution
+  list and the popup were approved in chat.
 - **Rooms (in slices).** Agreed design (2026-12-02, the owner's calls): controllers stop owning a
   room. A room (the structural area) only has to pass the enclosure check; several controllers may
   share one, each with its own marked working space, which can't overlap another's and can't hold
-  an accessory of another kind. A controller is a logical grouping of its accessories (a Bakehouse
-  groups querns and ovens, later cake and other milled food), with its own imports and exports.
+  an accessory of another kind. A controller is a logical grouping of its accessories (a Workshop
+  groups its machines), with its own imports and exports.
   Houses stay as they are (beds). Farms and Mines stay their own structures (land, not a room). The
   Town Hall is the settlement's anchor and its room is its own: no other controller may share it,
   and its only accessory is the Workbench. Study Desks belong to a Library (the owner's call, after
   first letting them go anywhere in the claim). Fresh world expected. Slices: 1 (done) the rules: `Accessories.homeOf`/`kindOf`/
-  `belongs` (Workbench to the hall, Quern and Oven to a Bakehouse, Granary to a Stockpile, the Study
+  `belongs` (Workbench to the hall, a machine to a Workshop, Granary to a Stockpile, the Study
   Desk to none), placing an accessory in another kind's working space is refused
   (`Accessories.refusal` from `SettlementIntegrity.onPlace`), marking over one is refused
   (`concord.mark.rejected.foreign`) and a new controller's default space leaves them out, and a
-  Stockpile, Bakehouse, House or Library in the hall's room has the problem `concord.structure.in_hall`
+  Stockpile, Workshop, House or Library in the hall's room has the problem `concord.structure.in_hall`
   (`Accessories.isHallRoom`). The Library (`block/LibraryBlock`, `settlement/Library`, crafted
   from planks, books and a lectern): a room controller whose working space holds its Study Desks
   (`Research.desks` is every library's desks with somewhere to stand in its space); bookshelves
@@ -315,13 +255,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   to `MAX_BONUS` 0.5 (placeholders; `Library.factor` on every desk rate). Contents kept 5 s.
   Right-clicking it says its desks, shelves and bonus; no screen yet. Research samples still come
   through the Town Hall's links; moving them to the library (and making it a logistics node) is open. 2 (done): controllers sharing a room trade goods in
-  place (`settlement/Rooms`: room cells per controller, kept 5 s; `Rooms.inPlace`): a baker's stop
-  at another controller in the bakehouse's room is done without walking, from wherever the body
-  stands inside the room (`BakeWorkGoal`), and costs no walk without a body (`Unseen.bake`).
+  place (`settlement/Rooms`: room cells per controller, kept 5 s; `Rooms.inPlace`): a worker's stop
+  at another controller in their structure's room is done without walking.
   Stations are still walked to. Default links already prefer such a stockpile (nearest by walk). 3 (done): the
   Logistics page: a room with two or more controllers is drawn as a dashed box around them (only a
   visual grouping, never a node: `Graph.groups`); a room with one controller is just that controller,
-  as before. The snapshot's `Structures.rooms` lists them (`Rooms.shared`: stockpiles and bakehouses
+  as before. The snapshot's `Structures.rooms` lists them (`Rooms.shared`: stockpiles and workshops
   by room), and `Layout.place` with groups stacks a room's controllers in one column. While a line
   is pulled every controller that can take one of its goods lights up and the rest dim; the drop is
   onto one controller. A link inside a room is labelled "in room" (on the page and in the side
@@ -467,7 +406,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   anthracite (a companion in metamorphic belts), redstone's mineral is cinnabar, and gold ("Native
   Gold"), diamond ("Rough Diamond"), quartz, amethyst, basalt and obsidian are the mod's own items.
   The three coals are furnace fuels (`data/neoforge/data_maps/item/furnace_fuels.json`: 800, 1600,
-  2400 ticks); a bakehouse burns bituminous by default beside vanilla coal and charcoal, the other
+  2400 ticks); a workshop's ovens burn bituminous by default beside vanilla coal and charcoal, the other
   two once allowed in its screen. Nothing else makes or uses the minerals yet. Their 16 × 16 textures are drawn by
   `tools/textures/minerals.py` (Pillow; `python tools/textures/minerals.py <dir>` writes the PNGs and a
   `_sheet.png` at 8× to look at): change a mineral there and copy its PNG into `textures/item`. Every
@@ -539,9 +478,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   hands, fractions kept per miner, `Economy.made` for labour). The first dig in a chunk the
   colony hasn't surveyed surveys it. A mine's goods (`Logistics.goods`) are only the minerals its
   colony's survey knows, so an unsurveyed mine says nothing of what it digs (and its screen has no
-  Minerals or Distribution yet). Miners show in People through `Work.baker` (statuses as whole keys,
-  `concord.miner.*`; `BakehouseScreen.statusKey`). `Logistics.worked`/`isWorked` now list farms,
-  bakehouses and mines. Screen: `client/MineScreen` (`MineViewPayload`, `MinePayload`). Open: only the coals have a use yet (fuel); bread's labour
+  Minerals or Distribution yet). Miners and workshop workers show in People through `Work.job` (`network/StaffView.Worker`;
+  statuses as whole keys, `concord.miner.*`, `concord.workshop.status.*`; `client/WorkerStatus`).
+  `Logistics.worked`/`isWorked` list farms, mines and workshops. Screen: `client/MineScreen` (`MineViewPayload`, `MinePayload`). Open: only the coals have a use yet (fuel); bread's labour
   value still prices its fuel as vanilla coal or charcoal (`Economy.RecipeBook`).
 - **Structures, machines and processes (in stages; the owner's design, 2026-12-03):** adding a
   structure should be declaring it. Three parts that vary apart: a **structure kind**
@@ -549,17 +488,16 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   NONE / ENCLOSED / EXCLUSIVE, profession, nameable, Logistics node; code asks the kind instead of
   checking block classes), a **machine** (a station with input and output slots, recipes from JSON,
   progress, and an effort source: a worker at it, rotation off the kinetic network, or heat), and
-  **process work** (`BakerWork` made generic: fetch inputs, tend, haul outputs by the rules, so a
+  **process work** (`WorkshopWork`: fetch inputs, tend, haul outputs by the rules, so a
   new structure needs no worker code). Ports cross a room's walls: a wall bearing is an axle
   through a wall that counts as wall (power usually comes from outside), later flues and pipes.
   Recipes live in JSON (the owner's call), the same shape as `chains.json`. Order: kinds, machines
   and recipes, process work, ports, then the ore works (stamp battery: rotation effort, a real
-  kinetic load). Each stage keeps the bakehouse playing the same (its traces don't replay, so test
-  by playing and unit-test what goes pure). Stage 1a (done): the kinds, asked by `Accessories`
+  kinetic load). Test by playing and unit-test what goes pure. Stage 1a (done): the kinds, asked by `Accessories`
   (`homeOf`, `belongs`), `Naming.nameable`, `Jobs.professionAt`, `Logistics.isWorked`. `Rooms.shared` too. Stage 2a (done): recipes. `sim/process/Recipe` (pure, parsed with
   `sim/econ/Json`): machine, inputs, outputs (fractional counts allowed), effort (WORKER hours of
   standard work, HEAT ticks of burn, ROTATION joules). `settlement/Processes` loads
-  `data/<ns>/concord/recipe/*.json` on reload; the bakehouse's numbers (`Baking.Rules`) now come from
+  `data/<ns>/concord/recipe/*.json` on reload; milling and baking's numbers (`Baking.Rules`) come from
   `milling.json` and `baking.json` (`Processes.baking()`, 1000 work units an hour, the oven burning 4
   a tick), the same as `Baking.STANDARD` (`RecipeTest` holds them to it). Stage 2b (done): one batch
   engine for every machine, `sim/process/Batches` (inputs and outputs by index, progress, heat burnt
@@ -579,10 +517,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   axle DOWN, a 37 kg·m² stone). Joined to anything kinetic it's powered (`QuernBlockEntity.powered`):
   nobody turns it, it puts `GRIND` 300 N·m of friction on the network while it has milling to do, and
   grinds GRIND × speed joules a second through `milling_powered.json` (rotation, 1200 J a wheat,
-  placeholder). Its flour is credited no labour (`Bakehouses.made` with 0), so flour's labour per unit
-  falls as powered querns take over. Bakers still load it and see to its flour (`quernFor`,
-  `BakerWork.mill` skip hand milling there); a bakehouse wants a baker a hand quern, plus one for its
-  ovens and powered querns. Progress resets when it changes between hand and shaft. Still to move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
+  placeholder). Its flour is credited no labour (`Workshops.made` with 0), so flour's labour per unit
+  falls as powered querns take over. Progress resets when it changes between hand and shaft. A
+  machine a shaft drives says what it puts in (`Machine.shaftPower`), which the flow's rates use.
 - **Workshops (agreed 2026-12-03, replaces the per-kind machine structures):** one generic
   machine-room controller, the workshop. Machines placed in its working space define it: their
   recipes are matched into an internal graph (an output of one machine that's an input of another is
@@ -647,17 +584,40 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   work), `stationOf` (a quern in a workshop only turns when worked). `Professions.WORKSHOP` (block
   "tend", any hour, heavy) works `Works.CARRYING`, which isn't listed as a skill. Fuel: a heat machine's
   `Flow.Machine` carries the fuel it burns (the workshop's longest-burning allowed fuel in stock,
-  `Bakehouses.fuels` by controller) and its burn; a heat recipe then takes burn ÷ that a batch as an
+  `Fuels.allowed` by controller) and its burn; a heat recipe then takes burn ÷ that a batch as an
   input, so fuel is an import, fetched like any other (an oven's room for fuel is only what it's
   short of for its flour and 4 loaves more). Fuel is one import, `Workshops.FUEL` ("concord:fuel", shown as
   "Fuel"), whichever allowed fuel it is (the owner's ask: the item it named kept changing); a worker
   fetches the longest-burning allowed fuel the stores have (`Workshops.fuelToFetch`), and the oven
-  counts the fuel items it lights for the measured rate. 3c (part): the workshop screen has tabs (Flow,
-  Workers, Fuel; `WorkshopViewPayload.Staff` reuses the bakehouse's Worker and Fuel rows; a fuel's tick
-  goes through `FuelPayload` to `Workshops.allow` when it's a workshop) and the header counts workers
-  against wanted. Graph columns can sit further apart (`Graph.spacing`; the workshop's 80) so rate
-  labels fit. Still to do: the Distribution tab and the workshop as a Logistics node (its imports and
-  exports from the flow, links and rules), then stage 4.
+  counts the fuel items it lights for the measured rate. 3c (done): the workshop screen has tabs
+  (Flow, Workers, then Distribution once Logistics is researched and Fuel where something burns; one
+  `Tabs` per set, sharing the open tab), workers against wanted in the header, and `Graph.spacing`
+  (the workshop's 80) so rate labels fit. The workshop is a Logistics node (StructureKind `node`;
+  `Logistics.worked`, `holds`): its imports are its flow's (`Workshops.imports`, fuel as
+  `Logistics.FUEL`), its goods its flow's exports (`Workshops.exports`); links, draws and
+  structure-to-structure carrying work as for any worked structure (`Workshops.roomFor`, `putIn`,
+  `dropAt`, `fuelRoom` for the node panel). Its Distribution tab is the shared `DistributionList`
+  (sharing sent in `WorkshopViewPayload.Staff`); it's never a destination of its own (moving goods
+  between its machines is its flow's), so its lists have no "itself". Buildings shows its machines.
+  Stage 4 (done): the bakehouse is gone (block, screen, payload, `Bakehouses`, `BakerWork`,
+  `BakeWorkGoal`, the BAKER profession, `ConcordData.heat`, every logistics case for it). Fuels are
+  `settlement/Fuels` (`allowed`, `burn`; saved as "fuels" per structure), worker and fuel rows
+  `network/StaffView`, a status's colour `client/WorkerStatus`. The Workshop is unlocked at the
+  Workbench (my call, unconfirmed: machines come with their own techs, Baking the Quern and Oven); its
+  recipe is the bakehouse's old placeholder. Saved "bake" timetable blocks load as the workshop's
+  ("tend", `Colony.day`); WORKSHOP takes the baker's place in the tie order. Machines credit what
+  they make to their workshop (`Workshops.made`), workers' hours go in as `Economy.workshopWork`.
+  Stage 5 (done): the stamp battery (`block/StampBatteryBlock`: a horizontal camshaft, axles out of
+  both ends, 60 kg·m², `CRUSH` 750 N·m while crushing, 5 idle; shaft only) on the generic
+  `block/ShaftMachineBlockEntity` (one in, one out, its machine's rotation recipes picked by the
+  item in, a fixed torque while it works, joules = torque × angle; `Machine` for workshops; credits
+  no labour). Six crushing recipes (`crushing_*.json`: hours from `chains.json` × 60 000 J, the
+  quern's rate) and their products (`ConcordRegistry.CRUSHED`: crushed cassiterite, crushed gold ore,
+  quartz sand, pumice powder, obsidian grit, garnet abrasive; textures by `tools/textures/crushed.py`).
+  Unlocked by Mining (placeholder recipe and vanilla block textures). Its screen is the quern's
+  layout (`MachineMenu.Kind.STAMPS`; the items its input takes come with the menu, since recipes are
+  the server's). The chains page names machines now (Quern, Oven, Stamp battery) and the crushing
+  steps are built.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
@@ -677,14 +637,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 | Package | What's there |
 | --- | --- |
-| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Bakehouses` (a bakehouse's room, working space and stations, its fuel, its machines), `Library` (its desks and bookshelves), `Rooms` (controllers sharing a room), `BakerWork`, `FarmerWork` and `MinerWork` (a baker's, a farmer's and a miner's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Mines` (what a chunk holds now, digging it, a colony's surveys, minerals' names as a colony reads them; the Mine structure, its shaft, crew, view), `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (a quern's and an oven's work, a baker's fetch, the pass's batches, fuel), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes`; `sim/mining`: `Geology`, `Digging`, `Reading`, `Survey`, `Lore` (deciphering) |
+| `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Workshops` (machine rooms: machines, flow, task claims, logistics, view), `Fuels`, `Processes` (recipes), `Library` (its desks and bookshelves), `Rooms` (controllers sharing a room), `WorkshopWork`, `FarmerWork` and `MinerWork` (a workshop worker's, a farmer's and a miner's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Mines` (what a chunk holds now, digging it, a colony's surveys, minerals' names as a colony reads them; the Mine structure, its shaft, crew, view), `Marking`, `StructureInfo` |
+| `sim` | Pure, unit-tested logic: `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (milling and baking's standard numbers; the reference quern and oven), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes`; `sim/mining`: `Geology`, `Digging`, `Reading`, `Survey`, `Lore` (deciphering) |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
-| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork` (walks `FarmerWork`), `BakeWork` (walks `BakerWork`), `MineWork` (walks `MinerWork`), `Study`); `Described` gives a goal a debug description |
+| `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork` (walks `FarmerWork`), `WorkshopWork` (walks `WorkshopWork`), `MineWork` (walks `MinerWork`), `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
-| `block`, `menu` | Blocks; `MachineBlockEntity` with `QuernBlockEntity` and `OvenBlockEntity` (the stock and work inside a Quern or Oven); `StockpileMenu`, `MachineMenu` (a Quern's or Oven's slots, locked as a bakehouse's station) |
+| `block`, `menu` | Blocks; `MachineBlockEntity` with `QuernBlockEntity`, `OvenBlockEntity` and `ShaftMachineBlockEntity` (the stock and work inside a Quern, an Oven, a Stamp Battery); `StockpileMenu`, `MachineMenu` (a Quern's or Oven's slots, locked as a bakehouse's station) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
-| `client` | Screens (`FarmScreen`, `BakehouseScreen`, `MineScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `DistributionList` (a worked structure's rules per good, in its screen), `StockpileScreen` and `MachineScreen` (the slot containers, drawn in code), `ClientState` |
+| `client` | Screens (`FarmScreen`, `WorkshopScreen`, `MineScreen`, `HouseScreen`, `WorkbenchScreen`, `ClaimMapScreen`, `AdminScreen`), `DistributionList` (a worked structure's rules per good, in its screen), `StockpileScreen` and `MachineScreen` (the slot containers, drawn in code), `ClientState` |
 | `client/ui` | Reusable UI kit: `ShellScreen` (sidebar tree + page area), `KitScreen` (plain screen hosting the kit), `Sidebar`, `Table<T>` (sortable, selectable; `form()` for headerless label/control lists), `Cell` (text, stepper, dropdown, toggle, link, expander, bars), `Tabs` (villager details), `TitleEdit` (renaming), `Tree` + `Folds` (foldable groups; Sidebar uses Folds too), `Split` (draggable divider: sidebar, Jobs, People, Timetables), `Chart` (Market page), `Graph` (Logistics page), `Popup`, `Page` (`Page.fit` cuts a name to keep what tells it from its neighbours: "Bake… (flour)"), `Rect`, `UiContext`. Meant for later structure screens with heavier logistics too |
 | `client/admin` | Admin pages: Overview, Research, and per settlement Summary, People, Jobs, Wages, Market, Buildings, Logistics, Policies |
 | `debug` | Debug tool: controller inspect; mob path tracking plus a chat log of goal changes (`PathTracker`) |
@@ -693,9 +653,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 
 - **Bodies and no bodies work the same (the owner's rule).** A villager past the body cap (or
   stranded) must do exactly what one in the world does, unseen: same steps, same machines and
-  stockpiles, walks costed from path lengths. Done for bakers: `settlement/BakerWork` is the plan
-  (fetch, mill, bake, haul; it picks a target, the runner gets there, then `arrive`); `BakeWorkGoal`
-  walks a body through it, `Unseen.bake` runs it without one (each pass's time, a walk's cost from
+  stockpiles, walks costed from path lengths. Done for workshop workers: `settlement/WorkshopWork` is the plan
+  (a task off the board; it picks a target, the runner gets there, then `arrive`); `WorkshopWorkGoal`
+  walks a body through it, `Unseen.workshop` runs it without one (each pass's time, a walk's cost from
   `Walking.length` at the walking pace × the day's multiplier, carried over passes). Hands are a
   `Carrier` (`ConcordVillager`, or `Unseen`'s kept in `ConcordData.hands`, saved, counted by
   `Logistics.carried`, handed to a new body in `Villagers.spawnBody`). Quern claims are by record id.
@@ -706,8 +666,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   cost more than it tells), a plot tended takes its 60 ticks, and their patch gets `Labour.tend`
   each pass on shift. `Jobs.harvest` only fills hands now (`Carrier.asHand` sows from them);
   `Jobs.simulate` and `farms.simulatedHarvests` are gone, and nobody shows "away" at a farm.
-  Bakers and farmers have their own walkers in `Unseen` (`forgetBaking`, `forgetFarming`; `forget` drops both).
-- **Professions** (`sim/Professions`: farmer, baker, scholar, miner) are the one place each job's names live: profession id (saved,
+  Farmers, miners and workshop workers have their own walkers in `Unseen` (`forgetFarming`, `forgetWorkshop`; `forget` drops them all).
+- **Professions** (`sim/Professions`: farmer, workshop, scholar, miner) are the one place each job's names live: profession id (saved,
   wage baskets), timetable block kind (saved), workplace kind (lang), tie order, heavy/light hunger,
   seated (a workplace seats no more than it wants), default hours (config `<block>Hours`) and
   timetable colour. `Jobs.professionAt` is the one place a structure maps to its profession;
@@ -717,7 +677,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   birth traces replay. `Births.age` gives each villager a birthday and lifespan once
   (`villagers.lifespanDays` ± `lifespanSpread`) and `Villagers.oldAge` ends them. The forecast doesn't age.
 - **Fatigue** builds as villagers work (the owner's design): every pass worked adds `gainPerHour` ×
-  the profession's tiring (`Professions.Profession.tiring`, config `<block>Fatigue`: farm 1, bake 1,
+  the profession's tiring (`Professions.Profession.tiring`, config `<block>Fatigue`: farm 1, tend 1,
   study 0.6) × `nightFactor` (1.1) in the antisocial `nightHours` (22–06), and past `baselineHours`
   worked since they last slept each hour is harder (`Fatigue.effort`, `overtimeGrowth` 0.25: the 9th
   hour 1.125×, the 10th 1.375×; `VillagerRecord.awake`, saved, reset by a whole block of sleep)
@@ -795,7 +755,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (stand-in, kept a day; arriving is standing anywhere in the 3 × 3 × 3 around the target block)
   home↔Hall↔work and farm→nearest stockpile; a day's walks × a multiplier
   drawn around the learnt real/planned ratio (`SettlementEcon.walking`). Inside work hours it cuts
-  the shift (`Walking.workShare`: unseen farmers' and bakers' time, desk research); outside it counts as work
+  the shift (`Walking.workShare`: unseen farmers' and workshop workers' time, desk research); outside it counts as work
   (`VillagerRecord.walked`, fed into hunger and fatigue). Farmers in the world carry harvests
   (`ConcordVillager.carried`, `farms.carry`) to the stockpile; `EatGoal` walks them to the Hall
   at each sitting. Traces `TravelDay`. Not in the forecast yet. Clicking a walking figure (People →
@@ -820,14 +780,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - **Finding a villager:** right-clicking a row in People closes the menu and makes their body glow
   through walls for 30 s, or until one of the mod's screens opens again (`LocatePayload` → `Villagers.locate`,
   the vanilla glowing effect; `ClientState.locate`/`clearLocated`; nothing for one without a body).
-- **Names:** villagers are renamed in People → Summary; Farms, Bakehouses, Houses and Stockpiles in their own
+- **Names:** villagers are renamed in People → Summary; Farms, Workshops, Mines, Houses and Stockpiles in their own
   screens (click the title). Structure names live in `ConcordData` by dimension and controller
   position, go when the controller is removed, and replace the "Farm x z" labels everywhere.
 - **Jobs:** `JobAllocation` works out who works where afresh every pass (the owner's model: no
   stickiness of its own). A priority level at a time, highest first: each workplace takes its
   specialists (free villagers whose own best skill is its work, most experienced first), then
   what's still open at that level takes whoever's left (no other trade before another trade's
-  specialist, then experience; farms, then bakehouses, then desks by kind). It settles because
+  specialist, then experience; farms, then workshops, then desks, then mines by kind). It settles because
   working a job builds skill in it; between equals the one already there keeps it, then the
   jobless, then the longest-serving. A better worker does take a job from its holder. Pinned
   villagers never move.
@@ -904,8 +864,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 - Where the Timekeeping tech sits in the research web (it exists, granted by command for now).
 - Freezing or versioning the deposit layout so updates don't change existing worlds (declined for now).
 - Zoning: marking internal job zones (where to eat, etc.).
-- Bakehouse (built through part 4; see Logistics above for how it works). Still open: the Bakehouse screen doesn't list what
-  its machines hold; fuel is stocked by hand until a kiln exists; meals may later move from the Town
+- Processing: fuel is stocked by hand until a kiln exists; meals may later move from the Town
   Hall to canteens or homes. Numbers from the chains page: 1 wheat to 1 flour, 3 flour to 1 bread, 200
   ticks of burn a loaf (1 charcoal for 8 loaves).
 - Field crates: temporary stockpiles in a farm (a block entity holding 64 of one resource) aggregated
@@ -922,7 +881,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   after each check) and filters changes that can't matter (open vs solid, doors, farmland,
   containers); a change marks it dirty, and it's revalidated when something next asks (its screen, job
   allocation) plus a small background drain a tick, so no caller takes the spike. Structures publish
-  "changed" for those depending on them (stations on a bakehouse's room, housing on Houses). Chunk
+  "changed" for those depending on them (machines on a workshop's room, housing on Houses). Chunk
   loads mark what they overlap dirty. Validation could run off-thread on a copy of the footprint's
   blocks, with a version a structure so a stale result is dropped (pathfinding doesn't fit that).
   Open question: path reach (the Hall to beds) has no footprint; the whole claim, or timers. Rooms

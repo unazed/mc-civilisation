@@ -41,6 +41,25 @@ class RecipeTest {
     }
 
     @Test
+    void everyRecipeFileReadsAndTheStampBatterysAreOneInOneOutOffAShaft() throws Exception {
+        int stamps = 0;
+        try (var files = Files.list(Path.of("src/main/resources/data/concord/concord/recipe"))) {
+            for (Path f : files.toList()) {
+                String name = f.getFileName().toString().replace(".json", "");
+                Recipe r = file(name);
+                if (!r.machine().equals("concord:stamp_battery")) continue;
+                stamps++;
+                assertEquals(Recipe.Kind.ROTATION, r.effort().kind(), name);
+                assertEquals(1, r.inputs().size(), name);
+                assertEquals(1, r.outputs().size(), name);
+            }
+        }
+        assertEquals(6, stamps);
+        // A crushing's joules are its hours of hand work at the quern's rate: 0.02 h is 1200 J.
+        assertEquals(0.05 * 60000, file("crushing_cassiterite").effort().amount(), 1e-9);
+    }
+
+    @Test
     void missingMachinesKeepTheStandardNumbers() {
         assertEquals(Baking.STANDARD, Recipe.baking(List.of(), "concord:quern", "concord:oven", "concord:flour"));
     }

@@ -1,0 +1,19 @@
+{
+  "machine": "concord:stamp_battery",
+  "inputs": [
+    {
+      "item": "concord:garnet",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:garnet_abrasive",
+      "count": 2
+    }
+  ],
+  "effort": {
+    "kind": "rotation",
+    "amount": 1800
+  }
+}
