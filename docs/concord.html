@@ -264,6 +264,7 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Redstone</td><td>Player-only: mined and traded for circuits and contraptions, but no processing chain needs it. Power comes from water, steam, then copper-and-magnetite dynamos. Other dimensions undecided.</td></tr>
     <tr><td>Structures</td><td>Small controller blocks; components arranged freely within 8 blocks, counted for size up to a cap; function rules (chimney, inlets); ports connect structures into lines. Animated while running.</td></tr>
     <tr><td>Shafts and belts</td><td>Placeable shafts, gearboxes, pulleys and clutches form power networks in kW, with friction losses per piece, speed ratios from pulleys, material power ratings and belt wear. Underpowered networks slow evenly rather than breaking.</td></tr>
+    <tr><td>Heat, gas and liquids</td><td>Realistic, with one solver for both: the circuit analogy (pressure or temperature the voltage, flow or heat the current, pipes and walls resistors, vessels and bodies capacitors). Turbulent friction, the fluid's momentum and compressible gas; hot gas is light, so a chimney draws by itself. Fuels are data (MJ/kg, moisture, volatiles, ash, air a kg); burn rate follows the air the fire gets. Fireboxes are their own block, heating what touches them, ash raked by workers. Gas networks from the start, so smoke and flue gas can be routed freely; smoke in rooms is shown and measured only, for now. Instruments are held, with a chart popup. No district heating, no atmospheric water generator; seawater is salty.</td></tr>
     <tr><td>Create mod</td><td>No integration: balancing Create's cheap automation against villager labour would mean rewriting too much of Create.</td></tr>
     <tr><td>Configuration</td><td>Every numeric parameter in this document (and any added later) is configurable: server config for simulation-wide values, datapacks for content values like recipes, families, structures and power ratings. The numbers here are defaults.</td></tr>
     <tr><td>Packaging</td><td>Standalone mod, data-driven content, small public API.</td></tr>
@@ -757,7 +758,7 @@ textarea.answer::placeholder{color:var(--muted)}
     <tr><td>Blast furnace</td><td>Refractory shell, tuyeres, tap hole, chimney</td><td>Shell height</td><td>Ore, coke and flux in, air in, pig iron and slag out</td></tr>
     <tr><td>Dynamo</td><td>Copper coil blocks, magnetite magnet blocks</td><td>Coil blocks</td><td>Rotation in, electricity out</td></tr>
   </tbody></table></div>
-  <p>Running structures animate: flywheels spin, hammers strike, bellows pump, chimneys smoke. The animation is driven by the controller, so a player-built structure moves however it's built.</p>
+  <p>Running structures animate: flywheels spin, hammers strike, blowers turn, chimneys smoke. The animation is driven by the controller, so a player-built structure moves however it's built.</p>
   <h3>Lines: structures feeding structures</h3>
   <div class="figure">
     <svg class="dia" viewBox="0 0 760 256" role="img" aria-label="A steam line: boiler to engine, engine driving a hammer and a dynamo">
@@ -799,7 +800,7 @@ textarea.answer::placeholder{color:var(--muted)}
   </tbody></table></div>
   <div class="table"><table><thead><tr><th>Consumer</th><th>Power</th></tr></thead><tbody>
     <tr><td>Millstone, quern mill</td><td class="num">1 kW</td></tr>
-    <tr><td>Bellows</td><td class="num">1–2 kW</td></tr>
+    <tr><td>Blower (a crank fan)</td><td class="num">push × air ÷ 50%</td></tr>
     <tr><td>Trip hammer</td><td class="num">3 kW</td></tr>
     <tr><td>Rolling mill</td><td class="num">15 kW</td></tr>
     <tr><td>Dynamo</td><td>Takes whatever it's given, minus 10%</td></tr>
@@ -812,6 +813,22 @@ textarea.answer::placeholder{color:var(--muted)}
   </tbody></table></div>
   <p>Pushing more than a piece's rating through it makes it fail and stop until replaced. Belts also wear over time and need replacing, a small upkeep that ties transmission to leather from cattle and later to steel.</p>
   <p class="caption">All values are starting values for playtesting.</p>
+</article>
+
+<article class="sub" id="s-heat" data-label="Heat, gas &amp; liquids">
+  <h3>Heat, gas and liquids</h3>
+  <p>One solver runs both, like a circuit: pressure or temperature is the voltage, flow (kg/s) or heat (W) the current, pipes and walls are resistors, vessels and bodies capacitors, pumps and fires sources. Steps are implicit, so it's stable at any step; liquids step every tick, heat once a second, and only what matters is a node (a straight run of pipe is one link).</p>
+  <ul class="facts">
+    <li><strong>Heat.</strong> Machines have a temperature and a heat capacity, and lose heat to the room they stand in; a room loses heat through its walls (one conductance from its lining). Recipes need a temperature and an amount of heat: an oven bakes at 180 °C or more, 200 kJ a loaf.</li>
+    <li><strong>Fuels are data.</strong> MJ/kg, mass an item, moisture, volatiles, ash, sulphur, the air a kg needs and its ignition temperature. A fire burns as fast as air reaches it, so burn time follows the draught. Anything without data gets numbers from its vanilla burn time.</li>
+    <li><strong>The firebox</strong> is its own block, heating whatever touches it. Fuel goes on the grate an item at a time; ash builds up, chokes the air and is raked out (a shovel, or a workshop's worker). It's hot inside and cooler outside: the inside (fire, lining, what it heats) is joined through its lining to a shell that loses heat to the room by convection and radiation. A brick firebox is good to 1000 °C; past that it cracks and, in a minute, breaks; a brick mends it. Firebrick and steel boiler fireboxes come later.</li>
+    <li><strong>Flues.</strong> Iron pipe in three bores (0.1, 0.2, 0.4 m) joins a firebox on any face but its mouth, and a flue port lets it through a wall without breaking the room. Hot gas is lighter than the air outside, so a column of it draws: about (1.2 − ρ<sub>gas</sub>) × 9.8 × height Pa. Only height draws; length and bends cost friction. A pipe end under the sky is a chimney; indoors it fills the room with smoke. Dampers (plates) choke a run. Pipe walls lose heat into the room they're in, so a stovepipe warms a room and an oversized flue cools its gas and draws less.</li>
+    <li><strong>The draught is the fire's air.</strong> What comes through the grate is the fire's air for the next second. A cold chimney barely draws, so a fresh fire smokes its room until it warms. A firebox's door leaks: under suction a little air in, pushed past the outside's pressure (blown harder than its flue carries) smoke out into the room.</li>
+    <li><strong>The blower</strong> is a fan, like a smith's crank blower, at a firebox's mouth: its push grows as the square of its speed, the restriction decides the air, and the shaft pays push × air ÷ its efficiency. Cranked by hand (a workshop's worker cranks while what the firebox heats is short of its heat) or driven by a shaft. A positive-displacement bellows, which strains against a restriction instead, could come later as its own block.</li>
+    <li><strong>Smoke</strong> is a room's flue gas: it clears at six air changes an hour and shows as smoke past 0.2% of the air. It does nothing else yet.</li>
+    <li><strong>Instruments</strong> are held: the thermometer (a block's temperature; used, its readings and a chart) and the pressure gauge (a flue's pressure and flow, a firebox's draught, a room's smoke; used, a chart; held, the flue view: every flue drawn through walls by pressure, flow, temperature or smoke, with the gas's way shown).</li>
+    <li><strong>Liquids</strong> (next): water pipes with real diameters, tanks, pumps as shaft loads, river intakes, rain cisterns, wells drawing on each chunk's aquifer, a humidity field, salty seawater and a solar still to clean it. Then fluid slots in machines, steam (boilers on the saturation curve, safety valves, engines of 5–10%), and the kiln, coke ovens and coal gas.</li>
+  </ul>
 </article>
 
 <article class="sub" id="s-appeal" data-label="Appeal &amp; zoning">
@@ -1113,7 +1130,7 @@ textarea.answer::placeholder{color:var(--muted)}
   <p>Power follows its real history. Redstone is kept for players' own circuits and contraptions, but no machine depends on it.</p>
   <ol class="steps">
     <li><span><strong>Muscle.</strong> Hand querns, treadwheels, oxen and horses turning mills.</span></li>
-    <li><span><strong>Water and wind.</strong> Water wheels and windmills drive line shafts for hammers, bellows and mills. Sites are limited to rivers and exposed hills.</span></li>
+    <li><span><strong>Water and wind.</strong> Water wheels and windmills drive line shafts for hammers, blowers and mills. Sites are limited to rivers and exposed hills.</span></li>
     <li><span><strong>Steam.</strong> Boilers and steam engines free industry from rivers, at the cost of coal and smoke.</span></li>
     <li><span><strong>Electricity.</strong> Dynamos built from copper wire and magnetite magnets turn engine power into electricity that can travel along cables.</span></li>
   </ol>
