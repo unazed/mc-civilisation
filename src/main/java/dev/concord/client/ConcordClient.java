@@ -37,6 +37,8 @@ public final class ConcordClient {
     private static long lastBorderChunk = Long.MIN_VALUE;
     private static int ticksSinceBorderRequest;
     private static boolean saveSentThisPress;
+    /** The stress view's mode moved on this press of attack: holding it fires the event every tick. */
+    private static boolean cycledThisPress;
 
     public ConcordClient(IEventBus modBus, ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
@@ -100,7 +102,10 @@ public final class ConcordClient {
         if (event.isAttack() && mc.player != null && mc.player.isShiftKeyDown() && mc.player.getMainHandItem().is(ConcordRegistry.TACHOMETER.get())) {
             event.setCanceled(true);
             event.setSwingHand(false);
-            StressView.cycle(mc);
+            if (!cycledThisPress) {
+                cycledThisPress = true;
+                StressView.cycle(mc);
+            }
             return;
         }
         if (!event.isAttack() || mc.player == null || !mc.player.isShiftKeyDown()
@@ -121,6 +126,7 @@ public final class ConcordClient {
         DevWorld.tick(mc);
         if (!mc.options.keyAttack.isDown()) {
             saveSentThisPress = false;
+            cycledThisPress = false;
         }
         boolean inWorld = mc.player != null && mc.screen == null;
         if (inWorld) StressView.readout(mc);
