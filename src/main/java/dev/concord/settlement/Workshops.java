@@ -85,6 +85,14 @@ public final class Workshops {
 
     /** A machine as the flow sees it: its recipes for the effort it has now, and the power it's given. */
     private static dev.concord.sim.process.Flow.Machine machine(ServerLevel level, BlockPos pos) {
+        return machine(level, pos, null, java.util.Set.of());
+    }
+
+    /**
+     * As above, a heat machine burning the workshop's longest-burning allowed fuel that's in stock
+     * (else the longest-burning allowed one): what its workers fetch for it.
+     */
+    private static dev.concord.sim.process.Flow.Machine machine(ServerLevel level, BlockPos pos, BlockPos controller, java.util.Set<String> stock) {
         Block b = level.getBlockState(pos).getBlock();
         String type = BuiltInRegistries.BLOCK.getKey(b).toString();
         double power = 0;
@@ -100,7 +108,21 @@ public final class Workshops {
             boolean rotation = r.effort().kind() == Recipe.Kind.ROTATION;
             if (rotation == shaft) rs.add(r);
         }
-        return new dev.concord.sim.process.Flow.Machine(type, rs, power);
+        String fuel = null;
+        double burn = 0;
+        if (controller != null && rs.stream().anyMatch(r -> r.effort().kind() == Recipe.Kind.HEAT)) {
+            ConcordData data = ConcordData.get(level.getServer());
+            for (String f : Bakehouses.fuels(level, data, controller)) {
+                int lasts = Bakehouses.burn(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(f)));
+                if (lasts <= 0) continue;
+                boolean had = stock.contains(f), best = fuel == null || had && !stock.contains(fuel) || had == stock.contains(fuel) && lasts > burn;
+                if (best) {
+                    fuel = f;
+                    burn = lasts;
+                }
+            }
+        }
+        return new dev.concord.sim.process.Flow.Machine(type, rs, power, fuel, burn);
     }
 
     /** The workshop's screen data. */
@@ -109,12 +131,12 @@ public final class Workshops {
         String dim = SettlementService.dimensionId(level);
         var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller));
         List<BlockPos> at = machines(level, controller);
-        List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
-        for (BlockPos p : at) ms.add(machine(level, p));
         java.util.Set<String> stock = new java.util.HashSet<>();
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((k, v) -> {
             if (v > 0) stock.add(k);
         });
+        List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
+        for (BlockPos p : at) ms.add(machine(level, p, controller, stock));
         var flow = dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller));
         Map<String, List<BlockPos>> members = new java.util.HashMap<>();
         for (int i = 0; i < at.size(); i++) members.computeIfAbsent(flow.machineGroups().get(i), k -> new ArrayList<>()).add(at.get(i));
@@ -352,12 +374,12 @@ public final class Workshops {
         String dim = SettlementService.dimensionId(level);
         var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller));
         List<BlockPos> at = machines(level, controller);
-        List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
-        for (BlockPos p : at) ms.add(machine(level, p));
         java.util.Set<String> stock = new java.util.HashSet<>();
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((item, n) -> {
             if (n > 0) stock.add(item);
         });
+        List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
+        for (BlockPos p : at) ms.add(machine(level, p, controller, stock));
         Plan plan = new Plan(at, dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller)));
         PLANS.put(key, new Known(plan, now));
         return plan;

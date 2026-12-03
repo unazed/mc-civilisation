@@ -645,8 +645,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (a worker a hand machine, plus one carrier for every `CARRIED_AN_HOUR` 60 items flowing, a
   placeholder; at least one), `tick` (experience and fatigue as the WORKSHOP profession, unseen
   work), `stationOf` (a quern in a workshop only turns when worked). `Professions.WORKSHOP` (block
-  "tend", any hour, heavy) works `Works.CARRYING`, which isn't listed as a skill. Next 3c: Workers,
-  Distribution and Fuel tabs, the workshop as a Logistics node.
+  "tend", any hour, heavy) works `Works.CARRYING`, which isn't listed as a skill. Fuel: a heat machine's
+  `Flow.Machine` carries the fuel it burns (the workshop's longest-burning allowed fuel in stock,
+  `Bakehouses.fuels` by controller) and its burn; a heat recipe then takes burn ÷ that a batch as an
+  input, so fuel is an import, fetched like any other (an oven's room for fuel is only what it's
+  short of for its flour and 4 loaves more). Next 3c: Workers, Distribution and Fuel tabs, the
+  workshop as a Logistics node.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

@@ -80,4 +80,13 @@ class FlowTest {
         assertEquals(Flow.State.OVER, flour.state());
         assertEquals(60, flour.rate(), 1e-9); // one oven takes 60 an hour however much comes
     }
+
+    @Test
+    void anOvenBurnsFuelAsAnImport() {
+        Flow.Result f = Flow.of(List.of(new Flow.Machine("oven", List.of(BAKE), 0, "coal", 1600)), Set.of("flour", "coal"));
+        Flow.Edge coal = f.edges().stream().filter(e -> e.item().equals("coal")).findFirst().orElseThrow();
+        assertEquals(20 * 200 / 1600.0, coal.rate(), 1e-9); // 20 loaves an hour, 200 burn each, 1600 a coal
+        Flow.Result none = Flow.of(List.of(new Flow.Machine("oven", List.of(BAKE), 0, "coal", 1600)), Set.of("flour"));
+        assertTrue(none.problems().contains("missing:coal"));
+    }
 }

@@ -89,6 +89,9 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
 
     // ---- as a workshop machine ----
 
+    /** Loaves' fuel an oven is fuelled for past the flour in it, so it isn't fed a coal at a time. */
+    private static final int SPARE_LOAVES = 4;
+
     @Override
     public java.util.Map<String, Integer> holds() {
         java.util.Map<String, Integer> out = new java.util.HashMap<>();
@@ -103,7 +106,13 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
     public int room(String item) {
         if (item.equals("concord:flour")) return room(FLOUR, new ItemStack(ConcordRegistry.FLOUR.get()));
         var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(item));
-        return Bakehouses.burn(it) > 0 ? room(FUEL, new ItemStack(it)) : 0;
+        int lasts = Bakehouses.burn(it);
+        if (lasts <= 0) return 0;
+        // Only the fuel it's short of: for the flour in it and a few loaves more, past its heat and what's in it.
+        var r = dev.concord.settlement.Processes.baking();
+        double need = (count(FLOUR) / (double) r.flourPerLoaf() + SPARE_LOAVES) * r.burnPerLoaf() - fire();
+        int items = (int) Math.ceil(Math.max(0, need) / lasts);
+        return Math.min(items, room(FUEL, new ItemStack(it)));
     }
 
     @Override

@@ -25,8 +25,31 @@ public final class Flow {
     private Flow() {
     }
 
-    /** One machine: its type (a block id), the recipes it can run with the effort it has, and the power it's given (W, for rotation). */
-    public record Machine(String type, List<Recipe> recipes, double power) {
+    /**
+     * One machine: its type (a block id), the recipes it can run with the effort it has, the power
+     * it's given (W, for rotation), and for heat the fuel it burns (null: none) and what an item of it
+     * burns for (ticks): a heat recipe then takes burn ÷ that of the fuel a batch, as an input.
+     */
+    public record Machine(String type, List<Recipe> recipes, double power, String fuel, double fuelBurn) {
+        public Machine(String type, List<Recipe> recipes, double power) {
+            this(type, recipes, power, null, 0);
+        }
+
+        /** Its recipes with the fuel a heat batch burns among the inputs. */
+        List<Recipe> fuelled() {
+            if (fuel == null || !(fuelBurn > 0)) return recipes;
+            List<Recipe> out = new ArrayList<>();
+            for (Recipe r : recipes) {
+                if (r.effort().kind() != Recipe.Kind.HEAT) {
+                    out.add(r);
+                    continue;
+                }
+                List<Recipe.Stack> in = new ArrayList<>(r.inputs());
+                in.add(new Recipe.Stack(fuel, r.effort().amount() / fuelBurn));
+                out.add(new Recipe(r.id(), r.machine(), List.copyOf(in), r.outputs(), r.effort()));
+            }
+            return out;
+        }
     }
 
     /** Machines of a type running one recipe (null: none they can run); batches a game hour at most, and as things stand. */
@@ -85,7 +108,7 @@ public final class Flow {
             changed = false;
             for (int i = 0; i < machines.size(); i++) {
                 if (chosen[i] != null) continue;
-                List<Recipe> rs = new ArrayList<>(machines.get(i).recipes());
+                List<Recipe> rs = new ArrayList<>(machines.get(i).fuelled());
                 rs.sort(Comparator.comparing(Recipe::id));
                 for (Recipe r : rs) {
                     if (!runnable(r, have)) continue;
@@ -101,7 +124,7 @@ public final class Flow {
         String[] groupOf = new String[machines.size()];
         for (int i = 0; i < machines.size(); i++) {
             if (chosen[i] != null || machines.get(i).recipes().isEmpty()) continue;
-            List<Recipe> rs = new ArrayList<>(machines.get(i).recipes());
+            List<Recipe> rs = new ArrayList<>(machines.get(i).fuelled());
             rs.sort(Comparator.comparing(Recipe::id));
             chosen[i] = rs.get(0);
             if (!idle.contains(machines.get(i).type())) idle.add(machines.get(i).type());
