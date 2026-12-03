@@ -59,6 +59,14 @@ public class QuernBlock extends dev.concord.power.KineticBlock {
         if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) player.sendSystemMessage(where(sl, pos));
     }
 
+    /** The tachometer reads it rather than opening it. */
+    @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                                               net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (stack.is(dev.concord.ConcordRegistry.TACHOMETER.get())) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
