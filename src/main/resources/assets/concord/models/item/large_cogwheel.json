@@ -1,3 +1,6 @@
 {
-  "parent": "concord:block/large_cogwheel"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "concord:item/large_cogwheel"
+  }
 }

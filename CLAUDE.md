@@ -452,7 +452,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   later fixes it), so the tachometer only says the wind it feels, never the angle or a share lost.
   Shelter: rays upwind from the hub and the four tips, the nearest solid block within 24 m taking up
   to 40% off. Sails 15 kg, hub 20 kg, the wheel's bearing friction, rated 2500 N·m.
-  `client/WindmillRenderer` (stocks are the wheel's spoke, `windmill_sail` panels). The stress view (the owner asked
+  `client/WindmillRenderer` (stocks are the wheel's spoke, `windmill_sail` panels). The shaft's and cogwheels' item icons are flat 16 × 16 drawings (`tools/textures/gears.py`), not the rotor models (a cog seen edge-on looked like a plank). The stress view (the owner asked
   for room for it before the blocks): holding the tachometer tints every part of the networks
   around by its load, green under half, yellow, orange past 80%, red past 100%; looking at a part
   shows its name, torque over rating and rpm; a jammed network flashes its jam link. Drawn as
