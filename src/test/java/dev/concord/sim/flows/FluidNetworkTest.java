@@ -211,4 +211,24 @@ class FluidNetworkTest {
         for (int i = 0; i < 50; i++) w.step(10);
         assertTrue(Double.isFinite(w.pressure(joint)) && Math.abs(w.gauge(joint)) < 1e6);
     }
+
+    @Test
+    void warmingGasPushesOnInsteadOfBuildingPressure() {
+        // A held fire warming steadily, its flue gas following: the flue should stay under the
+        // outside's pressure, as it does held steady (the gas it displaces leaves in the same step).
+        FluidNetwork f = new FluidNetwork(Fluid.AIR);
+        int grate = f.open(0), top = f.open(5);
+        int fire = f.junction(0.2, 0), base = f.junction(0.3, 0), up = f.junction(0.3, 4.5);
+        f.pipe(grate, fire, 0.5, 0.15);
+        f.pipe(fire, base, 1, 0.4);
+        f.pipe(base, up, 4.5, 0.4);
+        f.pipe(up, top, 0.5, 0.4);
+        double t = 400;
+        for (int s = 0; s < 120; s++) {
+            t += 1;
+            f.holdTemperature(fire, t);
+            for (int i = 0; i < 4; i++) f.step(0.25);
+        }
+        assertTrue(f.gauge(base) < 0 && f.gauge(up) < 0, f.gauge(base) + ", " + f.gauge(up));
+    }
 }

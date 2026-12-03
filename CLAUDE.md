@@ -670,7 +670,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   fixed nodes at the outside pressure plus a gauge; pipes with friction, momentum, the upstream
   node's weight between their ends, valves, minor losses, pump boost; heat and smoke carried
   upwind; sources; implicit steps with friction linearised and refined twice; masses carried
-  exactly, an emptied node's outflow cut to what it holds), `ThermalNetwork` (bodies, fixed
+  exactly, an emptied node's outflow cut to what it holds; a gas volume's warming or cooling this step
+  goes into the flow solve as mass put in or taken out, `expansion`, else warming gas left pressure
+  jumps of tens of Pa behind it), `ThermalNetwork` (bodies, fixed
   temperatures, conductances; implicit), both solved by `Spd` (conjugate gradients on a graph
   Laplacian plus a diagonal, solving for the change), `Friction` (laminar, Swamee–Jain, a blend
   between), `Fluid` (water, air, flue gas; SI units, a block is 1 m). Tests: `FluidNetworkTest`

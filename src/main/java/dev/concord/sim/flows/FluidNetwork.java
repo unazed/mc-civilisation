@@ -276,6 +276,43 @@ public final class FluidNetwork {
 
     // ---- stepping ----
 
+    /**
+     * The mass each closed gas volume would have to let out this step to stay at its pressure as its
+     * gas warms (or take in as it cools): the hotter gas flowing in, heat put in, a held temperature.
+     * Taken into the flow solve, so warming gas pushes out what it displaces in the same step rather
+     * than leaving a pressure jump behind after it (which a steadily warming flue built up into tens
+     * of Pa that shouldn't be there).
+     */
+    private double[] expansion(double[] est, double dt) {
+        int n = nodes.size();
+        double[] grow = new double[n];
+        if (!fluid.gas()) return grow;
+        double[] in = new double[n], out = new double[n], inHeat = new double[n];
+        for (int j = 0; j < pipes.size(); j++) {
+            Pipe q = pipes.get(j);
+            if (est[j] == 0) continue;
+            int from = est[j] > 0 ? q.a : q.b, to = est[j] > 0 ? q.b : q.a;
+            double f = Math.abs(est[j]) * dt;
+            out[from] += f;
+            in[to] += f;
+            inHeat[to] += f * temperature(from);
+        }
+        for (int i = 0; i < n; i++) {
+            Node node = nodes.get(i);
+            if (node.kind != Kind.JUNCTION || node.mass <= 0) continue;
+            double s = node.source * dt;
+            if (s > 0) {
+                in[i] += s;
+                inHeat[i] += s * node.sourceT;
+            }
+            double stays = Math.max(0, node.mass - out[i]), total = stays + in[i];
+            double t = !Double.isNaN(node.held) ? node.held
+                    : total > 1e-12 ? Math.max(1, (stays * node.temperature + inHeat[i] + node.heat * dt / fluid.specificHeat()) / total) : node.temperature;
+            grow[i] = (node.mass + in[i] - out[i]) * (1 - node.temperature / t);
+        }
+        return grow;
+    }
+
     public void step(double dt) {
         int n = nodes.size(), m = pipes.size();
         int[] row = new int[n];
@@ -311,11 +348,12 @@ public final class FluidNetwork {
             int[] la = new int[m], lb = new int[m];
             double[] lw = new double[m];
             int links = 0;
+            double[] grow = expansion(est, dt);
             for (int i = 0; i < n; i++) {
                 Node node = nodes.get(i);
                 if (row[i] < 0) continue;
                 diag[row[i]] += compliance(node) / dt;
-                rhs[row[i]] += node.source;
+                rhs[row[i]] += node.source + grow[i] / dt; // warming acts as mass put in: its pressure pushes the gas on
             }
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
