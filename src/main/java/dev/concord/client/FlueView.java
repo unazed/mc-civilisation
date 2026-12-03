@@ -26,6 +26,9 @@ public final class FlueView {
     private static final String[] MODES = {"pressure", "flow", "temperature", "smoke"};
     private static int mode;
     private static final double LABEL_RANGE = 16;
+    /** Where each step's chevron is along it (0 to 1), by step; and the last frame's time. */
+    private static final java.util.Map<Long, Double> PHASE = new java.util.HashMap<>();
+    private static long lastFrame;
 
     public static void cycle(Minecraft mc) {
         mode = (mode + 1) % MODES.length;
@@ -73,6 +76,7 @@ public final class FlueView {
         if (!holding(mc) && !ClientState.fluesPinned()) return;
         List<FlueViewPayload.Step> steps = ClientState.flues();
         if (steps.isEmpty()) return;
+        if (PHASE.size() > 4 * steps.size() + 64) PHASE.clear();
         PoseStack.Pose p = pose.last();
         VertexConsumer wide = buffers.getBuffer(ConcordRenderTypes.XRAY_WIDE);
         for (FlueViewPayload.Step s : steps) {
@@ -83,7 +87,9 @@ public final class FlueView {
         buffers.endBatch(ConcordRenderTypes.XRAY_WIDE);
         // Chevrons the way the gas goes, a block apart, crawling faster the more goes; vents' boxes.
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
-        double now = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
+        long nowMs = System.currentTimeMillis();
+        double dt = lastFrame == 0 ? 0 : Math.min(0.25, (nowMs - lastFrame) / 1000.0);
+        lastFrame = nowMs;
         VertexConsumer thin = buffers.getBuffer(ConcordRenderTypes.XRAY_THICK);
         for (FlueViewPayload.Step s : steps) {
             Vec3 a = mid(s.a()), b = s.vent() ? mid(s.a()).add(mid(s.b())).scale(0.5) : mid(s.b());
@@ -94,8 +100,12 @@ public final class FlueView {
             double len = d.length();
             if (len == 0) continue;
             Vec3 dir = d.scale(1 / len);
+            // Each step keeps its own place along it, moved on by each frame's time at its speed now, so
+            // a new reading changes how fast it goes, never where it is.
             double speed = Math.min(2.5, 0.3 + Math.abs(flow) / 4);
-            double t = (now * speed) % 1.0;
+            long key = s.a().asLong() * 31 + s.b().asLong();
+            double t = (PHASE.getOrDefault(key, 0.0) + dt * speed) % 1.0;
+            PHASE.put(key, t);
             Vec3 tip = from.add(d.scale(t));
             Vec3 side = dir.cross(tip.subtract(eye)).normalize().scale(0.12);
             Vec3 back = tip.subtract(dir.scale(0.15));
