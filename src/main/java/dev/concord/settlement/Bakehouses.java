@@ -107,7 +107,14 @@ public final class Bakehouses {
     /** Bakers a bakehouse could use: one a quern, and one for its ovens together (they bake by themselves). */
     public static int wanted(ServerLevel level, BlockPos controller) {
         Stations st = stations(level, controller);
-        return st.querns().size() + (st.ovens().isEmpty() ? 0 : 1);
+        // A quern a shaft turns needs nobody at it: whoever sees to the ovens loads it too.
+        int hand = 0, powered = 0;
+        for (BlockPos p : st.querns()) {
+            dev.concord.block.QuernBlockEntity q = quern(level, p);
+            if (q != null && q.powered()) powered++;
+            else hand++;
+        }
+        return hand + (st.ovens().isEmpty() && powered == 0 ? 0 : 1);
     }
 
     /** A station was placed or broken: every bakehouse looks for its stations again. */
@@ -343,7 +350,7 @@ public final class Bakehouses {
             if (withWheat) {
                 use = q.room(dev.concord.block.QuernBlockEntity.WHEAT, new ItemStack(Items.WHEAT)) > 0;
             } else {
-                use = q.milling() || q.unsorted() > 0 || q.baking() > 0 && ovenRoom(level, st) > 0;
+                use = q.milling() && !q.powered() || q.unsorted() > 0 || q.baking() > 0 && ovenRoom(level, st) > 0;
             }
             Access.Destination by = use ? stand(level, data, controller, p) : null;
             if (by == null) continue;

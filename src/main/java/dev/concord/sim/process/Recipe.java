@@ -70,6 +70,12 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
         return null;
     }
 
+    /** The first recipe for a machine done with this kind of effort, or null. */
+    public static Recipe of(Collection<Recipe> all, String machine, Kind kind) {
+        for (Recipe r : all) if (r.machine().equals(machine) && r.effort().kind() == kind) return r;
+        return null;
+    }
+
     /** How much of an item a recipe takes, 0 if none. */
     public double takes(String item) {
         for (Stack s : inputs) if (s.item().equals(item)) return s.count();
@@ -83,9 +89,9 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
      */
     public static Baking.Rules baking(Collection<Recipe> all, String quern, String oven, String flour) {
         Baking.Rules d = Baking.STANDARD;
-        Recipe q = of(all, quern), o = of(all, oven);
-        double mill = q != null && q.effort().kind() == Kind.WORKER ? q.effort().amount() * WORK_PER_HOUR : d.millTicks();
-        double burn = o != null && o.effort().kind() == Kind.HEAT ? o.effort().amount() : d.burnPerLoaf();
+        Recipe q = of(all, quern, Kind.WORKER), o = of(all, oven, Kind.HEAT);
+        double mill = q != null ? q.effort().amount() * WORK_PER_HOUR : d.millTicks();
+        double burn = o != null ? o.effort().amount() : d.burnPerLoaf();
         double take = o != null ? o.takes(flour) : 0;
         int perLoaf = take >= 1 ? (int) Math.round(take) : d.flourPerLoaf();
         return new Baking.Rules(mill, o != null ? burn / OVEN_BURN_RATE : d.bakeTicks(), perLoaf, (int) Math.round(burn));

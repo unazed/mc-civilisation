@@ -24,7 +24,9 @@ import net.minecraft.world.phys.BlockHitResult;
  * Bakehouse's working space, or lining it, it's one of the bakehouse's stations, worked by its
  * bakers and only to be looked at; anywhere else it's its user's own, like a furnace.
  */
-public class QuernBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
+public class QuernBlock extends dev.concord.power.KineticBlock {
+    /** The millstone (kg·m²: 300 kg, 0.5 m), its rating, its spindle's friction idle, and the torque grinding takes (N·m). */
+    public static final double INERTIA = 37, RATING = 1200, IDLE = 2, GRIND = 300;
     public static final MapCodec<QuernBlock> CODEC = simpleCodec(QuernBlock::new);
 
     /** Turning right now: the stone's top and side are animated. */
@@ -64,6 +66,40 @@ public class QuernBlock extends Block implements net.minecraft.world.level.block
             dev.concord.menu.MachineMenu.open(sp, machine, dev.concord.menu.MachineMenu.Kind.QUERN);
         }
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public net.minecraft.core.Direction.Axis axis(BlockState state) {
+        return net.minecraft.core.Direction.Axis.Y;
+    }
+
+    /** Driven from below, like a watermill's stone: the spindle comes up through the floor. */
+    @Override
+    public boolean axle(BlockState state, net.minecraft.core.Direction face) {
+        return face == net.minecraft.core.Direction.DOWN;
+    }
+
+    @Override
+    public boolean seals() {
+        return true;
+    }
+
+    @Override
+    public boolean turns() {
+        return false;
+    }
+
+    @Override
+    public dev.concord.sim.kinetics.Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
+        boolean grinding = level.getBlockEntity(pos) instanceof QuernBlockEntity q && q.grinding();
+        return new dev.concord.sim.kinetics.Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, grinding ? GRIND : IDLE);
+    }
+
+    @Override
+    protected void tips(java.util.List<Component> out) {
+        out.add(tip("shears", RATING));
+        out.add(tip("quern_power", GRIND));
+        out.add(tip("body", INERTIA, IDLE));
     }
 
     @Override

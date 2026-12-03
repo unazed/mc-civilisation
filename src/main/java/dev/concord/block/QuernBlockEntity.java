@@ -32,6 +32,8 @@ public class QuernBlockEntity extends MachineBlockEntity {
     /** When the stone last moved (game time); it shows as turning for a moment after. */
     private long turnedAt = Long.MIN_VALUE / 2;
     private static final long TURNING = 10;
+    /** Grinding off a shaft right now (its load is on the network); last tick's mode, so progress in one unit isn't carried into the other. */
+    private boolean grinding, wasPowered;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -58,9 +60,36 @@ public class QuernBlockEntity extends MachineBlockEntity {
         return data;
     }
 
+    /** Whether a shaft turns it: joined to anything kinetic below. Then nobody turns it by hand. */
+    public boolean powered() {
+        if (level == null || level.isClientSide) return false;
+        dev.concord.sim.kinetics.Network n = dev.concord.power.Power.networkAt(level, worldPosition);
+        return n != null && n.size() > 1;
+    }
+
+    /** Taking its grinding torque off the shaft: powered, with milling to do. */
+    public boolean grinding() {
+        return grinding;
+    }
+
     void serverTick() {
         if (!(level instanceof ServerLevel sl)) return;
-        if (bakehouse() == null) work(1, "");
+        boolean powered = powered();
+        if (powered != wasPowered) {
+            wasPowered = powered;
+            progress = 0; // hand work and joules don't mix
+        }
+        boolean g = powered && milling();
+        if (g != grinding) {
+            grinding = g;
+            dev.concord.power.Power.update(sl, worldPosition, ((QuernBlock) getBlockState().getBlock()).part(sl, worldPosition, getBlockState()));
+        }
+        if (powered) {
+            dev.concord.sim.kinetics.Network n = dev.concord.power.Power.networkAt(level, worldPosition);
+            double w = n == null ? 0 : Math.abs(n.speed(worldPosition.asLong()));
+            if (grinding && w > 0) turn(QuernBlock.GRIND * w * dev.concord.power.Power.DT,
+                    dev.concord.settlement.Processes.spec("concord:quern", dev.concord.sim.process.Recipe.Kind.ROTATION, POWERED), 0);
+        } else if (bakehouse() == null) work(1, "");
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
         boolean turning = sl.getGameTime() - turnedAt < TURNING;
         BlockState state = getBlockState();
@@ -74,10 +103,22 @@ public class QuernBlockEntity extends MachineBlockEntity {
         return count(WHEAT) > 0 && count(FLOUR) < HOLDS;
     }
 
-    /** Worked for so many ticks: by a baker stood at it (who), or by itself. */
+    /** A shaft-driven batch if the recipes have none: 1200 J a wheat. */
+    private static final dev.concord.sim.process.Batches.Spec POWERED = new dev.concord.sim.process.Batches.Spec(new int[]{1}, new int[]{1}, 1200, 0);
+
+    /** Worked for so many ticks: by a baker stood at it (who), or by itself. Not while a shaft turns it. */
     public void work(double ticks, String who) {
+        if (powered()) return;
+        var r = dev.concord.settlement.Processes.baking();
+        turn(ticks, dev.concord.sim.process.Recipe.quern(r), r.millTicks());
+        if (level != null) workedAt = level.getGameTime();
+        name(who);
+    }
+
+    /** The stone turned for so much work in the batch's unit; labourEach: the standard work a flour credits (0 off a shaft). */
+    private void turn(double work, dev.concord.sim.process.Batches.Spec spec, double labourEach) {
         var was = new dev.concord.sim.process.Batches.State(new int[]{count(WHEAT)}, new int[]{count(FLOUR)}, 0, 0, progress);
-        var now = dev.concord.sim.process.Batches.run(was, dev.concord.sim.process.Recipe.quern(dev.concord.settlement.Processes.baking()), HOLDS, ticks, 0);
+        var now = dev.concord.sim.process.Batches.run(was, spec, HOLDS, work, 0);
         if (now.in()[0] != was.in()[0] || now.out()[0] != was.out()[0] || now.progress() != was.progress()) {
             hold(WHEAT, Items.WHEAT, now.in()[0]);
             hold(FLOUR, ConcordRegistry.FLOUR.get(), now.out()[0]);
@@ -86,11 +127,9 @@ public class QuernBlockEntity extends MachineBlockEntity {
             if (level != null) turnedAt = level.getGameTime();
             BlockPos house = bakehouse();
             if (house != null && level instanceof ServerLevel sl) {
-                dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.out()[0] - was.out()[0], dev.concord.settlement.Processes.baking().millTicks());
+                dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.out()[0] - was.out()[0], labourEach);
             }
         }
-        if (level != null) workedAt = level.getGameTime();
-        name(who);
     }
 
     private void name(String who) {

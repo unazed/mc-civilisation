@@ -573,7 +573,16 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   a wall is a gap (not enclosed) and one across the floor doesn't cut a room in two. A bearing is a
   tap point: `WallBearingBlock.intoRoom` gives the power into the room through it (−across × speed
   on the link to the part inside), on the tachometer now and in structure screens later (mock-up
-  first). Still to move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
+  first). `KineticBlock.seals()` says which kinetic blocks still count as wall (the bearing, a quern's body).
+  Powered querns (done; the owner's calls: a quern is turned by hand or by a shaft, never both, and
+  flour's labour value falls with it): `QuernBlock` is a kinetic part, its spindle from below (axis Y,
+  axle DOWN, a 37 kg·m² stone). Joined to anything kinetic it's powered (`QuernBlockEntity.powered`):
+  nobody turns it, it puts `GRIND` 300 N·m of friction on the network while it has milling to do, and
+  grinds GRIND × speed joules a second through `milling_powered.json` (rotation, 1200 J a wheat,
+  placeholder). Its flour is credited no labour (`Bakehouses.made` with 0), so flour's labour per unit
+  falls as powered querns take over. Bakers still load it and see to its flour (`quernFor`,
+  `BakerWork.mill` skip hand milling there); a bakehouse wants a baker a hand quern, plus one for its
+  ovens and powered querns. Progress resets when it changes between hand and shaft. Still to move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

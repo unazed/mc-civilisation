@@ -73,6 +73,11 @@ public abstract class KineticBlock extends Block implements EntityBlock {
         return Gear.NONE;
     }
 
+    /** Whether it counts as wall for a room (a wall bearing, a machine's body); bare shafts and cogs don't. */
+    public boolean seals() {
+        return false;
+    }
+
     /** Its part in the model: inertia, rating, drive, drag and friction. */
     public abstract Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state);
 

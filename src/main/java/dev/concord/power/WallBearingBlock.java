@@ -52,6 +52,11 @@ public class WallBearingBlock extends KineticBlock {
     }
 
     @Override
+    public boolean seals() {
+        return true;
+    }
+
+    @Override
     public boolean turns() {
         return false;
     }

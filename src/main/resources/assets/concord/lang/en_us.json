@@ -424,6 +424,7 @@
   "concord.power.tip.clutch_side": "Stays joined to the block it's placed against",
   "concord.power.tip.clutch_use": "Right-click to engage or let go",
   "concord.power.tip.clutch_slip": "Slips past %s N·m, and while its two sides turn at different speeds",
+  "concord.power.tip.quern_power": "Turned by hand, or by a shaft from below: grinding then takes %s N·m",
   "concord.power.tip.wall_bearing": "A piece of wall with a shaft through it: the only way power crosses a room's wall",
   "concord.power.tip.freewheel": "The input drives the output, never the other way round",
   "concord.power.tip.windmill_fantail": "With a fantail behind it, it turns to the wind and drives out of the bottom",

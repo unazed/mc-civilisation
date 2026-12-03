@@ -54,6 +54,12 @@ public final class Processes {
         return recipes;
     }
 
+    /** A machine's batch for an effort kind, from its recipe, or the fallback if there's none. */
+    public static dev.concord.sim.process.Batches.Spec spec(String machine, Recipe.Kind kind, dev.concord.sim.process.Batches.Spec fallback) {
+        for (Recipe r : recipes) if (r.machine().equals(machine) && r.effort().kind() == kind) return r.spec();
+        return fallback;
+    }
+
     /** The bakehouse's numbers, from its quern's and oven's recipes. */
     public static Baking.Rules baking() {
         return baking;
