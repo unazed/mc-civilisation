@@ -1,0 +1,11 @@
+{
+  "item": "#minecraft:planks",
+  "mj_per_kg": 19,
+  "mass": 1,
+  "moisture": 0.12,
+  "volatiles": 0.8,
+  "ash": 0.01,
+  "sulphur": 0,
+  "air": 6,
+  "ignition": 300
+}

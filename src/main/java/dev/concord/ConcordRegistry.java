@@ -199,6 +199,13 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .noOcclusion()));
 
+    public static final DeferredBlock<dev.concord.block.FireboxBlock> FIREBOX = BLOCKS.register("firebox",
+            () -> new dev.concord.block.FireboxBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(3.0f, 6.0f)
+                    .sound(SoundType.STONE)
+                    .lightLevel(s -> s.getValue(dev.concord.block.FireboxBlock.LIT) ? 13 : 0)));
+
     public static final DeferredBlock<dev.concord.block.OvenBlock> OVEN = BLOCKS.register("oven",
             () -> new dev.concord.block.OvenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
@@ -253,10 +260,15 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<BlockItem> STAMP_BATTERY_ITEM = ITEMS.registerSimpleBlockItem("stamp_battery", STAMP_BATTERY);
 
+    public static final DeferredItem<BlockItem> FIREBOX_ITEM = ITEMS.registerSimpleBlockItem("firebox", FIREBOX);
+
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
     /** Milled wheat: what a Quern makes and an Oven bakes. */
     public static final DeferredItem<net.minecraft.world.item.Item> FLOUR = ITEMS.registerSimpleItem("flour");
+
+    /** What a firebox's grate is raked of: half a kilo of it an item. */
+    public static final DeferredItem<net.minecraft.world.item.Item> ASH = ITEMS.registerSimpleItem("ash");
 
     /**
      * What a stamp battery makes of minerals (the chains page's crushing steps), each with the
@@ -322,6 +334,7 @@ public final class ConcordRegistry {
                         out.accept(QUERN_ITEM);
                         out.accept(OVEN_ITEM);
                         out.accept(STAMP_BATTERY_ITEM);
+                        out.accept(FIREBOX_ITEM);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
                         out.accept(SHAFT_ITEM);
@@ -346,6 +359,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.PROSPECTORS_PICK);
                         out.accept(ConcordRegistry.DEBUG_TOOL);
                         out.accept(FLOUR);
+                        out.accept(ASH);
                         MINERALS.values().forEach(out::accept);
                         CRUSHED.values().forEach(out::accept);
                     })
@@ -375,6 +389,9 @@ public final class ConcordRegistry {
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> OVEN_MENU = MENUS.register("oven",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.OVEN, id, inv, extra)));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> FIREBOX_MENU = MENUS.register("firebox",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.FIREBOX, id, inv, extra)));
+
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> STAMPS_MENU = MENUS.register("stamp_battery",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.STAMPS, id, inv, extra)));
 
@@ -392,6 +409,11 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OvenBlockEntity>> OVEN_ENTITY =
             BLOCK_ENTITIES.register("oven", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.OvenBlockEntity::new, OVEN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.FireboxBlockEntity>> FIREBOX_ENTITY =
+            BLOCK_ENTITIES.register("firebox", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.FireboxBlockEntity::new, FIREBOX.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.ShaftMachineBlockEntity>> STAMP_BATTERY_ENTITY =

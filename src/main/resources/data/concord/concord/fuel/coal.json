@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:coal",
+  "mj_per_kg": 28,
+  "mass": 1,
+  "moisture": 0.05,
+  "volatiles": 0.32,
+  "ash": 0.08,
+  "sulphur": 0.015,
+  "air": 10,
+  "ignition": 450
+}

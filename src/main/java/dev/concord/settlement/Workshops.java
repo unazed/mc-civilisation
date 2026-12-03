@@ -89,7 +89,7 @@ public final class Workshops {
     }
 
     /**
-     * As above, in a workshop: a heat machine burning its first allowed fuel in stock (else its
+     * As above, in a workshop: a firebox burning its first allowed fuel in stock (else its
      * first allowed), and recipes whose input is in a tagged group shown as one recipe on the
      * group, for its first allowed member in stock (else its first allowed): what its workers fetch.
      */
@@ -98,9 +98,13 @@ public final class Workshops {
         String type = BuiltInRegistries.BLOCK.getKey(b).toString();
         double power = 0;
         boolean shaft = false;
-        if (level.getBlockEntity(pos) instanceof dev.concord.structure.Machine m && !Double.isNaN(m.shaftPower())) {
-            shaft = true;
-            power = m.shaftPower();
+        if (level.getBlockEntity(pos) instanceof dev.concord.structure.Machine m) {
+            if (!Double.isNaN(m.shaftPower())) {
+                shaft = true;
+                power = m.shaftPower();
+            } else if (!Double.isNaN(m.drive())) {
+                power = m.drive(); // an oven's heat (W), a firebox's burning (kg/s)
+            }
         }
         List<Recipe> rs = new ArrayList<>();
         for (Recipe r : Processes.all()) {
@@ -113,10 +117,11 @@ public final class Workshops {
         if (controller != null) {
             ConcordData data = ConcordData.get(level.getServer());
             rs = grouped(level, data, controller, rs, stock);
-            if (rs.stream().anyMatch(r -> r.effort().kind() == Recipe.Kind.HEAT)) {
-                String f = current(level, data, controller, Groups.FUEL, stock, x -> Fuels.burn(Planting.item(x)) > 0);
-                // With none allowed the import stays (so it can be chosen again), at a coal's burn.
-                burn = Fuels.burn(f != null ? Planting.item(f) : net.minecraft.world.item.Items.COAL);
+            if (rs.stream().anyMatch(r -> r.effort().kind() == Recipe.Kind.BURN)) {
+                String f = current(level, data, controller, Groups.FUEL, stock, x -> Fuels.spec(Planting.item(x)) != null);
+                // With none allowed the import stays (so it can be chosen again), as coal.
+                var spec = Fuels.spec(f != null ? Planting.item(f) : net.minecraft.world.item.Items.COAL);
+                burn = spec == null ? 1 : spec.mass(); // kg an item
                 fuel = FUEL;
             }
         }

@@ -1,0 +1,11 @@
+{
+  "item": "concord:anthracite",
+  "mj_per_kg": 31,
+  "mass": 1,
+  "moisture": 0.03,
+  "volatiles": 0.06,
+  "ash": 0.05,
+  "sulphur": 0.006,
+  "air": 11,
+  "ignition": 500
+}

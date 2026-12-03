@@ -3,6 +3,7 @@
   "values": [
     "concord:quern",
     "concord:oven",
-    "concord:wall_bearing"
+    "concord:wall_bearing",
+    "concord:firebox"
   ]
 }

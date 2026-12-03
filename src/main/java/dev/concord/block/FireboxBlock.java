@@ -1,0 +1,117 @@
+package dev.concord.block;
+
+import com.mojang.serialization.MapCodec;
+import dev.concord.data.ConcordData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.BlockHitResult;
+
+/**
+ * A Firebox (slice 2 of heat): it burns fuel and heats what touches it (FireboxBlockEntity, Heat).
+ * A shovel rakes its grate. Inside a Workshop's working space, or lining it, it's one of the
+ * workshop's machines: workers bring its fuel, rake it and carry its ash out.
+ */
+public class FireboxBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
+    public static final MapCodec<FireboxBlock> CODEC = simpleCodec(FireboxBlock::new);
+
+    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** Burning: the fire shows in its mouth and it gives off light. */
+    public static final BooleanProperty LIT = BlockStateProperties.LIT;
+
+    public FireboxBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(LIT, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, LIT);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    public MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    private static Component where(ServerLevel level, BlockPos pos) {
+        boolean in = dev.concord.settlement.Workshops.stationOf(level, pos) != null;
+        return Component.translatable(in ? "concord.station.placed" : "concord.station.outside", Component.translatable("block.concord.firebox"));
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        dev.concord.settlement.Workshops.changed();
+        if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) player.sendSystemMessage(where(sl, pos));
+    }
+
+    /** A shovel rakes the grate's ash into the ash slot; the tools that read blocks pass through. */
+    @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                                               net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof net.minecraft.world.item.ShovelItem) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof FireboxBlockEntity f) {
+                double raked = f.rake(Double.MAX_VALUE);
+                player.displayClientMessage(Component.translatable(raked > 0 ? "concord.firebox.raked" : "concord.firebox.nothing_to_rake",
+                        String.format(java.util.Locale.ROOT, "%.1f", raked)), true);
+            }
+            return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof FireboxBlockEntity machine) {
+            dev.concord.menu.MachineMenu.open(sp, machine, dev.concord.menu.MachineMenu.Kind.FIREBOX);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new FireboxBlockEntity(pos, state);
+    }
+
+    /** Broken: what it held falls out. */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+            net.minecraft.world.Containers.dropContents(level, pos, machine.contents());
+        }
+        if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+}

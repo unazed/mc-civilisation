@@ -1,0 +1,14 @@
+{
+  "machine": "concord:firebox",
+  "inputs": [],
+  "outputs": [
+    {
+      "item": "concord:ash",
+      "count": 0.1
+    }
+  ],
+  "effort": {
+    "kind": "burn",
+    "amount": 1
+  }
+}

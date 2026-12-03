@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:charcoal",
+  "mj_per_kg": 29,
+  "mass": 0.5,
+  "moisture": 0.02,
+  "volatiles": 0.15,
+  "ash": 0.03,
+  "sulphur": 0,
+  "air": 11,
+  "ignition": 350
+}

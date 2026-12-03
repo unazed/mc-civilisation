@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "concord:block/firebox"
+    },
+    "facing=north,lit=true": {
+      "model": "concord:block/firebox_on"
+    },
+    "facing=east,lit=false": {
+      "model": "concord:block/firebox",
+      "y": 90
+    },
+    "facing=east,lit=true": {
+      "model": "concord:block/firebox_on",
+      "y": 90
+    },
+    "facing=south,lit=false": {
+      "model": "concord:block/firebox",
+      "y": 180
+    },
+    "facing=south,lit=true": {
+      "model": "concord:block/firebox_on",
+      "y": 180
+    },
+    "facing=west,lit=false": {
+      "model": "concord:block/firebox",
+      "y": 270
+    },
+    "facing=west,lit=true": {
+      "model": "concord:block/firebox_on",
+      "y": 270
+    }
+  }
+}

@@ -1,6 +1,11 @@
 package dev.concord.block;
 
 import dev.concord.ConcordRegistry;
+import dev.concord.heat.Heat;
+import dev.concord.heat.HeatBody;
+import dev.concord.heat.Readings;
+import dev.concord.sim.process.Batches;
+import dev.concord.sim.process.Recipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -10,24 +15,29 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * An oven's stock and work: flour and fuel in, bread out. Once it has both it bakes by itself,
- * on its own or as a workshop's machine. Its heat is its own: what a fuel burns past the loaf
- * it was lit for stays for the next.
+ * An oven's stock and work (slice 2 of heat): flour in, bread out, baked on heat from a firebox it
+ * touches. It has a temperature (Heat); at or above its recipe's (180 °C) and with flour and room it
+ * bakes, the loaves taking heat as they go (more the hotter it is), a loaf done when it's had its
+ * recipe's heat. On its own or as a workshop's machine alike. Numbers are placeholders.
  */
-public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
-    public static final int FLOUR = 0, FUEL = 1, BREAD = 2;
+public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev.concord.structure.Machine {
+    public static final int FLOUR = 0, BREAD = 1;
+    /** Its mass (J/K: an iron box of about 30 kg), its loss to the room (W/K), and what the loaves take a kelvin above 100 °C (W/K). */
+    private static final double CAPACITY = 1.5e4, LOSS = 15, LOAD = 60, DOUGH = 373.15;
+    /** A loaf's heat (J) and the least it bakes at (°C) if the recipes don't say. */
+    private static final Batches.Spec FALLBACK = new Batches.Spec(new int[]{3}, new int[]{1}, 200_000, 0);
+    private static final double MIN_C = 180;
 
-    private double burn, progress;
-    /** What the fuel last lit burns for: the flame's full height. */
-    private int lit;
+    private double temperature = Double.NaN, progress, draw;
+    private final Readings readings = new Readings(1);
 
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int index) {
             return switch (index) {
-                case 0 -> (int) Math.round(1000 * progress / dev.concord.settlement.Processes.baking().bakeTicks());
-                case 1 -> burn <= 0 ? 0 : (int) Math.round(1000 * Math.min(1, burn / (lit > 0 ? lit : burn)));
-                default -> (int) Math.min(Short.MAX_VALUE, Math.floor(burn / dev.concord.settlement.Processes.baking().burnPerLoaf()));
+                case 0 -> (int) Math.round(1000 * progress / spec().time());
+                case 1 -> (int) Math.round(temperature() - 273.15);
+                default -> (int) Math.round(minimum());
             };
         }
 
@@ -42,7 +52,7 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
     };
 
     public OvenBlockEntity(BlockPos pos, BlockState state) {
-        super(ConcordRegistry.OVEN_ENTITY.get(), pos, state, 3);
+        super(ConcordRegistry.OVEN_ENTITY.get(), pos, state, 2);
     }
 
     @Override
@@ -50,32 +60,104 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
         return data;
     }
 
-    void serverTick() {
-        ItemStack fuel = stack(FUEL);
-        var was = new dev.concord.sim.process.Batches.State(new int[]{count(FLOUR)}, new int[]{count(BREAD)}, fuel.getCount(), burn, progress);
-        int fuelBurn = fuel.isEmpty() ? 0 : dev.concord.settlement.Fuels.burn(fuel.getItem());
-        var now = dev.concord.sim.process.Batches.run(was, dev.concord.sim.process.Recipe.oven(dev.concord.settlement.Processes.baking()), HOLDS, 1, fuelBurn);
-        showLit(now.progress() != was.progress() || now.out()[0] != was.out()[0]);
-        if (now.in()[0] == was.in()[0] && now.out()[0] == was.out()[0] && now.fuel() == was.fuel()
-                && now.burn() == was.burn() && now.progress() == was.progress()) return;
-        if (now.fuel() < was.fuel()) {
-            take(FUEL, was.fuel() - now.fuel());
-            lit = fuelBurn;
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null) Heat.add(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null) Heat.remove(level, worldPosition);
+    }
+
+    private static Batches.Spec spec() {
+        return dev.concord.settlement.Processes.spec("concord:oven", Recipe.Kind.HEAT, FALLBACK);
+    }
+
+    /** The least it bakes at (°C). */
+    public static double minimum() {
+        for (Recipe r : dev.concord.settlement.Processes.all()) {
+            if (r.machine().equals("concord:oven") && r.effort().kind() == Recipe.Kind.HEAT && !Double.isNaN(r.effort().temperature())) {
+                return r.effort().temperature();
+            }
         }
-        if (level != null) {
-            dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:flour", true, was.in()[0] - now.in()[0]);
-            dev.concord.settlement.Workshops.counted(level, worldPosition, dev.concord.settlement.Workshops.FUEL, true, was.fuel() - now.fuel());
-            dev.concord.settlement.Workshops.counted(level, worldPosition, "minecraft:bread", false, now.out()[0] - was.out()[0]);
+        return MIN_C;
+    }
+
+    // ---- heat ----
+
+    @Override
+    public double temperature() {
+        if (Double.isNaN(temperature) && level != null) temperature = Heat.ambient(level, worldPosition);
+        return Double.isNaN(temperature) ? 288.15 : temperature;
+    }
+
+    @Override
+    public void temperature(double kelvin) {
+        temperature = kelvin;
+    }
+
+    @Override
+    public double capacity() {
+        return CAPACITY;
+    }
+
+    @Override
+    public double loss() {
+        return LOSS;
+    }
+
+    private boolean baking() {
+        Batches.Spec s = spec();
+        return temperature() - 273.15 >= minimum() && Batches.ready(
+                new Batches.State(new int[]{count(FLOUR)}, new int[]{count(BREAD)}, 0, 0, progress), s, HOLDS);
+    }
+
+    /** What loaves would take now (W), baking or not. */
+    @Override
+    public double drive() {
+        return LOAD * Math.max(0, temperature() - DOUGH);
+    }
+
+    @Override
+    public double heatIn() {
+        draw = baking() ? drive() : 0;
+        return -draw;
+    }
+
+    @Override
+    public void heated(double seconds) {
+        boolean on = draw > 0;
+        if (on) {
+            var was = new Batches.State(new int[]{count(FLOUR)}, new int[]{count(BREAD)}, 0, 0, progress);
+            var now = Batches.run(was, spec(), HOLDS, draw * seconds, 0);
+            int made = now.out()[0] - was.out()[0];
+            if (level != null) {
+                dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:flour", true, was.in()[0] - now.in()[0]);
+                dev.concord.settlement.Workshops.counted(level, worldPosition, "minecraft:bread", false, made);
+            }
+            hold(FLOUR, ConcordRegistry.FLOUR.get(), now.in()[0]);
+            hold(BREAD, Items.BREAD, now.out()[0]);
+            progress = now.progress();
+            BlockPos shop = workshop();
+            if (shop != null && made > 0 && level instanceof net.minecraft.server.level.ServerLevel sl) {
+                dev.concord.settlement.Workshops.made(sl, shop, Items.BREAD, made, dev.concord.settlement.Processes.baking().bakeTicks());
+            }
         }
-        hold(FLOUR, ConcordRegistry.FLOUR.get(), now.in()[0]);
-        hold(BREAD, Items.BREAD, now.out()[0]);
-        burn = now.burn();
-        progress = now.progress();
+        showLit(on);
+        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15);
         setChanged();
-        BlockPos shop = workshop();
-        if (shop != null && level instanceof net.minecraft.server.level.ServerLevel sl) {
-            dev.concord.settlement.Workshops.made(sl, shop, Items.BREAD, now.out()[0] - was.out()[0], dev.concord.settlement.Processes.baking().bakeTicks());
-        }
+    }
+
+    public Readings readings() {
+        return readings;
+    }
+
+    /** Heat the loaves took over the last second (W). */
+    public double draw() {
+        return draw;
     }
 
     private void showLit(boolean baking) {
@@ -88,36 +170,22 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
 
     // ---- as a workshop machine ----
 
-    /** Loaves' fuel an oven is fuelled for past the flour in it, so it isn't fed a coal at a time. */
-    private static final int SPARE_LOAVES = 4;
-
     @Override
     public java.util.Map<String, Integer> holds() {
         java.util.Map<String, Integer> out = new java.util.HashMap<>();
         out.put("concord:flour", count(FLOUR));
         out.put("minecraft:bread", count(BREAD));
-        ItemStack fuel = stack(FUEL);
-        if (!fuel.isEmpty()) out.put(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(fuel.getItem()).toString(), fuel.getCount());
         return out;
     }
 
     @Override
     public int room(String item) {
-        if (item.equals("concord:flour")) return room(FLOUR, new ItemStack(ConcordRegistry.FLOUR.get()));
-        var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(item));
-        int lasts = dev.concord.settlement.Fuels.burn(it);
-        if (lasts <= 0) return 0;
-        // Only the fuel it's short of: for the flour in it and a few loaves more, past its heat and what's in it.
-        var r = dev.concord.settlement.Processes.baking();
-        double need = (count(FLOUR) / (double) r.flourPerLoaf() + SPARE_LOAVES) * r.burnPerLoaf() - fire();
-        int items = (int) Math.ceil(Math.max(0, need) / lasts);
-        return Math.min(items, room(FUEL, new ItemStack(it)));
+        return item.equals("concord:flour") ? room(FLOUR, new ItemStack(ConcordRegistry.FLOUR.get())) : 0;
     }
 
     @Override
     public int put(ItemStack stack) {
-        if (stack.is(ConcordRegistry.FLOUR.get())) return put(FLOUR, stack);
-        return dev.concord.settlement.Fuels.burn(stack.getItem()) > 0 ? put(FUEL, stack) : 0;
+        return stack.is(ConcordRegistry.FLOUR.get()) ? put(FLOUR, stack) : 0;
     }
 
     @Override
@@ -130,30 +198,17 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
         return HOLDS;
     }
 
-    /** The burn it has to hand: its heat, and what the fuel in it would give. */
-    public double fire() {
-        ItemStack fuel = stack(FUEL);
-        return burn + (fuel.isEmpty() ? 0 : (double) dev.concord.settlement.Fuels.burn(fuel.getItem()) * fuel.getCount());
-    }
-
-    /** Heat left (ticks of burn). */
-    public double burn() {
-        return burn;
-    }
-
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.putDouble("burn", burn);
+        if (!Double.isNaN(temperature)) tag.putDouble("temperature", temperature);
         tag.putDouble("progress", progress);
-        tag.putInt("lit", lit);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        burn = tag.getDouble("burn");
+        if (tag.contains("temperature")) temperature = tag.getDouble("temperature");
         progress = tag.getDouble("progress");
-        lit = tag.getInt("lit");
     }
 }

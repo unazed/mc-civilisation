@@ -1,0 +1,11 @@
+{
+  "item": "concord:lignite",
+  "mj_per_kg": 25,
+  "mass": 1,
+  "moisture": 0.4,
+  "volatiles": 0.5,
+  "ash": 0.12,
+  "sulphur": 0.01,
+  "air": 7,
+  "ignition": 350
+}

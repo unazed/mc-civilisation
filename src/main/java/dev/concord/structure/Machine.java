@@ -34,6 +34,11 @@ public interface Machine {
         return false;
     }
 
+    /** Its effort a second in its recipes' unit, where that isn't a worker's or a shaft's: an oven's heat (W), a firebox's burning (kg/s); NaN otherwise. */
+    default double drive() {
+        return Double.NaN;
+    }
+
     /** What a shaft driving it puts into its work now (W), or NaN: no shaft drives it. */
     default double shaftPower() {
         return Double.NaN;

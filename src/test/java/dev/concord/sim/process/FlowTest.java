@@ -16,11 +16,11 @@ class FlowTest {
     }
 
     private static final Recipe MILL = r("c:milling", "quern", "wheat", 1, "flour", 1, "worker", 0.02); // 50 an hour
-    private static final Recipe BAKE = r("c:baking", "oven", "flour", 3, "bread", 1, "heat", 200); // 20 an hour, 60 flour
+    private static final Recipe BAKE = r("c:baking", "oven", "flour", 3, "bread", 1, "heat", 200); // at 80 W, 20 an hour, 60 flour
 
     @Test
     void aQuernFeedsAnOvenThatWantsMore() {
-        Flow.Result f = Flow.of(List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("oven", List.of(BAKE), 0)), Set.of("wheat"));
+        Flow.Result f = Flow.of(List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("oven", List.of(BAKE), 80)), Set.of("wheat"));
         assertEquals(2, f.groups().size());
         Flow.Edge flour = f.edges().stream().filter(e -> e.item().equals("flour") && e.to().startsWith("oven")).findFirst().orElseThrow();
         assertEquals(Flow.State.STARVED, flour.state());
@@ -34,7 +34,7 @@ class FlowTest {
     @Test
     void twoQuernsOversupplyOneOvenAndTheRestLeaves() {
         Flow.Result f = Flow.of(List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("quern", List.of(MILL), 0),
-                new Flow.Machine("oven", List.of(BAKE), 0)), Set.of("wheat"));
+                new Flow.Machine("oven", List.of(BAKE), 80)), Set.of("wheat"));
         Flow.Edge flour = f.edges().stream().filter(e -> e.item().equals("flour") && e.to().startsWith("oven")).findFirst().orElseThrow();
         assertEquals(Flow.State.OVER, flour.state());
         assertEquals(60, flour.rate(), 1e-9);
@@ -63,7 +63,7 @@ class FlowTest {
     @Test
     void aPlannedImportIsTheSupplyWhateverTheStock() {
         Flow.Result f = Flow.of(List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("quern", List.of(MILL), 0),
-                new Flow.Machine("oven", List.of(BAKE), 0)), Set.of(), java.util.Map.of("wheat", 30.0));
+                new Flow.Machine("oven", List.of(BAKE), 80)), Set.of(), java.util.Map.of("wheat", 30.0));
         Flow.Edge wheat = f.edges().stream().filter(e -> e.item().equals("wheat")).findFirst().orElseThrow();
         assertEquals(Flow.State.STARVED, wheat.state()); // two querns want 100
         Flow.Edge flour = f.edges().stream().filter(e -> e.item().equals("flour") && e.to().startsWith("oven")).findFirst().orElseThrow();
@@ -75,18 +75,21 @@ class FlowTest {
 
     @Test
     void aPlanPastWhatTheMachinesTakeIsOversupply() {
-        Flow.Result f = Flow.of(List.of(new Flow.Machine("oven", List.of(BAKE), 0)), Set.of(), java.util.Map.of("flour", 200.0));
+        Flow.Result f = Flow.of(List.of(new Flow.Machine("oven", List.of(BAKE), 80)), Set.of(), java.util.Map.of("flour", 200.0));
         Flow.Edge flour = f.edges().stream().filter(e -> e.item().equals("flour")).findFirst().orElseThrow();
         assertEquals(Flow.State.OVER, flour.state());
         assertEquals(60, flour.rate(), 1e-9); // one oven takes 60 an hour however much comes
     }
 
     @Test
-    void anOvenBurnsFuelAsAnImport() {
-        Flow.Result f = Flow.of(List.of(new Flow.Machine("oven", List.of(BAKE), 0, "coal", 1600)), Set.of("flour", "coal"));
+    void aFireboxBurnsFuelAsAnImport() {
+        Recipe burning = r("c:burning", "firebox", "x", 0, "ash", 0.1, "burn", 1);
+        burning = new Recipe(burning.id(), burning.machine(), List.of(), burning.outputs(), burning.effort());
+        // 2 g/s of a 0.5 kg fuel: 100 g a game hour, 0.2 items.
+        Flow.Result f = Flow.of(List.of(new Flow.Machine("firebox", List.of(burning), 0.002, "coal", 0.5)), Set.of("coal"));
         Flow.Edge coal = f.edges().stream().filter(e -> e.item().equals("coal")).findFirst().orElseThrow();
-        assertEquals(20 * 200 / 1600.0, coal.rate(), 1e-9); // 20 loaves an hour, 200 burn each, 1600 a coal
-        Flow.Result none = Flow.of(List.of(new Flow.Machine("oven", List.of(BAKE), 0, "coal", 1600)), Set.of("flour"));
+        assertEquals(0.002 * 50 / 0.5, coal.rate(), 1e-9);
+        Flow.Result none = Flow.of(List.of(new Flow.Machine("firebox", List.of(burning), 0.002, "coal", 0.5)), Set.of());
         assertTrue(none.problems().contains("missing:coal"));
     }
 }

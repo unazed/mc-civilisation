@@ -43,10 +43,10 @@ public final class Techs {
     public static final Tech LOGISTICS = new Tech("logistics", List.of("agriculture"), 200,
             List.of(new Sample("minecraft:chest", 2), new Sample("minecraft:barrel", 2)), List.of());
 
-    /** Baking: the Quern (wheat to flour) and the Oven (flour to bread), worked in a Workshop. Cost and samples are placeholders. */
+    /** Baking: the Quern (wheat to flour), the Oven (flour to bread) and the Firebox that heats it, worked in a Workshop. Cost and samples are placeholders. */
     public static final Tech BAKING = new Tech("baking", List.of("agriculture"), 200,
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:bread", 2)),
-            List.of("concord:quern", "concord:oven"));
+            List.of("concord:quern", "concord:oven", "concord:firebox"));
 
     /**
      * Mining: the Mine, the prospector's pick, the Stamp Battery (crushing ore off a shaft), and reading what's in the ground (minerals are

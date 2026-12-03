@@ -86,6 +86,7 @@ public final class ConcordClient {
         event.register(ConcordRegistry.QUERN_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.OVEN_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.STAMPS_MENU.get(), MachineScreen::new);
+        event.register(ConcordRegistry.FIREBOX_MENU.get(), MachineScreen::new);
     }
 
     private static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {

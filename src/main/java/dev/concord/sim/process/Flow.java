@@ -26,21 +26,22 @@ public final class Flow {
     }
 
     /**
-     * One machine: its type (a block id), the recipes it can run with the effort it has, the power
-     * it's given (W, for rotation), and for heat the fuel it burns (null: none) and what an item of it
-     * burns for (ticks): a heat recipe then takes burn ÷ that of the fuel a batch, as an input.
+     * One machine: its type (a block id), the recipes it can run with the effort it has, the effort
+     * it's given a second in its recipes' unit (W for rotation and heat, kg/s for burning), and for
+     * burning the fuel (null: none) and what an item of it weighs (kg): a burn recipe then takes its
+     * kg ÷ that of the fuel a batch, as an input.
      */
     public record Machine(String type, List<Recipe> recipes, double power, String fuel, double fuelBurn) {
         public Machine(String type, List<Recipe> recipes, double power) {
             this(type, recipes, power, null, 0);
         }
 
-        /** Its recipes with the fuel a heat batch burns among the inputs. */
+        /** Its recipes with the fuel a burn batch takes among the inputs. */
         List<Recipe> fuelled() {
             if (fuel == null || !(fuelBurn > 0)) return recipes;
             List<Recipe> out = new ArrayList<>();
             for (Recipe r : recipes) {
-                if (r.effort().kind() != Recipe.Kind.HEAT) {
+                if (r.effort().kind() != Recipe.Kind.BURN) {
                     out.add(r);
                     continue;
                 }
@@ -78,8 +79,7 @@ public final class Flow {
         double a = r.effort().amount();
         return switch (r.effort().kind()) {
             case WORKER -> 1 / a;
-            case HEAT -> 1000 * Recipe.OVEN_BURN_RATE / a;
-            case ROTATION -> power * 50 / a;
+            case HEAT, ROTATION, BURN -> Math.max(0, power) * 50 / a; // a game hour is 50 s
         };
     }
 

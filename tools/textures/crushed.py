@@ -1,4 +1,4 @@
-"""Crushed products: a heap of grains in the mineral's colours. python tools/textures/crushed.py <dir>"""
+"""Crushed products and ash: a heap of grains in the mineral's colours. python tools/textures/crushed.py <dir>"""
 import os, random, sys
 
 from PIL import Image
@@ -44,7 +44,12 @@ def garnet_abrasive(c):
     heap(c, 106, P['garnet'], 6, 0.7, P['garnet'][4:6], 10, coarse=True)
 
 
-ORDER = ['crushed_cassiterite', 'crushed_gold_ore', 'quartz_sand', 'pumice_powder', 'obsidian_grit', 'garnet_abrasive']
+def ash(c):
+    grey = R('#3a3a3a', '#6e6c68', '#8c8a85', '#a6a39d', '#bdbab3', '#d6d3cc')
+    heap(c, 107, grey, 6, 0.6, R('#2a2a2a', '#505050'), 9)
+
+
+ORDER = ['crushed_cassiterite', 'crushed_gold_ore', 'quartz_sand', 'pumice_powder', 'obsidian_grit', 'garnet_abrasive', 'ash']
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'out'

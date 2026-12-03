@@ -42,6 +42,8 @@ public final class Concord {
         dev.concord.settlement.Forecasts.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Deposits.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Processes.register(NeoForge.EVENT_BUS);
+        dev.concord.settlement.Fuels.register(NeoForge.EVENT_BUS);
+        dev.concord.heat.Heat.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Mines.register(NeoForge.EVENT_BUS);
         dev.concord.power.Power.register(NeoForge.EVENT_BUS);
         PathTracker.register(NeoForge.EVENT_BUS);
@@ -58,6 +60,7 @@ public final class Concord {
             event.accept(ConcordRegistry.WORKSHOP_ITEM);
             event.accept(ConcordRegistry.QUERN_ITEM);
             event.accept(ConcordRegistry.OVEN_ITEM);
+            event.accept(ConcordRegistry.FIREBOX_ITEM);
             event.accept(ConcordRegistry.STAMP_BATTERY_ITEM);
             event.accept(ConcordRegistry.MINE_ITEM);
             event.accept(ConcordRegistry.STUDY_DESK_ITEM);

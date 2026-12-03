@@ -33,19 +33,19 @@ import java.util.function.Predicate;
  * same slots to look at, nothing to move, and no inventory.
  */
 public class MachineMenu extends AbstractContainerMenu {
-    /** A quern, an oven, or a stamp battery (laid out as a quern: one in, one out). */
-    public enum Kind { QUERN, OVEN, STAMPS }
+    /** A quern, an oven or a stamp battery (one in, one out), or a firebox (fuel in, ash out, beside its readings). */
+    public enum Kind { QUERN, OVEN, STAMPS, FIREBOX }
 
     /**
      * Where a machine's middle row sits (an oven's flour and fuel either side of it), and the
      * lowest edge of its slots: laid out so the gap under the title and the gap under the slots match.
      */
     public static int middle(Kind kind) {
-        return kind == Kind.OVEN ? 43 : 24;
+        return kind == Kind.FIREBOX ? 40 : 24;
     }
 
     public static int bottom(Kind kind) {
-        return kind == Kind.OVEN ? middle(kind) + 39 : middle(kind) + 22;
+        return kind == Kind.FIREBOX || kind == Kind.OVEN ? middle(kind) + 38 : middle(kind) + 22;
     }
 
     /** The inventory's first row: its label the same gap below the machine. */
@@ -84,13 +84,14 @@ public class MachineMenu extends AbstractContainerMenu {
             case QUERN -> ConcordRegistry.QUERN_MENU.get();
             case OVEN -> ConcordRegistry.OVEN_MENU.get();
             case STAMPS -> ConcordRegistry.STAMPS_MENU.get();
+            case FIREBOX -> ConcordRegistry.FIREBOX_MENU.get();
         };
     }
 
     /** The client's side: opened from what {@link #open} wrote. */
     public MachineMenu(Kind kind, int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
-        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.OVEN ? 3 : 2),
-                new SimpleContainerData(kind == Kind.OVEN ? 3 : 1), null,
+        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(2),
+                new SimpleContainerData(kind == Kind.FIREBOX ? 8 : kind == Kind.OVEN ? 3 : 1), null,
                 kind == Kind.STAMPS ? extra.readCollection(java.util.ArrayList::new, b -> b.readUtf()) : List.of());
     }
 
@@ -103,15 +104,15 @@ public class MachineMenu extends AbstractContainerMenu {
         this.locked = locked;
         this.data = data;
         this.machine = machine;
-        if (kind == Kind.QUERN) {
-            addSlot(new MachineSlot(slots, 0, 56, middle(kind), s -> s.is(Items.WHEAT)));
-        } else if (kind == Kind.STAMPS) {
-            addSlot(new MachineSlot(slots, 0, 56, middle(kind), s -> takes.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString())));
-        } else {
-            addSlot(new MachineSlot(slots, 0, 56, middle(kind) - 22, s -> s.is(ConcordRegistry.FLOUR.get())));
-            addSlot(new MachineSlot(slots, 1, 56, middle(kind) + 22, s -> dev.concord.settlement.Fuels.burn(s.getItem()) > 0));
+        switch (kind) {
+            case QUERN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(Items.WHEAT)));
+            case STAMPS -> addSlot(new MachineSlot(slots, 0, 56, middle(kind),
+                    st -> takes.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString())));
+            case OVEN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(ConcordRegistry.FLOUR.get())));
+            case FIREBOX -> addSlot(new MachineSlot(slots, 0, 17, middle(kind) - 22, st -> dev.concord.settlement.Fuels.burn(st.getItem()) > 0));
         }
-        addSlot(new MachineSlot(slots, kind == Kind.OVEN ? 2 : 1, 116, middle(kind), s -> false));
+        if (kind == Kind.FIREBOX) addSlot(new MachineSlot(slots, 1, 17, middle(kind) + 22, st -> false));
+        else addSlot(new MachineSlot(slots, 1, 116, middle(kind), st -> false));
         machineSlots = this.slots.size();
         if (!locked) {
             for (int row = 0; row < 3; row++) {
@@ -175,14 +176,16 @@ public class MachineMenu extends AbstractContainerMenu {
         return Math.clamp(data.get(0) / 1000f, 0f, 1f);
     }
 
-    /** An oven's heat against the fuel last lit, 0 to 1. */
+    /** A firebox's flame, 0 to 1 (how hot it is); an oven's, 1 once it's hot enough to bake. */
     public float flame() {
-        return kind == Kind.OVEN ? Math.clamp(data.get(1) / 1000f, 0f, 1f) : 0f;
+        if (kind == Kind.FIREBOX) return Math.clamp(data.get(0) / 1000f, 0f, 1f);
+        if (kind == Kind.OVEN) return data.get(1) >= data.get(2) ? 1f : Math.clamp(data.get(1) / (float) Math.max(1, data.get(2)), 0f, 1f);
+        return 0f;
     }
 
-    /** Loaves an oven's heat is still good for. */
-    public int loaves() {
-        return kind == Kind.OVEN ? data.get(2) : 0;
+    /** A reading from the machine's data (an oven: 1 °C, 2 its least °C; a firebox: 1 °C, 2 g/h, 3 air in 0.1 g/s, 4 choke %, 5 the direction it heats, 6 lit, 7 what it heats in °C). */
+    public int reading(int i) {
+        return data.get(i);
     }
 
     @Override

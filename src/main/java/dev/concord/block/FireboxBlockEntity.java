@@ -1,0 +1,279 @@
+package dev.concord.block;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.heat.Heat;
+import dev.concord.heat.HeatBody;
+import dev.concord.heat.Readings;
+import dev.concord.settlement.Fuels;
+import dev.concord.settlement.Planting;
+import dev.concord.sim.flows.Fuel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * A firebox (slice 2): fuel goes on its grate an item at a time and burns as fast as air reaches it,
+ * heating the firebox's own mass; Heat carries that into whatever touches it and into the room. The
+ * exhaust goes into the room until there are flues. Ash builds up on the grate and chokes the air
+ * until it's raked (a shovel, or a workshop's worker) into the ash slot. Volatile fuels kindle from
+ * cold; the rest need the fire hot (start anthracite on wood). Numbers are placeholders.
+ */
+public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, dev.concord.structure.Machine {
+    public static final int FUEL = 0, ASH = 1;
+    /** The firebox's own mass (J/K: a cast-iron box of about 20 kg), its loss to the room (W/K) besides its exhaust. */
+    private static final double CAPACITY = 1e4, LOSS = 8;
+    /** Air an open grate draws by itself (kg/s) until there are chimneys, and what a kg of it carries off a kelvin (J). */
+    public static final double AIR = 0.006, CP_AIR = 1005;
+    /** Ash on the grate that chokes it (kg; at most 90% choked), and an ash item (kg). */
+    private static final double GRATE = 2, ASH_ITEM = 0.5, LOAD_BELOW = 0.05;
+    /** Fuel it keeps on hand for workers to top up (items). */
+    private static final int STOCK = 16;
+
+    private double temperature = Double.NaN, onGrate, grateAsh, burning;
+    private String fuel = "";
+    private boolean lit;
+    private Fuel.Burn pending = Fuel.Burn.NONE;
+    private final Readings readings = new Readings(2);
+
+    private final ContainerData data = new ContainerData() {
+        @Override
+        public int get(int i) {
+            return switch (i) {
+                case 0 -> (int) Math.round(1000 * Math.min(1, Math.max(0, (temperature() - 373.15) / 1000)));
+                case 1 -> (int) Math.round(temperature() - 273.15);
+                case 2 -> (int) Math.min(Short.MAX_VALUE, Math.round(burning * 3.6e6)); // g/h
+                case 3 -> (int) Math.round(air() * 1e4); // 0.1 g/s
+                case 4 -> (int) Math.round(choke() * 100);
+                case 5 -> heated();
+                case 6 -> lit ? 1 : onGrate > 0 || !stack(FUEL).isEmpty() ? 2 : 0; // burning, too cold to light, or out
+                default -> {
+                    int d = heated();
+                    yield d < 0 || level == null || !(level.getBlockEntity(worldPosition.relative(net.minecraft.core.Direction.values()[d])) instanceof HeatBody b)
+                            ? -1000 : (int) Math.round(b.temperature() - 273.15);
+                }
+            };
+        }
+
+        @Override
+        public void set(int i, int value) {
+        }
+
+        @Override
+        public int getCount() {
+            return 8;
+        }
+    };
+
+    public FireboxBlockEntity(BlockPos pos, BlockState state) {
+        super(ConcordRegistry.FIREBOX_ENTITY.get(), pos, state, 2);
+    }
+
+    @Override
+    public ContainerData data() {
+        return data;
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null) Heat.add(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null) Heat.remove(level, worldPosition);
+    }
+
+    // ---- heat ----
+
+    @Override
+    public double temperature() {
+        if (Double.isNaN(temperature) && level != null) temperature = Heat.ambient(level, worldPosition);
+        return Double.isNaN(temperature) ? 288.15 : temperature;
+    }
+
+    @Override
+    public void temperature(double kelvin) {
+        temperature = kelvin;
+    }
+
+    @Override
+    public double capacity() {
+        return CAPACITY;
+    }
+
+    @Override
+    public double loss() {
+        return LOSS + air() * CP_AIR;
+    }
+
+    @Override
+    public boolean fire() {
+        return true;
+    }
+
+    public double choke() {
+        return Math.min(0.9, grateAsh / GRATE);
+    }
+
+    public double air() {
+        return AIR * (1 - choke());
+    }
+
+    private Fuel spec() {
+        return fuel.isEmpty() ? null : Fuels.spec(Planting.item(fuel));
+    }
+
+    @Override
+    public double heatIn() {
+        load();
+        Fuel f = spec();
+        if (f == null || onGrate <= 0) {
+            lit = false;
+        } else {
+            double t = temperature() - 273.15;
+            if (f.kindles() || t >= f.ignitionC()) lit = true;
+            else if (t < f.ignitionC() - 100) lit = false;
+        }
+        pending = lit && f != null ? f.burn(onGrate, air(), 1) : Fuel.Burn.NONE;
+        return pending.heat();
+    }
+
+    /** Puts the next item on the grate when what's there has nearly burnt. */
+    private void load() {
+        if (onGrate >= LOAD_BELOW || stack(FUEL).isEmpty()) return;
+        ItemStack next = take(FUEL, 1);
+        Fuel f = Fuels.spec(next.getItem());
+        if (f == null) return;
+        fuel = Planting.id(next.getItem());
+        onGrate += f.mass();
+        if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, dev.concord.settlement.Workshops.FUEL, true, 1);
+    }
+
+    @Override
+    public void heated(double seconds) {
+        onGrate = Math.max(0, onGrate - pending.burnt());
+        grateAsh += pending.ash();
+        burning = pending.burnt() / seconds;
+        if (onGrate <= 0 && stack(FUEL).isEmpty()) lit = false;
+        showLit(lit);
+        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, burning * 3600);
+        setChanged();
+    }
+
+    private void showLit(boolean on) {
+        if (level == null || level.isClientSide) return;
+        BlockState state = getBlockState();
+        if (state.hasProperty(FireboxBlock.LIT) && state.getValue(FireboxBlock.LIT) != on) {
+            level.setBlock(worldPosition, state.setValue(FireboxBlock.LIT, on), 3);
+        }
+    }
+
+    /** What it heats: the direction of the first heated body touching it (0–5), or −1. */
+    private int heated() {
+        if (level == null) return -1;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (level.getBlockEntity(worldPosition.relative(d)) instanceof HeatBody b && !b.fire()) return d.ordinal();
+        }
+        return -1;
+    }
+
+    public Readings readings() {
+        return readings;
+    }
+
+    /** Rakes so much ash (kg) off the grate into the ash slot, as far as it has room; how much went. */
+    public double rake(double kg) {
+        int items = (int) Math.min(Math.floor(Math.min(kg, grateAsh) / ASH_ITEM), room(ASH, new ItemStack(ConcordRegistry.ASH.get())));
+        if (items <= 0) return 0;
+        put(ASH, new ItemStack(ConcordRegistry.ASH.get(), items));
+        grateAsh -= items * ASH_ITEM;
+        if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:ash", false, items);
+        setChanged();
+        return items * ASH_ITEM;
+    }
+
+    public double grateAsh() {
+        return grateAsh;
+    }
+
+    // ---- as a workshop machine ----
+
+    @Override
+    public java.util.Map<String, Integer> holds() {
+        java.util.Map<String, Integer> out = new java.util.HashMap<>();
+        if (!stack(FUEL).isEmpty()) out.put(Planting.id(stack(FUEL).getItem()), count(FUEL));
+        if (!stack(ASH).isEmpty()) out.put("concord:ash", count(ASH));
+        return out;
+    }
+
+    @Override
+    public int room(String item) {
+        var it = Planting.item(item);
+        if (Fuels.spec(it) == null) return 0;
+        return Math.min(room(FUEL, new ItemStack(it)), Math.max(0, STOCK - count(FUEL)));
+    }
+
+    @Override
+    public int put(ItemStack stack) {
+        return Fuels.spec(stack.getItem()) == null ? 0 : put(FUEL, stack);
+    }
+
+    @Override
+    public ItemStack take(String item, int n) {
+        return item.equals("concord:ash") ? take(ASH, n) : ItemStack.EMPTY;
+    }
+
+    @Override
+    public int size() {
+        return HOLDS;
+    }
+
+    /** Raking is its hand work: wanted once the grate's a quarter choked. */
+    @Override
+    public boolean hand() {
+        return choke() >= 0.25;
+    }
+
+    @Override
+    public boolean ready() {
+        return hand() && room(ASH, new ItemStack(ConcordRegistry.ASH.get())) > 0;
+    }
+
+    /** A kg raked for every 40 ticks of work. */
+    @Override
+    public void work(double ticks, String who) {
+        rake(ticks / 40);
+    }
+
+    /** What it burns a second (kg/s): now, or as its grate would draw if it were lit. */
+    @Override
+    public double drive() {
+        Fuel f = spec();
+        return lit ? burning : air() / (f != null ? f.airPerKg() : 10);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (!Double.isNaN(temperature)) tag.putDouble("temperature", temperature);
+        tag.putDouble("grate", onGrate);
+        tag.putDouble("ash", grateAsh);
+        tag.putString("fuel", fuel);
+        tag.putBoolean("lit", lit);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains("temperature")) temperature = tag.getDouble("temperature");
+        onGrate = tag.getDouble("grate");
+        grateAsh = tag.getDouble("ash");
+        fuel = tag.getString("fuel");
+        lit = tag.getBoolean("lit");
+    }
+}

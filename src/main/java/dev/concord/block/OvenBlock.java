@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * An Oven: it bakes flour into bread, burning fuel, and holds what it's working on (OvenBlockEntity). Inside a
+ * An Oven: it bakes flour into bread on a firebox's heat, and holds what it's working on (OvenBlockEntity). Inside a
  * Workshop's working space, or lining it, it's one of the workshop's machines, worked by its
  * workers.
  */
@@ -88,13 +88,6 @@ public class OvenBlock extends Block implements net.minecraft.world.level.block.
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new OvenBlockEntity(pos, state);
-    }
-
-    @Override
-    public <T extends net.minecraft.world.level.block.entity.BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
-            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
-        if (level.isClientSide || type != dev.concord.ConcordRegistry.OVEN_ENTITY.get()) return null;
-        return (l, p, s, machine) -> ((OvenBlockEntity) machine).serverTick();
     }
 
     /** Broken: what it held falls out. */

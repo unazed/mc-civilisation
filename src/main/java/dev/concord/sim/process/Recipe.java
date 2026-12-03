@@ -12,16 +12,21 @@ import java.util.Map;
  * What a machine does to items, from a JSON file (`data/<ns>/concord/recipe/*.json`): the machine
  * it runs on, items in and out (counts may be fractions, like an eighth of a coal), and the effort
  * a batch takes. Effort is in its kind's own unit: WORKER hours of standard work (a better worker
- * gets through it faster), HEAT ticks of fuel burn (a furnace's unit), ROTATION joules taken off the
- * shaft (torque × angle).
+ * gets through it faster), HEAT joules of heat taken in at or above a temperature (°C, the effort's
+ * "temperature"), ROTATION joules taken off the shaft (torque × angle), BURN kg of fuel burnt (a
+ * firebox: the fuel is its import, from Fuel's group).
  */
 public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> outputs, Effort effort) {
     public record Stack(String item, double count) {
     }
 
-    public enum Kind { WORKER, HEAT, ROTATION }
+    public enum Kind { WORKER, HEAT, ROTATION, BURN }
 
-    public record Effort(Kind kind, double amount) {
+    /** temperature: the least a HEAT batch is worked at (°C; NaN for none). */
+    public record Effort(Kind kind, double amount, double temperature) {
+        public Effort(Kind kind, double amount) {
+            this(kind, amount, Double.NaN);
+        }
     }
 
     /** Baking's work units an hour of standard work (`Baking.Rules` counts work in these). */
@@ -38,7 +43,8 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
         Kind kind = Kind.valueOf(string(em, "kind", id).toUpperCase(java.util.Locale.ROOT));
         double amount = number(em.get("amount"), id + ": effort amount");
         if (!(amount > 0)) throw new IllegalArgumentException(id + ": effort must be more than 0");
-        return new Recipe(id, machine, stacks(m.get("inputs"), id), stacks(m.get("outputs"), id), new Effort(kind, amount));
+        double temperature = em.containsKey("temperature") ? number(em.get("temperature"), id + ": effort temperature") : Double.NaN;
+        return new Recipe(id, machine, stacks(m.get("inputs"), id), stacks(m.get("outputs"), id), new Effort(kind, amount, temperature));
     }
 
     private static String string(Map<?, ?> m, String key, String id) {
@@ -83,18 +89,17 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
     }
 
     /**
-     * The bakehouse's numbers from its machines' recipes: milling from the quern's worker hours,
-     * baking from the oven's heat (its time at the oven's burn rate) and its flour. What's missing
-     * stays as {@link Baking#STANDARD}.
+     * Milling and baking's numbers for labour values: milling from the quern's worker hours, a loaf's
+     * flour from the oven's recipe. Baking's work and fuel stay {@link Baking#STANDARD}'s (the oven
+     * bakes on a firebox's heat now). What's missing stays standard too.
      */
     public static Baking.Rules baking(Collection<Recipe> all, String quern, String oven, String flour) {
         Baking.Rules d = Baking.STANDARD;
         Recipe q = of(all, quern, Kind.WORKER), o = of(all, oven, Kind.HEAT);
         double mill = q != null ? q.effort().amount() * WORK_PER_HOUR : d.millTicks();
-        double burn = o != null ? o.effort().amount() : d.burnPerLoaf();
         double take = o != null ? o.takes(flour) : 0;
         int perLoaf = take >= 1 ? (int) Math.round(take) : d.flourPerLoaf();
-        return new Baking.Rules(mill, o != null ? burn / OVEN_BURN_RATE : d.bakeTicks(), perLoaf, (int) Math.round(burn));
+        return new Baking.Rules(mill, d.bakeTicks(), perLoaf, d.burnPerLoaf());
     }
 
     /** The batch this recipe makes on a machine: whole items in and out, its time in effort units, its burn. */
@@ -104,8 +109,7 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
         for (int i = 0; i < out.length; i++) out[i] = (int) Math.round(outputs.get(i).count());
         return switch (effort.kind()) {
             case WORKER -> new Batches.Spec(in, out, effort.amount() * WORK_PER_HOUR, 0);
-            case HEAT -> new Batches.Spec(in, out, effort.amount() / OVEN_BURN_RATE, OVEN_BURN_RATE);
-            case ROTATION -> new Batches.Spec(in, out, effort.amount(), 0);
+            case HEAT, ROTATION, BURN -> new Batches.Spec(in, out, effort.amount(), 0);
         };
     }
 
