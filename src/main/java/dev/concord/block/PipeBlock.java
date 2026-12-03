@@ -68,9 +68,14 @@ public class PipeBlock extends Block implements net.minecraft.world.level.block.
                 BlockStateProperties.UP, BlockStateProperties.DOWN, VALVE, BlockStateProperties.WATERLOGGED);
     }
 
-    /** Whether a pipe joins what's on that side: another pipe or a pipe port, a tank or an intake. */
+    /**
+     * Whether a pipe joins what's on that side: another pipe or a pipe port, a tank or an intake, a
+     * pump's inlet or outlet (not its sides), or the well head over it.
+     */
     public static boolean joins(BlockGetter level, BlockPos pos, Direction side) {
         BlockState o = level.getBlockState(pos.relative(side));
+        if (o.getBlock() instanceof PumpBlock) return PumpBlock.inlet(o) == side.getOpposite() || PumpBlock.outlet(o) == side.getOpposite();
+        if (o.getBlock() instanceof WellBlock) return side == Direction.UP;
         return o.getBlock() instanceof PipeBlock || o.getBlock() instanceof PipePortBlock || o.getBlock() instanceof TankBlock
                 || o.getBlock() instanceof IntakeBlock;
     }
