@@ -17,6 +17,32 @@ public interface HeatBody {
     /** W/K to the air of the room it stands in (a firebox's includes the heat its exhaust carries off). */
     double loss();
 
+    /**
+     * An outer shell, for a body hot inside and cooler outside (a firebox's lining): the body is the
+     * inside, joined to the shell through the lining; the shell alone loses heat to the room, by
+     * convection and radiation. Null: the body loses to the room directly (loss()).
+     */
+    default Shell shell() {
+        return null;
+    }
+
+    /** A body's outer shell (see shell()). */
+    interface Shell {
+        /** J/K. */
+        double capacity();
+
+        /** K. */
+        double temperature();
+
+        void temperature(double kelvin);
+
+        /** W/K through the lining, inside to shell. */
+        double lining();
+
+        /** m² of shell open to the room's air. */
+        double surface();
+    }
+
     /** W/K straight to the outside air (a firebox's exhaust up its flue). */
     default double exhaust() {
         return 0;

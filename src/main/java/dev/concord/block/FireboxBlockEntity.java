@@ -24,10 +24,13 @@ import net.minecraft.world.level.block.state.BlockState;
 public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, dev.concord.structure.Machine {
     public static final int FUEL = 0, ASH = 1;
     /**
-     * The firebox's own mass (J/K: a brick box, lighter than the ~100 kg a real one would be, which
-     * would take over an hour to come up to heat), its loss to the room (W/K) besides its exhaust.
+     * Hot inside, cooler outside: the fire and its lining's inner face (J/K), and the brick shell
+     * (J/K), joined through the lining (W/K); only the shell loses heat to the room, by convection and
+     * radiation off its open faces (Heat). Lighter than a real ~100 kg box, which would take over an
+     * hour to come up to heat. A bare box sits near 550 °C inside on its own draught, an oven on it
+     * bakes, and only hard blowing passes the brick's limit.
      */
-    private static final double CAPACITY = 3e4, LOSS = 8;
+    private static final double CAPACITY = 1.5e4, SHELL = 3e4, LINING = 40;
     /** What it's made of, and the most it takes (°C); past it, it cracks, whole to broken in a minute. */
     public static final String MATERIAL = "brick";
     public static final double MAX_C = 1000, CRACK_SECONDS = 60, BRICK_MENDS = 0.25;
@@ -125,10 +128,57 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return CAPACITY;
     }
 
-    /** Its exhaust goes into the room, but for what its flue takes. */
+    /** Its exhaust goes into the room, but for what its flue takes (its walls lose through its shell). */
     @Override
     public double loss() {
-        return LOSS + (air() - (flued() ? flueAir : 0)) * CP_AIR;
+        return (air() - (flued() ? flueAir : 0)) * CP_AIR;
+    }
+
+    private double shellT = Double.NaN;
+
+    private final Shell shell = new Shell() {
+        @Override
+        public double capacity() {
+            return SHELL;
+        }
+
+        @Override
+        public double temperature() {
+            if (Double.isNaN(shellT)) shellT = FireboxBlockEntity.this.temperature();
+            return shellT;
+        }
+
+        @Override
+        public void temperature(double kelvin) {
+            shellT = kelvin;
+        }
+
+        @Override
+        public double lining() {
+            return LINING;
+        }
+
+        /** Its faces not against a full block, a square metre each. */
+        @Override
+        public double surface() {
+            if (level == null) return 4;
+            int open = 0;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                var q = worldPosition.relative(d);
+                if (!level.getBlockState(q).isCollisionShapeFullBlock(level, q)) open++;
+            }
+            return open;
+        }
+    };
+
+    @Override
+    public Shell shell() {
+        return shell;
+    }
+
+    /** Its outside's temperature (K). */
+    public double shellTemperature() {
+        return shell.temperature();
     }
 
     /** Up its flue, the exhaust carries heat off to the outside air. */
@@ -421,6 +471,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         tag.putString("fuel", fuel);
         tag.putBoolean("lit", lit);
         tag.putDouble("integrity", integrity);
+        if (!Double.isNaN(shellT)) tag.putDouble("shell", shellT);
     }
 
     @Override
@@ -432,5 +483,6 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         fuel = tag.getString("fuel");
         lit = tag.getBoolean("lit");
         integrity = tag.contains("integrity") ? tag.getDouble("integrity") : 1;
+        if (tag.contains("shell")) shellT = tag.getDouble("shell");
     }
 }

@@ -735,8 +735,13 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   pushed past the outside's pressure (blown harder than its flue carries) smoke comes out of its mouth
   into the room, under suction a little air leaks in; the flue view shows it as a vent. Blown, a firebox draws about twice the air
   (the grate still takes most of the pressure, so bore matters little yet). The firebox is brick
-  (`FireboxBlockEntity.MATERIAL`, up to `MAX_C` 1000 °C; capacity 3e4 J/K, lighter than a real 100 kg
-  so it comes up to heat in reasonable time): past it it cracks, whole to broken in a minute, and
+  (`FireboxBlockEntity.MATERIAL`, up to `MAX_C` 1000 °C), hot inside and cooler outside (my call, the
+  owner happy to leave it to me): the inside (1.5e4 J/K: fire, lining, what it touches) is joined
+  through the lining (40 W/K) to a brick shell (3e4 J/K, `HeatBody.Shell`) that alone loses to the room
+  by convection (10 W/m²K) and radiation (ε 0.9, linearised each second, `Heat.shellLoss`) off its
+  faces not against a full block. Coal on a 5 m flue: a bare box about 550 °C inside, an idle oven on
+  it about 370 °C, baking about 215 °C; bellows to ~27 g/s crack it. Before, its only loss was 8 W/K,
+  so a bare box ran up towards coal's flame temperature: past it it cracks, whole to broken in a minute, and
   breaks dropping what it held; a brick (right-click) mends a quarter. Workers don't mend yet. Its
   screen's title row shows the material and limit, or how sound it is once cracked; firebrick
   (kiln slice) and steel boiler fireboxes come later as their own blocks.

@@ -32,6 +32,13 @@ public final class Heat {
 
     /** W/K through a fire's contact with what it heats. */
     public static final double CONTACT = 150;
+    /** A shell's convection to still air (W/m²K) and its emissivity (brick, iron); radiation is taken linear about its temperature each second. */
+    private static final double CONVECTION = 10, EMISSIVITY = 0.9, SIGMA = 5.670e-8;
+
+    /** W/K a shell at a temperature loses to air at another: convection plus radiation, linearised. */
+    static double shellLoss(double area, double shellK, double airK) {
+        return area * (CONVECTION + EMISSIVITY * SIGMA * (shellK * shellK + airK * airK) * (shellK + airK));
+    }
     /** Air in a room (J/K a cell: 1.2 kg/m³ × 1005 J/kgK), and the inner skin of its walls (J/K a lining block). */
     private static final double AIR_CELL = 1206, WALL_SKIN = 1e5;
     private static final long ROOM_FRESH = 100;
@@ -215,6 +222,7 @@ public final class Heat {
         Map<Long, Integer> rooms = new HashMap<>();
         Map<Long, Integer> outside = new HashMap<>();
         Map<BlockPos, Integer> lossLink = new HashMap<>();
+        Map<BlockPos, int[]> shells = new HashMap<>(); // shell node, lining link, shell's loss link
         java.util.List<int[]> contacts = new java.util.ArrayList<>(); // fire node, heated node, link
         for (var e : bodies.entrySet()) {
             BlockPos p = e.getKey();
@@ -233,6 +241,11 @@ public final class Heat {
                 });
             }
             lossLink.put(p, net.link(n, air, b.loss()));
+            HeatBody.Shell sh = b.shell();
+            if (sh != null) {
+                int sn = net.body(sh.capacity(), sh.temperature());
+                shells.put(p, new int[]{sn, net.link(n, sn, sh.lining()), net.link(sn, air, shellLoss(sh.surface(), sh.temperature(), net.temperature(air)))});
+            }
             if (b.exhaust() > 0) net.link(n, outside.computeIfAbsent(Math.round(r.ambient * 10), k -> net.fixed(r.ambient)), b.exhaust());
             if (b instanceof dev.concord.block.FireboxBlockEntity f && f.burning() > 0 && f.spill() > 0) vent(level, p, f.burning() * f.spill(), 0);
             if (!b.fire()) continue;
@@ -255,6 +268,7 @@ public final class Heat {
         }
         net.step(1);
         for (var e : bodies.entrySet()) e.getValue().temperature(net.temperature(node.get(e.getKey())));
+        shells.forEach((p, sh) -> bodies.get(p).shell().temperature(net.temperature(sh[0])));
         rooms.forEach((key, n) -> ROOM_T.put(key, net.temperature(n)));
         Map<Long, double[]> flows = new HashMap<>();
         Map<Integer, Double> into = new HashMap<>();
@@ -262,7 +276,8 @@ public final class Heat {
         for (var e : bodies.entrySet()) {
             int n = node.get(e.getKey());
             double in = into.getOrDefault(n, 0.0) + Math.max(0, e.getValue().heatIn());
-            flows.put(e.getKey().asLong(), new double[]{in, net.flow(lossLink.get(e.getKey()))});
+            int[] sh = shells.get(e.getKey());
+            flows.put(e.getKey().asLong(), new double[]{in, net.flow(lossLink.get(e.getKey())) + (sh == null ? 0 : net.flow(sh[2]))});
         }
         FLOWS.put(level.dimension(), flows);
         for (HeatBody b : bodies.values()) b.heated(1);
