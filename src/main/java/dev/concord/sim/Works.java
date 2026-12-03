@@ -21,8 +21,10 @@ public final class Works {
     public static final Work BAKING = new Work("baking", true);
     public static final Work STUDYING = new Work("studying", false);
     public static final Work MINING = new Work("mining", true);
+    /** Fetching and carrying in a workshop: work (it tires and feeds hunger) but no skill to speak of; not listed as one. */
+    public static final Work CARRYING = new Work("carrying", true);
 
-    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING);
+    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING);
 
     public static Work of(String id) {
         for (Work w : ALL) if (w.id().equals(id)) return w;

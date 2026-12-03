@@ -635,8 +635,18 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   a taker with room, some in the stores), HAUL (an export: held past what takers inside have room
   for); pressing = an emptier taker or a fuller maker; claims keep two workers off one task.
   `structure/Machine`: the one view of a machine (holds, room, put, take, size, hand, ready, work),
-  on the quern and oven. Next 3b: the worker plan (bodies and unseen), staffing, the workshop
-  profession; 3c: Workers, Distribution and Fuel tabs, the workshop as a Logistics node.
+  on the quern and oven. 3b (done): `settlement/WorkshopWork` (the plan, BakerWork's shape: choose,
+  arrive, giveUp, renew, stop) takes the board's most pressing task and works it: WORK stands at a
+  hand machine (`Machine.work`, skill and experience in its work: milling for a quern), MOVE takes out
+  then puts in, FETCH walks the stockpiles the workshop draws from (several stops) then puts in, HAUL
+  takes out then carries by the rules (`Logistics.round`); what's in hand off shift is carried out.
+  `entity/WorkshopWorkGoal` walks it, `Unseen.workshop` runs it without a body. `Workshops`: cached
+  working space and plan (machines and flow, 5 s), claims (200 ticks, renewed), statuses, `wanted`
+  (a worker a hand machine, plus one carrier for every `CARRIED_AN_HOUR` 60 items flowing, a
+  placeholder; at least one), `tick` (experience and fatigue as the WORKSHOP profession, unseen
+  work), `stationOf` (a quern in a workshop only turns when worked). `Professions.WORKSHOP` (block
+  "tend", any hour, heavy) works `Works.CARRYING`, which isn't listed as a skill. Next 3c: Workers,
+  Distribution and Fuel tabs, the workshop as a Logistics node.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

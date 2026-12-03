@@ -32,18 +32,35 @@ public final class Workshops {
         return false;
     }
 
-    /** The machines of the workshop at pos: in its working space or lining it. */
-    public static List<BlockPos> machines(ServerLevel level, BlockPos controller) {
+    private record Space(java.util.Set<Long> cells, long at) {
+    }
+
+    private static final Map<String, Space> SPACES = new java.util.HashMap<>();
+
+    /** The workshop's working space (its room's space inside its marks), looked at again after five seconds. */
+    public static java.util.Set<Long> working(ServerLevel level, BlockPos controller) {
+        String key = level.dimension().location() + "@" + controller.asLong();
+        long now = level.getGameTime();
+        Space sp = SPACES.get(key);
+        if (sp != null && now >= sp.at() && now - sp.at() < 100) return sp.cells();
         ConcordData data = ConcordData.get(level.getServer());
         RoomScanner.Result room = RoomCheck.around(level, controller, dev.concord.ConcordConfig.MAX_ROOM_VOLUME.get());
+        java.util.Set<Long> cells = room.ok()
+                ? RoomBoxes.clip(RoomCheck.space(level, room), data.marks(SettlementService.dimensionId(level), controller)) : java.util.Set.of();
+        SPACES.put(key, new Space(cells, now));
+        return cells;
+    }
+
+    /** The machines of the workshop at pos: in its working space or lining it. */
+    public static List<BlockPos> machines(ServerLevel level, BlockPos controller) {
+        var space = working(level, controller);
         List<BlockPos> out = new ArrayList<>();
-        if (!room.ok()) return out;
-        var space = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(SettlementService.dimensionId(level), controller));
         java.util.Set<Long> look = new java.util.HashSet<>(space);
         look.addAll(RoomBoxes.lining(space));
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (long c : look) {
             p.set(RoomScanner.unpackX(c), RoomScanner.unpackY(c), RoomScanner.unpackZ(c));
+            if (!level.isLoaded(p)) continue;
             if (isMachine(level.getBlockState(p).getBlock())) out.add(p.immutable());
         }
         out.sort(java.util.Comparator.comparingLong(BlockPos::asLong));
@@ -285,5 +302,165 @@ public final class Workshops {
 
     public static void clear() {
         METER.clear();
+    }
+
+    public static void clearCaches() {
+        SPACES.clear();
+        PLANS.clear();
+        CLAIMS.clear();
+    }
+
+    // ---- the work ----
+
+    /** The workshop a machine is one of (in or lining its working space), or null. */
+    public static BlockPos stationOf(ServerLevel level, BlockPos machine) {
+        ConcordData data = ConcordData.get(level.getServer());
+        for (BlockPos c : data.controllersIn(SettlementService.dimensionId(level))) {
+            if (c.distManhattan(machine) > 64 || !isWorkshop(level, c)) continue;
+            if (machines(level, c).contains(machine)) return c;
+        }
+        return null;
+    }
+
+    public static boolean isWorkshop(net.minecraft.world.level.Level level, BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof dev.concord.block.WorkshopBlock;
+    }
+
+    /** The workshop a villager works at: the one they're on shift at, else any of their week's. */
+    public static BlockPos of(ServerLevel level, ConcordData data, dev.concord.data.VillagerRecord v) {
+        BlockPos now = Shifts.workingAt(level, v);
+        if (now != null && isWorkshop(level, now)) return now;
+        for (BlockPos p : Shifts.placesOf(data, v)) if (isWorkshop(level, p)) return p;
+        return null;
+    }
+
+    /** Its machines and its flow, worked out at most every five seconds (machine states are read fresh by whoever asks). */
+    public record Plan(List<BlockPos> machines, dev.concord.sim.process.Flow.Result flow) {
+    }
+
+    private record Known(Plan plan, long at) {
+    }
+
+    private static final Map<String, Known> PLANS = new java.util.HashMap<>();
+
+    public static Plan plan(ServerLevel level, BlockPos controller) {
+        String key = level.dimension().location() + "@" + controller.asLong();
+        long now = level.getGameTime();
+        Known k = PLANS.get(key);
+        if (k != null && now >= k.at() && now - k.at() < 100) return k.plan();
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller));
+        List<BlockPos> at = machines(level, controller);
+        List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
+        for (BlockPos p : at) ms.add(machine(level, p));
+        java.util.Set<String> stock = new java.util.HashSet<>();
+        if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((item, n) -> {
+            if (n > 0) stock.add(item);
+        });
+        Plan plan = new Plan(at, dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller)));
+        PLANS.put(key, new Known(plan, now));
+        return plan;
+    }
+
+    /** Workers it could use: one for each hand machine, and carriers for what flows through it (a placeholder: one for every 60 items a game hour). */
+    public static int wanted(ServerLevel level, BlockPos controller) {
+        Plan p = plan(level, controller);
+        if (p.machines().isEmpty()) return 0;
+        int hand = 0;
+        for (BlockPos m : p.machines()) if (level.getBlockEntity(m) instanceof dev.concord.structure.Machine mm && mm.hand()) hand++;
+        double flow = 0;
+        for (var e : p.flow().edges()) flow += e.rate();
+        return hand + Math.max(1, (int) Math.ceil(flow / CARRIED_AN_HOUR));
+    }
+
+    public static final double CARRIED_AN_HOUR = 60;
+
+    /** The workshops of a settlement. */
+    public static List<BlockPos> workshopsOf(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
+        List<BlockPos> out = new ArrayList<>();
+        String dim = SettlementService.dimensionId(level);
+        for (BlockPos c : data.controllersIn(dim)) {
+            if (!isWorkshop(level, c)) continue;
+            var owner = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(c));
+            if (owner.isPresent() && owner.get().id().equals(s.id())) out.add(c);
+        }
+        out.sort(java.util.Comparator.comparingLong(BlockPos::asLong));
+        return out;
+    }
+
+    // ---- claims: who's doing which task ----
+
+    private record Claim(java.util.UUID by, long until) {
+    }
+
+    private static final Map<String, Claim> CLAIMS = new java.util.HashMap<>();
+    private static final long CLAIM_TICKS = 200;
+
+    private static String claimKey(BlockPos controller, String claim) {
+        return controller.asLong() + "|" + claim;
+    }
+
+    /** The tasks others hold in this workshop. */
+    public static java.util.Set<String> claimedByOthers(ServerLevel level, BlockPos controller, java.util.UUID me) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        long now = level.getGameTime();
+        String prefix = controller.asLong() + "|";
+        CLAIMS.entrySet().removeIf(e -> e.getValue().until() < now);
+        CLAIMS.forEach((k, c) -> {
+            if (k.startsWith(prefix) && !c.by().equals(me)) out.add(k.substring(prefix.length()));
+        });
+        return out;
+    }
+
+    public static void claim(ServerLevel level, BlockPos controller, java.util.UUID me, List<String> claims) {
+        for (String c : claims) CLAIMS.put(claimKey(controller, c), new Claim(me, level.getGameTime() + CLAIM_TICKS));
+    }
+
+    public static void release(BlockPos controller, java.util.UUID me) {
+        String prefix = controller.asLong() + "|";
+        CLAIMS.entrySet().removeIf(e -> e.getKey().startsWith(prefix) && e.getValue().by().equals(me));
+    }
+
+    // ---- statuses ----
+
+    private static final Map<java.util.UUID, String> STATUS = new java.util.HashMap<>();
+
+    public static void setStatus(java.util.UUID v, String status) {
+        if (status == null) STATUS.remove(v);
+        else STATUS.put(v, status);
+    }
+
+    public static String status(java.util.UUID v) {
+        return STATUS.getOrDefault(v, "waiting");
+    }
+
+    /** Where a worker stands to use a machine (beside it, inside the workshop's working space), or null. */
+    public static Access.Destination stand(ServerLevel level, BlockPos controller, BlockPos machine) {
+        var working = working(level, controller);
+        return working.isEmpty() ? null : Access.destination(level, machine, List.of(machine), working);
+    }
+
+    /**
+     * Each pass: workers at a workshop tire and feed hunger as workers (their hand work trains its own
+     * skill as it's done), and those without a body do this pass's work through the same steps as on foot.
+     */
+    public static void tick(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
+        java.util.Set<BlockPos> shops = new java.util.HashSet<>(workshopsOf(level, data, s));
+        if (shops.isEmpty()) return;
+        for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
+            BlockPos w = Shifts.workingAt(level, v);
+            boolean here = w != null && shops.contains(w);
+            if (here) Productivity.worked(level, data, v, dev.concord.sim.Professions.WORKSHOP, 100);
+            if (Jobs.inPerson(level, v)) {
+                Unseen.forgetWorkshop(v.id());
+                continue;
+            }
+            if (!here && (of(level, data, v) == null || Unseen.hands(level, data, v).carriedCount() == 0)) {
+                Unseen.forgetWorkshop(v.id());
+                continue;
+            }
+            Unseen.workshop(level, data, s, v, here ? 100 * Walking.workShare(level, data, s, v, w) : 100);
+        }
     }
 }

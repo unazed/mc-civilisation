@@ -72,6 +72,10 @@ public final class Jobs {
             int n = Bakehouses.wanted(level, b);
             if (n > 0) want.put(b, n);
         }
+        for (BlockPos w : Workshops.workshopsOf(level, data, s)) {
+            int n = Workshops.wanted(level, w);
+            if (n > 0) want.put(w, n);
+        }
         for (BlockPos m : Mines.minesOf(level, data, s)) {
             int n = Mines.wanted(level, data, m);
             if (n > 0) want.put(m, n);
@@ -106,6 +110,7 @@ public final class Jobs {
         }
         farmUnseen(level, data, s);
         Bakehouses.tick(level, data, s);
+        Workshops.tick(level, data, s);
         Mines.tick(level, data, s);
     }
 

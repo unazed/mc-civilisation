@@ -60,6 +60,19 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
         return data;
     }
 
+    private BlockPos shop;
+    private long shopLooked = -1;
+
+    /** The workshop it's one of, looked up every two seconds: there it only turns while a worker works it. */
+    private BlockPos workshop(ServerLevel sl) {
+        long now = sl.getGameTime();
+        if (shopLooked < 0 || now < shopLooked || now - shopLooked >= 40) {
+            shopLooked = now;
+            shop = dev.concord.settlement.Workshops.stationOf(sl, worldPosition);
+        }
+        return shop;
+    }
+
     /** Whether a shaft turns it: joined to anything kinetic below. Then nobody turns it by hand. */
     public boolean powered() {
         if (level == null || level.isClientSide) return false;
@@ -89,7 +102,7 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
             double w = n == null ? 0 : Math.abs(n.speed(worldPosition.asLong()));
             if (grinding && w > 0) turn(QuernBlock.GRIND * w * dev.concord.power.Power.DT,
                     dev.concord.settlement.Processes.spec("concord:quern", dev.concord.sim.process.Recipe.Kind.ROTATION, POWERED), 0);
-        } else if (bakehouse() == null) work(1, "");
+        } else if (bakehouse() == null && workshop(sl) == null) work(1, "");
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
         boolean turning = sl.getGameTime() - turnedAt < TURNING;
         BlockState state = getBlockState();

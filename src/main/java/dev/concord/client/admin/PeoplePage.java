@@ -286,6 +286,7 @@ public final class PeoplePage implements Page {
         y += 4;
         List<Long> worked = v.work().worked();
         for (int i = 0; i < worked.size() && i < dev.concord.sim.Works.ALL.size(); i++) {
+            if (dev.concord.sim.Works.ALL.get(i) == dev.concord.sim.Works.CARRYING) continue;
             y = skill(g, ui, x, y, dev.concord.sim.Works.ALL.get(i).id(), worked.get(i));
         }
         y += 4;

@@ -62,6 +62,14 @@ public final class Unseen {
     }
 
     private static final Map<UUID, MineWalker> MINERS = new HashMap<>();
+
+    private static final class ShopWalker {
+        final WorkshopWork work = new WorkshopWork();
+        BlockPos at;
+        double walkLeft = Double.NaN;
+    }
+
+    private static final Map<UUID, ShopWalker> SHOPS = new HashMap<>();
     /** Time underground is given in pieces this long, so hands fill as on foot. */
     private static final double DIG_PIECE = 20;
 
@@ -71,6 +79,62 @@ public final class Unseen {
         FARMERS.remove(villager);
         MINERS.remove(villager);
         Mines.forget(villager);
+        forgetWorkshop(villager);
+    }
+
+    /** No workshop work for them to do unseen: what was under way is dropped. */
+    public static void forgetWorkshop(UUID villager) {
+        ShopWalker w = SHOPS.remove(villager);
+        if (w != null) Workshops.setStatus(villager, null);
+    }
+
+    /**
+     * A workshop worker's pass: ticks of time, spent walking and at the machines and stockpiles as a
+     * worker on foot would (WorkshopWork), walks costed from their paths.
+     */
+    public static void workshop(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, double ticks) {
+        ShopWalker w = SHOPS.computeIfAbsent(v.id(), k -> new ShopWalker());
+        Carrier hands = hands(level, data, v);
+        if (w.at == null) {
+            BlockPos shop = Workshops.of(level, data, v);
+            BlockPos near = shop == null ? null : Walking.standNear(level, shop);
+            w.at = near != null ? near : Walking.hallSpot(level, data, s);
+        }
+        if (w.at == null) return;
+        Trace.TravelDay day = Walking.today(level, data, s, v);
+        double m = day == null ? TravelModule.Walking.DEFAULT.mean() : day.multiplier();
+        WorkshopWork work = w.work;
+        for (int i = 0; i < STEPS && ticks > 0; i++) {
+            if (work.target() == null) {
+                if (!work.choose(level, data, s, v, hands, w.at)) return;
+                w.walkLeft = Double.NaN;
+            }
+            work.renew(level, v);
+            if (Double.isNaN(w.walkLeft) && Rooms.inPlace(level, Shifts.workingAt(level, v), work.target(), null)) {
+                w.walkLeft = 0;
+            } else if (Double.isNaN(w.walkLeft)) {
+                double blocks = Walking.length(level, w.at, work.target().key());
+                if (Double.isNaN(blocks)) {
+                    work.giveUp(level, data, s, v, hands, w.at);
+                    continue;
+                }
+                w.walkLeft = TravelModule.ticks(blocks, Walking.rules(), m);
+            }
+            if (w.walkLeft > 0) {
+                double step = Math.min(ticks, w.walkLeft);
+                w.walkLeft -= step;
+                ticks -= step;
+                if (w.walkLeft > 0) return;
+                w.at = spot(level, work.target());
+            }
+            double used = work.arrive(level, data, s, v, hands, w.at, Math.min(ticks, MILL_PIECE));
+            if (used > 0) {
+                ticks -= used;
+            } else {
+                ticks -= 1;
+                w.walkLeft = Double.NaN;
+            }
+        }
     }
 
     /** No mining for them to do unseen: what was under way is dropped. */

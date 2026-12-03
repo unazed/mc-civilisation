@@ -35,6 +35,7 @@ public final class Professions {
                 case "baker" -> Works.MILLING;
                 case "scholar" -> Works.STUDYING;
                 case "miner" -> Works.MINING;
+                case "workshop" -> Works.CARRYING;
                 default -> Works.FARMING;
             };
         }
@@ -47,7 +48,10 @@ public final class Professions {
     public static final Profession MINER = new Profession("miner", "mine", "mine", true, false, 0, 24, 0xFF9A8F80, 1.2);
 
     /** Every profession, in the order ties are broken (food first). New ones go at the end: the People page lists skills in this order. */
-    public static final List<Profession> ALL = List.of(FARMER, BAKER, SCHOLAR, MINER);
+    /** A workshop's workers: they take whatever task its board has (carrying, or turning a hand machine, whose work trains its own skill). */
+    public static final Profession WORKSHOP = new Profession("workshop", "tend", "workshop", true, true, 0, 24, 0xFFB8A8D8, 1.0);
+
+    public static final List<Profession> ALL = List.of(FARMER, BAKER, SCHOLAR, MINER, WORKSHOP);
 
     public static Profession byId(String id) {
         for (Profession p : ALL) if (p.id().equals(id)) return p;
