@@ -543,6 +543,22 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `concord.miner.*`; `BakehouseScreen.statusKey`). `Logistics.worked`/`isWorked` now list farms,
   bakehouses and mines. Screen: `client/MineScreen` (`MineViewPayload`, `MinePayload`). Open: only the coals have a use yet (fuel); bread's labour
   value still prices its fuel as vanilla coal or charcoal (`Economy.RecipeBook`).
+- **Structures, machines and processes (in stages; the owner's design, 2026-12-03):** adding a
+  structure should be declaring it. Three parts that vary apart: a **structure kind**
+  (`structure/StructureKind`, all in `StructureKinds`: controller block, station blocks, room rule
+  NONE / ENCLOSED / EXCLUSIVE, profession, nameable, Logistics node; code asks the kind instead of
+  checking block classes), a **machine** (a station with input and output slots, recipes from JSON,
+  progress, and an effort source: a worker at it, rotation off the kinetic network, or heat), and
+  **process work** (`BakerWork` made generic: fetch inputs, tend, haul outputs by the rules, so a
+  new structure needs no worker code). Ports cross a room's walls: a wall bearing is an axle
+  through a wall that counts as wall (power usually comes from outside), later flues and pipes.
+  Recipes live in JSON (the owner's call), the same shape as `chains.json`. Order: kinds, machines
+  and recipes, process work, ports, then the ore works (stamp battery: rotation effort, a real
+  kinetic load). Each stage keeps the bakehouse playing the same (its traces don't replay, so test
+  by playing and unit-test what goes pure). Stage 1a (done): the kinds, asked by `Accessories`
+  (`homeOf`, `belongs`), `Naming.nameable`, `Jobs.professionAt`, `Logistics.isWorked`. Still to
+  move: `Rooms.shared` (uses the deprecated `Accessories.kindOf` shim: the file was write-locked
+  from the device shell), `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

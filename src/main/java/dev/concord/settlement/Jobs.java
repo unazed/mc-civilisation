@@ -44,9 +44,8 @@ public final class Jobs {
     /** The profession a workplace is worked by: what its structure is (anything else counts as a farm). */
     public static Professions.Profession professionAt(ServerLevel level, BlockPos pos) {
         if (Research.isDesk(level, pos)) return Professions.SCHOLAR;
-        if (Bakehouses.isBakehouse(level, pos)) return Professions.BAKER;
-        if (Mines.isMine(level, pos)) return Professions.MINER;
-        return Professions.FARMER;
+        dev.concord.structure.StructureKind k = dev.concord.structure.StructureKinds.at(level, pos);
+        return k != null && k.worked() ? k.profession() : Professions.FARMER;
     }
 
     /** A workplace's kind (its profession's workplace: farm, bakehouse, desk). */

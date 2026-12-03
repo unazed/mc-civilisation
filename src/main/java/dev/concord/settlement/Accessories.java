@@ -25,31 +25,29 @@ public final class Accessories {
     private Accessories() {
     }
 
-    /** The kinds of controller accessories belong to. NONE: an accessory of no controller (none so far). */
-    public enum Home { HALL, BAKEHOUSE, STOCKPILE, LIBRARY, NONE }
-
-    /** The controller kind an accessory belongs to, or null for a block that isn't an accessory. */
-    public static Home homeOf(net.minecraft.world.level.block.Block b) {
-        if (b instanceof dev.concord.block.WorkbenchBlock) return Home.HALL;
-        if (b instanceof dev.concord.block.QuernBlock || b instanceof dev.concord.block.OvenBlock) return Home.BAKEHOUSE;
-        if (b instanceof dev.concord.block.GranaryBlock) return Home.STOCKPILE;
-        if (b instanceof dev.concord.block.StudyDeskBlock) return Home.LIBRARY;
-        return null;
+    /** The structure kind an accessory belongs to, or null for a block that isn't an accessory. */
+    public static dev.concord.structure.StructureKind homeOf(net.minecraft.world.level.block.Block b) {
+        return dev.concord.structure.StructureKinds.ofStation(b);
     }
 
-    /** The accessories a controller takes, or null for one that takes none (a House, a Farm, a Mine). */
+    /** Old names for the kinds that take accessories, for Rooms until it asks StructureKinds itself. */
+    @Deprecated
+    public enum Home { HALL, BAKEHOUSE, STOCKPILE, LIBRARY, NONE }
+
+    @Deprecated
     public static Home kindOf(net.minecraft.world.level.block.Block controller) {
-        if (controller instanceof dev.concord.block.TownHallBlock) return Home.HALL;
-        if (controller instanceof dev.concord.block.BakehouseBlock) return Home.BAKEHOUSE;
-        if (controller instanceof dev.concord.block.StockpileBlock) return Home.STOCKPILE;
-        if (controller instanceof dev.concord.block.LibraryBlock) return Home.LIBRARY;
+        dev.concord.structure.StructureKind k = dev.concord.structure.StructureKinds.ofController(controller);
+        if (k == dev.concord.structure.StructureKinds.HALL) return Home.HALL;
+        if (k == dev.concord.structure.StructureKinds.BAKEHOUSE) return Home.BAKEHOUSE;
+        if (k == dev.concord.structure.StructureKinds.STOCKPILE) return Home.STOCKPILE;
+        if (k == dev.concord.structure.StructureKinds.LIBRARY) return Home.LIBRARY;
         return null;
     }
 
     /** Whether a block may stand in a controller's working space: anything but another kind's accessory. */
     public static boolean belongs(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.Block controller) {
-        Home home = homeOf(block);
-        return home == null || (home != Home.NONE && home == kindOf(controller));
+        dev.concord.structure.StructureKind home = homeOf(block);
+        return home == null || home.isController(controller);
     }
 
     /** How far from a block controllers are looked at for a working space holding it. */

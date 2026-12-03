@@ -103,7 +103,8 @@ public final class Logistics {
 
     /** Whether a structure is worked: a farm, a bakehouse or a mine. */
     public static boolean isWorked(ServerLevel level, BlockPos pos) {
-        return Farms.isFarm(level, pos) || Bakehouses.isBakehouse(level, pos) || Mines.isMine(level, pos);
+        dev.concord.structure.StructureKind k = dev.concord.structure.StructureKinds.ofController(level.getBlockState(pos).getBlock());
+        return k != null && k.worked();
     }
 
     public static boolean holds(ServerLevel level, BlockPos structure) {

@@ -35,10 +35,8 @@ public final class Naming {
     }
 
     public static boolean nameable(ServerLevel level, BlockPos pos) {
-        Block b = level.getBlockState(pos).getBlock();
-        return b instanceof HouseBlock || b instanceof StockpileBlock || b instanceof dev.concord.block.BakehouseBlock
-                || b instanceof dev.concord.block.LibraryBlock
-                || b instanceof dev.concord.block.MineBlock || Farms.isFarm(level, pos);
+        dev.concord.structure.StructureKind k = dev.concord.structure.StructureKinds.ofController(level.getBlockState(pos).getBlock());
+        return k != null && k.nameable();
     }
 
     /** A structure's own name, or "". */
