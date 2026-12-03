@@ -583,6 +583,26 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   falls as powered querns take over. Bakers still load it and see to its flour (`quernFor`,
   `BakerWork.mill` skip hand milling there); a bakehouse wants a baker a hand quern, plus one for its
   ovens and powered querns. Progress resets when it changes between hand and shaft. Still to move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
+- **Workshops (agreed 2026-12-03, replaces the per-kind machine structures):** one generic
+  machine-room controller, the workshop. Machines placed in its working space define it: their
+  recipes are matched into an internal graph (an output of one machine that's an input of another is
+  an internal edge; inputs nobody inside makes are the room's imports, outputs nobody inside uses are
+  its exports, plus surplus). Outside it's one Logistics node. The workshop screen shows the graph
+  with theoretical rates (and measured ones beside them) and is the validation layer: bottlenecks,
+  starved machines, missing imports. Physically the edges are carried out by workers walking them
+  now, by belts or pipes later (they only decide what goes on them). The owner's calls: jobs are
+  generic, a workshop's machines define its processes, and machines always need human tending
+  (maintenance at the top of the tech, carrying materials at the bottom); skill is per work type (a
+  recipe's work: milling, baking, crushing), and "baker" or "dresser" is only a label for what
+  someone mostly does. A machine's recipe is inferred from the imports it takes, filtered against
+  what it can make. Staffing comes from the graph (hand-worked machines need someone at them, and
+  carrying is volume × distance along the edges). Bakehouses go: no migration, the owner rebuilds
+  them as workshops. Stockpiles, farms, mines and houses stay as they are. Order: (1) the workshop
+  kind and work-type skills, (2) the internal graph, read-only with rates (the screen: mock-up
+  first), (3) process work driven by the graph's edges, replacing `BakerWork`, (4) the bakehouse
+  removed, (5) the stamp battery as the first new machine (ore works numbers: four 150 kg stamps
+  lifted 0.4 m twice a turn, about 750 N·m while crushing; recipes from `chains.json`'s stamp mill
+  steps).
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
