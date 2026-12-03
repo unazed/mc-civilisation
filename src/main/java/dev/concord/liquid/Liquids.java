@@ -50,6 +50,8 @@ public final class Liquids {
         /** Each tank column by its floor cell: its blocks bottom up. */
         final Map<Long, List<BlockPos>> columns = new HashMap<>();
         String sig = "";
+        /** Readings, one a second: a pipe probe's (by node and pipe: kPa, L/s) and a tank's (by floor cell: m³, in L/s, out L/s). */
+        final Map<Long, dev.concord.heat.Readings> probes = new HashMap<>(), tanks = new HashMap<>();
     }
 
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ANCHORS = new HashMap<>();
@@ -280,12 +282,16 @@ public final class Liquids {
         List<BlockPos> burst = new ArrayList<>();
         for (Net n : nets) {
             n.b.net.step(DT);
-            if (now % 20 == 0) writeBack(level, n);
+            if (now % 20 == 0) {
+                writeBack(level, n);
+                record(level, n);
+            }
             if (now % 10 == 0) {
                 spills(level, n);
                 burst.addAll(bursts(n));
             }
         }
+        if (now % 20 == 0) dev.concord.heat.Flues.sendView(level);
         for (BlockPos p : burst) {
             if (!(level.getBlockState(p).getBlock() instanceof PipeBlock)) continue;
             level.playSound(null, p, net.minecraft.sounds.SoundEvents.ITEM_BREAK, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.5f);
@@ -369,5 +375,149 @@ public final class Liquids {
             if (t != null) return describeTank(level, pos);
         }
         return null;
+    }
+
+    private static double density(Net n) {
+        Fluid f = Fluids.get(n.fluid);
+        return f == null ? 1000 : f.density();
+    }
+
+    private static long key(int node, int pipe) {
+        return (long) node << 32 | (pipe & 0xFFFFFFFFL);
+    }
+
+    /** A tank's flow in and out (kg/s) through the pipes joined to it. */
+    private static double[] inOut(Net n, int tank) {
+        var net = n.b.net;
+        double in = 0, out = 0;
+        for (int p : n.b.bore.keySet()) {
+            double f = net.flow(p);
+            if (net.from(p) == tank) {
+                if (f > 0) out += f; else in -= f;
+            } else if (net.to(p) == tank) {
+                if (f > 0) in += f; else out -= f;
+            }
+        }
+        return new double[]{in, out};
+    }
+
+    private static void record(ServerLevel level, Net n) {
+        var net = n.b.net;
+        double hours = level.getGameTime() / 1000.0, rho = density(n);
+        Set<Long> probes = new HashSet<>();
+        for (int[] a : n.b.at.values()) probes.add(key(a[0], a[1]));
+        for (long k : probes) {
+            int node = (int) (k >> 32), pipe = (int) k;
+            n.probes.computeIfAbsent(k, x -> new dev.concord.heat.Readings(2)).add(hours, net.gauge(node) / 1000,
+                    pipe < 0 ? 0 : Math.abs(net.flow(pipe)) / rho * 1000);
+        }
+        for (var e : n.b.tank.entrySet()) {
+            double[] io = inOut(n, e.getValue());
+            n.tanks.computeIfAbsent(e.getKey(), x -> new dev.concord.heat.Readings(3)).add(hours, net.mass(e.getValue()) / rho,
+                    io[0] / rho * 1000, io[1] / rho * 1000);
+        }
+    }
+
+    private static dev.concord.network.HeatReadingPayload.Series line(String key, int colour, String unit, float[] t, float[] v) {
+        List<Float> tt = new ArrayList<>(t.length), vv = new ArrayList<>(v.length);
+        for (int i = 0; i < t.length; i++) {
+            tt.add(t[i]);
+            vv.add(v[i]);
+        }
+        return new dev.concord.network.HeatReadingPayload.Series(key, colour, unit, tt, vv);
+    }
+
+    /** Whether the pressure gauge has something to show for a block: a pipe or a tank in a network. */
+    public static boolean reads(ServerLevel level, BlockPos pos) {
+        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+            if (n.b.at.containsKey(cell(pos)) || n.b.tankAt.containsKey(cell(pos))) return true;
+        }
+        return false;
+    }
+
+    /** A pipe's readings for the gauge's popup (a tank: its screen's), or null. */
+    public static dev.concord.network.HeatReadingPayload gauge(ServerLevel level, BlockPos pos, boolean open) {
+        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+            int[] a = n.b.at.get(cell(pos));
+            if (a == null) {
+                if (n.b.tankAt.containsKey(cell(pos))) return tank(level, pos, open);
+                continue;
+            }
+            var net = n.b.net;
+            double bore = a[1] < 0 ? 0.05 : n.b.bore.getOrDefault(a[1], 0.05);
+            List<Float> nums = List.of((float) (net.gauge(a[0]) / 1000), (float) (a[1] < 0 ? 0 : Math.abs(net.flow(a[1])) / density(n) * 1000),
+                    (float) (100 * Math.max(0, net.gauge(a[0])) / rating(bore)));
+            List<dev.concord.network.HeatReadingPayload.Series> series = new ArrayList<>();
+            var r = n.probes.get(key(a[0], a[1]));
+            if (r != null) {
+                float[][] h = r.snapshot();
+                series.add(line("pressure", 0xFF7FB4FF, "kPa", h[0], h[1]));
+                series.add(line("flow", 0xFFB0E0B0, "L/s", h[0], h[2]));
+            }
+            return new dev.concord.network.HeatReadingPayload(pos, level.getBlockState(pos).getBlock().getDescriptionId(),
+                    dev.concord.network.HeatReadingPayload.LIQUID, nums, series, open);
+        }
+        return null;
+    }
+
+    /** A tank's screen: what it holds, of how much, its depth and the pressure at its foot, its flows, and their history. */
+    public static dev.concord.network.HeatReadingPayload tank(ServerLevel level, BlockPos pos, boolean open) {
+        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+            Integer node = n.b.tankAt.get(cell(pos));
+            if (node == null) continue;
+            var net = n.b.net;
+            Fluid fluid = Fluids.get(n.fluid);
+            double rho = density(n);
+            long floor = n.b.cellOf.get(node);
+            double[] io = inOut(n, node);
+            String carried = fluid == null || fluid.carries().isEmpty() ? "" : fluid.carries().get(0);
+            List<Float> nums = List.of((float) (net.mass(node) / rho), (float) (n.columns.get(floor).size() * TankBlockEntity.VOLUME),
+                    (float) net.level(node), (float) (net.level(node) * Fluid.G * rho / 1000), (float) (io[0] / rho * 1000),
+                    (float) (io[1] / rho * 1000), (float) (net.share(node, 0) * 100));
+            List<dev.concord.network.HeatReadingPayload.Series> series = new ArrayList<>();
+            var r = n.tanks.get(floor);
+            if (r != null) {
+                float[][] h = r.snapshot();
+                series.add(line("stored", 0xFF7FB4FF, "m³", h[0], h[1]));
+                series.add(line("in", 0xFFB0E0B0, "L/s", h[0], h[2]));
+                series.add(line("out", 0xFFE8A06A, "L/s", h[0], h[3]));
+            }
+            return new dev.concord.network.HeatReadingPayload(pos, n.fluid + "|" + carried, dev.concord.network.HeatReadingPayload.TANK, nums, series, open);
+        }
+        return null;
+    }
+
+    public static void sendTank(net.minecraft.server.level.ServerPlayer player, ServerLevel level, BlockPos pos, boolean open) {
+        var r = tank(level, pos, open);
+        if (r != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, r);
+        else if (open) player.displayClientMessage(Component.translatable("concord.tank.empty"), true);
+    }
+
+    /** The liquid pipes near a place as flue-view steps: pressure (Pa), flow (L/s), °C, first carried share (%), rating. */
+    public static void view(ServerLevel level, BlockPos near, int range, int max, List<dev.concord.network.FlueViewPayload.Step> out) {
+        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+            boolean close = false;
+            for (long c : n.b.cellOf.values()) if (pos(c).closerThan(near, range)) {
+                close = true;
+                break;
+            }
+            if (!close) continue;
+            var net = n.b.net;
+            double rho = density(n);
+            for (var e : n.b.path.entrySet()) {
+                int pipe = e.getKey();
+                List<Long> path = e.getValue();
+                int a = net.from(pipe), b = net.to(pipe);
+                double flow = net.flow(pipe);
+                int up = flow >= 0 ? a : b;
+                boolean spill = n.b.spills.containsValue(pipe);
+                double pa = spill ? net.gauge(a) : Math.max(net.gauge(a), net.gauge(b)); // the worse end, against its rating
+                var v = new dev.concord.network.FlueViewPayload.Values((float) pa, (float) (flow / rho * 1000), (float) (net.temperature(up) - 273.15),
+                        (float) (net.share(up, 0) * 100), (float) rating(n.b.bore.getOrDefault(pipe, 0.05)));
+                for (int i = 0; i + 1 < path.size() && out.size() < max; i++) {
+                    out.add(new dev.concord.network.FlueViewPayload.Step(pos(path.get(i)), pos(path.get(i + 1)), v, i == (path.size() - 2) / 2, spill));
+                }
+            }
+        }
     }
 }

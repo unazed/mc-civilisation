@@ -761,8 +761,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `PipePortBlock`, `TankBlock` (1 m³, `TankBlockEntity`), `IntakeBlock` (salty in ocean or beach
   biomes). The Plumbing tech (after the Workbench; my call, placeholder cost) unlocks them. The
   pressure gauge reads pipes (kPa, L/s, % of rating) and tanks. Pipes are always full (no air
-  pockets): a rebuild carries each junction's mass over. Next (4a, rest): the gauge's popup and view
-  for liquids, the tank screen; then 4b: the piston pump, cisterns, wells and humidity, the still,
+  pockets): a rebuild carries each junction's mass over. The tank screen (`client/TankScreen`, the approved mock-up: a gauge, m³ held of
+  m³, depth and kPa at its foot, in and out L/s, time to full or empty, a chart; `HeatReadingPayload`
+  kind TANK, refresh "tank") opens on right-click. The gauge's popup reads pipes (kind LIQUID: kPa, L/s,
+  % of rating) and the flue view shows liquid pipes too (`Liquids.view`; `FlueViewPayload.Values.rating`
+  > 0 marks a liquid pipe, coloured by pressure over its rating like the stress view); the view is sent
+  once a second from Liquids (`Flues.sendView`). Next, 4b: the piston pump, cisterns, wells and humidity, the still,
   irrigation.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,

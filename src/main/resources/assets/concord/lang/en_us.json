@@ -1150,5 +1150,18 @@
   "concord.fluid.carrying": "%s, %s%% %s",
   "concord.carried.salt": "salt",
   "concord.carried.smoke": "smoke",
-  "concord.gauge.pipe": "%s: %s kPa, %s L/s (%s%% of its rating)"
+  "concord.gauge.pipe": "%s: %s kPa, %s L/s (%s%% of its rating)",
+  "concord.gauge.liquid_line": "Flow %s L/s · %s%% of its rating",
+  "concord.tank.held": "%s m³ of %s m³",
+  "concord.tank.depth": "Depth %s m · %s kPa",
+  "concord.tank.in": "In %s L/s",
+  "concord.tank.out": "Out %s L/s",
+  "concord.tank.filling": "Filling: full in %s",
+  "concord.tank.emptying": "Emptying: empty in %s",
+  "concord.tank.full": "Full",
+  "concord.tank.steady": "Steady",
+  "concord.tank.nothing": "Empty",
+  "concord.heat.series.stored": "Stored",
+  "concord.heat.series.in": "In",
+  "concord.heat.series.out": "Out"
 }

@@ -179,7 +179,6 @@ public final class Flues {
     /** Steps every network a second, then shows them to whoever holds the gauge; called by Heat before its own step. */
     static void step(ServerLevel level) {
         stepNets(level);
-        view(level, NETS.getOrDefault(level.dimension(), List.of()));
     }
 
     private static void stepNets(ServerLevel level) {
@@ -283,7 +282,9 @@ public final class Flues {
     }
 
     /** Players holding the gauge (or pinned): every flue step around them, with its pipe's readings. */
-    private static void view(ServerLevel level, List<Net> nets) {
+    /** Sends the flue view (flues and liquid pipes) to whoever holds the gauge or has it pinned; once a second, from Liquids. */
+    public static void sendView(ServerLevel level) {
+        List<Net> nets = NETS.getOrDefault(level.dimension(), List.of());
         for (ServerPlayer p : level.players()) {
             boolean pinned = PINNED.contains(p.getUUID());
             if (!holding(p) && !pinned) continue;
@@ -306,7 +307,7 @@ public final class Flues {
                     // A vent's or a mouth's far end is the open air (0 by definition): show the pipe's own end, as the gauge does.
                     double pa = opening ? net.gauge(a) : (net.gauge(a) + net.gauge(b)) / 2;
                     var v = new dev.concord.network.FlueViewPayload.Values((float) pa, (float) (flow * 1000),
-                            (float) (net.temperature(up) - 273.15), (float) (net.smoke(up) * 100));
+                            (float) (net.temperature(up) - 273.15), (float) (net.smoke(up) * 100), 0f);
                     boolean vent = opening;
                     for (int i = 0; i + 1 < path.size() && out.size() < VIEW_MAX; i++) {
                         out.add(new dev.concord.network.FlueViewPayload.Step(pos(path.get(i)), pos(path.get(i + 1)), v,
@@ -314,6 +315,7 @@ public final class Flues {
                     }
                 }
             }
+            dev.concord.liquid.Liquids.view(level, p.blockPosition(), VIEW_RANGE, VIEW_MAX, out);
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new dev.concord.network.FlueViewPayload(out, pinned));
         }
     }
@@ -380,6 +382,7 @@ public final class Flues {
 
     /** Whether the pressure gauge has something to show for a block (a firebox with a flue, or a flue in a network). */
     public static boolean reads(ServerLevel level, BlockPos pos) {
+        if (dev.concord.liquid.Liquids.reads(level, pos)) return true;
         return find(level, pos) != null || (level.getBlockEntity(pos) instanceof FireboxBlockEntity fb && fb.flued());
     }
 
@@ -410,6 +413,7 @@ public final class Flues {
 
     public static void sendReading(ServerPlayer player, ServerLevel level, BlockPos pos, boolean open) {
         var r = reading(level, pos, open);
+        if (r == null) r = dev.concord.liquid.Liquids.gauge(level, pos, open);
         if (r != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, r);
     }
 }

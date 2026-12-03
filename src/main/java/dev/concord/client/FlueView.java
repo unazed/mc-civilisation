@@ -49,8 +49,26 @@ public final class FlueView {
             DIM = {0.15f, 0.35f, 0.4f}, CYAN = {0.5f, 1f, 1f}, COLD = {0.35f, 0.6f, 1f}, WARM = {1f, 0.85f, 0.25f},
             CLEAR = {0.9f, 0.9f, 0.9f}, SOOT = {0.45f, 0.3f, 0.2f};
 
-    /** By mode: suction blue, pushing red (±30 Pa full); flow dim to bright (10 g/s full); cold blue, 300 °C yellow, 600 red; smoke white to soot (10% full). */
+    /** A liquid pipe's pressure against its rating, as the stress view colours load: green, yellow by half, orange by 80%, red at it. */
+    private static float[] stress(float load) {
+        float[] green = {0.3f, 0.9f, 0.35f}, yellow = {1f, 0.9f, 0.2f}, orange = {1f, 0.55f, 0.1f};
+        if (load <= 0.5f) return mix(green, yellow, Math.max(0, load) / 0.5f);
+        if (load <= 0.8f) return mix(yellow, orange, (load - 0.5f) / 0.3f);
+        return mix(orange, RED, (load - 0.8f) / 0.2f);
+    }
+
+    /**
+     * By mode: a flue's suction blue, pushing red (±30 Pa full), a liquid pipe's pressure against its
+     * rating; flow dim to bright (10 g/s of gas, 2 L/s of liquid full); cold blue, 300 °C yellow, 600
+     * red; smoke (salt) white to soot (10% full).
+     */
     private static float[] colour(FlueViewPayload.Values v) {
+        if (v.liquid()) return switch (mode) {
+            case 1 -> mix(DIM, CYAN, Math.abs(v.flow()) / 2);
+            case 2 -> v.celsius() < 300 ? mix(COLD, WARM, (v.celsius() - 20) / 280) : mix(WARM, RED, (v.celsius() - 300) / 300);
+            case 3 -> mix(CLEAR, SOOT, v.smoke() / 10);
+            default -> stress(v.pascals() / v.rating());
+        };
         return switch (mode) {
             case 1 -> mix(DIM, CYAN, Math.abs(v.flow()) / 10);
             case 2 -> v.celsius() < 300 ? mix(COLD, WARM, (v.celsius() - 20) / 280) : mix(WARM, RED, (v.celsius() - 300) / 300);
@@ -60,6 +78,12 @@ public final class FlueView {
     }
 
     private static String label(FlueViewPayload.Values v) {
+        if (v.liquid()) return switch (mode) {
+            case 1 -> String.format(Locale.ROOT, "%.2f L/s", Math.abs(v.flow()));
+            case 2 -> String.format(Locale.ROOT, "%.0f °C", v.celsius());
+            case 3 -> String.format(Locale.ROOT, "%.1f%%", v.smoke());
+            default -> String.format(Locale.ROOT, "%.1f kPa (%.0f%%)", v.pascals() / 1000, 100 * Math.max(0, v.pascals()) / v.rating());
+        };
         return switch (mode) {
             case 1 -> String.format(Locale.ROOT, "%.1f g/s", Math.abs(v.flow()));
             case 2 -> String.format(Locale.ROOT, "%.0f °C", v.celsius());
@@ -95,14 +119,14 @@ public final class FlueView {
             Vec3 a = mid(s.a()), b = s.vent() ? mid(s.a()).add(mid(s.b())).scale(0.5) : mid(s.b());
             float flow = s.v().flow();
             if (s.vent()) box(thin, p, b, flow > 0 ? new float[]{0.35f, 1f, 0.4f} : new float[]{1f, 0.7f, 0.2f});
-            if (Math.abs(flow) < 0.05f) continue;
+            if (Math.abs(flow) < (s.v().liquid() ? 0.005f : 0.05f)) continue;
             Vec3 from = flow > 0 ? a : b, to = flow > 0 ? b : a, d = to.subtract(from);
             double len = d.length();
             if (len == 0) continue;
             Vec3 dir = d.scale(1 / len);
             // Each step keeps its own place along it, moved on by each frame's time at its speed now, so
             // a new reading changes how fast it goes, never where it is.
-            double speed = Math.min(2.5, 0.3 + Math.abs(flow) / 4);
+            double speed = Math.min(2.5, 0.3 + Math.abs(flow) / (s.v().liquid() ? 0.8 : 4));
             long key = s.a().asLong() * 31 + s.b().asLong();
             double t = (PHASE.getOrDefault(key, 0.0) + dt * speed) % 1.0;
             PHASE.put(key, t);

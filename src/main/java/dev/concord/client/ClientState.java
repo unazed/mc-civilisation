@@ -226,14 +226,14 @@ public final class ClientState {
         return heat(pos, dev.concord.network.HeatReadingPayload.HEAT);
     }
 
-    /** A block's last readings of a kind (HEAT or GAS). */
+    /** A block's last readings of a kind (HeatReadingPayload.HEAT, GAS, LIQUID or TANK). */
     public static dev.concord.network.HeatReadingPayload heat(BlockPos pos, int kind) {
-        return HEAT.get(pos.asLong() * 2 + kind);
+        return HEAT.get(pos.asLong() * 4 + kind);
     }
 
     public static void setHeat(dev.concord.network.HeatReadingPayload payload) {
         if (HEAT.size() > 32) HEAT.clear();
-        HEAT.put(payload.pos().asLong() * 2 + payload.kind(), payload);
+        HEAT.put(payload.pos().asLong() * 4 + payload.kind(), payload);
     }
 
     /** When a screen last asked for fresh data, by screen kind and block. */

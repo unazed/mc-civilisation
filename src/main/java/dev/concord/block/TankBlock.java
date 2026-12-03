@@ -44,8 +44,8 @@ public class TankBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && level instanceof net.minecraft.server.level.ServerLevel sl) {
-            player.displayClientMessage(dev.concord.liquid.Liquids.describeTank(sl, pos), true);
+        if (level instanceof net.minecraft.server.level.ServerLevel sl && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            dev.concord.liquid.Liquids.sendTank(sp, sl, pos, true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

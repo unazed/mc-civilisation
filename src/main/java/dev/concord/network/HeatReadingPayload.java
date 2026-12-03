@@ -29,7 +29,8 @@ public record HeatReadingPayload(BlockPos pos, String name, int kind, List<Float
                 Series::new);
     }
 
-    public static final int HEAT = 0, GAS = 1;
+    /** The thermometer's, the pressure gauge's on gas (Pa, g/s, °C, smoke %), on liquid (kPa, L/s, % of rating), a tank's screen (m³ held, m³ it holds, depth m, kPa at its foot, in L/s, out L/s, its first carried share %). */
+    public static final int HEAT = 0, GAS = 1, LIQUID = 2, TANK = 3;
 
     public float num(int i) {
         return i < nums.size() ? nums.get(i) : Float.NaN;

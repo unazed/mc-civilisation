@@ -19,14 +19,25 @@ public class ThermometerScreen extends KitScreen {
     private static final int W = 260, H = 150, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0;
     private final BlockPos pos;
     private final String screen;
+    private final int kind;
     private final Chart chart = new Chart(0.25, 3);
     private int ticks;
 
-    /** kind: HeatReadingPayload.HEAT (the thermometer's) or GAS (the pressure gauge's). */
+    /** kind: HeatReadingPayload.HEAT (the thermometer's), or GAS or LIQUID (the pressure gauge's). */
     public ThermometerScreen(BlockPos pos, int kind) {
-        super(Component.translatable(kind == HeatReadingPayload.GAS ? "item.concord.pressure_gauge" : "item.concord.thermometer"));
+        super(Component.translatable(kind == HeatReadingPayload.HEAT ? "item.concord.thermometer" : "item.concord.pressure_gauge"));
         this.pos = pos;
-        this.screen = kind == HeatReadingPayload.GAS ? "gauge" : "heat";
+        this.kind = kind;
+        this.screen = screenOf(kind);
+    }
+
+    /** The refresh a kind of reading answers to. */
+    public static String screenOf(int kind) {
+        return kind == HeatReadingPayload.HEAT ? "heat" : kind == HeatReadingPayload.TANK ? "tank" : "gauge";
+    }
+
+    public int kind() {
+        return kind;
     }
 
     public String screen() {
@@ -58,18 +69,20 @@ public class ThermometerScreen extends KitScreen {
 
     @Override
     protected void draw(GuiGraphics g) {
-        HeatReadingPayload r = ClientState.heat(pos, screen.equals("gauge") ? HeatReadingPayload.GAS : HeatReadingPayload.HEAT);
+        HeatReadingPayload r = ClientState.heat(pos, kind);
         Rect b = box();
         g.fill(b.x(), b.y(), b.right(), b.bottom(), 0xF01B1B1B);
         g.renderOutline(b.x(), b.y(), b.w(), b.h(), 0xFF707070);
         if (r == null) return;
         int x = b.x() + 6, y = b.y() + 6;
         g.drawString(font, Component.translatable(r.name()), x, y, GOLD);
-        boolean gas = r.kind() == HeatReadingPayload.GAS;
-        String now = String.format(Locale.ROOT, gas ? "%.0f Pa" : "%.0f °C", r.num(0));
+        boolean gas = r.kind() == HeatReadingPayload.GAS, liquid = r.kind() == HeatReadingPayload.LIQUID;
+        String now = String.format(Locale.ROOT, gas ? "%.0f Pa" : liquid ? "%.1f kPa" : "%.0f °C", r.num(0));
         g.drawString(font, now, b.right() - 6 - font.width(now), y, WHITE);
         y += 12;
-        Component line = gas
+        Component line = liquid
+                ? Component.translatable("concord.gauge.liquid_line", String.format(Locale.ROOT, "%.2f", r.num(1)), String.format(Locale.ROOT, "%.0f", r.num(2)))
+                : gas
                 ? Component.translatable("concord.gauge.line", String.format(Locale.ROOT, "%.1f", r.num(1)), String.format(Locale.ROOT, "%.0f", r.num(2)),
                 String.format(Locale.ROOT, "%.1f", r.num(3)))
                 : Component.translatable("concord.heat.line", HeatChart.watts(r.num(1)), HeatChart.watts(r.num(2)),

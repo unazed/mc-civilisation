@@ -18,11 +18,19 @@ import java.util.List;
 public record FlueViewPayload(List<Step> steps, boolean pinned) implements CustomPacketPayload {
     public static final Type<FlueViewPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "flue_view"));
 
-    /** A pipe's readings: Pa against the outside, flow (g/s, positive from a to b), °C, smoke (%). */
-    public record Values(float pascals, float flow, float celsius, float smoke) {
+    /**
+     * A pipe's readings: Pa against the outside, flow (positive from a to b: g/s of gas, L/s of a
+     * liquid), °C, its first carried share (%: smoke, salt), and for a liquid pipe its rating (Pa; 0
+     * for a flue), which the view colours its pressure against.
+     */
+    public record Values(float pascals, float flow, float celsius, float smoke, float rating) {
         public static final StreamCodec<ByteBuf, Values> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.FLOAT, Values::pascals, ByteBufCodecs.FLOAT, Values::flow,
-                ByteBufCodecs.FLOAT, Values::celsius, ByteBufCodecs.FLOAT, Values::smoke, Values::new);
+                ByteBufCodecs.FLOAT, Values::celsius, ByteBufCodecs.FLOAT, Values::smoke, ByteBufCodecs.FLOAT, Values::rating, Values::new);
+
+        public boolean liquid() {
+            return rating > 0;
+        }
     }
 
     /** One block to the next; vent: b is the open cell it breathes into. */
