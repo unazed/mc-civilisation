@@ -632,6 +632,51 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   allowed the import stays so it can be chosen again. `GroupPayload` (allow, deny, up, down) →
   `Groups.act`; `StaffView.Group`/`Member` in `WorkshopViewPayload.Staff.groups`. A group's name
   is `concord.group.*` (`ClientState.goodName` for an id that isn't an item).
+- **Heat, gas and liquids (in slices; agreed 2026-12-03, the owner's calls throughout).** Realistic,
+  like kinetics. One pure solver for both, the circuit analogy: pressure or temperature is the
+  voltage, flow (kg/s) or heat (W) the current, pipes and walls resistors, vessels and bodies
+  capacitors, pumps and fires sources. Fluids: one fluid a network; height gives pressure (about
+  9.8 kPa a block of water, the outside air about 12 Pa a block); pipes have Darcy–Weisbach friction
+  (laminar and turbulent), the fluid's momentum (spin-up, water hammer, as far as 20 Hz shows it)
+  and real diameters (a few sizes to choose); gas is ideal (hot gas is light, so draught isn't
+  special-cased: a chimney is a pipe of hot gas, and a colder flue draws less; mass flow peaks
+  near twice the outside temperature) and steam compresses; no air pockets. Pumps are shaft loads
+  (pressure × volume flow). Pipes, flues and wall pipes cross room walls as ports, like the wall
+  bearing. Water: rain cisterns (roof area × rainfall, the wind system's weather), river or lake
+  intakes, wells (each chunk's aquifer refills at a rate by humidity, a mine-like stock), a humidity
+  field from the biomes' temperature and rainfall (a claim-map layer), seawater salty and a solar
+  still to clean it; no atmospheric water generator. Gas networks from the start, so smoke and
+  flue gas can be routed freely; gas carries heat and smoke; coal gas from coke ovens is a fuel.
+  Smoke in rooms is only visible and measurable for now. Heat: machines have temperatures and heat
+  capacities and lose heat to their room and through its walls (one conductance a room, from its
+  lining); recipes need a minimum temperature and an amount of heat; fireboxes are their own block
+  (the GTNH way) heating what touches them, with a fuel and an ash slot (ash chokes the grate and
+  is raked out by workers; later potash); bellows off a shaft force air; the oven loses its fuel
+  slot and sits on a firebox (no migration: the only world is a dev world). Fuels are data: MJ/kg,
+  moisture, volatiles, ash, sulphur, mass an item (a coal 1 kg, a log 5, a plank 1); air needed
+  (about 10 kg a kg of coal, 6 of wood) sets how fast they burn, so burn time follows the draught;
+  modded fuels without data come from their vanilla burn time. Steam: boilers (about 2.6 MJ a kg
+  from cold, pressure on the saturation curve, safety valves) and steam engines (5–10%). Charts of
+  the critical readings (temperature, pressure, burn, level) in firebox, boiler and tank screens;
+  instruments (thermometer, pressure gauge) are held, with a chart popup (mock-ups first). Heat as
+  a market good and district heating: not for a long while. Lag plan: only things that matter are
+  nodes, pipe runs collapse to one link, heat steps once a second, fluids every tick, unloaded
+  chunks freeze. Order: (1) the solver, (2) heat: fuels, fireboxes, ash, rooms, thermometer, the
+  oven, first charts, (3) gas: flues, chimneys, flue ports, bellows, smoke, gauges, (4) liquids:
+  pipes, tanks, pumps, intakes, cisterns, wells, humidity, salt water, the still, (5) fluid slots in
+  machines (flow graph, task board), the washing table, (6) steam, (7) kiln, coke ovens and coal
+  gas, the rest of the ore chain. Slice 1 (done): `sim/flows` (pure, tested): `FluidNetwork`
+  (junctions: closed volumes, gas by the ideal gas law, liquid by its bulk modulus; open tanks;
+  fixed nodes at the outside pressure plus a gauge; pipes with friction, momentum, the upstream
+  node's weight between their ends, valves, minor losses, pump boost; heat and smoke carried
+  upwind; sources; implicit steps with friction linearised and refined twice; masses carried
+  exactly, an emptied node's outflow cut to what it holds), `ThermalNetwork` (bodies, fixed
+  temperatures, conductances; implicit), both solved by `Spd` (conjugate gradients on a graph
+  Laplacian plus a diagonal, solving for the change), `Friction` (laminar, Swamee–Jain, a blend
+  between), `Fluid` (water, air, flue gas; SI units, a block is 1 m). Tests: `FluidNetworkTest`
+  (hydrostatics, levelling, Darcy–Weisbach steady flow, momentum, water hammer, pumps, spills, gas
+  vessels, draught, downdraught, the temperature optimum, smoke conservation, huge steps),
+  `ThermalNetworkTest`, `FrictionTest`. Nothing in the game uses it yet.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
@@ -652,7 +697,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
 | Package | What's there |
 | --- | --- |
 | `settlement` | Server logic: `Access` (path-based reach), `Homes`, `Stranded`, `Farms`, `FarmView`, `Planting` (crop mix), `Labour` (patches, load, tending, farmer status), `Jobs` (allocation, harvest, hauling), `Research`, `Construction`, `Accessories` (Town Hall and Stockpile accessories), `Buildings`, `Meals` (periodic pass, food points), `Economy` (hunger, sittings, demand, labour value, scarcity, paydays, cached stock counts, market samples), `Granary`, `Wages`, `MarketHistory` (one commodity's history for its owner; the future export's source), `Traces` (the live Probe; `/concord trace` writes JSON lines), `ForecastExport` + `Forecasts` (scenario export, runs off-thread), `Births` (checks at day close, births on the pass), `Walking` (travel costs; `Travel` is teleporting), `Naming` (villager and structure names), `Logistics` (which stockpiles each structure takes from and delivers to, each farm good's rules, haul plans; the logistics page's links and edits), `Workshops` (machine rooms: machines, flow, task claims, logistics, view), `Fuels`, `Processes` (recipes), `Library` (its desks and bookshelves), `Rooms` (controllers sharing a room), `WorkshopWork`, `FarmerWork` and `MinerWork` (a workshop worker's, a farmer's and a miner's steps, with a body or without), `Carrier` (a worker's hands), `Unseen` (villagers without a body working through the same steps), `Sleep` (rest and naps taking fatigue off), `Deposits`, `Mines` (what a chunk holds now, digging it, a colony's surveys, minerals' names as a colony reads them; the Mine structure, its shaft, crew, view), `Marking`, `StructureInfo` |
-| `sim` | Pure, unit-tested logic: `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (milling and baking's standard numbers; the reference quern and oven), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes`; `sim/mining`: `Geology`, `Digging`, `Reading`, `Survey`, `Lore` (deciphering) |
+| `sim` | Pure, unit-tested logic: `sim/flows` (fluid and heat networks: `FluidNetwork`, `ThermalNetwork`, `Friction`, `Fluid`), `Professions` (every job's names and settings), `JobAllocation`, `Patches`, `CropMix`, `Baking` (milling and baking's standard numbers; the reference quern and oven), `Techs`, `Loyalty`, `Policies`, `Hunger` (rates, sittings), `Market` (scarcity, going wage, pay), `History` (packed hourly/daily rings per item); `sim/econ`: `Probe`, `Trace` (every economy step's inputs and outputs), `Json`, `TraceCodec`, modules `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`, `PayModule`, `BirthModule`, `TravelModule`, state interfaces `HungerState`, `VillagerAccess`, `SettlementMeals`, `FoodStore`, `ColonyLabour`, `FarmLog`, `ValueState`, `Payroll`, `PayState`; `sim/forecast`: `Scenario`, `Run`, `Event`, `Growth`, `Forecast`, `Rows`, `Main`, `Blueprint`, `Sweep`, `Expr`, `Paths`, `Report`, `SweepMain`; `sim/chains`: `Chains`, `ChainsPage`, `ChainsMain` (the processing chains page); `sim/logistics`: `Distribution` (the rule cascade, haul plans, day tallies), `Rules` (edits to a good's list), `Layout`, `Routes`; `sim/mining`: `Geology`, `Digging`, `Reading`, `Survey`, `Lore` (deciphering) |
 | `world` | Ore deposits: `DepositField`, `Family`, `Noise`, `BiomeProbe` (data in `data/<ns>/concord/family/*.json`) |
 | `entity` | `ConcordVillager` (carries harvests) and goals (`SleepAtHome`: beds, naps, sleeping rough; `Eat`, `FarmWork` (walks `FarmerWork`), `WorkshopWork` (walks `WorkshopWork`), `MineWork` (walks `MinerWork`), `Study`); `Described` gives a goal a debug description |
 | `data` | `ConcordData` (saved data: colonies, settlements, villagers, marks, crop mixes, workplace priority/cap, structures' stockpile links, per-good rules and what's been sent today), `VillagerRecord` (traits, due and rest ticks, parent), `EconomyData` (separate saved data: hunger, pay, portions, wage baskets, demand, labour per unit) |
