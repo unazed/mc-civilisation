@@ -35,15 +35,15 @@ import static dev.concord.client.admin.Admin.*;
  * listed beside it, and it's outlined in the world. With Logistics researched, pulling a line from
  * one structure onto another links them, the way it's pulled: from a farm onto a stockpile the
  * farm carries its harvest there (a small panel asks which goods), from a stockpile onto a farm,
- * a bakehouse or the Town Hall that structure takes from it (the panel asks which of its imports:
- * a bakehouse's wheat, flour and fuel, a farm's seeds).
+ * a workshop or the Town Hall that structure takes from it (the panel asks which of its imports:
+ * a workshop's, a farm's seeds).
  */
 public final class LogisticsPage implements Page {
     /** Blocks to a grid cell: about a chunk, so neighbours usually land in neighbouring cells. */
     private static final int CELL = 16;
     private static final int PANEL = 150, LEGEND = 14;
     private static final String FARM = "block.concord.farm", HOUSE = "block.concord.house", HALL = "block.concord.town_hall",
-            STOCKPILE = "block.concord.stockpile", BAKEHOUSE = "block.concord.bakehouse", MINE = "block.concord.mine",
+            STOCKPILE = "block.concord.stockpile", MINE = "block.concord.mine",
             WORKSHOP = "block.concord.workshop";
 
     private final Supplier<AdminSnapshotPayload> data;
@@ -80,7 +80,7 @@ public final class LogisticsPage implements Page {
     }
 
     /**
-     * A link joins a stockpile and a farm, bakehouse or the Town Hall, pulled from either end; or,
+     * A link joins a stockpile and a worked structure or the Town Hall, pulled from either end; or,
      * pulled from one structure onto another, carries what the first makes that the second imports.
      */
     private boolean canLink(String a, String b) {
@@ -101,9 +101,9 @@ public final class LogisticsPage implements Page {
         return List.of();
     }
 
-    /** A structure whose workers carry: a farm, a bakehouse, a mine, a workshop. */
+    /** A structure whose workers carry: a farm, a mine, a workshop. */
     private static boolean worked(BuildingView b) {
-        return b.block().equals(FARM) || b.block().equals(BAKEHOUSE) || b.block().equals(MINE) || b.block().equals(WORKSHOP);
+        return b.block().equals(FARM) || b.block().equals(MINE) || b.block().equals(WORKSHOP);
     }
 
     /**

@@ -222,7 +222,9 @@ public final class Colony {
         List<dev.concord.sim.Timetables.Block> blocks = new ArrayList<>();
         for (Tag b : e.getList("blocks", Tag.TAG_COMPOUND)) {
             CompoundTag bt = (CompoundTag) b;
-            blocks.add(new dev.concord.sim.Timetables.Block(bt.getString("kind"), bt.getInt("start"), bt.getInt("end")));
+            String kind = bt.getString("kind");
+            if (kind.equals("bake")) kind = dev.concord.sim.Professions.WORKSHOP.block(); // bakehouses became workshops
+            blocks.add(new dev.concord.sim.Timetables.Block(kind, bt.getInt("start"), bt.getInt("end")));
         }
         return new dev.concord.sim.Timetables.Timetable(name, List.copyOf(blocks),
                 e.contains("meal") ? e.getInt("meal") : dev.concord.sim.Timetables.DEFAULT_MEAL);

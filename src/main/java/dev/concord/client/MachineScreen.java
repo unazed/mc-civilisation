@@ -12,7 +12,7 @@ import net.minecraft.world.inventory.Slot;
 /**
  * A Quern's or an Oven's screen, laid out like a furnace's: what goes in on the left, an arrow
  * that fills as it's worked, what comes out on the right; an oven's fuel under its flour with a
- * flame between. A bakehouse's station shows just that, to look at; a machine on its own has the
+ * flame between. A locked one shows just that, to look at; a machine on its own has the
  * player's inventory below.
  */
 public class MachineScreen extends AbstractContainerScreen<MachineMenu> {

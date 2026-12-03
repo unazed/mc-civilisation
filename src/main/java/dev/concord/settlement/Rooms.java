@@ -66,7 +66,7 @@ public final class Rooms {
         return at == null || of(level, own).contains(RoomScanner.pack(at.getX(), at.getY(), at.getZ()));
     }
 
-    /** Stockpiles and bakehouses among buildings that share a room with another, a group a room, by position. */
+    /** Stockpiles and workshops among buildings that share a room with another, a group a room, by position. */
     public static java.util.List<dev.concord.network.AdminSnapshotPayload.Room> shared(ServerLevel level,
                                                                                        java.util.List<dev.concord.network.AdminSnapshotPayload.BuildingView> buildings) {
         Map<Long, java.util.List<BlockPos>> byRoom = new java.util.TreeMap<>();

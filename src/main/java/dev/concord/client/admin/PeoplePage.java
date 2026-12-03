@@ -80,8 +80,8 @@ public final class PeoplePage implements Page {
             if (v.work().farm().isPresent() && !v.work().farm().get().status().equals("off_duty")) {
                 return Component.translatable("concord.farmer." + v.work().farm().get().status()).getString();
             }
-            if (v.work().baker().isPresent() && !v.work().baker().get().status().equals("off_duty")) {
-                return Component.translatable(dev.concord.client.BakehouseScreen.statusKey(v.work().baker().get().status())).getString();
+            if (v.work().job().isPresent() && !v.work().job().get().status().endsWith("off_duty")) {
+                return Component.translatable(v.work().job().get().status()).getString();
             }
         }
         return Component.translatable("concord.status." + s).getString();
@@ -268,10 +268,10 @@ public final class PeoplePage implements Page {
                 y += ROW;
             }
         }
-        if (v.work().baker().isPresent()) {
-            dev.concord.network.BakehouseViewPayload.Worker w = v.work().baker().get();
-            g.drawString(font, Component.translatable(dev.concord.client.BakehouseScreen.statusKey(w.status())), x, y,
-                    dev.concord.client.BakehouseScreen.statusColour(w.status()));
+        if (v.work().job().isPresent()) {
+            dev.concord.network.StaffView.Worker w = v.work().job().get();
+            g.drawString(font, Component.translatable(w.status()), x, y,
+                    dev.concord.client.WorkerStatus.colour(w.status()));
             y += ROW;
             List<Component> carrying = FarmScreen.carryingTip(w.hands());
             if (carrying != null) {

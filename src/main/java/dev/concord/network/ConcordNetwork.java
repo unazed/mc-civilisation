@@ -92,7 +92,6 @@ public final class ConcordNetwork {
                     switch (payload.screen()) {
                         case "workbench" -> dev.concord.settlement.Construction.refresh(player, level, payload.pos());
                         case "farm" -> dev.concord.block.FarmControllerBlock.sendView(player, level, payload.pos(), true);
-                        case "bakehouse" -> dev.concord.block.BakehouseBlock.sendView(player, level, payload.pos(), true);
                         case "workshop" -> dev.concord.settlement.Workshops.sendView(player, level, payload.pos());
                         case "mine" -> dev.concord.block.MineBlock.sendView(player, level, payload.pos(), true);
                         case "test" -> dev.concord.power.TestBench.sendView(player, level, payload.pos());
@@ -165,8 +164,7 @@ public final class ConcordNetwork {
         registrar.playToServer(FuelPayload.TYPE, FuelPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (!(ctx.player() instanceof ServerPlayer player)) return;
-                    if (dev.concord.settlement.Workshops.isWorkshop(player.level(), payload.bakehouse())) dev.concord.settlement.Workshops.allow(player, payload);
-                    else dev.concord.settlement.Bakehouses.allow(player, payload);
+                    dev.concord.settlement.Workshops.allow(player, payload);
                 }));
 
         registrar.playToServer(RulePayload.TYPE, RulePayload.STREAM_CODEC,
@@ -303,9 +301,6 @@ public final class ConcordNetwork {
 
         registrar.playToClient(WorkshopViewPayload.TYPE, WorkshopViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openWorkshop(payload)));
-
-        registrar.playToClient(BakehouseViewPayload.TYPE, BakehouseViewPayload.STREAM_CODEC,
-                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openBakehouse(payload)));
 
         registrar.playToClient(FarmViewPayload.TYPE, FarmViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openFarm(payload)));

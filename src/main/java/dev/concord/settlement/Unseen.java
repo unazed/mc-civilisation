@@ -19,7 +19,7 @@ import java.util.UUID;
 
 /**
  * Villagers working without a body in the world: past the settlement's cap of bodies, or with one
- * that's stranded. They go through the same steps as a villager on foot (BakerWork, FarmerWork),
+ * that's stranded. They go through the same steps as a villager on foot (FarmerWork, MinerWork, WorkshopWork),
  * at the same machines, plots and stockpiles with the same hands; only the walking between places isn't seen. Each
  * pass gives them its time, and a walk costs what it would take on foot: the path's length at the
  * walking speed, times the day's multiplier (Walking). A walk longer than a pass carries on into
@@ -33,16 +33,6 @@ public final class Unseen {
     private static final int STEPS = 64;
     /** Time at a quern is given in pieces this long, so the stone turns as on foot. */
     private static final double MILL_PIECE = 20;
-
-    private static final class Walker {
-        final BakerWork work = new BakerWork();
-        /** Where they are: the stand spot of the last place they reached. */
-        BlockPos at;
-        /** Ticks of the walk to the target still to go; NaN before it's measured. */
-        double walkLeft = Double.NaN;
-    }
-
-    private static final Map<UUID, Walker> WALKERS = new HashMap<>();
 
     private static final class FarmWalker {
         final FarmerWork work = new FarmerWork();
@@ -75,7 +65,6 @@ public final class Unseen {
 
     /** They're gone, or have a body again: whatever was under way is dropped. */
     public static void forget(UUID villager) {
-        WALKERS.remove(villager);
         FARMERS.remove(villager);
         MINERS.remove(villager);
         Mines.forget(villager);
@@ -185,11 +174,6 @@ public final class Unseen {
         }
     }
 
-    /** No baking for them to do unseen: what was under way is dropped. */
-    public static void forgetBaking(UUID villager) {
-        WALKERS.remove(villager);
-    }
-
     /** No farming for them to do unseen: what was under way is dropped. */
     public static void forgetFarming(UUID villager) {
         if (FARMERS.remove(villager) != null) Labour.setStatus(villager, null);
@@ -243,55 +227,6 @@ public final class Unseen {
         if (!d.spots().isEmpty()) return d.spots().get(0);
         BlockPos near = Walking.standNear(level, d.key());
         return near != null ? near : d.key();
-    }
-
-    /** Where they start: by their bakehouse, else in the Town Hall. */
-    private static BlockPos start(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v) {
-        BlockPos house = Bakehouses.of(level, data, v);
-        BlockPos near = house == null ? null : Walking.standNear(level, house);
-        return near != null ? near : Walking.hallSpot(level, data, s);
-    }
-
-    /** A baker's pass of work: ticks of time, spent walking and at the machines as a baker on foot would. */
-    public static void bake(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, double ticks) {
-        Walker w = WALKERS.computeIfAbsent(v.id(), k -> new Walker());
-        Carrier hands = hands(level, data, v);
-        if (w.at == null) w.at = start(level, data, s, v);
-        if (w.at == null) return;
-        Trace.TravelDay day = Walking.today(level, data, s, v);
-        double m = day == null ? TravelModule.Walking.DEFAULT.mean() : day.multiplier();
-        BakerWork work = w.work;
-        for (int i = 0; i < STEPS && ticks > 0; i++) {
-            if (work.target() == null) {
-                if (!work.choose(level, data, s, v, hands, w.at)) return; // nothing to do, or a breather: this pass is spent
-                w.walkLeft = Double.NaN;
-            }
-            work.renew(level, hands);
-            if (Double.isNaN(w.walkLeft) && Rooms.inPlace(level, Shifts.workingAt(level, v), work.target(), null)) {
-                w.walkLeft = 0; // a stockpile sharing the bakehouse's room: no walk
-            } else if (Double.isNaN(w.walkLeft)) {
-                double blocks = Walking.length(level, w.at, work.target().key());
-                if (Double.isNaN(blocks)) {
-                    work.giveUp(level, data, s, v, hands, w.at);
-                    continue;
-                }
-                w.walkLeft = TravelModule.ticks(blocks, Walking.rules(), m);
-            }
-            if (w.walkLeft > 0) {
-                double step = Math.min(ticks, w.walkLeft);
-                w.walkLeft -= step;
-                ticks -= step;
-                if (w.walkLeft > 0) return; // still on the way
-                w.at = spot(level, work.target());
-            }
-            double used = work.arrive(level, data, s, v, hands, w.at, Math.min(ticks, MILL_PIECE));
-            if (used > 0) {
-                ticks -= used; // still at the quern
-            } else {
-                ticks -= 1; // a step at a place takes a tick, as on foot
-                w.walkLeft = Double.NaN;
-            }
-        }
     }
 
     /**

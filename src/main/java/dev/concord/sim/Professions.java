@@ -16,8 +16,8 @@ public final class Professions {
     }
 
     /**
-     * seated: a workplace seats no more at once than it wants (a desk, one; a bakehouse, one a
-     * station); otherwise blocks may overlap freely. from, to: the clock hours its workplaces can
+     * seated: a workplace seats no more at once than it wants (a desk, one; a workshop, its
+     * openings); otherwise blocks may overlap freely. from, to: the clock hours its workplaces can
      * be worked by default (the config's "&lt;block&gt;Hours"). colour: its timetable blocks'.
      * tiring: fatigue an hour of it adds, against an hour of sleep taking 1 off (the config's
      * "&lt;block&gt;Fatigue").
@@ -29,10 +29,9 @@ public final class Professions {
             return ALL.indexOf(this);
         }
 
-        /** The work its skill is in. A baker's is milling: the ovens bake by themselves, the stone is turned by hand. */
+        /** The work its skill is in. A workshop's is carrying: hand work at its machines trains that work's own skill. */
         public Works.Work work() {
             return switch (id) {
-                case "baker" -> Works.MILLING;
                 case "scholar" -> Works.STUDYING;
                 case "miner" -> Works.MINING;
                 case "workshop" -> Works.CARRYING;
@@ -42,7 +41,6 @@ public final class Professions {
     }
 
     public static final Profession FARMER = new Profession("farmer", "farm", "farm", true, false, 6, 18, 0xFF5DCAA5, 1.0);
-    public static final Profession BAKER = new Profession("baker", "bake", "bakehouse", true, true, 0, 24, 0xFFD8B26A, 1.0);
     public static final Profession SCHOLAR = new Profession("scholar", "study", "desk", false, true, 6, 22, 0xFFAFA9EC, 0.6);
     /** Mining: underground, so any hour; as heavy as farming and a little more tiring. */
     public static final Profession MINER = new Profession("miner", "mine", "mine", true, false, 0, 24, 0xFF9A8F80, 1.2);
@@ -51,7 +49,7 @@ public final class Professions {
     /** A workshop's workers: they take whatever task its board has (carrying, or turning a hand machine, whose work trains its own skill). */
     public static final Profession WORKSHOP = new Profession("workshop", "tend", "workshop", true, true, 0, 24, 0xFFB8A8D8, 1.0);
 
-    public static final List<Profession> ALL = List.of(FARMER, BAKER, SCHOLAR, MINER, WORKSHOP);
+    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER);
 
     public static Profession byId(String id) {
         for (Profession p : ALL) if (p.id().equals(id)) return p;

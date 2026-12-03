@@ -74,33 +74,33 @@ public class WorkshopScreen extends KitScreen {
 
     private final DistributionList distribution = new DistributionList(() -> view.pos(), () -> view.staff().sharing(), "concord.screen.farm.share.self");
 
-    private final dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Worker> workers =
-            new dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Worker>(dev.concord.network.BakehouseViewPayload.Worker::name)
+    private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker> workers =
+            new dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker>(dev.concord.network.StaffView.Worker::name)
                     .unselectable()
                     .empty(Component.translatable("concord.screen.farm.no_workers"))
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Worker>(
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Worker>(
                             Component.translatable("concord.screen.admin.col.name"), 0, w -> w.name()))
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Worker>(
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Worker>(
                             Component.translatable("concord.screen.farm.col.skill"), 80,
                             w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY))
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Worker>(
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Worker>(
                             Component.translatable("concord.screen.farm.col.doing"), 104,
                             w -> Component.translatable(w.status()).getString()).colour(w -> w.status().endsWith("waiting") ? GREY : GREEN)
                             .tip(w -> FarmScreen.carryingTip(w.hands())));
 
-    private final dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Fuel> fuels =
-            new dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Fuel>(dev.concord.network.BakehouseViewPayload.Fuel::item)
+    private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Fuel> fuels =
+            new dev.concord.client.ui.Table<dev.concord.network.StaffView.Fuel>(dev.concord.network.StaffView.Fuel::item)
                     .unselectable()
-                    .column(dev.concord.client.ui.Table.Column.<dev.concord.network.BakehouseViewPayload.Fuel>cells(
+                    .column(dev.concord.client.ui.Table.Column.<dev.concord.network.StaffView.Fuel>cells(
                             Component.translatable("concord.screen.bakehouse.col.fuel"), 0,
                             f -> dev.concord.client.ui.Cell.rich(DistributionList.goodName(f.item()), f.allowed() ? WHITE : GREY)))
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Fuel>(
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Fuel>(
                             Component.translatable("concord.screen.bakehouse.col.loaves"), 56,
                             f -> String.format(Locale.ROOT, "%.2f", f.loaves()).replaceAll("\\.?0+$", "")).colour(f -> GREY).right())
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Fuel>(
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Fuel>(
                             Component.translatable("concord.screen.bakehouse.col.stock"), 56, f -> String.valueOf(f.stock()))
                             .colour(f -> f.allowed() && f.stock() == 0 ? RED : GREY).right())
-                    .column(dev.concord.client.ui.Table.Column.<dev.concord.network.BakehouseViewPayload.Fuel>cells(
+                    .column(dev.concord.client.ui.Table.Column.<dev.concord.network.StaffView.Fuel>cells(
                             Component.translatable("concord.screen.bakehouse.col.allowed"), 56,
                             f -> dev.concord.client.ui.Cell.toggle(f.allowed(), () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                                     new dev.concord.network.FuelPayload(view.pos(), f.item(), !f.allowed())))).centre());

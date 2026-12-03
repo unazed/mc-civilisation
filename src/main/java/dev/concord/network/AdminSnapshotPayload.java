@@ -206,15 +206,15 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
 
     /**
      * Ticks worked in each profession (in Professions.ALL's order), for a farmer their patch and
-     * load as the Farm screen shows them, for a baker theirs as the Bakehouse screen does, today's
+     * load as the Farm screen shows them, for a miner or a workshop worker theirs as their structure's screen does, today's
      * walking, and what they're doing now (Villagers.doing: "working", "asleep", "off_duty", "day_off", "idle", "stranded", "away").
      */
     public record Work(List<Long> worked, java.util.Optional<FarmViewPayload.Worker> farm,
-                       java.util.Optional<BakehouseViewPayload.Worker> baker, java.util.Optional<WalkView> walk, String status) {
+                       java.util.Optional<StaffView.Worker> job, java.util.Optional<WalkView> walk, String status) {
         public static final StreamCodec<ByteBuf, Work> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list()), Work::worked,
                 ByteBufCodecs.optional(FarmViewPayload.Worker.STREAM_CODEC), Work::farm,
-                ByteBufCodecs.optional(BakehouseViewPayload.Worker.STREAM_CODEC), Work::baker,
+                ByteBufCodecs.optional(StaffView.Worker.STREAM_CODEC), Work::job,
                 ByteBufCodecs.optional(WalkView.STREAM_CODEC), Work::walk,
                 ByteBufCodecs.STRING_UTF8, Work::status,
                 Work::new);
@@ -836,8 +836,8 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 List<Long> worked = new ArrayList<>();
                 for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) worked.add(v.worked(k.id()));
                 Work work = new Work(worked, farmer,
-                        java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Bakehouses.of(level, data, v) : null)
-                                .map(house -> dev.concord.settlement.Bakehouses.worker(level, v, house))
+                        java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Workshops.of(level, data, v) : null)
+                                .map(shop -> dev.concord.settlement.Workshops.worker(level, v, shop))
                                 .or(() -> java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Mines.of(level, data, v) : null)
                                         .map(mine -> dev.concord.settlement.Mines.worker(level, v, mine))),
                         loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty(),

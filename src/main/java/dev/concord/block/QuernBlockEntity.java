@@ -15,10 +15,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A quern's stock and work: wheat in, flour out. On its own it turns by itself; as a bakehouse's
- * station it only turns while a baker stands at it. There its flour is shared out by the
- * bakehouse's rules once, as a baker sees to it: so much of what's in the slot is kept to bake,
- * and the rest hasn't been shared out yet.
+ * A quern's stock and work: wheat in, flour out. On its own it turns by itself; in a workshop it
+ * only turns while a worker works it, or a shaft turns it.
  */
 public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
     public static final int WHEAT = 0, FLOUR = 1;
@@ -26,7 +24,6 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
     private static final long IDLE = 20;
 
     private double progress;
-    private int baking;
     private String worker = "";
     private long workedAt;
     /** When the stone last moved (game time); it shows as turning for a moment after. */
@@ -60,19 +57,6 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
         return data;
     }
 
-    private BlockPos shop;
-    private long shopLooked = -1;
-
-    /** The workshop it's one of, looked up every two seconds: there it only turns while a worker works it. */
-    private BlockPos workshop(ServerLevel sl) {
-        long now = sl.getGameTime();
-        if (shopLooked < 0 || now < shopLooked || now - shopLooked >= 40) {
-            shopLooked = now;
-            shop = dev.concord.settlement.Workshops.stationOf(sl, worldPosition);
-        }
-        return shop;
-    }
-
     /** Whether a shaft turns it: joined to anything kinetic below. Then nobody turns it by hand. */
     public boolean powered() {
         if (level == null || level.isClientSide) return false;
@@ -102,7 +86,7 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
             double w = n == null ? 0 : Math.abs(n.speed(worldPosition.asLong()));
             if (grinding && w > 0) turn(QuernBlock.GRIND * w * dev.concord.power.Power.DT,
                     dev.concord.settlement.Processes.spec("concord:quern", dev.concord.sim.process.Recipe.Kind.ROTATION, POWERED), 0);
-        } else if (bakehouse() == null && workshop(sl) == null) work(1, "");
+        } else if (workshop() == null) work(1, "");
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
         boolean turning = sl.getGameTime() - turnedAt < TURNING;
         BlockState state = getBlockState();
@@ -179,9 +163,9 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
             progress = now.progress();
             setChanged();
             if (level != null) turnedAt = level.getGameTime();
-            BlockPos house = bakehouse();
-            if (house != null && level instanceof ServerLevel sl) {
-                dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.out()[0] - was.out()[0], labourEach);
+            BlockPos shop = workshop();
+            if (shop != null && level instanceof ServerLevel sl) {
+                dev.concord.settlement.Workshops.made(sl, shop, ConcordRegistry.FLOUR.get(), now.out()[0] - was.out()[0], labourEach);
             }
         }
     }
@@ -197,58 +181,16 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
         return worker;
     }
 
-    private void settle() {
-        baking = Math.max(0, Math.min(baking, count(FLOUR)));
-    }
-
-    /** Flour the bakehouse's rules haven't shared out yet. */
-    public int unsorted() {
-        settle();
-        return count(FLOUR) - baking;
-    }
-
-    /** So much of the flour not shared out yet stays to bake. */
-    public void keep(int n) {
-        baking += Math.max(0, Math.min(n, unsorted()));
-        setChanged();
-    }
-
-    /** Flour waiting to go to an oven. */
-    public int baking() {
-        settle();
-        return baking;
-    }
-
-    public ItemStack takeBaking(int n) {
-        ItemStack out = take(FLOUR, Math.min(n, baking()));
-        baking -= out.getCount();
-        return out;
-    }
-
-    /** Takes flour that isn't kept to bake: it's leaving, by the rules that were just asked. */
-    public ItemStack takeFresh(int n) {
-        return take(FLOUR, Math.min(n, unsorted()));
-    }
-
-    @Override
-    protected void moved() {
-        baking = 0;
-        progress = 0;
-        name("");
-    }
-
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putDouble("progress", progress);
-        tag.putInt("baking", baking);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         if (tag.contains("progress")) progress = tag.getDouble("progress");
-        if (tag.contains("baking")) baking = tag.getInt("baking");
         if (tag.contains("worker")) worker = tag.getString("worker");
     }
 

@@ -1,13 +1,10 @@
 package dev.concord.structure;
 
-import dev.concord.block.BakehouseBlock;
 import dev.concord.block.FarmControllerBlock;
 import dev.concord.block.GranaryBlock;
 import dev.concord.block.HouseBlock;
 import dev.concord.block.LibraryBlock;
 import dev.concord.block.MineBlock;
-import dev.concord.block.OvenBlock;
-import dev.concord.block.QuernBlock;
 import dev.concord.block.StockpileBlock;
 import dev.concord.block.StudyDeskBlock;
 import dev.concord.block.TownHallBlock;
@@ -34,8 +31,6 @@ public final class StructureKinds {
             StructureKind.Room.ENCLOSED, null, true, false);
     public static final StructureKind STOCKPILE = new StructureKind("stockpile", StockpileBlock.class, StructureKind.of(GranaryBlock.class),
             StructureKind.Room.ENCLOSED, null, true, true);
-    public static final StructureKind BAKEHOUSE = new StructureKind("bakehouse", BakehouseBlock.class, StructureKind.of(QuernBlock.class, OvenBlock.class),
-            StructureKind.Room.ENCLOSED, Professions.BAKER, true, true);
     public static final StructureKind LIBRARY = new StructureKind("library", LibraryBlock.class, StructureKind.of(StudyDeskBlock.class),
             StructureKind.Room.ENCLOSED, null, true, false);
     public static final StructureKind FARM = new StructureKind("farm", FarmControllerBlock.class, StructureKind.of(),
@@ -47,7 +42,7 @@ public final class StructureKinds {
     public static final StructureKind WORKSHOP = new StructureKind("workshop", dev.concord.block.WorkshopBlock.class,
             dev.concord.settlement.Workshops::isMachine, StructureKind.Room.ENCLOSED, Professions.WORKSHOP, true, true);
 
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, BAKEHOUSE, LIBRARY, FARM, MINE, WORKSHOP);
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

@@ -26,6 +26,6 @@ class WorksTest {
     @Test
     void everyProfessionHasAWork() {
         for (Professions.Profession p : Professions.ALL) assertEquals(p.work(), Works.of(p.work().id()));
-        assertEquals(Works.MILLING, Professions.BAKER.work());
+        assertEquals(Works.CARRYING, Professions.WORKSHOP.work());
     }
 }

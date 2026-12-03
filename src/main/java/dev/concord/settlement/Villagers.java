@@ -203,7 +203,7 @@ public final class Villagers {
                     if (e != null) e.discard();
                 }
                 Unseen.forget(v.id());
-                Bakehouses.setStatus(v.id(), null);
+                Workshops.setStatus(v.id(), null);
                 data.removeVillager(v.id());
                 gone++;
             }
@@ -267,7 +267,7 @@ public final class Villagers {
             body.discard();
         }
         Unseen.forget(v.id());
-        Bakehouses.setStatus(v.id(), null);
+        Workshops.setStatus(v.id(), null);
         data.removeVillager(v.id());
         data.log(s, "died", v.name(), s.name());
         double age = (level.getGameTime() - v.birthday()) / 24000.0;

@@ -48,7 +48,7 @@ public final class Jobs {
         return k != null && k.worked() ? k.profession() : Professions.FARMER;
     }
 
-    /** A workplace's kind (its profession's workplace: farm, bakehouse, desk). */
+    /** A workplace's kind (its profession's workplace: farm, workshop, mine, desk). */
     public static String kind(ServerLevel level, BlockPos pos) {
         return professionAt(level, pos).workplace();
     }
@@ -67,10 +67,6 @@ public final class Jobs {
         Map<BlockPos, Integer> want = new java.util.LinkedHashMap<>();
         for (BlockPos f : Farms.farmsOf(level, data, s)) {
             want.put(f, Labour.wanted(level, data, f));
-        }
-        for (BlockPos b : Bakehouses.bakehousesOf(level, data, s)) {
-            int n = Bakehouses.wanted(level, b);
-            if (n > 0) want.put(b, n);
         }
         for (BlockPos w : Workshops.workshopsOf(level, data, s)) {
             int n = Workshops.wanted(level, w);
@@ -109,7 +105,6 @@ public final class Jobs {
             }
         }
         farmUnseen(level, data, s);
-        Bakehouses.tick(level, data, s);
         Workshops.tick(level, data, s);
         Mines.tick(level, data, s);
     }
@@ -292,7 +287,7 @@ public final class Jobs {
             }
             BlockPos w = FarmerWork.onShiftAt(level, v);
             boolean farmer = w != null || Shifts.farmOf(level, data, v) != null;
-            if (!farmer || w == null && (Bakehouses.of(level, data, v) != null || Mines.of(level, data, v) != null
+            if (!farmer || w == null && (Workshops.of(level, data, v) != null || Mines.of(level, data, v) != null
                     || Unseen.hands(level, data, v).carriedCount() == 0)) {
                 Unseen.forgetFarming(v.id());
                 continue;

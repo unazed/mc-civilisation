@@ -61,9 +61,8 @@ public final class ConcordData extends SavedData {
     }
 
     private final Map<String, Map<Long, Sent>> sent = new HashMap<>();
-    /** A bakehouse's allowed fuels (item ids), where the chief has chosen them; and the burn its ovens have left over, in ticks. */
+    /** A structure's allowed fuels (item ids), where the chief has chosen them. */
     private final Map<String, Map<Long, java.util.Set<String>>> fuels = new HashMap<>();
-    private final Map<String, Map<Long, Long>> heat = new HashMap<>();
     /** Each mine's target in units a day, where its chief has set one. */
     private final Map<String, Map<Long, Double>> mineTargets = new HashMap<>();
     /** Workshops' planned import rates (items a game hour), by dimension, controller and item. */
@@ -582,29 +581,16 @@ public final class ConcordData extends SavedData {
         if (t != null && t.remove(structure.asLong()) != null) setDirty();
         Map<Long, java.util.Set<String>> f = fuels.get(dimension);
         if (f != null && f.remove(structure.asLong()) != null) setDirty();
-        Map<Long, Long> h = heat.get(dimension);
-        if (h != null && h.remove(structure.asLong()) != null) setDirty();
     }
 
-    /** The fuels a bakehouse may burn, or null while the chief hasn't chosen (then the standard ones). */
-    public java.util.Set<String> fuels(String dimension, BlockPos bakehouse) {
+    /** The fuels a structure may burn, or null while the chief hasn't chosen (then the standard ones). */
+    public java.util.Set<String> fuels(String dimension, BlockPos structure) {
         Map<Long, java.util.Set<String>> dim = fuels.get(dimension);
-        return dim == null ? null : dim.get(bakehouse.asLong());
+        return dim == null ? null : dim.get(structure.asLong());
     }
 
-    public void setFuels(String dimension, BlockPos bakehouse, java.util.Set<String> items) {
-        fuels.computeIfAbsent(dimension, k -> new HashMap<>()).put(bakehouse.asLong(), new java.util.TreeSet<>(items));
-        setDirty();
-    }
-
-    /** Ticks of burn a bakehouse's ovens have left from fuel already burnt. */
-    public long heat(String dimension, BlockPos bakehouse) {
-        Map<Long, Long> dim = heat.get(dimension);
-        return dim == null ? 0 : dim.getOrDefault(bakehouse.asLong(), 0L);
-    }
-
-    public void setHeat(String dimension, BlockPos bakehouse, long ticks) {
-        heat.computeIfAbsent(dimension, k -> new HashMap<>()).put(bakehouse.asLong(), Math.max(0, ticks));
+    public void setFuels(String dimension, BlockPos structure, java.util.Set<String> items) {
+        fuels.computeIfAbsent(dimension, k -> new HashMap<>()).put(structure.asLong(), new java.util.TreeSet<>(items));
         setDirty();
     }
 
@@ -977,15 +963,12 @@ public final class ConcordData extends SavedData {
         tag.put("linkSent", sentList);
         ListTag ovens = new ListTag();
         java.util.Set<String> dims = new java.util.TreeSet<>(fuels.keySet());
-        dims.addAll(heat.keySet());
         for (String dim : dims) {
             java.util.Set<Long> at = new java.util.TreeSet<>(fuels.getOrDefault(dim, Map.of()).keySet());
-            at.addAll(heat.getOrDefault(dim, Map.of()).keySet());
             for (long pos : at) {
                 CompoundTag f = new CompoundTag();
                 f.putString("dimension", dim);
-                f.putLong("bakehouse", pos);
-                f.putLong("heat", heat.getOrDefault(dim, Map.of()).getOrDefault(pos, 0L));
+                f.putLong("structure", pos);
                 java.util.Set<String> allowed = fuels.getOrDefault(dim, Map.of()).get(pos);
                 if (allowed != null) {
                     ListTag items = new ListTag();
@@ -995,7 +978,7 @@ public final class ConcordData extends SavedData {
                 ovens.add(f);
             }
         }
-        tag.put("bakehouses", ovens);
+        tag.put("fuels", ovens);
         ListTag mt = new ListTag();
         mineTargets.forEach((dim, byPos) -> byPos.forEach((pos, units) -> {
             CompoundTag m = new CompoundTag();
@@ -1136,11 +1119,10 @@ public final class ConcordData extends SavedData {
             for (String k : ot.getAllKeys()) o.put(k, ot.getDouble(k));
             st.goods.put(f.getString("good"), new dev.concord.sim.logistics.Distribution.Tally(n, o));
         }
-        for (Tag t : tag.getList("bakehouses", Tag.TAG_COMPOUND)) {
+        for (Tag t : tag.getList("fuels", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;
             String dim = f.getString("dimension");
-            long pos = f.getLong("bakehouse");
-            if (f.getLong("heat") > 0) data.heat.computeIfAbsent(dim, k -> new HashMap<>()).put(pos, f.getLong("heat"));
+            long pos = f.getLong("structure");
             if (f.contains("fuels")) {
                 java.util.Set<String> allowed = new java.util.TreeSet<>();
                 for (Tag item : f.getList("fuels", Tag.TAG_STRING)) allowed.add(item.getAsString());

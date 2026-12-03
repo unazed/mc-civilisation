@@ -112,8 +112,8 @@ public final class Workshops {
         double burn = 0;
         if (controller != null && rs.stream().anyMatch(r -> r.effort().kind() == Recipe.Kind.HEAT)) {
             ConcordData data = ConcordData.get(level.getServer());
-            for (String f : Bakehouses.fuels(level, data, controller)) {
-                int lasts = Bakehouses.burn(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(f)));
+            for (String f : Fuels.allowed(level, data, controller)) {
+                int lasts = Fuels.burn(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(f)));
                 if (lasts <= 0) continue;
                 boolean had = stock.contains(f), best = fuel == null || had && !stock.contains(fuel) || had == stock.contains(fuel) && lasts > burn;
                 if (best) {
@@ -134,8 +134,8 @@ public final class Workshops {
     public static String fuelToFetch(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
         String best = null;
         int lasts = 0;
-        for (String f : Bakehouses.fuels(level, data, controller)) {
-            int b = Bakehouses.burn(Planting.item(f));
+        for (String f : Fuels.allowed(level, data, controller)) {
+            int b = Fuels.burn(Planting.item(f));
             if (b <= lasts || stored(level, data, s, controller, f) <= 0) continue;
             best = f;
             lasts = b;
@@ -162,7 +162,7 @@ public final class Workshops {
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((k, v) -> {
             if (v > 0) stock.add(k);
         });
-        for (String f : Bakehouses.fuels(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
+        for (String f : Fuels.allowed(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
         List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
         for (BlockPos p : at) ms.add(machine(level, p, controller, stock));
         var flow = dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller));
@@ -267,20 +267,12 @@ public final class Workshops {
 
     /** Its workers, how many it wants, and every fuel it's allowed or could be (burnable things in its stores), longest-burning first. */
     private static dev.concord.network.WorkshopViewPayload.Staff staff(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
-        List<dev.concord.network.BakehouseViewPayload.Worker> workers = new ArrayList<>();
-        List<dev.concord.network.BakehouseViewPayload.Fuel> fuels = new ArrayList<>();
+        List<dev.concord.network.StaffView.Worker> workers = new ArrayList<>();
+        List<dev.concord.network.StaffView.Fuel> fuels = new ArrayList<>();
         if (s == null) return new dev.concord.network.WorkshopViewPayload.Staff(0, workers, fuels, dev.concord.network.FarmViewPayload.Sharing.NONE);
         var sharing = Logistics.sharing(level, data, s, controller);
         for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
-            if (!Shifts.placesOf(data, v).contains(controller)) continue;
-            Map<String, Integer> counts = new java.util.LinkedHashMap<>();
-            for (net.minecraft.world.item.ItemStack it : Logistics.carried(level, v)) counts.merge(Planting.id(it.getItem()), it.getCount(), Integer::sum);
-            List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
-            counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
-            long best = 0;
-            for (dev.concord.sim.Works.Work w : dev.concord.sim.Works.ALL) if (w != dev.concord.sim.Works.CARRYING) best = Math.max(best, v.worked(w.id()));
-            workers.add(new dev.concord.network.BakehouseViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(best).name().toLowerCase(java.util.Locale.ROOT),
-                    "concord.workshop.status." + status(v.id()), new dev.concord.network.FarmViewPayload.Hands(Bakehouses.carryLimit(), held)));
+            if (Shifts.placesOf(data, v).contains(controller)) workers.add(worker(level, v, controller));
         }
         // Fuels only for a workshop with something that burns: none, and its screen has no Fuel tab.
         boolean burns = false;
@@ -289,39 +281,80 @@ public final class Workshops {
             for (Recipe r : Processes.all()) burns |= r.machine().equals(type) && r.effort().kind() == Recipe.Kind.HEAT;
         }
         if (!burns) return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels, sharing);
-        java.util.Set<String> allowed = Bakehouses.fuels(level, data, controller);
+        java.util.Set<String> allowed = Fuels.allowed(level, data, controller);
         Map<String, Long> stock = new java.util.TreeMap<>();
         for (String id : allowed) stock.put(id, 0L);
         for (BlockPos c : Logistics.sourcePlaces(level, data, s, controller)) {
             var sp = Stockpile.open(level, c);
             if (sp.isEmpty()) continue;
             for (var e : sp.get().view().entries()) {
-                if (e.count() > 0 && Bakehouses.burn(e.item().getItem()) > 0) stock.merge(Planting.id(e.item().getItem()), e.count(), Long::sum);
+                if (e.count() > 0 && Fuels.burn(e.item().getItem()) > 0) stock.merge(Planting.id(e.item().getItem()), e.count(), Long::sum);
             }
         }
         double perLoaf = Processes.baking().burnPerLoaf();
         stock.forEach((id, n) -> {
-            int burn = Bakehouses.burn(Planting.item(id));
-            if (burn > 0) fuels.add(new dev.concord.network.BakehouseViewPayload.Fuel(id, burn / perLoaf, n, allowed.contains(id)));
+            int burn = Fuels.burn(Planting.item(id));
+            if (burn > 0) fuels.add(new dev.concord.network.StaffView.Fuel(id, burn / perLoaf, n, allowed.contains(id)));
         });
-        fuels.sort(java.util.Comparator.comparingDouble(dev.concord.network.BakehouseViewPayload.Fuel::loaves).reversed()
-                .thenComparing(dev.concord.network.BakehouseViewPayload.Fuel::item));
+        fuels.sort(java.util.Comparator.comparingDouble(dev.concord.network.StaffView.Fuel::loaves).reversed()
+                .thenComparing(dev.concord.network.StaffView.Fuel::item));
         return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels, sharing);
+    }
+
+    /** A worker as the workshop's screen and the People page show them: their best skill but carrying, what they're doing, their hands. */
+    public static dev.concord.network.StaffView.Worker worker(ServerLevel level, dev.concord.data.VillagerRecord v, BlockPos controller) {
+        Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+        for (net.minecraft.world.item.ItemStack it : Logistics.carried(level, v)) counts.merge(Planting.id(it.getItem()), it.getCount(), Integer::sum);
+        List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
+        counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
+        held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
+        long best = 0;
+        for (dev.concord.sim.Works.Work w : dev.concord.sim.Works.ALL) if (w != dev.concord.sim.Works.CARRYING) best = Math.max(best, v.worked(w.id()));
+        String status = controller.equals(Shifts.workingAt(level, v)) ? status(v.id()) : "off_duty";
+        return new dev.concord.network.StaffView.Worker(v.name(), dev.concord.sim.Techs.skill(best).name().toLowerCase(java.util.Locale.ROOT),
+                "concord.workshop.status." + status, new dev.concord.network.FarmViewPayload.Hands(carryLimit(), held));
+    }
+
+    /** What a worker can carry. */
+    public static int carryLimit() {
+        return dev.concord.ConcordConfig.FARM_CARRY.get();
+    }
+
+    /** One of a workshop's machines made so many of a product, with this much standard work a unit (ticks): for the day's labour books. */
+    public static void made(ServerLevel level, BlockPos workshop, net.minecraft.world.item.Item item, int units, double workEach) {
+        if (units <= 0) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(workshop))
+                .ifPresent(s -> Economy.made(level.getServer(), s, workshop, Economy.id(item), units, units * workEach));
+    }
+
+    /** What a settlement's workshops hold in their machines, by item id. */
+    public static Map<String, Long> inside(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
+        Map<String, Long> out = new java.util.HashMap<>();
+        for (BlockPos c : workshopsOf(level, data, s)) {
+            for (var m : inside(level, c)) m.holds().forEach((item, n) -> out.merge(item, (long) n, Long::sum));
+        }
+        return out;
+    }
+
+    /** A machine was placed or broken: plans are worked out again. */
+    public static void changed() {
+        PLANS.clear();
     }
 
     /** A fuel ticked or unticked in the workshop's Fuel tab. */
     public static void allow(net.minecraft.server.level.ServerPlayer player, dev.concord.network.FuelPayload p) {
-        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.bakehouse().getCenter()) > 16 * 16) return;
-        if (!isWorkshop(level, p.bakehouse())) return;
+        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.structure().getCenter()) > 16 * 16) return;
+        if (!isWorkshop(level, p.structure())) return;
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
-        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.bakehouse()));
+        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.structure()));
         if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
-        if (p.allow() && Bakehouses.burn(Planting.item(p.item())) <= 0) return;
-        java.util.Set<String> next = new java.util.TreeSet<>(Bakehouses.fuels(level, data, p.bakehouse()));
-        if (p.allow() ? next.add(p.item()) : next.remove(p.item())) data.setFuels(dim, p.bakehouse(), next);
+        if (p.allow() && Fuels.burn(Planting.item(p.item())) <= 0) return;
+        java.util.Set<String> next = new java.util.TreeSet<>(Fuels.allowed(level, data, p.structure()));
+        if (p.allow() ? next.add(p.item()) : next.remove(p.item())) data.setFuels(dim, p.structure(), next);
         PLANS.clear();
-        sendView(player, level, p.bakehouse());
+        sendView(player, level, p.structure());
     }
 
     /** A plan typed in the workshop screen for one of its imports ("" clears it). */
@@ -465,7 +498,7 @@ public final class Workshops {
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((item, n) -> {
             if (n > 0) stock.add(item);
         });
-        for (String f : Bakehouses.fuels(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
+        for (String f : Fuels.allowed(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
         List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
         for (BlockPos p : at) ms.add(machine(level, p, controller, stock));
         Plan plan = new Plan(at, dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller)));
@@ -521,8 +554,8 @@ public final class Workshops {
     public static long fuelRoom(ServerLevel level, ConcordData data, BlockPos controller) {
         String best = null;
         int lasts = 0;
-        for (String f : Bakehouses.fuels(level, data, controller)) {
-            int b = Bakehouses.burn(Planting.item(f));
+        for (String f : Fuels.allowed(level, data, controller)) {
+            int b = Fuels.burn(Planting.item(f));
             if (b > lasts) {
                 best = f;
                 lasts = b;
@@ -629,7 +662,10 @@ public final class Workshops {
         for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
             boolean here = w != null && shops.contains(w);
-            if (here) Productivity.worked(level, data, v, dev.concord.sim.Professions.WORKSHOP, 100);
+            if (here) {
+                Productivity.worked(level, data, v, dev.concord.sim.Professions.WORKSHOP, 100);
+                Economy.workshopWork(level.getServer(), s, v, w, 100);
+            }
             if (Jobs.inPerson(level, v)) {
                 Unseen.forgetWorkshop(v.id());
                 continue;

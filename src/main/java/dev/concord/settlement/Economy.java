@@ -142,16 +142,16 @@ public final class Economy {
         return out;
     }
 
-    /** What's out of the stockpiles but still the settlement's: in its villagers' hands, and in its bakehouses' querns and ovens. */
+    /** What's out of the stockpiles but still the settlement's: in its villagers' hands, and in its workshops' machines. */
     public static Map<String, Long> inWork(ServerLevel level, ConcordData data, Settlement s) {
         Map<String, Long> out = carried(level, data, s);
-        Bakehouses.inside(level, data, s).forEach((item, n) -> out.merge(item, n, Long::sum));
+        Workshops.inside(level, data, s).forEach((item, n) -> out.merge(item, n, Long::sum));
         return out;
     }
 
     /**
      * Everything the settlement has for the market's purposes: what its stockpiles hold, what its
-     * villagers are carrying and what's being worked in its bakehouses. Meals, wages and the
+     * villagers are carrying and what's being worked in its workshops. Meals, wages and the
      * granary go by the stockpiles alone (stock).
      */
     public static Map<String, Long> held(ServerLevel level, ConcordData data, Settlement s) {
@@ -167,11 +167,11 @@ public final class Economy {
         f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.FARMER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
-    /** A baker worked a bakehouse for some ticks: its day is logged as a farm's is, its products as the crops. */
-    public static void bakeWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos bakehouse, long ticks) {
-        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(bakehouse.asLong(), k -> new FarmDay());
+    /** A worker worked a workshop for some ticks: its day is logged as a farm's is, its products as the crops. */
+    public static void workshopWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos workshop, long ticks) {
+        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(workshop.asLong(), k -> new FarmDay());
         f.ticks += ticks;
-        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.BAKER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
+        f.weight.merge(v.id(), ticks * Productivity.multiplier(v), Double::sum);
     }
 
     /** A miner worked a mine for some ticks: its day is logged as a farm's is, its minerals as the crops. */
@@ -182,12 +182,12 @@ public final class Economy {
     }
 
     /**
-     * A bakehouse's machines made so many of a product (flour milled, bread baked). The standard
-     * work behind them is their share of the bakers' hours, as a harvest's load is of a farm's.
+     * A workshop's machines made so many of a product (flour milled, bread baked). The standard
+     * work behind them is their share of the workers' hours, as a harvest's load is of a farm's.
      */
-    public static void made(MinecraftServer server, Settlement s, BlockPos bakehouse, String item, int units, double work) {
+    public static void made(MinecraftServer server, Settlement s, BlockPos workshop, String item, int units, double work) {
         if (units <= 0) return;
-        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(bakehouse.asLong(), k -> new FarmDay());
+        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(workshop.asLong(), k -> new FarmDay());
         double[] c = f.crops.computeIfAbsent(item, k -> new double[2]);
         c[0] += work;
         c[1] += units;
@@ -691,7 +691,7 @@ public final class Economy {
 
     private static final String FLOUR = "concord:flour", BREAD = "minecraft:bread";
 
-    /** Items as labour values see them: recipes (crafting and cooking), what bakehouses process, whether villagers eat them, base values. */
+    /** Items as labour values see them: recipes (crafting and cooking), what workshops process, whether villagers eat them, base values. */
     public record RecipeBook(ServerLevel level) implements LabourValue.Book {
         @Override
         public List<LabourValue.Recipe> recipes(String id) {
@@ -725,7 +725,7 @@ public final class Economy {
             }
             if (id.equals(BREAD)) {
                 // Fuel by the loaf: coal or charcoal, whichever is cheaper here.
-                double fuel = r.burnPerLoaf() / (double) Math.max(1, Bakehouses.burn(net.minecraft.world.item.Items.CHARCOAL));
+                double fuel = r.burnPerLoaf() / (double) Math.max(1, Fuels.burn(net.minecraft.world.item.Items.CHARCOAL));
                 return new LabourValue.Process(r.bakeTicks() / 1000.0, List.of(new LabourValue.Input(List.of(FLOUR), r.flourPerLoaf()),
                         new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.CHARCOAL), Economy.id(net.minecraft.world.item.Items.COAL)), fuel)));
             }
@@ -915,7 +915,7 @@ public final class Economy {
         eco.setDirty();
     }
 
-    /** Their profession, from where they work: "farmer", "baker", "scholar", or null without work. */
+    /** Their profession, from where they work: "farmer", "scholar", "miner", "workshop", or null without work. */
     public static String profession(ServerLevel level, ConcordData data, VillagerRecord v) {
         List<BlockPos> places = Shifts.placesOf(data, v);
         if (places.isEmpty()) return null;

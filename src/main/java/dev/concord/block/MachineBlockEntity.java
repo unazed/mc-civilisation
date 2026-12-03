@@ -1,7 +1,6 @@
 package dev.concord.block;
 
 import dev.concord.data.ConcordData;
-import dev.concord.settlement.Bakehouses;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -19,9 +18,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A Quern or an Oven: a block that holds what it's working on, a slot a kind of thing. On its own
- * it's whoever uses it's machine, like a furnace. Inside a Bakehouse's working space (or lining
- * it) it's one of that bakehouse's stations: its bakers fill and empty it, and its screen is for
- * looking only. It isn't a Container itself, so hoppers leave it alone.
+ * it's whoever uses it's machine, like a furnace. Inside a Workshop's working space (or lining
+ * it) it's one of that workshop's machines: its workers fill and empty it, as its flow says. It
+ * isn't a Container itself, so hoppers leave it alone.
  */
 public abstract class MachineBlockEntity extends BlockEntity {
     /** The most a slot holds. */
@@ -29,11 +28,9 @@ public abstract class MachineBlockEntity extends BlockEntity {
     private static final long LOOK_EVERY = 40;
 
     protected final NonNullList<ItemStack> items;
-    private BlockPos bakehouse;
+    private BlockPos workshop;
     /** When it last looked; -1: not yet. */
     private long looked = -1;
-    /** Whether it was a bakehouse's station when last looked up (saved, so a reload isn't taken for a change). */
-    private boolean station;
 
     private final Container slots = new Container() {
         @Override
@@ -105,28 +102,23 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return items;
     }
 
-    /** The bakehouse this is a station of, or null: its user's own machine. Looked up every two seconds. */
-    public BlockPos bakehouse() {
+    /** The workshop this is one of the machines of, or null: its user's own machine. Looked up every two seconds. */
+    public BlockPos workshop() {
         if (!(level instanceof ServerLevel sl)) return null;
         long now = sl.getGameTime();
         if (looked < 0 || now < looked || now - looked >= LOOK_EVERY) {
             looked = now;
-            bakehouse = Bakehouses.stationOf(sl, ConcordData.get(sl.getServer()), worldPosition).orElse(null);
-            if (station != (bakehouse != null)) {
-                station = bakehouse != null;
-                moved();
-                setChanged();
-            }
+            workshop = dev.concord.settlement.Workshops.stationOf(sl, worldPosition);
         }
-        return bakehouse;
+        return workshop;
     }
 
+    /** Whether a workshop's machines open look-only (as a bakehouse's stations did). Off: they stay open to players. */
+    public static final boolean LOCKED_IN_WORKSHOP = false;
+
+    /** Its screen is to look at only. */
     public boolean attached() {
-        return bakehouse() != null;
-    }
-
-    /** It became a bakehouse's station, or stopped being one. */
-    protected void moved() {
+        return LOCKED_IN_WORKSHOP && workshop() != null;
     }
 
     public int count(int slot) {
@@ -176,7 +168,6 @@ public abstract class MachineBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ContainerHelper.saveAllItems(tag, items, registries);
-        tag.putBoolean("station", station);
     }
 
     @Override
@@ -186,6 +177,5 @@ public abstract class MachineBlockEntity extends BlockEntity {
             items.clear();
             ContainerHelper.loadAllItems(tag, items, registries);
         }
-        if (tag.contains("station")) station = tag.getBoolean("station");
     }
 }

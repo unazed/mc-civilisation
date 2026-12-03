@@ -25,10 +25,10 @@ public final class Techs {
         }
     }
 
-    /** The root: everything else needs it. Unlocks the Workbench's menu, and Houses in it. */
+    /** The root: everything else needs it. Unlocks the Workbench's menu, and Houses and Workshops in it (machines come with their techs). */
     public static final Tech WORKBENCH = new Tech("workbench", List.of(), 100,
             List.of(new Sample("minecraft:crafting_table", 1), new Sample("minecraft:stick", 8)),
-            List.of("concord:house"));
+            List.of("concord:house", "concord:workshop"));
 
     public static final Tech AGRICULTURE = new Tech("agriculture", List.of("workbench"), 200,
             List.of(new Sample("minecraft:wheat_seeds", 8), new Sample("minecraft:wheat", 4)),
@@ -43,10 +43,10 @@ public final class Techs {
     public static final Tech LOGISTICS = new Tech("logistics", List.of("agriculture"), 200,
             List.of(new Sample("minecraft:chest", 2), new Sample("minecraft:barrel", 2)), List.of());
 
-    /** Baking: the Bakehouse and its stations, the Quern (wheat to flour) and the Oven (flour to bread). Cost and samples are placeholders. */
+    /** Baking: the Quern (wheat to flour) and the Oven (flour to bread), worked in a Workshop. Cost and samples are placeholders. */
     public static final Tech BAKING = new Tech("baking", List.of("agriculture"), 200,
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:bread", 2)),
-            List.of("concord:bakehouse", "concord:quern", "concord:oven"));
+            List.of("concord:quern", "concord:oven"));
 
     /**
      * Mining: the Mine, the prospector's pick, and reading what's in the ground (minerals are

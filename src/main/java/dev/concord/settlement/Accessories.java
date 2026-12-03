@@ -14,7 +14,7 @@ import java.util.Set;
 
 /**
  * Accessories: blocks that work as part of a controller of one kind. The Workbench belongs to the
- * Town Hall, the Quern and Oven to a Bakehouse, the Granary to a Stockpile, the Study Desk to a
+ * Town Hall, the Granary to a Stockpile, the Study Desk to a
  * Library. Several controllers may share a
  * room (the owner's call): the room only has to be enclosed, and each controller's marked working
  * space says which accessories are its own. A working space never holds an accessory of another

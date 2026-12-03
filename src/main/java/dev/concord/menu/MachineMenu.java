@@ -4,7 +4,6 @@ import dev.concord.ConcordRegistry;
 import dev.concord.block.MachineBlockEntity;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
-import dev.concord.settlement.Bakehouses;
 import dev.concord.settlement.SettlementService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -29,7 +28,7 @@ import java.util.function.Predicate;
 
 /**
  * A Quern's or an Oven's menu, laid out like a furnace's. On its own the machine is its user's:
- * the slots take and give, with the inventory below. As a bakehouse's station it's locked: the
+ * the slots take and give, with the inventory below. As a workshop's machine it can be locked (MachineBlockEntity.LOCKED_IN_WORKSHOP): the
  * same slots to look at, nothing to move, and no inventory.
  */
 public class MachineMenu extends AbstractContainerMenu {
@@ -100,7 +99,7 @@ public class MachineMenu extends AbstractContainerMenu {
             addSlot(new MachineSlot(slots, 0, 56, middle(kind), s -> s.is(Items.WHEAT)));
         } else {
             addSlot(new MachineSlot(slots, 0, 56, middle(kind) - 22, s -> s.is(ConcordRegistry.FLOUR.get())));
-            addSlot(new MachineSlot(slots, 1, 56, middle(kind) + 22, s -> Bakehouses.burn(s.getItem()) > 0));
+            addSlot(new MachineSlot(slots, 1, 56, middle(kind) + 22, s -> dev.concord.settlement.Fuels.burn(s.getItem()) > 0));
         }
         addSlot(new MachineSlot(slots, kind == Kind.QUERN ? 1 : 2, 116, middle(kind), s -> false));
         machineSlots = this.slots.size();
@@ -114,7 +113,7 @@ public class MachineMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Opens a machine's screen for a player. One that's a bakehouse's station opens locked, for
+     * Opens a machine's screen for a player. One that's locked (a workshop's machine) opens so, for
      * anyone; on its own, inside a settlement, only for those who may build there.
      */
     public static void open(ServerPlayer player, MachineBlockEntity machine, Kind kind) {
@@ -145,7 +144,7 @@ public class MachineMenu extends AbstractContainerMenu {
         return pos;
     }
 
-    /** A bakehouse's station: to look at only. */
+    /** A workshop's machine, locked: to look at only. */
     public boolean locked() {
         return locked;
     }

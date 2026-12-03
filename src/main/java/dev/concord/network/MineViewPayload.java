@@ -62,15 +62,15 @@ public record MineViewPayload(BlockPos pos, FarmViewPayload.Place place, Problem
                 Row::new);
     }
 
-    public record Body(List<Row> rows, BakehouseViewPayload.Staff staff) {
+    public record Body(List<Row> rows, StaffView.Staff staff) {
         public static final StreamCodec<ByteBuf, Body> STREAM_CODEC = StreamCodec.composite(
                 Row.STREAM_CODEC.apply(ByteBufCodecs.list()), Body::rows,
-                BakehouseViewPayload.Staff.STREAM_CODEC, Body::staff,
+                StaffView.Staff.STREAM_CODEC, Body::staff,
                 Body::new);
     }
 
     public MineViewPayload(BlockPos pos, FarmViewPayload.Place place, String problem, int blockedAt, Plan plan, List<Row> rows,
-                           BakehouseViewPayload.Staff staff, FarmViewPayload.Sharing sharing) {
+                           StaffView.Staff staff, FarmViewPayload.Sharing sharing) {
         this(pos, place, new Problem(problem, blockedAt), plan, new Body(rows, staff), sharing);
     }
 

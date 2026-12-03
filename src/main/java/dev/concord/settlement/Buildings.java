@@ -48,14 +48,6 @@ public final class Buildings {
                 Library.Contents lc = Library.contents(level, c);
                 out.add(new BuildingView(id, c, !ok ? "broken" : lc.desks().isEmpty() ? "no_desks"
                         : "library|" + lc.desks().size() + "|" + lc.shelves(), ok && !lc.desks().isEmpty(), data.structureName(dim, c)));
-            } else if (Bakehouses.isBakehouse(level, c)) {
-                if (Bakehouses.problem(level, c).isPresent()) {
-                    out.add(new BuildingView(id, c, "broken", false, data.structureName(dim, c)));
-                } else {
-                    Bakehouses.Stations st = Bakehouses.stations(level, c);
-                    out.add(new BuildingView(id, c, st.count() == 0 ? "no_stations" : "bakehouse|" + st.querns().size() + "|" + st.ovens().size(),
-                            st.count() > 0, data.structureName(dim, c)));
-                }
             } else if (Workshops.isWorkshop(level, c)) {
                 if (Workshops.working(level, c).isEmpty()) {
                     out.add(new BuildingView(id, c, "broken", false, data.structureName(dim, c)));

@@ -1,8 +1,6 @@
 package dev.concord.block;
 
 import dev.concord.ConcordRegistry;
-import dev.concord.settlement.Bakehouses;
-import dev.concord.sim.Baking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -13,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * An oven's stock and work: flour and fuel in, bread out. Once it has both it bakes by itself,
- * on its own or as a bakehouse's station. Its heat is its own: what a fuel burns past the loaf
+ * on its own or as a workshop's machine. Its heat is its own: what a fuel burns past the loaf
  * it was lit for stays for the next.
  */
 public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
@@ -55,7 +53,7 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
     void serverTick() {
         ItemStack fuel = stack(FUEL);
         var was = new dev.concord.sim.process.Batches.State(new int[]{count(FLOUR)}, new int[]{count(BREAD)}, fuel.getCount(), burn, progress);
-        int fuelBurn = fuel.isEmpty() ? 0 : Bakehouses.burn(fuel.getItem());
+        int fuelBurn = fuel.isEmpty() ? 0 : dev.concord.settlement.Fuels.burn(fuel.getItem());
         var now = dev.concord.sim.process.Batches.run(was, dev.concord.sim.process.Recipe.oven(dev.concord.settlement.Processes.baking()), HOLDS, 1, fuelBurn);
         showLit(now.progress() != was.progress() || now.out()[0] != was.out()[0]);
         if (now.in()[0] == was.in()[0] && now.out()[0] == was.out()[0] && now.fuel() == was.fuel()
@@ -74,9 +72,9 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
         burn = now.burn();
         progress = now.progress();
         setChanged();
-        BlockPos house = bakehouse();
-        if (house != null && level instanceof net.minecraft.server.level.ServerLevel sl) {
-            Bakehouses.made(sl, house, Items.BREAD, now.out()[0] - was.out()[0], dev.concord.settlement.Processes.baking().bakeTicks());
+        BlockPos shop = workshop();
+        if (shop != null && level instanceof net.minecraft.server.level.ServerLevel sl) {
+            dev.concord.settlement.Workshops.made(sl, shop, Items.BREAD, now.out()[0] - was.out()[0], dev.concord.settlement.Processes.baking().bakeTicks());
         }
     }
 
@@ -107,7 +105,7 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
     public int room(String item) {
         if (item.equals("concord:flour")) return room(FLOUR, new ItemStack(ConcordRegistry.FLOUR.get()));
         var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(item));
-        int lasts = Bakehouses.burn(it);
+        int lasts = dev.concord.settlement.Fuels.burn(it);
         if (lasts <= 0) return 0;
         // Only the fuel it's short of: for the flour in it and a few loaves more, past its heat and what's in it.
         var r = dev.concord.settlement.Processes.baking();
@@ -119,7 +117,7 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
     @Override
     public int put(ItemStack stack) {
         if (stack.is(ConcordRegistry.FLOUR.get())) return put(FLOUR, stack);
-        return Bakehouses.burn(stack.getItem()) > 0 ? put(FUEL, stack) : 0;
+        return dev.concord.settlement.Fuels.burn(stack.getItem()) > 0 ? put(FUEL, stack) : 0;
     }
 
     @Override
@@ -135,17 +133,12 @@ public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.s
     /** The burn it has to hand: its heat, and what the fuel in it would give. */
     public double fire() {
         ItemStack fuel = stack(FUEL);
-        return burn + (fuel.isEmpty() ? 0 : (double) Bakehouses.burn(fuel.getItem()) * fuel.getCount());
+        return burn + (fuel.isEmpty() ? 0 : (double) dev.concord.settlement.Fuels.burn(fuel.getItem()) * fuel.getCount());
     }
 
     /** Heat left (ticks of burn). */
     public double burn() {
         return burn;
-    }
-
-    /** As a baker fuelling it sees it. */
-    public Baking.Fire asFire() {
-        return new Baking.Fire(count(FLOUR), HOLDS - count(FLOUR), fire());
     }
 
     @Override

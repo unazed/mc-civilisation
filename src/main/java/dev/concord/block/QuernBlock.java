@@ -2,7 +2,6 @@ package dev.concord.block;
 
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
-import dev.concord.settlement.Bakehouses;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -21,8 +20,8 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * A Quern: it mills wheat into flour, and holds what it's working on (QuernBlockEntity). Inside a
- * Bakehouse's working space, or lining it, it's one of the bakehouse's stations, worked by its
- * bakers and only to be looked at; anywhere else it's its user's own, like a furnace.
+ * Workshop's working space, or lining it, it's one of the workshop's machines, worked by its
+ * workers.
  */
 public class QuernBlock extends dev.concord.power.KineticBlock {
     /** The millstone (kg·m²: 300 kg, 0.5 m), its rating, its spindle's friction idle, and the torque grinding takes (N·m). */
@@ -48,14 +47,14 @@ public class QuernBlock extends dev.concord.power.KineticBlock {
     }
 
     private static Component where(ServerLevel level, BlockPos pos) {
-        boolean in = Bakehouses.of(level, ConcordData.get(level.getServer()), pos).isPresent();
+        boolean in = dev.concord.settlement.Workshops.stationOf(level, pos) != null;
         return Component.translatable(in ? "concord.station.placed" : "concord.station.outside", Component.translatable("block.concord.quern"));
     }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        Bakehouses.changed();
+        dev.concord.settlement.Workshops.changed();
         if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) player.sendSystemMessage(where(sl, pos));
     }
 
@@ -128,7 +127,7 @@ public class QuernBlock extends dev.concord.power.KineticBlock {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             net.minecraft.world.Containers.dropContents(level, pos, machine.contents());
         }
-        if (!state.is(newState.getBlock())) Bakehouses.changed();
+        if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

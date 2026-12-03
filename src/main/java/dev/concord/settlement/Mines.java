@@ -279,14 +279,14 @@ public final class Mines {
     }
 
     /** A miner as their mine's screen and the People page show them. */
-    public static dev.concord.network.BakehouseViewPayload.Worker worker(ServerLevel level, dev.concord.data.VillagerRecord v,
+    public static dev.concord.network.StaffView.Worker worker(ServerLevel level, dev.concord.data.VillagerRecord v,
                                                                           net.minecraft.core.BlockPos mine) {
         Map<String, Integer> counts = new java.util.LinkedHashMap<>();
         for (net.minecraft.world.item.ItemStack it : Logistics.carried(level, v)) counts.merge(Planting.id(it.getItem()), it.getCount(), Integer::sum);
         List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
         counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
         held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
-        return new dev.concord.network.BakehouseViewPayload.Worker(v.name(),
+        return new dev.concord.network.StaffView.Worker(v.name(),
                 dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.work().id())).name().toLowerCase(java.util.Locale.ROOT),
                 status(level, v, mine), new dev.concord.network.FarmViewPayload.Hands(CARRY, held));
     }
@@ -336,7 +336,7 @@ public final class Mines {
         double one = Digging.total(lodes, shares, dayHours());
         double target = target(level, data, mine, lodes, shares);
         boolean set = data.mineTarget(SettlementService.dimensionId(level), mine).isPresent();
-        List<dev.concord.network.BakehouseViewPayload.Worker> workers = new ArrayList<>();
+        List<dev.concord.network.StaffView.Worker> workers = new ArrayList<>();
         double crewDay = 0;
         for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
             if (!Shifts.placesOf(data, v).contains(mine)) continue;
@@ -366,7 +366,7 @@ public final class Mines {
                 new dev.concord.network.MineViewPayload.Plan(chunk.x, chunk.z, surveyed < 0 ? -1 : Math.max(0, level.getDayTime() - surveyed),
                         new dev.concord.network.MineViewPayload.Target(target, set, one, problem.isEmpty() ? Digging.crew(target, lodes, shares, dayHours()) : 0),
                         !mix.isEmpty()),
-                rows, new dev.concord.network.BakehouseViewPayload.Staff(workers, problem.isEmpty() ? Digging.crew(target, lodes, shares, dayHours()) : 0),
+                rows, new dev.concord.network.StaffView.Staff(workers, problem.isEmpty() ? Digging.crew(target, lodes, shares, dayHours()) : 0),
                 known.isPresent() ? Logistics.sharing(level, data, s, mine) : dev.concord.network.FarmViewPayload.Sharing.NONE);
     }
 

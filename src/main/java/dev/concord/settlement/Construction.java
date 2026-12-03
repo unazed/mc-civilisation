@@ -55,7 +55,7 @@ public final class Construction {
                     new Cost("minecraft:composter", 1))),
             new Recipe("concord:granary", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:barrel", 2),
                     new Cost("minecraft:hay_block", 1))),
-            new Recipe("concord:bakehouse", List.of(new Cost("#minecraft:planks", 7), new Cost("minecraft:bricks", 4))),
+            new Recipe("concord:workshop", List.of(new Cost("#minecraft:planks", 7), new Cost("minecraft:bricks", 4))),
             new Recipe("concord:quern", List.of(new Cost("minecraft:cobblestone", 4), new Cost("minecraft:stick", 2))),
             new Recipe("concord:oven", List.of(new Cost("minecraft:bricks", 4), new Cost("minecraft:furnace", 1))),
             new Recipe("concord:mine", List.of(new Cost("#minecraft:logs", 4), new Cost("minecraft:ladder", 8),

@@ -7,7 +7,7 @@ import dev.concord.client.ui.KitScreen;
 import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.Table;
 import dev.concord.client.ui.TitleEdit;
-import dev.concord.network.BakehouseViewPayload.Worker;
+import dev.concord.network.StaffView.Worker;
 import dev.concord.network.MinePayload;
 import dev.concord.network.MineViewPayload;
 import dev.concord.network.MineViewPayload.Row;
@@ -61,8 +61,8 @@ public class MineScreen extends KitScreen {
             .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.skill"), 80,
                     w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY))
             .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.doing"), 124,
-                    w -> Component.translatable(BakehouseScreen.statusKey(w.status())).getString())
-                    .colour(w -> BakehouseScreen.statusColour(w.status()))
+                    w -> Component.translatable(w.status()).getString())
+                    .colour(w -> WorkerStatus.colour(w.status()))
                     .tip(w -> FarmScreen.carryingTip(w.hands())));
 
     public MineScreen(MineViewPayload view) {

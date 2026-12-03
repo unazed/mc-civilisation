@@ -17,7 +17,7 @@ import java.util.Optional;
  * When villagers work, and where. A villager keeps the standard week (every day one job block of
  * baselineHours from standardStart, until a colony with Timekeeping changes its own) unless their
  * colony has put them on one of its timetables, a week of days each. A block's hours only count inside its workplace's window
- * (its profession's working hours: farms by day, desks into the evening, bakehouses at any hour).
+ * (its profession's working hours: farms by day, desks into the evening, workshops and mines at any hour).
  * What they do now is today's day of their week; a day off leaves their workplaces short.
  */
 public final class Shifts {

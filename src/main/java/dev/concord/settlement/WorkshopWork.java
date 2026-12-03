@@ -40,7 +40,7 @@ public final class WorkshopWork {
     /** The item a task moves: its item, or for fuel the fuel fetched. */
     private String moving;
     private BlockPos shop;
-    private final ArrayDeque<Bakehouses.Fetch> fetches = new ArrayDeque<>();
+    private final ArrayDeque<Fetch> fetches = new ArrayDeque<>();
     private final ArrayDeque<Logistics.Stop> stops = new ArrayDeque<>();
     private final Set<BlockPos> visited = new HashSet<>();
     private final Map<BlockPos, Long> skip = new HashMap<>();
@@ -83,7 +83,7 @@ public final class WorkshopWork {
     }
 
     private static int handsFree(Carrier hands) {
-        return Math.max(0, Bakehouses.carryLimit() - hands.carriedCount());
+        return Math.max(0, Workshops.carryLimit() - hands.carriedCount());
     }
 
     private Set<BlockPos> skipped(ServerLevel level) {
@@ -180,7 +180,7 @@ public final class WorkshopWork {
             stores.put(e.item(), isFuel ? (fuel == null ? 0 : Workshops.stored(level, data, s, house, fuel))
                     : Workshops.stored(level, data, s, house, e.item()));
         }
-        List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Bakehouses.carryLimit(), others);
+        List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Workshops.carryLimit(), others);
         for (Tasks.Task t : board) {
             moving = t.item().equals(Workshops.FUEL) ? fuel : t.item();
             if (moving != null && start(level, data, s, v, house, hands, at, t)) {
@@ -211,7 +211,7 @@ public final class WorkshopWork {
                     if (n <= 0) continue;
                     Map<Item, Integer> take = new java.util.LinkedHashMap<>();
                     take.put(it, n);
-                    fetches.add(new Bakehouses.Fetch(c, by, take));
+                    fetches.add(new Fetch(c, by, take));
                     want -= n;
                 }
                 yield !fetches.isEmpty() && go(Phase.FETCH, fetches.peek().at());
@@ -250,8 +250,8 @@ public final class WorkshopWork {
                 }
             }
             case FETCH -> {
-                Bakehouses.Fetch f = fetches.poll();
-                if (f != null) Bakehouses.pickUp(level, s, hands, f);
+                Fetch f = fetches.poll();
+                if (f != null) pickUp(level, s, hands, f);
                 hands.gesture();
             }
             case PUT -> {
@@ -328,5 +328,21 @@ public final class WorkshopWork {
         visited.add(stop.store());
         if (hands.carriedCount() < before) hands.gesture();
         if (stops.isEmpty()) visited.clear();
+    }
+
+    /** One stop of a fetch: a stockpile, where to stand by it, and what to take. */
+    record Fetch(BlockPos store, Access.Destination at, java.util.Map<net.minecraft.world.item.Item, Integer> take) {
+    }
+
+    /** At a fetch's stop: takes what was planned out of the stockpile (a draw for use), as far as it's still there. */
+    private static void pickUp(ServerLevel level, dev.concord.data.Settlement s, Carrier hands, Fetch fetch) {
+        var sp = Stockpile.open(level, fetch.store());
+        if (sp.isEmpty()) return;
+        fetch.take().forEach((item, n) -> {
+            net.minecraft.world.item.ItemStack out = sp.get().extract(new net.minecraft.world.item.ItemStack(item), n);
+            if (out.isEmpty()) return;
+            Economy.drew(level.getServer(), s, out, out.getCount(), dev.concord.data.EconomyData.USE);
+            hands.carry(List.of(out));
+        });
     }
 }
