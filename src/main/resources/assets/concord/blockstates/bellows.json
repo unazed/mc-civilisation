@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/bellows"
+    },
+    "facing=east": {
+      "model": "concord:block/bellows",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/bellows",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "concord:block/bellows",
+      "y": 270
+    }
+  }
+}

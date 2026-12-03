@@ -723,7 +723,18 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   cycles), white chevrons crawling the way the gas goes (faster with more), a box at each vent (green
   out, amber in), each pipe's reading over its middle within 16 blocks. `FlueGraph.Built.path` gives
   each pipe's cells in order. For liquids later, pressure over a pipe's rating becomes true stress.
-  Still to do in slice 3: bellows.
+  Slice 3b (done): bellows and the brick firebox (the owner's calls). `BellowsBlock` (a kinetic
+  load, `DRAG` 0.08 N·m an rpm) faces a firebox's mouth and pushes air through its grate
+  (`FluidNetwork.boost` on the grate pipe; without a flue, air × √(1 + push / 10 Pa)): by hand a
+  pump's push (80 Pa full) fades over 4 s, right-click or a workshop's worker (a hand machine with no
+  recipe, `Workshops.isMachine`; wanted while what its firebox heats is under its least °C + 20); off a
+  shaft 120 Pa at 60 rpm, growing as rpm², at most 600. Blown, a firebox draws about twice the air
+  (the grate still takes most of the pressure, so bore matters little yet). The firebox is brick
+  (`FireboxBlockEntity.MATERIAL`, up to `MAX_C` 1000 °C; capacity 3e4 J/K, lighter than a real 100 kg
+  so it comes up to heat in reasonable time): past it it cracks, whole to broken in a minute, and
+  breaks dropping what it held; a brick (right-click) mends a quarter. Workers don't mend yet. Its
+  screen's title row shows the material and limit, or how sound it is once cracked; firebrick
+  (kiln slice) and steel boiler fireboxes come later as their own blocks.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

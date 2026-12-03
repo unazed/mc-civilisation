@@ -168,7 +168,14 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         g.drawString(font, title, titleLabelX, titleLabelY, LABEL, false);
-        if (menu.kind() == MachineMenu.Kind.FIREBOX) readings(g);
+        if (menu.kind() == MachineMenu.Kind.FIREBOX) {
+            readings(g);
+            // What it's made of and the most it takes; once cracked, how sound it still is.
+            int sound = menu.reading(10);
+            Component m = Component.translatable("concord.material." + dev.concord.block.FireboxBlockEntity.MATERIAL);
+            Component t = sound < 100 ? Component.translatable("concord.firebox.sound", m, sound) : Component.translatable("concord.firebox.material", m, menu.reading(11));
+            g.drawString(font, t, imageWidth - 8 - font.width(t), titleLabelY, sound < 100 ? 0xB02020 : LABEL, false);
+        }
         if (menu.kind() == MachineMenu.Kind.OVEN) {
             String t = menu.reading(1) + " °C";
             g.drawString(font, t, imageWidth - 8 - font.width(t), titleLabelY, menu.reading(1) >= menu.reading(2) ? 0xB05000 : LABEL, false);

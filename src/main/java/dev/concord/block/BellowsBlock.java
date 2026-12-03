@@ -1,0 +1,130 @@
+package dev.concord.block;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
+
+/**
+ * Bellows (slice 3 of heat): set against a firebox's mouth, it pushes air through the grate on top
+ * of what the flue draws. Pumped by hand (right-click, or a workshop's worker while what the firebox
+ * heats is short of its heat), each pump a push that fades over a few seconds; or driven from
+ * behind by a shaft, blowing all the time, its push growing as the square of its speed (a fan's law),
+ * the shaft paying for it.
+ */
+public class BellowsBlock extends dev.concord.power.KineticBlock {
+    public static final MapCodec<BellowsBlock> CODEC = simpleCodec(BellowsBlock::new);
+    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** Its body (kg·m²), rating, friction idle (N·m), and its blowing's drag (N·m an rpm). */
+    public static final double INERTIA = 2, RATING = 200, IDLE = 0.5, DRAG = 0.08;
+
+    public BellowsBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    public MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
+    }
+
+    /** Its nozzle points the way the player looks: set down facing a firebox's mouth. */
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    public Direction.Axis axis(BlockState state) {
+        return state.getValue(FACING).getAxis();
+    }
+
+    /** Driven from behind. */
+    @Override
+    public boolean axle(BlockState state, Direction face) {
+        return face == state.getValue(FACING).getOpposite();
+    }
+
+    @Override
+    public boolean turns() {
+        return false;
+    }
+
+    @Override
+    public dev.concord.sim.kinetics.Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
+        return new dev.concord.sim.kinetics.Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, DRAG, IDLE);
+    }
+
+    @Override
+    protected void tips(java.util.List<Component> out) {
+        out.add(tip("shears", RATING));
+        out.add(tip("bellows", BellowsBlockEntity.HAND_PA, Math.round(BellowsBlockEntity.SHAFT_PA * 60 * 60)));
+        out.add(tip("body", INERTIA, IDLE));
+    }
+
+    @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                                               net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (dev.concord.item.Instruments.reads(stack)) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    /** A pump by hand. */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof BellowsBlockEntity b) {
+            if (b.powered()) player.displayClientMessage(Component.translatable("concord.bellows.driven"), true);
+            else {
+                b.pump(BellowsBlockEntity.PUMP);
+                player.displayClientMessage(Component.translatable("concord.bellows.pumped", Math.round(b.pascals())), true);
+            }
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        dev.concord.settlement.Workshops.changed();
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
+        if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
+        super.onRemove(state, level, pos, newState, moved);
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new BellowsBlockEntity(pos, state);
+    }
+}

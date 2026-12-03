@@ -182,6 +182,7 @@ public final class Flues {
                 net.source(node, fb.burning() * (1 - fb.spill()), fb.temperature(), 1);
                 double open = Math.max(0.1, 1 - fb.choke());
                 net.minorLoss(n.b.grate.get(e.getKey()), FlueGraph.GRATE_LOSS / (open * open));
+                net.boost(n.b.grate.get(e.getKey()), fb.blown());
             }
             if (gone) touched(level);
             // Pipe walls lose heat to the room they're in, or the outside.

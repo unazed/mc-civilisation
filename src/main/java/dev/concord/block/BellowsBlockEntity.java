@@ -1,0 +1,121 @@
+package dev.concord.block;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.heat.HeatBody;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * A bellows' push (Pa) on the firebox it faces: by hand, a pump's push fading over a few seconds; off
+ * a shaft, SHAFT_PA × rpm². As a workshop's machine it wants a worker while the firebox it blows
+ * heats something short of its heat (a little over the least its work needs). Numbers are
+ * placeholders until balancing.
+ */
+public class BellowsBlockEntity extends BlockEntity implements dev.concord.structure.Machine {
+    /** A full pump's push (Pa), how long a push lasts (s, to 1/e), and what one right-click gives. */
+    public static final double HAND_PA = 80, FADE = 4, PUMP = 0.5;
+    /** Off a shaft: Pa an rpm² (120 Pa at 60 rpm), at most. */
+    public static final double SHAFT_PA = 120.0 / 3600, MOST = 600;
+    /** Wanted until what's heated is this far over the least its work needs (°C). */
+    private static final double MARGIN = 20;
+
+    private double blow;
+    private long blowAt;
+
+    public BellowsBlockEntity(BlockPos pos, BlockState state) {
+        super(ConcordRegistry.BELLOWS_ENTITY.get(), pos, state);
+    }
+
+    public boolean powered() {
+        if (level == null || level.isClientSide) return false;
+        var n = dev.concord.power.Power.networkAt(level, worldPosition);
+        return n != null && n.size() > 1;
+    }
+
+    /** How hard a hand's push still is (0 to 1). */
+    private double blowNow() {
+        if (level == null) return 0;
+        return blow * Math.exp(-(level.getGameTime() - blowAt) / 20.0 / FADE);
+    }
+
+    /** Pumped by so much (a full pump is 1). */
+    public void pump(double amount) {
+        if (level == null) return;
+        blow = Math.min(1, blowNow() + amount);
+        blowAt = level.getGameTime();
+    }
+
+    /** Its push now (Pa). */
+    public double pascals() {
+        if (powered()) {
+            var n = dev.concord.power.Power.networkAt(level, worldPosition);
+            double rpm = n == null ? 0 : Math.abs(n.speed(worldPosition.asLong())) * 60 / (2 * Math.PI);
+            return Math.min(MOST, SHAFT_PA * rpm * rpm);
+        }
+        return HAND_PA * blowNow();
+    }
+
+    /** The firebox it blows into (one whose mouth it faces), or null. */
+    public FireboxBlockEntity firebox() {
+        if (level == null) return null;
+        var facing = getBlockState().getValue(BellowsBlock.FACING);
+        BlockPos at = worldPosition.relative(facing);
+        BlockState s = level.getBlockState(at);
+        if (!s.hasProperty(FireboxBlock.FACING) || s.getValue(FireboxBlock.FACING) != facing.getOpposite()) return null;
+        return level.getBlockEntity(at) instanceof FireboxBlockEntity f ? f : null;
+    }
+
+    /** Whether a hand's pumping is wanted: its firebox heats something short of its heat. */
+    public boolean wanted() {
+        FireboxBlockEntity f = firebox();
+        if (f == null || !f.lit()) return false;
+        HeatBody h = f.heatedBody();
+        if (h == null || Double.isNaN(h.minimum())) return false;
+        return h.temperature() - 273.15 < h.minimum() + MARGIN;
+    }
+
+    // ---- as a workshop machine: a hand machine holding nothing ----
+
+    @Override
+    public java.util.Map<String, Integer> holds() {
+        return java.util.Map.of();
+    }
+
+    @Override
+    public int room(String item) {
+        return 0;
+    }
+
+    @Override
+    public int put(ItemStack stack) {
+        return 0;
+    }
+
+    @Override
+    public ItemStack take(String item, int n) {
+        return ItemStack.EMPTY;
+    }
+
+    @Override
+    public int size() {
+        return 0;
+    }
+
+    @Override
+    public boolean hand() {
+        return !powered() && wanted();
+    }
+
+    @Override
+    public boolean ready() {
+        return hand();
+    }
+
+    /** A worker pumps: a full pump a second. */
+    @Override
+    public void work(double ticks, String who) {
+        pump(ticks / 20.0);
+    }
+}

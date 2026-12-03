@@ -59,6 +59,14 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
+    /** What it's made of and the most it takes. */
+    @Override
+    public void appendHoverText(ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, java.util.List<Component> tooltip,
+                                net.minecraft.world.item.TooltipFlag flag) {
+        tooltip.add(Component.translatable("concord.firebox.material", Component.translatable("concord.material." + FireboxBlockEntity.MATERIAL),
+                Math.round(FireboxBlockEntity.MAX_C)).withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
     @Override
     public MapCodec<? extends Block> codec() {
         return CODEC;
@@ -81,6 +89,14 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                                net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
         if (dev.concord.item.Instruments.reads(stack)) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        if (stack.is(net.minecraft.world.item.Items.BRICK) && level.getBlockEntity(pos) instanceof FireboxBlockEntity f && f.integrity() < 1) {
+            if (!level.isClientSide) {
+                int used = f.mend(player.getAbilities().instabuild ? 1 : stack.getCount() > 0 ? 1 : 0);
+                if (used > 0 && !player.getAbilities().instabuild) stack.shrink(used);
+                player.displayClientMessage(Component.translatable("concord.firebox.mended", Math.round(f.integrity() * 100)), true);
+            }
+            return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (stack.getItem() instanceof net.minecraft.world.item.ShovelItem) {
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof FireboxBlockEntity f) {
                 double raked = f.rake(Double.MAX_VALUE);

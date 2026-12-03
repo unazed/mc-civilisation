@@ -14,12 +14,17 @@ class FlueGraphTest {
 
     /** A firebox at 64 with a chimney of so many cells of a bore over it; the air through its grate (kg/s) after a while held at fireK. */
     static double air(int height, double bore, double open, double fireK, boolean capped) {
+        return air(height, bore, open, fireK, capped, 0);
+    }
+
+    static double air(int height, double bore, double open, double fireK, boolean capped, double blown) {
         Map<Long, FlueGraph.Cell> cells = new HashMap<>();
         for (int i = 1; i <= height; i++) cells.put(FlueGraph.pack(0, 64 + i, 0), new FlueGraph.Cell(bore, i == 2 ? open : 1));
         long top = FlueGraph.pack(0, 65 + height, 0);
         FlueGraph.Built b = FlueGraph.build(cells, Set.of(FIRE), p -> !capped || p != top, Fluid.AMBIENT);
         int n = b.firebox.get(FIRE);
         b.net.holdTemperature(n, fireK);
+        b.net.boost(b.grate.get(FIRE), blown);
         for (var e : b.net.nodes() > 0 ? b.cellOf.entrySet() : java.util.Set.<Map.Entry<Integer, Long>>of()) {
             if (e.getKey() != n) b.net.holdTemperature(e.getKey(), fireK - 100);
         }
@@ -87,5 +92,14 @@ class FlueGraphTest {
         // The stub at the mouth isn't joined: it stands alone, and still gas.
         int[] stub = b.at.get(FlueGraph.pack(0, 64, -1));
         assertTrue(stub[1] < 0 || Math.abs(b.net.flow(stub[1])) < 1e-6);
+    }
+
+    @Test
+    void bellowsBlowMoreAndANarrowFlueHoldsThemBack() {
+        double still = air(5, 0.2, 1, 900, false), blown = air(5, 0.2, 1, 900, false, 120);
+        System.out.println("blown 120 Pa: " + blown * 1000 + " g/s (still " + still * 1000 + "); 0.1 m: "
+                + air(5, 0.1, 1, 900, false, 120) * 1000 + ", 0.4 m: " + air(5, 0.4, 1, 900, false, 120) * 1000);
+        assertTrue(blown > 1.5 * still);
+        assertTrue(air(5, 0.1, 1, 900, false, 120) < air(5, 0.4, 1, 900, false, 120));
     }
 }

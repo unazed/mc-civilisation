@@ -10,6 +10,7 @@
     "concord:granary",
     "concord:workshop",
     "concord:mine",
-    "concord:stamp_battery"
+    "concord:stamp_battery",
+    "concord:bellows"
   ]
 }

@@ -23,8 +23,16 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, dev.concord.structure.Machine {
     public static final int FUEL = 0, ASH = 1;
-    /** The firebox's own mass (J/K: a cast-iron box of about 20 kg), its loss to the room (W/K) besides its exhaust. */
-    private static final double CAPACITY = 1e4, LOSS = 8;
+    /**
+     * The firebox's own mass (J/K: a brick box, lighter than the ~100 kg a real one would be, which
+     * would take over an hour to come up to heat), its loss to the room (W/K) besides its exhaust.
+     */
+    private static final double CAPACITY = 3e4, LOSS = 8;
+    /** What it's made of, and the most it takes (°C); past it, it cracks, whole to broken in a minute. */
+    public static final String MATERIAL = "brick";
+    public static final double MAX_C = 1000, CRACK_SECONDS = 60, BRICK_MENDS = 0.25;
+    /** What an open grate's push is worth (Pa): bellows without a flue add air as the root of 1 + their push over it. */
+    private static final double OPEN_PA = 10;
     /** Air an open grate draws by itself (kg/s) until there are chimneys, and what a kg of it carries off a kelvin (J). */
     public static final double AIR = 0.006, CP_AIR = 1005;
     /** With a flue, the least air a fire gets: from the room, its smoke going back out the same way. */
@@ -41,6 +49,8 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     private final Readings readings = new Readings(3);
     /** With a flue (Flues sets these each second): the air its draught draws (kg/s), the draught (Pa), the flue gas over it (K). NaN: no flue. */
     private double flueAir = Double.NaN, draught, flueT;
+    /** How sound it is, 1 whole to 0 broken. */
+    private double integrity = 1;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -55,6 +65,8 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
                 case 6 -> lit ? 1 : onGrate > 0 || !stack(FUEL).isEmpty() ? 2 : 0; // burning, too cold to light, or out
                 case 8 -> flued() ? (int) Math.round(draught) : -1000;
                 case 9 -> flued() ? (int) Math.round(flueT - 273.15) : -1000;
+                case 10 -> (int) Math.round(integrity * 100);
+                case 11 -> (int) MAX_C;
                 case 7 -> {
                     int d = heated();
                     yield d < 0 || level == null || !(level.getBlockEntity(worldPosition.relative(net.minecraft.core.Direction.values()[d])) instanceof HeatBody b)
@@ -70,7 +82,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
 
         @Override
         public int getCount() {
-            return 10;
+            return 12;
         }
     };
 
@@ -125,9 +137,41 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return flued() ? flueAir * CP_AIR : 0;
     }
 
-    /** What an open grate draws by itself (kg/s), choked as it is. */
+    /** What an open grate draws by itself (kg/s), choked as it is, and with bellows blowing more. */
     private double natural() {
-        return AIR * (1 - choke());
+        return AIR * (1 - choke()) * Math.sqrt(1 + (flued() ? 0 : blown()) / OPEN_PA);
+    }
+
+    /** What bellows at its mouth push now (Pa). */
+    public double blown() {
+        if (level == null) return 0;
+        BlockState s = getBlockState();
+        if (!s.hasProperty(FireboxBlock.FACING)) return 0;
+        var at = worldPosition.relative(s.getValue(FireboxBlock.FACING));
+        return level.getBlockEntity(at) instanceof BellowsBlockEntity b && b.firebox() == this ? b.pascals() : 0;
+    }
+
+    public boolean lit() {
+        return lit;
+    }
+
+    public double integrity() {
+        return integrity;
+    }
+
+    /** Mends it with so many bricks (a quarter each, as far as it's cracked); how many it took. */
+    public int mend(int bricks) {
+        int used = Math.min(bricks, (int) Math.ceil((1 - integrity) / BRICK_MENDS - 1e-9));
+        if (used <= 0) return 0;
+        integrity = Math.min(1, integrity + used * BRICK_MENDS);
+        setChanged();
+        return used;
+    }
+
+    /** What it heats: the first heated body touching it, or null. */
+    public HeatBody heatedBody() {
+        int d = heated();
+        return d < 0 || level == null ? null : level.getBlockEntity(worldPosition.relative(net.minecraft.core.Direction.values()[d])) instanceof HeatBody b ? b : null;
     }
 
     /**
@@ -215,10 +259,29 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         grateAsh += pending.ash();
         burning = pending.burnt() / seconds;
         if (onGrate <= 0 && stack(FUEL).isEmpty()) lit = false;
+        // Past what it's made for, it cracks; at nothing left it falls apart, dropping what it held.
+        if (temperature() - 273.15 > MAX_C && level != null && !level.isClientSide) {
+            boolean was = integrity >= 0.999;
+            integrity = Math.max(0, integrity - seconds / CRACK_SECONDS);
+            if (was) say("concord.firebox.cracking");
+            if (integrity <= 0) {
+                say("concord.firebox.broke");
+                level.destroyBlock(worldPosition, false);
+                return;
+            }
+        }
         showLit(lit);
         if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, burning * 3600, flued() ? draught : 0);
         sync();
         setChanged();
+    }
+
+    /** Tells players nearby. */
+    private void say(String key) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel sl)) return;
+        for (var p : sl.players()) {
+            if (p.blockPosition().closerThan(worldPosition, 24)) p.displayClientMessage(net.minecraft.network.chat.Component.translatable(key), true);
+        }
     }
 
     private void showLit(boolean on) {
@@ -357,6 +420,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         tag.putDouble("ash", grateAsh);
         tag.putString("fuel", fuel);
         tag.putBoolean("lit", lit);
+        tag.putDouble("integrity", integrity);
     }
 
     @Override
@@ -367,5 +431,6 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         grateAsh = tag.getDouble("ash");
         fuel = tag.getString("fuel");
         lit = tag.getBoolean("lit");
+        integrity = tag.contains("integrity") ? tag.getDouble("integrity") : 1;
     }
 }
