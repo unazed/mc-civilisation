@@ -556,9 +556,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   and recipes, process work, ports, then the ore works (stamp battery: rotation effort, a real
   kinetic load). Each stage keeps the bakehouse playing the same (its traces don't replay, so test
   by playing and unit-test what goes pure). Stage 1a (done): the kinds, asked by `Accessories`
-  (`homeOf`, `belongs`), `Naming.nameable`, `Jobs.professionAt`, `Logistics.isWorked`. Still to
-  move: `Rooms.shared` (uses the deprecated `Accessories.kindOf` shim: the file was write-locked
-  from the device shell), `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
+  (`homeOf`, `belongs`), `Naming.nameable`, `Jobs.professionAt`, `Logistics.isWorked`. `Rooms.shared` too. Still to
+  move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

@@ -30,20 +30,6 @@ public final class Accessories {
         return dev.concord.structure.StructureKinds.ofStation(b);
     }
 
-    /** Old names for the kinds that take accessories, for Rooms until it asks StructureKinds itself. */
-    @Deprecated
-    public enum Home { HALL, BAKEHOUSE, STOCKPILE, LIBRARY, NONE }
-
-    @Deprecated
-    public static Home kindOf(net.minecraft.world.level.block.Block controller) {
-        dev.concord.structure.StructureKind k = dev.concord.structure.StructureKinds.ofController(controller);
-        if (k == dev.concord.structure.StructureKinds.HALL) return Home.HALL;
-        if (k == dev.concord.structure.StructureKinds.BAKEHOUSE) return Home.BAKEHOUSE;
-        if (k == dev.concord.structure.StructureKinds.STOCKPILE) return Home.STOCKPILE;
-        if (k == dev.concord.structure.StructureKinds.LIBRARY) return Home.LIBRARY;
-        return null;
-    }
-
     /** Whether a block may stand in a controller's working space: anything but another kind's accessory. */
     public static boolean belongs(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.Block controller) {
         dev.concord.structure.StructureKind home = homeOf(block);

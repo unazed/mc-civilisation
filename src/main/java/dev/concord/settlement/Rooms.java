@@ -73,8 +73,8 @@ public final class Rooms {
         for (dev.concord.network.AdminSnapshotPayload.BuildingView b : buildings) {
             BlockPos c = b.pos();
             if (!level.isLoaded(c)) continue;
-            Accessories.Home kind = Accessories.kindOf(level.getBlockState(c).getBlock());
-            if (kind != Accessories.Home.BAKEHOUSE && kind != Accessories.Home.STOCKPILE) continue;
+            dev.concord.structure.StructureKind kind = dev.concord.structure.StructureKinds.ofController(level.getBlockState(c).getBlock());
+            if (kind == null || kind.room() != dev.concord.structure.StructureKind.Room.ENCLOSED || !kind.node()) continue;
             Set<Long> cells = of(level, c);
             if (cells.isEmpty()) continue;
             long id = java.util.Collections.min(cells);
