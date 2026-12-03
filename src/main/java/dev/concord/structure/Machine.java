@@ -1,0 +1,40 @@
+package dev.concord.structure;
+
+import net.minecraft.world.item.ItemStack;
+
+import java.util.Map;
+
+/**
+ * A workshop's machine as its workers and its task board see it, whatever kind it is: what it holds
+ * by item id, the room it has for an item, putting in and taking out, and for a hand machine (one a
+ * worker turns: a quern without a shaft) whether a batch can start and being worked.
+ */
+public interface Machine {
+    Map<String, Integer> holds();
+
+    /** How many more of an item it can take (0: none, or not something it takes). */
+    int room(String item);
+
+    /** Puts up to n of an item in; how many went in. */
+    int put(ItemStack stack);
+
+    /** Takes up to n of an item out. */
+    ItemStack take(String item, int n);
+
+    /** The most a slot holds. */
+    int size();
+
+    /** A worker turns it (rather than a shaft, or heat). */
+    default boolean hand() {
+        return false;
+    }
+
+    /** A hand machine with a batch it can start: its inputs in, room for its outputs. */
+    default boolean ready() {
+        return false;
+    }
+
+    /** Worked by hand for so many ticks of effort (skill and productivity in), by who. */
+    default void work(double ticks, String who) {
+    }
+}

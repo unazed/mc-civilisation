@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * bakehouse's rules once, as a baker sees to it: so much of what's in the slot is kept to bake,
  * and the rest hasn't been shared out yet.
  */
-public class QuernBlockEntity extends MachineBlockEntity {
+public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
     public static final int WHEAT = 0, FLOUR = 1;
     /** How long a baker's name stays up after their last turn of the stone (ticks). */
     private static final long IDLE = 20;
@@ -96,6 +96,43 @@ public class QuernBlockEntity extends MachineBlockEntity {
         if (state.hasProperty(QuernBlock.WORKING) && state.getValue(QuernBlock.WORKING) != turning) {
             sl.setBlock(worldPosition, state.setValue(QuernBlock.WORKING, turning), 3);
         }
+    }
+
+    // ---- as a workshop machine ----
+
+    @Override
+    public java.util.Map<String, Integer> holds() {
+        return java.util.Map.of("minecraft:wheat", count(WHEAT), "concord:flour", count(FLOUR));
+    }
+
+    @Override
+    public int room(String item) {
+        return item.equals("minecraft:wheat") ? room(WHEAT, new ItemStack(Items.WHEAT)) : 0;
+    }
+
+    @Override
+    public int put(ItemStack stack) {
+        return stack.is(Items.WHEAT) ? put(WHEAT, stack) : 0;
+    }
+
+    @Override
+    public ItemStack take(String item, int n) {
+        return item.equals("concord:flour") ? take(FLOUR, n) : ItemStack.EMPTY;
+    }
+
+    @Override
+    public int size() {
+        return HOLDS;
+    }
+
+    @Override
+    public boolean hand() {
+        return !powered();
+    }
+
+    @Override
+    public boolean ready() {
+        return milling();
     }
 
     /** Whether there's milling to do: wheat in it, and room for the flour. */

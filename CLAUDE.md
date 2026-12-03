@@ -628,6 +628,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   and each line, group and end shows "theory · measured" (an internal line's measure: the taker's
   intake shared by what each maker made; to an export, what was made past what was taken). The Workers
   and Distribution tabs and "could also make" come with process work.
+  Stage 3 (process work; the owner's model: workers aren't given machines, a task exists only while
+  its conditions hold, a free worker takes the most pressing one or waits; multi-stop fetches kept).
+  3a (done): `sim/process/Tasks` (pure, `TasksTest`): WORK (a hand machine ready with nobody at it,
+  half pressing), MOVE (an internal edge: a maker holding it, a taker with room), FETCH (an import:
+  a taker with room, some in the stores), HAUL (an export: held past what takers inside have room
+  for); pressing = an emptier taker or a fuller maker; claims keep two workers off one task.
+  `structure/Machine`: the one view of a machine (holds, room, put, take, size, hand, ready, work),
+  on the quern and oven. Next 3b: the worker plan (bodies and unseen), staffing, the workshop
+  profession; 3c: Workers, Distribution and Fuel tabs, the workshop as a Logistics node.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

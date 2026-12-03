@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * on its own or as a bakehouse's station. Its heat is its own: what a fuel burns past the loaf
  * it was lit for stays for the next.
  */
-public class OvenBlockEntity extends MachineBlockEntity {
+public class OvenBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
     public static final int FLOUR = 0, FUEL = 1, BREAD = 2;
 
     private double burn, progress;
@@ -85,6 +85,41 @@ public class OvenBlockEntity extends MachineBlockEntity {
         if (state.hasProperty(OvenBlock.LIT) && state.getValue(OvenBlock.LIT) != baking) {
             level.setBlock(worldPosition, state.setValue(OvenBlock.LIT, baking), 3);
         }
+    }
+
+    // ---- as a workshop machine ----
+
+    @Override
+    public java.util.Map<String, Integer> holds() {
+        java.util.Map<String, Integer> out = new java.util.HashMap<>();
+        out.put("concord:flour", count(FLOUR));
+        out.put("minecraft:bread", count(BREAD));
+        ItemStack fuel = stack(FUEL);
+        if (!fuel.isEmpty()) out.put(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(fuel.getItem()).toString(), fuel.getCount());
+        return out;
+    }
+
+    @Override
+    public int room(String item) {
+        if (item.equals("concord:flour")) return room(FLOUR, new ItemStack(ConcordRegistry.FLOUR.get()));
+        var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(item));
+        return Bakehouses.burn(it) > 0 ? room(FUEL, new ItemStack(it)) : 0;
+    }
+
+    @Override
+    public int put(ItemStack stack) {
+        if (stack.is(ConcordRegistry.FLOUR.get())) return put(FLOUR, stack);
+        return Bakehouses.burn(stack.getItem()) > 0 ? put(FUEL, stack) : 0;
+    }
+
+    @Override
+    public ItemStack take(String item, int n) {
+        return item.equals("minecraft:bread") ? take(BREAD, n) : ItemStack.EMPTY;
+    }
+
+    @Override
+    public int size() {
+        return HOLDS;
     }
 
     /** The burn it has to hand: its heat, and what the fuel in it would give. */
