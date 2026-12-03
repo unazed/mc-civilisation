@@ -781,8 +781,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   is a table `Wells.water` (the generator's ground at the chunk's middle, not as built, minus a depth from
   noise and the biome's wetness) and a 200 m³ store; drawing it drops the water up to 8 m, refilling at
   recharge × the share missing (`rest` in closed form while unwatched). `ConcordData.aquifers` keeps what's
-  missing, per chunk. A well head (`block/WellBlock`) sits over a shaft open (no full block) straight down;
-  pipe cells in its column under the water draw from a fixed node at the water's surface (`PipeGraph.Well`),
+  missing, per chunk. A well head (`block/WellBlock`) sits over a shaft open (no full block, or a pump) straight
+  down, and is a riser: a pipe cell joining only above and below (`PipeGraph.Cell.vertical`), so a pump on
+  top draws up through it. Pipe cells in its column whose floor is under the water draw from a fixed node at the water's surface (`PipeGraph.Well`),
   whose gauge follows the aquifer every second; the network is rebuilt when the water leaves a pipe.
   Right-click a well head for its screen (`client/WellScreen`, approved mock-up: water depth, drawn down,
   refilling, drawing, shaft; a chart from `Liquids.recordWells`, `HeatReadingPayload.WELL`; ClientState keys
