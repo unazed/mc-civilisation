@@ -31,6 +31,14 @@ public final class PipeGraph {
     public record Intake(double pascals, double[] shares, double kelvin) {
     }
 
+    /** A pump: the steps from its cell to the pipe on its inlet face and to the one on its outlet face, and its bore (m). */
+    public record Pump(int[] in, int[] out, double bore) {
+    }
+
+    /** A well's water: the height of its surface (m) and what it carries. */
+    public record Well(double level, double[] shares) {
+    }
+
     private record Run(long a, long b, int length, double bore, double open, List<Long> inner) {
     }
 
@@ -42,6 +50,8 @@ public final class PipeGraph {
         public final Map<Long, Integer> tankAt = new HashMap<>(), tank = new HashMap<>();
         /** An intake's fixed node, by its cell. */
         public final Map<Long, Integer> intake = new HashMap<>();
+        /** A pump's pipe (inlet to outlet), and a well's fixed node, by their cells. */
+        public final Map<Long, Integer> pump = new HashMap<>(), well = new HashMap<>();
         /** A spilling end: the open cell it spills into, and its pipe (flow out positive). */
         public final Map<Long, Integer> spills = new HashMap<>();
         /** Each pipe's cells in order from its first end to its second, and each pipe's bore. */
@@ -74,6 +84,27 @@ public final class PipeGraph {
      */
     public static Built build(Fluid fluid, Map<Long, Cell> pipes, Map<Long, Tank> tanks, Map<Long, Long> tankCells,
                               Map<Long, Intake> intakes, LongPredicate open, double ambient) {
+        return build(fluid, pipes, tanks, tankCells, intakes, Map.of(), Map.of(), Map.of(), open, ambient);
+    }
+
+    /**
+     * As above, with pumps (by cell) and wells (by their head's cell): wellPipes maps each pipe cell
+     * standing in a well's water to that well. A pipe on a pump's inlet or outlet face joins it there
+     * (a pump is two small volumes with the pump between them); a pipe in a well's water draws from it.
+     */
+    public static Built build(Fluid fluid, Map<Long, Cell> pipes, Map<Long, Tank> tanks, Map<Long, Long> tankCells,
+                              Map<Long, Intake> intakes, Map<Long, Pump> pumps, Map<Long, Well> wells, Map<Long, Long> wellPipes,
+                              LongPredicate open, double ambient) {
+        // A pump's faces and every well join pipes through stand-ins: keys no cell packs to.
+        Map<Long, Long> inKey = new HashMap<>(), outKey = new HashMap<>(), wellKey = new HashMap<>(), real = new HashMap<>();
+        long next = Long.MIN_VALUE;
+        for (long c : pumps.keySet()) {
+            inKey.put(c, next);
+            real.put(next++, c);
+            outKey.put(c, next);
+            real.put(next++, c);
+        }
+        for (long w : wells.keySet()) wellKey.put(w, next++);
         // What each pipe cell joins: pipes, and the tanks and intakes beside it (by a stand-in cell: the tank's floor, the intake).
         Map<Long, List<Long>> links = new HashMap<>();
         Map<Long, Long> endOf = new HashMap<>(); // a link's far end for joins into tanks and intakes
@@ -85,8 +116,14 @@ public final class PipeGraph {
                 else if (tankCells.containsKey(q)) {
                     ns.add(q);
                     endOf.put(q, tankCells.get(q));
+                } else if (pumps.containsKey(q)) {
+                    Pump pm = pumps.get(q);
+                    if (step(q, pm.in()[0], pm.in()[1], pm.in()[2]) == c) ns.add(inKey.get(q));
+                    else if (step(q, pm.out()[0], pm.out()[1], pm.out()[2]) == c) ns.add(outKey.get(q));
                 }
             }
+            Long w = wellPipes.get(c);
+            if (w != null && wellKey.containsKey(w)) ns.add(wellKey.get(w));
             links.put(c, ns);
         }
         Set<Long> keys = new HashSet<>();
@@ -140,6 +177,26 @@ public final class PipeGraph {
             out.intake.put(e.getKey(), n);
             out.cellOf.put(n, e.getKey());
         }
+        for (var e : pumps.entrySet()) {
+            long c = e.getKey();
+            int a = net.junction(1e-3, y(c) + 0.5), b = net.junction(1e-3, y(c) + 0.5);
+            node.put(inKey.get(c), a);
+            node.put(outKey.get(c), b);
+            out.cellOf.put(a, c);
+            out.cellOf.put(b, c);
+            int p = net.pipe(a, b, 1, e.getValue().bore());
+            net.oneWay(p, true);
+            out.pump.put(c, p);
+            out.at.put(c, new int[]{b, p});
+        }
+        for (var e : wells.entrySet()) {
+            Well w = e.getValue();
+            int n = net.open(w.level());
+            if (w.shares() != null) net.shares(n, w.shares());
+            node.put(wellKey.get(e.getKey()), n);
+            out.well.put(e.getKey(), n);
+            out.cellOf.put(n, e.getKey());
+        }
         for (long k : keys) {
             int n = net.junction(Math.max(1e-4, volume.getOrDefault(k, 0.0)), y(k) + 0.5);
             node.put(k, n);
@@ -168,6 +225,8 @@ public final class PipeGraph {
             List<Long> ns = links.get(c);
             if (ns.size() != 1) continue;
             long o = ns.get(0);
+            if (wellKey.containsValue(o)) continue; // an end standing in a well's water draws from it
+            o = real.getOrDefault(o, o);
             long face = step(c, FlueGraph.x(c) - FlueGraph.x(o), y(c) - y(o), FlueGraph.z(c) - FlueGraph.z(o));
             if (!open.test(face)) continue;
             double bore = pipes.get(c).bore();

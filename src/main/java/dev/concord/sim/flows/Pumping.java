@@ -1,0 +1,41 @@
+package dev.concord.sim.flows;
+
+/**
+ * A piston pump (liquids slice 4b, agreed design): each turn of its shaft moves a fixed volume, so its
+ * flow follows its speed whatever it pushes against, and the shaft pays the pressure it makes × the
+ * flow. It can only pull water up so far on its suction side before it cavitates. Pure; the numbers
+ * are placeholders until balancing.
+ */
+public final class Pumping {
+    private Pumping() {
+    }
+
+    /** What a turn moves (m³: half a litre), and how much of the shaft's work reaches the water. */
+    public static final double DISPLACEMENT = 0.5e-3, EFFICIENCY = 0.85;
+    /** How little it gives way (Pa a kg/s of slip: 600 kPa slips 0.1 kg/s). */
+    public static final double STIFFNESS = 6e6;
+    /** Suction: full flow up to LIFT_FULL m of lift, none past LIFT_NONE (m of water). */
+    public static final double LIFT_FULL = 6, LIFT_NONE = 8;
+
+    /** The flow it's set to at a speed (rad/s, either way: its valves make it one way), kg/s of a liquid this dense. */
+    public static double set(double radPerSecond, double density) {
+        return DISPLACEMENT * Math.abs(radPerSecond) / (2 * Math.PI) * density;
+    }
+
+    /** How much of its flow it still gets with its inlet so far under the outside's pressure (Pa gauge, negative under). */
+    public static double suction(double inletGauge, double density) {
+        double lift = -inletGauge / (density * Fluid.G);
+        if (lift <= LIFT_FULL) return 1;
+        if (lift >= LIFT_NONE) return 0;
+        return (LIFT_NONE - lift) / (LIFT_NONE - LIFT_FULL);
+    }
+
+    /**
+     * The torque pumping takes off its shaft (N·m): the pressure it makes × what a turn moves ÷ 2π, over
+     * its efficiency. A fixed volume a turn, so the torque follows the pressure, flow or none: against a
+     * shut valve it climbs with it.
+     */
+    public static double torque(double pascals) {
+        return Math.max(0, pascals) * DISPLACEMENT / (2 * Math.PI * EFFICIENCY);
+    }
+}

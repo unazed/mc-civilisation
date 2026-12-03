@@ -34,6 +34,8 @@ public final class FluidNetwork {
     private static final class Pipe {
         int a, b;
         double length, diameter, area, roughness = 4.5e-5, minor, open = 1, boost, flow, loss;
+        /** A positive-displacement pump's: the flow it's set to (kg/s) and how little it gives way to pressure (Pa a kg/s). */
+        double pumpSet, pumpStiff;
         /** Lets flow only from a to b (a check valve, or an open end that spills but can't draw). */
         boolean oneWay;
     }
@@ -141,6 +143,28 @@ public final class FluidNetwork {
     /** A pump's push along the pipe, from a to b (Pa). */
     public void boost(int pipe, double pascals) {
         pipes.get(pipe).boost = pascals;
+    }
+
+    /**
+     * A positive-displacement pump in the pipe, from a to b: it holds its flow at so much (kg/s),
+     * giving way only stiff Pa a kg/s of slip, so against a shut valve its pressure climbs until
+     * something gives. Stiffness 0 takes it out.
+     */
+    public void displacement(int pipe, double kgPerSecond, double stiffness) {
+        Pipe p = pipes.get(pipe);
+        p.pumpSet = kgPerSecond;
+        p.pumpStiff = stiffness;
+    }
+
+    /** The pressure a pump puts across its pipe now (Pa): its boost, and a displacement pump's push at its last flow. */
+    public double head(int pipe) {
+        Pipe p = pipes.get(pipe);
+        return p.boost + p.pumpStiff * (p.pumpSet - p.flow);
+    }
+
+    /** Sets a fixed node's pressure over the outside's at its height (Pa): a well's water rising and falling. */
+    public void gauge(int node, double pascals) {
+        nodes.get(node).gauge = pascals;
     }
 
     /** Heat put into a node's fluid (W; negative takes it out). */
@@ -281,7 +305,7 @@ public final class FluidNetwork {
     public double pumpPower(int pipe) {
         Pipe p = pipes.get(pipe);
         Node up = nodes.get(p.flow >= 0 ? p.a : p.b);
-        return p.boost * p.flow / density(up);
+        return head(pipe) * p.flow / density(up);
     }
 
     private double pressure(Node n) {
@@ -374,8 +398,9 @@ public final class FluidNetwork {
                 double k = q.minor + (q.open < 1 ? 1 / (q.open * q.open) - 1 : 0);
                 double r = (fm * q.length / q.diameter + k * Math.abs(est[j])) / (2 * dens * q.area * q.area);
                 double weight = dens * Fluid.G * (nodes.get(q.b).z - nodes.get(q.a).z);
-                beta[j] = 1 / (inert / dt + r);
-                alpha[j] = beta[j] * (inert / dt * q.flow + p[q.a] - p[q.b] - weight + q.boost);
+                // A displacement pump's push, k(set − Q), is linear in the flow: its k goes in with the resistance.
+                beta[j] = 1 / (inert / dt + r + q.pumpStiff);
+                alpha[j] = beta[j] * (inert / dt * q.flow + p[q.a] - p[q.b] - weight + q.boost + q.pumpStiff * q.pumpSet);
                 resist[j] = r;
             }
             double[] diag = new double[free], rhs = new double[free];

@@ -768,6 +768,24 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   > 0 marks a liquid pipe, coloured by pressure over its rating like the stress view); the view is sent
   once a second from Liquids (`Flues.sendView`). Next, 4b: the piston pump, cisterns, wells and humidity, the still,
   irrigation.
+- **Pumps and wells (liquids slice 4b, agreed design).** The piston pump (`block/PumpBlock`, a kinetic
+  block: outlet faces the placer, inlet opposite, shaft across) is positive displacement: `sim/flows/Pumping`
+  (0.5 L a turn, `set` from the shaft's speed, `suction` losing flow past 6 m of lift and none at 8,
+  `torque` = Δp × displacement ÷ 2π ÷ 0.85, so a shut valve loads the shaft too). In the solver it's
+  `FluidNetwork.displacement(pipe, set, STIFFNESS)`: a push k(set − Q), linear in the flow, so it's taken
+  in with the resistance (6 MPa a kg/s); `head(pipe)` reads it. `PipeGraph` makes a pump two 1 L junctions
+  with a one-way pipe between, joined only on its inlet and outlet faces (stand-in keys). Liquids sets it
+  every tick from `PumpBlockEntity.turning()` and tells it what it pushes; the shaft load goes on once a
+  second when it's moved. Whichever is weaker gives: a pipe bursts (`rating`) or the shaft shears (150 N·m,
+  about 1.6 MPa). Wells: each chunk's aquifer (`sim/flows/Aquifer`, owner's call: recharge, not a stock)
+  is a table `Wells.water` (the generator's ground at the chunk's middle, not as built, minus a depth from
+  noise and the biome's wetness) and a 200 m³ store; drawing it drops the water up to 8 m, refilling at
+  recharge × the share missing (`rest` in closed form while unwatched). `ConcordData.aquifers` keeps what's
+  missing, per chunk. A well head (`block/WellBlock`) sits over a shaft open (no full block) straight down;
+  pipe cells in its column under the water draw from a fixed node at the water's surface (`PipeGraph.Well`),
+  whose gauge follows the aquifer every second; the network is rebuilt when the water leaves a pipe.
+  Right-click a well head for its line; the prospector's pick says how far down the water is. A well screen
+  is to be mocked up. Numbers are placeholders; both are in Plumbing.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

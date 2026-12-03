@@ -52,6 +52,10 @@ public final class Liquids {
         String sig = "";
         /** Readings, one a second: a pipe probe's (by node and pipe: kPa, L/s) and a tank's (by floor cell: m³, in L/s, out L/s). */
         final Map<Long, dev.concord.heat.Readings> probes = new HashMap<>(), tanks = new HashMap<>();
+        /** Each pump's block, by its cell; each well's head, the height its node was built at, its wet pipes, and what it's given this second (kg). */
+        final Map<Long, BlockPos> pumps = new HashMap<>(), wells = new HashMap<>();
+        final Map<Long, Double> wellZ = new HashMap<>(), drawn = new HashMap<>();
+        final Map<Long, Set<Long>> wet = new HashMap<>();
     }
 
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ANCHORS = new HashMap<>();
@@ -66,6 +70,7 @@ public final class Liquids {
             ANCHORS.clear();
             NETS.clear();
             BUILT.clear();
+            Wells.clear();
         });
     }
 
@@ -95,6 +100,29 @@ public final class Liquids {
 
     private static boolean pipe(BlockState s) {
         return s.getBlock() instanceof PipeBlock || s.getBlock() instanceof PipePortBlock;
+    }
+
+    /** Whether a pump at q has its inlet or outlet on the face toward p. */
+    private static boolean pumpFace(BlockState q, BlockPos qPos, BlockPos p) {
+        if (!(q.getBlock() instanceof dev.concord.block.PumpBlock)) return false;
+        return qPos.relative(dev.concord.block.PumpBlock.inlet(q)).equals(p) || qPos.relative(dev.concord.block.PumpBlock.outlet(q)).equals(p);
+    }
+
+    private static int[] vec(Direction d) {
+        return new int[]{d.getStepX(), d.getStepY(), d.getStepZ()};
+    }
+
+    /** The well heads loaded in a dimension, by their column (x, z). */
+    private static Map<Long, BlockPos> wellColumns(ServerLevel level) {
+        Map<Long, BlockPos> out = new HashMap<>();
+        for (BlockPos a : ANCHORS.getOrDefault(level.dimension(), Set.of())) {
+            if (level.isLoaded(a) && level.getBlockEntity(a) instanceof dev.concord.block.WellBlockEntity) out.put(column(a), a);
+        }
+        return out;
+    }
+
+    private static long column(BlockPos p) {
+        return net.minecraft.world.level.ChunkPos.asLong(p.getX(), p.getZ());
     }
 
     /**
@@ -139,7 +167,7 @@ public final class Liquids {
             if (seen.contains(cell(anchor)) || !level.isLoaded(anchor)) continue;
             Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
             Map<Long, TankBlockEntity> tankBlocks = new HashMap<>();
-            Map<Long, BlockPos> intakeBlocks = new HashMap<>();
+            Map<Long, BlockPos> intakeBlocks = new HashMap<>(), pumpBlocks = new HashMap<>();
             List<TankBlockEntity> order = new ArrayList<>();
             ArrayDeque<BlockPos> queue = new ArrayDeque<>(List.of(anchor));
             seen.add(cell(anchor));
@@ -157,11 +185,25 @@ public final class Liquids {
                     pipes.put(cell(p), new PipeGraph.Cell(pb.bore(), s.getValue(PipeBlock.VALVE) / 4.0));
                 } else if (s.getBlock() instanceof PipePortBlock) {
                     pipes.put(cell(p), new PipeGraph.Cell(PipePortBlock.bore(level, p), 1));
-                } else continue;
+                } else if (s.getBlock() instanceof dev.concord.block.PumpBlock) {
+                    pumpBlocks.put(cell(p), p.immutable());
+                } else if (!(level.getBlockEntity(p) instanceof dev.concord.block.WellBlockEntity)) continue;
+                boolean isPump = pumpBlocks.containsKey(cell(p)), isWell = level.getBlockEntity(p) instanceof dev.concord.block.WellBlockEntity;
                 for (Direction d : Direction.values()) {
                     BlockPos q = p.relative(d);
                     if (!level.isLoaded(q) || seen.contains(cell(q))) continue;
                     BlockState o = level.getBlockState(q);
+                    // A pump joins pipes on its inlet and outlet only; a well head the pipe or pump under it.
+                    if (isPump || isWell) {
+                        boolean ok = isPump ? (d == dev.concord.block.PumpBlock.inlet(s) || d == dev.concord.block.PumpBlock.outlet(s)) && pipe(o)
+                                : d == Direction.DOWN && (pipe(o) || o.getBlock() instanceof dev.concord.block.PumpBlock);
+                        if (ok && seen.add(cell(q))) queue.add(q.immutable());
+                        continue;
+                    }
+                    if (pipes.containsKey(cell(p)) && pumpFace(o, q, p)) {
+                        if (seen.add(cell(q))) queue.add(q.immutable());
+                        continue;
+                    }
                     boolean qTank = level.getBlockEntity(q) instanceof TankBlockEntity, qIntake = level.getBlockEntity(q) instanceof IntakeBlockEntity;
                     // Tanks join the tank above and below them (one column), and pipes on any face; intakes only pipes.
                     boolean fromPipe = pipes.containsKey(cell(p));
@@ -212,13 +254,42 @@ public final class Liquids {
                 double h = head(level, e.getValue());
                 if (h > 0) intakes.put(e.getKey(), new PipeGraph.Intake(h, seaShares(level, e.getValue(), fluid), dev.concord.heat.Heat.ambient(level, e.getValue())));
             }
-            n.b = PipeGraph.build(fluid, pipes, tanks, tankCells, intakes, c -> {
+            Map<Long, PipeGraph.Pump> pumps = new HashMap<>();
+            for (var e : pumpBlocks.entrySet()) {
+                BlockState ps = level.getBlockState(e.getValue());
+                pumps.put(e.getKey(), new PipeGraph.Pump(vec(dev.concord.block.PumpBlock.inlet(ps)), vec(dev.concord.block.PumpBlock.outlet(ps)), 0.05));
+                n.pumps.put(e.getKey(), e.getValue());
+            }
+            // Wells: a pipe in a well's shaft standing in its water draws from it (fresh water only).
+            Map<Long, PipeGraph.Well> wells = new HashMap<>();
+            Map<Long, Long> wetPipes = new HashMap<>();
+            if (fid.equals("water")) {
+                Map<Long, BlockPos> columns = wellColumns(level);
+                Map<BlockPos, Double> levels = new HashMap<>();
+                Map<BlockPos, Integer> bottoms = new HashMap<>();
+                for (long c : pipes.keySet()) {
+                    BlockPos p = pos(c), head = columns.get(column(p));
+                    if (head == null || p.getY() >= head.getY()) continue;
+                    double lv = levels.computeIfAbsent(head, h -> Wells.level(level, new net.minecraft.world.level.ChunkPos(h)));
+                    int bottom = bottoms.computeIfAbsent(head, h -> Wells.bottom(level, h));
+                    if (p.getY() < bottom || p.getY() + 0.5 >= lv) continue;
+                    long hc = cell(head);
+                    wetPipes.put(c, hc);
+                    n.wet.computeIfAbsent(hc, k -> new HashSet<>()).add(c);
+                    if (!wells.containsKey(hc)) {
+                        wells.put(hc, new PipeGraph.Well(lv, null));
+                        n.wells.put(hc, head);
+                        n.wellZ.put(hc, lv);
+                    }
+                }
+            }
+            n.b = PipeGraph.build(fluid, pipes, tanks, tankCells, intakes, pumps, wells, wetPipes, c -> {
                 BlockPos q = pos(c);
                 if (!level.isLoaded(q)) return false;
                 BlockState o = level.getBlockState(q);
                 return !o.isCollisionShapeFullBlock(level, q) && !pipe(o);
             }, dev.concord.heat.Heat.ambient(level, anchor));
-            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes);
+            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + new java.util.TreeSet<>(pumps.keySet()) + new java.util.TreeMap<>(n.wet);
             Net same = bySig.get(n.sig);
             if (same != null) {
                 // Nothing changed but what the tanks hold, which was just written back: read it in again.
@@ -281,10 +352,13 @@ public final class Liquids {
         }
         List<BlockPos> burst = new ArrayList<>();
         for (Net n : nets) {
+            pump(level, n);
             n.b.net.step(DT);
+            for (var e : n.b.well.entrySet()) n.drawn.merge(e.getKey(), inOut(n, e.getValue())[1] * DT, Double::sum);
             if (now % 20 == 0) {
                 writeBack(level, n);
                 record(level, n);
+                if (wells(level, n)) touched(level);
             }
             if (now % 10 == 0) {
                 spills(level, n);
@@ -299,6 +373,59 @@ public final class Liquids {
             level.destroyBlock(p, false);
             for (var pl : level.players()) if (pl.blockPosition().closerThan(p, 32)) pl.displayClientMessage(Component.translatable("concord.pipe.burst"), true);
         }
+    }
+
+    /** Each pump is set to what its shaft turns it at, less what its suction can't lift; and is told what it pushes. */
+    private static void pump(ServerLevel level, Net n) {
+        var net = n.b.net;
+        double rho = density(n);
+        for (var e : n.b.pump.entrySet()) {
+            BlockPos at = n.pumps.get(e.getKey());
+            if (at == null || !(level.getBlockEntity(at) instanceof dev.concord.block.PumpBlockEntity pe)) continue;
+            int pipe = e.getValue();
+            double set = dev.concord.sim.flows.Pumping.set(pe.turning(), rho) * dev.concord.sim.flows.Pumping.suction(net.gauge(net.from(pipe)), rho);
+            net.displacement(pipe, set, dev.concord.sim.flows.Pumping.STIFFNESS);
+            pe.pushing(net.head(pipe));
+        }
+    }
+
+    /**
+     * Once a second: what each well gave comes out of its chunk's aquifer, and its water stands where
+     * the aquifer now is. True when a well's water has moved past a pipe (the network's to be built again).
+     */
+    private static boolean wells(ServerLevel level, Net n) {
+        boolean moved = false;
+        double rho = density(n);
+        for (var e : n.wells.entrySet()) {
+            Integer node = n.b.well.get(e.getKey());
+            if (node == null) continue;
+            var chunk = new net.minecraft.world.level.ChunkPos(e.getValue());
+            double kg = n.drawn.getOrDefault(e.getKey(), 0.0);
+            n.drawn.put(e.getKey(), 0.0);
+            Wells.draw(level, chunk, kg, 1.0);
+            double lv = Wells.level(level, chunk);
+            n.b.net.gauge(node, rho * Fluid.G * (lv - n.wellZ.get(e.getKey())));
+            for (long c : n.wet.getOrDefault(e.getKey(), Set.of())) if (FlueGraph.y(c) + 0.5 >= lv) moved = true;
+        }
+        return moved;
+    }
+
+    /** A well head's line for the action bar: where its water stands, how fast it refills, what's being drawn. */
+    public static Component describeWell(ServerLevel level, BlockPos head) {
+        var chunk = new net.minecraft.world.level.ChunkPos(head);
+        Wells.Water w = Wells.water(level, chunk);
+        double lv = Wells.level(level, chunk), down = head.getY() - lv;
+        int bottom = Wells.bottom(level, head);
+        String f = "%.1f";
+        if (bottom >= lv) return Component.translatable("concord.well.short", String.format(Locale.ROOT, f, (double) (head.getY() - bottom)),
+                String.format(Locale.ROOT, f, down));
+        double drawing = 0;
+        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+            Integer node = n.b.well.get(cell(head));
+            if (node != null) drawing = inOut(n, node)[1] / density(n) * 1000;
+        }
+        return Component.translatable("concord.well.reads", String.format(Locale.ROOT, f, down), String.format(Locale.ROOT, f, w.table() - lv),
+                String.format(Locale.ROOT, "%.2f", w.site().recharge()), String.format(Locale.ROOT, "%.2f", drawing));
     }
 
     /** Spilling ends and overfull tanks show it. */

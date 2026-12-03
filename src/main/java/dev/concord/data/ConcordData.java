@@ -69,6 +69,8 @@ public final class ConcordData extends SavedData {
     private final Map<String, Map<Long, Map<String, Double>>> plans = new HashMap<>();
     /** What villagers without a body are carrying, by villager. */
     private final Map<UUID, List<ItemStack>> hands = new HashMap<>();
+    /** What wells have drawn out of a chunk's aquifer: per dimension, per chunk, {kg missing, game time then}. */
+    private final Map<String, Map<Long, double[]>> aquifers = new HashMap<>();
     /** Units taken out of the ground so far: per dimension, per chunk (ChunkPos.toLong), by mineral. */
     private final Map<String, Map<Long, Map<String, Double>>> taken = new HashMap<>();
 
@@ -446,6 +448,21 @@ public final class ConcordData extends SavedData {
             Map<String, Double> m = taken.getOrDefault(dimension, Map.of()).get(chunk);
             if (m == null || m.remove(mineral) == null) return;
             if (m.isEmpty()) taken.get(dimension).remove(chunk);
+        }
+        setDirty();
+    }
+
+    /** What's missing from a chunk's aquifer and when that was so ({kg, game time}), or null if it's full. */
+    public double[] aquifer(String dimension, long chunk) {
+        Map<Long, double[]> dim = aquifers.get(dimension);
+        return dim == null ? null : dim.get(chunk);
+    }
+
+    public void setAquifer(String dimension, long chunk, double kg, long gameTime) {
+        if (kg >= 1) aquifers.computeIfAbsent(dimension, k -> new HashMap<>()).put(chunk, new double[]{kg, gameTime});
+        else {
+            Map<Long, double[]> dim = aquifers.get(dimension);
+            if (dim == null || dim.remove(chunk) == null) return;
         }
         setDirty();
     }
@@ -1029,6 +1046,16 @@ public final class ConcordData extends SavedData {
             tl.add(c);
         }));
         tag.put("taken", tl);
+        ListTag al = new ListTag();
+        aquifers.forEach((dim, chunks) -> chunks.forEach((chunk, v) -> {
+            CompoundTag c = new CompoundTag();
+            c.putString("dimension", dim);
+            c.putLong("chunk", chunk);
+            c.putDouble("missing", v[0]);
+            c.putLong("at", (long) v[1]);
+            al.add(c);
+        }));
+        tag.put("aquifers", al);
         return tag;
     }
 
@@ -1160,6 +1187,11 @@ public final class ConcordData extends SavedData {
             CompoundTag m = c.getCompound("minerals");
             for (String k : m.getAllKeys()) if (m.getDouble(k) > 0) minerals.put(k, m.getDouble(k));
             if (!minerals.isEmpty()) data.taken.computeIfAbsent(c.getString("dimension"), k -> new HashMap<>()).put(c.getLong("chunk"), minerals);
+        }
+        for (Tag t : tag.getList("aquifers", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            if (c.getDouble("missing") >= 1) data.aquifers.computeIfAbsent(c.getString("dimension"), k -> new HashMap<>())
+                    .put(c.getLong("chunk"), new double[]{c.getDouble("missing"), c.getLong("at")});
         }
         return data;
     }

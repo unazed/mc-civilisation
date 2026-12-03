@@ -50,7 +50,9 @@ public class ProspectorsPickItem extends Item {
             player.sendSystemMessage(Component.translatable("concord.pick.line", Mines.name(colony, l.mineral()),
                     Component.translatable("concord.reading." + r.name().toLowerCase(Locale.ROOT))));
         }
-        if (!any) player.displayClientMessage(Component.translatable("concord.pick.traces"), true);
+        if (!any) player.sendSystemMessage(Component.translatable("concord.pick.traces"));
+        double down = context.getClickedPos().getY() + 1 - dev.concord.liquid.Wells.level(level, chunk);
+        player.sendSystemMessage(Component.translatable("concord.pick.water", Math.max(0, Math.round(down))));
         return InteractionResult.SUCCESS;
     }
 }
