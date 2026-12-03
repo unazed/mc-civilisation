@@ -34,8 +34,13 @@ public class KineticBlockEntity extends BlockEntity {
 
     /** Server: a new speed from the network, sent on when it's moved by a noticeable amount. */
     public void sync(float now) {
+        // A crawl too slow to see is a stop, and a stop always goes out: a speed left a hair off
+        // zero on the client turned stopped parts slowly forever (and to an arbitrary angle when
+        // loaded, the angle being speed × game time).
+        if (Math.abs(now) < 0.005f) now = 0;
+        if (now == speed) return;
         float d = Math.abs(now - speed);
-        if (d < 0.005f || d < 0.03f * Math.abs(speed) && Math.signum(now) == Math.signum(speed)) return;
+        if (now != 0 && (d < 0.005f || d < 0.03f * Math.abs(speed) && Math.signum(now) == Math.signum(speed))) return;
         speed = now;
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
