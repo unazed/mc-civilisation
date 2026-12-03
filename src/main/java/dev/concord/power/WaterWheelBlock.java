@@ -111,4 +111,13 @@ public class WaterWheelBlock extends KineticBlock {
         }
         super.onRemove(state, level, pos, now, moving);
     }
+
+    @Override
+    protected void tips(java.util.List<Component> out) {
+        out.add(tip("shears", RATING));
+        out.add(tip("wheel_size", Wheel.MIN, Wheel.MAX, 2 * Wheel.MIN + 1, 2 * Wheel.MAX + 1));
+        out.add(tip("wheel_water"));
+        out.add(tip("wheel_friction", Math.round(WheelBlockEntity.frictionOf(WheelBlockEntity.massOf(Wheel.MIN))),
+                Math.round(WheelBlockEntity.frictionOf(WheelBlockEntity.massOf(Wheel.MAX)))));
+    }
 }

@@ -35,4 +35,10 @@ public class BaffleBlock extends Block {
     protected boolean isPathfindable(BlockState state, net.minecraft.world.level.pathfinder.PathComputationType type) {
         return false;
     }
+
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        tooltip.add(KineticBlock.tip("baffle").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
 }

@@ -76,4 +76,9 @@ public class TestLoadBlock extends KineticBlock {
         if (player instanceof net.minecraft.server.level.ServerPlayer sp && level instanceof ServerLevel sl) TestBench.sendView(sp, sl, pos);
         return InteractionResult.CONSUME;
     }
+
+    @Override
+    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
+        out.add(tip("load", 0, TestBench.MAX_TORQUE, 0, TestBench.MAX_DRAG));
+    }
 }

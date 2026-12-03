@@ -85,7 +85,17 @@ public class WheelBlockEntity extends KineticBlockEntity {
 
     /** What its bearings take to keep it turning (N·m): heavier wheels, more. */
     public double friction() {
-        return BEARING * mass() * G * JOURNAL;
+        return frictionOf(mass());
+    }
+
+    /** An assembled wheel's mass (kg) at this radius. */
+    public static double massOf(int radius) {
+        return HUB_MASS + Wheel.ring(radius).size() * PADDLE_MASS;
+    }
+
+    /** Bearing friction (N·m) for a wheel of this mass. */
+    public static double frictionOf(double mass) {
+        return BEARING * mass * G * JOURNAL;
     }
 
     private Direction.Axis axis() {

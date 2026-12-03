@@ -76,6 +76,14 @@ public class ShaftBlock extends KineticBlock {
     }
 
     @Override
+    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
+        out.add(tip("shears", rating));
+        if (gear == Gear.SMALL) out.add(tip("cog_small"));
+        if (gear == Gear.LARGE) out.add(tip("cog_large"));
+        out.add(tip("body", inertia, friction));
+    }
+
+    @Override
     public Gear gear() {
         return gear;
     }

@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public class GearboxBlock extends KineticBlock {
     public static final MapCodec<GearboxBlock> CODEC = simpleCodec(GearboxBlock::new);
 
+    public static final double INERTIA = 2, RATING = 1000, FRICTION = 4;
+
     public GearboxBlock(Properties properties) {
         super(properties);
     }
@@ -38,12 +40,19 @@ public class GearboxBlock extends KineticBlock {
     }
 
     @Override
+    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
+        out.add(tip("shears", RATING));
+        out.add(tip("gearbox"));
+        out.add(tip("body", INERTIA, FRICTION));
+    }
+
+    @Override
     public boolean turns() {
         return false;
     }
 
     @Override
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        return new Kinetics.Part(pos.asLong(), 2, 1000, 0, 0, 4);
+        return new Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, FRICTION);
     }
 }

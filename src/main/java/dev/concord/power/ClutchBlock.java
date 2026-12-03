@@ -34,6 +34,8 @@ public class ClutchBlock extends KineticBlock {
     public static final BooleanProperty ENGAGED = BooleanProperty.create("engaged");
     public static final MapCodec<ClutchBlock> CODEC = simpleCodec(ClutchBlock::new);
 
+    public static final double INERTIA = 1, RATING = 1200, FRICTION = 2;
+
     public ClutchBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ENGAGED, true));
@@ -67,13 +69,21 @@ public class ClutchBlock extends KineticBlock {
     }
 
     @Override
+    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
+        out.add(tip("shears", RATING));
+        out.add(tip("clutch_side"));
+        out.add(tip("clutch_use"));
+        out.add(tip("body", INERTIA, FRICTION));
+    }
+
+    @Override
     public boolean turns() {
         return false;
     }
 
     @Override
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        return new Kinetics.Part(pos.asLong(), 1, 1200, 0, 0, 2);
+        return new Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, FRICTION);
     }
 
     @Override

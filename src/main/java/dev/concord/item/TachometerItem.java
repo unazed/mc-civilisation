@@ -83,4 +83,10 @@ public class TachometerItem extends Item {
         }
         return out.line("concord.power.label.network", dev.concord.power.Readout.value(Component.translatable("concord.power.parts", n.size())));
     }
+
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context, java.util.List<Component> tooltip,
+                                net.minecraft.world.item.TooltipFlag flag) {
+        tooltip.add(KineticBlock.tip("tachometer").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
 }

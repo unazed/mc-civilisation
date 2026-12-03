@@ -12,6 +12,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** The test engine's and test load's screen: what's set, what it's doing, and changes to it. */
 public final class TestBench {
     private static final double RPM = 2 * Math.PI / 60;
+    /** What the screen can set: torque (N·m) for both, an engine's free speed (rpm), a load's drag (N·m per rpm). */
+    public static final double MAX_TORQUE = 100000, MIN_FREE = 0.1, MAX_FREE = 1000, MAX_DRAG = 10000;
 
     private TestBench() {
     }
@@ -55,8 +57,8 @@ public final class TestBench {
         double first = be.first(), second = be.second();
         boolean reverse = be.reverse();
         switch (p.field()) {
-            case "first" -> first = clamp(p.value(), 0, 100000);
-            case "second" -> second = engine ? clamp(p.value(), 0.1, 1000) : clamp(p.value(), 0, 10000);
+            case "first" -> first = clamp(p.value(), 0, MAX_TORQUE);
+            case "second" -> second = engine ? clamp(p.value(), MIN_FREE, MAX_FREE) : clamp(p.value(), 0, MAX_DRAG);
             case "reverse" -> reverse = !reverse;
             default -> {
                 return;

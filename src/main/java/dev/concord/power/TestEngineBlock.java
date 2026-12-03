@@ -74,4 +74,10 @@ public class TestEngineBlock extends KineticBlock {
         if (player instanceof net.minecraft.server.level.ServerPlayer sp && level instanceof ServerLevel sl) TestBench.sendView(sp, sl, pos);
         return net.minecraft.world.InteractionResult.CONSUME;
     }
+
+    @Override
+    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
+        out.add(tip("engine", 0, TestBench.MAX_TORQUE, TestBench.MIN_FREE, TestBench.MAX_FREE));
+        out.add(tip("engine_brakes"));
+    }
 }

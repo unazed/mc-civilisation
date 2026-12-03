@@ -2,7 +2,12 @@ package dev.concord.power;
 
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -21,6 +26,41 @@ public abstract class KineticBlock extends Block implements EntityBlock {
 
     protected KineticBlock(Properties properties) {
         super(properties);
+    }
+
+    /** Its tooltip past the name: what it's rated for, how it's used, its numbers. */
+    protected void tips(java.util.List<Component> out) {
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> tooltip, TooltipFlag flag) {
+        java.util.List<Component> out = new java.util.ArrayList<>();
+        tips(out);
+        for (Component c : out) tooltip.add(c.copy().withStyle(ChatFormatting.GRAY));
+    }
+
+    /** A tooltip line, `concord.power.tip.<key>`; numbers go through {@link #num}. */
+    public static Component tip(String key, Object... args) {
+        Object[] a = args.clone();
+        for (int i = 0; i < a.length; i++) if (a[i] instanceof Number n) a[i] = num(n.doubleValue());
+        return Component.translatable("concord.power.tip." + key, a);
+    }
+
+    /** 0.5, 1200, 100 000: grouped in threes past four digits, up to two decimals, no trailing zeros. */
+    public static String num(double v) {
+        String s = java.math.BigDecimal.valueOf(v).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        int dot = s.indexOf('.');
+        String whole = dot < 0 ? s : s.substring(0, dot), rest = dot < 0 ? "" : s.substring(dot);
+        if (whole.replace("-", "").length() > 4) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < whole.length(); i++) {
+                int left = whole.length() - i;
+                if (i > 0 && left % 3 == 0 && whole.charAt(i - 1) != '-') b.append(' ');
+                b.append(whole.charAt(i));
+            }
+            whole = b.toString();
+        }
+        return whole + rest;
     }
 
     /** The axis its turning part turns on (its speed is about that axis' positive direction), or null. */
