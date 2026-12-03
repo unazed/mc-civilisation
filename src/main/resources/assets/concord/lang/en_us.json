@@ -1090,6 +1090,7 @@
   "concord.mark.mine": "A Mine has nothing to mark: it works its whole chunk.",
   "item.concord.thermometer": "Thermometer",
   "concord.thermometer.reading": "%s: %s °C",
+  "concord.thermometer.air": "Air: %s °C",
   "concord.heat.line": "In %s · lost %s · room %s °C",
   "concord.heat.series.fire": "Fire",
   "concord.heat.series.heated": "Heated",

@@ -53,7 +53,7 @@ public class MachineMenu extends AbstractContainerMenu {
     public static final int CHART_H = 90;
 
     public static int chartY() {
-        return middle(Kind.FIREBOX) + 44;
+        return middle(Kind.FIREBOX) + 50;
     }
 
     /** A firebox's screen is wider, for its chart; the inventory sits in the middle of it. */

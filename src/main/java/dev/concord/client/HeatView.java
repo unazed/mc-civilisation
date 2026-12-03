@@ -17,8 +17,13 @@ public final class HeatView {
     public static void readout(Minecraft mc) {
         if (mc.player == null || mc.level == null) return;
         if (!mc.player.getMainHandItem().is(ConcordRegistry.THERMOMETER.get()) && !mc.player.getOffhandItem().is(ConcordRegistry.THERMOMETER.get())) return;
-        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
-        if (!(mc.level.getBlockEntity(hit.getBlockPos()) instanceof HeatBody b)) return;
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+                || !(mc.level.getBlockEntity(hit.getBlockPos()) instanceof HeatBody b)) {
+            // Nothing with a temperature of its own aimed at: the outside air where you stand.
+            double air = dev.concord.heat.Heat.ambient(mc.level, mc.player.blockPosition()) - 273.15;
+            mc.player.displayClientMessage(Component.translatable("concord.thermometer.air", String.format(Locale.ROOT, "%.0f", air)), true);
+            return;
+        }
         mc.player.displayClientMessage(Component.translatable("concord.thermometer.reading",
                 mc.level.getBlockState(hit.getBlockPos()).getBlock().getName(), String.format(Locale.ROOT, "%.0f", b.temperature() - 273.15)), true);
     }
