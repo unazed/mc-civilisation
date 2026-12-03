@@ -21,6 +21,55 @@ public final class RoomCheck {
      * already found isn't scanned again. If none is enclosed, returns the most informative failure.
      */
     public static RoomScanner.Result around(Level level, BlockPos controller, int maxVolume) {
+        RoomScanner.Result r = anywhere(level, controller, maxVolume);
+        return r.ok() ? inClaim(level, controller, r) : r;
+    }
+
+    /**
+     * An enclosed room is only a structure's while all of it, walls included, is on the claim its
+     * controller is in (so nothing outside the claim's protection can open it up): else OUTSIDE_CLAIM.
+     * A Town Hall not yet founded goes by the claim founding would make; a controller on no claim isn't checked.
+     */
+    static RoomScanner.Result inClaim(Level level, BlockPos controller, RoomScanner.Result r) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel sl)) return r;
+        java.util.function.LongPredicate claimed = claim(sl, controller);
+        if (claimed == null) return r;
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (long c : r.cells()) {
+            int x = RoomScanner.unpackX(c), z = RoomScanner.unpackZ(c);
+            // A cell on a chunk's edge has its wall in the next chunk.
+            int x0 = (x - 1) >> 4, x1 = (x + 1) >> 4, z0 = (z - 1) >> 4, z1 = (z + 1) >> 4;
+            for (int cx = x0; cx <= x1; cx++) {
+                for (int cz = z0; cz <= z1; cz++) {
+                    long chunk = net.minecraft.world.level.ChunkPos.asLong(cx, cz);
+                    if (seen.add(chunk) && !claimed.test(chunk)) {
+                        return new RoomScanner.Result(RoomScanner.Outcome.OUTSIDE_CLAIM, r.volume(), r.doors(), r.cells());
+                    }
+                }
+            }
+        }
+        return r;
+    }
+
+    /** Whether a chunk is on the claim a controller is in, or null when it's on none. */
+    public static java.util.function.LongPredicate claim(net.minecraft.server.level.ServerLevel level, BlockPos controller) {
+        dev.concord.data.ConcordData data = dev.concord.data.ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        var owner = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller));
+        if (owner.isPresent()) {
+            var id = owner.get().id();
+            return chunk -> data.claimOwner(dim, chunk).filter(o -> o.id().equals(id)).isPresent();
+        }
+        if (level.getBlockState(controller).getBlock() instanceof dev.concord.block.TownHallBlock) {
+            java.util.Set<Long> start = new java.util.HashSet<>();
+            for (long c : SettlementService.startingClaim(controller)) start.add(c);
+            return start::contains;
+        }
+        return null;
+    }
+
+    /** {@link #around} without the claim: for what only needs the room (heat). */
+    public static RoomScanner.Result anywhere(Level level, BlockPos controller, int maxVolume) {
         RoomScanner.CellQuery query = (x, y, z) -> cellAt(level, new BlockPos(x, y, z));
         RoomScanner.Result best = new RoomScanner.Result(RoomScanner.Outcome.NO_SPACE, 0, 0), room = null;
         for (Direction d : Direction.values()) {
@@ -45,7 +94,8 @@ public final class RoomCheck {
             case LEAKS -> 1;
             case TOO_BIG -> 2;
             case NO_DOOR -> 3;
-            case ENCLOSED -> 4;
+            case OUTSIDE_CLAIM -> 4;
+            case ENCLOSED -> 5;
         };
     }
 

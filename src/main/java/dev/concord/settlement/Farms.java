@@ -70,14 +70,21 @@ public final class Farms {
         return level.getBlockState(pos).getBlock() instanceof FarmBlock;
     }
 
-    /** Every plot in range (loaded chunks only): what the marking tool may include. */
+    /** Whether a column is on the farm's claim (always, for a farm on none): its range is clipped to it. */
+    public static java.util.function.LongPredicate claim(Level level, BlockPos controller) {
+        java.util.function.LongPredicate c = level instanceof ServerLevel sl ? RoomCheck.claim(sl, controller) : null;
+        return c != null ? c : chunk -> true;
+    }
+
+    /** Every plot in range and on the farm's claim (loaded chunks only): what the marking tool may include. */
     public static Set<Long> space(Level level, BlockPos controller) {
         Box r = range(controller);
+        java.util.function.LongPredicate claimed = claim(level, controller);
         Set<Long> out = new HashSet<>();
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int x = r.minX(); x <= r.maxX(); x++) {
             for (int z = r.minZ(); z <= r.maxZ(); z++) {
-                if (!level.isLoaded(p.set(x, controller.getY(), z))) continue;
+                if (!level.isLoaded(p.set(x, controller.getY(), z)) || !claimed.test(ChunkPos.asLong(x >> 4, z >> 4))) continue;
                 for (int y = r.minY(); y <= r.maxY(); y++) {
                     if (isPlot(level, p.set(x, y, z))) out.add(RoomScanner.pack(x, y, z));
                 }
@@ -86,14 +93,16 @@ public final class Farms {
         return out;
     }
 
-    /** The plots a farm works: farmland inside its saved boxes and its range. */
+    /** The plots a farm works: farmland inside its saved boxes, its range and its claim. */
     public static Set<Long> plots(Level level, ConcordData data, String dim, BlockPos controller) {
         Box r = range(controller);
+        java.util.function.LongPredicate claimed = claim(level, controller);
         Set<Long> out = new HashSet<>();
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (Box b : data.marks(dim, controller)) {
             for (int x = Math.max(b.minX(), r.minX()); x <= Math.min(b.maxX(), r.maxX()); x++) {
                 for (int z = Math.max(b.minZ(), r.minZ()); z <= Math.min(b.maxZ(), r.maxZ()); z++) {
+                    if (!claimed.test(ChunkPos.asLong(x >> 4, z >> 4))) continue;
                     for (int y = Math.max(b.minY(), r.minY()); y <= Math.min(b.maxY(), r.maxY()); y++) {
                         if (level.isLoaded(p.set(x, y, z)) && isPlot(level, p)) out.add(RoomScanner.pack(x, y, z));
                     }

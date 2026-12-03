@@ -177,7 +177,7 @@ public final class Heat {
         Room r = ROOMS.get(pos.asLong());
         if (r != null && now >= r.at && now - r.at < ROOM_FRESH) return r;
         double ambient = ambient(level, pos);
-        RoomScanner.Result found = dev.concord.settlement.RoomCheck.around(level, pos, dev.concord.ConcordConfig.MAX_ROOM_VOLUME.get());
+        RoomScanner.Result found = dev.concord.settlement.RoomCheck.anywhere(level, pos, dev.concord.ConcordConfig.MAX_ROOM_VOLUME.get());
         // A sealed space holds heat and smoke as well as a room with a door does.
         if (!found.ok() && found.outcome() != RoomScanner.Outcome.NO_DOOR) {
             r = new Room(Long.MIN_VALUE, 0, 0, ambient, now, 0, new long[0]);

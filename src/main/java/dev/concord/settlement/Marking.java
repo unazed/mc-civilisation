@@ -226,7 +226,7 @@ public final class Marking {
             }
             // Boxes keep their footprint (farmland tilled in it later counts) but are trimmed to
             // their plots' heights and the range, so they don't cover other structures' rooms.
-            merged = farmBoxes(room.get(), draft, Farms.range(controller));
+            merged = farmBoxes(room.get(), draft, Farms.range(controller), Farms.claim(level, controller));
             Farms.forget(level, controller);
         } else {
             // Re-split the covered room cells into as few boxes as fit: adjacent boxes join, and
@@ -247,9 +247,9 @@ public final class Marking {
         sync(player, level, controller, room.get());
     }
 
-    private static List<Box> farmBoxes(Set<Long> plots, List<Box> draft, Box range) {
+    private static List<Box> farmBoxes(Set<Long> plots, List<Box> draft, Box range, java.util.function.LongPredicate claimed) {
         List<Box> out = new ArrayList<>();
-        for (Box b : draft) {
+        for (Box b : onClaim(draft, claimed)) {
             int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
             for (long p : RoomBoxes.clip(plots, List.of(b))) {
                 lo = Math.min(lo, RoomScanner.unpackY(p));
@@ -259,6 +259,33 @@ public final class Marking {
             Box t = new Box(Math.max(b.minX(), range.minX()), lo, Math.max(b.minZ(), range.minZ()),
                     Math.min(b.maxX(), range.maxX()), hi, Math.min(b.maxZ(), range.maxZ()));
             if (t.minX() <= t.maxX() && t.minZ() <= t.maxZ()) out.add(t);
+        }
+        return out;
+    }
+
+    /** Boxes cut to the claim: each split along chunk lines, keeping runs of claimed chunks along x. */
+    private static List<Box> onClaim(List<Box> boxes, java.util.function.LongPredicate claimed) {
+        List<Box> out = new ArrayList<>();
+        for (Box b : boxes) {
+            boolean all = true;
+            for (int cx = b.minX() >> 4; all && cx <= b.maxX() >> 4; cx++)
+                for (int cz = b.minZ() >> 4; all && cz <= b.maxZ() >> 4; cz++) all = claimed.test(ChunkPos.asLong(cx, cz));
+            if (all) {
+                out.add(b);
+                continue;
+            }
+            for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+                int z0 = Math.max(b.minZ(), cz << 4), z1 = Math.min(b.maxZ(), (cz << 4) + 15);
+                int run = Integer.MIN_VALUE;
+                for (int cx = b.minX() >> 4; cx <= (b.maxX() >> 4) + 1; cx++) {
+                    boolean in = cx <= b.maxX() >> 4 && claimed.test(ChunkPos.asLong(cx, cz));
+                    if (in && run == Integer.MIN_VALUE) run = Math.max(b.minX(), cx << 4);
+                    if (!in && run != Integer.MIN_VALUE) {
+                        out.add(new Box(run, b.minY(), z0, Math.min(b.maxX(), (cx << 4) - 1), b.maxY(), z1));
+                        run = Integer.MIN_VALUE;
+                    }
+                }
+            }
         }
         return out;
     }

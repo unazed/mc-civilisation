@@ -29,9 +29,10 @@ public final class RoomScanner {
     }
 
     /** TOO_BIG: the fill hit the size limit before finding walls all round (say, a cave). */
-    public enum Outcome { ENCLOSED, LEAKS, TOO_BIG, NO_DOOR, NO_SPACE }
+    /** OUTSIDE_CLAIM: enclosed, but the room or its walls reach past the claim its controller is in (set by RoomCheck, not the scan). */
+    public enum Outcome { ENCLOSED, LEAKS, TOO_BIG, NO_DOOR, NO_SPACE, OUTSIDE_CLAIM }
 
-    /** cells holds the room's open cells (packed with {@link #pack}) when the outcome is ENCLOSED or NO_DOOR, else is empty. */
+    /** cells holds the room's open cells (packed with {@link #pack}) when the outcome is ENCLOSED, NO_DOOR or OUTSIDE_CLAIM, else is empty. */
     public record Result(Outcome outcome, int volume, int doors, Set<Long> cells) {
         public Result(Outcome outcome, int volume, int doors) {
             this(outcome, volume, doors, Set.of());

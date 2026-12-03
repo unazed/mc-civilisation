@@ -73,6 +73,7 @@ public final class SettlementService {
             case LEAKS -> Optional.of(Component.translatable("concord.found.leaks"));
             case TOO_BIG -> Optional.of(Component.translatable("concord.found.too_big", ConcordConfig.MAX_ROOM_VOLUME.get()));
             case NO_SPACE -> Optional.of(Component.translatable("concord.found.no_space"));
+            case OUTSIDE_CLAIM -> Optional.of(Component.translatable("concord.found.outside_claim"));
         };
     }
 

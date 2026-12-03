@@ -876,6 +876,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   anyone else gets the old status line. People's Status column is `Villagers.doing` (`Work.status`),
   with the job's own word while at work. Job priority is a signed number (`JobAllocation.LOW` −9 to
   `HIGH` 9, 0 by default; saved as "prio", old low/normal/high load as −1/0/+1).
+- **Structures stay on their claim** (the owner's rule): `RoomCheck.around` gives OUTSIDE_CLAIM for an
+  enclosed room whose cells or walls reach a chunk not on its controller's claim (`RoomCheck.claim`; an
+  unfounded Town Hall goes by `startingClaim`, a controller on no claim isn't checked). `RoomCheck.anywhere`
+  skips it (heat rooms). A farm's range is clipped to its claim (`Farms.space`, `plots`, `Farms.claim`)
+  and saved farm boxes are cut to it along chunk lines (`Marking.onClaim`). Largest room wins
+  (`around`); stairs, slabs, walls, fences, gates and bars are building, not furniture.
 - **Everything is path-based.** A `Destination` is blocks plus stand spots; only complete paths count.
   Unloaded villagers are judged from the Town Hall's working space (`Access.hallKey`).
 - **Villagers** idle around the Town Hall, or around their farm by day while farming.
