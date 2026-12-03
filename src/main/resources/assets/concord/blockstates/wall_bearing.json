@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "concord:block/wall_bearing"
+    },
+    "axis=z": {
+      "model": "concord:block/wall_bearing",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "concord:block/wall_bearing",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

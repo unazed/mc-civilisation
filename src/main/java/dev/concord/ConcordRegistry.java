@@ -100,6 +100,10 @@ public final class ConcordRegistry {
             () -> new dev.concord.power.FantailBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 3.0f)
                     .sound(SoundType.WOOD).noOcclusion()));
 
+    public static final DeferredBlock<dev.concord.power.WallBearingBlock> WALL_BEARING = BLOCKS.register("wall_bearing",
+            () -> new dev.concord.power.WallBearingBlock(BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(2.0f, 6.0f)
+                    .sound(SoundType.STONE).requiresCorrectToolForDrops()));
+
     public static final DeferredBlock<dev.concord.power.TestEngineBlock> TEST_ENGINE = BLOCKS.register("test_engine",
             () -> new dev.concord.power.TestEngineBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
                     .sound(SoundType.METAL)));
@@ -216,6 +220,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> LARGE_COGWHEEL_ITEM = ITEMS.registerSimpleBlockItem("large_cogwheel", LARGE_COGWHEEL);
     public static final DeferredItem<BlockItem> GEARBOX_ITEM = ITEMS.registerSimpleBlockItem("gearbox", GEARBOX);
     public static final DeferredItem<BlockItem> CLUTCH_ITEM = ITEMS.registerSimpleBlockItem("clutch", CLUTCH);
+    public static final DeferredItem<BlockItem> WALL_BEARING_ITEM = ITEMS.registerSimpleBlockItem("wall_bearing", WALL_BEARING);
     public static final DeferredItem<BlockItem> FREEWHEEL_ITEM = ITEMS.registerSimpleBlockItem("freewheel", FREEWHEEL);
     public static final DeferredItem<BlockItem> FANTAIL_ITEM = ITEMS.registerSimpleBlockItem("fantail", FANTAIL);
     public static final DeferredItem<BlockItem> TEST_ENGINE_ITEM = ITEMS.registerSimpleBlockItem("test_engine", TEST_ENGINE);
@@ -294,6 +299,7 @@ public final class ConcordRegistry {
                         out.accept(GEARBOX_ITEM);
                         out.accept(CLUTCH_ITEM);
                         out.accept(FREEWHEEL_ITEM);
+                        out.accept(WALL_BEARING_ITEM);
                         out.accept(TEST_ENGINE_ITEM);
                         out.accept(TEST_LOAD_ITEM);
                         out.accept(WATER_WHEEL_ITEM);
@@ -355,7 +361,7 @@ public final class ConcordRegistry {
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.KineticBlockEntity>> KINETIC_ENTITY =
             BLOCK_ENTITIES.register("kinetic", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
-                    .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(), CLUTCH.get(), FREEWHEEL.get()).build(null));
+                    .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(), CLUTCH.get(), FREEWHEEL.get(), WALL_BEARING.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.TestBenchBlockEntity>> TEST_ENTITY =
