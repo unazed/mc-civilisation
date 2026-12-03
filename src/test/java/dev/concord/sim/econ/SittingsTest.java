@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Sitting edges the golden traces never reached. */
 class SittingsTest {
@@ -75,5 +76,21 @@ class SittingsTest {
                 new Trace.Food(0, "lean", 100, 3, 1, 0.1),
                 new Trace.Food(0, "rich", 100, 8, 1, 0.9)));
         assertEquals(1, asked.get(0)[0]);
+    }
+
+    @Test
+    void variedEatsEveryFoodInProportionToItsStock() {
+        // 30 servings of bread to 10 of carrots: a sitting of 1.5 takes about three times the bread.
+        List<int[]> asked = draws(0, 1.5, "varied", List.of(
+                new Trace.Food(0, "bread", 300, 5, 10, 0.5),
+                new Trace.Food(0, "carrot", 100, 3, 10, 0.3)));
+        int bread = 0, carrot = 0;
+        for (int[] d : asked) {
+            if (d[0] == 0) bread += d[1];
+            else carrot += d[1];
+        }
+        assertTrue(carrot > 0, "carrots eaten too");
+        assertEquals(15, bread + carrot);
+        assertEquals(3.0, bread / (double) carrot, 0.8);
     }
 }

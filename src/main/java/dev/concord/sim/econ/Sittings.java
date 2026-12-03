@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -142,6 +143,35 @@ public final class Sittings {
                 : Comparator.comparingDouble((Integer i) -> lots.get(i).plainness()).thenComparingDouble(i -> lots.get(i).points()));
 
         List<Trace.Draw> draws = new ArrayList<>();
+        if (settlement.foodOrder().equals("varied")) {
+            // Some of every food, in proportion to how many servings of each there are, so they all
+            // run down together; what that leaves short is made up in the plainest-first order below.
+            double need = total - servings, have = 0;
+            Map<String, Double> byItem = new LinkedHashMap<>();
+            for (int i : order) {
+                Trace.Food f = lots.get(i);
+                double sv = f.count() / f.portion();
+                byItem.merge(f.item(), sv, Double::sum);
+                have += sv;
+            }
+            if (need > 1e-9 && have > 0) {
+                Map<String, Double> left = new HashMap<>();
+                for (var e : byItem.entrySet()) left.put(e.getKey(), Math.min(e.getValue(), need * e.getValue() / have));
+                for (int i : order) {
+                    Trace.Food f = lots.get(i);
+                    double want = left.getOrDefault(f.item(), 0.0);
+                    int take = (int) Math.min(f.count(), Math.floor(want * f.portion() + 1e-9));
+                    if (take <= 0) continue;
+                    FoodStore.Taken got = store.take(i, take);
+                    int n = got.got();
+                    draws.add(new Trace.Draw(f.stockpile(), f.item(), take, n, n <= 0 ? Double.NaN : got.value()));
+                    if (n <= 0) continue;
+                    left.put(f.item(), want - n / f.portion());
+                    servings += n / f.portion();
+                    points += n * f.points();
+                }
+            }
+        }
         for (int i : order) {
             Trace.Food f = lots.get(i);
             if (servings >= total - 1e-9) break;

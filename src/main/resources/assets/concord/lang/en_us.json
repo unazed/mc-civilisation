@@ -176,6 +176,8 @@
   "concord.policy.food_order.cheapest.desc": "Eats plain food (low saturation, like bread) first and saves the rich food.",
   "concord.policy.food_order.filling": "Most filling first",
   "concord.policy.food_order.filling.desc": "Eats the most nutritious items first, so fewer items are used per meal.",
+  "concord.policy.food_order.varied": "Varied",
+  "concord.policy.food_order.varied.desc": "Eats some of every food at each meal, in proportion to how much of each there is, so they all run down together.",
   "concord.configuration.villagers": "Villagers",
   "concord.configuration.startingVillagers": "Starting villagers (capital)",
   "concord.configuration.physicalCap": "Villagers in the world per settlement",

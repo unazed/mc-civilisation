@@ -20,7 +20,7 @@ public final class Policies {
     /** Who eats first when there isn't enough food for everyone. */
     public static final Policy PORTIONING = new Policy("portioning", List.of("fair", "tenure", "hungriest"), "fair");
     /** Which foods are eaten first. */
-    public static final Policy FOOD_ORDER = new Policy("food_order", List.of("cheapest", "filling"), "cheapest");
+    public static final Policy FOOD_ORDER = new Policy("food_order", List.of("cheapest", "filling", "varied"), "cheapest");
 
     public static final List<Policy> ALL = List.of(PORTIONING, FOOD_ORDER);
 
