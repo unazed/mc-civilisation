@@ -228,6 +228,11 @@ public final class FluidNetwork {
         return pipes.get(pipe).b;
     }
 
+    /** Sets a pipe's flow now (kg/s, a to b): what it carried before a rebuild. */
+    public void flow(int pipe, double kgPerSecond) {
+        pipes.get(pipe).flow = kgPerSecond;
+    }
+
     /** Mass flow from a to b (kg/s). */
     public double flow(int pipe) {
         return pipes.get(pipe).flow;

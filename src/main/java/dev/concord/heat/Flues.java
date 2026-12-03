@@ -45,6 +45,8 @@ public final class Flues {
 
     private static final class Net {
         FlueGraph.Built b;
+        /** What it was built from: the same means the old network carries on untouched. */
+        String sig = "";
         Map<Long, BlockPos> fireboxes = new HashMap<>();
         /** Readings by node and pipe: game hours, Pa, g/s, °C, smoke %. */
         final Map<Long, Readings> readings = new HashMap<>();
@@ -99,8 +101,14 @@ public final class Flues {
     /** Every firebox with a flue beside it and what's joined to it, as networks; temperatures carried over from the old ones. */
     private static List<Net> build(ServerLevel level, List<Net> old) {
         Map<Long, Double> warm = new HashMap<>();
+        Map<String, Double> flows = new HashMap<>();
+        Map<String, Net> bySig = new HashMap<>();
         if (old != null) {
-            for (Net n : old) n.b.cellOf.forEach((node, c) -> warm.put(c, n.b.net.temperature(node)));
+            for (Net n : old) {
+                bySig.put(n.sig, n);
+                n.b.cellOf.forEach((node, c) -> warm.put(c, n.b.net.temperature(node)));
+                n.b.path.forEach((pipe, path) -> flows.put(path.get(0) + ">" + path.get(path.size() - 1), n.b.net.flow(pipe)));
+            }
         }
         List<Net> out = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
@@ -140,13 +148,32 @@ public final class Flues {
                 BlockPos q = pos(c);
                 return level.isLoaded(q) && !level.getBlockState(q).isCollisionShapeFullBlock(level, q);
             }, ambient);
+            n.sig = signature(cells, fronts, n.b.vents.keySet());
+            Net same = bySig.get(n.sig);
+            if (same != null) {
+                out.add(same); // nothing changed: keep it running as it was
+                continue;
+            }
+            // Something changed: carry over each node's temperature and each pipe's flow, so it doesn't start from still.
             n.b.cellOf.forEach((node, c) -> {
                 Double t = warm.get(c);
                 if (t != null) n.b.net.warm(node, t);
             });
+            n.b.path.forEach((pipe, path) -> {
+                Double q = flows.get(path.get(0) + ">" + path.get(path.size() - 1));
+                if (q != null) n.b.net.flow(pipe, q);
+            });
             out.add(n);
         }
         return out;
+    }
+
+    private static String signature(Map<Long, FlueGraph.Cell> cells, Map<Long, Long> fronts, Set<Long> vents) {
+        StringBuilder b = new StringBuilder();
+        new java.util.TreeMap<>(cells).forEach((c, v) -> b.append(c).append(':').append(v.bore()).append('/').append(v.open()).append(';'));
+        new java.util.TreeMap<>(fronts).forEach((f, m) -> b.append('F').append(f).append('>').append(m).append(';'));
+        new java.util.TreeSet<>(vents).forEach(v -> b.append('V').append(v).append(';'));
+        return b.toString();
     }
 
     /** Steps every network a second, then shows them to whoever holds the gauge; called by Heat before its own step. */

@@ -705,7 +705,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   neighbour, if open. `sim/flows/FlueGraph` (pure, `FlueGraphTest`) turns cells into a
   `FluidNetwork` (runs collapse between key cells; a firebox is a junction fed through its grate,
   loss `GRATE_LOSS` 650 / open², so 5 m of 0.2 m at 600 °C draws about 7 g/s); `heat/Flues` builds
-  them from fireboxes with a flue beside them (rebuilt on a flue change and every 30 s, temperatures kept)
+  them from fireboxes with a flue beside them (rebuilt on a flue change and every 30 s; an unchanged one carries on as it was, a changed one keeps temperatures and flows)
   and steps them a second before Heat: the fire holds its node at the firebox's temperature, the
   grate's flow is the fire's air (at least 0.3 of an open grate's from the room, its smoke spilling
   back: a cold chimney smokes until it warms; `FireboxBlockEntity.spill`), its exhaust's heat goes up
