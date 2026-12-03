@@ -22,6 +22,40 @@ public final class StressView {
     private StressView() {
     }
 
+    /** What the labels show: load, speed, torque, power. Sneak and hit with the tachometer to cycle. */
+    private static final String[] MODES = {"load", "speed", "torque", "power"};
+    private static int mode;
+
+    public static void cycle(Minecraft mc) {
+        mode = (mode + 1) % MODES.length;
+        mc.gui.setOverlayMessage(Component.translatable("concord.power.showing",
+                Component.translatable("concord.power.mode." + MODES[mode])), false);
+    }
+
+    /** The network under the crosshair (its parts), or null when it's on none: that one's drawn fully, the rest faint. */
+    private static java.util.Set<Long> focus(Minecraft mc, java.util.Map<Long, StressPayload.Entry> parts) {
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
+        long start = hit.getBlockPos().asLong();
+        if (!parts.containsKey(start)) return null;
+        java.util.Map<Long, java.util.List<Long>> adj = new java.util.HashMap<>();
+        for (StressPayload.Link l : ClientState.stressLinks()) {
+            adj.computeIfAbsent(l.a().asLong(), k -> new java.util.ArrayList<>()).add(l.b().asLong());
+            adj.computeIfAbsent(l.b().asLong(), k -> new java.util.ArrayList<>()).add(l.a().asLong());
+        }
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        java.util.ArrayDeque<Long> q = new java.util.ArrayDeque<>();
+        q.add(start);
+        seen.add(start);
+        while (!q.isEmpty()) {
+            for (long n : adj.getOrDefault(q.poll(), java.util.List.of())) if (seen.add(n)) q.add(n);
+        }
+        return seen;
+    }
+
+    private static float[] faint(float[] c) {
+        return new float[]{c[0] * 0.3f, c[1] * 0.3f, c[2] * 0.3f};
+    }
+
     private static boolean holding(Minecraft mc) {
         return mc.player != null && (mc.player.getMainHandItem().is(ConcordRegistry.TACHOMETER.get())
                 || mc.player.getOffhandItem().is(ConcordRegistry.TACHOMETER.get()));
@@ -55,12 +89,17 @@ public final class StressView {
         java.util.Set<Long> jam = new java.util.HashSet<>();
         for (BlockPos j : ClientState.jams()) jam.add(j.asLong());
         boolean on = (System.currentTimeMillis() / 300) % 2 == 0;
+        java.util.Set<Long> focus = focus(mc, parts);
         for (StressPayload.Link l : ClientState.stressLinks()) {
             StressPayload.Entry a = parts.get(l.a().asLong()), b = parts.get(l.b().asLong());
             if (a == null || b == null) continue;
             float[] ca = colour(a.load()), cb = colour(b.load());
             if (jam.contains(l.a().asLong()) && jam.contains(l.b().asLong())) {
                 ca = cb = on ? new float[]{1f, 1f, 1f} : new float[]{1f, 0.15f, 0.15f};
+            }
+            if (focus != null && !focus.contains(l.a().asLong())) {
+                ca = faint(ca);
+                cb = faint(cb);
             }
             float x1 = l.a().getX() + 0.5f, y1 = l.a().getY() + 0.5f, z1 = l.a().getZ() + 0.5f;
             float x2 = l.b().getX() + 0.5f, y2 = l.b().getY() + 0.5f, z2 = l.b().getZ() + 0.5f;
@@ -70,7 +109,7 @@ public final class StressView {
             v.addVertex(p, x2, y2, z2).setColor(cb[0], cb[1], cb[2], 1f).setNormal(p, dx / len, dy / len, dz / len);
         }
         buffers.endBatch(ConcordRenderTypes.XRAY_WIDE);
-        labels(pose, buffers, mc, parts);
+        labels(pose, buffers, mc, parts, focus);
     }
 
     /** How far from the camera a link's percentage is written (blocks). */
@@ -81,21 +120,22 @@ public final class StressView {
      * its two parts' loads, in that load's colour, facing the camera and drawn through everything.
      */
     private static void labels(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc,
-                               java.util.Map<Long, StressPayload.Entry> parts) {
+                               java.util.Map<Long, StressPayload.Entry> parts, java.util.Set<Long> focus) {
         var camera = mc.gameRenderer.getMainCamera();
         net.minecraft.world.phys.Vec3 eye = camera.getPosition();
         var font = mc.font;
         for (StressPayload.Link l : ClientState.stressLinks()) {
             StressPayload.Entry a = parts.get(l.a().asLong()), b = parts.get(l.b().asLong());
             if (a == null || b == null) continue;
+            if (focus != null && !focus.contains(l.a().asLong())) continue;
             float load = Math.max(a.load(), b.load());
-            if (!(load > 0)) continue;
+            if (mode == 0 && !(load > 0)) continue;
             double x = (l.a().getX() + l.b().getX()) / 2.0 + 0.5, y = (l.a().getY() + l.b().getY()) / 2.0 + 0.5,
                     z = (l.a().getZ() + l.b().getZ()) / 2.0 + 0.5;
             if (eye.distanceToSqr(x, y, z) > LABEL_RANGE * LABEL_RANGE) continue;
             float[] c = colour(load);
             int argb = 0xFF000000 | Math.round(c[0] * 255) << 16 | Math.round(c[1] * 255) << 8 | Math.round(c[2] * 255);
-            String text = Math.round(load * 100) + "%";
+            String text = label(a, b, load);
             pose.pushPose();
             pose.translate(x, y + 0.25, z);
             pose.mulPose(camera.rotation());
@@ -105,6 +145,22 @@ public final class StressView {
             pose.popPose();
         }
         buffers.endBatch();
+    }
+
+    /** A link's label in the current mode: its higher load, its speed (both ends if a gear changes it), torque or power. */
+    private static String label(StressPayload.Entry a, StressPayload.Entry b, float load) {
+        return switch (mode) {
+            case 1 -> {
+                long ra = Math.round(Math.abs(a.rpm())), rb = Math.round(Math.abs(b.rpm()));
+                yield ra == rb ? ra + " rpm" : ra + "→" + rb + " rpm";
+            }
+            case 2 -> Math.round(Math.max(a.torque(), b.torque())) + " N·m";
+            case 3 -> {
+                double w = Math.max(Math.abs(a.torque() * a.rpm()), Math.abs(b.torque() * b.rpm())) * 2 * Math.PI / 60;
+                yield String.format(java.util.Locale.ROOT, w >= 1000 ? "%.1f kW" : "%.0f W", w >= 1000 ? w / 1000 : w);
+            }
+            default -> Math.round(load * 100) + "%";
+        };
     }
 
     /** The aimed part's numbers, above the hotbar. */

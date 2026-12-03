@@ -97,6 +97,12 @@ public final class ConcordClient {
      */
     private static void onClickInput(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
+        if (event.isAttack() && mc.player != null && mc.player.isShiftKeyDown() && mc.player.getMainHandItem().is(ConcordRegistry.TACHOMETER.get())) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            StressView.cycle(mc);
+            return;
+        }
         if (!event.isAttack() || mc.player == null || !mc.player.isShiftKeyDown()
                 || !(mc.player.getMainHandItem().is(ConcordRegistry.MARKING_TOOL.get())
                 || mc.player.getOffhandItem().is(ConcordRegistry.MARKING_TOOL.get()))) {
