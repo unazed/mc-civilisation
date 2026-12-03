@@ -64,10 +64,12 @@ public record GranaryViewPayload(BlockPos pos, Header header, List<Row> rows) im
     }
 
     /** One food: its item id, how many are stored, its portion and its market. */
-    public record Row(String item, long stock, Portion portion, Market market) {
+    /** hall: how many of stock are in stockpiles the Town Hall takes meals from. */
+    public record Row(String item, long stock, long hall, Portion portion, Market market) {
         public static final StreamCodec<ByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Row::item,
                 ByteBufCodecs.VAR_LONG, Row::stock,
+                ByteBufCodecs.VAR_LONG, Row::hall,
                 Portion.STREAM_CODEC, Row::portion,
                 Market.STREAM_CODEC, Row::market,
                 Row::new);

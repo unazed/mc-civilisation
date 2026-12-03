@@ -37,6 +37,7 @@ public class GranaryScreen extends KitScreen {
             .unselectable()
             .empty(Component.translatable("concord.screen.granary.empty"))
             .column(new Table.Column<Row>(Component.translatable("concord.screen.granary.col.food"), 0, r -> name(r.item()))
+                    .colour(r -> r.stock() > 0 && r.hall() == 0 ? GREY : WHITE).tip(GranaryScreen::reachTip)
                     .sort(Comparator.comparing((Row r) -> name(r.item()))))
             .column(new Table.Column<Row>(Component.translatable("concord.screen.granary.col.stock"), 44, r -> String.valueOf(r.stock()))
                     .colour(r -> r.stock() > 0 ? WHITE : GREY).sort(Comparator.comparingLong(Row::stock)).right())
@@ -98,6 +99,13 @@ public class GranaryScreen extends KitScreen {
         if (Double.isInfinite(v)) return "∞";
         if (v >= 10 || Math.abs(v - Math.rint(v)) < 1e-9) return String.valueOf(Math.round(v));
         return String.format(Locale.ROOT, v < 1 ? "%.2f" : "%.1f", v);
+    }
+
+    /** Food the Town Hall can't (all) reach: in stockpiles it doesn't take meals from. */
+    private static List<Component> reachTip(Row r) {
+        if (r.stock() <= 0 || r.hall() >= r.stock()) return List.of();
+        if (r.hall() == 0) return List.of(Component.translatable("concord.screen.granary.tip.unreachable"));
+        return List.of(Component.translatable("concord.screen.granary.tip.part_reachable", r.hall(), r.stock()));
     }
 
     private static double coverKey(Row r) {

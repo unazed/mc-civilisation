@@ -76,7 +76,7 @@ public final class Granary {
         EconomyData eco = EconomyData.get(level.getServer());
         SettlementEcon se = eco.settlement(s.id());
         ColonyEcon ce = eco.colony(s.colonyId());
-        Map<String, Long> stock = Economy.stock(level, data, s);
+        Map<String, Long> stock = Economy.stock(level, data, s), hall = Economy.pantry(level, data, s);
         Set<String> foods = new LinkedHashSet<>();
         for (Map.Entry<String, Long> e : stock.entrySet()) {
             if (e.getValue() > 0 && Meals.points(level, new ItemStack(Economy.item(e.getKey()))) > 0) foods.add(e.getKey());
@@ -94,7 +94,7 @@ public final class Granary {
             double[] d = Economy.demand(se, id);
             double perDay = d[0] + d[1] + d[2];
             double cover = perDay > 0 ? Market.cover(have, perDay) : -1;
-            rows.add(new GranaryViewPayload.Row(id, have,
+            rows.add(new GranaryViewPayload.Row(id, have, Math.min(have, hall.getOrDefault(id, 0L)),
                     new GranaryViewPayload.Portion(portion, standard, portion * pts / Economy.mealPoints(), se.portions.containsKey(id)),
                     new GranaryViewPayload.Market(List.of(d[0], d[1], d[2]), cover, Economy.labour(level, ce, id),
                             Economy.scarcity(se, stock, id), Economy.workedChain(ce, id))));

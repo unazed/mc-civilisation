@@ -1163,5 +1163,7 @@
   "concord.tank.nothing": "Empty",
   "concord.heat.series.stored": "Stored",
   "concord.heat.series.in": "In",
-  "concord.heat.series.out": "Out"
+  "concord.heat.series.out": "Out",
+  "concord.screen.granary.tip.unreachable": "In a stockpile the Town Hall isn't linked to: not eaten at meals",
+  "concord.screen.granary.tip.part_reachable": "The Town Hall can reach %s of %s: the rest is in stockpiles it isn't linked to"
 }
