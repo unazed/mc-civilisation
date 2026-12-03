@@ -561,9 +561,13 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   standard work, HEAT ticks of burn, ROTATION joules). `settlement/Processes` loads
   `data/<ns>/concord/recipe/*.json` on reload; the bakehouse's numbers (`Baking.Rules`) now come from
   `milling.json` and `baking.json` (`Processes.baking()`, 1000 work units an hour, the oven burning 4
-  a tick), the same as `Baking.STANDARD` (`RecipeTest` holds them to it). Next, 2b: the generic machine
-  (slots and progress from its recipe, its effort source) with the quern and oven on it. Still to
-  move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
+  a tick), the same as `Baking.STANDARD` (`RecipeTest` holds them to it). Stage 2b (done): one batch
+  engine for every machine, `sim/process/Batches` (inputs and outputs by index, progress, heat burnt
+  at a rate with fuel lit as needed, work on nothing lost); `Recipe.spec()` turns a recipe into its
+  batch. The quern and oven run on it (`Recipe.quern`, `Recipe.oven` from `Processes.baking()`);
+  `BatchesTest` checks it against the old `Baking.mill`/`bake` over random states (kept as the
+  reference). The generic machine block entity (slots laid out from a recipe, an effort source)
+  comes with its first new machine, the stamp battery. Still to move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

@@ -76,17 +76,17 @@ public class QuernBlockEntity extends MachineBlockEntity {
 
     /** Worked for so many ticks: by a baker stood at it (who), or by itself. */
     public void work(double ticks, String who) {
-        Baking.Quern was = new Baking.Quern(count(WHEAT), count(FLOUR), progress);
-        Baking.Quern now = Baking.mill(was, HOLDS, ticks, dev.concord.settlement.Processes.baking());
-        if (!now.equals(was)) {
-            hold(WHEAT, Items.WHEAT, now.wheat());
-            hold(FLOUR, ConcordRegistry.FLOUR.get(), now.flour());
+        var was = new dev.concord.sim.process.Batches.State(new int[]{count(WHEAT)}, new int[]{count(FLOUR)}, 0, 0, progress);
+        var now = dev.concord.sim.process.Batches.run(was, dev.concord.sim.process.Recipe.quern(dev.concord.settlement.Processes.baking()), HOLDS, ticks, 0);
+        if (now.in()[0] != was.in()[0] || now.out()[0] != was.out()[0] || now.progress() != was.progress()) {
+            hold(WHEAT, Items.WHEAT, now.in()[0]);
+            hold(FLOUR, ConcordRegistry.FLOUR.get(), now.out()[0]);
             progress = now.progress();
             setChanged();
             if (level != null) turnedAt = level.getGameTime();
             BlockPos house = bakehouse();
             if (house != null && level instanceof ServerLevel sl) {
-                dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.flour() - was.flour(), dev.concord.settlement.Processes.baking().millTicks());
+                dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.out()[0] - was.out()[0], dev.concord.settlement.Processes.baking().millTicks());
             }
         }
         if (level != null) workedAt = level.getGameTime();

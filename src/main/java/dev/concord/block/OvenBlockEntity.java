@@ -54,23 +54,24 @@ public class OvenBlockEntity extends MachineBlockEntity {
 
     void serverTick() {
         ItemStack fuel = stack(FUEL);
-        Baking.Oven was = new Baking.Oven(count(FLOUR), fuel.getCount(), count(BREAD), burn, progress);
+        var was = new dev.concord.sim.process.Batches.State(new int[]{count(FLOUR)}, new int[]{count(BREAD)}, fuel.getCount(), burn, progress);
         int fuelBurn = fuel.isEmpty() ? 0 : Bakehouses.burn(fuel.getItem());
-        Baking.Oven now = Baking.bake(was, fuelBurn, HOLDS, 1, dev.concord.settlement.Processes.baking());
-        showLit(now.progress() != was.progress() || now.bread() != was.bread());
-        if (now.equals(was)) return;
+        var now = dev.concord.sim.process.Batches.run(was, dev.concord.sim.process.Recipe.oven(dev.concord.settlement.Processes.baking()), HOLDS, 1, fuelBurn);
+        showLit(now.progress() != was.progress() || now.out()[0] != was.out()[0]);
+        if (now.in()[0] == was.in()[0] && now.out()[0] == was.out()[0] && now.fuel() == was.fuel()
+                && now.burn() == was.burn() && now.progress() == was.progress()) return;
         if (now.fuel() < was.fuel()) {
             take(FUEL, was.fuel() - now.fuel());
             lit = fuelBurn;
         }
-        hold(FLOUR, ConcordRegistry.FLOUR.get(), now.flour());
-        hold(BREAD, Items.BREAD, now.bread());
+        hold(FLOUR, ConcordRegistry.FLOUR.get(), now.in()[0]);
+        hold(BREAD, Items.BREAD, now.out()[0]);
         burn = now.burn();
         progress = now.progress();
         setChanged();
         BlockPos house = bakehouse();
         if (house != null && level instanceof net.minecraft.server.level.ServerLevel sl) {
-            Bakehouses.made(sl, house, Items.BREAD, now.bread() - was.bread(), dev.concord.settlement.Processes.baking().bakeTicks());
+            Bakehouses.made(sl, house, Items.BREAD, now.out()[0] - was.out()[0], dev.concord.settlement.Processes.baking().bakeTicks());
         }
     }
 

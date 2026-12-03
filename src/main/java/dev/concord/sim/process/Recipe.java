@@ -90,4 +90,26 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
         int perLoaf = take >= 1 ? (int) Math.round(take) : d.flourPerLoaf();
         return new Baking.Rules(mill, o != null ? burn / OVEN_BURN_RATE : d.bakeTicks(), perLoaf, (int) Math.round(burn));
     }
+
+    /** The batch this recipe makes on a machine: whole items in and out, its time in effort units, its burn. */
+    public Batches.Spec spec() {
+        int[] in = new int[inputs.size()], out = new int[outputs.size()];
+        for (int i = 0; i < in.length; i++) in[i] = (int) Math.round(inputs.get(i).count());
+        for (int i = 0; i < out.length; i++) out[i] = (int) Math.round(outputs.get(i).count());
+        return switch (effort.kind()) {
+            case WORKER -> new Batches.Spec(in, out, effort.amount() * WORK_PER_HOUR, 0);
+            case HEAT -> new Batches.Spec(in, out, effort.amount() / OVEN_BURN_RATE, OVEN_BURN_RATE);
+            case ROTATION -> new Batches.Spec(in, out, effort.amount(), 0);
+        };
+    }
+
+    /** The quern's batch from the bakehouse's numbers: a wheat to a flour. */
+    public static Batches.Spec quern(Baking.Rules r) {
+        return new Batches.Spec(new int[]{1}, new int[]{1}, r.millTicks(), 0);
+    }
+
+    /** The oven's batch: a loaf's flour to a loaf, burning a loaf's burn over a loaf's time. */
+    public static Batches.Spec oven(Baking.Rules r) {
+        return new Batches.Spec(new int[]{r.flourPerLoaf()}, new int[]{1}, r.bakeTicks(), r.bakeTicks() <= 0 ? 0 : r.burnPerLoaf() / r.bakeTicks());
+    }
 }
