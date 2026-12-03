@@ -611,6 +611,17 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `Workshops.isMachine`; `StructureKind.stations` is a predicate, and `Accessories.belongs` asks the
   controller's own kind, so a machine can belong to several); right-click lists its machines in
   chat. Not worked yet, and a quern in it still runs as its user's own until process work.
+  Stage 2 (done): `sim/process/Flow` (pure, `FlowTest`): each machine's recipe inferred (first by id
+  whose inputs are to be had: in the settlement's stock or made inside, settled in rounds; with none,
+  its first recipe, idle, inputs missing), machines grouped by type and recipe, rates in batches a
+  game hour (hand 1 / hours, heat 4000 / burn, shaft W × 50 / J), each group cut to its scarcest
+  input, edges per item OK / STARVED / OVER / MISSING, exports for what nothing inside takes and
+  surplus, problems worst first. `Workshops.view` builds it (a quern's effort: shaft if powered;
+  power in from the room's wall bearings) into `WorkshopViewPayload`; `client/WorkshopScreen` (the
+  approved mock-up: Graph with tinted edges, `Graph.Edge.tint`; Split panel; renameable title;
+  header with machines and kW in, bearings on hover; worst problem, all on hover). Rates are per
+  game hour (1000 ticks), not per minute as mocked. Today's measured rates, the Workers and
+  Distribution tabs and "could also make" come with process work.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

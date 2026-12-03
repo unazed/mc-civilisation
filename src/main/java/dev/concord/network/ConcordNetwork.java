@@ -93,6 +93,7 @@ public final class ConcordNetwork {
                         case "workbench" -> dev.concord.settlement.Construction.refresh(player, level, payload.pos());
                         case "farm" -> dev.concord.block.FarmControllerBlock.sendView(player, level, payload.pos(), true);
                         case "bakehouse" -> dev.concord.block.BakehouseBlock.sendView(player, level, payload.pos(), true);
+                        case "workshop" -> dev.concord.settlement.Workshops.sendView(player, level, payload.pos());
                         case "mine" -> dev.concord.block.MineBlock.sendView(player, level, payload.pos(), true);
                         case "test" -> dev.concord.power.TestBench.sendView(player, level, payload.pos());
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
@@ -292,6 +293,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(MineViewPayload.TYPE, MineViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openMine(payload)));
+
+        registrar.playToClient(WorkshopViewPayload.TYPE, WorkshopViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openWorkshop(payload)));
 
         registrar.playToClient(BakehouseViewPayload.TYPE, BakehouseViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openBakehouse(payload)));

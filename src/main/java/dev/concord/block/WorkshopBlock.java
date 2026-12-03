@@ -73,12 +73,12 @@ public class WorkshopBlock extends Block implements ControllerBlock {
                 working.isEmpty() ? "concord.workshop.no_space" : "concord.workshop.placed", s.get().name()));
     }
 
-    /** Until its screen: what machines it has, in chat. */
+    /** Its screen. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) return InteractionResult.PASS;
-        sp.sendSystemMessage(Workshops.summary(sl, pos));
+        Workshops.sendView(sp, sl, pos);
         return InteractionResult.CONSUME;
     }
 }

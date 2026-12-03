@@ -63,4 +63,90 @@ public final class Workshops {
         }
         return out;
     }
+
+    // ---- the flow ----
+
+    /** A machine as the flow sees it: its recipes for the effort it has now, and the power it's given. */
+    private static dev.concord.sim.process.Flow.Machine machine(ServerLevel level, BlockPos pos) {
+        Block b = level.getBlockState(pos).getBlock();
+        String type = BuiltInRegistries.BLOCK.getKey(b).toString();
+        double power = 0;
+        boolean shaft = false;
+        if (level.getBlockEntity(pos) instanceof dev.concord.block.QuernBlockEntity q && q.powered()) {
+            shaft = true;
+            dev.concord.sim.kinetics.Network n = dev.concord.power.Power.networkAt(level, pos);
+            power = dev.concord.block.QuernBlock.GRIND * (n == null ? 0 : Math.abs(n.speed(pos.asLong())));
+        }
+        List<Recipe> rs = new ArrayList<>();
+        for (Recipe r : Processes.all()) {
+            if (!r.machine().equals(type)) continue;
+            boolean rotation = r.effort().kind() == Recipe.Kind.ROTATION;
+            if (rotation == shaft) rs.add(r);
+        }
+        return new dev.concord.sim.process.Flow.Machine(type, rs, power);
+    }
+
+    /** The workshop's screen data. */
+    public static dev.concord.network.WorkshopViewPayload view(ServerLevel level, BlockPos controller) {
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller));
+        List<BlockPos> at = machines(level, controller);
+        List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
+        for (BlockPos p : at) ms.add(machine(level, p));
+        java.util.Set<String> stock = new java.util.HashSet<>();
+        if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((k, v) -> {
+            if (v > 0) stock.add(k);
+        });
+        var flow = dev.concord.sim.process.Flow.of(ms, stock);
+        List<dev.concord.network.WorkshopViewPayload.Node> nodes = new ArrayList<>();
+        for (var g : flow.groups()) {
+            int hand = 0, shaft = 0, heat = 0;
+            double power = 0;
+            for (int i = 0; i < ms.size(); i++) {
+                var m = ms.get(i);
+                if (!m.type().equals(g.type())) continue;
+                if (g.recipe() != null && !m.recipes().contains(g.recipe())) continue;
+                power += m.power();
+                if (g.recipe() == null) continue;
+                switch (g.recipe().effort().kind()) {
+                    case WORKER -> hand++;
+                    case ROTATION -> shaft++;
+                    case HEAT -> heat++;
+                }
+            }
+            String out = g.recipe() == null || g.recipe().outputs().isEmpty() ? "" : g.recipe().outputs().get(0).item();
+            nodes.add(new dev.concord.network.WorkshopViewPayload.Node(g.id(), "group", g.type(), g.recipe() == null ? "" : g.recipe().id(), out,
+                    List.of((float) g.count(), (float) g.capacity(), (float) g.running(), (float) power, (float) hand, (float) shaft, (float) heat)));
+        }
+        for (var e : flow.imports()) nodes.add(new dev.concord.network.WorkshopViewPayload.Node("in:" + e.item(), "in", e.item(), "", e.item(),
+                List.of((float) e.rate(), e.available() ? 1f : 0f)));
+        for (var e : flow.exports()) nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.item(), "out", e.item(), "", e.item(),
+                List.of((float) e.rate(), 1f)));
+        List<dev.concord.network.WorkshopViewPayload.Link> links = new ArrayList<>();
+        for (var e : flow.edges()) links.add(new dev.concord.network.WorkshopViewPayload.Link(e.from(), e.to(), e.item(), (float) e.rate(), e.state().ordinal()));
+        // Power in through the room's wall bearings.
+        List<String> bearings = new ArrayList<>();
+        double in = 0;
+        RoomScanner.Result room = RoomCheck.around(level, controller, dev.concord.ConcordConfig.MAX_ROOM_VOLUME.get());
+        if (room.ok()) {
+            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+            for (long c : RoomBoxes.lining(room.cells())) {
+                p.set(RoomScanner.unpackX(c), RoomScanner.unpackY(c), RoomScanner.unpackZ(c));
+                if (!(level.getBlockState(p).getBlock() instanceof dev.concord.power.WallBearingBlock)) continue;
+                double w = dev.concord.power.WallBearingBlock.intoRoom(level, p);
+                if (Double.isNaN(w)) continue;
+                in += w;
+                bearings.add(p.getX() + " " + p.getY() + " " + p.getZ() + "|" + Math.round(w));
+            }
+        }
+        var header = new dev.concord.network.WorkshopViewPayload.Header(at.size(), (float) in, bearings, flow.problems());
+        return new dev.concord.network.WorkshopViewPayload(controller, data.structureName(dim, controller), s.map(x -> x.name()).orElse(""),
+                header, nodes, links);
+    }
+
+    public static void sendView(net.minecraft.server.level.ServerPlayer player, ServerLevel level, BlockPos pos) {
+        if (!(level.getBlockState(pos).getBlock() instanceof dev.concord.block.WorkshopBlock)) return;
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, view(level, pos));
+    }
 }

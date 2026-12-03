@@ -1,0 +1,82 @@
+package dev.concord.network;
+
+import dev.concord.Concord;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.List;
+
+/**
+ * Server to client: a workshop's screen. Its flow in theory (sim/process/Flow): nodes are imports
+ * ("in"), machine groups ("group") and exports ("out"); links carry an item at a rate a game hour, in a
+ * state (Flow.State's ordinal).
+ */
+public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links)
+        implements CustomPacketPayload {
+
+    /** Machines, power into the room (W), its bearings ("x y z|W"), and its problems worst first (Flow's codes). */
+    public record Header(int machines, float powerIn, List<String> bearings, List<String> problems) {
+        public static final StreamCodec<ByteBuf, Header> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Header::machines,
+                ByteBufCodecs.FLOAT, Header::powerIn,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Header::bearings,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Header::problems,
+                Header::new);
+    }
+
+    /**
+     * kind: in, group or out. label: the item, or the machines' block id. recipe: its id ("" for
+     * none). nums: for a group count, capacity, running, power (W), by hand, by shaft, by heat;
+     * for an end its rate and 1 if it's to be had (0 not).
+     */
+    public record Node(String id, String kind, String label, String recipe, String output, List<Float> nums) {
+        public static final StreamCodec<ByteBuf, Node> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Node::id,
+                ByteBufCodecs.STRING_UTF8, Node::kind,
+                ByteBufCodecs.STRING_UTF8, Node::label,
+                ByteBufCodecs.STRING_UTF8, Node::recipe,
+                ByteBufCodecs.STRING_UTF8, Node::output,
+                ByteBufCodecs.FLOAT.apply(ByteBufCodecs.list()), Node::nums,
+                Node::new);
+
+        public float num(int i) {
+            return i < nums.size() ? nums.get(i) : 0;
+        }
+    }
+
+    public record Link(String from, String to, String item, float rate, int state) {
+        public static final StreamCodec<ByteBuf, Link> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Link::from,
+                ByteBufCodecs.STRING_UTF8, Link::to,
+                ByteBufCodecs.STRING_UTF8, Link::item,
+                ByteBufCodecs.FLOAT, Link::rate,
+                ByteBufCodecs.VAR_INT, Link::state,
+                Link::new);
+    }
+
+    public record Where(BlockPos pos, String name, String settlement) {
+        public static final StreamCodec<ByteBuf, Where> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Where::pos,
+                ByteBufCodecs.STRING_UTF8, Where::name,
+                ByteBufCodecs.STRING_UTF8, Where::settlement,
+                Where::new);
+    }
+
+    public static final Type<WorkshopViewPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "workshop_view"));
+
+    public static final StreamCodec<ByteBuf, WorkshopViewPayload> STREAM_CODEC = StreamCodec.composite(
+            Where.STREAM_CODEC, p -> new Where(p.pos(), p.name(), p.settlement()),
+            Header.STREAM_CODEC, WorkshopViewPayload::header,
+            Node.STREAM_CODEC.apply(ByteBufCodecs.list()), WorkshopViewPayload::nodes,
+            Link.STREAM_CODEC.apply(ByteBufCodecs.list()), WorkshopViewPayload::links,
+            (w, h, n, l) -> new WorkshopViewPayload(w.pos(), w.name(), w.settlement(), h, n, l));
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

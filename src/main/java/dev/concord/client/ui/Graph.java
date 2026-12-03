@@ -33,7 +33,10 @@ public final class Graph {
     }
 
     /** both: an arrow at each end. label is drawn beside one of the edge's stretches, clear of boxes and other labels (null for none). */
-    public record Edge(String from, String to, boolean dashed, boolean both, String label, Routes.Route route) {
+    public record Edge(String from, String to, boolean dashed, boolean both, String label, Routes.Route route, int tint) {
+        public Edge(String from, String to, boolean dashed, boolean both, String label, Routes.Route route) {
+            this(from, to, dashed, both, label, route, 0);
+        }
     }
 
     public static final int NODE_W = 72, NODE_H = 24;
@@ -279,7 +282,9 @@ public final class Graph {
         return selected != null && (e.from().equals(selected) || e.to().equals(selected));
     }
 
+    /** An edge's colour: its tint if it has one (dimmed when something else is picked), else white, grey or dim. */
     private int colour(Edge e) {
+        if (e.tint() != 0) return touches(e) || selected == null ? e.tint() : 0x70000000 | (e.tint() & 0xFFFFFF);
         return touches(e) ? WHITE : selected == null ? GREY : DIM;
     }
 

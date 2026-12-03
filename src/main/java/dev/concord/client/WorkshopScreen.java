@@ -1,0 +1,289 @@
+package dev.concord.client;
+
+import dev.concord.client.ui.Graph;
+import dev.concord.client.ui.KitScreen;
+import dev.concord.client.ui.Rect;
+import dev.concord.client.ui.Split;
+import dev.concord.client.ui.TitleEdit;
+import dev.concord.network.WorkshopViewPayload;
+import dev.concord.network.WorkshopViewPayload.Link;
+import dev.concord.network.WorkshopViewPayload.Node;
+import dev.concord.sim.logistics.Layout;
+import dev.concord.sim.logistics.Routes;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * A workshop: its processes as a graph, imports on the left, its machines grouped by what they
+ * make, exports on the right, each line an item at its rate a game hour in theory (amber where it's
+ * short, green where it's over, red where an import has nothing to be had). Click a box for its
+ * details. The header has its machines and the power coming in through its wall bearings (hover:
+ * each), and the worst problem (hover: all of them). Refreshes every second.
+ */
+public class WorkshopScreen extends KitScreen {
+    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060,
+            GREEN = 0xFF80E080, RED = 0xFFFF6060, MARGIN = 14, TOP = 54;
+
+    private WorkshopViewPayload view;
+    private int ticks;
+    private final TitleEdit nameEdit = new TitleEdit(160);
+    private final Graph graph = new Graph("workshop");
+    private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
+    private Map<String, Node> byId = new HashMap<>();
+
+    public WorkshopScreen(WorkshopViewPayload view) {
+        super(Component.translatable("block.concord.workshop"));
+        update(view);
+    }
+
+    public BlockPos pos() {
+        return view.pos();
+    }
+
+    public void update(WorkshopViewPayload view) {
+        boolean same = this.view != null && this.view.nodes().equals(view.nodes()) && this.view.links().equals(view.links());
+        this.view = view;
+        if (!same) build();
+    }
+
+    @Override
+    public void tick() {
+        if (++ticks % 20 == 0) ClientState.refresh("workshop", view.pos());
+    }
+
+    @Override
+    public void removed() {
+        TitleEdit.stop();
+        ClientState.closed("workshop", view.pos());
+    }
+
+    @Override
+    protected void init() {
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
+                .bounds(width / 2 - 75, height - 28, 150, 20).build());
+    }
+
+    private static String itemName(String id) {
+        return ClientState.goodName(id).getString();
+    }
+
+    private static String blockName(String id) {
+        return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)).getName().getString();
+    }
+
+    static String rate(double v) {
+        String n = v >= 10 || Math.abs(v - Math.rint(v)) < 1e-6 ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v);
+        return n + "/h";
+    }
+
+    private static int tint(int state) {
+        return switch (state) {
+            case 1 -> AMBER;
+            case 2 -> GREEN;
+            case 3 -> RED;
+            default -> 0;
+        };
+    }
+
+    /** Lays the flow out: imports, then machines by how far down the chain they are, then exports. */
+    private void build() {
+        byId = new LinkedHashMap<>();
+        for (Node n : view.nodes()) byId.put(n.id(), n);
+        Map<String, Integer> col = new HashMap<>();
+        for (Node n : view.nodes()) if (n.kind().equals("in")) col.put(n.id(), 0);
+        for (Node n : view.nodes()) if (n.kind().equals("group")) col.put(n.id(), 1);
+        for (int round = 0; round < view.nodes().size(); round++) {
+            boolean moved = false;
+            for (Link l : view.links()) {
+                Node from = byId.get(l.from()), to = byId.get(l.to());
+                if (from == null || to == null || !from.kind().equals("group") || !to.kind().equals("group")) continue;
+                int want = col.get(l.from()) + 1;
+                if (col.get(l.to()) < want) {
+                    col.put(l.to(), want);
+                    moved = true;
+                }
+            }
+            if (!moved) break;
+        }
+        int last = 1;
+        for (int c : col.values()) last = Math.max(last, c);
+        for (Node n : view.nodes()) if (n.kind().equals("out")) col.put(n.id(), last + 1);
+        Map<Integer, Integer> rows = new HashMap<>();
+        Map<String, Layout.Cell> cells = new LinkedHashMap<>();
+        List<Graph.Node> nodes = new ArrayList<>();
+        for (Node n : view.nodes()) {
+            int c = col.get(n.id()), r = rows.merge(c, 1, Integer::sum) - 1;
+            cells.put(n.id(), new Layout.Cell(c, r));
+            String title, sub, note = null;
+            switch (n.kind()) {
+                case "group" -> {
+                    title = Math.round(n.num(0)) + " × " + blockName(n.label());
+                    sub = n.output().isEmpty() ? "" : "→ " + itemName(n.output());
+                }
+                case "in" -> {
+                    title = itemName(n.label());
+                    sub = Component.translatable("concord.screen.workshop.import").getString();
+                    if (n.num(1) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
+                }
+                default -> {
+                    title = itemName(n.label());
+                    sub = Component.translatable("concord.screen.workshop.export").getString();
+                }
+            }
+            nodes.add(new Graph.Node(n.id(), c, r, title, sub, n.kind().equals("group"), note));
+        }
+        List<Routes.Link> lines = new ArrayList<>();
+        List<Link> kept = new ArrayList<>();
+        for (Link l : view.links()) {
+            if (!cells.containsKey(l.from()) || !cells.containsKey(l.to())) continue;
+            lines.add(new Routes.Link(l.from(), l.to()));
+            kept.add(l);
+        }
+        List<Routes.Route> routes = Routes.route(cells, lines);
+        List<Graph.Edge> edges = new ArrayList<>();
+        for (int i = 0; i < kept.size(); i++) {
+            Link l = kept.get(i);
+            edges.add(new Graph.Edge(l.from(), l.to(), false, false, rate(l.rate()), routes.get(i), tint(l.state())));
+        }
+        graph.set(nodes, edges);
+    }
+
+    private Rect body() {
+        return new Rect(MARGIN, TOP, width - 2 * MARGIN, height - 40 - TOP);
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        g.fill(MARGIN - 8, 4, width - MARGIN + 8, height - 4, 0xC0101010);
+        g.renderOutline(MARGIN - 8, 4, width - 2 * MARGIN + 16, height - 8, 0xFF3A3A3A);
+        g.fill(MARGIN - 8, height - 34, width - MARGIN + 8, height - 33, 0xFF3A3A3A);
+    }
+
+    @Override
+    protected void draw(GuiGraphics g) {
+        Component title = ClientState.title(view.name(), "concord.screen.workshop.title", view.settlement());
+        nameEdit.render(g, font, title, width / 2 - font.width(title) / 2, 10, GOLD, mouseX(), mouseY());
+        var h = view.header();
+        String head = Component.translatable("concord.screen.workshop.machines", h.machines()).getString();
+        g.drawString(font, head, MARGIN, 26, WHITE);
+        if (!h.bearings().isEmpty()) {
+            String power = Component.translatable("concord.screen.workshop.power_in", String.format(Locale.ROOT, "%.2f", h.powerIn() / 1000)).getString();
+            int px = MARGIN + font.width(head) + 10;
+            g.drawString(font, power, px, 26, GREY);
+            List<Component> tip = new ArrayList<>();
+            for (String b : h.bearings()) {
+                String[] p = b.split("\\|");
+                tip.add(Component.literal(p[0] + ": " + String.format(Locale.ROOT, "%.2f kW", Double.parseDouble(p[1]) / 1000)));
+            }
+            tooltipIf(new Rect(px, 25, font.width(power), 10), tip);
+        }
+        if (!h.problems().isEmpty()) {
+            Component worst = problem(h.problems().get(0));
+            String text = "⚠ " + worst.getString();
+            g.drawString(font, text, MARGIN, 38, AMBER);
+            List<Component> all = new ArrayList<>();
+            for (String p : h.problems()) all.add(problem(p));
+            tooltipIf(new Rect(MARGIN, 37, font.width(text), 10), all);
+        }
+        Rect b = body();
+        if (view.nodes().isEmpty()) {
+            g.drawString(font, Component.translatable("concord.workshop.empty"), b.x(), b.y() + 4, GREY);
+            return;
+        }
+        Rect left = split.left(b), right = split.right(b);
+        graph.render(g, this, left);
+        split.render(g, b, mouseX(), mouseY());
+        panel(g, right);
+    }
+
+    private static Component problem(String code) {
+        String[] p = code.split(":", 3);
+        return switch (p[0]) {
+            case "missing" -> Component.translatable("concord.screen.workshop.problem.missing", itemName(p[1] + ":" + p[2]));
+            case "short" -> {
+                int cut = p[2].lastIndexOf(':');
+                yield Component.translatable("concord.screen.workshop.problem.short", itemName(p[1] + ":" + p[2].substring(0, cut)),
+                        rate(Double.parseDouble(p[2].substring(cut + 1))));
+            }
+            case "idle" -> Component.translatable("concord.screen.workshop.problem.idle", blockName(p[1] + ":" + p[2]));
+            default -> Component.literal(code);
+        };
+    }
+
+    /** The picked box's details. */
+    private void panel(GuiGraphics g, Rect r) {
+        Node n = graph.selected() == null ? null : byId.get(graph.selected());
+        int x = r.x(), y = r.y() + 2;
+        if (n == null) {
+            g.drawString(font, Component.translatable("concord.screen.workshop.pick"), x, y, DIM);
+            return;
+        }
+        switch (n.kind()) {
+            case "group" -> {
+                g.drawString(font, Math.round(n.num(0)) + " × " + blockName(n.label()), x, y, GOLD);
+                y += 14;
+                if (!n.output().isEmpty()) {
+                    g.drawString(font, "→ " + itemName(n.output()), x, y, WHITE);
+                    y += 12;
+                }
+                List<String> efforts = new ArrayList<>();
+                if (n.num(4) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_hand", Math.round(n.num(4))).getString());
+                if (n.num(5) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_shaft", Math.round(n.num(5))).getString());
+                if (n.num(6) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_heat", Math.round(n.num(6))).getString());
+                y = row(g, x, y, "effort", efforts.isEmpty() ? "—" : String.join(", ", efforts), GREY);
+                y = row(g, x, y, "capacity", rate(n.num(1)), GREY);
+                y = row(g, x, y, "running", rate(n.num(2)), n.num(2) < n.num(1) - 1e-3 ? AMBER : GREEN);
+                if (n.num(5) > 0) y = row(g, x, y, "power", Math.round(n.num(3)) + " W", GREY);
+            }
+            case "in" -> {
+                g.drawString(font, itemName(n.label()), x, y, GOLD);
+                y += 14;
+                y = row(g, x, y, "wanted", rate(n.num(0)), GREY);
+                row(g, x, y, "to_be_had", Component.translatable(n.num(1) > 0 ? "gui.yes" : "gui.no").getString(), n.num(1) > 0 ? GREEN : RED);
+            }
+            default -> {
+                g.drawString(font, itemName(n.label()), x, y, GOLD);
+                y += 14;
+                row(g, x, y, "leaving", rate(n.num(0)), GREY);
+            }
+        }
+    }
+
+    private int row(GuiGraphics g, int x, int y, String key, String value, int colour) {
+        g.drawString(font, Component.translatable("concord.screen.workshop.label." + key), x, y, GREY);
+        g.drawString(font, value, x + 64, y, colour);
+        return y + 12;
+    }
+
+    @Override
+    protected boolean pressed(double x, double y, int button) {
+        if (button == 0 && nameEdit.click(font, x, y, view.name(), Component.translatable("concord.structure.workshop"), ClientState.NAME_MAX,
+                n -> ClientState.renameStructure(view.pos(), n))) return true;
+        Rect b = body();
+        if (split.press(b, x, y)) return true;
+        return button == 0 && graph.press(split.left(b), x, y);
+    }
+
+    @Override
+    protected boolean dragged(double x, double y) {
+        Rect b = body();
+        return split.drag(b, x) || graph.drag(split.left(b), x, y);
+    }
+
+    @Override
+    protected boolean released(double x, double y) {
+        Rect b = body();
+        return split.release() | graph.release(split.left(b));
+    }
+}
