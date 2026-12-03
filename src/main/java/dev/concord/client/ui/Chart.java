@@ -37,6 +37,8 @@ public final class Chart {
     private double domainStart, domainEnd;
     private final double minSpan, startSpan;
     private boolean dragging;
+    /** The view keeps to the latest data as it comes in (until it's dragged back), and grows with it until zoomed. */
+    private boolean following = true, zoomed;
     private double dragX, dragFrom, dragTo;
 
     /** minSpan: closest zoom (hours); startSpan: the span first shown, ending at the latest data. */
@@ -54,6 +56,8 @@ public final class Chart {
         double s = Math.max(minSpan, Math.min(span, Math.max(minSpan, domainEnd - domainStart)));
         viewEnd = domainEnd;
         viewStart = viewEnd - s;
+        following = true;
+        zoomed = span != startSpan;
     }
 
     /** The span shown now, in hours. */
@@ -80,12 +84,14 @@ public final class Chart {
         double f = amount > 0 ? 0.8 : 1.25;
         viewStart = t - (t - viewStart) * f;
         viewEnd = t + (viewEnd - t) * f;
+        zoomed = true;
         if (viewEnd - viewStart < minSpan) {
             double mid = (viewStart + viewEnd) / 2;
             viewStart = mid - minSpan / 2;
             viewEnd = mid + minSpan / 2;
         }
         clampView();
+        following = viewEnd >= domainEnd - 1e-9;
         return true;
     }
 
@@ -104,6 +110,7 @@ public final class Chart {
         viewStart = dragFrom - shift;
         viewEnd = dragTo - shift;
         clampView();
+        following = viewEnd >= domainEnd - 1e-9;
         return true;
     }
 
@@ -152,7 +159,13 @@ public final class Chart {
         domainStart = lo;
         domainEnd = Math.max(hi, lo + minSpan);
         if (Double.isNaN(viewStart)) zoom(startSpan);
-        else clampView();
+        else if (following) {
+            // Live: the newest data at the right edge; until zoomed, as much as startSpan shows.
+            double s = zoomed ? viewEnd - viewStart : startSpan;
+            viewEnd = domainEnd;
+            viewStart = viewEnd - s;
+            clampView();
+        } else clampView();
         double vs = viewStart, ve = viewEnd, span = ve - vs;
 
         int n = panes.size();
