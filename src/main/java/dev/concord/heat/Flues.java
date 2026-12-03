@@ -93,7 +93,7 @@ public final class Flues {
         }
         List<Net> out = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
-        for (BlockPos f : new ArrayList<>(Heat.bodies(level))) {
+        for (BlockPos f : Heat.bodies(level)) {
             if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity)) continue;
             BlockPos up = f.above();
             if (seen.contains(cell(up)) || !(level.getBlockState(up).getBlock() instanceof FlueBlock)) continue;

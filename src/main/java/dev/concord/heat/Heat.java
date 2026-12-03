@@ -105,9 +105,9 @@ public final class Heat {
         return room(level, pos).key != Long.MIN_VALUE;
     }
 
-    /** The loaded heat bodies of a level. */
-    static Set<BlockPos> bodies(Level level) {
-        return BODIES.getOrDefault(level.dimension(), Set.of());
+    /** The loaded heat bodies of a level: a copy, as looking one up can load another (and add it). */
+    static java.util.List<BlockPos> bodies(Level level) {
+        return new java.util.ArrayList<>(BODIES.getOrDefault(level.dimension(), Set.of()));
     }
 
     /** A room's temperature now (K), or the outside's where it isn't in one. */
