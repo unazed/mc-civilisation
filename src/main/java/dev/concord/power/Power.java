@@ -50,7 +50,23 @@ public final class Power {
         final Map<Long, Network> byPos = new HashMap<>();
         final Set<Network> nets = new LinkedHashSet<>();
         final Set<Long> dirty = new HashSet<>();
+        /** Clutches and freewheels met in the last rebuilds, and what each is in the middle of. */
+        final Set<Long> couplings = new LinkedHashSet<>();
+        final Map<Long, Slip> slips = new HashMap<>();
     }
+
+    /** A coupling's state between ticks: ticks left before it may change again, the slip's first sign, and why it slips. */
+    private static final class Slip {
+        int hold;
+        double first;
+        boolean overload;
+        int still;
+    }
+
+    /** rad/s within which a clutch's two sides count as turning together; W of power back into a freewheel's input that lets it go. */
+    private static final double TOGETHER = 0.01, BACKDRIVE = 1;
+    /** Ticks a coupling holds after locking or letting go (so it doesn't chatter), and an overload slip with no speed difference waits before trying again. */
+    private static final int HOLD = 10, RETRY = 20;
 
     private static final Map<ResourceKey<Level>, Grid> GRIDS = new HashMap<>();
     /** Players who've pinned the stress view: they get it with the tachometer put away. */
@@ -156,6 +172,7 @@ public final class Power {
         Grid g = GRIDS.get(level.dimension());
         if (g == null) return;
         rebuild(level, g);
+        couple(level, g);
         long now = level.getGameTime();
         for (Network n : g.nets) n.step(DT);
         if (now % SYNC == 0) sync(level, g);
@@ -197,6 +214,7 @@ public final class Power {
                 KineticBlock b = kinetic(level, p);
                 if (b == null) continue;
                 parts.put(id, b.part(level, p, level.getBlockState(p)));
+                if (b instanceof Coupling) g.couplings.add(id);
                 for (Kinetics.Link l : links(level, p)) {
                     String key = Math.min(l.a(), l.b()) + ":" + Math.max(l.a(), l.b());
                     links.putIfAbsent(key, l);
@@ -215,6 +233,95 @@ public final class Power {
             g.nets.add(n);
             for (long id : n.ids()) g.byPos.put(id, n);
         }
+    }
+
+    /**
+     * Every clutch and freewheel: whether it locks or lets go this tick, and the friction torque a
+     * slipping clutch puts across (braking the faster side, driving the slower, as power across a
+     * gear would go). Locking or letting go changes the block's state and rebuilds round it; joining
+     * keeps the momentum (Network.join), so locking at equal speeds is seamless.
+     */
+    private static void couple(ServerLevel level, Grid g) {
+        for (java.util.Iterator<Long> it = g.couplings.iterator(); it.hasNext(); ) {
+            long id = it.next();
+            BlockPos c = BlockPos.of(id);
+            if (!level.isLoaded(c)) continue;
+            BlockState s = level.getBlockState(c);
+            if (!(s.getBlock() instanceof Coupling cp) || !(s.getBlock() instanceof KineticBlock cb)) {
+                it.remove();
+                g.slips.remove(id);
+                continue;
+            }
+            Slip st = g.slips.computeIfAbsent(id, k -> new Slip());
+            if (st.hold > 0) st.hold--;
+            Network nc = g.byPos.get(id);
+            if (nc == null) continue;
+            if (!cp.active(s)) {
+                g.slips.remove(id);
+                nc.external(id, 0);
+                continue;
+            }
+            Direction far = cp.input(s).getOpposite();
+            BlockPos q = c.relative(far);
+            KineticBlock qb = kinetic(level, q);
+            BlockState qs = qb == null ? null : level.getBlockState(q);
+            if (qb == null || !qb.axle(qs, far.getOpposite())) {
+                // Nothing beyond: a clutch has nothing to slip against.
+                nc.external(id, 0);
+                if (!cp.joined(s) && !cp.oneWay() && st.hold == 0) set(level, c, s, cp, st, true);
+                continue;
+            }
+            long qid = q.asLong();
+            Network nq = g.byPos.get(qid);
+            if (nq == null) continue;
+            double r = axleFactor(cb, s, far) / axleFactor(qb, qs, far.getOpposite());
+            double wc = nc.speed(id), wq = nq.speed(qid);
+            if (cp.joined(s)) {
+                if (st.hold > 0) continue;
+                double t = nc.across(id, qid);
+                if (Double.isNaN(t)) continue;
+                if (cp.oneWay()) {
+                    if (t * wc > BACKDRIVE) set(level, c, s, cp, st, false);
+                } else if (Math.abs(t) > cp.capacity()) {
+                    set(level, c, s, cp, st, false);
+                    st.overload = true;
+                }
+                continue;
+            }
+            if (nq == nc) continue; // joined some other way round: nothing can slip
+            if (cp.oneWay()) {
+                double in = r * wc;
+                if (st.hold == 0 && in != 0 && (in - wq) * Math.signum(in) >= 0) set(level, c, s, cp, st, true);
+                continue;
+            }
+            double slip = wc - wq / r;
+            if (st.first == 0 && Math.abs(slip) > TOGETHER) st.first = Math.signum(slip);
+            boolean lock = !st.overload && Math.abs(slip) < TOGETHER
+                    || st.first != 0 && slip * st.first <= 0
+                    || st.overload && st.first == 0 && ++st.still > RETRY;
+            if (lock && st.hold == 0) {
+                set(level, c, s, cp, st, true);
+                continue;
+            }
+            double tau = slip == 0 ? 0 : -cp.capacity() * Math.signum(slip);
+            nc.external(id, tau);
+            nq.external(qid, -tau / r);
+        }
+    }
+
+    private static void set(ServerLevel level, BlockPos c, BlockState s, Coupling cp, Slip st, boolean on) {
+        level.setBlock(c, cp.join(s, on), net.minecraft.world.level.block.Block.UPDATE_ALL);
+        changed(level, c);
+        st.hold = HOLD;
+        st.first = 0;
+        st.still = 0;
+        st.overload = false;
+    }
+
+    /** Whether the coupling at pos is apart (a clutch slipping, a freewheel overrunning), for the tachometer. */
+    public static boolean apart(Level level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        return s.getBlock() instanceof Coupling cp && cp.active(s) && !cp.joined(s);
     }
 
     private static void sync(ServerLevel level, Grid g) {

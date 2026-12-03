@@ -37,6 +37,10 @@ public class TachometerItem extends Item {
         dev.concord.power.Readout out = reading(level, pos);
         if (level.getBlockEntity(pos) instanceof dev.concord.power.WheelBlockEntity w) w.reading(out);
         if (level.getBlockEntity(pos) instanceof dev.concord.power.WindmillBlockEntity m) m.reading(out);
+        if (Power.apart(level, pos)) {
+            out.note(Component.translatable(level.getBlockState(pos).getBlock() instanceof dev.concord.power.FreewheelBlock
+                    ? "concord.power.overrunning" : "concord.power.slipping"), net.minecraft.ChatFormatting.YELLOW);
+        }
         for (Component line : out.lines()) player.sendSystemMessage(line);
         BlockPos blocker = level.getBlockEntity(pos) instanceof dev.concord.power.WheelBlockEntity w ? w.blocker()
                 : level.getBlockEntity(pos) instanceof dev.concord.power.WindmillBlockEntity m ? m.blocker() : null;

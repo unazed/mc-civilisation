@@ -40,9 +40,16 @@ public class WindmillRenderer implements BlockEntityRenderer<WindmillBlockEntity
         BakedModel sail = mc.getModelManager().getModel(SAIL), stock = mc.getModelManager().getModel(WheelRenderer.SPOKE);
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
-        if (axis == Direction.Axis.X) pose.mulPose(Axis.ZP.rotation((float) (-Math.PI / 2)));
-        else if (axis == Direction.Axis.Z) pose.mulPose(Axis.XP.rotation((float) (Math.PI / 2)));
-        pose.mulPose(Axis.YP.rotation((float) be.angle(partialTick)));
+        if (be.fantail()) {
+            // The cap turned to its yaw: the axle along the front, the sails' turn read off the upright shaft's.
+            pose.mulPose(Axis.YP.rotation((float) (Math.PI - be.yaw())));
+            pose.mulPose(Axis.XP.rotation((float) (Math.PI / 2)));
+            pose.mulPose(Axis.YP.rotation((float) -be.angle(partialTick)));
+        } else {
+            if (axis == Direction.Axis.X) pose.mulPose(Axis.ZP.rotation((float) (-Math.PI / 2)));
+            else if (axis == Direction.Axis.Z) pose.mulPose(Axis.XP.rotation((float) (Math.PI / 2)));
+            pose.mulPose(Axis.YP.rotation((float) be.angle(partialTick)));
+        }
         int l = be.length();
         for (int arm = 0; arm < 4; arm++) {
             pose.pushPose();

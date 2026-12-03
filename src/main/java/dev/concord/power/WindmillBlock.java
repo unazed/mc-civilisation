@@ -27,12 +27,15 @@ import net.minecraft.world.phys.BlockHitResult;
  */
 public class WindmillBlock extends KineticBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** A fantail behind it: it turns to face the wind and its drive comes out of the bottom. */
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty FANTAIL =
+            net.minecraft.world.level.block.state.properties.BooleanProperty.create("fantail");
     public static final MapCodec<WindmillBlock> CODEC = simpleCodec(WindmillBlock::new);
     public static final double RATING = 2500;
 
     public WindmillBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(FANTAIL, false));
     }
 
     @Override
@@ -42,23 +45,34 @@ public class WindmillBlock extends KineticBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, FANTAIL);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        BlockState s = defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        Direction front = context.getHorizontalDirection().getOpposite();
+        boolean tail = context.getLevel().getBlockState(context.getClickedPos().relative(front.getOpposite())).getBlock() instanceof FantailBlock;
+        BlockState s = defaultBlockState().setValue(FACING, front).setValue(FANTAIL, tail);
         return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
     }
 
     @Override
     public Direction.Axis axis(BlockState state) {
-        return state.getValue(FACING).getAxis();
+        return state.getValue(FANTAIL) ? Direction.Axis.Y : state.getValue(FACING).getAxis();
     }
 
     @Override
     public boolean axle(BlockState state, Direction face) {
-        return face == state.getValue(FACING).getOpposite();
+        return state.getValue(FANTAIL) ? face == Direction.DOWN : face == state.getValue(FACING).getOpposite();
+    }
+
+    /** A fantail was put behind the hub at pos, or taken away. */
+    public static void fantail(Level level, BlockPos pos, boolean on) {
+        BlockState s = level.getBlockState(pos);
+        if (!(s.getBlock() instanceof WindmillBlock) || s.getValue(FANTAIL) == on) return;
+        level.setBlock(pos, s.setValue(FANTAIL, on), Block.UPDATE_ALL);
+        if (level.getBlockEntity(pos) instanceof WindmillBlockEntity m) m.faceBlock();
+        Power.changed(level, pos);
     }
 
     @Override
@@ -122,6 +136,7 @@ public class WindmillBlock extends KineticBlock {
         out.add(tip("shears", RATING));
         out.add(tip("windmill_arms", WindmillBlockEntity.MIN, WindmillBlockEntity.MAX));
         out.add(tip("windmill_wind"));
+        out.add(tip("windmill_fantail"));
         out.add(tip("wheel_friction", Math.round(WheelBlockEntity.frictionOf(WindmillBlockEntity.massOf(WindmillBlockEntity.MIN))),
                 Math.round(WheelBlockEntity.frictionOf(WindmillBlockEntity.massOf(WindmillBlockEntity.MAX)))));
     }

@@ -366,7 +366,19 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   numbers are placeholders (oak shaft 1200 N·m, cogwheel 800, large 1600, gearbox 1000). `ClutchBlock`: joined to the side it was placed against (`FACING`), the far axle
   only while `ENGAGED` (right-click toggles; the tachometer still reads it). Rebuilds start every
   network with `Network.join`: momentum reflected to the root kept (Σ I·k·v ÷ Σ I·k²), so letting go
-  keeps both sides' speeds and engaging locks them at once (no slip or shock load yet).
+  keeps both sides' speeds. Couplings (`Coupling`: the clutch and `FreewheelBlock`; the
+  owner's design): one belongs to its input side and joins the far axle only while locked, and
+  `Power.couple` decides each tick, before the step. A clutch engages slipping (SLIPPING): the two
+  networks apart, `Network.external` putting its `CAPACITY` 700 N·m across (braking the faster
+  side, driving the slower, −τ/r on the far part), and locks when the speeds meet; locked, it slips
+  again when `Network.across` (the signed torque the far side puts on it) passes capacity, so it's
+  a torque limiter below the cogwheel's 800. A freewheel (either way round) lets go when power
+  would flow back into its input (across × speed > 1 W) and locks when the input catches the
+  output. Each change holds 10 ticks; an overload slip with no speed difference retries after 20.
+  The tachometer notes slipping or overrunning. Fantail (`FantailBlock`, right behind a windmill's
+  hub): sets the hub's FANTAIL; the cap then has a yaw (synced), turned to the wind at up to 0.1
+  rad/s × sin(off) × min(1, v / 5), the sails' plane, sweep and shelter turn with it, and the drive
+  comes out of the bottom (axis Y, an upright shaft) instead of the back.
   `KineticBlockEntity` keeps a part's speed (saved, so a network loaded again starts as it was;
   sent when it moves 3%). `Power`: per level, a change marks its place and next tick the networks
   within 2 of it are taken apart and flooded again (speeds kept); every tick each network steps;

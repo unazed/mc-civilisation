@@ -244,4 +244,37 @@ class KineticsTest {
         n.join(java.util.Map.of(1L, 4.0));
         assertEquals(0, n.speed(1), 0);
     }
+
+    @Test
+    void theTorqueAcrossALinkIsWhatTheFarSideTakes() {
+        // An engine (part 1, 100 N·m) spinning up a load with 30 N·m of friction, both 1 kg·m²: α = 35.
+        Network n = one(List.of(new Kinetics.Part(1, 1, Double.POSITIVE_INFINITY, 100, 0, 0), load(2, 30)), List.of(along(1, 2)));
+        n.step(TICK);
+        assertEquals(-65, n.across(1, 2), 1e-9);
+        assertEquals(65, n.across(2, 1), 1e-9);
+    }
+
+    @Test
+    void acrossAGearTheTorqueIsAtEachPartsOwnSpeed() {
+        Network n = one(List.of(new Kinetics.Part(1, 1, Double.POSITIVE_INFINITY, 100, 0, 0), load(2, 30)),
+                List.of(new Kinetics.Link(1, 2, -2)));
+        n.step(TICK);
+        // Reflected to the engine the load is 4 kg·m² and 60 N·m: α = 40/5 = 8, so it takes 60 + 32 at the engine.
+        assertEquals(-92, n.across(1, 2), 1e-9);
+        assertEquals(-46, n.across(2, 1), 1e-9); // half the torque at twice the speed, along the load's (negative) turn
+    }
+
+    @Test
+    void anOutsideTorqueDrivesLikeADriveAndCanBeTakenOffAgain() {
+        Network n = one(List.of(load(1, 0)), List.of());
+        n.external(1, 10);
+        run(n, 1);
+        assertEquals(10, n.speed(1), 1e-6);
+        n.external(1, 0);
+        run(n, 1);
+        assertEquals(10, n.speed(1), 1e-6);
+        n.external(1, -10);
+        run(n, 1);
+        assertEquals(0, n.speed(1), 1e-6);
+    }
 }

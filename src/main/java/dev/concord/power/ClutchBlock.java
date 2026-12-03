@@ -29,16 +29,18 @@ import net.minecraft.world.phys.BlockHitResult;
  * the network and each side keeps its speed; engaging joins them at the speed that keeps their
  * momentum (`Network.join`).
  */
-public class ClutchBlock extends KineticBlock {
+public class ClutchBlock extends KineticBlock implements Coupling {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final BooleanProperty ENGAGED = BooleanProperty.create("engaged");
+    /** Engaged but not locked: the plates slip, passing CAPACITY across (set by {@link Power}). */
+    public static final BooleanProperty SLIPPING = BooleanProperty.create("slipping");
     public static final MapCodec<ClutchBlock> CODEC = simpleCodec(ClutchBlock::new);
 
-    public static final double INERTIA = 1, RATING = 1200, FRICTION = 2;
+    public static final double INERTIA = 1, RATING = 1200, FRICTION = 2, CAPACITY = 700;
 
     public ClutchBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ENGAGED, true));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ENGAGED, true).setValue(SLIPPING, false));
     }
 
     @Override
@@ -48,7 +50,7 @@ public class ClutchBlock extends KineticBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ENGAGED);
+        builder.add(FACING, ENGAGED, SLIPPING);
     }
 
     @Override
@@ -65,7 +67,7 @@ public class ClutchBlock extends KineticBlock {
     @Override
     public boolean axle(BlockState state, Direction face) {
         Direction f = state.getValue(FACING);
-        return face == f || face == f.getOpposite() && state.getValue(ENGAGED);
+        return face == f || face == f.getOpposite() && joined(state);
     }
 
     @Override
@@ -73,6 +75,7 @@ public class ClutchBlock extends KineticBlock {
         out.add(tip("shears", RATING));
         out.add(tip("clutch_side"));
         out.add(tip("clutch_use"));
+        out.add(tip("clutch_slip", CAPACITY));
         out.add(tip("body", INERTIA, FRICTION));
     }
 
@@ -98,9 +101,35 @@ public class ClutchBlock extends KineticBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         boolean on = !state.getValue(ENGAGED);
-        level.setBlock(pos, state.setValue(ENGAGED, on), Block.UPDATE_ALL);
+        // Engaging starts slipping; Power locks it as soon as both sides turn together.
+        level.setBlock(pos, state.setValue(ENGAGED, on).setValue(SLIPPING, on), Block.UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.3f, on ? 0.6f : 0.5f);
         Power.changed(level, pos);
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public Direction input(BlockState state) {
+        return state.getValue(FACING);
+    }
+
+    @Override
+    public boolean active(BlockState state) {
+        return state.getValue(ENGAGED);
+    }
+
+    @Override
+    public boolean joined(BlockState state) {
+        return state.getValue(ENGAGED) && !state.getValue(SLIPPING);
+    }
+
+    @Override
+    public BlockState join(BlockState state, boolean on) {
+        return state.setValue(SLIPPING, !on);
+    }
+
+    @Override
+    public double capacity() {
+        return CAPACITY;
     }
 }

@@ -28,6 +28,8 @@ public final class Network {
     private double a, b, c, inertia;
     /** Subtree sums for every part, refreshed when a part changes (dirty). */
     private double[] sa, sb, sc, si;
+    /** Torques put on parts from outside the network (a slipping clutch), N·m at each part's own speed. */
+    private final double[] ext;
     private boolean dirty = true;
     private double w, alpha;
 
@@ -40,6 +42,7 @@ public final class Network {
         this.k = k;
         this.parent = parent;
         this.jam = jam;
+        this.ext = new double[parts.length];
         if (jam != null) {
             // The jam holds still like an anchor: a part carries what drives the side away from it.
             for (int i = index.get(jam.a()); i >= 0; i = parent[i]) towardJam.add(i);
@@ -154,6 +157,39 @@ public final class Network {
         dirty = true;
     }
 
+    /** Sets the torque put on a part from outside (N·m at its own speed), replacing what was put on it before. */
+    public void external(long id, double torque) {
+        Integer i = index.get(id);
+        if (i == null) return;
+        a += k[i] * (torque - ext[i]);
+        ext[i] = torque;
+        dirty = true;
+    }
+
+    /**
+     * The torque the side beyond `other` puts on `part` across the link between them (N·m at part's
+     * own speed, positive along its positive turn), what's needed to keep that side turning with
+     * this one at the network's speed and acceleration. NaN when the link isn't on the tree (a loop
+     * closer carries nothing here) or the network is jammed.
+     */
+    public double across(long part, long other) {
+        Integer ip = index.get(part), io = index.get(other);
+        if (ip == null || io == null || jammed()) return Double.NaN;
+        refresh();
+        double x;
+        if (parent[io] == ip) x = beyond(io);
+        else if (parent[ip] == io) x = -beyond(ip);
+        else return Double.NaN;
+        return x / k[ip];
+    }
+
+    /** A subtree's net push on its parent (root units): its torques less what turning it at the network's acceleration takes. */
+    private double beyond(int i) {
+        double f = w != 0 ? Math.signum(w) : c > 0 ? Math.max(-1, Math.min(1, a / c)) : 0;
+        double al = w != 0 ? alpha : 0;
+        return sa[i] - sb[i] * w - si[i] * al - sc[i] * f;
+    }
+
     /** Moves the network on by dt seconds. */
     public void step(double dt) {
         double before = w;
@@ -263,7 +299,7 @@ public final class Network {
         // Parts come in breadth-first order, so children always follow their parents: sum backwards.
         for (int i = n - 1; i >= 0; i--) {
             Kinetics.Part p = parts[i];
-            sa[i] += k[i] * p.drive();
+            sa[i] += k[i] * (p.drive() + ext[i]);
             sb[i] += k[i] * k[i] * p.drag();
             sc[i] += Math.abs(k[i]) * p.friction();
             si[i] += k[i] * k[i] * p.inertia();

@@ -1,8 +1,34 @@
 {
   "variants": {
-    "facing=north": { "model": "concord:block/windmill" },
-    "facing=east": { "model": "concord:block/windmill", "y": 90 },
-    "facing=south": { "model": "concord:block/windmill", "y": 180 },
-    "facing=west": { "model": "concord:block/windmill", "y": 270 }
+    "facing=north,fantail=true": {
+      "model": "concord:block/windmill"
+    },
+    "facing=north,fantail=false": {
+      "model": "concord:block/windmill"
+    },
+    "facing=east,fantail=true": {
+      "model": "concord:block/windmill",
+      "y": 90
+    },
+    "facing=east,fantail=false": {
+      "model": "concord:block/windmill",
+      "y": 90
+    },
+    "facing=south,fantail=true": {
+      "model": "concord:block/windmill",
+      "y": 180
+    },
+    "facing=south,fantail=false": {
+      "model": "concord:block/windmill",
+      "y": 180
+    },
+    "facing=west,fantail=true": {
+      "model": "concord:block/windmill",
+      "y": 270
+    },
+    "facing=west,fantail=false": {
+      "model": "concord:block/windmill",
+      "y": 270
+    }
   }
 }

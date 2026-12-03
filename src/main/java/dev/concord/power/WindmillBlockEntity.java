@@ -32,6 +32,8 @@ public class WindmillBlockEntity extends KineticBlockEntity {
     public static final int SHELTER = 24;
     public static final double SHELTERED = 0.6;
     private static final int SAMPLE = 20;
+    /** With a fantail: how fast it turns the cap (rad/s at most, the wind side-on at 5 m/s or more). */
+    public static final double YAW = 0.1;
     private static final int[][] ARMS = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 
     private int arms;
@@ -40,6 +42,8 @@ public class WindmillBlockEntity extends KineticBlockEntity {
     private BlockPos blocker;
     /** From the last reading, for the tachometer: the wind at the hub after shelter (m/s). */
     private double felt;
+    /** With a fantail, the compass bearing its front points to (radians); synced. */
+    private double yaw, sentYaw;
 
     public WindmillBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.WINDMILL_ENTITY.get(), pos, state);
@@ -97,6 +101,31 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         return getBlockState().getValue(WindmillBlock.FACING);
     }
 
+    public boolean fantail() {
+        return getBlockState().getValue(WindmillBlock.FANTAIL);
+    }
+
+    public double yaw() {
+        return yaw;
+    }
+
+    /** A compass bearing for a block direction: north 0, east π/2. */
+    public static double bearing(Direction d) {
+        return Math.toRadians((d.toYRot() + 180) % 360);
+    }
+
+    /** The cap back square with the block (a fantail added or taken off). */
+    public void faceBlock() {
+        yaw = bearing(front());
+        sync();
+    }
+
+    /** The sails' plane: a step a across (horizontal) and c up or across, square to the front, turned with the cap. */
+    private BlockPos cell(BlockPos hub, Direction.Axis axis, int a, int c) {
+        if (!fantail()) return Wheel.at(hub, axis, a, c);
+        return hub.offset((int) Math.round(a * Math.cos(yaw)), c, (int) Math.round(a * Math.sin(yaw)));
+    }
+
     private Direction.Axis axis() {
         return front().getAxis();
     }
@@ -135,6 +164,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
             for (int k = 1; k <= l; k++) level.setBlock(Wheel.at(hub, axis, ARMS[i][0] * k, ARMS[i][1] * k), Blocks.AIR.defaultBlockState(), 3);
         }
         arms = l;
+        yaw = bearing(front());
         sample(level);
         sync();
         Power.changed(level, hub);
@@ -194,7 +224,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         for (int a = -arms; a <= arms && block == null; a++) {
             for (int c = -arms; c <= arms; c++) {
                 if (a == 0 && c == 0 || Math.sqrt(a * a + c * c) > arms + 0.5) continue;
-                BlockPos p = Wheel.at(hub, axis, a, c);
+                BlockPos p = cell(hub, axis, a, c);
                 if (level.isLoaded(p) && Wheel.solid(level, p)) {
                     block = p.immutable();
                     break;
@@ -207,15 +237,29 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         double from = Winds.from(level, x, z);
         double v = Winds.at(level, x, y, z) * shelter(level, hub, axis, from);
         felt = v;
+        Direction f = front();
+        double fx = f.getStepX(), fz = f.getStepZ();
+        if (fantail()) {
+            // The fantail turns the cap round to the wind, fastest when it's side-on.
+            double off = Math.IEEEremainder(from - yaw, Math.PI * 2);
+            double turn = YAW * Math.sin(off) * Math.min(1, v / 5);
+            yaw = Wind.norm(yaw + Math.max(-YAW, Math.min(YAW, turn)) * SAMPLE / 20.0);
+            if (Math.abs(Math.IEEEremainder(yaw - sentYaw, Math.PI * 2)) > 0.01) {
+                sentYaw = yaw;
+                sync();
+            }
+            fx = Math.sin(yaw);
+            fz = -Math.cos(yaw);
+        }
         // Only what blows straight at the front turns the sails.
         double[] t = Wind.toward(from);
-        Direction f = front();
-        double facing = -(t[0] * f.getStepX() + t[1] * f.getStepZ());
+        double facing = -(t[0] * fx + t[1] * fz);
         double head = v * Math.max(0, facing);
         double sum = leverSum(arms), tip = arms + 0.5;
         double stall = 0.5 * RHO * head * head * sum;
         // Clockwise seen from the front: about the front's own direction, backwards.
-        double sense = -f.getAxisDirection().getStep();
+        // With a fantail the drive goes down the upright shaft (turning positively about up).
+        double sense = fantail() ? 1 : -f.getAxisDirection().getStep();
         drive = sense * stall;
         drag = head > 0 ? stall / (TIP_RATIO * head / tip) : 0;
     }
@@ -231,7 +275,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         int[][] starts = {{0, 0}, {arms, 0}, {-arms, 0}, {0, arms}, {0, -arms}};
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int[] s : starts) {
-            BlockPos o = Wheel.at(hub, axis, s[0], s[1]);
+            BlockPos o = cell(hub, axis, s[0], s[1]);
             double ray = 1;
             for (int d = 1; d <= SHELTER; d++) {
                 p.set(Math.floor(o.getX() + 0.5 + ux * d), o.getY(), Math.floor(o.getZ() + 0.5 + uz * d));
@@ -274,6 +318,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         tag.putDouble("drive", drive);
         tag.putDouble("drag", drag);
         tag.putBoolean("obstructed", obstructed);
+        tag.putDouble("yaw", yaw);
     }
 
     @Override
@@ -283,12 +328,14 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         drive = tag.getDouble("drive");
         drag = tag.getDouble("drag");
         obstructed = tag.getBoolean("obstructed");
+        yaw = sentYaw = tag.getDouble("yaw");
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
         tag.putInt("arms", arms);
+        tag.putDouble("yaw", yaw);
         return tag;
     }
 }
