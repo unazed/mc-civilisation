@@ -31,7 +31,7 @@ import java.util.Map;
  * the face opposite its one neighbour: under the sky that's a chimney, indoors its smoke fills the
  * room. Its damper is stepped by sneaking with an empty hand (open, ¾, ½, ¼, shut). Heat's Flues works the gas.
  */
-public class FlueBlock extends Block {
+public class FlueBlock extends Block implements net.minecraft.world.level.block.SimpleWaterloggedBlock {
     public static final MapCodec<FlueBlock> CODEC = simpleCodec(p -> new FlueBlock(p, 0.2));
     public static final Map<Direction, BooleanProperty> SIDES = new EnumMap<>(Map.of(
             Direction.NORTH, BlockStateProperties.NORTH, Direction.SOUTH, BlockStateProperties.SOUTH,
@@ -48,7 +48,7 @@ public class FlueBlock extends Block {
         this.bore = bore;
         BlockState s = stateDefinition.any().setValue(DAMPER, 4);
         for (BooleanProperty p : SIDES.values()) s = s.setValue(p, false);
-        registerDefaultState(s);
+        registerDefaultState(s.setValue(BlockStateProperties.WATERLOGGED, false));
     }
 
     /** Its bore (m). */
@@ -64,7 +64,7 @@ public class FlueBlock extends Block {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(BlockStateProperties.NORTH, BlockStateProperties.SOUTH, BlockStateProperties.EAST, BlockStateProperties.WEST,
-                BlockStateProperties.UP, BlockStateProperties.DOWN, DAMPER);
+                BlockStateProperties.UP, BlockStateProperties.DOWN, DAMPER, BlockStateProperties.WATERLOGGED);
     }
 
     /** Whether a flue joins what's on that side: another flue or a port, or a firebox anywhere but at its mouth. */
@@ -79,13 +79,23 @@ public class FlueBlock extends Block {
         return s;
     }
 
+    /** Set in water it holds the water (waterlogged), so it isn't washed away. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return joined(context.getLevel(), context.getClickedPos(), defaultBlockState());
+        boolean wet = context.getLevel().getFluidState(context.getClickedPos()).getType() == net.minecraft.world.level.material.Fluids.WATER;
+        return joined(context.getLevel(), context.getClickedPos(), defaultBlockState()).setValue(BlockStateProperties.WATERLOGGED, wet);
+    }
+
+    @Override
+    protected net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
+        return state.getValue(BlockStateProperties.WATERLOGGED) ? net.minecraft.world.level.material.Fluids.WATER.getSource(false) : super.getFluidState(state);
     }
 
     @Override
     protected BlockState updateShape(BlockState state, Direction side, BlockState other, LevelAccessor level, BlockPos pos, BlockPos otherPos) {
+        if (state.getValue(BlockStateProperties.WATERLOGGED)) {
+            level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
+        }
         if (level instanceof Level l) dev.concord.heat.Flues.touched(l);
         return state.setValue(SIDES.get(side), joins(level, pos, side));
     }

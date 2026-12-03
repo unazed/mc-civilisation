@@ -13,11 +13,39 @@ import net.minecraft.world.level.block.state.BlockState;
  * joined to it at the pressure of the water over it (9.8 kPa a block of depth), as much as they take:
  * the source of water. In the sea (an ocean or beach biome) the water is salty, 3.5%.
  */
-public class IntakeBlock extends Block implements EntityBlock {
+public class IntakeBlock extends Block implements EntityBlock, net.minecraft.world.level.block.SimpleWaterloggedBlock {
     public static final MapCodec<IntakeBlock> CODEC = simpleCodec(IntakeBlock::new);
 
     public IntakeBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
+    }
+
+    /** Set under water it holds the water, seen through its bars. */
+    @Override
+    public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+        boolean wet = context.getLevel().getFluidState(context.getClickedPos()).getType() == net.minecraft.world.level.material.Fluids.WATER;
+        return defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, wet);
+    }
+
+    @Override
+    protected net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
+        return state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
+                ? net.minecraft.world.level.material.Fluids.WATER.getSource(false) : super.getFluidState(state);
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, net.minecraft.core.Direction side, BlockState other, net.minecraft.world.level.LevelAccessor level,
+                                     BlockPos pos, BlockPos otherPos) {
+        if (state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
+            level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
+        }
+        return super.updateShape(state, side, other, level, pos, otherPos);
     }
 
     @Override

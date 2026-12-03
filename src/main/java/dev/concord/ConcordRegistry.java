@@ -231,7 +231,7 @@ public final class ConcordRegistry {
     public static final DeferredBlock<dev.concord.block.TankBlock> TANK = BLOCKS.register("tank",
             () -> new dev.concord.block.TankBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f).sound(SoundType.WOOD)));
     public static final DeferredBlock<dev.concord.block.IntakeBlock> INTAKE = BLOCKS.register("intake",
-            () -> new dev.concord.block.IntakeBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f).sound(SoundType.METAL)));
+            () -> new dev.concord.block.IntakeBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f).sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredBlock<dev.concord.block.BlowerBlock> BLOWER = BLOCKS.register("blower",
             () -> new dev.concord.block.BlowerBlock(BlockBehaviour.Properties.of()

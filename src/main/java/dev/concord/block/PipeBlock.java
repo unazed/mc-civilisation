@@ -32,7 +32,7 @@ import java.util.Map;
  * empty hand steps its valve (open, ¾, ½, ¼, shut); shutting a fast flow hits back (water hammer). Past
  * its rating it bursts. Liquids works the flow.
  */
-public class PipeBlock extends Block {
+public class PipeBlock extends Block implements net.minecraft.world.level.block.SimpleWaterloggedBlock {
     public static final MapCodec<PipeBlock> CODEC = simpleCodec(p -> new PipeBlock(p, 0.05));
     public static final Map<Direction, BooleanProperty> SIDES = new EnumMap<>(Map.of(
             Direction.NORTH, BlockStateProperties.NORTH, Direction.SOUTH, BlockStateProperties.SOUTH,
@@ -49,7 +49,7 @@ public class PipeBlock extends Block {
         this.bore = bore;
         BlockState s = stateDefinition.any().setValue(VALVE, 4);
         for (BooleanProperty p : SIDES.values()) s = s.setValue(p, false);
-        registerDefaultState(s);
+        registerDefaultState(s.setValue(BlockStateProperties.WATERLOGGED, false));
     }
 
     /** Its bore (m). */
@@ -65,7 +65,7 @@ public class PipeBlock extends Block {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(BlockStateProperties.NORTH, BlockStateProperties.SOUTH, BlockStateProperties.EAST, BlockStateProperties.WEST,
-                BlockStateProperties.UP, BlockStateProperties.DOWN, VALVE);
+                BlockStateProperties.UP, BlockStateProperties.DOWN, VALVE, BlockStateProperties.WATERLOGGED);
     }
 
     /** Whether a pipe joins what's on that side: another pipe or a pipe port, a tank or an intake. */
@@ -80,13 +80,23 @@ public class PipeBlock extends Block {
         return s;
     }
 
+    /** Set in water it holds the water (waterlogged), so it isn't washed away. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return joined(context.getLevel(), context.getClickedPos(), defaultBlockState());
+        boolean wet = context.getLevel().getFluidState(context.getClickedPos()).getType() == net.minecraft.world.level.material.Fluids.WATER;
+        return joined(context.getLevel(), context.getClickedPos(), defaultBlockState()).setValue(BlockStateProperties.WATERLOGGED, wet);
+    }
+
+    @Override
+    protected net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
+        return state.getValue(BlockStateProperties.WATERLOGGED) ? net.minecraft.world.level.material.Fluids.WATER.getSource(false) : super.getFluidState(state);
     }
 
     @Override
     protected BlockState updateShape(BlockState state, Direction side, BlockState other, LevelAccessor level, BlockPos pos, BlockPos otherPos) {
+        if (state.getValue(BlockStateProperties.WATERLOGGED)) {
+            level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
+        }
         if (level instanceof Level l) dev.concord.liquid.Liquids.touched(l);
         return state.setValue(SIDES.get(side), joins(level, pos, side));
     }
