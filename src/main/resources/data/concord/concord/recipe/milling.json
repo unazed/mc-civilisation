@@ -1,0 +1,6 @@
+{
+  "machine": "concord:quern",
+  "inputs": [{ "item": "minecraft:wheat", "count": 1 }],
+  "outputs": [{ "item": "concord:flour", "count": 1 }],
+  "effort": { "kind": "worker", "amount": 0.02 }
+}

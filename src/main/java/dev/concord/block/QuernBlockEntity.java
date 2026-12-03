@@ -36,7 +36,7 @@ public class QuernBlockEntity extends MachineBlockEntity {
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int index) {
-            return (int) Math.round(1000 * progress / Baking.STANDARD.millTicks());
+            return (int) Math.round(1000 * progress / dev.concord.settlement.Processes.baking().millTicks());
         }
 
         @Override
@@ -77,7 +77,7 @@ public class QuernBlockEntity extends MachineBlockEntity {
     /** Worked for so many ticks: by a baker stood at it (who), or by itself. */
     public void work(double ticks, String who) {
         Baking.Quern was = new Baking.Quern(count(WHEAT), count(FLOUR), progress);
-        Baking.Quern now = Baking.mill(was, HOLDS, ticks, Baking.STANDARD);
+        Baking.Quern now = Baking.mill(was, HOLDS, ticks, dev.concord.settlement.Processes.baking());
         if (!now.equals(was)) {
             hold(WHEAT, Items.WHEAT, now.wheat());
             hold(FLOUR, ConcordRegistry.FLOUR.get(), now.flour());
@@ -86,7 +86,7 @@ public class QuernBlockEntity extends MachineBlockEntity {
             if (level != null) turnedAt = level.getGameTime();
             BlockPos house = bakehouse();
             if (house != null && level instanceof ServerLevel sl) {
-                dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.flour() - was.flour(), Baking.STANDARD.millTicks());
+                dev.concord.settlement.Bakehouses.made(sl, house, ConcordRegistry.FLOUR.get(), now.flour() - was.flour(), dev.concord.settlement.Processes.baking().millTicks());
             }
         }
         if (level != null) workedAt = level.getGameTime();

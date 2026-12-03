@@ -717,7 +717,7 @@ public final class Economy {
         /** Flour is milled from wheat and bread baked from flour over fuel, by Baking's standard rules. */
         @Override
         public LabourValue.Process process(String id) {
-            dev.concord.sim.Baking.Rules r = dev.concord.sim.Baking.STANDARD;
+            dev.concord.sim.Baking.Rules r = dev.concord.settlement.Processes.baking();
             if (id.equals(FLOUR)) {
                 return new LabourValue.Process(r.millTicks() / 1000.0, List.of(new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.WHEAT)), 1)));
             }

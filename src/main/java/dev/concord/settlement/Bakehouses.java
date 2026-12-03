@@ -314,7 +314,7 @@ public final class Bakehouses {
         }
         int best = 0;
         for (String id : fuels(level, data, controller)) best = Math.max(best, burn(Planting.item(id)));
-        long need = Baking.shortfall(fires, 0, Baking.STANDARD);
+        long need = Baking.shortfall(fires, 0, dev.concord.settlement.Processes.baking());
         return best <= 0 ? 0 : (need + best - 1) / best;
     }
 
@@ -359,7 +359,7 @@ public final class Bakehouses {
         if (o.room(dev.concord.block.OvenBlockEntity.FUEL, fuel) > 0) return true;
         ItemStack in = o.stack(dev.concord.block.OvenBlockEntity.FUEL);
         return !in.isEmpty() && !in.is(fuel.getItem()) && burn(fuel.getItem()) > burn(in.getItem())
-                && Baking.shortfall(List.of(o.asFire()), 0, Baking.STANDARD) > 0;
+                && Baking.shortfall(List.of(o.asFire()), 0, dev.concord.settlement.Processes.baking()) > 0;
     }
 
     /**
@@ -382,7 +382,7 @@ public final class Bakehouses {
                 } else {
                     boolean takes = false;
                     for (ItemStack it : held) takes |= fuels(o, it);
-                    score = takes ? 1 + Baking.shortfall(List.of(o.asFire()), 0, Baking.STANDARD) : 0;
+                    score = takes ? 1 + Baking.shortfall(List.of(o.asFire()), 0, dev.concord.settlement.Processes.baking()) : 0;
                 }
                 if (score <= most) continue;
                 Access.Destination by = stand(level, data, controller, p);
@@ -408,7 +408,7 @@ public final class Bakehouses {
             dev.concord.block.OvenBlockEntity o = skipped.contains(p) ? null : oven(level, p);
             if (o == null) continue;
             int bread = o.count(dev.concord.block.OvenBlockEntity.BREAD);
-            boolean done = o.count(dev.concord.block.OvenBlockEntity.FLOUR) < Baking.STANDARD.flourPerLoaf();
+            boolean done = o.count(dev.concord.block.OvenBlockEntity.FLOUR) < dev.concord.settlement.Processes.baking().flourPerLoaf();
             if (bread <= most || bread < WORTH_FETCHING && !done) continue;
             Access.Destination at = stand(level, data, controller, p);
             if (at == null) continue;
@@ -460,7 +460,7 @@ public final class Bakehouses {
         long flourHad = count(Logistics.sources(level, data, s, controller, FLOUR), Planting.item(FLOUR));
         long flour = feedsItself ? 0 : Math.min(ovenRoom, flourHad);
         Baking.Fetch load = Baking.fetch(carry(), wheat, flour, n -> Logistics.toBake(level, data, s, controller, n, !fires.isEmpty()), fires,
-                fuelIn(level, data, s, controller), Baking.STANDARD);
+                fuelIn(level, data, s, controller), dev.concord.settlement.Processes.baking());
         Map<Item, Long> need = new java.util.LinkedHashMap<>();
         if (load.wheat() > 0) need.put(Items.WHEAT, load.wheat());
         if (load.flour() > 0) need.put(Planting.item(FLOUR), load.flour());
@@ -486,7 +486,7 @@ public final class Bakehouses {
         if (forQuern) hold(level, quern, baker);
         String why = null;
         if (out.isEmpty()) {
-            if (Baking.shortfall(fires, 0, Baking.STANDARD) > 0 && load.fuel().isEmpty()) why = "waiting_fuel";
+            if (Baking.shortfall(fires, 0, dev.concord.settlement.Processes.baking()) > 0 && load.fuel().isEmpty()) why = "waiting_fuel";
             else if (quern != null && wheat == 0 && (feedsItself || flourHad == 0)) why = "waiting_wheat";
             else if (st.querns().isEmpty() && !fires.isEmpty() && flourHad == 0) why = "waiting_flour";
             else if (quern == null && !st.querns().isEmpty()) why = "waiting_quern";
@@ -614,7 +614,7 @@ public final class Bakehouses {
                 }
             }
         }
-        double perLoaf = Baking.STANDARD.burnPerLoaf();
+        double perLoaf = dev.concord.settlement.Processes.baking().burnPerLoaf();
         double heat = 0;
         for (BlockPos p : st.ovens()) {
             dev.concord.block.OvenBlockEntity o = oven(level, p);

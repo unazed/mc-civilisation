@@ -1,0 +1,6 @@
+{
+  "machine": "concord:oven",
+  "inputs": [{ "item": "concord:flour", "count": 3 }],
+  "outputs": [{ "item": "minecraft:bread", "count": 1 }],
+  "effort": { "kind": "heat", "amount": 200 }
+}

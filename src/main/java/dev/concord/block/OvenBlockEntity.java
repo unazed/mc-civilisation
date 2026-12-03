@@ -27,9 +27,9 @@ public class OvenBlockEntity extends MachineBlockEntity {
         @Override
         public int get(int index) {
             return switch (index) {
-                case 0 -> (int) Math.round(1000 * progress / Baking.STANDARD.bakeTicks());
+                case 0 -> (int) Math.round(1000 * progress / dev.concord.settlement.Processes.baking().bakeTicks());
                 case 1 -> burn <= 0 ? 0 : (int) Math.round(1000 * Math.min(1, burn / (lit > 0 ? lit : burn)));
-                default -> (int) Math.min(Short.MAX_VALUE, Math.floor(burn / Baking.STANDARD.burnPerLoaf()));
+                default -> (int) Math.min(Short.MAX_VALUE, Math.floor(burn / dev.concord.settlement.Processes.baking().burnPerLoaf()));
             };
         }
 
@@ -56,7 +56,7 @@ public class OvenBlockEntity extends MachineBlockEntity {
         ItemStack fuel = stack(FUEL);
         Baking.Oven was = new Baking.Oven(count(FLOUR), fuel.getCount(), count(BREAD), burn, progress);
         int fuelBurn = fuel.isEmpty() ? 0 : Bakehouses.burn(fuel.getItem());
-        Baking.Oven now = Baking.bake(was, fuelBurn, HOLDS, 1, Baking.STANDARD);
+        Baking.Oven now = Baking.bake(was, fuelBurn, HOLDS, 1, dev.concord.settlement.Processes.baking());
         showLit(now.progress() != was.progress() || now.bread() != was.bread());
         if (now.equals(was)) return;
         if (now.fuel() < was.fuel()) {
@@ -70,7 +70,7 @@ public class OvenBlockEntity extends MachineBlockEntity {
         setChanged();
         BlockPos house = bakehouse();
         if (house != null && level instanceof net.minecraft.server.level.ServerLevel sl) {
-            Bakehouses.made(sl, house, Items.BREAD, now.bread() - was.bread(), Baking.STANDARD.bakeTicks());
+            Bakehouses.made(sl, house, Items.BREAD, now.bread() - was.bread(), dev.concord.settlement.Processes.baking().bakeTicks());
         }
     }
 

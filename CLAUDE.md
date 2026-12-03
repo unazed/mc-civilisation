@@ -556,7 +556,13 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   and recipes, process work, ports, then the ore works (stamp battery: rotation effort, a real
   kinetic load). Each stage keeps the bakehouse playing the same (its traces don't replay, so test
   by playing and unit-test what goes pure). Stage 1a (done): the kinds, asked by `Accessories`
-  (`homeOf`, `belongs`), `Naming.nameable`, `Jobs.professionAt`, `Logistics.isWorked`. `Rooms.shared` too. Still to
+  (`homeOf`, `belongs`), `Naming.nameable`, `Jobs.professionAt`, `Logistics.isWorked`. `Rooms.shared` too. Stage 2a (done): recipes. `sim/process/Recipe` (pure, parsed with
+  `sim/econ/Json`): machine, inputs, outputs (fractional counts allowed), effort (WORKER hours of
+  standard work, HEAT ticks of burn, ROTATION joules). `settlement/Processes` loads
+  `data/<ns>/concord/recipe/*.json` on reload; the bakehouse's numbers (`Baking.Rules`) now come from
+  `milling.json` and `baking.json` (`Processes.baking()`, 1000 work units an hour, the oven burning 4
+  a tick), the same as `Baking.STANDARD` (`RecipeTest` holds them to it). Next, 2b: the generic machine
+  (slots and progress from its recipe, its effort source) with the quern and oven on it. Still to
   move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
