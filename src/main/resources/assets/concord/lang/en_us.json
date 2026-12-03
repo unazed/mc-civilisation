@@ -1122,7 +1122,7 @@
   "concord.gauge.unpinned": "Flue view unpinned",
   "concord.flue.showing": "Flue view: %s",
   "block.concord.bellows": "Bellows",
-  "concord.power.tip.bellows": "By hand: up to %s Pa · Off a shaft: %s Pa at 60 rpm",
+  "concord.power.tip.bellows": "By hand: up to %s Pa · Off a shaft: %s Pa at 60 rpm, growing as rpm², costing the shaft its push × air ÷ %s%%",
   "concord.bellows.pumped": "Blowing %s Pa",
   "concord.bellows.driven": "Driven by its shaft: blowing %s Pa",
   "concord.material.brick": "Brick",

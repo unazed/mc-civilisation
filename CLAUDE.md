@@ -724,11 +724,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   out, amber in), each pipe's reading over its middle within 16 blocks. `FlueGraph.Built.path` gives
   each pipe's cells in order. For liquids later, pressure over a pipe's rating becomes true stress.
   Slice 3b (done): bellows and the brick firebox (the owner's calls). `BellowsBlock` (a kinetic
-  load, `DRAG` 0.08 N·m an rpm) faces a firebox's mouth and pushes air through its grate
+  load: push × the air it moves ÷ (0.5 × speed), `BellowsBlockEntity.load`, put on the network once a
+  second by its ticker) faces a firebox's mouth and pushes air through its grate
   (`FluidNetwork.boost` on the grate pipe; without a flue, air × √(1 + push / 10 Pa)): by hand a
   pump's push (80 Pa full) fades over 4 s, right-click or a workshop's worker (a hand machine with no
   recipe, `Workshops.isMachine`; wanted while what its firebox heats is under its least °C + 20); off a
-  shaft 120 Pa at 60 rpm, growing as rpm², at most 600. Blown, a firebox draws about twice the air
+  shaft 120 Pa at 60 rpm, growing as rpm², no cap (what it costs the shaft limits it; the owner's call). A firebox's door leaks (`FlueGraph.MOUTH_BORE`/`MOUTH_LOSS`):
+  pushed past the outside's pressure (blown harder than its flue carries) smoke comes out of its mouth
+  into the room, under suction a little air leaks in; the flue view shows it as a vent. Blown, a firebox draws about twice the air
   (the grate still takes most of the pressure, so bore matters little yet). The firebox is brick
   (`FireboxBlockEntity.MATERIAL`, up to `MAX_C` 1000 °C; capacity 3e4 J/K, lighter than a real 100 kg
   so it comes up to heat in reasonable time): past it it cracks, whole to broken in a minute, and

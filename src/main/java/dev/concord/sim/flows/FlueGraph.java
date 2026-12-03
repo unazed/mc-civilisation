@@ -20,6 +20,8 @@ import java.util.function.LongPredicate;
 public final class FlueGraph {
     /** A grate: a short wide opening with a loss that grows as ash chokes it (the game scales it). */
     public static final double GRATE_BORE = 0.15, GRATE_LOSS = 650;
+    /** The gaps round a firebox's door: under pressure it leaks smoke out, under suction a little air in. */
+    public static final double MOUTH_BORE = 0.03, MOUTH_LOSS = 30;
     private static final int SPACING = 8;
 
     /**
@@ -47,6 +49,8 @@ public final class FlueGraph {
         public final FluidNetwork net;
         /** A firebox's node and grate pipe, by its cell. */
         public final Map<Long, Integer> firebox = new HashMap<>(), grate = new HashMap<>();
+        /** A firebox's mouth leak pipe (flow out positive), by its cell. */
+        public final Map<Long, Integer> mouth = new HashMap<>();
         /** Every flue cell: the node it reads as, and the pipe it's in (or one leaving it; −1 if none). */
         public final Map<Long, int[]> at = new HashMap<>();
         /** A vent: the cell it breathes into, and its pipe (flow out positive). */
@@ -166,6 +170,10 @@ public final class FlueGraph {
             int g = net.pipe(air, n, 0.3, GRATE_BORE);
             net.minorLoss(g, GRATE_LOSS);
             out.grate.put(f, g);
+            int leak = net.pipe(n, net.open(y(f) + 0.5), 0.1, MOUTH_BORE);
+            net.minorLoss(leak, MOUTH_LOSS);
+            out.mouth.put(f, leak);
+            if (fronts.get(f) != Long.MIN_VALUE) out.path.put(leak, List.of(f, fronts.get(f)));
         }
         for (long k : keys) {
             int n = net.junction(Math.max(1e-3, volume.getOrDefault(k, 0.0)), y(k) + 0.5);

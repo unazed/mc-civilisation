@@ -16,8 +16,10 @@ import net.minecraft.world.level.block.state.BlockState;
 public class BellowsBlockEntity extends BlockEntity implements dev.concord.structure.Machine {
     /** A full pump's push (Pa), how long a push lasts (s, to 1/e), and what one right-click gives. */
     public static final double HAND_PA = 80, FADE = 4, PUMP = 0.5;
-    /** Off a shaft: Pa an rpm² (120 Pa at 60 rpm), at most. */
-    public static final double SHAFT_PA = 120.0 / 3600, MOST = 600;
+    /** Off a shaft: Pa an rpm² (120 Pa at 60 rpm). No cap: what it costs the shaft limits it. */
+    public static final double SHAFT_PA = 120.0 / 3600;
+    /** How much of the shaft's work ends up as the air's (a leather bellows is lossy), and its nozzle (m²) when it blows into nothing. */
+    public static final double EFFICIENCY = 0.5, NOZZLE = 0.01, AIR_DENSITY = 1.2;
     /** Wanted until what's heated is this far over the least its work needs (°C). */
     private static final double MARGIN = 20;
 
@@ -52,9 +54,35 @@ public class BellowsBlockEntity extends BlockEntity implements dev.concord.struc
         if (powered()) {
             var n = dev.concord.power.Power.networkAt(level, worldPosition);
             double rpm = n == null ? 0 : Math.abs(n.speed(worldPosition.asLong())) * 60 / (2 * Math.PI);
-            return Math.min(MOST, SHAFT_PA * rpm * rpm);
+            return SHAFT_PA * rpm * rpm;
         }
         return HAND_PA * blowNow();
+    }
+
+    /**
+     * The torque its blowing takes off the shaft at a speed (N·m): its push × the air it moves ÷
+     * (efficiency × speed). The air is what its firebox draws (kg/s, last second's), or, blowing into
+     * nothing, what its push sends through its nozzle.
+     */
+    public double load(double radPerSecond) {
+        double w = Math.abs(radPerSecond);
+        if (w < 0.1) return 0;
+        double rpm = w * 60 / (2 * Math.PI), push = SHAFT_PA * rpm * rpm;
+        FireboxBlockEntity f = firebox();
+        double volume = f != null ? f.air() / AIR_DENSITY : NOZZLE * Math.sqrt(2 * push / AIR_DENSITY);
+        return push * volume / (EFFICIENCY * w);
+    }
+
+    private double charged = -1;
+
+    /** Once a second off a shaft: what its blowing takes is put on the network again, if it's moved. */
+    void serverTick() {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel sl) || sl.getGameTime() % 20 != 3 || !powered()) return;
+        var n = dev.concord.power.Power.networkAt(level, worldPosition);
+        double now = n == null ? 0 : load(n.speed(worldPosition.asLong()));
+        if (Math.abs(now - charged) <= 0.05 * Math.max(1, charged)) return;
+        charged = now;
+        dev.concord.power.Power.update(sl, worldPosition, ((BellowsBlock) getBlockState().getBlock()).part(sl, worldPosition, getBlockState()));
     }
 
     /** The firebox it blows into (one whose mouth it faces), or null. */

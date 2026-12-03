@@ -242,8 +242,10 @@ public final class Flues {
                     if (over == null && joins(level, e.getValue(), e.getValue().relative(d))) over = n.b.at.get(cell(e.getValue().relative(d)));
                 }
                 fb.flue(in, -net.gauge(node), over == null ? fb.temperature() : net.temperature(over[0]));
-                // Drawing down: the fire's gas comes out of the grate into the room.
-                if (in < 0) Heat.vent(level, e.getValue(), -in * net.smoke(node), -in * 1005 * (net.temperature(node) - Heat.roomTemperature(level, e.getValue())));
+                // Drawing down: the fire's gas comes out of the grate into the room; pushed past the
+                // outside's pressure (blown harder than the flue carries), out round its door.
+                double out = Math.max(0, -in) + Math.max(0, net.flow(n.b.mouth.get(e.getKey())));
+                if (out > 0) Heat.vent(level, e.getValue(), out * net.smoke(node), out * 1005 * (net.temperature(node) - Heat.roomTemperature(level, e.getValue())));
             }
             for (var e : n.b.vents.entrySet()) {
                 double out = net.flow(e.getValue());
@@ -302,7 +304,7 @@ public final class Flues {
                     int up = flow >= 0 ? a : b;
                     var v = new dev.concord.network.FlueViewPayload.Values((float) ((net.gauge(a) + net.gauge(b)) / 2), (float) (flow * 1000),
                             (float) (net.temperature(up) - 273.15), (float) (net.smoke(up) * 100));
-                    boolean vent = n.b.vents.containsValue(pipe);
+                    boolean vent = n.b.vents.containsValue(pipe) || n.b.mouth.containsValue(pipe);
                     for (int i = 0; i + 1 < path.size() && out.size() < VIEW_MAX; i++) {
                         out.add(new dev.concord.network.FlueViewPayload.Step(pos(path.get(i)), pos(path.get(i + 1)), v,
                                 i == (path.size() - 2) / 2, vent));

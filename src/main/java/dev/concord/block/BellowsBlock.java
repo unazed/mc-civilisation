@@ -29,8 +29,8 @@ import net.minecraft.world.phys.BlockHitResult;
 public class BellowsBlock extends dev.concord.power.KineticBlock {
     public static final MapCodec<BellowsBlock> CODEC = simpleCodec(BellowsBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    /** Its body (kg·m²), rating, friction idle (N·m), and its blowing's drag (N·m an rpm). */
-    public static final double INERTIA = 2, RATING = 200, IDLE = 0.5, DRAG = 0.08;
+    /** Its body (kg·m²), rating, and friction idle (N·m); blowing takes more (BellowsBlockEntity.load). */
+    public static final double INERTIA = 2, RATING = 200, IDLE = 0.5;
 
     public BellowsBlock(Properties properties) {
         super(properties);
@@ -81,13 +81,18 @@ public class BellowsBlock extends dev.concord.power.KineticBlock {
 
     @Override
     public dev.concord.sim.kinetics.Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        return new dev.concord.sim.kinetics.Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, DRAG, IDLE);
+        double blowing = 0;
+        if (level.getBlockEntity(pos) instanceof BellowsBlockEntity b) {
+            var n = dev.concord.power.Power.networkAt(level, pos);
+            blowing = n == null ? 0 : b.load(n.speed(pos.asLong()));
+        }
+        return new dev.concord.sim.kinetics.Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, IDLE + blowing);
     }
 
     @Override
     protected void tips(java.util.List<Component> out) {
         out.add(tip("shears", RATING));
-        out.add(tip("bellows", BellowsBlockEntity.HAND_PA, Math.round(BellowsBlockEntity.SHAFT_PA * 60 * 60)));
+        out.add(tip("bellows", BellowsBlockEntity.HAND_PA, Math.round(BellowsBlockEntity.SHAFT_PA * 60 * 60), Math.round(BellowsBlockEntity.EFFICIENCY * 100)));
         out.add(tip("body", INERTIA, IDLE));
     }
 
@@ -121,6 +126,13 @@ public class BellowsBlock extends dev.concord.power.KineticBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
         super.onRemove(state, level, pos, newState, moved);
+    }
+
+    @Override
+    public <T extends net.minecraft.world.level.block.entity.BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        if (level.isClientSide || type != dev.concord.ConcordRegistry.BELLOWS_ENTITY.get()) return null;
+        return (l, p, s, be) -> ((BellowsBlockEntity) be).serverTick();
     }
 
     @Override
