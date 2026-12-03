@@ -378,7 +378,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   The tachometer notes slipping or overrunning. Fantail (`FantailBlock`, right behind a windmill's
   hub): sets the hub's FANTAIL; the cap then has a yaw (synced), turned to the wind at up to 0.1
   rad/s × sin(off) × min(1, v / 5), the sails' plane, sweep and shelter turn with it, and the drive
-  comes out of the bottom (axis Y, an upright shaft) instead of the back.
+  comes out of the bottom (axis Y, an upright shaft) instead of the back. With a fantail the sails turn
+  round the block in front of the hub (the windshaft carries them clear of the upright shaft): arms
+  are built round that block, which must be clear too.
   `KineticBlockEntity` keeps a part's speed (saved, so a network loaded again starts as it was;
   sent when it moves 3%). `Power`: per level, a change marks its place and next tick the networks
   within 2 of it are taken apart and flooded again (speeds kept); every tick each network steps;

@@ -43,6 +43,7 @@ public class WindmillRenderer implements BlockEntityRenderer<WindmillBlockEntity
         if (be.fantail()) {
             // The cap turned to its yaw: the axle along the front, the sails' turn read off the upright shaft's.
             pose.mulPose(Axis.YP.rotation((float) (Math.PI - be.yaw())));
+            pose.translate(0, 0, 1); // out on the windshaft, a block in front of the cap
             pose.mulPose(Axis.XP.rotation((float) (Math.PI / 2)));
             pose.mulPose(Axis.YP.rotation((float) -be.angle(partialTick)));
         } else {
@@ -79,7 +80,7 @@ public class WindmillRenderer implements BlockEntityRenderer<WindmillBlockEntity
 
     @Override
     public AABB getRenderBoundingBox(WindmillBlockEntity be) {
-        return new AABB(be.getBlockPos()).inflate(be.length() + 1);
+        return new AABB(be.getBlockPos()).inflate(be.length() + 2);
     }
 
     @Override

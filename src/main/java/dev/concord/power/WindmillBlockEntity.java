@@ -120,10 +120,20 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         sync();
     }
 
+    /**
+     * Where the sails turn round, square with the block: the hub itself, or with a fantail the
+     * block in front of it (the windshaft carries the sails out in front of the cap, clear of the
+     * upright shaft under it).
+     */
+    private BlockPos centre() {
+        return fantail() ? getBlockPos().relative(front()) : getBlockPos();
+    }
+
     /** The sails' plane: a step a across (horizontal) and c up or across, square to the front, turned with the cap. */
     private BlockPos cell(BlockPos hub, Direction.Axis axis, int a, int c) {
         if (!fantail()) return Wheel.at(hub, axis, a, c);
-        return hub.offset((int) Math.round(a * Math.cos(yaw)), c, (int) Math.round(a * Math.sin(yaw)));
+        BlockPos o = hub.offset((int) Math.round(Math.sin(yaw)), 0, (int) Math.round(-Math.cos(yaw)));
+        return o.offset((int) Math.round(a * Math.cos(yaw)), c, (int) Math.round(a * Math.sin(yaw)));
     }
 
     private Direction.Axis axis() {
@@ -134,7 +144,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
 
     public Optional<WheelBlockEntity.Refusal> assemble(ServerLevel level) {
         Direction.Axis axis = axis();
-        BlockPos hub = getBlockPos();
+        BlockPos hub = centre();
         int[] len = new int[4];
         for (int i = 0; i < 4; i++) {
             int k = 0;
@@ -150,6 +160,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
             }
         }
         if (longest < MIN) return refuse("short", null);
+        if (fantail() && level.isLoaded(hub) && Wheel.solid(level, hub)) return refuse("inside", hub);
         int l = longest;
         for (int a = -l - 1; a <= l + 1; a++) {
             for (int c = -l - 1; c <= l + 1; c++) {
@@ -167,7 +178,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         yaw = bearing(front());
         sample(level);
         sync();
-        Power.changed(level, hub);
+        Power.changed(level, getBlockPos());
         return Optional.empty();
     }
 
@@ -187,7 +198,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         int count = 0;
         for (int[] d : ARMS) {
             for (int k = 1; k <= arms; k++) {
-                BlockPos p = Wheel.at(getBlockPos(), axis, d[0] * k, d[1] * k);
+                BlockPos p = Wheel.at(centre(), axis, d[0] * k, d[1] * k);
                 if (!drop && level.isLoaded(p) && level.getBlockState(p).canBeReplaced()) level.setBlock(p, ConcordRegistry.SAIL.get().defaultBlockState(), 3);
                 else count++;
             }
@@ -223,7 +234,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         BlockPos block = null;
         for (int a = -arms; a <= arms && block == null; a++) {
             for (int c = -arms; c <= arms; c++) {
-                if (a == 0 && c == 0 || Math.sqrt(a * a + c * c) > arms + 0.5) continue;
+                if (a == 0 && c == 0 && !fantail() || Math.sqrt(a * a + c * c) > arms + 0.5) continue;
                 BlockPos p = cell(hub, axis, a, c);
                 if (level.isLoaded(p) && Wheel.solid(level, p)) {
                     block = p.immutable();
