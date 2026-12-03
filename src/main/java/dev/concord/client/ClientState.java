@@ -201,6 +201,18 @@ public final class ClientState {
         located = null;
     }
 
+    private static final java.util.Map<Long, dev.concord.network.HeatReadingPayload> HEAT = new java.util.HashMap<>();
+
+    /** A heat body's last readings (thermometer popup, firebox chart). */
+    public static dev.concord.network.HeatReadingPayload heat(BlockPos pos) {
+        return HEAT.get(pos.asLong());
+    }
+
+    public static void setHeat(dev.concord.network.HeatReadingPayload payload) {
+        if (HEAT.size() > 32) HEAT.clear();
+        HEAT.put(payload.pos().asLong(), payload);
+    }
+
     /** When a screen last asked for fresh data, by screen kind and block. */
     private static final java.util.Map<String, Long> REFRESHES = new java.util.HashMap<>();
 

@@ -1,0 +1,49 @@
+package dev.concord.network;
+
+import dev.concord.Concord;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.List;
+
+/**
+ * Server to client: a heat body's readings (the thermometer's popup, a firebox's chart). nums: its
+ * °C now, heat in (W), heat lost to its room (W), the room's °C, and the least °C its work needs (NaN:
+ * none). series: its recent history, each line with its own times (game hours). open: show the
+ * thermometer's popup (a refresh doesn't).
+ */
+public record HeatReadingPayload(BlockPos pos, String name, List<Float> nums, List<Series> series, boolean open) implements CustomPacketPayload {
+    /** One line: its lang key, colour, unit ("°C", "kg/h"), and points. */
+    public record Series(String key, int colour, String unit, List<Float> times, List<Float> values) {
+        public static final StreamCodec<ByteBuf, Series> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Series::key,
+                ByteBufCodecs.INT, Series::colour,
+                ByteBufCodecs.STRING_UTF8, Series::unit,
+                ByteBufCodecs.FLOAT.apply(ByteBufCodecs.list()), Series::times,
+                ByteBufCodecs.FLOAT.apply(ByteBufCodecs.list()), Series::values,
+                Series::new);
+    }
+
+    public float num(int i) {
+        return i < nums.size() ? nums.get(i) : Float.NaN;
+    }
+
+    public static final Type<HeatReadingPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "heat_reading"));
+
+    public static final StreamCodec<ByteBuf, HeatReadingPayload> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC, HeatReadingPayload::pos,
+            ByteBufCodecs.STRING_UTF8, HeatReadingPayload::name,
+            ByteBufCodecs.FLOAT.apply(ByteBufCodecs.list()), HeatReadingPayload::nums,
+            Series.STREAM_CODEC.apply(ByteBufCodecs.list()), HeatReadingPayload::series,
+            ByteBufCodecs.BOOL, HeatReadingPayload::open,
+            HeatReadingPayload::new);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

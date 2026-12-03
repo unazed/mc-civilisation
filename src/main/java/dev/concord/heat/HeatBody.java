@@ -27,4 +27,12 @@ public interface HeatBody {
 
     /** The second is over at its new temperature: burn, bake, record. */
     void heated(double seconds);
+
+    /** Its recent readings, oldest first: times (game hours), then °C, then anything else it charts. */
+    float[][] history();
+
+    /** The least °C its work needs (NaN: none). */
+    default double minimum() {
+        return Double.NaN;
+    }
 }

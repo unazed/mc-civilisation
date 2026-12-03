@@ -103,6 +103,15 @@ public final class ClientHooks {
         }
     }
 
+    /** Stored for whatever shows it; the thermometer's popup opens only when asked to (a refresh doesn't). */
+    public static void onHeatReading(dev.concord.network.HeatReadingPayload payload) {
+        ClientState.setHeat(payload);
+        Minecraft mc = Minecraft.getInstance();
+        if (payload.open() && !(mc.screen instanceof ThermometerScreen open && open.pos().equals(payload.pos()))) {
+            mc.setScreen(new ThermometerScreen(payload.pos()));
+        }
+    }
+
     public static void openMine(dev.concord.network.MineViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof MineScreen open && open.pos().equals(payload.pos())) {

@@ -43,6 +43,8 @@ public final class Heat {
     }
 
     private static final Map<Long, Room> ROOMS = new HashMap<>();
+    /** Each body's heat in (W) and lost to its room (W) over the last second, by position. */
+    private static final Map<ResourceKey<Level>, Map<Long, double[]>> FLOWS = new HashMap<>();
 
     public static void register(IEventBus bus) {
         bus.addListener(LevelTickEvent.Post.class, e -> {
@@ -50,6 +52,7 @@ public final class Heat {
         });
         bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
             BODIES.clear();
+            FLOWS.clear();
             ROOM_T.clear();
             ROOMS.clear();
         });
@@ -73,6 +76,45 @@ public final class Heat {
     public static double roomTemperature(ServerLevel level, BlockPos pos) {
         Room r = room(level, pos);
         return r.key == Long.MIN_VALUE ? r.ambient : ROOM_T.getOrDefault(r.key, r.ambient);
+    }
+
+    /** A body's readings for the thermometer's popup or its own chart (null if there's no heat body there). */
+    public static dev.concord.network.HeatReadingPayload reading(ServerLevel level, BlockPos pos, boolean open) {
+        if (!(level.getBlockEntity(pos) instanceof HeatBody b)) return null;
+        double[] f = FLOWS.getOrDefault(level.dimension(), Map.of()).getOrDefault(pos.asLong(), new double[2]);
+        java.util.List<Float> nums = java.util.List.of((float) (b.temperature() - 273.15), (float) f[0], (float) f[1],
+                (float) (roomTemperature(level, pos) - 273.15), (float) b.minimum());
+        java.util.List<dev.concord.network.HeatReadingPayload.Series> series = new java.util.ArrayList<>();
+        float[][] h = b.history();
+        series.add(line(b.fire() ? "fire" : "body", 0xFFE8742A, "°C", h[0], h[1]));
+        if (b.fire()) {
+            // What it heats, on the same axis, with that body's least °C.
+            for (Direction d : Direction.values()) {
+                if (level.getBlockEntity(pos.relative(d)) instanceof HeatBody other && !other.fire()) {
+                    float[][] o = other.history();
+                    series.add(line("heated", 0xFFFFD27F, "°C", o[0], o[1]));
+                    nums = java.util.List.of(nums.get(0), nums.get(1), nums.get(2), nums.get(3), (float) other.minimum());
+                    break;
+                }
+            }
+            if (h.length > 2) series.add(line("burning", 0xFFB0B0B0, "kg/h", h[0], h[2]));
+        }
+        return new dev.concord.network.HeatReadingPayload(pos, level.getBlockState(pos).getBlock().getDescriptionId(), nums, series, open);
+    }
+
+    private static dev.concord.network.HeatReadingPayload.Series line(String key, int colour, String unit, float[] times, float[] values) {
+        java.util.List<Float> t = new java.util.ArrayList<>(times.length), v = new java.util.ArrayList<>(values.length);
+        for (int i = 0; i < times.length; i++) {
+            t.add(times[i]);
+            v.add(values[i]);
+        }
+        return new dev.concord.network.HeatReadingPayload.Series(key, colour, unit, t, v);
+    }
+
+    /** Sends a body's readings to a player (open: show the thermometer's popup). */
+    public static void sendReading(net.minecraft.server.level.ServerPlayer player, ServerLevel level, BlockPos pos, boolean open) {
+        var r = reading(level, pos, open);
+        if (r != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, r);
     }
 
     /** W/K through one lining block (a 1 m² face): glass leaks most, wool least. */
@@ -124,6 +166,8 @@ public final class Heat {
         }
         Map<Long, Integer> rooms = new HashMap<>();
         Map<Long, Integer> outside = new HashMap<>();
+        Map<BlockPos, Integer> lossLink = new HashMap<>();
+        java.util.List<int[]> contacts = new java.util.ArrayList<>(); // fire node, heated node, link
         for (var e : bodies.entrySet()) {
             BlockPos p = e.getKey();
             HeatBody b = e.getValue();
@@ -140,17 +184,26 @@ public final class Heat {
                     return a;
                 });
             }
-            net.link(n, air, b.loss());
+            lossLink.put(p, net.link(n, air, b.loss()));
             if (!b.fire()) continue;
             for (Direction d : Direction.values()) {
                 BlockPos q = p.relative(d);
                 HeatBody other = bodies.get(q);
-                if (other != null && !other.fire()) net.link(n, node.get(q), CONTACT);
+                if (other != null && !other.fire()) contacts.add(new int[]{n, node.get(q), net.link(n, node.get(q), CONTACT)});
             }
         }
         net.step(1);
         for (var e : bodies.entrySet()) e.getValue().temperature(net.temperature(node.get(e.getKey())));
         rooms.forEach((key, n) -> ROOM_T.put(key, net.temperature(n)));
+        Map<Long, double[]> flows = new HashMap<>();
+        Map<Integer, Double> into = new HashMap<>();
+        for (int[] c : contacts) into.merge(c[1], net.flow(c[2]), Double::sum);
+        for (var e : bodies.entrySet()) {
+            int n = node.get(e.getKey());
+            double in = into.getOrDefault(n, 0.0) + Math.max(0, e.getValue().heatIn());
+            flows.put(e.getKey().asLong(), new double[]{in, net.flow(lossLink.get(e.getKey()))});
+        }
+        FLOWS.put(level.dimension(), flows);
         for (HeatBody b : bodies.values()) b.heated(1);
     }
 }

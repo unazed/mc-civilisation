@@ -162,6 +162,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         if (onGrate <= 0 && stack(FUEL).isEmpty()) lit = false;
         showLit(lit);
         if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, burning * 3600);
+        sync();
         setChanged();
     }
 
@@ -182,8 +183,44 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return -1;
     }
 
-    public Readings readings() {
-        return readings;
+    @Override
+    public float[][] history() {
+        return readings.snapshot();
+    }
+
+    /** The temperature clients last heard (K): a block update is sent when it moves a degree. */
+    private double synced = Double.NaN;
+
+    private void sync() {
+        if (level == null || level.isClientSide) return;
+        double t = temperature();
+        if (!Double.isNaN(synced) && Math.abs(t - synced) < 1) return;
+        synced = t;
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+    }
+
+    @Override
+    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** All a client needs of it outside its screen: how hot it is (the thermometer reads it). */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        tag.putDouble("temperature", temperature());
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("temperature")) temperature = tag.getDouble("temperature");
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection net, net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket pkt,
+                             HolderLookup.Provider registries) {
+        handleUpdateTag(pkt.getTag(), registries);
     }
 
     /** Rakes so much ash (kg) off the grate into the ash slot, as far as it has room; how much went. */

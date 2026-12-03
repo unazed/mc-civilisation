@@ -126,6 +126,7 @@ public final class ConcordClient {
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         DevWorld.tick(mc);
+        HeatView.readout(mc);
         if (!mc.options.keyAttack.isDown()) {
             saveSentThisPress = false;
             cycledThisPress = false;

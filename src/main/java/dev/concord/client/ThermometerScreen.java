@@ -1,0 +1,92 @@
+package dev.concord.client;
+
+import dev.concord.client.ui.Chart;
+import dev.concord.client.ui.KitScreen;
+import dev.concord.client.ui.Rect;
+import dev.concord.network.HeatReadingPayload;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+
+import java.util.Locale;
+
+/**
+ * The thermometer's popup (the approved mock-up): a body's name and temperature now, its heat in and
+ * out and its room's temperature, and its last 3 game hours as a chart with the least °C its work
+ * needs. Refreshes every second.
+ */
+public class ThermometerScreen extends KitScreen {
+    private static final int W = 260, H = 150, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0;
+    private final BlockPos pos;
+    private final Chart chart = new Chart(0.25, 3);
+    private int ticks;
+
+    public ThermometerScreen(BlockPos pos) {
+        super(Component.translatable("item.concord.thermometer"));
+        this.pos = pos;
+    }
+
+    public BlockPos pos() {
+        return pos;
+    }
+
+    @Override
+    public void tick() {
+        if (++ticks % 20 == 0) ClientState.refresh("heat", pos);
+    }
+
+    @Override
+    public void removed() {
+        ClientState.closed("heat", pos);
+    }
+
+    private Rect box() {
+        return new Rect((width - W) / 2, (height - H) / 2, W, H);
+    }
+
+    private Rect plot() {
+        Rect b = box();
+        return new Rect(b.x() + 6, b.y() + 30, b.w() - 12, b.h() - 36);
+    }
+
+    @Override
+    protected void draw(GuiGraphics g) {
+        HeatReadingPayload r = ClientState.heat(pos);
+        Rect b = box();
+        g.fill(b.x(), b.y(), b.right(), b.bottom(), 0xF01B1B1B);
+        g.renderOutline(b.x(), b.y(), b.w(), b.h(), 0xFF707070);
+        if (r == null) return;
+        int x = b.x() + 6, y = b.y() + 6;
+        g.drawString(font, Component.translatable(r.name()), x, y, GOLD);
+        String now = String.format(Locale.ROOT, "%.0f °C", r.num(0));
+        g.drawString(font, now, b.right() - 6 - font.width(now), y, WHITE);
+        y += 12;
+        g.drawString(font, Component.translatable("concord.heat.line", HeatChart.watts(r.num(1)), HeatChart.watts(r.num(2)),
+                String.format(Locale.ROOT, "%.0f", r.num(3))), x, y, GREY);
+        chart.render(g, this, plot(), HeatChart.panes(r), HeatChart.CLOCK);
+    }
+
+    @Override
+    protected boolean scrolled(double x, double y, double amount) {
+        return chart.scroll(plot(), x, y, amount);
+    }
+
+    @Override
+    protected boolean pressed(double x, double y, int button) {
+        if (!box().contains(x, y)) {
+            onClose();
+            return true;
+        }
+        return button == 0 && chart.press(plot(), x, y);
+    }
+
+    @Override
+    protected boolean dragged(double x, double y) {
+        return chart.drag(plot(), x);
+    }
+
+    @Override
+    protected boolean released(double x, double y) {
+        return chart.release();
+    }
+}

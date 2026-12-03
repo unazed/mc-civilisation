@@ -45,7 +45,24 @@ public class MachineMenu extends AbstractContainerMenu {
     }
 
     public static int bottom(Kind kind) {
-        return kind == Kind.FIREBOX || kind == Kind.OVEN ? middle(kind) + 38 : middle(kind) + 22;
+        if (kind == Kind.FIREBOX) return chartY() + CHART_H;
+        return kind == Kind.OVEN ? middle(kind) + 38 : middle(kind) + 22;
+    }
+
+    /** A firebox's chart, under its ash: its top and height. */
+    public static final int CHART_H = 90;
+
+    public static int chartY() {
+        return middle(Kind.FIREBOX) + 44;
+    }
+
+    /** A firebox's screen is wider, for its chart; the inventory sits in the middle of it. */
+    public static int width(Kind kind) {
+        return kind == Kind.FIREBOX ? 236 : 176;
+    }
+
+    private static int invX(Kind kind) {
+        return (width(kind) - 176) / 2 + 8;
     }
 
     /** The inventory's first row: its label the same gap below the machine. */
@@ -116,9 +133,9 @@ public class MachineMenu extends AbstractContainerMenu {
         machineSlots = this.slots.size();
         if (!locked) {
             for (int row = 0; row < 3; row++) {
-                for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, invY(kind) + row * 18));
+                for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col + row * 9 + 9, invX(kind) + col * 18, invY(kind) + row * 18));
             }
-            for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 8 + col * 18, invY(kind) + 58));
+            for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, invX(kind) + col * 18, invY(kind) + 58));
         }
         addDataSlots(data);
     }

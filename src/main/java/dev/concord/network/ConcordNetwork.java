@@ -97,6 +97,7 @@ public final class ConcordNetwork {
                         case "test" -> dev.concord.power.TestBench.sendView(player, level, payload.pos());
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
                         case "granary" -> dev.concord.settlement.Granary.refresh(player, level, payload.pos());
+                        case "heat" -> dev.concord.heat.Heat.sendReading(player, level, payload.pos(), false);
                         default -> {
                         }
                     }
@@ -309,6 +310,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(WalkTracePayload.TYPE, WalkTracePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onWalkTrace(payload)));
+
+        registrar.playToClient(HeatReadingPayload.TYPE, HeatReadingPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onHeatReading(payload)));
 
         registrar.playToClient(StressPayload.TYPE, StressPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.setStress(payload)));

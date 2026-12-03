@@ -25,7 +25,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
 
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        imageWidth = 176;
+        imageWidth = MachineMenu.width(menu.kind());
         int middle = MachineMenu.middle(menu.kind()), inv = MachineMenu.invY(menu.kind());
         arrowY = middle;
         // An oven's flame sits under its flour; a firebox's between its fuel and ash.
@@ -33,12 +33,103 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         flameY = menu.kind() == MachineMenu.Kind.FIREBOX ? middle - 4 : middle + 20;
         imageHeight = menu.locked() ? MachineMenu.bottom(menu.kind()) + 8 : inv + 82;
         inventoryLabelY = inv - 11;
+        inventoryLabelX = (imageWidth - 176) / 2 + 8;
+    }
+
+    private final dev.concord.client.ui.Chart chart = new dev.concord.client.ui.Chart(0.25, 3);
+    private java.util.List<Component> tip;
+    private int mx, my, ticks;
+
+    private boolean charted() {
+        return menu.kind() == MachineMenu.Kind.FIREBOX;
+    }
+
+    /** The firebox's chart, in screen coordinates. */
+    private dev.concord.client.ui.Rect chartRect() {
+        return new dev.concord.client.ui.Rect(leftPos + 8, topPos + MachineMenu.chartY() + 3, imageWidth - 16, MachineMenu.CHART_H - 6);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        if (charted()) ClientState.refresh("heat", menu.pos());
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (charted() && ++ticks % 20 == 0) ClientState.refresh("heat", menu.pos());
+    }
+
+    /** What the kit's Chart asks of its host: the font, the mouse, a tooltip. */
+    private final dev.concord.client.ui.UiContext ui = new dev.concord.client.ui.UiContext() {
+        @Override
+        public net.minecraft.client.gui.Font font() {
+            return font;
+        }
+
+        @Override
+        public int mouseX() {
+            return mx;
+        }
+
+        @Override
+        public int mouseY() {
+            return my;
+        }
+
+        @Override
+        public <T extends net.minecraft.client.gui.components.AbstractWidget> T add(T widget) {
+            return widget;
+        }
+
+        @Override
+        public void tooltip(java.util.List<Component> lines) {
+            tip = lines;
+        }
+
+        @Override
+        public void navigate(String path, String focus) {
+        }
+
+        @Override
+        public void rebuild() {
+        }
+
+        @Override
+        public void popup(dev.concord.client.ui.Popup popup) {
+        }
+    };
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (charted() && chart.scroll(chartRect(), x, y, scrollY)) return true;
+        return super.mouseScrolled(x, y, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (charted() && button == 0 && chart.press(chartRect(), x, y)) return true;
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (charted() && chart.drag(chartRect(), x)) return true;
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (charted() && chart.release()) return true;
+        return super.mouseReleased(x, y, button);
     }
 
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
         StockpileScreen.panel(g, x, y, imageWidth, imageHeight);
+        if (charted()) g.fill(x + 7, y + MachineMenu.chartY(), x + imageWidth - 7, y + MachineMenu.chartY() + MachineMenu.CHART_H, 0xFF1B1B1B);
         Slot out = menu.output();
         for (Slot s : menu.slots) {
             if (s == out) StockpileScreen.inset(g, x + s.x - 5, y + s.y - 5, 26, 26);
@@ -122,6 +213,14 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
+        if (charted()) {
+            mx = mouseX;
+            my = mouseY;
+            tip = null;
+            dev.concord.network.HeatReadingPayload r = ClientState.heat(menu.pos());
+            if (r != null) chart.render(g, ui, chartRect(), HeatChart.panes(r), HeatChart.CLOCK);
+            if (tip != null && menu.getCarried().isEmpty()) g.renderComponentTooltip(font, tip, mouseX, mouseY);
+        }
         renderTooltip(g, mouseX, mouseY);
         if (menu.kind() == MachineMenu.Kind.OVEN && menu.getCarried().isEmpty()
                 && isHovering(flameX, flameY, 12, FLAME_H, mouseX, mouseY)) {

@@ -360,6 +360,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.DEBUG_TOOL);
                         out.accept(FLOUR);
                         out.accept(ASH);
+                        out.accept(ConcordRegistry.THERMOMETER);
                         MINERALS.values().forEach(out::accept);
                         CRUSHED.values().forEach(out::accept);
                     })
@@ -454,6 +455,10 @@ public final class ConcordRegistry {
     /** Reads what the ground under a clicked block holds. Made at the Workbench once Mining is researched. */
     public static final DeferredItem<dev.concord.item.ProspectorsPickItem> PROSPECTORS_PICK = ITEMS.register("prospectors_pick",
             () -> new dev.concord.item.ProspectorsPickItem(new Item.Properties().stacksTo(1)));
+
+    /** Reads a block's temperature: held, above the hotbar; used on it, its readings and chart. Made at the Workbench once Baking is researched. */
+    public static final DeferredItem<dev.concord.item.ThermometerItem> THERMOMETER = ITEMS.register("thermometer",
+            () -> new dev.concord.item.ThermometerItem(new Item.Properties().stacksTo(1)));
 
     private ConcordRegistry() {
     }

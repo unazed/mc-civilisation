@@ -1087,5 +1087,13 @@
   "concord.tag.minecraft.logs": "any logs",
   "concord.screen.mine.days": "%s day(s)",
   "concord.screen.mine.share.self": "This mine",
-  "concord.mark.mine": "A Mine has nothing to mark: it works its whole chunk."
+  "concord.mark.mine": "A Mine has nothing to mark: it works its whole chunk.",
+  "item.concord.thermometer": "Thermometer",
+  "concord.thermometer.reading": "%s: %s °C",
+  "concord.heat.line": "In %s · lost %s · room %s °C",
+  "concord.heat.series.fire": "Fire",
+  "concord.heat.series.heated": "Heated",
+  "concord.heat.series.burning": "Burning",
+  "concord.heat.series.body": "Temperature",
+  "concord.heat.series.least": "Needed"
 }
