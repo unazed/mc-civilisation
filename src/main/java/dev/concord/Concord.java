@@ -55,7 +55,7 @@ public final class Concord {
             event.accept(ConcordRegistry.HOUSE_ITEM);
             event.accept(ConcordRegistry.FARM_ITEM);
             event.accept(ConcordRegistry.GRANARY_ITEM);
-            event.accept(ConcordRegistry.BAKEHOUSE_ITEM);
+            event.accept(ConcordRegistry.WORKSHOP_ITEM);
             event.accept(ConcordRegistry.QUERN_ITEM);
             event.accept(ConcordRegistry.OVEN_ITEM);
             event.accept(ConcordRegistry.MINE_ITEM);
