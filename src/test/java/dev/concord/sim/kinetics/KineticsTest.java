@@ -136,6 +136,18 @@ class KineticsTest {
     }
 
     @Test
+    void aRatedPartBehindAnUnratedOneStillBreaks() {
+        // Whichever end the tree starts from, a rated load driven straight off an unrated wheel is checked.
+        for (boolean loadFirst : new boolean[]{true, false}) {
+            Kinetics.Part rated = new Kinetics.Part(1, 1, 30, 0, 0, 40), wheel = wheel(2, 100, 4);
+            Network n = one(loadFirst ? List.of(rated, wheel) : List.of(wheel, rated), List.of(along(1, 2)));
+            run(n, 60);
+            assertTrue(n.worst() != null && n.worst().breaks(), "load first: " + loadFirst);
+            assertEquals(n.worst().load(), n.loads().get(1L), 1e-9);
+        }
+    }
+
+    @Test
     void aPartsLoadIsTheWorstOfItsLinksAndAgreesWithTheWorst() {
         // Shaft 2 feeds two loads: 10 down one branch, 30 down the other, so it carries 40 into its root side.
         Network n = one(List.of(wheel(1, 100, 4), shaft(2, 80), shaft(3, 80), load(4, 10), shaft(5, 80), load(6, 30)),

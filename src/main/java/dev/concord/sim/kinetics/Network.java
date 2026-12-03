@@ -243,15 +243,15 @@ public final class Network {
         refresh();
         Strain out = null;
         for (int i = 1; i < parts.length; i++) {
-            double r = parts[i].rating();
-            if (!(r > 0) || Double.isInfinite(r)) continue;
             double t = torque(parts[i].id());
-            // The part on the parent side of the link carries it at its own speed too.
+            double r = parts[i].rating();
+            if (r > 0 && !Double.isInfinite(r) && (out == null || t / r > out.load())) out = new Strain(parts[i].id(), t, r);
+            // The part on the parent side of the link carries it at its own speed too, rated or not
+            // this one is (an unrated engine in front of a rated part once hid the part's strain).
             int p = parent[i];
             double tp = t * Math.abs(k[i] / k[p]);
-            if (out == null || t / r > out.load()) out = new Strain(parts[i].id(), t, r);
             double rp = parts[p].rating();
-            if (rp > 0 && !Double.isInfinite(rp) && tp / rp > out.load()) out = new Strain(parts[p].id(), tp, rp);
+            if (rp > 0 && !Double.isInfinite(rp) && (out == null || tp / rp > out.load())) out = new Strain(parts[p].id(), tp, rp);
         }
         return out;
     }
