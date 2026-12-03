@@ -620,8 +620,14 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   power in from the room's wall bearings) into `WorkshopViewPayload`; `client/WorkshopScreen` (the
   approved mock-up: Graph with tinted edges, `Graph.Edge.tint`; Split panel; renameable title;
   header with machines and kW in, bearings on hover; worst problem, all on hover). Rates are per
-  game hour (1000 ticks), not per minute as mocked. Today's measured rates, the Workers and
-  Distribution tabs and "could also make" come with process work.
+  game hour (1000 ticks), not per minute as mocked. Planned imports and measured rates (the
+  owner's asks): an import's rate can be typed in its panel (`PlanPayload` → `Workshops.plan`, kept by
+  `ConcordData.plans` per workshop and item, right-click clears); `Flow.of(…, plans)` takes it as that
+  import's supply whatever the stock. Every batch a machine works counts its intake and output
+  (`Workshops.counted`, from the quern and oven; 50-tick buckets over the last game hour, in memory),
+  and each line, group and end shows "theory · measured" (an internal line's measure: the taker's
+  intake shared by what each maker made; to an export, what was made past what was taken). The Workers
+  and Distribution tabs and "could also make" come with process work.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

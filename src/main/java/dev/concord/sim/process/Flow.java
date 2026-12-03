@@ -43,7 +43,9 @@ public final class Flow {
     public record End(String item, double rate, boolean available) {
     }
 
-    public record Result(List<Group> groups, List<End> imports, List<End> exports, List<Edge> edges, List<String> problems) {
+    /** machineGroups: the group each machine is in, in the machines' order. */
+    public record Result(List<Group> groups, List<End> imports, List<End> exports, List<Edge> edges, List<String> problems,
+                         List<String> machineGroups) {
     }
 
     private static final double EPS = 1e-9;
@@ -64,6 +66,17 @@ public final class Flow {
     }
 
     public static Result of(List<Machine> machines, Collection<String> stock) {
+        return of(machines, stock, Map.of());
+    }
+
+    /**
+     * plans: imports' rates as the chief plans them (items a game hour): the flow takes them as that
+     * import's supply, whatever's in stock. Without a plan an import is unlimited if there's any in stock.
+     */
+    public static Result of(List<Machine> machines, Collection<String> stock, Map<String, Double> plans) {
+        Set<String> had = new HashSet<>(stock);
+        had.addAll(plans.keySet());
+        stock = had;
         // Recipes: settle what each machine runs, internal outputs counting as they turn up.
         Set<String> have = new HashSet<>(stock);
         Recipe[] chosen = new Recipe[machines.size()];
@@ -85,6 +98,7 @@ public final class Flow {
         }
         // A machine with nothing it can run shows its first recipe, its inputs missing.
         List<String> idle = new ArrayList<>();
+        String[] groupOf = new String[machines.size()];
         for (int i = 0; i < machines.size(); i++) {
             if (chosen[i] != null || machines.get(i).recipes().isEmpty()) continue;
             List<Recipe> rs = new ArrayList<>(machines.get(i).recipes());
@@ -101,6 +115,7 @@ public final class Flow {
             Machine m = machines.get(i);
             Recipe r = chosen[i];
             String id = m.type() + "|" + (r == null ? "" : r.id());
+            groupOf[i] = id;
             cap.computeIfAbsent(id, k -> new double[1])[0] += r == null ? 0 : rate(r, m.power());
             counts.merge(id, 1, Integer::sum);
             recipeOf.put(id, r);
@@ -125,7 +140,7 @@ public final class Flow {
             demand.clear();
             for (String item : items) {
                 double s = 0, d = 0;
-                if (!makers.containsKey(item)) s = stock.contains(item) ? Double.POSITIVE_INFINITY : 0;
+                if (!makers.containsKey(item)) s = plans.containsKey(item) ? plans.get(item) : stock.contains(item) ? Double.POSITIVE_INFINITY : 0;
                 for (String g : makers.getOrDefault(item, List.of())) s += running.get(g) * count(recipeOf.get(g).outputs(), item);
                 for (String g : takers.getOrDefault(item, List.of())) d += cap.get(g)[0] * count(recipeOf.get(g).inputs(), item);
                 supply.put(item, s);
@@ -179,7 +194,7 @@ public final class Flow {
         for (String t : idle) problems.add("idle:" + t);
         List<Group> groups = new ArrayList<>();
         for (String g : cap.keySet()) groups.add(new Group(g, typeOf.get(g), recipeOf.get(g), counts.get(g), cap.get(g)[0], running.get(g)));
-        return new Result(groups, imports, exports, edges, problems);
+        return new Result(groups, imports, exports, edges, problems, java.util.Arrays.asList(groupOf));
     }
 
     /** What a taker gets of an item: its share of what's given, by what it would take. */

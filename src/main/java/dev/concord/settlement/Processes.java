@@ -28,6 +28,7 @@ public final class Processes {
 
     public static void register(IEventBus bus) {
         bus.addListener(AddReloadListenerEvent.class, e -> e.addListener((ResourceManagerReloadListener) Processes::reload));
+        bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> Workshops.clear());
     }
 
     private static void reload(ResourceManager rm) {

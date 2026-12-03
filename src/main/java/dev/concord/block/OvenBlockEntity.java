@@ -64,6 +64,10 @@ public class OvenBlockEntity extends MachineBlockEntity {
             take(FUEL, was.fuel() - now.fuel());
             lit = fuelBurn;
         }
+        if (level != null) {
+            dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:flour", true, was.in()[0] - now.in()[0]);
+            dev.concord.settlement.Workshops.counted(level, worldPosition, "minecraft:bread", false, now.out()[0] - was.out()[0]);
+        }
         hold(FLOUR, ConcordRegistry.FLOUR.get(), now.in()[0]);
         hold(BREAD, Items.BREAD, now.out()[0]);
         burn = now.burn();

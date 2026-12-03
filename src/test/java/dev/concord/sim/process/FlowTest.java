@@ -59,4 +59,17 @@ class FlowTest {
         assertTrue(f.problems().contains("missing:wheat"));
         assertTrue(f.problems().contains("idle:quern"));
     }
+
+    @Test
+    void aPlannedImportIsTheSupplyWhateverTheStock() {
+        Flow.Result f = Flow.of(List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("quern", List.of(MILL), 0),
+                new Flow.Machine("oven", List.of(BAKE), 0)), Set.of(), java.util.Map.of("wheat", 30.0));
+        Flow.Edge wheat = f.edges().stream().filter(e -> e.item().equals("wheat")).findFirst().orElseThrow();
+        assertEquals(Flow.State.STARVED, wheat.state()); // two querns want 100
+        Flow.Edge flour = f.edges().stream().filter(e -> e.item().equals("flour") && e.to().startsWith("oven")).findFirst().orElseThrow();
+        assertEquals(30, flour.rate(), 1e-9);
+        assertEquals(Flow.State.STARVED, flour.state());
+        assertEquals(3, f.machineGroups().size());
+        assertEquals(f.machineGroups().get(0), f.machineGroups().get(1));
+    }
 }

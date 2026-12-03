@@ -30,8 +30,9 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
 
     /**
      * kind: in, group or out. label: the item, or the machines' block id. recipe: its id ("" for
-     * none). nums: for a group count, capacity, running, power (W), by hand, by shaft, by heat;
-     * for an end its rate and 1 if it's to be had (0 not).
+     * none). nums: for a group count, capacity, running, power (W), by hand, by shaft, by heat,
+     * running measured (-1: none); for an import its rate, 1 if it's to be had (0 not), its plan
+     * (-1: none) and measured (-1: none); for an export its rate, 1, -1, measured.
      */
     public record Node(String id, String kind, String label, String recipe, String output, List<Float> nums) {
         public static final StreamCodec<ByteBuf, Node> STREAM_CODEC = StreamCodec.composite(
@@ -48,13 +49,15 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
         }
     }
 
-    public record Link(String from, String to, String item, float rate, int state) {
+    /** rate: in theory; actual: measured over the last game hour (-1: nothing measured yet). */
+    public record Link(String from, String to, String item, float rate, int state, float actual) {
         public static final StreamCodec<ByteBuf, Link> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Link::from,
                 ByteBufCodecs.STRING_UTF8, Link::to,
                 ByteBufCodecs.STRING_UTF8, Link::item,
                 ByteBufCodecs.FLOAT, Link::rate,
                 ByteBufCodecs.VAR_INT, Link::state,
+                ByteBufCodecs.FLOAT, Link::actual,
                 Link::new);
     }
 

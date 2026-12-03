@@ -66,6 +66,8 @@ public final class ConcordData extends SavedData {
     private final Map<String, Map<Long, Long>> heat = new HashMap<>();
     /** Each mine's target in units a day, where its chief has set one. */
     private final Map<String, Map<Long, Double>> mineTargets = new HashMap<>();
+    /** Workshops' planned import rates (items a game hour), by dimension, controller and item. */
+    private final Map<String, Map<Long, Map<String, Double>>> plans = new HashMap<>();
     /** What villagers without a body are carrying, by villager. */
     private final Map<UUID, List<ItemStack>> hands = new HashMap<>();
     /** Units taken out of the ground so far: per dimension, per chunk (ChunkPos.toLong), by mineral. */
@@ -462,6 +464,19 @@ public final class ConcordData extends SavedData {
 
     public void setSurvey(Colony c, String dimension, long chunk, dev.concord.sim.mining.Survey s) {
         c.putSurvey(dimension, chunk, s);
+        setDirty();
+    }
+
+    /** A workshop's planned import rates (items a game hour): an import without one is taken as whatever's in stock. */
+    public Map<String, Double> plans(String dimension, BlockPos workshop) {
+        return plans.getOrDefault(dimension, Map.of()).getOrDefault(workshop.asLong(), Map.of());
+    }
+
+    /** Plans an import's rate (null: no plan). */
+    public void setPlan(String dimension, BlockPos workshop, String item, Double rate) {
+        Map<String, Double> m = plans.computeIfAbsent(dimension, k -> new HashMap<>()).computeIfAbsent(workshop.asLong(), k -> new HashMap<>());
+        if (rate == null) m.remove(item);
+        else m.put(item, Math.max(0, rate));
         setDirty();
     }
 
@@ -990,6 +1005,16 @@ public final class ConcordData extends SavedData {
             mt.add(m);
         }));
         tag.put("mineTargets", mt);
+        ListTag pl = new ListTag();
+        plans.forEach((dim, byPos) -> byPos.forEach((pos, items) -> items.forEach((item, rate) -> {
+            CompoundTag m = new CompoundTag();
+            m.putString("dimension", dim);
+            m.putLong("workshop", pos);
+            m.putString("item", item);
+            m.putDouble("rate", rate);
+            pl.add(m);
+        })));
+        tag.put("plans", pl);
         ListTag wl = new ListTag();
         workplaces.forEach((dim, map) -> map.forEach((pos, w) -> {
             CompoundTag t = new CompoundTag();
@@ -1121,6 +1146,11 @@ public final class ConcordData extends SavedData {
                 for (Tag item : f.getList("fuels", Tag.TAG_STRING)) allowed.add(item.getAsString());
                 data.fuels.computeIfAbsent(dim, k -> new HashMap<>()).put(pos, allowed);
             }
+        }
+        for (Tag t : tag.getList("plans", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            data.plans.computeIfAbsent(m.getString("dimension"), k -> new HashMap<>()).computeIfAbsent(m.getLong("workshop"), k -> new HashMap<>())
+                    .put(m.getString("item"), m.getDouble("rate"));
         }
         for (Tag t : tag.getList("mineTargets", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

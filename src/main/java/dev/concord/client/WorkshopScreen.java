@@ -37,6 +37,9 @@ public class WorkshopScreen extends KitScreen {
     private WorkshopViewPayload view;
     private int ticks;
     private final TitleEdit nameEdit = new TitleEdit(160);
+    private final TitleEdit planEdit = new TitleEdit(60);
+    /** Where the picked import's plan was drawn (click to type it), or null. */
+    private Rect planAt;
     private final Graph graph = new Graph("workshop");
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
@@ -79,6 +82,13 @@ public class WorkshopScreen extends KitScreen {
 
     private static String blockName(String id) {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)).getName().getString();
+    }
+
+    /** "59/h", or "59 · 41/h" with a measured rate beside the theory. */
+    static String rates(double theory, double actual) {
+        if (actual < 0) return rate(theory);
+        String t = rate(theory);
+        return t.substring(0, t.length() - 2) + " · " + rate(actual);
     }
 
     static String rate(double v) {
@@ -132,7 +142,8 @@ public class WorkshopScreen extends KitScreen {
                 }
                 case "in" -> {
                     title = itemName(n.label());
-                    sub = Component.translatable("concord.screen.workshop.import").getString();
+                    sub = n.num(2) >= 0 ? Component.translatable("concord.screen.workshop.planned", rate(n.num(2))).getString()
+                            : Component.translatable("concord.screen.workshop.import").getString();
                     if (n.num(1) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
                 }
                 default -> {
@@ -153,7 +164,7 @@ public class WorkshopScreen extends KitScreen {
         List<Graph.Edge> edges = new ArrayList<>();
         for (int i = 0; i < kept.size(); i++) {
             Link l = kept.get(i);
-            edges.add(new Graph.Edge(l.from(), l.to(), false, false, rate(l.rate()), routes.get(i), tint(l.state())));
+            edges.add(new Graph.Edge(l.from(), l.to(), false, false, rates(l.rate(), l.actual()), routes.get(i), tint(l.state())));
         }
         graph.set(nodes, edges);
     }
@@ -205,6 +216,7 @@ public class WorkshopScreen extends KitScreen {
         graph.render(g, this, left);
         split.render(g, b, mouseX(), mouseY());
         panel(g, right);
+        planEdit.renderOpen(g, mouseX(), mouseY());
     }
 
     private static Component problem(String code) {
@@ -225,6 +237,7 @@ public class WorkshopScreen extends KitScreen {
     private void panel(GuiGraphics g, Rect r) {
         Node n = graph.selected() == null ? null : byId.get(graph.selected());
         int x = r.x(), y = r.y() + 2;
+        planAt = null;
         if (n == null) {
             g.drawString(font, Component.translatable("concord.screen.workshop.pick"), x, y, DIM);
             return;
@@ -243,19 +256,26 @@ public class WorkshopScreen extends KitScreen {
                 if (n.num(6) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_heat", Math.round(n.num(6))).getString());
                 y = row(g, x, y, "effort", efforts.isEmpty() ? "—" : String.join(", ", efforts), GREY);
                 y = row(g, x, y, "capacity", rate(n.num(1)), GREY);
-                y = row(g, x, y, "running", rate(n.num(2)), n.num(2) < n.num(1) - 1e-3 ? AMBER : GREEN);
+                y = row(g, x, y, "running", rates(n.num(2), n.num(7)), n.num(2) < n.num(1) - 1e-3 ? AMBER : GREEN);
                 if (n.num(5) > 0) y = row(g, x, y, "power", Math.round(n.num(3)) + " W", GREY);
             }
             case "in" -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);
                 y += 14;
                 y = row(g, x, y, "wanted", rate(n.num(0)), GREY);
+                String plan = n.num(2) >= 0 ? rate(n.num(2)) : Component.translatable("concord.screen.workshop.no_plan").getString();
+                planAt = new Rect(x + 62, y - 1, Math.max(40, font.width(plan) + 4), 10);
+                boolean over = planAt.contains(mouseX(), mouseY());
+                if (over) g.fill(planAt.x(), planAt.y(), planAt.right(), planAt.bottom(), 0x30FFFFFF);
+                y = row(g, x, y, "plan", plan + " ✎", n.num(2) >= 0 ? WHITE : DIM);
+                if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.plan_tip")));
+                if (n.num(3) >= 0) y = row(g, x, y, "measured", rate(n.num(3)), GREY);
                 row(g, x, y, "to_be_had", Component.translatable(n.num(1) > 0 ? "gui.yes" : "gui.no").getString(), n.num(1) > 0 ? GREEN : RED);
             }
             default -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);
                 y += 14;
-                row(g, x, y, "leaving", rate(n.num(0)), GREY);
+                row(g, x, y, "leaving", rates(n.num(0), n.num(3)), GREY);
             }
         }
     }
@@ -270,6 +290,17 @@ public class WorkshopScreen extends KitScreen {
     protected boolean pressed(double x, double y, int button) {
         if (button == 0 && nameEdit.click(font, x, y, view.name(), Component.translatable("concord.structure.workshop"), ClientState.NAME_MAX,
                 n -> ClientState.renameStructure(view.pos(), n))) return true;
+        Node picked = graph.selected() == null ? null : byId.get(graph.selected());
+        if (planAt != null && picked != null && picked.kind().equals("in") && planAt.contains(x, y)) {
+            String item = picked.label();
+            if (button == 1) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.PlanPayload(view.pos(), item, ""));
+            } else if (button == 0) {
+                planEdit.open(font, planAt, picked.num(2) >= 0 ? String.valueOf(Math.round(picked.num(2) * 10) / 10.0).replaceAll("\\.0$", "") : "", 7,
+                        text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.PlanPayload(view.pos(), item, text)));
+            }
+            return true;
+        }
         Rect b = body();
         if (split.press(b, x, y)) return true;
         return button == 0 && graph.press(split.left(b), x, y);

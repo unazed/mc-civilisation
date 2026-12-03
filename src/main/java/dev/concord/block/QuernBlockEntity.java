@@ -120,6 +120,10 @@ public class QuernBlockEntity extends MachineBlockEntity {
         var was = new dev.concord.sim.process.Batches.State(new int[]{count(WHEAT)}, new int[]{count(FLOUR)}, 0, 0, progress);
         var now = dev.concord.sim.process.Batches.run(was, spec, HOLDS, work, 0);
         if (now.in()[0] != was.in()[0] || now.out()[0] != was.out()[0] || now.progress() != was.progress()) {
+            if (level != null) {
+                dev.concord.settlement.Workshops.counted(level, worldPosition, "minecraft:wheat", true, was.in()[0] - now.in()[0]);
+                dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:flour", false, now.out()[0] - was.out()[0]);
+            }
             hold(WHEAT, Items.WHEAT, now.in()[0]);
             hold(FLOUR, ConcordRegistry.FLOUR.get(), now.out()[0]);
             progress = now.progress();

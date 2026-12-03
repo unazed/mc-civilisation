@@ -98,7 +98,9 @@ public final class Workshops {
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((k, v) -> {
             if (v > 0) stock.add(k);
         });
-        var flow = dev.concord.sim.process.Flow.of(ms, stock);
+        var flow = dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller));
+        Map<String, List<BlockPos>> members = new java.util.HashMap<>();
+        for (int i = 0; i < at.size(); i++) members.computeIfAbsent(flow.machineGroups().get(i), k -> new ArrayList<>()).add(at.get(i));
         List<dev.concord.network.WorkshopViewPayload.Node> nodes = new ArrayList<>();
         for (var g : flow.groups()) {
             int hand = 0, shaft = 0, heat = 0;
@@ -116,15 +118,28 @@ public final class Workshops {
                 }
             }
             String out = g.recipe() == null || g.recipe().outputs().isEmpty() ? "" : g.recipe().outputs().get(0).item();
+            double made = out.isEmpty() ? -1 : measured(level, members.getOrDefault(g.id(), List.of()), out, false);
+            double perBatch = g.recipe() == null || g.recipe().outputs().isEmpty() ? 1 : g.recipe().outputs().get(0).count();
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node(g.id(), "group", g.type(), g.recipe() == null ? "" : g.recipe().id(), out,
-                    List.of((float) g.count(), (float) g.capacity(), (float) g.running(), (float) power, (float) hand, (float) shaft, (float) heat)));
+                    List.of((float) g.count(), (float) g.capacity(), (float) g.running(), (float) power, (float) hand, (float) shaft, (float) heat,
+                            (float) (made < 0 ? -1 : made / perBatch))));
         }
-        for (var e : flow.imports()) nodes.add(new dev.concord.network.WorkshopViewPayload.Node("in:" + e.item(), "in", e.item(), "", e.item(),
-                List.of((float) e.rate(), e.available() ? 1f : 0f)));
-        for (var e : flow.exports()) nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.item(), "out", e.item(), "", e.item(),
-                List.of((float) e.rate(), 1f)));
+        Map<String, Double> plans = data.plans(dim, controller);
         List<dev.concord.network.WorkshopViewPayload.Link> links = new ArrayList<>();
-        for (var e : flow.edges()) links.add(new dev.concord.network.WorkshopViewPayload.Link(e.from(), e.to(), e.item(), (float) e.rate(), e.state().ordinal()));
+        for (var e : flow.edges()) links.add(new dev.concord.network.WorkshopViewPayload.Link(e.from(), e.to(), e.item(), (float) e.rate(), e.state().ordinal(),
+                (float) actual(level, flow, members, e)));
+        for (var e : flow.imports()) {
+            double got = -1;
+            for (var l : links) if (l.from().equals("in:" + e.item()) && l.actual() >= 0) got = Math.max(0, got) + l.actual();
+            nodes.add(new dev.concord.network.WorkshopViewPayload.Node("in:" + e.item(), "in", e.item(), "", e.item(),
+                    List.of((float) e.rate(), e.available() ? 1f : 0f, plans.containsKey(e.item()) ? plans.get(e.item()).floatValue() : -1f, (float) got)));
+        }
+        for (var e : flow.exports()) {
+            double got = -1;
+            for (var l : links) if (l.to().equals("out:" + e.item()) && l.actual() >= 0) got = Math.max(0, got) + l.actual();
+            nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.item(), "out", e.item(), "", e.item(),
+                    List.of((float) e.rate(), 1f, -1f, (float) got)));
+        }
         // Power in through the room's wall bearings.
         List<String> bearings = new ArrayList<>();
         double in = 0;
@@ -145,8 +160,130 @@ public final class Workshops {
                 header, nodes, links);
     }
 
+    /**
+     * An edge's measured rate: what the taking group took in (from an import), the taking group's
+     * intake shared by what each maker made (inside), or what a maker made past what was taken inside
+     * (to an export); -1 if nothing was measured.
+     */
+    private static double actual(ServerLevel level, dev.concord.sim.process.Flow.Result flow, Map<String, List<BlockPos>> members,
+                                 dev.concord.sim.process.Flow.Edge e) {
+        String item = e.item();
+        if (e.from().startsWith("in:")) return measured(level, members.getOrDefault(e.to(), List.of()), item, true);
+        double madeAll = 0, takenAll = 0;
+        boolean any = false;
+        java.util.Set<String> makers = new java.util.HashSet<>(), takers = new java.util.HashSet<>();
+        for (var x : flow.edges()) {
+            if (!x.item().equals(item)) continue;
+            if (!x.from().startsWith("in:")) makers.add(x.from());
+            if (!x.to().startsWith("out:")) takers.add(x.to());
+        }
+        for (String m : makers) {
+            double v = measured(level, members.getOrDefault(m, List.of()), item, false);
+            if (v >= 0) {
+                any = true;
+                madeAll += v;
+            }
+        }
+        for (String t : takers) {
+            double v = measured(level, members.getOrDefault(t, List.of()), item, true);
+            if (v >= 0) {
+                any = true;
+                takenAll += v;
+            }
+        }
+        if (!any) return -1;
+        double made = Math.max(0, measured(level, members.getOrDefault(e.from(), List.of()), item, false));
+        double share = madeAll > 0 ? made / madeAll : 0;
+        if (e.to().startsWith("out:")) return Math.max(0, made - takenAll * share);
+        return share * Math.max(0, measured(level, members.getOrDefault(e.to(), List.of()), item, true));
+    }
+
+    /** A plan typed in the workshop screen for one of its imports ("" clears it). */
+    public static void plan(net.minecraft.server.level.ServerPlayer player, dev.concord.network.PlanPayload p) {
+        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.pos().getCenter()) > 16 * 16) return;
+        if (!(level.getBlockState(p.pos()).getBlock() instanceof dev.concord.block.WorkshopBlock)) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.pos()));
+        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
+        Double rate = null;
+        if (!p.rate().isBlank()) {
+            try {
+                rate = Double.parseDouble(p.rate().trim());
+            } catch (NumberFormatException e) {
+                return;
+            }
+            if (!Double.isFinite(rate) || rate < 0) return;
+        }
+        data.setPlan(dim, p.pos(), p.item(), rate);
+        sendView(player, level, p.pos());
+    }
+
     public static void sendView(net.minecraft.server.level.ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (!(level.getBlockState(pos).getBlock() instanceof dev.concord.block.WorkshopBlock)) return;
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, view(level, pos));
+    }
+
+    // ---- what the machines really did ----
+
+    private static final int BUCKET = 50, BUCKETS = 20;
+
+    private record MeterKey(String dim, long pos, String item, boolean in) {
+    }
+
+    private static final class Ring {
+        final double[] b = new double[BUCKETS];
+        long last = Long.MIN_VALUE;
+
+        void advance(long slot) {
+            if (last == Long.MIN_VALUE) {
+                last = slot;
+                return;
+            }
+            for (long s = Math.max(last + 1, slot - BUCKETS + 1); s <= slot; s++) b[(int) Math.floorMod(s, (long) BUCKETS)] = 0;
+            last = Math.max(last, slot);
+        }
+
+        double sum() {
+            double n = 0;
+            for (double v : b) n += v;
+            return n;
+        }
+    }
+
+    private static final Map<MeterKey, Ring> METER = new java.util.HashMap<>();
+
+    /** A machine took in (in) or put out so many of an item: measured over the last game hour, in 50-tick buckets. */
+    public static void counted(net.minecraft.world.level.Level level, BlockPos machine, String item, boolean in, double n) {
+        if (n <= 0 || level.isClientSide) return;
+        long slot = Math.floorDiv(level.getGameTime(), BUCKET);
+        Ring r = METER.computeIfAbsent(new MeterKey(level.dimension().location().toString(), machine.asLong(), item, in), k -> new Ring());
+        r.advance(slot);
+        r.b[(int) Math.floorMod(slot, (long) BUCKETS)] += n;
+    }
+
+    /** What a machine took in or put out of an item over the last game hour, or -1 if it never has. */
+    private static double perHour(ServerLevel level, BlockPos machine, String item, boolean in) {
+        Ring r = METER.get(new MeterKey(level.dimension().location().toString(), machine.asLong(), item, in));
+        if (r == null) return -1;
+        r.advance(Math.floorDiv(level.getGameTime(), BUCKET));
+        return r.sum();
+    }
+
+    /** Over machines: the total, or -1 if none of them was ever measured. */
+    private static double measured(ServerLevel level, List<BlockPos> machines, String item, boolean in) {
+        double sum = 0;
+        boolean any = false;
+        for (BlockPos p : machines) {
+            double v = perHour(level, p, item, in);
+            if (v < 0) continue;
+            any = true;
+            sum += v;
+        }
+        return any ? sum : -1;
+    }
+
+    public static void clear() {
+        METER.clear();
     }
 }
