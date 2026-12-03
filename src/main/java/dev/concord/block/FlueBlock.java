@@ -29,7 +29,7 @@ import java.util.Map;
  * A flue pipe (slice 3 of heat, gas and liquids): one of three bores (0.1, 0.2, 0.4 m) of the same
  * iron pipe, joining any flue, flue port or (from above) firebox beside it. A pipe end vents through
  * the face opposite its one neighbour: under the sky that's a chimney, indoors its smoke fills the
- * room. Its damper is stepped with an empty hand (open, ¾, ½, ¼, shut). Heat's Flues works the gas.
+ * room. Its damper is stepped by sneaking with an empty hand (open, ¾, ½, ¼, shut). Heat's Flues works the gas.
  */
 public class FlueBlock extends Block {
     public static final MapCodec<FlueBlock> CODEC = simpleCodec(p -> new FlueBlock(p, 0.2));
@@ -102,9 +102,10 @@ public class FlueBlock extends Block {
         dev.concord.heat.Flues.touched(level);
     }
 
-    /** Steps the damper: open, ¾, ½, ¼, shut, open again. */
+    /** Sneaking with an empty hand steps the damper: open, ¾, ½, ¼, shut, open again. Otherwise a flue is built on like any block. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!player.isSecondaryUseActive() || !player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
         int next = (state.getValue(DAMPER) + 4) % 5;
         if (!level.isClientSide) {
             level.setBlock(pos, state.setValue(DAMPER, next), 3);

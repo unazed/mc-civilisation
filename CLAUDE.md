@@ -701,7 +701,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Slice 3a (done): flues. `FlueBlock` in three bores of one iron pipe (`flue_small` 0.1 m,
   `flue_medium` 0.2, `flue_large` 0.4: the owner's call over two kinds) joins flues, `FluePortBlock`
   (a brick a flue crosses a wall by; its bore is the narrowest flue beside it) and a firebox under it;
-  an empty hand steps its damper in quarters (a plate: `FlueGraph.damper`, loss 0.5 + 200 ((1 − open) / open)², so ½ gives a fire about 87% of its air and ¼ about 50%; dampers in a run add up). A pipe end vents through the face opposite its one
+  sneaking with an empty hand steps its damper in quarters (plain right-clicks build on it as on any block) (a plate: `FlueGraph.damper`, loss 0.5 + 200 ((1 − open) / open)², so ½ gives a fire about 87% of its air and ¼ about 50%; dampers in a run add up). A pipe end vents through the face opposite its one
   neighbour, if open. `sim/flows/FlueGraph` (pure, `FlueGraphTest`) turns cells into a
   `FluidNetwork` (runs collapse between key cells; a firebox is a junction fed through its grate,
   loss `GRATE_LOSS` 650 / open², so 5 m of 0.2 m at 600 °C draws about 7 g/s); `heat/Flues` builds
