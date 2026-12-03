@@ -98,8 +98,9 @@ public final class Wells {
         return low;
     }
 
-    /** Whether a well's shaft reaches its water: its lowest open cell's floor is under the water's surface. */
+    /** Whether a well's shaft reaches its water: it has one, and its lowest open cell's floor is under the water's surface. */
     public static boolean reaches(ServerLevel level, BlockPos head) {
-        return bottom(level, head) < level(level, new ChunkPos(head));
+        int b = bottom(level, head);
+        return b < head.getY() && b < level(level, new ChunkPos(head));
     }
 }

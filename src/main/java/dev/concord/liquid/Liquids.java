@@ -441,7 +441,7 @@ public final class Liquids {
         int bottom = Wells.bottom(level, head);
         double refill = w.site().recharge() * Math.min(1, deficit / dev.concord.sim.flows.Aquifer.STORAGE);
         double drawing = DRAWING.getOrDefault(wellKey(level, head), 0.0);
-        return new double[]{head.getY() - lv, w.table() - lv, refill, w.site().recharge(), drawing, head.getY() - bottom, bottom >= lv ? 1 : 0};
+        return new double[]{head.getY() - lv, w.table() - lv, refill, w.site().recharge(), drawing, head.getY() - bottom, bottom >= lv || bottom >= head.getY() ? 1 : 0};
     }
 
     /** A well head's screen. */
