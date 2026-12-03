@@ -677,6 +677,27 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (hydrostatics, levelling, Darcy–Weisbach steady flow, momentum, water hammer, pumps, spills, gas
   vessels, draught, downdraught, the temperature optimum, smoke conservation, huge steps),
   `ThermalNetworkTest`, `FrictionTest`. Nothing in the game uses it yet.
+  Slice 2 (done): heat in the game. `heat/Heat` builds a `ThermalNetwork` once a second from every
+  loaded `HeatBody`, the rooms they stand in (capacity: cells × 1206 + lining × 1e5 J/K; walls from
+  the lining's U values) and the outside air (by biome, 25 × its temperature − 5 °C), contact 150 W/K
+  between touching bodies; it keeps each body's heat in and loss for the readings. Fuels are data
+  (`data/concord/concord/fuel/*.json`, by item or tag: MJ/kg, kg an item, moisture, volatiles, ash,
+  sulphur, air a kg, ignition; `sim/flows/Fuel`, `settlement/Fuels`; anything without data from its
+  vanilla burn time). The firebox (`FireboxBlock`, after Baking; vanilla blast furnace textures for
+  now): fuel and ash slots, 6 g/s of air less what ash chokes (2 kg chokes it, 90% at most),
+  kindles from its own fire or what kindles easily (volatiles ≥ 0.3 or ignition ≤ 360 °C), heats
+  what touches it; ash (`concord:ash`, 0.5 kg) is raked out by a shovel or a workshop worker (its
+  hand work once a quarter choked, trains carrying). Its recipe `burning.json` is a BURN effort (kg
+  of fuel; the flow adds the fuel import). The oven has no fuel slot: flour and bread, bakes at
+  180 °C or more at 200 kJ a loaf (HEAT recipes: joules at a temperature), drawing 60 W/K above
+  100 °C; about 6 min real time to come up to heat and 28 s a loaf (bread got slower; balance
+  later). Readings (`heat/Readings`, 150 points over 3 game hours, in memory) go out as
+  `HeatReadingPayload` (refreshed as "heat"). The thermometer (`ThermometerItem`, after Baking):
+  held, the block aimed at's °C above the hotbar (`client/HeatView`; the outside air where you
+  stand when it isn't a heat body); used on one, `ThermometerScreen` (heat in and out, the room's
+  °C, a chart with the °C its work needs dashed). The firebox screen is wider with the same chart
+  (`client/HeatChart`: a pane a unit). Mock-ups approved in chat; the thermometer's recipe and
+  texture are placeholders.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
