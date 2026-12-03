@@ -1,0 +1,44 @@
+package dev.concord.network;
+
+import dev.concord.Concord;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.List;
+
+/**
+ * Server to a player holding the pressure gauge (or with its view pinned), once a second: every step
+ * of the flue networks around them, block to block, with its pipe's readings; a vent's step ends
+ * outside the pipe. label: the step a pipe's readings are written over.
+ */
+public record FlueViewPayload(List<Step> steps, boolean pinned) implements CustomPacketPayload {
+    public static final Type<FlueViewPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "flue_view"));
+
+    /** A pipe's readings: Pa against the outside, flow (g/s, positive from a to b), °C, smoke (%). */
+    public record Values(float pascals, float flow, float celsius, float smoke) {
+        public static final StreamCodec<ByteBuf, Values> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.FLOAT, Values::pascals, ByteBufCodecs.FLOAT, Values::flow,
+                ByteBufCodecs.FLOAT, Values::celsius, ByteBufCodecs.FLOAT, Values::smoke, Values::new);
+    }
+
+    /** One block to the next; vent: b is the open cell it breathes into. */
+    public record Step(BlockPos a, BlockPos b, Values v, boolean label, boolean vent) {
+        public static final StreamCodec<ByteBuf, Step> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Step::a, BlockPos.STREAM_CODEC, Step::b, Values.STREAM_CODEC, Step::v,
+                ByteBufCodecs.BOOL, Step::label, ByteBufCodecs.BOOL, Step::vent, Step::new);
+    }
+
+    public static final StreamCodec<ByteBuf, FlueViewPayload> STREAM_CODEC = StreamCodec.composite(
+            Step.STREAM_CODEC.apply(ByteBufCodecs.list()), FlueViewPayload::steps,
+            ByteBufCodecs.BOOL, FlueViewPayload::pinned,
+            FlueViewPayload::new);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

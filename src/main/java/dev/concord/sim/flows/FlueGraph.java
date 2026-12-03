@@ -54,6 +54,8 @@ public final class FlueGraph {
         /** Each node's cell, and the outside of its pipes' walls (m²: half of each pipe it ends). */
         public final Map<Integer, Long> cellOf = new HashMap<>();
         public final Map<Integer, Double> wall = new HashMap<>();
+        /** Each pipe's cells in order from its first end to its second (a firebox's or a vent's cell at its end). */
+        public final Map<Integer, List<Long>> path = new HashMap<>();
 
         Built(FluidNetwork net) {
             this.net = net;
@@ -177,6 +179,11 @@ public final class FlueGraph {
             net.roughness(p, 2.6e-4); // cast iron
             shut(net, p, r.loss(), 0);
             for (long c : r.inner()) out.at.put(c, new int[]{node.get(r.a()), p});
+            List<Long> cellsOf = new ArrayList<>();
+            cellsOf.add(r.a());
+            cellsOf.addAll(r.inner());
+            cellsOf.add(r.b());
+            out.path.put(p, cellsOf);
             for (long end : new long[]{r.a(), r.b()}) {
                 int[] a = out.at.get(end);
                 if (a != null && a[1] < 0) a[1] = p;
@@ -189,6 +196,7 @@ public final class FlueGraph {
             int p = net.pipe(node.get(c), v, 0.5, bore);
             shut(net, p, ventLoss.getOrDefault(c, 0.0), 1); // 1: what leaves a pipe's end
             out.vents.put(e.getValue(), p);
+            out.path.put(p, List.of(c, e.getValue()));
             out.wall.merge(node.get(c), Math.PI * bore * 0.25, Double::sum);
             int[] a = out.at.get(c);
             if (a[1] < 0) a[1] = p;

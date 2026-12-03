@@ -110,6 +110,15 @@ public final class ConcordClient {
             }
             return;
         }
+        if (event.isAttack() && mc.player != null && mc.player.isShiftKeyDown() && mc.player.getMainHandItem().is(ConcordRegistry.PRESSURE_GAUGE.get())) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            if (!cycledThisPress) {
+                cycledThisPress = true;
+                FlueView.cycle(mc);
+            }
+            return;
+        }
         if (!event.isAttack() || mc.player == null || !mc.player.isShiftKeyDown()
                 || !(mc.player.getMainHandItem().is(ConcordRegistry.MARKING_TOOL.get())
                 || mc.player.getOffhandItem().is(ConcordRegistry.MARKING_TOOL.get()))) {

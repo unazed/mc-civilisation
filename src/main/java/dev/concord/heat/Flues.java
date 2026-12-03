@@ -149,8 +149,13 @@ public final class Flues {
         return out;
     }
 
-    /** Steps every network a second; called by Heat before its own step. */
+    /** Steps every network a second, then shows them to whoever holds the gauge; called by Heat before its own step. */
     static void step(ServerLevel level) {
+        stepNets(level);
+        view(level, NETS.getOrDefault(level.dimension(), List.of()));
+    }
+
+    private static void stepNets(ServerLevel level) {
         Long at = BUILT.get(level.dimension());
         List<Net> nets = NETS.get(level.dimension());
         if (at == null || level.getGameTime() - at > REBUILD || nets == null) {
@@ -229,6 +234,54 @@ public final class Flues {
                 n.readings.computeIfAbsent(key, k -> new Readings(4)).add(hours, net.gauge(a[0]),
                         a[1] < 0 ? 0 : Math.abs(net.flow(a[1])) * 1000, net.temperature(a[0]) - 273.15, net.smoke(a[0]) * 100);
             }
+        }
+    }
+
+    /** How far the flue view reaches (blocks), and at most how many steps it sends. */
+    private static final int VIEW_RANGE = 48, VIEW_MAX = 2048;
+    private static final Set<java.util.UUID> PINNED = new HashSet<>();
+
+    /** Sneak-use with the gauge: the flue view stays up with the gauge put away, until done again. Whether it's on now. */
+    public static boolean togglePin(ServerPlayer p) {
+        if (PINNED.remove(p.getUUID())) return false;
+        PINNED.add(p.getUUID());
+        return true;
+    }
+
+    private static boolean holding(ServerPlayer p) {
+        return p.getMainHandItem().is(dev.concord.ConcordRegistry.PRESSURE_GAUGE.get()) || p.getOffhandItem().is(dev.concord.ConcordRegistry.PRESSURE_GAUGE.get());
+    }
+
+    /** Players holding the gauge (or pinned): every flue step around them, with its pipe's readings. */
+    private static void view(ServerLevel level, List<Net> nets) {
+        for (ServerPlayer p : level.players()) {
+            boolean pinned = PINNED.contains(p.getUUID());
+            if (!holding(p) && !pinned) continue;
+            List<dev.concord.network.FlueViewPayload.Step> out = new ArrayList<>();
+            for (Net n : nets) {
+                boolean near = false;
+                for (long c : n.b.cellOf.values()) if (pos(c).closerThan(p.blockPosition(), VIEW_RANGE)) {
+                    near = true;
+                    break;
+                }
+                if (!near) continue;
+                var net = n.b.net;
+                for (var e : n.b.path.entrySet()) {
+                    int pipe = e.getKey();
+                    List<Long> path = e.getValue();
+                    int a = net.from(pipe), b = net.to(pipe);
+                    double flow = net.flow(pipe);
+                    int up = flow >= 0 ? a : b;
+                    var v = new dev.concord.network.FlueViewPayload.Values((float) ((net.gauge(a) + net.gauge(b)) / 2), (float) (flow * 1000),
+                            (float) (net.temperature(up) - 273.15), (float) (net.smoke(up) * 100));
+                    boolean vent = n.b.vents.containsValue(pipe);
+                    for (int i = 0; i + 1 < path.size() && out.size() < VIEW_MAX; i++) {
+                        out.add(new dev.concord.network.FlueViewPayload.Step(pos(path.get(i)), pos(path.get(i + 1)), v,
+                                i == (path.size() - 2) / 2, vent));
+                    }
+                }
+            }
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new dev.concord.network.FlueViewPayload(out, pinned));
         }
     }
 

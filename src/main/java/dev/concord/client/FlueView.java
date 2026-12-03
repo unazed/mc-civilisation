@@ -1,0 +1,151 @@
+package dev.concord.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.concord.ConcordRegistry;
+import dev.concord.network.FlueViewPayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The flue view, while the pressure gauge is held (or pinned): a wide line along every flue around,
+ * block to block, coloured by its pipe's pressure, flow, temperature or smoke (sneak and hit with the
+ * gauge to change which), chevrons crawling along it the way the gas goes, faster as more goes, a
+ * small box where a pipe vents (green breathing out, amber drawing in), and each pipe's reading
+ * written over its middle. Drawn through everything, like the stress view.
+ */
+public final class FlueView {
+    private FlueView() {
+    }
+
+    private static final String[] MODES = {"pressure", "flow", "temperature", "smoke"};
+    private static int mode;
+    private static final double LABEL_RANGE = 16;
+
+    public static void cycle(Minecraft mc) {
+        mode = (mode + 1) % MODES.length;
+        mc.gui.setOverlayMessage(Component.translatable("concord.flue.showing", Component.translatable("concord.flue.mode." + MODES[mode])), false);
+    }
+
+    private static boolean holding(Minecraft mc) {
+        return mc.player != null && (mc.player.getMainHandItem().is(ConcordRegistry.PRESSURE_GAUGE.get())
+                || mc.player.getOffhandItem().is(ConcordRegistry.PRESSURE_GAUGE.get()));
+    }
+
+    private static float[] mix(float[] a, float[] b, float t) {
+        t = Math.max(0, Math.min(1, t));
+        return new float[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
+    }
+
+    private static final float[] GREY = {0.6f, 0.6f, 0.6f}, BLUE = {0.3f, 0.55f, 1f}, RED = {1f, 0.25f, 0.2f},
+            DIM = {0.15f, 0.35f, 0.4f}, CYAN = {0.5f, 1f, 1f}, COLD = {0.35f, 0.6f, 1f}, WARM = {1f, 0.85f, 0.25f},
+            CLEAR = {0.9f, 0.9f, 0.9f}, SOOT = {0.45f, 0.3f, 0.2f};
+
+    /** By mode: suction blue, pushing red (±30 Pa full); flow dim to bright (10 g/s full); cold blue, 300 °C yellow, 600 red; smoke white to soot (10% full). */
+    private static float[] colour(FlueViewPayload.Values v) {
+        return switch (mode) {
+            case 1 -> mix(DIM, CYAN, Math.abs(v.flow()) / 10);
+            case 2 -> v.celsius() < 300 ? mix(COLD, WARM, (v.celsius() - 20) / 280) : mix(WARM, RED, (v.celsius() - 300) / 300);
+            case 3 -> mix(CLEAR, SOOT, v.smoke() / 10);
+            default -> v.pascals() < 0 ? mix(GREY, BLUE, -v.pascals() / 30) : mix(GREY, RED, v.pascals() / 30);
+        };
+    }
+
+    private static String label(FlueViewPayload.Values v) {
+        return switch (mode) {
+            case 1 -> String.format(Locale.ROOT, "%.1f g/s", Math.abs(v.flow()));
+            case 2 -> String.format(Locale.ROOT, "%.0f °C", v.celsius());
+            case 3 -> String.format(Locale.ROOT, "%.1f%%", v.smoke());
+            default -> String.format(Locale.ROOT, "%.0f Pa", v.pascals());
+        };
+    }
+
+    private static Vec3 mid(net.minecraft.core.BlockPos p) {
+        return new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
+    }
+
+    static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc) {
+        if (!holding(mc) && !ClientState.fluesPinned()) return;
+        List<FlueViewPayload.Step> steps = ClientState.flues();
+        if (steps.isEmpty()) return;
+        PoseStack.Pose p = pose.last();
+        VertexConsumer wide = buffers.getBuffer(ConcordRenderTypes.XRAY_WIDE);
+        for (FlueViewPayload.Step s : steps) {
+            Vec3 a = mid(s.a()), b = s.vent() ? mid(s.a()).add(mid(s.b())).scale(0.5) : mid(s.b());
+            float[] c = colour(s.v());
+            line(wide, p, a, b, c, 1f);
+        }
+        buffers.endBatch(ConcordRenderTypes.XRAY_WIDE);
+        // Chevrons the way the gas goes, a block apart, crawling faster the more goes; vents' boxes.
+        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        double now = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
+        VertexConsumer thin = buffers.getBuffer(ConcordRenderTypes.XRAY_THICK);
+        for (FlueViewPayload.Step s : steps) {
+            Vec3 a = mid(s.a()), b = s.vent() ? mid(s.a()).add(mid(s.b())).scale(0.5) : mid(s.b());
+            float flow = s.v().flow();
+            if (s.vent()) box(thin, p, b, flow > 0 ? new float[]{0.35f, 1f, 0.4f} : new float[]{1f, 0.7f, 0.2f});
+            if (Math.abs(flow) < 0.05f) continue;
+            Vec3 from = flow > 0 ? a : b, to = flow > 0 ? b : a, d = to.subtract(from);
+            double len = d.length();
+            if (len == 0) continue;
+            Vec3 dir = d.scale(1 / len);
+            double speed = Math.min(2.5, 0.3 + Math.abs(flow) / 4);
+            double t = (now * speed) % 1.0;
+            Vec3 tip = from.add(d.scale(t));
+            Vec3 side = dir.cross(tip.subtract(eye)).normalize().scale(0.12);
+            Vec3 back = tip.subtract(dir.scale(0.15));
+            float[] c = {1f, 1f, 1f};
+            line(thin, p, back.add(side), tip, c, 0.9f);
+            line(thin, p, back.subtract(side), tip, c, 0.9f);
+        }
+        buffers.endBatch(ConcordRenderTypes.XRAY_THICK);
+        labels(pose, buffers, mc, steps, eye);
+    }
+
+    private static void line(VertexConsumer v, PoseStack.Pose p, Vec3 a, Vec3 b, float[] c, float alpha) {
+        Vec3 d = b.subtract(a);
+        double len = d.length();
+        if (len == 0) return;
+        float nx = (float) (d.x / len), ny = (float) (d.y / len), nz = (float) (d.z / len);
+        v.addVertex(p, (float) a.x, (float) a.y, (float) a.z).setColor(c[0], c[1], c[2], alpha).setNormal(p, nx, ny, nz);
+        v.addVertex(p, (float) b.x, (float) b.y, (float) b.z).setColor(c[0], c[1], c[2], alpha).setNormal(p, nx, ny, nz);
+    }
+
+    /** A small box (0.3 m) round a point. */
+    private static void box(VertexConsumer v, PoseStack.Pose p, Vec3 at, float[] c) {
+        double r = 0.15;
+        double[] xs = {at.x - r, at.x + r}, ys = {at.y - r, at.y + r}, zs = {at.z - r, at.z + r};
+        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+            line(v, p, new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), c, 1f);
+            line(v, p, new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), c, 1f);
+            line(v, p, new Vec3(xs[i], ys[j], zs[0]), new Vec3(xs[i], ys[j], zs[1]), c, 1f);
+        }
+    }
+
+    /** Over each pipe's middle step near the camera, its reading in the current mode, in its colour. */
+    private static void labels(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc, List<FlueViewPayload.Step> steps, Vec3 eye) {
+        var camera = mc.gameRenderer.getMainCamera();
+        var font = mc.font;
+        for (FlueViewPayload.Step s : steps) {
+            if (!s.label()) continue;
+            Vec3 m = s.vent() ? mid(s.a()) : mid(s.a()).add(mid(s.b())).scale(0.5);
+            if (eye.distanceToSqr(m) > LABEL_RANGE * LABEL_RANGE) continue;
+            float[] c = colour(s.v());
+            int argb = 0xFF000000 | Math.round(c[0] * 255) << 16 | Math.round(c[1] * 255) << 8 | Math.round(c[2] * 255);
+            String text = label(s.v());
+            pose.pushPose();
+            pose.translate(m.x, m.y + 0.3, m.z);
+            pose.mulPose(camera.rotation());
+            pose.scale(0.02f, -0.02f, 0.02f);
+            font.drawInBatch(text, -font.width(text) / 2f, 0, argb, false, pose.last().pose(), buffers,
+                    net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0x60000000, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+            pose.popPose();
+        }
+        buffers.endBatch();
+    }
+}

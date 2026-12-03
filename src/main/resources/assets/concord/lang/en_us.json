@@ -1113,5 +1113,12 @@
   "concord.gauge.line": "Flow %s g/s · %s °C · smoke %s%%",
   "concord.heat.series.draught": "Draught",
   "concord.heat.series.pressure": "Pressure",
-  "concord.heat.series.flow": "Flow"
+  "concord.heat.series.flow": "Flow",
+  "concord.flue.mode.pressure": "pressure",
+  "concord.flue.mode.flow": "flow",
+  "concord.flue.mode.temperature": "temperature",
+  "concord.flue.mode.smoke": "smoke",
+  "concord.gauge.pinned": "Flue view pinned",
+  "concord.gauge.unpinned": "Flue view unpinned",
+  "concord.flue.showing": "Flue view: %s"
 }

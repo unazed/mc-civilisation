@@ -315,6 +315,9 @@ public final class ConcordNetwork {
         registrar.playToClient(HeatReadingPayload.TYPE, HeatReadingPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onHeatReading(payload)));
 
+        registrar.playToClient(FlueViewPayload.TYPE, FlueViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.setFlues(payload)));
+
         registrar.playToClient(StressPayload.TYPE, StressPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.setStress(payload)));
 

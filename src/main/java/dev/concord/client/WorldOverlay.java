@@ -66,6 +66,7 @@ public final class WorldOverlay {
             drawHighlight(pose, buffers);
             drawTrace(pose, buffers);
             StressView.render(pose, buffers, mc);
+            FlueView.render(pose, buffers, mc);
         } else {
             PlacementGhost.render(pose, buffers, mc);
         }

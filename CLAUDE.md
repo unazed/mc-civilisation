@@ -717,6 +717,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   used, the thermometer's popup in its gas kind (`HeatReadingPayload.GAS`, refresh "gauge"). The
   firebox screen shows its draught and charts it in Pa. Flues, the port and the gauge come with
   Baking (my call, unconfirmed). `item/Instruments`: the reading tools pass through machine screens.
+  The flue view (`client/FlueView`, `FlueViewPayload` once a second from `Flues.view`, the stress
+  view's way; the owner asked for it): while the gauge is held or pinned (sneak-use), every flue step
+  within 48 blocks as a wide line coloured by its pipe's pressure, flow, temperature or smoke (sneak-hit
+  cycles), white chevrons crawling the way the gas goes (faster with more), a box at each vent (green
+  out, amber in), each pipe's reading over its middle within 16 blocks. `FlueGraph.Built.path` gives
+  each pipe's cells in order. For liquids later, pressure over a pipe's rating becomes true stress.
   Still to do in slice 3: bellows.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,

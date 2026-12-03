@@ -52,6 +52,24 @@ public final class ClientState {
         return System.currentTimeMillis() - stressAt > 2000 ? java.util.List.of() : jams;
     }
 
+    /** The flue view: the latest flue steps round a player holding the pressure gauge, and when they came. */
+    private static dev.concord.network.FlueViewPayload flues;
+    private static long fluesAt;
+
+    public static void setFlues(dev.concord.network.FlueViewPayload p) {
+        flues = p;
+        fluesAt = System.currentTimeMillis();
+    }
+
+    /** The flue view's steps, or none once it's gone stale (the gauge put away, or out of reach). */
+    public static java.util.List<dev.concord.network.FlueViewPayload.Step> flues() {
+        return flues == null || System.currentTimeMillis() - fluesAt > 2500 ? java.util.List.of() : flues.steps();
+    }
+
+    public static boolean fluesPinned() {
+        return !flues().isEmpty() && flues.pinned();
+    }
+
     /** Names given to structures, by controller position (from the admin snapshot). */
     private static final java.util.Map<Long, String> NAMES = new java.util.HashMap<>();
     /** Client-side cap on a typed name; the server cuts to its own limit. */
