@@ -72,4 +72,12 @@ class FlowTest {
         assertEquals(3, f.machineGroups().size());
         assertEquals(f.machineGroups().get(0), f.machineGroups().get(1));
     }
+
+    @Test
+    void aPlanPastWhatTheMachinesTakeIsOversupply() {
+        Flow.Result f = Flow.of(List.of(new Flow.Machine("oven", List.of(BAKE), 0)), Set.of(), java.util.Map.of("flour", 200.0));
+        Flow.Edge flour = f.edges().stream().filter(e -> e.item().equals("flour")).findFirst().orElseThrow();
+        assertEquals(Flow.State.OVER, flour.state());
+        assertEquals(60, flour.rate(), 1e-9); // one oven takes 60 an hour however much comes
+    }
 }

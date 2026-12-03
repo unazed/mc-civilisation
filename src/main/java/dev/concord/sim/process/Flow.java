@@ -169,7 +169,7 @@ public final class Flow {
             double s = supply.get(item), d = demand.get(item);
             boolean imported = !makers.containsKey(item);
             State st = imported && !stock.contains(item) ? State.MISSING : s < d - 1e-6 ? State.STARVED
-                    : takers.containsKey(item) && makers.containsKey(item) && s > d + 1e-6 ? State.OVER : State.OK;
+                    : takers.containsKey(item) && (makers.containsKey(item) || plans.containsKey(item)) && s > d + 1e-6 ? State.OVER : State.OK;
             if (st == State.STARVED) shortBy.put(item, d - s);
             List<String> to = takers.getOrDefault(item, List.of());
             double given = Math.min(s, d);
