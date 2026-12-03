@@ -95,15 +95,19 @@ public final class Liquids {
         return s.getBlock() instanceof PipeBlock || s.getBlock() instanceof PipePortBlock;
     }
 
-    /** The head of water standing over an intake (Pa), or 0 if it isn't under water. */
+    /**
+     * The head of water over the middle of an intake (Pa), up to the water's surface: the half of its
+     * own block (it stands in water) plus every water block above it. 0 if it isn't in water.
+     */
     private static double head(ServerLevel level, BlockPos intake) {
+        boolean wet = level.getFluidState(intake).is(net.minecraft.tags.FluidTags.WATER);
         int n = 0;
         BlockPos.MutableBlockPos p = intake.above().mutable();
         while (n < 64 && level.isLoaded(p) && level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER)) {
             n++;
             p.move(Direction.UP);
         }
-        return n * Fluid.G * 1000;
+        return wet || n > 0 ? (n + 0.5) * Fluid.G * 1000 : 0;
     }
 
     private static double[] seaShares(ServerLevel level, BlockPos at, Fluid fluid) {
