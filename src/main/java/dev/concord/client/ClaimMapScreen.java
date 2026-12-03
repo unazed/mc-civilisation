@@ -43,14 +43,18 @@ import java.util.Map;
 public class ClaimMapScreen extends Screen {
     private static final ResourceLocation TERRAIN = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_terrain");
     private static final ResourceLocation DEPOSITS = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_deposits");
+    private static final ResourceLocation WIND = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_wind");
+    /** The wind layer's streaks. */
+    private static final int STREAK = 0xFF5AA9E6;
     private static final int MIN_RADIUS = 2, MAX_RADIUS = 16;
     /** Deposit layer key: abundance steps and their labels. */
     private static final double[] KEY = {0.85, 0.6, 0.35, 0.15};
     private static final int LEGEND = 170;
     private static final int PANEL_BG = 0xC0101010, LINE = 0xFF3A3A3A, UNEXPLORED = 0xFF1C1C1C;
 
-    private DynamicTexture terrain, depositTexture;
-    private int depositSize;
+    private DynamicTexture terrain, depositTexture, windTexture;
+    private int depositSize, windSize;
+    private dev.concord.network.WindMapPayload windBuilt;
     private dev.concord.network.DepositMapPayload depositsBuilt;
     private int terrainSize;
     /** The view the terrain texture was built for, so it's rebuilt when the data changes. */
@@ -101,9 +105,14 @@ public class ClaimMapScreen extends Screen {
         appeal.setTooltip(Tooltip.create(Component.translatable("concord.screen.map.layer.later")));
         pollution.setTooltip(Tooltip.create(Component.translatable("concord.screen.map.layer.later")));
         if (canSeeDeposits()) {
-            layerButton("deposits", lx, ly + 36, LEGEND - 10, ClientState.layerDeposits, () -> {
+            layerButton("deposits", lx, ly + 36, lw, ClientState.layerDeposits, () -> {
                 ClientState.layerDeposits = !ClientState.layerDeposits;
-                if (!ClientState.layerDeposits && ClientState.mapRadius > MAX_RADIUS) ClientState.mapRadius = MAX_RADIUS;
+                if (ClientState.mapRadius > maxRadius()) ClientState.mapRadius = MAX_RADIUS;
+                request();
+            });
+            layerButton("wind", lx + lw + 4, ly + 36, lw, ClientState.layerWind, () -> {
+                ClientState.layerWind = !ClientState.layerWind;
+                if (ClientState.mapRadius > maxRadius()) ClientState.mapRadius = MAX_RADIUS;
                 request();
             });
             if (ClientState.layerDeposits) {
@@ -157,7 +166,7 @@ public class ClaimMapScreen extends Screen {
     }
 
     private int maxRadius() {
-        return ClientState.layerDeposits ? ClaimsPayload.DEPOSIT_RADIUS : MAX_RADIUS;
+        return ClientState.layerDeposits || ClientState.layerWind ? ClaimsPayload.DEPOSIT_RADIUS : MAX_RADIUS;
     }
 
     private void family(int step) {
@@ -181,6 +190,7 @@ public class ClaimMapScreen extends Screen {
         if (ClientState.layerDeposits) {
             PacketDistributor.sendToServer(new dev.concord.network.DepositMapRequestPayload(ClientState.depositFamily, ClientState.mapRadius));
         }
+        if (ClientState.layerWind) PacketDistributor.sendToServer(new dev.concord.network.WindMapRequestPayload(ClientState.mapRadius));
     }
 
     private void layout(ClaimsPayload claims) {
@@ -289,6 +299,85 @@ public class ClaimMapScreen extends Screen {
         depositsBuilt = d;
     }
 
+    /** A pixel a sample: white where it's calmest, black where it's windiest. */
+    private void buildWind(dev.concord.network.WindMapPayload w) {
+        int size = w.size();
+        if (windTexture == null || windSize != size) {
+            if (windTexture != null) minecraft.getTextureManager().release(WIND);
+            windTexture = new DynamicTexture(new NativeImage(size, size, true));
+            windSize = size;
+            minecraft.getTextureManager().register(WIND, windTexture);
+        }
+        NativeImage img = windTexture.getPixels();
+        if (img == null) return;
+        for (int z = 0; z < size; z++) {
+            for (int x = 0; x < size; x++) {
+                int v = 255 - (int) Math.round(w.shade(x, z) * 255);
+                img.setPixelRGBA(x, z, 0xE0000000 | v << 16 | v << 8 | v);
+            }
+        }
+        windTexture.upload();
+        windBuilt = w;
+    }
+
+    /** Streaks the way it blows, longer where it's windier, about a dozen across. */
+    private void drawStreaks(GuiGraphics g, dev.concord.network.WindMapPayload w) {
+        int size = w.size();
+        int every = Math.max(1, Math.round(size / 12f));
+        double px = mapSize / (double) size;
+        for (int sz = every / 2; sz < size; sz += every) {
+            for (int sx = every / 2; sx < size; sx += every) {
+                double[] t = dev.concord.sim.wind.Wind.toward(w.from(sx, sz));
+                double len = every * px * (0.35 + 0.3 * w.shade(sx, sz));
+                double cx = gridX + (sx + 0.5) * px, cy = gridY + (sz + 0.5) * px;
+                double ax = cx - t[0] * len / 2, ay = cy - t[1] * len / 2;
+                int steps = (int) Math.ceil(len);
+                for (int i = 0; i <= steps; i++) {
+                    double f = i / (double) Math.max(1, steps);
+                    int x = (int) Math.round(ax + t[0] * len * f), y = (int) Math.round(ay + t[1] * len * f);
+                    g.fill(x, y, x + 1, y + 1, STREAK);
+                }
+                // The head: two short barbs back from the downwind end.
+                double hx = ax + t[0] * len, hy = ay + t[1] * len;
+                for (int side = -1; side <= 1; side += 2) {
+                    double bx = -t[0] * 0.8 + side * -t[1] * 0.6, by = -t[1] * 0.8 + side * t[0] * 0.6;
+                    for (int i = 1; i <= 3; i++) {
+                        int x = (int) Math.round(hx + bx * i), y = (int) Math.round(hy + by * i);
+                        g.fill(x, y, x + 1, y + 1, STREAK);
+                    }
+                }
+            }
+        }
+    }
+
+    private static final String[] POINTS = {"n", "ne", "e", "se", "s", "sw", "w", "nw"};
+
+    private static Component compass(double from) {
+        return Component.translatable("concord.compass." + POINTS[dev.concord.sim.wind.Wind.point(from)]);
+    }
+
+    /** The wind's key under its button: the shades' scale and today's prevailing direction. */
+    private void drawWindKey(GuiGraphics g) {
+        if (!canSeeDeposits() || !ClientState.layerWind) return;
+        int lx = panelX + panelW - LEGEND, y = windKeyTop();
+        dev.concord.network.WindMapPayload w = ClientState.wind;
+        int bw = LEGEND - 10;
+        for (int i = 0; i < bw; i++) {
+            int v = 255 - Math.round(i * 255f / (bw - 1));
+            g.fill(lx + i, y, lx + i + 1, y + 6, 0xFF000000 | v << 16 | v << 8 | v);
+        }
+        g.renderOutline(lx - 1, y - 1, bw + 2, 8, 0xFF606060);
+        if (w == null) return;
+        String lo = String.format(java.util.Locale.ROOT, "%.1f", w.scale().lo()), hi = String.format(java.util.Locale.ROOT, "%.1f m/s", w.scale().hi());
+        g.drawString(font, lo, lx, y + 9, 0xFF909090);
+        g.drawString(font, hi, lx + bw - font.width(hi), y + 9, 0xFF909090);
+        g.drawString(font, Component.translatable("concord.screen.map.wind_from", compass(w.scale().from())), lx, y + 20, 0xFF909090);
+    }
+
+    private int windKeyTop() {
+        return panelY + 28 + 56 + (ClientState.layerDeposits ? 38 : 0);
+    }
+
     @Override
     public void removed() {
         if (terrain != null) {
@@ -298,6 +387,10 @@ public class ClaimMapScreen extends Screen {
         if (depositTexture != null) {
             minecraft.getTextureManager().release(DEPOSITS);
             depositTexture = null;
+        }
+        if (windTexture != null) {
+            minecraft.getTextureManager().release(WIND);
+            windTexture = null;
         }
         super.removed();
     }
@@ -357,6 +450,18 @@ public class ClaimMapScreen extends Screen {
             com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
             g.blit(DEPOSITS, gridX, gridY, size, size, 0, 0, depositSize, depositSize, depositSize, depositSize);
             com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        }
+
+        // Wind, when it's for this view.
+        dev.concord.network.WindMapPayload wind = ClientState.layerWind && canSeeDeposits() ? ClientState.wind : null;
+        if (wind != null && (wind.centre() != claims.centre() || wind.radius() != r)) wind = null;
+        if (wind != null) {
+            if (windBuilt != wind) buildWind(wind);
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+            g.blit(WIND, gridX, gridY, size, size, 0, 0, windSize, windSize, windSize, windSize);
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            drawStreaks(g, wind);
         }
 
         // Faint chunk grid, then claims: a tint and a solid edge where the owner changes.
@@ -435,6 +540,7 @@ public class ClaimMapScreen extends Screen {
 
         hoveredRow = null;
         drawDepositKey(g);
+        drawWindKey(g);
         if (selected != null) {
             drawInfo(g);
         } else {
@@ -477,6 +583,12 @@ public class ClaimMapScreen extends Screen {
                 lines.add(Component.literal(fam + " " + Math.round(a * 100) + "% · ").append(band)
                         .withColor(0xFF000000 | familyColour(dep.family())));
             }
+            if (wind != null) {
+                double sp = mapSize / (double) wind.size();
+                int sx = Mth.clamp((int) ((mouseX - gridX) / sp), 0, wind.size() - 1), sz = Mth.clamp((int) ((mouseY - gridY) / sp), 0, wind.size() - 1);
+                lines.add(Component.translatable("concord.screen.map.wind_here",
+                        String.format(java.util.Locale.ROOT, "%.1f", wind.speed(sx, sz)), compass(wind.from(sx, sz))).withColor(0xFF000000 | STREAK));
+            }
             lines.add(Component.translatable("concord.screen.map.chunk", cx, cz, cx * 16, cz * 16).withStyle(ChatFormatting.DARK_GRAY));
             g.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
@@ -504,6 +616,7 @@ public class ClaimMapScreen extends Screen {
         int y = panelY + 70;
         if (canSeeDeposits()) y += 18;
         if (canSeeDeposits() && ClientState.layerDeposits) y += 38;
+        if (canSeeDeposits() && ClientState.layerWind) y += 32;
         return y;
     }
 

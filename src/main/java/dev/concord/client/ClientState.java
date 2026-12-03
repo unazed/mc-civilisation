@@ -111,7 +111,9 @@ public final class ClientState {
     /** The claim map's current zoom (radius in chunks); remembered between openings. */
     public static int mapRadius = MAP_RADIUS;
     /** Claim map layers that are switched on; remembered between openings. */
-    public static boolean layerClaims = true, layerStructures = true, layerDeposits;
+    public static boolean layerClaims = true, layerStructures = true, layerDeposits, layerWind;
+    /** The wind layer's latest map. */
+    public static dev.concord.network.WindMapPayload wind;
     /** The family shown by the deposit layer (index into the server's list), and its latest map. */
     public static int depositFamily;
     public static dev.concord.network.DepositMapPayload deposits;

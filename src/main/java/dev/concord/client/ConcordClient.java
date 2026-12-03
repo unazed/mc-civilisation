@@ -47,6 +47,7 @@ public final class ConcordClient {
             e.registerEntityRenderer(ConcordRegistry.VILLAGER.get(), ConcordVillagerRenderer::new);
             e.registerBlockEntityRenderer(ConcordRegistry.KINETIC_ENTITY.get(), KineticRenderer::new);
             e.registerBlockEntityRenderer(ConcordRegistry.WHEEL_ENTITY.get(), WheelRenderer::new);
+            e.registerBlockEntityRenderer(ConcordRegistry.WINDMILL_ENTITY.get(), WindmillRenderer::new);
         });
         modBus.addListener(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional.class, e -> {
             e.register(KineticRenderer.SHAFT);
@@ -55,6 +56,7 @@ public final class ConcordClient {
             e.register(WheelRenderer.HUB);
             e.register(WheelRenderer.PADDLE);
             e.register(WheelRenderer.SPOKE);
+            e.register(WindmillRenderer.SAIL);
         });
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(WorldOverlay::onRenderLevel);

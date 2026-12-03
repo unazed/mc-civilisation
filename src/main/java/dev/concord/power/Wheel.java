@@ -11,10 +11,10 @@ import java.util.List;
 /**
  * A wheel's shape: a ring of radius R round its hub, in the plane square to its axis. A cell is on
  * the ring when its distance from the hub rounds to R; inside it is the wheel's open middle.
- * Radius 1 to 4: 3 to 9 blocks across.
+ * Radius 1 to 16: 3 to 33 blocks across (a limit for chunk loading and scans, not balance: the hub's rating is that).
  */
 public final class Wheel {
-    public static final int MIN = 1, MAX = 4;
+    public static final int MIN = 1, MAX = 16;
 
     private Wheel() {
     }

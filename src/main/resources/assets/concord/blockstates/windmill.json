@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "concord:block/windmill" },
+    "facing=east": { "model": "concord:block/windmill", "y": 90 },
+    "facing=south": { "model": "concord:block/windmill", "y": 180 },
+    "facing=west": { "model": "concord:block/windmill", "y": 270 }
+  }
+}

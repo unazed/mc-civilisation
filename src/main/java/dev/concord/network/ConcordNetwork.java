@@ -50,6 +50,13 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(WindMapRequestPayload.TYPE, WindMapRequestPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
+                        PacketDistributor.sendToPlayer(player, windMap(player, payload.radius()));
+                    }
+                }));
+
         registrar.playToServer(SaveMarksPayload.TYPE, SaveMarksPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
@@ -307,8 +314,36 @@ public final class ConcordNetwork {
         registrar.playToClient(DepositMapPayload.TYPE, DepositMapPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onDepositMap(payload)));
 
+        registrar.playToClient(WindMapPayload.TYPE, WindMapPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.wind = payload));
+
         registrar.playToClient(MarksPayload.TYPE, MarksPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onMarks(payload)));
+    }
+
+    /** The wind over the square around the player, at the reference height. */
+    private static WindMapPayload windMap(ServerPlayer player, int radius) {
+        int r = net.minecraft.util.Mth.clamp(radius, 1, ClaimsPayload.DEPOSIT_RADIUS);
+        int sub = r <= 32 ? 4 : r <= 64 ? 2 : 1;
+        net.minecraft.server.level.ServerLevel level = player.serverLevel();
+        net.minecraft.world.level.ChunkPos centre = player.chunkPosition();
+        double base = dev.concord.power.Winds.base(level);
+        double spread = dev.concord.sim.wind.Wind.LOCAL;
+        float lo = (float) (base * (1 - spread)), hi = (float) (base * (1 + spread));
+        int size = (2 * r + 1) * sub;
+        byte[] speeds = new byte[size * size], froms = new byte[size * size];
+        double x0 = (centre.x - r) * 16.0, z0 = (centre.z - r) * 16.0, step = 16.0 / sub;
+        for (int sz = 0; sz < size; sz++) {
+            for (int sx = 0; sx < size; sx++) {
+                double x = x0 + (sx + 0.5) * step, z = z0 + (sz + 0.5) * step;
+                double v = dev.concord.power.Winds.plain(level, x, z);
+                double t = hi > lo ? (v - lo) / (hi - lo) : 0;
+                speeds[sz * size + sx] = (byte) Math.round(net.minecraft.util.Mth.clamp(t, 0, 1) * 255);
+                froms[sz * size + sx] = (byte) ((int) Math.floor(dev.concord.power.Winds.from(level, x, z) / (Math.PI * 2) * 256) & 0xFF);
+            }
+        }
+        float today = (float) (dev.concord.power.Winds.still(level) ? 0 : dev.concord.power.Winds.of(level).from(dev.concord.power.Winds.day(level)));
+        return new WindMapPayload(centre.toLong(), r, sub, new WindMapPayload.Scale(lo, hi, today), speeds, froms);
     }
 
     /** One family's abundance over the square around the player. */

@@ -115,7 +115,7 @@ public class WheelBlockEntity extends KineticBlockEntity {
         int best = 0, found = 0;
         for (int r = Wheel.MIN; r <= Wheel.MAX; r++) {
             int n = 0;
-            for (int[] d : Wheel.ring(r)) if (level.getBlockState(Wheel.at(hub, axis, d[0], d[1])).is(ConcordRegistry.PADDLE.get())) n++;
+            for (int[] d : Wheel.ring(r)) if (paddle(level, Wheel.at(hub, axis, d[0], d[1]))) n++;
             if (n > found) {
                 found = n;
                 best = r;
@@ -124,12 +124,13 @@ public class WheelBlockEntity extends KineticBlockEntity {
         if (best == 0) return Optional.of(new Refusal(Component.translatable("concord.wheel.none"), null));
         for (int[] d : Wheel.ring(best)) {
             BlockPos p = Wheel.at(hub, axis, d[0], d[1]);
-            if (!level.getBlockState(p).is(ConcordRegistry.PADDLE.get())) return Optional.of(new Refusal(Component.translatable("concord.wheel.gap", p.toShortString()), p));
+            if (!paddle(level, p)) return Optional.of(new Refusal(Component.translatable("concord.wheel.gap", p.toShortString()), p));
         }
-        for (int a = -Wheel.MAX - 1; a <= Wheel.MAX + 1; a++) {
-            for (int c = -Wheel.MAX - 1; c <= Wheel.MAX + 1; c++) {
+        for (int a = -best - 1; a <= best + 1; a++) {
+            for (int c = -best - 1; c <= best + 1; c++) {
                 BlockPos p = Wheel.at(hub, axis, a, c);
-                if (!Wheel.onRing(a, c, best) && level.getBlockState(p).is(ConcordRegistry.PADDLE.get())) {
+                if (!level.isLoaded(p)) continue;
+                if (!Wheel.onRing(a, c, best) && paddle(level, p)) {
                     return Optional.of(new Refusal(Component.translatable("concord.wheel.stray", p.toShortString()), p));
                 }
                 if (Wheel.inside(a, c, best) && Wheel.solid(level, p)) {
@@ -145,6 +146,10 @@ public class WheelBlockEntity extends KineticBlockEntity {
         return Optional.empty();
     }
 
+    private static boolean paddle(ServerLevel level, BlockPos p) {
+        return level.isLoaded(p) && level.getBlockState(p).is(ConcordRegistry.PADDLE.get());
+    }
+
     /** Puts the paddles back where they fit and drops the rest. */
     public void disassemble(ServerLevel level, boolean drop) {
         if (!assembled()) return;
@@ -152,7 +157,7 @@ public class WheelBlockEntity extends KineticBlockEntity {
         int count = 0;
         for (int[] d : Wheel.ring(radius)) {
             BlockPos p = Wheel.at(getBlockPos(), axis, d[0], d[1]);
-            if (!drop && level.getBlockState(p).canBeReplaced()) level.setBlock(p, ConcordRegistry.PADDLE.get().defaultBlockState(), 3);
+            if (!drop && level.isLoaded(p) && level.getBlockState(p).canBeReplaced()) level.setBlock(p, ConcordRegistry.PADDLE.get().defaultBlockState(), 3);
             else count++;
         }
         if (count > 0) Block.popResource(level, getBlockPos(), new ItemStack(ConcordRegistry.PADDLE_ITEM.get(), count));
@@ -192,7 +197,7 @@ public class WheelBlockEntity extends KineticBlockEntity {
                 if (a == 0 && c == 0) continue;
                 if (Math.sqrt(a * a + c * c) > radius + 0.5) continue;
                 BlockPos p = Wheel.at(hub, axis, a, c);
-                if (Wheel.solid(level, p)) {
+                if (level.isLoaded(p) && Wheel.solid(level, p)) {
                     block = p.immutable();
                     break;
                 }
@@ -200,6 +205,7 @@ public class WheelBlockEntity extends KineticBlockEntity {
         }
         for (int[] d : Wheel.ring(radius)) {
             BlockPos p = Wheel.at(hub, axis, d[0], d[1]);
+            if (!level.isLoaded(p)) continue; // a paddle in an unloaded chunk counts as dry
             FluidState fs = level.getFluidState(p);
             if (!fs.is(FluidTags.WATER)) continue;
             Vec3 rel = Vec3.atLowerCornerOf(p.subtract(hub));

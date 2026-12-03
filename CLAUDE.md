@@ -396,7 +396,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   edge (the cut part stops). 2b: the water wheel and windmill as multiblocks (the owner chose
   assembling from parts over a hub that draws a whole wheel). Water wheel (done, with its reading
   of the water): `WaterWheelBlock` (the hub, an axle out of both ends) and `PaddleBlock`. Build a
-  ring of paddles round the hub in the plane square to its axle, radius 1 to 4 (3 to 9 across; a
+  ring of paddles round the hub in the plane square to its axle, radius 1 to 16 (3 to 33 across; a limit for chunk loading and scans, the owner's call: the hub's rating is the real one. Cells in unloaded chunks count as dry and clear; a
   cell is on the ring when its distance rounds to the radius, `power/Wheel`), right-click the hub
   with an empty hand: the ring is checked (gaps, stray paddles, anything solid inside, each with
   its place) and the paddles are taken into `WheelBlockEntity`, their cells left empty for water;
@@ -418,9 +418,27 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   reading: not assembled, held still by a block (highlighted), no paddle wet, or wet paddles with
   the water's push each way, the net and the free speed (so water cancelling itself shows). Mass 20 kg hub + 25 kg a paddle
   (with its share of rim and spoke); inertia 2 + paddles × 25 × r²; bearing friction μ·m·g·r_journal
-  (0.05, 0.15 m, the owner's ask): 16 N·m at radius 1 up to 60 at radius 4. The hub is rated 2500 N·m. `client/WheelRenderer`: hub, a paddle at every ring cell lying
-  along its spoke, all turning. Numbers are placeholders. Next: the windmill (sails on the same
-  pattern, the wind field). The stress view (the owner asked
+  (0.05, 0.15 m, the owner's ask): 16 N·m at radius 1, more with every ring. The hub is rated 2500 N·m. `client/WheelRenderer`: hub, a paddle at every ring cell lying
+  along its spoke, all turning. Numbers are placeholders.
+  Wind (done): `sim/wind/Wind` (pure, seeded): speed = base × local × gust × height. Base is the day's
+  wind for the world, 3 to 6 m/s over days, × 1.25 in rain and 1.6 in thunder; local ±6% by place
+  (power goes with v³, so about ±20%: the owner wanted placement a marginal gain), a pattern 384
+  blocks across drifting 96 blocks a day downwind; gusts ±4% over seconds; height (h / 64)^(1/7), h
+  above sea level. Direction: one prevailing bearing a world (from the seed), veering ±30° over days,
+  ±8° locally; bearings are where it blows from, 0 north, π/2 east (`Wind.toward`). `power/Winds`
+  reads it off a level (game time, rain and thunder levels; none under a ceiling). Map layer (ops and
+  creative, beside Deposits): white calmest to black windiest over base ± 6%, blue streaks downwind,
+  key with the scale and today's direction, hover for m/s and direction (`WindMapPayload`).
+  Windmill (done): `WindmillBlock` (hub; FACING towards the placer is its front, the axle out of the
+  back) and `SailBlock`: four equal arms of 2 to 16 sails in the plane square to the axle,
+  assembled like the wheel (`WindmillBlockEntity`). Only the wind blowing straight at the front
+  turns it (head = v × max(0, cos)): stall ½ρ·head²·Σr (ρ 1.225, a sail 1 m² at r), freewheeling at
+  a tip-speed ratio of 3 (ω = 3·head / (L + 0.5)), clockwise seen from the front. Facing is the
+  owner's design: a mill is built facing one way and it's for the player to find out (a fantail
+  later fixes it), so the tachometer only says the wind it feels, never the angle or a share lost.
+  Shelter: rays upwind from the hub and the four tips, the nearest solid block within 24 m taking up
+  to 40% off. Sails 15 kg, hub 20 kg, the wheel's bearing friction, rated 2500 N·m.
+  `client/WindmillRenderer` (stocks are the wheel's spoke, `windmill_sail` panels). The stress view (the owner asked
   for room for it before the blocks): holding the tachometer tints every part of the networks
   around by its load, green under half, yellow, orange past 80%, red past 100%; looking at a part
   shows its name, torque over rating and rpm; a jammed network flashes its jam link. Drawn as

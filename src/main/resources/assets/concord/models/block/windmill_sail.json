@@ -1,0 +1,33 @@
+{
+  "textures": {
+    "cloth": "minecraft:block/white_wool",
+    "frame": "minecraft:block/stripped_spruce_log",
+    "particle": "minecraft:block/white_wool"
+  },
+  "elements": [
+    {
+      "from": [0.5, 7.6, 9],
+      "to": [15.5, 8.4, 16],
+      "faces": {
+        "up": { "uv": [0.5, 0, 15.5, 7], "texture": "#cloth" },
+        "down": { "uv": [0.5, 0, 15.5, 7], "texture": "#cloth" },
+        "north": { "uv": [0, 7, 15, 8], "texture": "#cloth" },
+        "south": { "uv": [0, 7, 15, 8], "texture": "#cloth" },
+        "east": { "uv": [0, 7, 7, 8], "texture": "#cloth" },
+        "west": { "uv": [0, 7, 7, 8], "texture": "#cloth" }
+      }
+    },
+    {
+      "from": [0, 7.4, 15],
+      "to": [16, 8.6, 16.5],
+      "faces": {
+        "up": { "uv": [0, 0, 16, 2], "texture": "#frame" },
+        "down": { "uv": [0, 0, 16, 2], "texture": "#frame" },
+        "north": { "uv": [0, 0, 16, 2], "texture": "#frame" },
+        "south": { "uv": [0, 0, 16, 2], "texture": "#frame" },
+        "east": { "uv": [0, 0, 2, 2], "texture": "#frame" },
+        "west": { "uv": [0, 0, 2, 2], "texture": "#frame" }
+      }
+    }
+  ]
+}
