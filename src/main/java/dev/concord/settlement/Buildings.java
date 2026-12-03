@@ -56,6 +56,13 @@ public final class Buildings {
                     out.add(new BuildingView(id, c, st.count() == 0 ? "no_stations" : "bakehouse|" + st.querns().size() + "|" + st.ovens().size(),
                             st.count() > 0, data.structureName(dim, c)));
                 }
+            } else if (Workshops.isWorkshop(level, c)) {
+                if (Workshops.working(level, c).isEmpty()) {
+                    out.add(new BuildingView(id, c, "broken", false, data.structureName(dim, c)));
+                } else {
+                    int n = Workshops.machines(level, c).size();
+                    out.add(new BuildingView(id, c, n == 0 ? "no_machines" : "workshop|" + n, n > 0, data.structureName(dim, c)));
+                }
             } else if (Mines.isMine(level, c)) {
                 boolean ok = Mines.problem(level, c).isEmpty();
                 out.add(new BuildingView(id, c, ok ? "mine|" + Mines.wanted(level, data, c) : "shaft_blocked", ok, data.structureName(dim, c)));

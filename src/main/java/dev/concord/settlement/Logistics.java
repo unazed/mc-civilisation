@@ -98,6 +98,7 @@ public final class Logistics {
         List<BlockPos> out = new ArrayList<>(Farms.farmsOf(level, data, s));
         out.addAll(Bakehouses.bakehousesOf(level, data, s));
         out.addAll(Mines.minesOf(level, data, s));
+        out.addAll(Workshops.workshopsOf(level, data, s));
         return out;
     }
 
@@ -108,7 +109,7 @@ public final class Logistics {
     }
 
     public static boolean holds(ServerLevel level, BlockPos structure) {
-        return level.isLoaded(structure) && Bakehouses.isBakehouse(level, structure);
+        return level.isLoaded(structure) && (Bakehouses.isBakehouse(level, structure) || Workshops.isWorkshop(level, structure));
     }
 
     /**
@@ -132,12 +133,16 @@ public final class Logistics {
 
     /** Room a structure has for a good brought in. */
     private static long roomIn(ServerLevel level, ConcordData data, BlockPos structure, ItemStack item) {
-        return importsGood(level, data, structure, Planting.id(item.getItem())) ? Bakehouses.roomFor(level, data, structure, item.getItem()) : 0;
+        if (!importsGood(level, data, structure, Planting.id(item.getItem()))) return 0;
+        if (Workshops.isWorkshop(level, structure)) return Workshops.roomFor(level, structure, Planting.id(item.getItem()));
+        return Bakehouses.roomFor(level, data, structure, item.getItem());
     }
 
     /** Puts goods into a structure; what didn't fit. */
     private static ItemStack putIn(ServerLevel level, ConcordData data, BlockPos structure, ItemStack stack) {
-        return importsGood(level, data, structure, Planting.id(stack.getItem())) ? Bakehouses.putIn(level, data, structure, stack) : stack;
+        if (!importsGood(level, data, structure, Planting.id(stack.getItem()))) return stack;
+        if (Workshops.isWorkshop(level, structure)) return Workshops.putIn(level, structure, stack);
+        return Bakehouses.putIn(level, data, structure, stack);
     }
 
     /** Whether a structure takes from every stockpile (it has no list of its own). */
@@ -222,6 +227,7 @@ public final class Logistics {
      */
     public static List<String> imports(ServerLevel level, ConcordData data, BlockPos structure) {
         if (Bakehouses.isBakehouse(level, structure)) return List.of(Bakehouses.WHEAT, Bakehouses.FLOUR, FUEL);
+        if (Workshops.isWorkshop(level, structure)) return Workshops.imports(level, structure);
         if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock) return List.of(FOOD);
         if (Farms.isFarm(level, structure)) {
             List<String> out = new ArrayList<>();
@@ -238,6 +244,11 @@ public final class Logistics {
         if (Bakehouses.isBakehouse(level, structure)) {
             if (item.equals(Bakehouses.WHEAT) || item.equals(Bakehouses.FLOUR)) return item;
             return Bakehouses.fuels(level, data, structure).contains(item) ? FUEL : null;
+        }
+        if (Workshops.isWorkshop(level, structure)) {
+            List<String> in = Workshops.imports(level, structure);
+            if (in.contains(item)) return item;
+            return in.contains(FUEL) && Bakehouses.fuels(level, data, structure).contains(item) ? FUEL : null;
         }
         if (Farms.isFarm(level, structure) && Planting.isSeed(item)) return item;
         if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock
@@ -338,6 +349,11 @@ public final class Logistics {
             dug.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
             return new ArrayList<>(dug);
         }
+        if (Workshops.isWorkshop(level, farm)) {
+            java.util.Set<String> made = new java.util.LinkedHashSet<>(Workshops.exports(level, farm));
+            made.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
+            return new ArrayList<>(made);
+        }
         if (Bakehouses.isBakehouse(level, farm)) {
             Bakehouses.Stations st = Bakehouses.stations(level, farm);
             java.util.Set<String> made = new java.util.LinkedHashSet<>();
@@ -381,7 +397,7 @@ public final class Logistics {
      * itself keeps its seed, and a bakehouse with an oven keeps its flour to bake.
      */
     private static boolean wantsOwn(ServerLevel level, ConcordData data, Settlement s, BlockPos structure, String good) {
-        if (structure == null) return false;
+        if (structure == null || Workshops.isWorkshop(level, structure)) return false;
         if (Bakehouses.isBakehouse(level, structure)) {
             return good.equals(Bakehouses.FLOUR) && !Bakehouses.stations(level, structure).ovens().isEmpty();
         }
@@ -480,7 +496,8 @@ public final class Logistics {
     public static dev.concord.network.FarmViewPayload.Sharing sharing(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         if (!unlocked(data, s)) return dev.concord.network.FarmViewPayload.Sharing.NONE;
         List<dev.concord.network.FarmViewPayload.Dest> places = new ArrayList<>();
-        places.add(new dev.concord.network.FarmViewPayload.Dest(SELF, ""));
+        // A workshop moves goods between its own machines by its flow: it isn't a destination of its own.
+        if (!Workshops.isWorkshop(level, farm)) places.add(new dev.concord.network.FarmViewPayload.Dest(SELF, ""));
         List<BlockPos> order = deliveryOrder(level, data, s, farm, farm);
         for (BlockPos c : order) places.add(new dev.concord.network.FarmViewPayload.Dest(id(c), Naming.of(level, c)));
         List<dev.concord.network.FarmViewPayload.Good> goods = new ArrayList<>();
@@ -508,7 +525,7 @@ public final class Logistics {
         List<BlockPos> order = deliveryOrder(level, data, s, p.farm(), p.farm());
         List<Distribution.Rule> now = rules(level, data, s, p.farm(), p.good(), order);
         java.util.Set<String> places = new java.util.HashSet<>();
-        places.add(SELF);
+        if (!Workshops.isWorkshop(level, p.farm())) places.add(SELF);
         for (BlockPos c : order) if (!holds(level, c) || importsGood(level, data, c, p.good())) places.add(id(c));
         List<Distribution.Rule> next = now;
         try {
@@ -642,7 +659,8 @@ public final class Logistics {
             if (done.contains(c)) continue;
             if (holds(level, c)) {
                 // A structure linked to: goods go into it, handed in by one of its stations.
-                Access.Destination at = blocked.contains(c) || !hands ? null : Bakehouses.dropAt(level, data, c);
+                Access.Destination at = blocked.contains(c) || !hands ? null
+                        : Workshops.isWorkshop(level, c) ? Workshops.dropAt(level, c) : Bakehouses.dropAt(level, data, c);
                 if (at == null && hands) {
                     unseen = true;
                     continue;
@@ -796,6 +814,8 @@ public final class Logistics {
                 if (good.equals(FOOD)) {
                     amount = Economy.mealsPerDay(level, data, s);
                     unit = "servings";
+                } else if (Workshops.isWorkshop(level, c)) {
+                    amount = good.equals(FUEL) ? Workshops.fuelRoom(level, data, c) : Workshops.roomFor(level, c, good);
                 } else if (good.equals(FUEL)) {
                     amount = Bakehouses.fuelShort(level, data, c);
                 } else if (good.equals(Bakehouses.FLOUR)) {

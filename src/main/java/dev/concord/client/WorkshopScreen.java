@@ -43,18 +43,36 @@ public class WorkshopScreen extends KitScreen {
     private final Graph graph = new Graph("workshop").spacing(80);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
-    /** With a Fuel tab (something in it burns) and without; they share which tab is open. */
-    private final dev.concord.client.ui.Tabs withFuel = new dev.concord.client.ui.Tabs("workshop", List.of(
-            Component.translatable("concord.screen.workshop.tab.flow"), Component.translatable("concord.screen.workshop.tab.workers"),
-            Component.translatable("concord.screen.workshop.tab.fuel")));
-    private final dev.concord.client.ui.Tabs noFuel = new dev.concord.client.ui.Tabs("workshop", List.of(
-            Component.translatable("concord.screen.workshop.tab.flow"), Component.translatable("concord.screen.workshop.tab.workers")));
+    /**
+     * The tabs it has: Flow and Workers always, Distribution once Logistics is researched, Fuel where
+     * something burns. One Tabs for each set, sharing which tab is open.
+     */
+    private final Map<String, dev.concord.client.ui.Tabs> tabSets = new HashMap<>();
+
+    private List<String> tabKeys() {
+        List<String> keys = new ArrayList<>(List.of("flow", "workers"));
+        if (view.staff().sharing().shown()) keys.add("distribution");
+        if (!view.staff().fuels().isEmpty()) keys.add("fuel");
+        return keys;
+    }
 
     private dev.concord.client.ui.Tabs tabs() {
-        if (!view.staff().fuels().isEmpty()) return withFuel;
-        if (noFuel.open() > 1) noFuel.open(0);
-        return noFuel;
+        List<String> keys = tabKeys();
+        dev.concord.client.ui.Tabs t = tabSets.computeIfAbsent(String.join(",", keys), k -> {
+            List<Component> labels = new ArrayList<>();
+            for (String key : keys) labels.add(Component.translatable("concord.screen.workshop.tab." + key));
+            return new dev.concord.client.ui.Tabs("workshop", labels);
+        });
+        if (t.open() >= keys.size()) t.open(0);
+        return t;
     }
+
+    /** The open tab's key. */
+    private String tab() {
+        return tabKeys().get(tabs().open());
+    }
+
+    private final DistributionList distribution = new DistributionList(() -> view.pos(), () -> view.staff().sharing(), "concord.screen.farm.share.self");
 
     private final dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Worker> workers =
             new dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Worker>(dev.concord.network.BakehouseViewPayload.Worker::name)
@@ -99,6 +117,7 @@ public class WorkshopScreen extends KitScreen {
     public void update(WorkshopViewPayload view) {
         boolean same = this.view != null && this.view.nodes().equals(view.nodes()) && this.view.links().equals(view.links());
         this.view = view;
+        distribution.setRows();
         if (!same) build();
     }
 
@@ -253,15 +272,24 @@ public class WorkshopScreen extends KitScreen {
             tooltipIf(new Rect(MARGIN, 37, font.width(text), 10), all);
         }
         Rect b = tabs().render(g, this, body());
-        if (tabs().open() == 1) {
-            workers.setRows(view.staff().workers());
-            workers.render(g, this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()));
-            return;
-        }
-        if (tabs().open() == 2) {
-            fuels.setRows(view.staff().fuels());
-            fuels.render(g, this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()));
-            return;
+        switch (tab()) {
+            case "workers" -> {
+                workers.setRows(view.staff().workers());
+                workers.render(g, this, narrow(b));
+                return;
+            }
+            case "distribution" -> {
+                distribution.render(g, this, narrow(b));
+                distribution.renderEdit(g, mouseX(), mouseY());
+                return;
+            }
+            case "fuel" -> {
+                fuels.setRows(view.staff().fuels());
+                fuels.render(g, this, narrow(b));
+                return;
+            }
+            default -> {
+            }
         }
         if (view.nodes().isEmpty()) {
             g.drawString(font, Component.translatable("concord.workshop.empty"), b.x(), b.y() + 4, GREY);
@@ -356,12 +384,34 @@ public class WorkshopScreen extends KitScreen {
             }
             return true;
         }
+        if (tab().equals("distribution") && distribution.editClick(font, x, y)) return true;
         if (button == 0 && tabs().click(this, body(), x, y)) return true;
         Rect b = content();
-        if (tabs().open() == 1) return workers.click(this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()), x, y, button);
-        if (tabs().open() == 2) return fuels.click(this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()), x, y, button);
+        switch (tab()) {
+            case "workers" -> {
+                return workers.click(this, narrow(b), x, y, button);
+            }
+            case "distribution" -> {
+                return distribution.click(this, narrow(b), x, y, button);
+            }
+            case "fuel" -> {
+                return fuels.click(this, narrow(b), x, y, button);
+            }
+            default -> {
+            }
+        }
         if (split.press(b, x, y)) return true;
         return button == 0 && graph.press(split.left(b), x, y);
+    }
+
+    /** A table tab's area: the left of the content, no wider than a table needs. */
+    private static Rect narrow(Rect b) {
+        return new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h());
+    }
+
+    @Override
+    protected boolean scrolled(double x, double y, double amount) {
+        return tab().equals("distribution") && distribution.scroll(narrow(content()), x, y, amount);
     }
 
     /** The area under the tabs. */
@@ -371,7 +421,7 @@ public class WorkshopScreen extends KitScreen {
 
     @Override
     protected boolean dragged(double x, double y) {
-        if (tabs().open() != 0) return false;
+        if (!tab().equals("flow")) return false;
         Rect b = content();
         return split.drag(b, x) || graph.drag(split.left(b), x, y);
     }

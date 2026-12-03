@@ -269,7 +269,8 @@ public final class Workshops {
     private static dev.concord.network.WorkshopViewPayload.Staff staff(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
         List<dev.concord.network.BakehouseViewPayload.Worker> workers = new ArrayList<>();
         List<dev.concord.network.BakehouseViewPayload.Fuel> fuels = new ArrayList<>();
-        if (s == null) return new dev.concord.network.WorkshopViewPayload.Staff(0, workers, fuels);
+        if (s == null) return new dev.concord.network.WorkshopViewPayload.Staff(0, workers, fuels, dev.concord.network.FarmViewPayload.Sharing.NONE);
+        var sharing = Logistics.sharing(level, data, s, controller);
         for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
             if (!Shifts.placesOf(data, v).contains(controller)) continue;
             Map<String, Integer> counts = new java.util.LinkedHashMap<>();
@@ -287,7 +288,7 @@ public final class Workshops {
             String type = BuiltInRegistries.BLOCK.getKey(level.getBlockState(m).getBlock()).toString();
             for (Recipe r : Processes.all()) burns |= r.machine().equals(type) && r.effort().kind() == Recipe.Kind.HEAT;
         }
-        if (!burns) return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels);
+        if (!burns) return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels, sharing);
         java.util.Set<String> allowed = Bakehouses.fuels(level, data, controller);
         Map<String, Long> stock = new java.util.TreeMap<>();
         for (String id : allowed) stock.put(id, 0L);
@@ -305,7 +306,7 @@ public final class Workshops {
         });
         fuels.sort(java.util.Comparator.comparingDouble(dev.concord.network.BakehouseViewPayload.Fuel::loaves).reversed()
                 .thenComparing(dev.concord.network.BakehouseViewPayload.Fuel::item));
-        return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels);
+        return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels, sharing);
     }
 
     /** A fuel ticked or unticked in the workshop's Fuel tab. */
@@ -484,6 +485,74 @@ public final class Workshops {
     }
 
     public static final double CARRIED_AN_HOUR = 60;
+
+    // ---- as a logistics node ----
+
+    /** Its imports as logistics names them: the flow's, fuel as {@link Logistics#FUEL}. */
+    public static List<String> imports(ServerLevel level, BlockPos controller) {
+        List<String> out = new ArrayList<>();
+        for (var e : plan(level, controller).flow().imports()) out.add(e.item().equals(FUEL) ? Logistics.FUEL : e.item());
+        return out;
+    }
+
+    /** What leaves it: the flow's exports. */
+    public static List<String> exports(ServerLevel level, BlockPos controller) {
+        List<String> out = new ArrayList<>();
+        for (var e : plan(level, controller).flow().exports()) out.add(e.item());
+        return out;
+    }
+
+    private static List<dev.concord.structure.Machine> inside(ServerLevel level, BlockPos controller) {
+        List<dev.concord.structure.Machine> out = new ArrayList<>();
+        for (BlockPos p : plan(level, controller).machines()) {
+            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof dev.concord.structure.Machine m) out.add(m);
+        }
+        return out;
+    }
+
+    /** Room its machines have for an item brought in. */
+    public static long roomFor(ServerLevel level, BlockPos controller, String item) {
+        long n = 0;
+        for (var m : inside(level, controller)) n += m.room(item);
+        return n;
+    }
+
+    /** Room for fuel, in items of its longest-burning allowed fuel. */
+    public static long fuelRoom(ServerLevel level, ConcordData data, BlockPos controller) {
+        String best = null;
+        int lasts = 0;
+        for (String f : Bakehouses.fuels(level, data, controller)) {
+            int b = Bakehouses.burn(Planting.item(f));
+            if (b > lasts) {
+                best = f;
+                lasts = b;
+            }
+        }
+        return best == null ? 0 : roomFor(level, controller, best);
+    }
+
+    /** Puts goods brought in into its machines, the emptiest first; what didn't fit. */
+    public static net.minecraft.world.item.ItemStack putIn(ServerLevel level, BlockPos controller, net.minecraft.world.item.ItemStack stack) {
+        net.minecraft.world.item.ItemStack left = stack.copy();
+        String item = Planting.id(stack.getItem());
+        List<dev.concord.structure.Machine> ms = new ArrayList<>(inside(level, controller));
+        ms.removeIf(m -> m.room(item) <= 0);
+        ms.sort(java.util.Comparator.comparingInt(m -> m.holds().getOrDefault(item, 0)));
+        for (var m : ms) {
+            if (left.isEmpty()) break;
+            left.shrink(m.put(left));
+        }
+        return left;
+    }
+
+    /** Where a carrier stands to hand goods in: by the first machine that can be stood by; null if none can. */
+    public static Access.Destination dropAt(ServerLevel level, BlockPos controller) {
+        for (BlockPos p : plan(level, controller).machines()) {
+            Access.Destination at = stand(level, controller, p);
+            if (at != null) return at;
+        }
+        return null;
+    }
 
     /** The workshops of a settlement. */
     public static List<BlockPos> workshopsOf(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {

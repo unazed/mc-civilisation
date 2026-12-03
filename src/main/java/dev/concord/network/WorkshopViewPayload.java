@@ -18,12 +18,14 @@ import java.util.List;
 public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links,
                                   Staff staff) implements CustomPacketPayload {
 
-    /** Its workers (as the bakehouse screen shows them), how many it wants, and the fuels it may burn. */
-    public record Staff(int wanted, List<BakehouseViewPayload.Worker> workers, List<BakehouseViewPayload.Fuel> fuels) {
+    /** Its workers (as the bakehouse screen shows them), how many it wants, the fuels it may burn, and its goods' rules. */
+    public record Staff(int wanted, List<BakehouseViewPayload.Worker> workers, List<BakehouseViewPayload.Fuel> fuels,
+                        FarmViewPayload.Sharing sharing) {
         public static final StreamCodec<ByteBuf, Staff> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Staff::wanted,
                 BakehouseViewPayload.Worker.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::workers,
                 BakehouseViewPayload.Fuel.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::fuels,
+                FarmViewPayload.Sharing.STREAM_CODEC, Staff::sharing,
                 Staff::new);
     }
 

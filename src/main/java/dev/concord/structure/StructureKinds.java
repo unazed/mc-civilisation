@@ -45,7 +45,7 @@ public final class StructureKinds {
 
     /** A machine room: every machine (a block some recipe runs on) is its station; worked by the workshop profession off its task board. */
     public static final StructureKind WORKSHOP = new StructureKind("workshop", dev.concord.block.WorkshopBlock.class,
-            dev.concord.settlement.Workshops::isMachine, StructureKind.Room.ENCLOSED, Professions.WORKSHOP, true, false);
+            dev.concord.settlement.Workshops::isMachine, StructureKind.Room.ENCLOSED, Professions.WORKSHOP, true, true);
 
     public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, BAKEHOUSE, LIBRARY, FARM, MINE, WORKSHOP);
 
