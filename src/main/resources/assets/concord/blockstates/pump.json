@@ -1,46 +1,46 @@
 {
   "variants": {
-    "facing=north,shaft=x": {
+    "facing=north,axis=x": {
       "model": "concord:block/pump"
     },
-    "facing=north,shaft=z": {
+    "facing=north,axis=z": {
       "model": "concord:block/pump"
     },
-    "facing=east,shaft=x": {
+    "facing=east,axis=x": {
       "model": "concord:block/pump",
       "y": 90
     },
-    "facing=east,shaft=z": {
+    "facing=east,axis=z": {
       "model": "concord:block/pump",
       "y": 90
     },
-    "facing=south,shaft=x": {
+    "facing=south,axis=x": {
       "model": "concord:block/pump",
       "y": 180
     },
-    "facing=south,shaft=z": {
+    "facing=south,axis=z": {
       "model": "concord:block/pump",
       "y": 180
     },
-    "facing=west,shaft=x": {
+    "facing=west,axis=x": {
       "model": "concord:block/pump",
       "y": 270
     },
-    "facing=west,shaft=z": {
+    "facing=west,axis=z": {
       "model": "concord:block/pump",
       "y": 270
     },
-    "facing=up,shaft=x": {
+    "facing=up,axis=x": {
       "model": "concord:block/pump_vertical"
     },
-    "facing=up,shaft=z": {
+    "facing=up,axis=z": {
       "model": "concord:block/pump_vertical"
     },
-    "facing=down,shaft=x": {
+    "facing=down,axis=x": {
       "model": "concord:block/pump_vertical",
       "x": 180
     },
-    "facing=down,shaft=z": {
+    "facing=down,axis=z": {
       "model": "concord:block/pump_vertical",
       "x": 180
     }

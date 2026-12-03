@@ -44,7 +44,8 @@ public final class Wells {
         long seed = level.getSeed() ^ 0x57A7E5L;
         double u = (dev.concord.world.Noise.fbm(seed, chunk.x / 6.0, chunk.z / 6.0) + 1) / 2;
         Aquifer.Site site = Aquifer.site(u, wetness(level, new BlockPos(x, Math.max(ground, level.getSeaLevel()), z)));
-        w = new Water(ground - site.depth(), site);
+        // Never under the bottom of the world: a superflat world's few blocks of dirt hold it just under the grass.
+        w = new Water(Math.max(level.getMinBuildHeight() + 2, ground - site.depth()), site);
         SITES.put(key, w);
         return w;
     }
