@@ -124,7 +124,18 @@ public final class Chart {
 
     private static final double[] TIME_STEPS = {1, 3, 6, 12, 24, 48, 168, 336};
 
+    /** A moment marked on every pane: a faint line, more solid the more weight (0 to 1), and a tooltip row near it. */
+    public record Marker(double time, double weight, Component tip) {
+    }
+
+    /** Markers packed closer than this (px) aren't drawn: they'd only grey the chart. */
+    private static final int MARKER_GAP = 3;
+
     public void render(GuiGraphics g, UiContext ui, Rect r, List<Pane> panes, Clock clock) {
+        render(g, ui, r, panes, clock, List.of());
+    }
+
+    public void render(GuiGraphics g, UiContext ui, Rect r, List<Pane> panes, Clock clock, List<Marker> markers) {
         var font = ui.font();
         Rect p = plot(r);
         // The data's time range sets the domain; the view starts as the latest startSpan hours.
@@ -162,6 +173,19 @@ public final class Chart {
         double hoverT = vs + (mx - p.x()) / (double) p.w() * span;
         List<Component> tip = new ArrayList<>();
         if (hover) tip.add(Component.literal(clock.full(hoverT)));
+        // Markers in view, if they're far enough apart to read.
+        List<Marker> shownMarkers = new ArrayList<>();
+        double lastT = Double.NaN, gap = Double.POSITIVE_INFINITY;
+        for (Marker m : markers) {
+            if (m.time() < vs || m.time() > ve) continue;
+            if (!Double.isNaN(lastT)) gap = Math.min(gap, m.time() - lastT);
+            lastT = m.time();
+            shownMarkers.add(m);
+        }
+        if (gap / span * p.w() < MARKER_GAP) shownMarkers.clear();
+        if (hover) {
+            for (Marker m : shownMarkers) if (Math.abs(xOf(p, m.time(), vs, ve) - mx) <= 2) tip.add(m.tip());
+        }
 
         for (int k = 0; k < n; k++) {
             Pane pane = panes.get(k);
@@ -196,6 +220,11 @@ public final class Chart {
             for (double t : ticks) {
                 int x = xOf(pr, t, vs, ve);
                 g.fill(x, pr.y() + 1, x + 1, pr.bottom() - 1, GRID);
+            }
+            for (Marker m : shownMarkers) {
+                int x = xOf(pr, m.time(), vs, ve);
+                int alpha = 0x18 + (int) Math.round(0x60 * Math.max(0, Math.min(1, m.weight())));
+                g.fill(x, pr.y() + 1, x + 1, pr.bottom() - 1, alpha << 24 | 0xFFFFFF);
             }
             g.renderOutline(pr.x(), pr.y(), pr.w(), pr.h(), FRAME);
 

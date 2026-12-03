@@ -706,6 +706,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   Economy reads stock through a 10 s cache (`Economy.stock`, the stockpiles alone; the market also
   counts what villagers carry, `Economy.held`): never scan stockpiles on a hot path.
   Market history is fetched on demand (`MarketRequestPayload`), never pushed in the snapshot.
+  Meal lines (the owner's ask): every sitting adds its servings to its clock hour in
+  `SettlementEcon.meals` (a saved two-week ring, `meal`), sent with the history as
+  `MarketMealsPayload`; the Market page's Meals toggle draws them as `Chart.Marker`s (a faint line
+  through every pane, more solid with more servings, a tooltip row; hidden when closer than 3 px).
 - **Births** (`BirthModule`, pure; `Births` in the game): at each day close after payday, cover = servings ÷
   servings eaten a day. A streak counts closes with cover ≥ 3 d; from 2, floor(n/2) of the villagers not
   expecting (picked at random) project cover + foresight × trend × gestation (a falling trend × (1 − optimism))

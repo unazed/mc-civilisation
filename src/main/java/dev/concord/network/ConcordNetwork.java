@@ -317,6 +317,9 @@ public final class ConcordNetwork {
         registrar.playToClient(WindMapPayload.TYPE, WindMapPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.wind = payload));
 
+        registrar.playToClient(MarketMealsPayload.TYPE, MarketMealsPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.marketMeals = payload));
+
         registrar.playToClient(MarksPayload.TYPE, MarksPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onMarks(payload)));
     }

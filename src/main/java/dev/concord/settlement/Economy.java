@@ -571,6 +571,7 @@ public final class Economy {
                 due, new Records(data, eco), pantry, Traces.probe(), s.id().toString());
         eco.setDirty();
         double total = Sittings.wanted(t);
+        se.meal(Math.floorDiv(level.getDayTime(), 1000L), Sittings.given(t));
         if (total <= 0) return; // nobody was hungry enough to sit down
         if (DebugLog.ENABLED) {
             Map<String, String> names = new HashMap<>();

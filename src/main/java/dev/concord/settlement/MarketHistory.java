@@ -34,6 +34,8 @@ public final class MarketHistory {
             now = new MarketPayload.Now(Economy.stock(level, data, s).getOrDefault(pick, 0L), Economy.inWork(level, data, s).getOrDefault(pick, 0L));
         }
         PacketDistributor.sendToPlayer(player, new MarketPayload(s.id(), items, pick, hours, days, now));
+        var se = EconomyData.get(player.server).settlement(s.id());
+        PacketDistributor.sendToPlayer(player, new dev.concord.network.MarketMealsPayload(s.id(), se.mealLast, se.mealsInOrder()));
     }
 
     private static List<Float> floats(float[] v) {

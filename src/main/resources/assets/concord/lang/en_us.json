@@ -859,6 +859,8 @@
   "concord.screen.market.stat.stock": "Stock",
   "concord.screen.market.stat.labour": "Labour",
   "concord.screen.market.loading": "Loading…",
+  "concord.screen.market.meals": "Meals",
+  "concord.screen.market.meal": "Meal · %s · %s servings",
   "concord.screen.market.zoom.all": "all",
   "concord.screen.market.zoom.week": "7 d",
   "concord.screen.market.zoom.day": "1 d",

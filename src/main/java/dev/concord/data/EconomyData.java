@@ -173,7 +173,31 @@ public final class EconomyData extends SavedData {
         public double birthFirst = Double.NaN;
         /** How long real walks here take against their planned length (learnt from villagers walking in the world). */
         public dev.concord.sim.econ.TravelModule.Walking walking = dev.concord.sim.econ.TravelModule.Walking.DEFAULT;
+        /** Servings eaten each clock hour (day time / 1000) for the last two weeks, a ring; mealLast: its latest hour. */
+        public final float[] meals = new float[MEAL_HOURS];
+        public long mealLast = Long.MIN_VALUE;
+
+        /** A sitting served so many servings in this hour. */
+        public void meal(long hour, double servings) {
+            if (mealLast == Long.MIN_VALUE) mealLast = hour;
+            if (hour > mealLast) {
+                for (long h = Math.max(mealLast + 1, hour - MEAL_HOURS + 1); h <= hour; h++) meals[(int) Math.floorMod(h, (long) MEAL_HOURS)] = 0;
+                mealLast = hour;
+            }
+            if (hour <= mealLast - MEAL_HOURS) return;
+            meals[(int) Math.floorMod(hour, (long) MEAL_HOURS)] += (float) servings;
+        }
+
+        /** The ring oldest first, ending at mealLast. */
+        public java.util.List<Float> mealsInOrder() {
+            java.util.List<Float> out = new java.util.ArrayList<>(MEAL_HOURS);
+            if (mealLast == Long.MIN_VALUE) return out;
+            for (long h = mealLast - MEAL_HOURS + 1; h <= mealLast; h++) out.add(meals[(int) Math.floorMod(h, (long) MEAL_HOURS)]);
+            return out;
+        }
     }
+
+    public static final int MEAL_HOURS = 336;
 
     public static final class ColonyEcon {
         /** Labour per item (rolling average a day): hours, units. Research points are "concord:research". */
@@ -304,6 +328,12 @@ public final class EconomyData extends SavedData {
             t.put("wages", w);
             t.put("demand", doubles(s.demand));
             t.put("market", saveHistory(s.history));
+            if (s.mealLast != Long.MIN_VALUE) {
+                int[] bits = new int[MEAL_HOURS];
+                for (int i = 0; i < MEAL_HOURS; i++) bits[i] = Float.floatToIntBits(s.meals[i]);
+                t.putIntArray("meals", bits);
+                t.putLong("mealLast", s.mealLast);
+            }
             CompoundTag avg = new CompoundTag();
             s.stockAvg.forEach(avg::putDouble);
             t.put("stockAvg", avg);
@@ -422,6 +452,11 @@ public final class EconomyData extends SavedData {
             }
             doubles(t.getCompound("demand"), s.demand);
             loadHistory(t.getCompound("market"), s.history);
+            if (t.contains("mealLast")) {
+                int[] bits = t.getIntArray("meals");
+                for (int i = 0; i < Math.min(bits.length, MEAL_HOURS); i++) s.meals[i] = Float.intBitsToFloat(bits[i]);
+                s.mealLast = t.getLong("mealLast");
+            }
             CompoundTag avg = t.getCompound("stockAvg");
             for (String item : avg.getAllKeys()) s.stockAvg.put(item, avg.getDouble(item));
             s.carryServings = t.contains("carry") ? t.getDouble("carry") : -1;

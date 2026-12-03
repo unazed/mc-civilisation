@@ -106,6 +106,10 @@ public final class ClientState {
 
     /** The last commodity history the server sent (Market page). */
     public static dev.concord.network.MarketPayload market;
+    /** Servings eaten each hour, sent with the market history (the Market page's meal lines). */
+    public static dev.concord.network.MarketMealsPayload marketMeals;
+    /** Whether the Market page draws its meal lines; remembered for the session. */
+    public static boolean marketMealLines;
 
     public static final int MAP_RADIUS = 8;
     /** The claim map's current zoom (radius in chunks); remembered between openings. */

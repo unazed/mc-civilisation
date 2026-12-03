@@ -141,6 +141,25 @@ public final class MarketPage implements Page {
                 st.colour(), t, v, st.format(), st.dashed());
     }
 
+    private static final int MEALS = 0xFFE0E0E0;
+
+    /** The hours the settlement ate in, as chart markers (times in hours, as the series). */
+    private List<Chart.Marker> meals() {
+        var p = ClientState.marketMeals;
+        List<Chart.Marker> out = new ArrayList<>();
+        if (p == null || !p.settlement().equals(id) || p.last() == Long.MIN_VALUE) return out;
+        List<Float> v = p.servings();
+        double most = 0;
+        for (float f : v) most = Math.max(most, f);
+        for (int i = 0; i < v.size(); i++) {
+            if (!(v.get(i) > 0)) continue;
+            long hour = p.last() - v.size() + 1 + i;
+            out.add(new Chart.Marker(hour + 0.5, most > 0 ? v.get(i) / most : 0, Component.translatable("concord.screen.market.meal",
+                    String.format(Locale.ROOT, "%02d:00", (int) ((Math.floorMod(hour, 24L) + 6) % 24)), num(v.get(i))).withColor(MEALS)));
+        }
+        return out;
+    }
+
     private Rect chartRect(Rect a) {
         int y = a.y() + 2 * (ROW + 6);
         return new Rect(a.x(), y, a.w(), a.bottom() - y);
@@ -195,6 +214,15 @@ public final class MarketPage implements Page {
             }
             tx += w + 10;
         }
+        // Meal lines: when the settlement ate.
+        {
+            boolean on = ClientState.marketMealLines;
+            String nm = Component.translatable("concord.screen.market.meals").getString();
+            g.renderOutline(tx, y, BOX, BOX, MEALS);
+            if (on) g.fill(tx + 2, y + 2, tx + BOX - 2, y + BOX - 2, MEALS);
+            g.drawString(font, nm, tx + BOX + 3, y, on ? MEALS : GREY);
+            toggles.add(new Rect(tx, y - 1, BOX + 3 + font.width(nm), 10));
+        }
 
         List<Chart.Pane> panes = new ArrayList<>();
         for (int unit = HOURS; unit <= ITEMS; unit++) {
@@ -202,7 +230,7 @@ public final class MarketPage implements Page {
             for (Stat st : STATS) if (st.pane() == unit && shown.contains(st.key())) list.add(series(m, st));
             if (!list.isEmpty()) panes.add(new Chart.Pane(AXES.get(unit), unit == DAYS || unit == ITEMS, list));
         }
-        chart.render(g, ui, chartRect(a), panes, CLOCK);
+        chart.render(g, ui, chartRect(a), panes, CLOCK, ClientState.marketMealLines ? meals() : List.of());
     }
 
     @Override
@@ -219,6 +247,10 @@ public final class MarketPage implements Page {
         }
         for (int i = 0; i < toggles.size(); i++) {
             if (!toggles.get(i).contains(x, y)) continue;
+            if (i == STATS.size()) {
+                ClientState.marketMealLines = !ClientState.marketMealLines;
+                return true;
+            }
             String key = STATS.get(i).key();
             if (!shown.remove(key)) shown.add(key);
             return true;
