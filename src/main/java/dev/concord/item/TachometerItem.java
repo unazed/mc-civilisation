@@ -37,6 +37,11 @@ public class TachometerItem extends Item {
         dev.concord.power.Readout out = reading(level, pos);
         if (level.getBlockEntity(pos) instanceof dev.concord.power.WheelBlockEntity w) w.reading(out);
         if (level.getBlockEntity(pos) instanceof dev.concord.power.WindmillBlockEntity m) m.reading(out);
+        double into = dev.concord.power.WallBearingBlock.intoRoom(level, pos);
+        if (!Double.isNaN(into)) {
+            out.line(into >= 0 ? "concord.power.label.into" : "concord.power.label.out_of", dev.concord.power.Readout.value(
+                    Component.literal(String.format(java.util.Locale.ROOT, "%.2f kW", Math.abs(into) / 1000))));
+        }
         if (Power.apart(level, pos)) {
             out.note(Component.translatable(level.getBlockState(pos).getBlock() instanceof dev.concord.power.FreewheelBlock
                     ? "concord.power.overrunning" : "concord.power.slipping"), net.minecraft.ChatFormatting.YELLOW);

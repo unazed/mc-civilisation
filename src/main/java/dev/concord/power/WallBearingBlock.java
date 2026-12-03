@@ -61,6 +61,41 @@ public class WallBearingBlock extends KineticBlock {
         return new Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, FRICTION);
     }
 
+    /**
+     * The power going into a room through this bearing (W; negative: out of it), or NaN when
+     * neither end opens into a structure's room or nothing turns through it.
+     */
+    public static double intoRoom(ServerLevel level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (!(s.getBlock() instanceof WallBearingBlock)) return Double.NaN;
+        dev.concord.sim.kinetics.Network n = Power.networkAt(level, pos);
+        if (n == null) return Double.NaN;
+        dev.concord.data.ConcordData data = dev.concord.data.ConcordData.get(level.getServer());
+        String dim = dev.concord.settlement.SettlementService.dimensionId(level);
+        for (Direction d : Direction.values()) {
+            if (d.getAxis() != s.getValue(AXIS)) continue;
+            BlockPos in = pos.relative(d);
+            if (!inRoom(level, data, dim, in)) continue;
+            if (!n.contains(in.asLong())) return 0;
+            double t = n.across(pos.asLong(), in.asLong());
+            if (Double.isNaN(t)) {
+                double back = n.across(in.asLong(), pos.asLong());
+                return Double.isNaN(back) ? Double.NaN : back * n.speed(in.asLong());
+            }
+            return -t * n.speed(pos.asLong());
+        }
+        return Double.NaN;
+    }
+
+    private static boolean inRoom(ServerLevel level, dev.concord.data.ConcordData data, String dim, BlockPos p) {
+        long packed = dev.concord.room.RoomScanner.pack(p.getX(), p.getY(), p.getZ());
+        for (BlockPos c : data.controllersIn(dim)) {
+            if (c.distManhattan(p) > 96 || !level.isLoaded(c)) continue;
+            if (dev.concord.settlement.Rooms.of(level, c).contains(packed)) return true;
+        }
+        return false;
+    }
+
     @Override
     protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
         out.add(tip("shears", RATING));

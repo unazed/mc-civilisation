@@ -567,7 +567,13 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   batch. The quern and oven run on it (`Recipe.quern`, `Recipe.oven` from `Processes.baking()`);
   `BatchesTest` checks it against the old `Baking.mill`/`bake` over random states (kept as the
   reference). The generic machine block entity (slots laid out from a recipe, an effort source)
-  comes with its first new machine, the stamp battery. Still to move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
+  comes with its first new machine, the stamp battery. Wall bearings (done; the owner's rule):
+  power only crosses a room's wall through a `WallBearingBlock` (a full masonry block, a shaft along
+  its axis). `RoomCheck.cellAt` lets the fill through every other kinetic part, so a shaft or cog in
+  a wall is a gap (not enclosed) and one across the floor doesn't cut a room in two. A bearing is a
+  tap point: `WallBearingBlock.intoRoom` gives the power into the room through it (−across × speed
+  on the link to the part inside), on the tachometer now and in structure screens later (mock-up
+  first). Still to move: `Logistics.worked`/imports/goods, `Buildings`, `StructureInfo`.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

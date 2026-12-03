@@ -54,8 +54,12 @@ public final class RoomCheck {
         if (state.getBlock() instanceof DoorBlock) {
             return Cell.DOOR;
         }
-        // Anything a mob can't walk through counts as wall: full blocks, glass, fences, panes.
-        if (!state.getCollisionShape(level, pos).isEmpty()) {
+        // Anything a mob can't walk through counts as wall: full blocks, glass, fences, panes. Not
+        // kinetic parts (the owner's rule): power only crosses a wall through a wall bearing, so a
+        // shaft or cog in a wall is a gap and a shaft across the floor doesn't cut a room in two.
+        boolean kinetic = state.getBlock() instanceof dev.concord.power.KineticBlock
+                && !(state.getBlock() instanceof dev.concord.power.WallBearingBlock);
+        if (!kinetic && !state.getCollisionShape(level, pos).isEmpty()) {
             return Cell.WALL;
         }
         // At or above the highest solid block in this column means outdoors, not a big cave.
