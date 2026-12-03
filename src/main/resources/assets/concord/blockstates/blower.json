@@ -1,18 +1,18 @@
 {
   "variants": {
     "facing=north": {
-      "model": "concord:block/bellows"
+      "model": "concord:block/blower"
     },
     "facing=east": {
-      "model": "concord:block/bellows",
+      "model": "concord:block/blower",
       "y": 90
     },
     "facing=south": {
-      "model": "concord:block/bellows",
+      "model": "concord:block/blower",
       "y": 180
     },
     "facing=west": {
-      "model": "concord:block/bellows",
+      "model": "concord:block/blower",
       "y": 270
     }
   }

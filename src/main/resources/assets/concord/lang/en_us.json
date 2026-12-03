@@ -1121,16 +1121,16 @@
   "concord.gauge.pinned": "Flue view pinned",
   "concord.gauge.unpinned": "Flue view unpinned",
   "concord.flue.showing": "Flue view: %s",
-  "block.concord.bellows": "Bellows",
-  "concord.power.tip.bellows": "By hand: up to %s Pa · Off a shaft: %s Pa at 60 rpm, growing as rpm², costing the shaft its push × air ÷ %s%%",
-  "concord.bellows.pumped": "Blowing %s Pa",
-  "concord.bellows.driven": "Driven by its shaft: blowing %s Pa",
+  "block.concord.blower": "Blower",
+  "concord.power.tip.blower": "By hand: up to %s Pa · Off a shaft: %s Pa at 60 rpm, growing as rpm², costing the shaft its push × air ÷ %s%%",
+  "concord.blower.cranked": "Blowing %s Pa",
+  "concord.blower.driven": "Driven by its shaft: blowing %s Pa",
   "concord.material.brick": "Brick",
   "concord.firebox.material": "%s, up to %s °C",
   "concord.firebox.sound": "%s, %s%% sound",
   "concord.firebox.cracking": "A firebox is cracking: it's past what it's made for",
   "concord.firebox.broke": "A firebox cracked apart",
   "concord.firebox.mended": "Mended: %s%% sound",
-  "concord.gauge.bellows": "%s: pushing %s Pa",
-  "concord.gauge.bellows_idle": "%s: %s Pa, but no firebox mouth in front"
+  "concord.gauge.blower": "%s: pushing %s Pa",
+  "concord.gauge.blower_idle": "%s: %s Pa, but no firebox mouth in front"
 }

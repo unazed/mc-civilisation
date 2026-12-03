@@ -20,19 +20,20 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Bellows (slice 3 of heat): set against a firebox's mouth, it pushes air through the grate on top
- * of what the flue draws. Pumped by hand (right-click, or a workshop's worker while what the firebox
- * heats is short of its heat), each pump a push that fades over a few seconds; or driven from
+ * Blower (slice 3 of heat): a fan, like a smith's crank blower, set against a firebox's mouth,
+ * pushing air through the grate on top of what the flue draws. Cranked by hand (right-click, or a
+ * workshop's worker while what the firebox heats is short of its heat), each crank a push that fades
+ * over a few seconds; or driven from
  * behind by a shaft, blowing all the time, its push growing as the square of its speed (a fan's law),
  * the shaft paying for it.
  */
-public class BellowsBlock extends dev.concord.power.KineticBlock {
-    public static final MapCodec<BellowsBlock> CODEC = simpleCodec(BellowsBlock::new);
+public class BlowerBlock extends dev.concord.power.KineticBlock {
+    public static final MapCodec<BlowerBlock> CODEC = simpleCodec(BlowerBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    /** Its body (kg·m²), rating, and friction idle (N·m); blowing takes more (BellowsBlockEntity.load). */
+    /** Its body (kg·m²), rating, and friction idle (N·m); blowing takes more (BlowerBlockEntity.load). */
     public static final double INERTIA = 2, RATING = 200, IDLE = 0.5;
 
-    public BellowsBlock(Properties properties) {
+    public BlowerBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
@@ -82,7 +83,7 @@ public class BellowsBlock extends dev.concord.power.KineticBlock {
     @Override
     public dev.concord.sim.kinetics.Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
         double blowing = 0;
-        if (level.getBlockEntity(pos) instanceof BellowsBlockEntity b) {
+        if (level.getBlockEntity(pos) instanceof BlowerBlockEntity b) {
             var n = dev.concord.power.Power.networkAt(level, pos);
             blowing = n == null ? 0 : b.load(n.speed(pos.asLong()));
         }
@@ -92,7 +93,7 @@ public class BellowsBlock extends dev.concord.power.KineticBlock {
     @Override
     protected void tips(java.util.List<Component> out) {
         out.add(tip("shears", RATING));
-        out.add(tip("bellows", BellowsBlockEntity.HAND_PA, Math.round(BellowsBlockEntity.SHAFT_PA * 60 * 60), Math.round(BellowsBlockEntity.EFFICIENCY * 100)));
+        out.add(tip("blower", BlowerBlockEntity.HAND_PA, Math.round(BlowerBlockEntity.SHAFT_PA * 60 * 60), Math.round(BlowerBlockEntity.EFFICIENCY * 100)));
         out.add(tip("body", INERTIA, IDLE));
     }
 
@@ -103,14 +104,14 @@ public class BellowsBlock extends dev.concord.power.KineticBlock {
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
-    /** A pump by hand. */
+    /** A crank by hand. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof BellowsBlockEntity b) {
-            if (b.powered()) player.displayClientMessage(Component.translatable("concord.bellows.driven", Math.round(b.pascals())), true);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof BlowerBlockEntity b) {
+            if (b.powered()) player.displayClientMessage(Component.translatable("concord.blower.driven", Math.round(b.pascals())), true);
             else {
-                b.pump(BellowsBlockEntity.PUMP);
-                player.displayClientMessage(Component.translatable("concord.bellows.pumped", Math.round(b.pascals())), true);
+                b.crank(BlowerBlockEntity.CRANK);
+                player.displayClientMessage(Component.translatable("concord.blower.cranked", Math.round(b.pascals())), true);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
@@ -131,12 +132,12 @@ public class BellowsBlock extends dev.concord.power.KineticBlock {
     @Override
     public <T extends net.minecraft.world.level.block.entity.BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
             Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
-        if (level.isClientSide || type != dev.concord.ConcordRegistry.BELLOWS_ENTITY.get()) return null;
-        return (l, p, s, be) -> ((BellowsBlockEntity) be).serverTick();
+        if (level.isClientSide || type != dev.concord.ConcordRegistry.BLOWER_ENTITY.get()) return null;
+        return (l, p, s, be) -> ((BlowerBlockEntity) be).serverTick();
     }
 
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new BellowsBlockEntity(pos, state);
+        return new BlowerBlockEntity(pos, state);
     }
 }

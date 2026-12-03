@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "concord:bellows"
+          "name": "concord:blower"
         }
       ],
       "conditions": [
@@ -16,5 +16,5 @@
       ]
     }
   ],
-  "random_sequence": "concord:blocks/bellows"
+  "random_sequence": "concord:blocks/blower"
 }

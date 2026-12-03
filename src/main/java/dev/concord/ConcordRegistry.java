@@ -216,8 +216,8 @@ public final class ConcordRegistry {
                 .mapColor(MapColor.METAL).strength(2.0f, 6.0f).sound(SoundType.METAL).noOcclusion(), bore));
     }
 
-    public static final DeferredBlock<dev.concord.block.BellowsBlock> BELLOWS = BLOCKS.register("bellows",
-            () -> new dev.concord.block.BellowsBlock(BlockBehaviour.Properties.of()
+    public static final DeferredBlock<dev.concord.block.BlowerBlock> BLOWER = BLOCKS.register("blower",
+            () -> new dev.concord.block.BlowerBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD).strength(2.0f, 3.0f).sound(SoundType.WOOD)));
 
     public static final DeferredBlock<dev.concord.block.FluePortBlock> FLUE_PORT = BLOCKS.register("flue_port",
@@ -283,7 +283,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> FLUE_MEDIUM_ITEM = ITEMS.registerSimpleBlockItem("flue_medium", FLUE_MEDIUM);
     public static final DeferredItem<BlockItem> FLUE_LARGE_ITEM = ITEMS.registerSimpleBlockItem("flue_large", FLUE_LARGE);
     public static final DeferredItem<BlockItem> FLUE_PORT_ITEM = ITEMS.registerSimpleBlockItem("flue_port", FLUE_PORT);
-    public static final DeferredItem<BlockItem> BELLOWS_ITEM = ITEMS.registerSimpleBlockItem("bellows", BELLOWS);
+    public static final DeferredItem<BlockItem> BLOWER_ITEM = ITEMS.registerSimpleBlockItem("blower", BLOWER);
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
@@ -362,7 +362,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.FLUE_MEDIUM_ITEM);
                         out.accept(ConcordRegistry.FLUE_LARGE_ITEM);
                         out.accept(ConcordRegistry.FLUE_PORT_ITEM);
-                        out.accept(ConcordRegistry.BELLOWS_ITEM);
+                        out.accept(ConcordRegistry.BLOWER_ITEM);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
                         out.accept(SHAFT_ITEM);
@@ -431,9 +431,9 @@ public final class ConcordRegistry {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Concord.MODID);
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
-            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BellowsBlockEntity>> BELLOWS_ENTITY =
-            BLOCK_ENTITIES.register("bellows", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
-                    .of(dev.concord.block.BellowsBlockEntity::new, BELLOWS.get()).build(null));
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BlowerBlockEntity>> BLOWER_ENTITY =
+            BLOCK_ENTITIES.register("blower", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.BlowerBlockEntity::new, BLOWER.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.QuernBlockEntity>> QUERN_ENTITY =

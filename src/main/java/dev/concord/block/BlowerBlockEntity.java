@@ -8,17 +8,17 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A bellows' push (Pa) on the firebox it faces: by hand, a pump's push fading over a few seconds; off
+ * A blower's push (Pa) on the firebox it faces: by hand, a crank's push fading over a few seconds; off
  * a shaft, SHAFT_PA × rpm². As a workshop's machine it wants a worker while the firebox it blows
  * heats something short of its heat (a little over the least its work needs). Numbers are
  * placeholders until balancing.
  */
-public class BellowsBlockEntity extends BlockEntity implements dev.concord.structure.Machine {
-    /** A full pump's push (Pa), how long a push lasts (s, to 1/e), and what one right-click gives. */
-    public static final double HAND_PA = 80, FADE = 4, PUMP = 0.5;
+public class BlowerBlockEntity extends BlockEntity implements dev.concord.structure.Machine {
+    /** A full crank's push (Pa), how long a push lasts (s, to 1/e), and what one right-click gives. */
+    public static final double HAND_PA = 80, FADE = 4, CRANK = 0.5;
     /** Off a shaft: Pa an rpm² (120 Pa at 60 rpm). No cap: what it costs the shaft limits it. */
     public static final double SHAFT_PA = 120.0 / 3600;
-    /** How much of the shaft's work ends up as the air's (a leather bellows is lossy), and its nozzle (m²) when it blows into nothing. */
+    /** How much of the shaft's work ends up as the air's (a small fan wastes much of it), and its nozzle (m²) when it blows into nothing. */
     public static final double EFFICIENCY = 0.5, NOZZLE = 0.01, AIR_DENSITY = 1.2;
     /** Wanted until what's heated is this far over the least its work needs (°C). */
     private static final double MARGIN = 20;
@@ -26,8 +26,8 @@ public class BellowsBlockEntity extends BlockEntity implements dev.concord.struc
     private double blow;
     private long blowAt;
 
-    public BellowsBlockEntity(BlockPos pos, BlockState state) {
-        super(ConcordRegistry.BELLOWS_ENTITY.get(), pos, state);
+    public BlowerBlockEntity(BlockPos pos, BlockState state) {
+        super(ConcordRegistry.BLOWER_ENTITY.get(), pos, state);
     }
 
     public boolean powered() {
@@ -42,8 +42,8 @@ public class BellowsBlockEntity extends BlockEntity implements dev.concord.struc
         return blow * Math.exp(-(level.getGameTime() - blowAt) / 20.0 / FADE);
     }
 
-    /** Pumped by so much (a full pump is 1). */
-    public void pump(double amount) {
+    /** Cranked by so much (a full crank is 1). */
+    public void crank(double amount) {
         if (level == null) return;
         blow = Math.min(1, blowNow() + amount);
         blowAt = level.getGameTime();
@@ -82,20 +82,20 @@ public class BellowsBlockEntity extends BlockEntity implements dev.concord.struc
         double now = n == null ? 0 : load(n.speed(worldPosition.asLong()));
         if (Math.abs(now - charged) <= 0.05 * Math.max(1, charged)) return;
         charged = now;
-        dev.concord.power.Power.update(sl, worldPosition, ((BellowsBlock) getBlockState().getBlock()).part(sl, worldPosition, getBlockState()));
+        dev.concord.power.Power.update(sl, worldPosition, ((BlowerBlock) getBlockState().getBlock()).part(sl, worldPosition, getBlockState()));
     }
 
     /** The firebox it blows into (one whose mouth it faces), or null. */
     public FireboxBlockEntity firebox() {
         if (level == null) return null;
-        var facing = getBlockState().getValue(BellowsBlock.FACING);
+        var facing = getBlockState().getValue(BlowerBlock.FACING);
         BlockPos at = worldPosition.relative(facing);
         BlockState s = level.getBlockState(at);
         if (!s.hasProperty(FireboxBlock.FACING) || s.getValue(FireboxBlock.FACING) != facing.getOpposite()) return null;
         return level.getBlockEntity(at) instanceof FireboxBlockEntity f ? f : null;
     }
 
-    /** Whether a hand's pumping is wanted: its firebox heats something short of its heat. */
+    /** Whether a hand's cranking is wanted: its firebox heats something short of its heat. */
     public boolean wanted() {
         FireboxBlockEntity f = firebox();
         if (f == null || !f.lit()) return false;
@@ -141,9 +141,9 @@ public class BellowsBlockEntity extends BlockEntity implements dev.concord.struc
         return hand();
     }
 
-    /** A worker pumps: a full pump a second. */
+    /** A worker cranks: a full crank a second. */
     @Override
     public void work(double ticks, String who) {
-        pump(ticks / 20.0);
+        crank(ticks / 20.0);
     }
 }

@@ -34,7 +34,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     /** What it's made of, and the most it takes (°C); past it, it cracks, whole to broken in a minute. */
     public static final String MATERIAL = "brick";
     public static final double MAX_C = 1000, CRACK_SECONDS = 60, BRICK_MENDS = 0.25;
-    /** What an open grate's push is worth (Pa): bellows without a flue add air as the root of 1 + their push over it. */
+    /** What an open grate's push is worth (Pa): a blower without a flue adds air as the root of 1 + its push over it. */
     private static final double OPEN_PA = 10;
     /** Air an open grate draws by itself (kg/s) until there are chimneys, and what a kg of it carries off a kelvin (J). */
     public static final double AIR = 0.006, CP_AIR = 1005;
@@ -187,18 +187,18 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return flued() ? flueAir * CP_AIR : 0;
     }
 
-    /** What an open grate draws by itself (kg/s), choked as it is, and with bellows blowing more. */
+    /** What an open grate draws by itself (kg/s), choked as it is, and with a blower blowing more. */
     private double natural() {
         return AIR * (1 - choke()) * Math.sqrt(1 + (flued() ? 0 : blown()) / OPEN_PA);
     }
 
-    /** What bellows at its mouth push now (Pa). */
+    /** What a blower at its mouth pushes now (Pa). */
     public double blown() {
         if (level == null) return 0;
         BlockState s = getBlockState();
         if (!s.hasProperty(FireboxBlock.FACING)) return 0;
         var at = worldPosition.relative(s.getValue(FireboxBlock.FACING));
-        return level.getBlockEntity(at) instanceof BellowsBlockEntity b && b.firebox() == this ? b.pascals() : 0;
+        return level.getBlockEntity(at) instanceof BlowerBlockEntity b && b.firebox() == this ? b.pascals() : 0;
     }
 
     public boolean lit() {

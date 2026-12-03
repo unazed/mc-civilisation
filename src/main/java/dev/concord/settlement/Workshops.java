@@ -25,9 +25,9 @@ public final class Workshops {
     private Workshops() {
     }
 
-    /** Whether a block is a machine: some recipe runs on it, or it's bellows. */
+    /** Whether a block is a machine: some recipe runs on it, or it's a blower. */
     public static boolean isMachine(Block b) {
-        if (b instanceof dev.concord.block.BellowsBlock) return true; // a hand machine with no recipe
+        if (b instanceof dev.concord.block.BlowerBlock) return true; // a hand machine with no recipe
         String id = BuiltInRegistries.BLOCK.getKey(b).toString();
         for (Recipe r : Processes.all()) if (r.machine().equals(id)) return true;
         return false;

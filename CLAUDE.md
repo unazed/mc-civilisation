@@ -277,7 +277,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   wheel's tangent (falling water pushes down: overshot beats undershot by itself; water on both
   sides cancels); vanilla rivers are still water, so river-biome water gets a weak current and a
   dug race with a drop is the upgrade; wind is a slow noise field (±20%), × height (h^(1/7)) ×
-  exposure × weather, a marginal edge only. Later: bellows on power raise a furnace's heat, flues
+  exposure × weather, a marginal edge only. Later: blower on power raise a furnace's heat, flues
   to chimneys, water channels, steam replacing the river, wires replacing shafts. Efficiency: a
   connected network has one degree of freedom; every part turns at k times the root, k along a
   spanning tree; everything reflects to the root (I = Σk²I, torque A − Bω − C·sign ω), so a tick
@@ -651,7 +651,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   capacities and lose heat to their room and through its walls (one conductance a room, from its
   lining); recipes need a minimum temperature and an amount of heat; fireboxes are their own block
   (the GTNH way) heating what touches them, with a fuel and an ash slot (ash chokes the grate and
-  is raked out by workers; later potash); bellows off a shaft force air; the oven loses its fuel
+  is raked out by workers; later potash); blower off a shaft force air; the oven loses its fuel
   slot and sits on a firebox (no migration: the only world is a dev world). Fuels are data: MJ/kg,
   moisture, volatiles, ash, sulphur, mass an item (a coal 1 kg, a log 5, a plank 1); air needed
   (about 10 kg a kg of coal, 6 of wood) sets how fast they burn, so burn time follows the draught;
@@ -662,7 +662,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   a market good and district heating: not for a long while. Lag plan: only things that matter are
   nodes, pipe runs collapse to one link, heat steps once a second, fluids every tick, unloaded
   chunks freeze. Order: (1) the solver, (2) heat: fuels, fireboxes, ash, rooms, thermometer, the
-  oven, first charts, (3) gas: flues, chimneys, flue ports, bellows, smoke, gauges, (4) liquids:
+  oven, first charts, (3) gas: flues, chimneys, flue ports, blower, smoke, gauges, (4) liquids:
   pipes, tanks, pumps, intakes, cisterns, wells, humidity, salt water, the still, (5) fluid slots in
   machines (flow graph, task board), the washing table, (6) steam, (7) kiln, coke ovens and coal
   gas, the rest of the ore chain. Slice 1 (done): `sim/flows` (pure, tested): `FluidNetwork`
@@ -725,11 +725,13 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   cycles), white chevrons crawling the way the gas goes (faster with more), a box at each vent (green
   out, amber in), each pipe's reading over its middle within 16 blocks. `FlueGraph.Built.path` gives
   each pipe's cells in order. For liquids later, pressure over a pipe's rating becomes true stress.
-  Slice 3b (done): bellows and the brick firebox (the owner's calls). `BellowsBlock` (a kinetic
-  load: push × the air it moves ÷ (0.5 × speed), `BellowsBlockEntity.load`, put on the network once a
+  Slice 3b (done): the blower and the brick firebox (the owner's calls). `BlowerBlock` (a fan, a smith's
+  crank blower: kept a fan when a real blower would be positive displacement, so renamed; the owner's
+  call. A kinetic
+  load: push × the air it moves ÷ (0.5 × speed), `BlowerBlockEntity.load`, put on the network once a
   second by its ticker) faces a firebox's mouth and pushes air through its grate
   (`FluidNetwork.boost` on the grate pipe; without a flue, air × √(1 + push / 10 Pa)): by hand a
-  pump's push (80 Pa full) fades over 4 s, right-click or a workshop's worker (a hand machine with no
+  crank's push (80 Pa full) fades over 4 s, right-click or a workshop's worker (a hand machine with no
   recipe, `Workshops.isMachine`; wanted while what its firebox heats is under its least °C + 20); off a
   shaft 120 Pa at 60 rpm, growing as rpm², no cap (what it costs the shaft limits it; the owner's call). A firebox's door leaks (`FlueGraph.MOUTH_BORE`/`MOUTH_LOSS`):
   pushed past the outside's pressure (blown harder than its flue carries) smoke comes out of its mouth
@@ -740,7 +742,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   through the lining (40 W/K) to a brick shell (3e4 J/K, `HeatBody.Shell`) that alone loses to the room
   by convection (10 W/m²K) and radiation (ε 0.9, linearised each second, `Heat.shellLoss`) off its
   faces not against a full block. Coal on a 5 m flue: a bare box about 550 °C inside, an idle oven on
-  it about 370 °C, baking about 215 °C; bellows to ~27 g/s crack it. Before, its only loss was 8 W/K,
+  it about 370 °C, baking about 215 °C; blower to ~27 g/s crack it. Before, its only loss was 8 W/K,
   so a bare box ran up towards coal's flame temperature: past it it cracks, whole to broken in a minute, and
   breaks dropping what it held; a brick (right-click) mends a quarter. Workers don't mend yet. Its
   screen's title row shows the material and limit, or how sound it is once cracked; firebrick

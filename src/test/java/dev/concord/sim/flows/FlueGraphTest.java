@@ -95,7 +95,7 @@ class FlueGraphTest {
     }
 
     @Test
-    void bellowsBlowMoreAndANarrowFlueHoldsThemBack() {
+    void aBlowerBlowsMoreAndANarrowFlueHoldsItBack() {
         double still = air(5, 0.2, 1, 900, false), blown = air(5, 0.2, 1, 900, false, 120);
         System.out.println("blown 120 Pa: " + blown * 1000 + " g/s (still " + still * 1000 + "); 0.1 m: "
                 + air(5, 0.1, 1, 900, false, 120) * 1000 + ", 0.4 m: " + air(5, 0.4, 1, 900, false, 120) * 1000);
