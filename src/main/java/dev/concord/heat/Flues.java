@@ -302,9 +302,12 @@ public final class Flues {
                     int a = net.from(pipe), b = net.to(pipe);
                     double flow = net.flow(pipe);
                     int up = flow >= 0 ? a : b;
-                    var v = new dev.concord.network.FlueViewPayload.Values((float) ((net.gauge(a) + net.gauge(b)) / 2), (float) (flow * 1000),
+                    boolean opening = n.b.vents.containsValue(pipe) || n.b.mouth.containsValue(pipe);
+                    // A vent's or a mouth's far end is the open air (0 by definition): show the pipe's own end, as the gauge does.
+                    double pa = opening ? net.gauge(a) : (net.gauge(a) + net.gauge(b)) / 2;
+                    var v = new dev.concord.network.FlueViewPayload.Values((float) pa, (float) (flow * 1000),
                             (float) (net.temperature(up) - 273.15), (float) (net.smoke(up) * 100));
-                    boolean vent = n.b.vents.containsValue(pipe) || n.b.mouth.containsValue(pipe);
+                    boolean vent = opening;
                     for (int i = 0; i + 1 < path.size() && out.size() < VIEW_MAX; i++) {
                         out.add(new dev.concord.network.FlueViewPayload.Step(pos(path.get(i)), pos(path.get(i + 1)), v,
                                 i == (path.size() - 2) / 2, vent));
