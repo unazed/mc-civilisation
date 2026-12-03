@@ -179,12 +179,15 @@ public final class EconomyData extends SavedData {
 
         /** A sitting served so many servings in this hour. */
         public void meal(long hour, double servings) {
-            if (mealLast == Long.MIN_VALUE) mealLast = hour;
+            if (mealLast == Long.MIN_VALUE || hour <= mealLast - MEAL_HOURS) {
+                // First, or the clock went back past the ring (it was once kept on another clock): start again.
+                java.util.Arrays.fill(meals, 0);
+                mealLast = hour;
+            }
             if (hour > mealLast) {
                 for (long h = Math.max(mealLast + 1, hour - MEAL_HOURS + 1); h <= hour; h++) meals[(int) Math.floorMod(h, (long) MEAL_HOURS)] = 0;
                 mealLast = hour;
             }
-            if (hour <= mealLast - MEAL_HOURS) return;
             meals[(int) Math.floorMod(hour, (long) MEAL_HOURS)] += (float) servings;
         }
 
