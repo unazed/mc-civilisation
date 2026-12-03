@@ -784,8 +784,9 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   missing, per chunk. A well head (`block/WellBlock`) sits over a shaft open (no full block) straight down;
   pipe cells in its column under the water draw from a fixed node at the water's surface (`PipeGraph.Well`),
   whose gauge follows the aquifer every second; the network is rebuilt when the water leaves a pipe.
-  Right-click a well head for its line; the prospector's pick says how far down the water is. A well screen
-  is to be mocked up. Numbers are placeholders; both are in Plumbing.
+  Right-click a well head for its screen (`client/WellScreen`, approved mock-up: water depth, drawn down,
+  refilling, drawing, shaft; a chart from `Liquids.recordWells`, `HeatReadingPayload.WELL`; ClientState keys
+  readings `pos * 8 + kind` now); the prospector's pick says how far down the water is. Numbers are placeholders; both are in Plumbing.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

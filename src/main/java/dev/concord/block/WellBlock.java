@@ -16,7 +16,7 @@ import net.minecraft.world.phys.BlockHitResult;
 /**
  * A well head (liquids slice 4b): set over a shaft dug straight down to the water under its chunk.
  * Pipes run down the shaft; those standing in the water draw from the chunk's aquifer, which falls
- * as it's drawn and refills by itself. Right-click for where its water stands.
+ * as it's drawn and refills by itself. Right-click for its screen.
  */
 public class WellBlock extends Block implements EntityBlock {
     public static final MapCodec<WellBlock> CODEC = simpleCodec(WellBlock::new);
@@ -37,7 +37,7 @@ public class WellBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level instanceof ServerLevel sl) player.displayClientMessage(dev.concord.liquid.Liquids.describeWell(sl, pos), true);
+        if (level instanceof ServerLevel sl && player instanceof net.minecraft.server.level.ServerPlayer sp) dev.concord.liquid.Liquids.sendWell(sp, sl, pos, true);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 

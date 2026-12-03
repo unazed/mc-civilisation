@@ -31,6 +31,8 @@ public record HeatReadingPayload(BlockPos pos, String name, int kind, List<Float
 
     /** The thermometer's, the pressure gauge's on gas (Pa, g/s, °C, smoke %), on liquid (kPa, L/s, % of rating), a tank's screen (m³ held, m³ it holds, depth m, kPa at its foot, in L/s, out L/s, its first carried share %). */
     public static final int HEAT = 0, GAS = 1, LIQUID = 2, TANK = 3;
+    /** A well head's screen: m down to the water, m drawn down, refilling L/s now, refilling L/s at most, drawing L/s, m down its shaft is open, 1 if the shaft stops short of the water. */
+    public static final int WELL = 4;
 
     public float num(int i) {
         return i < nums.size() ? nums.get(i) : Float.NaN;

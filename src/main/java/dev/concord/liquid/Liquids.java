@@ -61,6 +61,9 @@ public final class Liquids {
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ANCHORS = new HashMap<>();
     private static final Map<ResourceKey<Level>, List<Net>> NETS = new HashMap<>();
     private static final Map<ResourceKey<Level>, Long> BUILT = new HashMap<>();
+    /** Each well head's readings (by dimension and cell: m down to the water, drawing L/s, refilling L/s), and what it drew last second (kg/s). */
+    private static final Map<String, dev.concord.heat.Readings> WELL_READINGS = new HashMap<>();
+    private static final Map<String, Double> DRAWING = new HashMap<>();
 
     public static void register(net.neoforged.bus.api.IEventBus bus) {
         bus.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
@@ -71,6 +74,8 @@ public final class Liquids {
             NETS.clear();
             BUILT.clear();
             Wells.clear();
+            WELL_READINGS.clear();
+            DRAWING.clear();
         });
     }
 
@@ -365,7 +370,10 @@ public final class Liquids {
                 burst.addAll(bursts(n));
             }
         }
-        if (now % 20 == 0) dev.concord.heat.Flues.sendView(level);
+        if (now % 20 == 0) {
+            dev.concord.heat.Flues.sendView(level);
+            recordWells(level);
+        }
         for (BlockPos p : burst) {
             if (!(level.getBlockState(p).getBlock() instanceof PipeBlock)) continue;
             level.playSound(null, p, net.minecraft.sounds.SoundEvents.ITEM_BREAK, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.5f);
@@ -402,6 +410,7 @@ public final class Liquids {
             var chunk = new net.minecraft.world.level.ChunkPos(e.getValue());
             double kg = n.drawn.getOrDefault(e.getKey(), 0.0);
             n.drawn.put(e.getKey(), 0.0);
+            DRAWING.put(wellKey(level, e.getValue()), kg);
             Wells.draw(level, chunk, kg, 1.0);
             double lv = Wells.level(level, chunk);
             n.b.net.gauge(node, rho * Fluid.G * (lv - n.wellZ.get(e.getKey())));
@@ -410,22 +419,46 @@ public final class Liquids {
         return moved;
     }
 
-    /** A well head's line for the action bar: where its water stands, how fast it refills, what's being drawn. */
-    public static Component describeWell(ServerLevel level, BlockPos head) {
+    private static String wellKey(ServerLevel level, BlockPos head) {
+        return dev.concord.settlement.SettlementService.dimensionId(level) + "@" + head.asLong();
+    }
+
+    /** Once a second, every well head loaded: where its water stands, what it gives and what comes back. */
+    private static void recordWells(ServerLevel level) {
+        double hours = level.getGameTime() / 1000.0;
+        for (BlockPos a : ANCHORS.getOrDefault(level.dimension(), Set.of())) {
+            if (!level.isLoaded(a) || !(level.getBlockEntity(a) instanceof dev.concord.block.WellBlockEntity)) continue;
+            double[] w = well(level, a);
+            WELL_READINGS.computeIfAbsent(wellKey(level, a), k -> new dev.concord.heat.Readings(3)).add(hours, w[0], w[4], w[2]);
+        }
+    }
+
+    /** A well's numbers now: m down to the water, m drawn down, refilling L/s, refilling L/s at most, drawing L/s, m of shaft open, short (1 or 0). */
+    private static double[] well(ServerLevel level, BlockPos head) {
         var chunk = new net.minecraft.world.level.ChunkPos(head);
         Wells.Water w = Wells.water(level, chunk);
-        double lv = Wells.level(level, chunk), down = head.getY() - lv;
+        double lv = Wells.level(level, chunk), deficit = Wells.deficit(level, chunk);
         int bottom = Wells.bottom(level, head);
-        String f = "%.1f";
-        if (bottom >= lv) return Component.translatable("concord.well.short", String.format(Locale.ROOT, f, (double) (head.getY() - bottom)),
-                String.format(Locale.ROOT, f, down));
-        double drawing = 0;
-        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
-            Integer node = n.b.well.get(cell(head));
-            if (node != null) drawing = inOut(n, node)[1] / density(n) * 1000;
+        double refill = w.site().recharge() * Math.min(1, deficit / dev.concord.sim.flows.Aquifer.STORAGE);
+        double drawing = DRAWING.getOrDefault(wellKey(level, head), 0.0);
+        return new double[]{head.getY() - lv, w.table() - lv, refill, w.site().recharge(), drawing, head.getY() - bottom, bottom >= lv ? 1 : 0};
+    }
+
+    /** A well head's screen. */
+    public static void sendWell(net.minecraft.server.level.ServerPlayer player, ServerLevel level, BlockPos head, boolean open) {
+        double[] w = well(level, head);
+        List<Float> nums = new ArrayList<>();
+        for (double v : w) nums.add((float) v);
+        List<dev.concord.network.HeatReadingPayload.Series> series = new ArrayList<>();
+        var r = WELL_READINGS.get(wellKey(level, head));
+        if (r != null) {
+            float[][] h = r.snapshot();
+            series.add(line("water", 0xFF7FB4FF, "m", h[0], h[1]));
+            series.add(line("drawing", 0xFFE8A06A, "L/s", h[0], h[2]));
+            series.add(line("refilling", 0xFFB0E0B0, "L/s", h[0], h[3]));
         }
-        return Component.translatable("concord.well.reads", String.format(Locale.ROOT, f, down), String.format(Locale.ROOT, f, w.table() - lv),
-                String.format(Locale.ROOT, "%.2f", w.site().recharge()), String.format(Locale.ROOT, "%.2f", drawing));
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new dev.concord.network.HeatReadingPayload(head, "well",
+                dev.concord.network.HeatReadingPayload.WELL, nums, series, open));
     }
 
     /** Spilling ends and overfull tanks show it. */

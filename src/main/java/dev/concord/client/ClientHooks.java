@@ -109,7 +109,9 @@ public final class ClientHooks {
         Minecraft mc = Minecraft.getInstance();
         int kind = payload.kind();
         if (!payload.open()) return;
-        if (kind == dev.concord.network.HeatReadingPayload.TANK) {
+        if (kind == dev.concord.network.HeatReadingPayload.WELL) {
+            if (!(mc.screen instanceof WellScreen open && open.pos().equals(payload.pos()))) mc.setScreen(new WellScreen(payload.pos()));
+        } else if (kind == dev.concord.network.HeatReadingPayload.TANK) {
             if (!(mc.screen instanceof TankScreen open && open.pos().equals(payload.pos()))) mc.setScreen(new TankScreen(payload.pos()));
         } else if (!(mc.screen instanceof ThermometerScreen open && open.pos().equals(payload.pos()) && open.kind() == kind)) {
             mc.setScreen(new ThermometerScreen(payload.pos(), kind));

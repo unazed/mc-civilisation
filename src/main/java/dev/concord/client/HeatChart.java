@@ -65,7 +65,7 @@ public final class HeatChart {
     private static String axis(String unit) {
         return switch (unit) {
             case "L/s", "m³" -> "%.2f";
-            case "kPa" -> "%.1f";
+            case "kPa", "m" -> "%.1f";
             default -> "%.0f";
         };
     }
@@ -73,7 +73,7 @@ public final class HeatChart {
     private static String decimals(String unit) {
         return switch (unit) {
             case "kg/h", "L/s", "m³" -> "%.2f %s";
-            case "g/s", "kPa" -> "%.1f %s";
+            case "g/s", "kPa", "m" -> "%.1f %s";
             default -> "%.0f %s";
         };
     }
