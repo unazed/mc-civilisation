@@ -192,20 +192,27 @@ public final class Liquids {
                     pipes.put(cell(p), new PipeGraph.Cell(PipePortBlock.bore(level, p), 1));
                 } else if (s.getBlock() instanceof dev.concord.block.PumpBlock) {
                     pumpBlocks.put(cell(p), p.immutable());
-                } else if (!(level.getBlockEntity(p) instanceof dev.concord.block.WellBlockEntity)) continue;
+                } else if (level.getBlockEntity(p) instanceof dev.concord.block.WellBlockEntity) {
+                    // A well head's riser: the pipe up its shaft passes through it, to whatever's on top.
+                    pipes.put(cell(p), new PipeGraph.Cell(0.05, 1, true));
+                } else continue;
                 boolean isPump = pumpBlocks.containsKey(cell(p)), isWell = level.getBlockEntity(p) instanceof dev.concord.block.WellBlockEntity;
                 for (Direction d : Direction.values()) {
                     BlockPos q = p.relative(d);
                     if (!level.isLoaded(q) || seen.contains(cell(q))) continue;
                     BlockState o = level.getBlockState(q);
-                    // A pump joins pipes on its inlet and outlet only; a well head the pipe or pump under it.
-                    if (isPump || isWell) {
-                        boolean ok = isPump ? (d == dev.concord.block.PumpBlock.inlet(s) || d == dev.concord.block.PumpBlock.outlet(s)) && pipe(o)
-                                : d == Direction.DOWN && (pipe(o) || o.getBlock() instanceof dev.concord.block.PumpBlock);
+                    boolean vertical = d.getAxis() == Direction.Axis.Y, qWell = o.getBlock() instanceof dev.concord.block.WellBlock;
+                    // A pump joins on its inlet and outlet only; a well head above and below only.
+                    if (isPump) {
+                        boolean ok = (d == dev.concord.block.PumpBlock.inlet(s) || d == dev.concord.block.PumpBlock.outlet(s)) && (pipe(o) || qWell && vertical);
                         if (ok && seen.add(cell(q))) queue.add(q.immutable());
                         continue;
                     }
-                    if (pipes.containsKey(cell(p)) && pumpFace(o, q, p)) {
+                    if (isWell) {
+                        if (vertical && (pipe(o) || pumpFace(o, q, p)) && seen.add(cell(q))) queue.add(q.immutable());
+                        continue;
+                    }
+                    if (pipes.containsKey(cell(p)) && (pumpFace(o, q, p) || qWell && vertical)) {
                         if (seen.add(cell(q))) queue.add(q.immutable());
                         continue;
                     }
@@ -277,7 +284,7 @@ public final class Liquids {
                     if (head == null || p.getY() >= head.getY()) continue;
                     double lv = levels.computeIfAbsent(head, h -> Wells.level(level, new net.minecraft.world.level.ChunkPos(h)));
                     int bottom = bottoms.computeIfAbsent(head, h -> Wells.bottom(level, h));
-                    if (p.getY() < bottom || p.getY() + 0.5 >= lv) continue;
+                    if (p.getY() < bottom || p.getY() >= lv) continue; // standing in the water: its floor under the surface
                     long hc = cell(head);
                     wetPipes.put(c, hc);
                     n.wet.computeIfAbsent(hc, k -> new HashSet<>()).add(c);
@@ -414,7 +421,7 @@ public final class Liquids {
             Wells.draw(level, chunk, kg, 1.0);
             double lv = Wells.level(level, chunk);
             n.b.net.gauge(node, rho * Fluid.G * (lv - n.wellZ.get(e.getKey())));
-            for (long c : n.wet.getOrDefault(e.getKey(), Set.of())) if (FlueGraph.y(c) + 0.5 >= lv) moved = true;
+            for (long c : n.wet.getOrDefault(e.getKey(), Set.of())) if (FlueGraph.y(c) >= lv) moved = true;
         }
         return moved;
     }

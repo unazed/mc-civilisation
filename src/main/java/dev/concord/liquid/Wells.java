@@ -45,7 +45,7 @@ public final class Wells {
         double u = (dev.concord.world.Noise.fbm(seed, chunk.x / 6.0, chunk.z / 6.0) + 1) / 2;
         Aquifer.Site site = Aquifer.site(u, wetness(level, new BlockPos(x, Math.max(ground, level.getSeaLevel()), z)));
         // Never under the bottom of the world: a superflat world's few blocks of dirt hold it just under the grass.
-        w = new Water(Math.max(level.getMinBuildHeight() + 2, ground - site.depth()), site);
+        w = new Water(Math.max(level.getMinBuildHeight() + 2.5, ground - site.depth()), site);
         SITES.put(key, w);
         return w;
     }
@@ -82,9 +82,10 @@ public final class Wells {
         return water(level, chunk).table() - Aquifer.drop(deficit(level, chunk));
     }
 
-    /** Whether a block leaves a shaft open: anything not a whole block (pipes, pumps, ladders, water). */
+    /** Whether a block leaves a shaft open: anything not a whole block (pipes, ladders, water), and pumps. */
     private static boolean open(ServerLevel level, BlockPos p) {
-        return !level.getBlockState(p).isCollisionShapeFullBlock(level, p);
+        var s = level.getBlockState(p);
+        return !s.isCollisionShapeFullBlock(level, p) || s.getBlock() instanceof dev.concord.block.PumpBlock;
     }
 
     /** The lowest open cell of a well's shaft, straight down from under its head while it's open. */

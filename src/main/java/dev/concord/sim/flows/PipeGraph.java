@@ -19,8 +19,11 @@ import java.util.function.LongPredicate;
 public final class PipeGraph {
     private static final int SPACING = 8;
 
-    /** A pipe cell: its bore (m) and how far its valve is open (0 to 1). */
-    public record Cell(double bore, double open) {
+    /** A pipe cell: its bore (m), how far its valve is open (0 to 1), and whether it joins only above and below (a well head's riser). */
+    public record Cell(double bore, double open, boolean vertical) {
+        public Cell(double bore, double open) {
+            this(bore, open, false);
+        }
     }
 
     /** A column of tank cells: its floor cell's height, how many cells tall, and what it holds now (kg, K, shares). */
@@ -112,6 +115,7 @@ public final class PipeGraph {
             List<Long> ns = new ArrayList<>();
             for (int[] d : DIRS) {
                 long q = step(c, d[0], d[1], d[2]);
+                if (d[1] == 0 && (pipes.get(c).vertical() || pipes.containsKey(q) && pipes.get(q).vertical())) continue;
                 if (pipes.containsKey(q) || intakes.containsKey(q)) ns.add(q);
                 else if (tankCells.containsKey(q)) {
                     ns.add(q);
@@ -212,7 +216,9 @@ public final class PipeGraph {
             List<Long> cells = new ArrayList<>();
             cells.add(r.a());
             cells.addAll(r.inner());
-            cells.add(r.b());
+            // A stand-in has no place: a pump's face is drawn to the pump, a well's water not at all.
+            if (real.containsKey(r.b())) cells.add(real.get(r.b()));
+            else if (!wellKey.containsValue(r.b())) cells.add(r.b());
             out.path.put(p, cells);
             for (long c : r.inner()) out.at.put(c, new int[]{node.get(r.a()), p});
             for (long end : new long[]{r.a(), r.b()}) {

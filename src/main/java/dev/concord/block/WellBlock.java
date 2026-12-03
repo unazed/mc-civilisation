@@ -15,7 +15,8 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * A well head (liquids slice 4b): set over a shaft dug straight down to the water under its chunk.
- * Pipes run down the shaft; those standing in the water draw from the chunk's aquifer, which falls
+ * Pipes run down the shaft and up through the head (a pump on top draws through it); those standing
+ * in the water draw from the chunk's aquifer, which falls
  * as it's drawn and refills by itself. Right-click for its screen.
  */
 public class WellBlock extends Block implements EntityBlock {

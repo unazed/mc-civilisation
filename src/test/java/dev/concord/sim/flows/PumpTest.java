@@ -3,6 +3,7 @@ package dev.concord.sim.flows;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -91,5 +92,26 @@ class PumpTest {
         Aquifer.Site wet = Aquifer.site(0.5, 1), dry = Aquifer.site(0.5, 0);
         assertTrue(wet.depth() < 5 && dry.depth() > 25, wet + " " + dry);
         assertTrue(wet.recharge() > 5 * dry.recharge());
+    }
+
+    @Test
+    void aPumpOnAWellHeadDrawsUpThroughItAndSpills() {
+        // Water at 61.5; pipes at 61 to 63 in the shaft, the head at 64 (a riser), the pump on it at 65, an end at 66 spilling up.
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int y = 61; y <= 63; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1));
+        pipes.put(c(0, 64, 0), new PipeGraph.Cell(0.05, 1, true));
+        pipes.put(c(1, 64, 0), new PipeGraph.Cell(0.05, 1)); // beside the head: a riser doesn't join sideways
+        pipes.put(c(0, 66, 0), new PipeGraph.Cell(0.05, 1));
+        Map<Long, PipeGraph.Pump> pumps = Map.of(c(0, 65, 0), new PipeGraph.Pump(new int[]{0, -1, 0}, new int[]{0, 1, 0}, 0.05));
+        long head = c(0, 64, 0);
+        Map<Long, PipeGraph.Well> wells = Map.of(head, new PipeGraph.Well(61.5, null));
+        PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, Map.of(), Map.of(), Map.of(), pumps, wells, Map.of(c(0, 61, 0), head),
+                q -> q == c(0, 67, 0) || q == c(2, 64, 0), 288);
+        int pump = b.pump.get(c(0, 65, 0));
+        b.net.displacement(pump, 1, Pumping.STIFFNESS);
+        run(b.net, 20);
+        assertEquals(1, b.net.flow(pump), 0.03);
+        assertEquals(1, b.net.flow(b.spills.get(c(0, 67, 0))), 0.03);
+        for (List<Long> path : b.path.values()) for (long q : path) assertTrue(q > 0, "a stand-in in a drawn path");
     }
 }
