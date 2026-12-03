@@ -698,6 +698,26 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   °C, a chart with the °C its work needs dashed). The firebox screen is wider with the same chart
   (`client/HeatChart`: a pane a unit). Mock-ups approved in chat; the thermometer's recipe and
   texture are placeholders.
+  Slice 3a (done): flues. `FlueBlock` in three bores of one iron pipe (`flue_small` 0.1 m,
+  `flue_medium` 0.2, `flue_large` 0.4: the owner's call over two kinds) joins flues, `FluePortBlock`
+  (a brick a flue crosses a wall by; its bore is the narrowest flue beside it) and a firebox under it;
+  an empty hand steps its damper in quarters. A pipe end vents through the face opposite its one
+  neighbour, if open. `sim/flows/FlueGraph` (pure, `FlueGraphTest`) turns cells into a
+  `FluidNetwork` (runs collapse between key cells; a firebox is a junction fed through its grate,
+  loss `GRATE_LOSS` 650 / open², so 5 m of 0.2 m at 600 °C draws about 7 g/s); `heat/Flues` builds
+  them from fireboxes with a flue above (rebuilt on a flue change and every 30 s, temperatures kept)
+  and steps them a second before Heat: the fire holds its node at the firebox's temperature, the
+  grate's flow is the fire's air (at least 0.3 of an open grate's from the room, its smoke spilling
+  back: a cold chimney smokes until it warms; `FireboxBlockEntity.spill`), its exhaust's heat goes up
+  the flue (`HeatBody.exhaust`). Pipe walls (2 W/m²K, lagged; bare iron killed the draught) cool the
+  gas exactly and warm their room; vents indoors put gas, smoke and heat into the room. Smoke is a
+  room's flue gas (kg; `Heat.vent`, `Heat.smoke`: share of its air), two air changes an hour, smoke
+  particles past 0.2%; nothing else yet (the owner's call). The pressure gauge (`PressureGaugeItem`):
+  held, a flue's Pa and g/s, a firebox's draught or the room's smoke (server side, every 10 ticks);
+  used, the thermometer's popup in its gas kind (`HeatReadingPayload.GAS`, refresh "gauge"). The
+  firebox screen shows its draught and charts it in Pa. Flues, the port and the gauge come with
+  Baking (my call, unconfirmed). `item/Instruments`: the reading tools pass through machine screens.
+  Still to do in slice 3: bellows.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be
