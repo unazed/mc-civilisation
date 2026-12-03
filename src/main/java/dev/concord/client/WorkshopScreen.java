@@ -43,9 +43,18 @@ public class WorkshopScreen extends KitScreen {
     private final Graph graph = new Graph("workshop").spacing(80);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
-    private final dev.concord.client.ui.Tabs tabs = new dev.concord.client.ui.Tabs("workshop", List.of(
+    /** With a Fuel tab (something in it burns) and without; they share which tab is open. */
+    private final dev.concord.client.ui.Tabs withFuel = new dev.concord.client.ui.Tabs("workshop", List.of(
             Component.translatable("concord.screen.workshop.tab.flow"), Component.translatable("concord.screen.workshop.tab.workers"),
             Component.translatable("concord.screen.workshop.tab.fuel")));
+    private final dev.concord.client.ui.Tabs noFuel = new dev.concord.client.ui.Tabs("workshop", List.of(
+            Component.translatable("concord.screen.workshop.tab.flow"), Component.translatable("concord.screen.workshop.tab.workers")));
+
+    private dev.concord.client.ui.Tabs tabs() {
+        if (!view.staff().fuels().isEmpty()) return withFuel;
+        if (noFuel.open() > 1) noFuel.open(0);
+        return noFuel;
+    }
 
     private final dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Worker> workers =
             new dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Worker>(dev.concord.network.BakehouseViewPayload.Worker::name)
@@ -243,13 +252,13 @@ public class WorkshopScreen extends KitScreen {
             for (String p : h.problems()) all.add(problem(p));
             tooltipIf(new Rect(MARGIN, 37, font.width(text), 10), all);
         }
-        Rect b = tabs.render(g, this, body());
-        if (tabs.open() == 1) {
+        Rect b = tabs().render(g, this, body());
+        if (tabs().open() == 1) {
             workers.setRows(view.staff().workers());
             workers.render(g, this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()));
             return;
         }
-        if (tabs.open() == 2) {
+        if (tabs().open() == 2) {
             fuels.setRows(view.staff().fuels());
             fuels.render(g, this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()));
             return;
@@ -347,10 +356,10 @@ public class WorkshopScreen extends KitScreen {
             }
             return true;
         }
-        if (button == 0 && tabs.click(this, body(), x, y)) return true;
+        if (button == 0 && tabs().click(this, body(), x, y)) return true;
         Rect b = content();
-        if (tabs.open() == 1) return workers.click(this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()), x, y, button);
-        if (tabs.open() == 2) return fuels.click(this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()), x, y, button);
+        if (tabs().open() == 1) return workers.click(this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()), x, y, button);
+        if (tabs().open() == 2) return fuels.click(this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()), x, y, button);
         if (split.press(b, x, y)) return true;
         return button == 0 && graph.press(split.left(b), x, y);
     }
@@ -362,7 +371,7 @@ public class WorkshopScreen extends KitScreen {
 
     @Override
     protected boolean dragged(double x, double y) {
-        if (tabs.open() != 0) return false;
+        if (tabs().open() != 0) return false;
         Rect b = content();
         return split.drag(b, x) || graph.drag(split.left(b), x, y);
     }

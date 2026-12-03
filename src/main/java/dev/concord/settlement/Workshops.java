@@ -281,6 +281,13 @@ public final class Workshops {
             workers.add(new dev.concord.network.BakehouseViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(best).name().toLowerCase(java.util.Locale.ROOT),
                     "concord.workshop.status." + status(v.id()), new dev.concord.network.FarmViewPayload.Hands(Bakehouses.carryLimit(), held)));
         }
+        // Fuels only for a workshop with something that burns: none, and its screen has no Fuel tab.
+        boolean burns = false;
+        for (BlockPos m : machines(level, controller)) {
+            String type = BuiltInRegistries.BLOCK.getKey(level.getBlockState(m).getBlock()).toString();
+            for (Recipe r : Processes.all()) burns |= r.machine().equals(type) && r.effort().kind() == Recipe.Kind.HEAT;
+        }
+        if (!burns) return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels);
         java.util.Set<String> allowed = Bakehouses.fuels(level, data, controller);
         Map<String, Long> stock = new java.util.TreeMap<>();
         for (String id : allowed) stock.put(id, 0L);
