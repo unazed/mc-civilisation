@@ -85,7 +85,18 @@ public final class Flues {
         return new FlueGraph.Cell(FluePortBlock.bore(level, p), 1);
     }
 
-    /** Every firebox with a flue over it and what's joined to it, as networks; temperatures carried over from the old ones. */
+    /** The cell in front of a firebox's mouth. */
+    private static BlockPos front(ServerLevel level, BlockPos firebox) {
+        BlockState s = level.getBlockState(firebox);
+        return s.hasProperty(dev.concord.block.FireboxBlock.FACING) ? firebox.relative(s.getValue(dev.concord.block.FireboxBlock.FACING)) : firebox;
+    }
+
+    /** Whether a firebox takes a flue at a cell beside it: anywhere but in front of its mouth. */
+    private static boolean joins(ServerLevel level, BlockPos firebox, BlockPos at) {
+        return !front(level, firebox).equals(at);
+    }
+
+    /** Every firebox with a flue beside it and what's joined to it, as networks; temperatures carried over from the old ones. */
     private static List<Net> build(ServerLevel level, List<Net> old) {
         Map<Long, Double> warm = new HashMap<>();
         if (old != null) {
@@ -95,12 +106,15 @@ public final class Flues {
         Set<Long> seen = new HashSet<>();
         for (BlockPos f : Heat.bodies(level)) {
             if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity)) continue;
-            BlockPos up = f.above();
-            if (seen.contains(cell(up)) || !(level.getBlockState(up).getBlock() instanceof FlueBlock)) continue;
+            ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+            for (Direction d : Direction.values()) {
+                BlockPos q = f.relative(d);
+                if (joins(level, f, q) && flue(level.getBlockState(q)) && seen.add(cell(q))) queue.add(q);
+            }
+            if (queue.isEmpty()) continue;
             Map<Long, FlueGraph.Cell> cells = new HashMap<>();
             Map<Long, BlockPos> fires = new HashMap<>();
-            ArrayDeque<BlockPos> queue = new ArrayDeque<>(List.of(up));
-            seen.add(cell(up));
+            Map<Long, Long> fronts = new HashMap<>();
             while (!queue.isEmpty() && cells.size() < MAX_CELLS) {
                 BlockPos p = queue.poll();
                 BlockState s = level.getBlockState(p);
@@ -109,8 +123,11 @@ public final class Flues {
                     BlockPos q = p.relative(d);
                     if (!level.isLoaded(q)) continue;
                     BlockState o = level.getBlockState(q);
-                    if (d == Direction.DOWN && s.getBlock() instanceof FlueBlock && level.getBlockEntity(q) instanceof FireboxBlockEntity) {
-                        fires.put(cell(q), q.immutable());
+                    if (level.getBlockEntity(q) instanceof FireboxBlockEntity) {
+                        if (joins(level, q, p)) {
+                            fires.put(cell(q), q.immutable());
+                            fronts.put(cell(q), cell(front(level, q)));
+                        }
                     } else if (flue(o) && seen.add(cell(q))) {
                         queue.add(q.immutable());
                     }
@@ -119,7 +136,7 @@ public final class Flues {
             double ambient = Heat.ambient(level, f);
             Net n = new Net();
             n.fireboxes = fires;
-            n.b = FlueGraph.build(cells, fires.keySet(), c -> {
+            n.b = FlueGraph.build(cells, fronts, c -> {
                 BlockPos q = pos(c);
                 return level.isLoaded(q) && !level.getBlockState(q).isCollisionShapeFullBlock(level, q);
             }, ambient);
@@ -187,7 +204,10 @@ public final class Flues {
                 if (!(level.getBlockEntity(e.getValue()) instanceof FireboxBlockEntity fb)) continue;
                 int node = n.b.firebox.get(e.getKey());
                 double in = net.flow(n.b.grate.get(e.getKey()));
-                int[] over = n.b.at.get(cell(e.getValue().above()));
+                int[] over = null;
+                for (Direction d : Direction.values()) {
+                    if (over == null && joins(level, e.getValue(), e.getValue().relative(d))) over = n.b.at.get(cell(e.getValue().relative(d)));
+                }
                 fb.flue(in, -net.gauge(node), over == null ? fb.temperature() : net.temperature(over[0]));
                 // Drawing down: the fire's gas comes out of the grate into the room.
                 if (in < 0) Heat.vent(level, e.getValue(), -in * net.smoke(node), -in * 1005 * (net.temperature(node) - Heat.roomTemperature(level, e.getValue())));

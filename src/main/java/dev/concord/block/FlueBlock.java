@@ -27,7 +27,7 @@ import java.util.Map;
 
 /**
  * A flue pipe (slice 3 of heat, gas and liquids): one of three bores (0.1, 0.2, 0.4 m) of the same
- * iron pipe, joining any flue, flue port or (from above) firebox beside it. A pipe end vents through
+ * iron pipe, joining any flue, flue port or firebox beside it (a firebox on any face but its mouth). A pipe end vents through
  * the face opposite its one neighbour: under the sky that's a chimney, indoors its smoke fills the
  * room. Its damper is stepped by sneaking with an empty hand (open, ¾, ½, ¼, shut). Heat's Flues works the gas.
  */
@@ -67,11 +67,11 @@ public class FlueBlock extends Block {
                 BlockStateProperties.UP, BlockStateProperties.DOWN, DAMPER);
     }
 
-    /** Whether a flue joins what's on that side: another flue or a port, or a firebox under it. */
+    /** Whether a flue joins what's on that side: another flue or a port, or a firebox anywhere but at its mouth. */
     public static boolean joins(BlockGetter level, BlockPos pos, Direction side) {
         BlockState o = level.getBlockState(pos.relative(side));
         return o.getBlock() instanceof FlueBlock || o.getBlock() instanceof FluePortBlock
-                || (side == Direction.DOWN && o.getBlock() instanceof FireboxBlock);
+                || (o.getBlock() instanceof FireboxBlock && o.getValue(FireboxBlock.FACING) != side.getOpposite());
     }
 
     private BlockState joined(BlockGetter level, BlockPos pos, BlockState s) {

@@ -72,4 +72,20 @@ class FlueGraphTest {
         FlueGraph.Built b = FlueGraph.build(cells, Set.of(), p -> true, Fluid.AMBIENT);
         assertEquals(4, b.at.size());
     }
+
+    @Test
+    void aFireboxTakesAFlueOnAnyFaceButItsMouth() {
+        // Mouth to the north (z − 1); a chimney up from the back (z + 1), and a pipe stub at the mouth.
+        Map<Long, FlueGraph.Cell> cells = new HashMap<>();
+        for (int y = 64; y <= 70; y++) cells.put(FlueGraph.pack(0, y, 1), new FlueGraph.Cell(0.2, 1));
+        cells.put(FlueGraph.pack(0, 64, -1), new FlueGraph.Cell(0.2, 1));
+        FlueGraph.Built b = FlueGraph.build(cells, Map.of(FIRE, FlueGraph.pack(0, 64, -1)), p -> true, Fluid.AMBIENT);
+        int n = b.firebox.get(FIRE);
+        b.net.holdTemperature(n, 900);
+        for (int i = 0; i < 4 * 120; i++) b.net.step(0.25);
+        assertTrue(b.net.flow(b.grate.get(FIRE)) > 0.004, "" + b.net.flow(b.grate.get(FIRE)));
+        // The stub at the mouth isn't joined: it stands alone, and still gas.
+        int[] stub = b.at.get(FlueGraph.pack(0, 64, -1));
+        assertTrue(stub[1] < 0 || Math.abs(b.net.flow(stub[1])) < 1e-6);
+    }
 }

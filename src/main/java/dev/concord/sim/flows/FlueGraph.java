@@ -85,18 +85,26 @@ public final class FlueGraph {
         return pack(x(p) + dx, y(p) + dy, z(p) + dz);
     }
 
-    /**
-     * Builds the network. cells: the flue cells; fireboxes: firebox cells (only one with a flue cell
-     * over it is joined); open: whether the cell a vent would breathe into is open; ambient: the
-     * outside air (K).
-     */
+    /** As below, with fireboxes that take a flue on every face. */
     public static Built build(Map<Long, Cell> cells, Set<Long> fireboxes, LongPredicate open, double ambient) {
+        Map<Long, Long> fronts = new HashMap<>();
+        for (long f : fireboxes) fronts.put(f, Long.MIN_VALUE);
+        return build(cells, fronts, open, ambient);
+    }
+
+    /**
+     * Builds the network. cells: the flue cells; fronts: each firebox's cell and the cell in front of
+     * its mouth (a flue there doesn't join it; it takes one on any other face, as many as it has);
+     * open: whether the cell a vent would breathe into is open; ambient: the outside air (K).
+     */
+    public static Built build(Map<Long, Cell> cells, Map<Long, Long> fronts, LongPredicate open, double ambient) {
+        Set<Long> fireboxes = fronts.keySet();
         Map<Long, List<Long>> links = new HashMap<>();
         for (long c : cells.keySet()) {
             List<Long> ns = new ArrayList<>();
             for (int[] d : DIRS) {
                 long q = step(c, d[0], d[1], d[2]);
-                if (cells.containsKey(q) || (d[1] == -1 && fireboxes.contains(q))) ns.add(q);
+                if (cells.containsKey(q) || (fireboxes.contains(q) && fronts.get(q) != c)) ns.add(q);
             }
             links.put(c, ns);
         }
