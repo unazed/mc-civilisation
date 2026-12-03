@@ -649,8 +649,12 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `Flow.Machine` carries the fuel it burns (the workshop's longest-burning allowed fuel in stock,
   `Bakehouses.fuels` by controller) and its burn; a heat recipe then takes burn ÷ that a batch as an
   input, so fuel is an import, fetched like any other (an oven's room for fuel is only what it's
-  short of for its flour and 4 loaves more). Next 3c: Workers, Distribution and Fuel tabs, the
-  workshop as a Logistics node.
+  short of for its flour and 4 loaves more). 3c (part): the workshop screen has tabs (Flow,
+  Workers, Fuel; `WorkshopViewPayload.Staff` reuses the bakehouse's Worker and Fuel rows; a fuel's tick
+  goes through `FuelPayload` to `Workshops.allow` when it's a workshop) and the header counts workers
+  against wanted. Graph columns can sit further apart (`Graph.spacing`; the workshop's 80) so rate
+  labels fit. Still to do: the Distribution tab and the workshop as a Logistics node (its imports and
+  exports from the flow, links and rules), then stage 4.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

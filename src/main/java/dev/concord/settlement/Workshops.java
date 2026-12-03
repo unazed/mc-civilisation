@@ -196,7 +196,7 @@ public final class Workshops {
         }
         var header = new dev.concord.network.WorkshopViewPayload.Header(at.size(), (float) in, bearings, flow.problems());
         return new dev.concord.network.WorkshopViewPayload(controller, data.structureName(dim, controller), s.map(x -> x.name()).orElse(""),
-                header, nodes, links);
+                header, nodes, links, staff(level, data, s.orElse(null), controller));
     }
 
     /**
@@ -235,6 +235,57 @@ public final class Workshops {
         double share = madeAll > 0 ? made / madeAll : 0;
         if (e.to().startsWith("out:")) return Math.max(0, made - takenAll * share);
         return share * Math.max(0, measured(level, members.getOrDefault(e.to(), List.of()), item, true));
+    }
+
+    /** Its workers, how many it wants, and every fuel it's allowed or could be (burnable things in its stores), longest-burning first. */
+    private static dev.concord.network.WorkshopViewPayload.Staff staff(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
+        List<dev.concord.network.BakehouseViewPayload.Worker> workers = new ArrayList<>();
+        List<dev.concord.network.BakehouseViewPayload.Fuel> fuels = new ArrayList<>();
+        if (s == null) return new dev.concord.network.WorkshopViewPayload.Staff(0, workers, fuels);
+        for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
+            if (!Shifts.placesOf(data, v).contains(controller)) continue;
+            Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+            for (net.minecraft.world.item.ItemStack it : Logistics.carried(level, v)) counts.merge(Planting.id(it.getItem()), it.getCount(), Integer::sum);
+            List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
+            counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
+            long best = 0;
+            for (dev.concord.sim.Works.Work w : dev.concord.sim.Works.ALL) if (w != dev.concord.sim.Works.CARRYING) best = Math.max(best, v.worked(w.id()));
+            workers.add(new dev.concord.network.BakehouseViewPayload.Worker(v.name(), dev.concord.sim.Techs.skill(best).name().toLowerCase(java.util.Locale.ROOT),
+                    "concord.workshop.status." + status(v.id()), new dev.concord.network.FarmViewPayload.Hands(Bakehouses.carryLimit(), held)));
+        }
+        java.util.Set<String> allowed = Bakehouses.fuels(level, data, controller);
+        Map<String, Long> stock = new java.util.TreeMap<>();
+        for (String id : allowed) stock.put(id, 0L);
+        for (BlockPos c : Logistics.sourcePlaces(level, data, s, controller)) {
+            var sp = Stockpile.open(level, c);
+            if (sp.isEmpty()) continue;
+            for (var e : sp.get().view().entries()) {
+                if (e.count() > 0 && Bakehouses.burn(e.item().getItem()) > 0) stock.merge(Planting.id(e.item().getItem()), e.count(), Long::sum);
+            }
+        }
+        double perLoaf = Processes.baking().burnPerLoaf();
+        stock.forEach((id, n) -> {
+            int burn = Bakehouses.burn(Planting.item(id));
+            if (burn > 0) fuels.add(new dev.concord.network.BakehouseViewPayload.Fuel(id, burn / perLoaf, n, allowed.contains(id)));
+        });
+        fuels.sort(java.util.Comparator.comparingDouble(dev.concord.network.BakehouseViewPayload.Fuel::loaves).reversed()
+                .thenComparing(dev.concord.network.BakehouseViewPayload.Fuel::item));
+        return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels);
+    }
+
+    /** A fuel ticked or unticked in the workshop's Fuel tab. */
+    public static void allow(net.minecraft.server.level.ServerPlayer player, dev.concord.network.FuelPayload p) {
+        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.bakehouse().getCenter()) > 16 * 16) return;
+        if (!isWorkshop(level, p.bakehouse())) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.bakehouse()));
+        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
+        if (p.allow() && Bakehouses.burn(Planting.item(p.item())) <= 0) return;
+        java.util.Set<String> next = new java.util.TreeSet<>(Bakehouses.fuels(level, data, p.bakehouse()));
+        if (p.allow() ? next.add(p.item()) : next.remove(p.item())) data.setFuels(dim, p.bakehouse(), next);
+        PLANS.clear();
+        sendView(player, level, p.bakehouse());
     }
 
     /** A plan typed in the workshop screen for one of its imports ("" clears it). */

@@ -43,6 +43,40 @@ public class WorkshopScreen extends KitScreen {
     private final Graph graph = new Graph("workshop").spacing(80);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
+    private final dev.concord.client.ui.Tabs tabs = new dev.concord.client.ui.Tabs("workshop", List.of(
+            Component.translatable("concord.screen.workshop.tab.flow"), Component.translatable("concord.screen.workshop.tab.workers"),
+            Component.translatable("concord.screen.workshop.tab.fuel")));
+
+    private final dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Worker> workers =
+            new dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Worker>(dev.concord.network.BakehouseViewPayload.Worker::name)
+                    .unselectable()
+                    .empty(Component.translatable("concord.screen.farm.no_workers"))
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Worker>(
+                            Component.translatable("concord.screen.admin.col.name"), 0, w -> w.name()))
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Worker>(
+                            Component.translatable("concord.screen.farm.col.skill"), 80,
+                            w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY))
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Worker>(
+                            Component.translatable("concord.screen.farm.col.doing"), 104,
+                            w -> Component.translatable(w.status()).getString()).colour(w -> w.status().endsWith("waiting") ? GREY : GREEN)
+                            .tip(w -> FarmScreen.carryingTip(w.hands())));
+
+    private final dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Fuel> fuels =
+            new dev.concord.client.ui.Table<dev.concord.network.BakehouseViewPayload.Fuel>(dev.concord.network.BakehouseViewPayload.Fuel::item)
+                    .unselectable()
+                    .column(dev.concord.client.ui.Table.Column.<dev.concord.network.BakehouseViewPayload.Fuel>cells(
+                            Component.translatable("concord.screen.bakehouse.col.fuel"), 0,
+                            f -> dev.concord.client.ui.Cell.rich(DistributionList.goodName(f.item()), f.allowed() ? WHITE : GREY)))
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Fuel>(
+                            Component.translatable("concord.screen.bakehouse.col.loaves"), 56,
+                            f -> String.format(Locale.ROOT, "%.2f", f.loaves()).replaceAll("\\.?0+$", "")).colour(f -> GREY).right())
+                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.BakehouseViewPayload.Fuel>(
+                            Component.translatable("concord.screen.bakehouse.col.stock"), 56, f -> String.valueOf(f.stock()))
+                            .colour(f -> f.allowed() && f.stock() == 0 ? RED : GREY).right())
+                    .column(dev.concord.client.ui.Table.Column.<dev.concord.network.BakehouseViewPayload.Fuel>cells(
+                            Component.translatable("concord.screen.bakehouse.col.allowed"), 56,
+                            f -> dev.concord.client.ui.Cell.toggle(f.allowed(), () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                                    new dev.concord.network.FuelPayload(view.pos(), f.item(), !f.allowed())))).centre());
 
     public WorkshopScreen(WorkshopViewPayload view) {
         super(Component.translatable("block.concord.workshop"));
@@ -186,7 +220,8 @@ public class WorkshopScreen extends KitScreen {
         Component title = ClientState.title(view.name(), "concord.screen.workshop.title", view.settlement());
         nameEdit.render(g, font, title, width / 2 - font.width(title) / 2, 10, GOLD, mouseX(), mouseY());
         var h = view.header();
-        String head = Component.translatable("concord.screen.workshop.machines", h.machines()).getString();
+        String head = Component.translatable("concord.screen.workshop.machines", h.machines()).getString() + " · "
+                + Component.translatable("concord.screen.farm.workers", view.staff().workers().size(), view.staff().wanted()).getString();
         g.drawString(font, head, MARGIN, 26, WHITE);
         if (!h.bearings().isEmpty()) {
             String power = Component.translatable("concord.screen.workshop.power_in", String.format(Locale.ROOT, "%.2f", h.powerIn() / 1000)).getString();
@@ -207,7 +242,17 @@ public class WorkshopScreen extends KitScreen {
             for (String p : h.problems()) all.add(problem(p));
             tooltipIf(new Rect(MARGIN, 37, font.width(text), 10), all);
         }
-        Rect b = body();
+        Rect b = tabs.render(g, this, body());
+        if (tabs.open() == 1) {
+            workers.setRows(view.staff().workers());
+            workers.render(g, this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()));
+            return;
+        }
+        if (tabs.open() == 2) {
+            fuels.setRows(view.staff().fuels());
+            fuels.render(g, this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()));
+            return;
+        }
         if (view.nodes().isEmpty()) {
             g.drawString(font, Component.translatable("concord.workshop.empty"), b.x(), b.y() + 4, GREY);
             return;
@@ -301,20 +346,29 @@ public class WorkshopScreen extends KitScreen {
             }
             return true;
         }
-        Rect b = body();
+        if (button == 0 && tabs.click(this, body(), x, y)) return true;
+        Rect b = content();
+        if (tabs.open() == 1) return workers.click(this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()), x, y, button);
+        if (tabs.open() == 2) return fuels.click(this, new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h()), x, y, button);
         if (split.press(b, x, y)) return true;
         return button == 0 && graph.press(split.left(b), x, y);
     }
 
+    /** The area under the tabs. */
+    private Rect content() {
+        return body().below(dev.concord.client.ui.Tabs.HEIGHT, 2);
+    }
+
     @Override
     protected boolean dragged(double x, double y) {
-        Rect b = body();
+        if (tabs.open() != 0) return false;
+        Rect b = content();
         return split.drag(b, x) || graph.drag(split.left(b), x, y);
     }
 
     @Override
     protected boolean released(double x, double y) {
-        Rect b = body();
+        Rect b = content();
         return split.release() | graph.release(split.left(b));
     }
 }

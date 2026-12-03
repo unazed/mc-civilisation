@@ -15,8 +15,17 @@ import java.util.List;
  * ("in"), machine groups ("group") and exports ("out"); links carry an item at a rate a game hour, in a
  * state (Flow.State's ordinal).
  */
-public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links)
-        implements CustomPacketPayload {
+public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links,
+                                  Staff staff) implements CustomPacketPayload {
+
+    /** Its workers (as the bakehouse screen shows them), how many it wants, and the fuels it may burn. */
+    public record Staff(int wanted, List<BakehouseViewPayload.Worker> workers, List<BakehouseViewPayload.Fuel> fuels) {
+        public static final StreamCodec<ByteBuf, Staff> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Staff::wanted,
+                BakehouseViewPayload.Worker.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::workers,
+                BakehouseViewPayload.Fuel.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::fuels,
+                Staff::new);
+    }
 
     /** Machines, power into the room (W), its bearings ("x y z|W"), and its problems worst first (Flow's codes). */
     public record Header(int machines, float powerIn, List<String> bearings, List<String> problems) {
@@ -76,7 +85,8 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
             Header.STREAM_CODEC, WorkshopViewPayload::header,
             Node.STREAM_CODEC.apply(ByteBufCodecs.list()), WorkshopViewPayload::nodes,
             Link.STREAM_CODEC.apply(ByteBufCodecs.list()), WorkshopViewPayload::links,
-            (w, h, n, l) -> new WorkshopViewPayload(w.pos(), w.name(), w.settlement(), h, n, l));
+            Staff.STREAM_CODEC, WorkshopViewPayload::staff,
+            (w, h, n, l, st) -> new WorkshopViewPayload(w.pos(), w.name(), w.settlement(), h, n, l, st));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
