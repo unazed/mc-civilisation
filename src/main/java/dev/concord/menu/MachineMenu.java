@@ -50,7 +50,7 @@ public class MachineMenu extends AbstractContainerMenu {
     }
 
     /** A firebox's chart, under its ash: its top and height. */
-    public static final int CHART_H = 90;
+    public static final int CHART_H = 140;
 
     public static int chartY() {
         return middle(Kind.FIREBOX) + 50;

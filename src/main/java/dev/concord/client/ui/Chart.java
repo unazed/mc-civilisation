@@ -15,6 +15,8 @@ import java.util.function.DoubleFunction;
  * Hovering shows a guide through every pane and each series' nearest value.
  */
 public final class Chart {
+    /** The least room between two y labels (px). */
+    private static final int LABEL_GAP = 11;
     private static final int AXIS = 40, NAMES = 52, GAP = 6, LABELS = 12;
     private static final int GRID = 0xFF2A2A2A, FRAME = 0xFF3A3A3A, GUIDE = 0x80FFFFFF, DIM = 0xFF707070;
 
@@ -224,9 +226,16 @@ public final class Chart {
             if (pane.fromZero()) ymin = Math.max(0, ymin);
 
             g.fill(pr.x(), pr.y(), pr.right(), pr.bottom(), 0x40000000);
-            for (double y = ymin; y <= ymax + ys / 2; y += ys) {
+            // Every step gets a grid line; labels only as many as fit a line apart, the top always.
+            int steps = (int) Math.round((ymax - ymin) / ys);
+            double room = (pr.h() - 4) / (double) Math.max(1, steps);
+            int every = (int) Math.max(1, Math.ceil(LABEL_GAP / room));
+            for (int i = 0; i <= steps; i++) {
+                double y = ymin + i * ys;
                 int py = yOf(pr, y, ymin, ymax);
                 g.fill(pr.x() + 1, py, pr.right() - 1, py + 1, GRID);
+                boolean top = i == steps, labelled = top || (i % every == 0 && (steps - i) * room >= LABEL_GAP);
+                if (!labelled) continue;
                 String label = pane.axis().apply(Math.abs(y) < ys / 1e6 ? 0 : y);
                 g.drawString(font, label, pr.x() - 4 - font.width(label), py - 4, DIM);
             }
