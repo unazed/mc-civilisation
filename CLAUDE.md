@@ -711,7 +711,7 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   back: a cold chimney smokes until it warms; `FireboxBlockEntity.spill`), its exhaust's heat goes up
   the flue (`HeatBody.exhaust`). Pipe walls (2 W/m²K, lagged; bare iron killed the draught) cool the
   gas exactly and warm their room; vents indoors put gas, smoke and heat into the room. Smoke is a
-  room's flue gas (kg; `Heat.vent`, `Heat.smoke`: share of its air), two air changes an hour, smoke
+  room's flue gas (kg; `Heat.vent`, `Heat.smoke`: share of its air), six air changes an hour (a room opened up or rebuilt lets its smoke out), smoke
   particles past 0.2%; nothing else yet (the owner's call). The pressure gauge (`PressureGaugeItem`):
   held, a flue's Pa and g/s, a firebox's draught or the room's smoke (server side, every 10 ticks);
   used, the thermometer's popup in its gas kind (`HeatReadingPayload.GAS`, refresh "gauge"). The

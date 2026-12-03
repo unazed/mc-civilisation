@@ -43,7 +43,7 @@ public final class Heat {
     }
 
     /** Air changes an hour in a room (smoke clears at this rate), and the share of smoke that shows. */
-    private static final double AIR_CHANGES = 2, SMOKE_SHOWS = 0.002;
+    private static final double AIR_CHANGES = 6, SMOKE_SHOWS = 0.002, SMOKE_GONE = 1e-4;
     /** Smoke in each room (kg of flue gas), and what's coming into rooms this second: smoke (kg) and heat (W). */
     private static final Map<Long, Double> ROOM_SMOKE = new HashMap<>();
     private static final Map<Long, double[]> INTO_ROOM = new HashMap<>();
@@ -279,7 +279,13 @@ public final class Heat {
             var e = it.next();
             double kg = e.getValue() * keep;
             Room r = BY_KEY.get(e.getKey());
-            if (kg < 1e-4 || r == null) {
+            if (r != null && r.sample.length > 0) {
+                // A room that's been opened up or rebuilt lets its smoke out.
+                long c = r.sample[0];
+                BlockPos at = new BlockPos(RoomScanner.unpackX(c), RoomScanner.unpackY(c), RoomScanner.unpackZ(c));
+                if (level.isLoaded(at) && room(level, at).key != r.key) r = null;
+            }
+            if (r == null || kg < 1e-4 || kg / Math.max(1, r.cells * 1.2) < SMOKE_GONE) {
                 it.remove();
                 continue;
             }
