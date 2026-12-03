@@ -40,12 +40,14 @@ public final class Graph {
     }
 
     public static final int NODE_W = 72, NODE_H = 24;
-    private static final int STEP_X = 56, STEP_Y = 32, LANE = 3, CLICK = 3, GROUP_PAD = 4;
+    private static final int DEFAULT_STEP_X = 56, STEP_Y = 32, LANE = 3, CLICK = 3, GROUP_PAD = 4;
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060, FILL = 0xFF3A3A3A, BACK = 0x40000000,
             LINK = 0xFFA0C8FF;
     private static final Map<String, int[]> PAN = new HashMap<>();
 
     private final String key;
+    /** Half the distance between columns: wider for long edge labels. */
+    private int stepX = DEFAULT_STEP_X;
     private List<Node> nodes = List.of();
     private List<Edge> edges = List.of();
     private List<List<String>> groups = List.of();
@@ -63,6 +65,12 @@ public final class Graph {
 
     public Graph(String key) {
         this.key = key;
+    }
+
+    /** Columns further apart (half the distance between their middles), for long edge labels. */
+    public Graph spacing(int stepX) {
+        this.stepX = stepX;
+        return this;
     }
 
     public Graph onSelect(Consumer<String> onSelect) {
@@ -124,14 +132,14 @@ public final class Graph {
             rows = Math.max(rows, n.row() + 1);
         }
         int[] pan = pan();
-        int maxX = cols * STEP_X + r.w() / 2 - NODE_W / 2, maxY = rows * STEP_Y + r.h() / 2 - NODE_H / 2;
+        int maxX = cols * stepX + r.w() / 2 - NODE_W / 2, maxY = rows * STEP_Y + r.h() / 2 - NODE_H / 2;
         pan[0] = Math.max(-maxX, Math.min(maxX, pan[0]));
         pan[1] = Math.max(-maxY, Math.min(maxY, pan[1]));
-        return new int[]{r.x() + r.w() / 2 - cols * STEP_X + pan[0], r.y() + r.h() / 2 - rows * STEP_Y + pan[1]};
+        return new int[]{r.x() + r.w() / 2 - cols * stepX + pan[0], r.y() + r.h() / 2 - rows * STEP_Y + pan[1]};
     }
 
-    private static Rect box(int[] o, Node n) {
-        return new Rect(o[0] + (2 * n.col() + 1) * STEP_X - NODE_W / 2, o[1] + (2 * n.row() + 1) * STEP_Y - NODE_H / 2, NODE_W, NODE_H);
+    private Rect box(int[] o, Node n) {
+        return new Rect(o[0] + (2 * n.col() + 1) * stepX - NODE_W / 2, o[1] + (2 * n.row() + 1) * STEP_Y - NODE_H / 2, NODE_W, NODE_H);
     }
 
     private Node at(Rect r, double x, double y) {
@@ -289,13 +297,13 @@ public final class Graph {
     }
 
     /** An edge's corners on screen, its ends at the boxes' edges: {xs, ys}, or null without a route. */
-    private static int[][] shape(int[] o, Edge e) {
+    private int[][] shape(int[] o, Edge e) {
         Routes.Route route = e.route();
         if (route == null) return null;
         int n = route.xs().length;
         int[] xs = new int[n], ys = new int[n];
         for (int i = 0; i < n; i++) {
-            xs[i] = o[0] + route.xs()[i] * STEP_X;
+            xs[i] = o[0] + route.xs()[i] * stepX;
             ys[i] = o[1] + route.ys()[i] * STEP_Y;
             // A stretch in a lane moves sideways, so each corner takes the lanes of the stretches that meet there.
             for (int s = Math.max(0, i - 1); s <= Math.min(n - 2, i); s++) {

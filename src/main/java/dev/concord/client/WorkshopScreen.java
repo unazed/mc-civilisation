@@ -40,7 +40,7 @@ public class WorkshopScreen extends KitScreen {
     private final TitleEdit planEdit = new TitleEdit(60);
     /** Where the picked import's plan was drawn (click to type it), or null. */
     private Rect planAt;
-    private final Graph graph = new Graph("workshop");
+    private final Graph graph = new Graph("workshop").spacing(80);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
 
