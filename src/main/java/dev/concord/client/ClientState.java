@@ -68,12 +68,18 @@ public final class ClientState {
 
     /**
      * An item's name as the player can read it: a mineral of the mod's in signs as far as their
-     * colony hasn't read it (all of it, if it's never been come across); anything else plain.
+     * colony hasn't read it (all of it, if it's never been come across); something made of one
+     * (crushed ore) all in signs until that mineral is read in full; anything else plain.
      */
     public static net.minecraft.network.chat.Component goodName(String id) {
         net.minecraft.resources.ResourceLocation at = net.minecraft.resources.ResourceLocation.tryParse(id);
         if (at == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(at)) return net.minecraft.network.chat.Component.literal(id);
         String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(at).getDescription().getString();
+        String from = at.getNamespace().equals(dev.concord.Concord.MODID) ? dev.concord.ConcordRegistry.CRUSHED_FROM.get(at.getPath()) : null;
+        if (from != null) {
+            Double read = LORE.get(dev.concord.Concord.MODID + ":" + from);
+            return dev.concord.Glyphs.name(name, read != null && read >= dev.concord.sim.mining.Lore.COST ? 1 : -1);
+        }
         if (!at.getNamespace().equals(dev.concord.Concord.MODID) || !dev.concord.ConcordRegistry.MINERAL_IDS.contains(at.getPath())) {
             return net.minecraft.network.chat.Component.literal(name);
         }

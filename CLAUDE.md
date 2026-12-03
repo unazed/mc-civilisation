@@ -613,7 +613,8 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   item in, a fixed torque while it works, joules = torque × angle; `Machine` for workshops; credits
   no labour). Six crushing recipes (`crushing_*.json`: hours from `chains.json` × 60 000 J, the
   quern's rate) and their products (`ConcordRegistry.CRUSHED`: crushed cassiterite, crushed gold ore,
-  quartz sand, pumice powder, obsidian grit, garnet abrasive; textures by `tools/textures/crushed.py`).
+  quartz sand, pumice powder, obsidian grit, garnet abrasive; textures by `tools/textures/crushed.py`;
+  `MineralItem`s whose name stays all in signs until their mineral, `CRUSHED_FROM`, is read in full: the owner's call).
   Unlocked by Mining (placeholder recipe and vanilla block textures). Its screen is the quern's
   layout (`MachineMenu.Kind.STAMPS`; the items its input takes come with the menu, since recipes are
   the server's). The chains page names machines now (Quern, Oven, Stamp battery) and the crushing

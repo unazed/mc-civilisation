@@ -258,15 +258,25 @@ public final class ConcordRegistry {
     /** Milled wheat: what a Quern makes and an Oven bakes. */
     public static final DeferredItem<net.minecraft.world.item.Item> FLOUR = ITEMS.registerSimpleItem("flour");
 
-    /** What a stamp battery makes of minerals (the chains page's crushing steps). */
-    public static final List<String> CRUSHED_IDS = List.of("crushed_cassiterite", "crushed_gold_ore", "quartz_sand", "pumice_powder",
-            "obsidian_grit", "garnet_abrasive");
+    /**
+     * What a stamp battery makes of minerals (the chains page's crushing steps), each with the
+     * mineral it's made of: its name stays in signs until the colony has read that mineral in full.
+     */
+    public static final java.util.Map<String, String> CRUSHED_FROM = Util.make(new java.util.LinkedHashMap<>(), m -> {
+        m.put("crushed_cassiterite", "cassiterite");
+        m.put("crushed_gold_ore", "gold");
+        m.put("quartz_sand", "quartz");
+        m.put("pumice_powder", "pumice");
+        m.put("obsidian_grit", "obsidian");
+        m.put("garnet_abrasive", "garnet");
+    });
+    public static final List<String> CRUSHED_IDS = List.copyOf(CRUSHED_FROM.keySet());
 
     public static final java.util.Map<String, DeferredItem<Item>> CRUSHED = crushed();
 
     private static java.util.Map<String, DeferredItem<Item>> crushed() {
         java.util.Map<String, DeferredItem<Item>> items = new java.util.LinkedHashMap<>();
-        for (String id : CRUSHED_IDS) items.put(id, ITEMS.registerSimpleItem(id));
+        for (String id : CRUSHED_IDS) items.put(id, ITEMS.register(id, () -> new dev.concord.item.MineralItem(new Item.Properties())));
         return java.util.Collections.unmodifiableMap(items);
     }
 

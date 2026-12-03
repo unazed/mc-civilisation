@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.function.Function;
 
 /**
- * A raw mineral. Its name is the viewer's: on a client it's in the enchanting table's signs as
+ * A raw mineral, or something made of one (crushed ore). Its name is the viewer's: on a client it's in the enchanting table's signs as
  * far as that player's colony hasn't read it (ClientState.goodName), so nothing about the stack
  * itself changes as it's deciphered. The server, and anything before the client has set the
  * namer, sees the plain name.
