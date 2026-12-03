@@ -14,12 +14,9 @@ public final class Fuels {
     private Fuels() {
     }
 
-    private static final Set<String> STANDARD = Set.of("minecraft:coal", "minecraft:charcoal", "concord:bituminous_coal");
-
-    /** The fuels a structure may burn (item ids): its chief's choice, else coal (vanilla's and bituminous) and charcoal. */
+    /** The fuels a structure may burn (item ids, in priority order): its fuel group's allowed members. */
     public static Set<String> allowed(ServerLevel level, ConcordData data, BlockPos controller) {
-        Set<String> chosen = data.fuels(SettlementService.dimensionId(level), controller);
-        return chosen == null ? STANDARD : chosen;
+        return new java.util.LinkedHashSet<>(Groups.allowed(level, data, controller, Groups.FUEL));
     }
 
     /** What an item burns for in a furnace (ticks), or 0: not a fuel, or one that leaves something behind (a lava bucket). */

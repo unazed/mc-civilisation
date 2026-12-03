@@ -161,10 +161,9 @@ public final class ConcordNetwork {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Workshops.plan(player, payload);
                 }));
 
-        registrar.playToServer(FuelPayload.TYPE, FuelPayload.STREAM_CODEC,
+        registrar.playToServer(GroupPayload.TYPE, GroupPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
-                    if (!(ctx.player() instanceof ServerPlayer player)) return;
-                    dev.concord.settlement.Workshops.allow(player, payload);
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Groups.act(player, payload);
                 }));
 
         registrar.playToServer(RulePayload.TYPE, RulePayload.STREAM_CODEC,

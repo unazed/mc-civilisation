@@ -61,8 +61,8 @@ public final class ConcordData extends SavedData {
     }
 
     private final Map<String, Map<Long, Sent>> sent = new HashMap<>();
-    /** A structure's allowed fuels (item ids), where the chief has chosen them. */
-    private final Map<String, Map<Long, java.util.Set<String>>> fuels = new HashMap<>();
+    /** A structure's grouped imports' allowed members (item ids, in priority order) by group, where the chief has chosen them. */
+    private final Map<String, Map<Long, Map<String, List<String>>>> allowed = new HashMap<>();
     /** Each mine's target in units a day, where its chief has set one. */
     private final Map<String, Map<Long, Double>> mineTargets = new HashMap<>();
     /** Workshops' planned import rates (items a game hour), by dimension, controller and item. */
@@ -579,18 +579,20 @@ public final class ConcordData extends SavedData {
         if (r != null && r.remove(structure.asLong()) != null) setDirty();
         Map<Long, Sent> t = sent.get(dimension);
         if (t != null && t.remove(structure.asLong()) != null) setDirty();
-        Map<Long, java.util.Set<String>> f = fuels.get(dimension);
+        Map<Long, Map<String, List<String>>> f = allowed.get(dimension);
         if (f != null && f.remove(structure.asLong()) != null) setDirty();
     }
 
-    /** The fuels a structure may burn, or null while the chief hasn't chosen (then the standard ones). */
-    public java.util.Set<String> fuels(String dimension, BlockPos structure) {
-        Map<Long, java.util.Set<String>> dim = fuels.get(dimension);
-        return dim == null ? null : dim.get(structure.asLong());
+    /** A grouped import's allowed members in priority order, or null while the chief hasn't chosen (then the group's default). */
+    public List<String> allowed(String dimension, BlockPos structure, String group) {
+        Map<Long, Map<String, List<String>>> dim = allowed.get(dimension);
+        Map<String, List<String>> at = dim == null ? null : dim.get(structure.asLong());
+        return at == null ? null : at.get(group);
     }
 
-    public void setFuels(String dimension, BlockPos structure, java.util.Set<String> items) {
-        fuels.computeIfAbsent(dimension, k -> new HashMap<>()).put(structure.asLong(), new java.util.TreeSet<>(items));
+    public void setAllowed(String dimension, BlockPos structure, String group, List<String> items) {
+        allowed.computeIfAbsent(dimension, k -> new HashMap<>()).computeIfAbsent(structure.asLong(), k -> new HashMap<>())
+                .put(group, List.copyOf(items));
         setDirty();
     }
 
@@ -961,24 +963,18 @@ public final class ConcordData extends SavedData {
             sentList.add(f);
         })));
         tag.put("linkSent", sentList);
-        ListTag ovens = new ListTag();
-        java.util.Set<String> dims = new java.util.TreeSet<>(fuels.keySet());
-        for (String dim : dims) {
-            java.util.Set<Long> at = new java.util.TreeSet<>(fuels.getOrDefault(dim, Map.of()).keySet());
-            for (long pos : at) {
-                CompoundTag f = new CompoundTag();
-                f.putString("dimension", dim);
-                f.putLong("structure", pos);
-                java.util.Set<String> allowed = fuels.getOrDefault(dim, Map.of()).get(pos);
-                if (allowed != null) {
-                    ListTag items = new ListTag();
-                    for (String item : allowed) items.add(net.minecraft.nbt.StringTag.valueOf(item));
-                    f.put("fuels", items);
-                }
-                ovens.add(f);
-            }
-        }
-        tag.put("fuels", ovens);
+        ListTag lists = new ListTag();
+        allowed.forEach((dim, byPos) -> byPos.forEach((pos, byGroup) -> byGroup.forEach((group, items) -> {
+            CompoundTag f = new CompoundTag();
+            f.putString("dimension", dim);
+            f.putLong("structure", pos);
+            f.putString("group", group);
+            ListTag its = new ListTag();
+            for (String item : items) its.add(net.minecraft.nbt.StringTag.valueOf(item));
+            f.put("items", its);
+            lists.add(f);
+        })));
+        tag.put("allowed", lists);
         ListTag mt = new ListTag();
         mineTargets.forEach((dim, byPos) -> byPos.forEach((pos, units) -> {
             CompoundTag m = new CompoundTag();
@@ -1119,15 +1115,21 @@ public final class ConcordData extends SavedData {
             for (String k : ot.getAllKeys()) o.put(k, ot.getDouble(k));
             st.goods.put(f.getString("good"), new dev.concord.sim.logistics.Distribution.Tally(n, o));
         }
+        for (Tag t : tag.getList("allowed", Tag.TAG_COMPOUND)) {
+            CompoundTag f = (CompoundTag) t;
+            List<String> items = new ArrayList<>();
+            for (Tag item : f.getList("items", Tag.TAG_STRING)) items.add(item.getAsString());
+            data.allowed.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>()).computeIfAbsent(f.getLong("structure"), k -> new HashMap<>())
+                    .put(f.getString("group"), List.copyOf(items));
+        }
+        // Older saves kept one fuel set per structure.
         for (Tag t : tag.getList("fuels", Tag.TAG_COMPOUND)) {
             CompoundTag f = (CompoundTag) t;
-            String dim = f.getString("dimension");
-            long pos = f.getLong("structure");
-            if (f.contains("fuels")) {
-                java.util.Set<String> allowed = new java.util.TreeSet<>();
-                for (Tag item : f.getList("fuels", Tag.TAG_STRING)) allowed.add(item.getAsString());
-                data.fuels.computeIfAbsent(dim, k -> new HashMap<>()).put(pos, allowed);
-            }
+            if (!f.contains("fuels")) continue;
+            List<String> items = new ArrayList<>();
+            for (Tag item : f.getList("fuels", Tag.TAG_STRING)) items.add(item.getAsString());
+            data.allowed.computeIfAbsent(f.getString("dimension"), k -> new HashMap<>()).computeIfAbsent(f.getLong("structure"), k -> new HashMap<>())
+                    .putIfAbsent("concord:fuel", List.copyOf(items));
         }
         for (Tag t : tag.getList("plans", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

@@ -619,6 +619,19 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   layout (`MachineMenu.Kind.STAMPS`; the items its input takes come with the menu, since recipes are
   the server's). The chains page names machines now (Quern, Oven, Stamp battery) and the crushing
   steps are built.
+  Grouped imports (done; the owner's design): a machine's recipes whose input is in a group show
+  as one import, and the chief picks members in the side panel of that import's node (a tick each,
+  stock, ▲▼ for priority; unread minerals in signs); the Fuel tab is gone. `settlement/Groups`:
+  `FUEL` (every furnace fuel) and tagged groups (`TAGGED`: `#concord:crushables`, the six stamp
+  inputs); members allowed by default: all of a tagged group, the coals and charcoal for fuel; kept
+  as an ordered list per structure and group (`ConcordData.allowed`, saved as "allowed"; older
+  "fuels" load as the fuel group). Workers fetch the first allowed member the stores have
+  (`Workshops.toFetch`); the flow's rates follow the first allowed member in stock, else the first
+  allowed (`Workshops.grouped`, `current`), and the other allowed members' products show as
+  exports at 0 (`alsoMakes`; they're the workshop's goods for Distribution too). With nothing
+  allowed the import stays so it can be chosen again. `GroupPayload` (allow, deny, up, down) →
+  `Groups.act`; `StaffView.Group`/`Member` in `WorkshopViewPayload.Staff.groups`. A group's name
+  is `concord.group.*` (`ClientState.goodName` for an id that isn't an item).
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

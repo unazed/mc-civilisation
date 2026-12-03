@@ -73,6 +73,10 @@ public final class ClientState {
      */
     public static net.minecraft.network.chat.Component goodName(String id) {
         net.minecraft.resources.ResourceLocation at = net.minecraft.resources.ResourceLocation.tryParse(id);
+        if (at != null && !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(at)
+                && net.minecraft.client.resources.language.I18n.exists("concord.group." + at.getPath())) {
+            return net.minecraft.network.chat.Component.translatable("concord.group." + at.getPath()); // a grouped import: Fuel, Crushables
+        }
         if (at == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(at)) return net.minecraft.network.chat.Component.literal(id);
         String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(at).getDescription().getString();
         String from = at.getNamespace().equals(dev.concord.Concord.MODID) ? dev.concord.ConcordRegistry.CRUSHED_FROM.get(at.getPath()) : null;

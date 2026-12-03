@@ -89,8 +89,9 @@ public final class Workshops {
     }
 
     /**
-     * As above, a heat machine burning the workshop's longest-burning allowed fuel that's in stock
-     * (else the longest-burning allowed one): what its workers fetch for it.
+     * As above, in a workshop: a heat machine burning its first allowed fuel in stock (else its
+     * first allowed), and recipes whose input is in a tagged group shown as one recipe on the
+     * group, for its first allowed member in stock (else its first allowed): what its workers fetch.
      */
     private static dev.concord.sim.process.Flow.Machine machine(ServerLevel level, BlockPos pos, BlockPos controller, java.util.Set<String> stock) {
         Block b = level.getBlockState(pos).getBlock();
@@ -109,37 +110,76 @@ public final class Workshops {
         }
         String fuel = null;
         double burn = 0;
-        if (controller != null && rs.stream().anyMatch(r -> r.effort().kind() == Recipe.Kind.HEAT)) {
+        if (controller != null) {
             ConcordData data = ConcordData.get(level.getServer());
-            for (String f : Fuels.allowed(level, data, controller)) {
-                int lasts = Fuels.burn(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(f)));
-                if (lasts <= 0) continue;
-                boolean had = stock.contains(f), best = fuel == null || had && !stock.contains(fuel) || had == stock.contains(fuel) && lasts > burn;
-                if (best) {
-                    fuel = f;
-                    burn = lasts;
-                }
+            rs = grouped(level, data, controller, rs, stock);
+            if (rs.stream().anyMatch(r -> r.effort().kind() == Recipe.Kind.HEAT)) {
+                String f = current(level, data, controller, Groups.FUEL, stock, x -> Fuels.burn(Planting.item(x)) > 0);
+                // With none allowed the import stays (so it can be chosen again), at a coal's burn.
+                burn = Fuels.burn(f != null ? Planting.item(f) : net.minecraft.world.item.Items.COAL);
+                fuel = FUEL;
             }
         }
         // Fuel is one import whichever fuel is burnt (the owner's ask: it read oddly when it changed
-        // from coal to bituminous); its rate is as the fuel to be had now burns.
+        // from coal to bituminous); its rate is as the fuel it would burn now.
         return new dev.concord.sim.process.Flow.Machine(type, rs, power, fuel == null ? null : FUEL, burn);
+    }
+
+    /** A group's member the flow's rates go by: its first allowed one in stock, else its first allowed one (that passes ok). */
+    private static String current(ServerLevel level, ConcordData data, BlockPos controller, String group, java.util.Set<String> stock,
+                                  java.util.function.Predicate<String> ok) {
+        String m = Groups.pick(level, data, controller, group, x -> ok.test(x) && stock.contains(x));
+        return m != null ? m : Groups.pick(level, data, controller, group, ok);
+    }
+
+    /** A machine's recipes with those on a tagged group's members as one, on the group, for the member it would take now. */
+    private static List<Recipe> grouped(ServerLevel level, ConcordData data, BlockPos controller, List<Recipe> rs, java.util.Set<String> stock) {
+        List<Recipe> out = new ArrayList<>();
+        Map<String, Map<String, Recipe>> byGroup = new java.util.LinkedHashMap<>();
+        for (Recipe r : rs) {
+            String g = r.inputs().size() == 1 ? Groups.groupOf(r.inputs().get(0).item()) : null;
+            if (g == null) out.add(r);
+            else byGroup.computeIfAbsent(g, k -> new java.util.HashMap<>()).put(r.inputs().get(0).item(), r);
+        }
+        byGroup.forEach((g, recipes) -> {
+            String m = current(level, data, controller, g, stock, recipes::containsKey);
+            // With nothing allowed the import stays (so members can be chosen again), as its first member.
+            if (m == null) m = Groups.tagMembers(g).stream().filter(recipes::containsKey).findFirst().orElse(recipes.keySet().iterator().next());
+            Recipe r = recipes.get(m);
+            out.add(new Recipe(r.id(), r.machine(), List.of(new Recipe.Stack(g, r.inputs().get(0).count())), r.outputs(), r.effort()));
+        });
+        return out;
+    }
+
+    /**
+     * Products a workshop could also make: for each machine group working a tagged group, every
+     * other allowed member's product (the flow's rates follow one member at a time). Pairs of the
+     * flow's group id and the product.
+     */
+    public static List<Map.Entry<String, String>> alsoMakes(ServerLevel level, ConcordData data, BlockPos controller,
+                                                          dev.concord.sim.process.Flow.Result flow) {
+        List<Map.Entry<String, String>> out = new ArrayList<>();
+        java.util.Set<String> made = new java.util.HashSet<>();
+        for (var e : flow.exports()) made.add(e.item());
+        for (var g : flow.groups()) {
+            if (g.recipe() == null || g.recipe().inputs().size() != 1 || !Groups.TAGGED.contains(g.recipe().inputs().get(0).item())) continue;
+            String group = g.recipe().inputs().get(0).item();
+            for (String m : Groups.allowed(level, data, controller, group)) {
+                for (Recipe r : Processes.all()) {
+                    if (!r.machine().equals(g.type()) || r.inputs().size() != 1 || !r.inputs().get(0).item().equals(m)) continue;
+                    for (var o : r.outputs()) if (made.add(o.item())) out.add(Map.entry(g.id(), o.item()));
+                }
+            }
+        }
+        return out;
     }
 
     /** The flow's name for a heat machine's fuel, whichever of the allowed fuels it is. */
     public static final String FUEL = "concord:fuel";
 
-    /** The allowed fuel a worker fetches: the longest-burning one the stores have, or null. */
-    public static String fuelToFetch(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
-        String best = null;
-        int lasts = 0;
-        for (String f : Fuels.allowed(level, data, controller)) {
-            int b = Fuels.burn(Planting.item(f));
-            if (b <= lasts || stored(level, data, s, controller, f) <= 0) continue;
-            best = f;
-            lasts = b;
-        }
-        return best;
+    /** The member of a grouped import a worker fetches: the first allowed one the stores have, or null. */
+    public static String toFetch(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String group) {
+        return Groups.pick(level, data, controller, group, m -> stored(level, data, s, controller, m) > 0);
     }
 
     /** How many of an item the stockpiles a workshop draws from hold. */
@@ -161,7 +201,7 @@ public final class Workshops {
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((k, v) -> {
             if (v > 0) stock.add(k);
         });
-        for (String f : Fuels.allowed(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
+        markGroups(level, data, controller, stock);
         List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
         for (BlockPos p : at) ms.add(machine(level, p, controller, stock));
         var flow = dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller));
@@ -205,6 +245,12 @@ public final class Workshops {
             for (var l : links) if (l.to().equals("out:" + e.item()) && l.actual() >= 0) got = Math.max(0, got) + l.actual();
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.item(), "out", e.item(), "", e.item(),
                     List.of((float) e.rate(), 1f, -1f, (float) got)));
+        }
+        // What it could also make from its other allowed members: nothing now, in theory.
+        for (var e : alsoMakes(level, data, controller, flow)) {
+            nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.getValue(), "out", e.getValue(), "", e.getValue(),
+                    List.of(0f, 1f, -1f, -1f)));
+            links.add(new dev.concord.network.WorkshopViewPayload.Link(e.getKey(), "out:" + e.getValue(), e.getValue(), 0f, 0, -1f));
         }
         // Power in through the room's wall bearings.
         List<String> bearings = new ArrayList<>();
@@ -264,40 +310,34 @@ public final class Workshops {
         return share * Math.max(0, measured(level, members.getOrDefault(e.to(), List.of()), item, true));
     }
 
-    /** Its workers, how many it wants, and every fuel it's allowed or could be (burnable things in its stores), longest-burning first. */
+    /** A grouped import counts as in stock while one of its allowed members is. */
+    private static void markGroups(ServerLevel level, ConcordData data, BlockPos controller, java.util.Set<String> stock) {
+        for (String f : Fuels.allowed(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
+        for (String g : Groups.TAGGED) {
+            for (String m : Groups.allowed(level, data, controller, g)) if (stock.contains(m)) stock.add(g);
+        }
+    }
+
+    /** Its workers, how many it wants, and its grouped imports with every member that could be chosen. */
     private static dev.concord.network.WorkshopViewPayload.Staff staff(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
         List<dev.concord.network.StaffView.Worker> workers = new ArrayList<>();
-        List<dev.concord.network.StaffView.Fuel> fuels = new ArrayList<>();
-        if (s == null) return new dev.concord.network.WorkshopViewPayload.Staff(0, workers, fuels, dev.concord.network.FarmViewPayload.Sharing.NONE);
+        List<dev.concord.network.StaffView.Group> groups = new ArrayList<>();
+        if (s == null) return new dev.concord.network.WorkshopViewPayload.Staff(0, workers, groups, dev.concord.network.FarmViewPayload.Sharing.NONE);
         var sharing = Logistics.sharing(level, data, s, controller);
         for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
             if (Shifts.placesOf(data, v).contains(controller)) workers.add(worker(level, v, controller));
         }
-        // Fuels only for a workshop with something that burns: none, and its screen has no Fuel tab.
-        boolean burns = false;
-        for (BlockPos m : machines(level, controller)) {
-            String type = BuiltInRegistries.BLOCK.getKey(level.getBlockState(m).getBlock()).toString();
-            for (Recipe r : Processes.all()) burns |= r.machine().equals(type) && r.effort().kind() == Recipe.Kind.HEAT;
-        }
-        if (!burns) return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels, sharing);
-        java.util.Set<String> allowed = Fuels.allowed(level, data, controller);
-        Map<String, Long> stock = new java.util.TreeMap<>();
-        for (String id : allowed) stock.put(id, 0L);
-        for (BlockPos c : Logistics.sourcePlaces(level, data, s, controller)) {
-            var sp = Stockpile.open(level, c);
-            if (sp.isEmpty()) continue;
-            for (var e : sp.get().view().entries()) {
-                if (e.count() > 0 && Fuels.burn(e.item().getItem()) > 0) stock.merge(Planting.id(e.item().getItem()), e.count(), Long::sum);
+        for (var e : plan(level, controller).flow().imports()) {
+            if (!Groups.isGroup(e.item())) continue;
+            List<String> allowed = Groups.allowed(level, data, controller, e.item());
+            List<dev.concord.network.StaffView.Member> members = new ArrayList<>();
+            for (String m : Groups.choices(level, data, s, controller, e.item())) {
+                members.add(new dev.concord.network.StaffView.Member(m, stored(level, data, s, controller, m), allowed.contains(m),
+                        e.item().equals(FUEL) ? Fuels.burn(Planting.item(m)) : 0));
             }
+            groups.add(new dev.concord.network.StaffView.Group(e.item(), members));
         }
-        double perLoaf = Processes.baking().burnPerLoaf();
-        stock.forEach((id, n) -> {
-            int burn = Fuels.burn(Planting.item(id));
-            if (burn > 0) fuels.add(new dev.concord.network.StaffView.Fuel(id, burn / perLoaf, n, allowed.contains(id)));
-        });
-        fuels.sort(java.util.Comparator.comparingDouble(dev.concord.network.StaffView.Fuel::loaves).reversed()
-                .thenComparing(dev.concord.network.StaffView.Fuel::item));
-        return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, fuels, sharing);
+        return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, groups, sharing);
     }
 
     /** A worker as the workshop's screen and the People page show them: their best skill but carrying, what they're doing, their hands. */
@@ -339,21 +379,6 @@ public final class Workshops {
     /** A machine was placed or broken: plans are worked out again. */
     public static void changed() {
         PLANS.clear();
-    }
-
-    /** A fuel ticked or unticked in the workshop's Fuel tab. */
-    public static void allow(net.minecraft.server.level.ServerPlayer player, dev.concord.network.FuelPayload p) {
-        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.structure().getCenter()) > 16 * 16) return;
-        if (!isWorkshop(level, p.structure())) return;
-        ConcordData data = ConcordData.get(level.getServer());
-        String dim = SettlementService.dimensionId(level);
-        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.structure()));
-        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
-        if (p.allow() && Fuels.burn(Planting.item(p.item())) <= 0) return;
-        java.util.Set<String> next = new java.util.TreeSet<>(Fuels.allowed(level, data, p.structure()));
-        if (p.allow() ? next.add(p.item()) : next.remove(p.item())) data.setFuels(dim, p.structure(), next);
-        PLANS.clear();
-        sendView(player, level, p.structure());
     }
 
     /** A plan typed in the workshop screen for one of its imports ("" clears it). */
@@ -497,7 +522,7 @@ public final class Workshops {
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((item, n) -> {
             if (n > 0) stock.add(item);
         });
-        for (String f : Fuels.allowed(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
+        markGroups(level, data, controller, stock);
         List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
         for (BlockPos p : at) ms.add(machine(level, p, controller, stock));
         Plan plan = new Plan(at, dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller)));
@@ -530,7 +555,9 @@ public final class Workshops {
     /** What leaves it: the flow's exports. */
     public static List<String> exports(ServerLevel level, BlockPos controller) {
         List<String> out = new ArrayList<>();
-        for (var e : plan(level, controller).flow().exports()) out.add(e.item());
+        var flow = plan(level, controller).flow();
+        for (var e : flow.exports()) out.add(e.item());
+        for (var e : alsoMakes(level, ConcordData.get(level.getServer()), controller, flow)) out.add(e.getValue());
         return out;
     }
 
@@ -549,18 +576,12 @@ public final class Workshops {
         return n;
     }
 
-    /** Room for fuel, in items of its longest-burning allowed fuel. */
-    public static long fuelRoom(ServerLevel level, ConcordData data, BlockPos controller) {
-        String best = null;
-        int lasts = 0;
-        for (String f : Fuels.allowed(level, data, controller)) {
-            int b = Fuels.burn(Planting.item(f));
-            if (b > lasts) {
-                best = f;
-                lasts = b;
-            }
-        }
-        return best == null ? 0 : roomFor(level, controller, best);
+    /** Room for one of its imports; a grouped one (fuel too) in items of its first allowed member. */
+    public static long importRoom(ServerLevel level, ConcordData data, BlockPos controller, String good) {
+        String group = good.equals(Logistics.FUEL) ? FUEL : good;
+        if (!Groups.isGroup(group)) return roomFor(level, controller, good);
+        List<String> allowed = Groups.allowed(level, data, controller, group);
+        return allowed.isEmpty() ? 0 : roomFor(level, controller, allowed.get(0));
     }
 
     /** Puts goods brought in into its machines, the emptiest first; what didn't fit. */

@@ -44,15 +44,14 @@ public class WorkshopScreen extends KitScreen {
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
     /**
-     * The tabs it has: Flow and Workers always, Distribution once Logistics is researched, Fuel where
-     * something burns. One Tabs for each set, sharing which tab is open.
+     * The tabs it has: Flow and Workers always, Distribution once Logistics is researched. One Tabs
+     * for each set, sharing which tab is open.
      */
     private final Map<String, dev.concord.client.ui.Tabs> tabSets = new HashMap<>();
 
     private List<String> tabKeys() {
         List<String> keys = new ArrayList<>(List.of("flow", "workers"));
         if (view.staff().sharing().shown()) keys.add("distribution");
-        if (!view.staff().fuels().isEmpty()) keys.add("fuel");
         return keys;
     }
 
@@ -88,22 +87,20 @@ public class WorkshopScreen extends KitScreen {
                             w -> Component.translatable(w.status()).getString()).colour(w -> w.status().endsWith("waiting") ? GREY : GREEN)
                             .tip(w -> FarmScreen.carryingTip(w.hands())));
 
-    private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Fuel> fuels =
-            new dev.concord.client.ui.Table<dev.concord.network.StaffView.Fuel>(dev.concord.network.StaffView.Fuel::item)
-                    .unselectable()
-                    .column(dev.concord.client.ui.Table.Column.<dev.concord.network.StaffView.Fuel>cells(
-                            Component.translatable("concord.screen.bakehouse.col.fuel"), 0,
-                            f -> dev.concord.client.ui.Cell.rich(DistributionList.goodName(f.item()), f.allowed() ? WHITE : GREY)))
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Fuel>(
-                            Component.translatable("concord.screen.bakehouse.col.loaves"), 56,
-                            f -> String.format(Locale.ROOT, "%.2f", f.loaves()).replaceAll("\\.?0+$", "")).colour(f -> GREY).right())
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Fuel>(
-                            Component.translatable("concord.screen.bakehouse.col.stock"), 56, f -> String.valueOf(f.stock()))
-                            .colour(f -> f.allowed() && f.stock() == 0 ? RED : GREY).right())
-                    .column(dev.concord.client.ui.Table.Column.<dev.concord.network.StaffView.Fuel>cells(
-                            Component.translatable("concord.screen.bakehouse.col.allowed"), 56,
-                            f -> dev.concord.client.ui.Cell.toggle(f.allowed(), () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                                    new dev.concord.network.FuelPayload(view.pos(), f.item(), !f.allowed())))).centre());
+    /** Clickable bits of the side panel this frame: a grouped import's ticks and its priority arrows. */
+    private record Hit(Rect at, Runnable act) {
+    }
+
+    private final List<Hit> hits = new ArrayList<>();
+
+    private void group(String group, String item, String action) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.GroupPayload(view.pos(), group, item, action));
+    }
+
+    private dev.concord.network.StaffView.Group groupOf(String id) {
+        for (var g : view.staff().groups()) if (g.id().equals(id)) return g;
+        return null;
+    }
 
     public WorkshopScreen(WorkshopViewPayload view) {
         super(Component.translatable("block.concord.workshop"));
@@ -211,6 +208,8 @@ public class WorkshopScreen extends KitScreen {
                     title = titleText.getString();
                     sub = n.num(2) >= 0 ? Component.translatable("concord.screen.workshop.planned", rate(n.num(2))).getString()
                             : Component.translatable("concord.screen.workshop.import").getString();
+                    var grp = groupOf(n.label());
+                    if (grp != null) sub += " · " + Component.translatable("concord.screen.workshop.of", grp.allowedCount(), grp.members().size()).getString();
                     if (n.num(1) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
                 }
                 default -> {
@@ -288,11 +287,6 @@ public class WorkshopScreen extends KitScreen {
                 distribution.renderEdit(g, mouseX(), mouseY());
                 return;
             }
-            case "fuel" -> {
-                fuels.setRows(view.staff().fuels());
-                fuels.render(g, this, narrow(b));
-                return;
-            }
             default -> {
             }
         }
@@ -326,6 +320,7 @@ public class WorkshopScreen extends KitScreen {
         Node n = graph.selected() == null ? null : byId.get(graph.selected());
         int x = r.x(), y = r.y() + 2;
         planAt = null;
+        hits.clear();
         if (n == null) {
             g.drawString(font, Component.translatable("concord.screen.workshop.pick"), x, y, DIM);
             return;
@@ -358,7 +353,9 @@ public class WorkshopScreen extends KitScreen {
                 y = row(g, x, y, "plan", plan + " ✎", n.num(2) >= 0 ? WHITE : DIM);
                 if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.plan_tip")));
                 if (n.num(3) >= 0) y = row(g, x, y, "measured", rate(n.num(3)), GREY);
-                row(g, x, y, "to_be_had", Component.translatable(n.num(1) > 0 ? "gui.yes" : "gui.no").getString(), n.num(1) > 0 ? GREEN : RED);
+                y = row(g, x, y, "to_be_had", Component.translatable(n.num(1) > 0 ? "gui.yes" : "gui.no").getString(), n.num(1) > 0 ? GREEN : RED);
+                var grp = groupOf(n.label());
+                if (grp != null) members(g, grp, x, y + 6, r.right());
             }
             default -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);
@@ -366,6 +363,43 @@ public class WorkshopScreen extends KitScreen {
                 row(g, x, y, "leaving", rates(n.num(0), n.num(3)), GREY);
             }
         }
+    }
+
+    /**
+     * A grouped import's members: allowed ones first in priority order (a tick, the name, the stock,
+     * arrows to move it), then the rest unticked. Workers fetch the first allowed one in stock.
+     */
+    private void members(GuiGraphics g, dev.concord.network.StaffView.Group grp, int x, int y, int right) {
+        g.drawString(font, Component.translatable("concord.screen.workshop.members"), x, y, GREY);
+        y += 12;
+        List<dev.concord.network.StaffView.Member> allowed = grp.members().stream().filter(dev.concord.network.StaffView.Member::allowed).toList();
+        for (var m : grp.members()) {
+            int i = allowed.indexOf(m);
+            Rect tick = new Rect(x, y - 1, 9, 9);
+            boolean overTick = tick.contains(mouseX(), mouseY());
+            g.renderOutline(tick.x(), tick.y(), 8, 8, overTick ? WHITE : GREY);
+            if (m.allowed()) g.fill(tick.x() + 2, tick.y() + 2, tick.x() + 6, tick.y() + 6, GOLD);
+            hits.add(new Hit(new Rect(x, y - 1, right - x - 22, 10), () -> group(grp.id(), m.item(), m.allowed() ? "deny" : "allow")));
+            String stock = String.valueOf(m.stock());
+            int stockX = right - 22 - font.width(stock);
+            Rect name = new Rect(x + 12, y, stockX - x - 16, 9);
+            dev.concord.client.ui.Page.text(g, font, itemName(m.item()), name.x(), y, name.w(), m.allowed() ? WHITE : DIM);
+            g.drawString(font, stock, stockX, y, m.allowed() && m.stock() == 0 ? AMBER : m.allowed() ? GREY : DIM);
+            if (m.burn() > 0 && name.contains(mouseX(), mouseY())) {
+                tooltip(List.of(Component.translatable("concord.screen.workshop.burns", String.format(Locale.ROOT, "%.0f", m.burn() / 20.0))));
+            }
+            if (i >= 0) {
+                if (i > 0) arrow(g, "▲", right - 18, y, () -> group(grp.id(), m.item(), "up"));
+                if (i < allowed.size() - 1) arrow(g, "▼", right - 9, y, () -> group(grp.id(), m.item(), "down"));
+            }
+            y += 11;
+        }
+    }
+
+    private void arrow(GuiGraphics g, String glyph, int x, int y, Runnable act) {
+        Rect at = new Rect(x - 1, y - 1, 9, 10);
+        g.drawString(font, glyph, x, y, at.contains(mouseX(), mouseY()) ? WHITE : GREY);
+        hits.add(0, new Hit(at, act));
     }
 
     private int row(GuiGraphics g, int x, int y, String key, String value, int colour) {
@@ -376,6 +410,14 @@ public class WorkshopScreen extends KitScreen {
 
     @Override
     protected boolean pressed(double x, double y, int button) {
+        if (button == 0 && tab().equals("flow")) {
+            for (Hit h : hits) {
+                if (h.at().contains(x, y)) {
+                    h.act().run();
+                    return true;
+                }
+            }
+        }
         if (button == 0 && nameEdit.click(font, x, y, view.name(), Component.translatable("concord.structure.workshop"), ClientState.NAME_MAX,
                 n -> ClientState.renameStructure(view.pos(), n))) return true;
         Node picked = graph.selected() == null ? null : byId.get(graph.selected());
@@ -398,9 +440,6 @@ public class WorkshopScreen extends KitScreen {
             }
             case "distribution" -> {
                 return distribution.click(this, narrow(b), x, y, button);
-            }
-            case "fuel" -> {
-                return fuels.click(this, narrow(b), x, y, button);
             }
             default -> {
             }

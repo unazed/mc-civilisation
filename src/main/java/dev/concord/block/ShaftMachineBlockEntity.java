@@ -136,7 +136,8 @@ public class ShaftMachineBlockEntity extends MachineBlockEntity implements dev.c
         if (now.progress() == was.progress() && now.in()[0] == was.in()[0] && now.out()[0] == was.out()[0]) return;
         int used = was.in()[0] - now.in()[0], made = now.out()[0] - was.out()[0];
         if (level != null) {
-            dev.concord.settlement.Workshops.counted(level, worldPosition, inId, true, used);
+            String group = dev.concord.settlement.Groups.groupOf(inId); // the flow's import is the group
+            dev.concord.settlement.Workshops.counted(level, worldPosition, group != null ? group : inId, true, used);
             dev.concord.settlement.Workshops.counted(level, worldPosition, outId, false, made);
         }
         hold(IN, Planting.item(inId), now.in()[0]);

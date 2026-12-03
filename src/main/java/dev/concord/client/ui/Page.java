@@ -57,7 +57,7 @@ public interface Page {
 
     /** As above, cut so it stays told apart from the names shown beside it (see {@link #fit}). */
     /** Styled text cut to fit width, keeping its styling (a name partly in signs). */
-    static void text(GuiGraphics g, net.minecraft.client.gui.Font font, net.minecraft.network.chat.Component c, int x, int y, int width, int colour) {
+    public static void text(GuiGraphics g, net.minecraft.client.gui.Font font, net.minecraft.network.chat.Component c, int x, int y, int width, int colour) {
         if (font.width(c) <= width) {
             g.drawString(font, c, x, y, colour);
             return;

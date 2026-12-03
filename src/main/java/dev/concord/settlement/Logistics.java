@@ -240,7 +240,9 @@ public final class Logistics {
         if (Workshops.isWorkshop(level, structure)) {
             List<String> in = Workshops.imports(level, structure);
             if (in.contains(item)) return item;
-            return in.contains(FUEL) && Fuels.allowed(level, data, structure).contains(item) ? FUEL : null;
+            if (in.contains(FUEL) && Fuels.allowed(level, data, structure).contains(item)) return FUEL;
+            String g = Groups.groupOf(item);
+            return g != null && in.contains(g) && Groups.allowed(level, data, structure, g).contains(item) ? g : null;
         }
         if (Farms.isFarm(level, structure) && Planting.isSeed(item)) return item;
         if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock
@@ -748,7 +750,7 @@ public final class Logistics {
                     amount = Economy.mealsPerDay(level, data, s);
                     unit = "servings";
                 } else if (Workshops.isWorkshop(level, c)) {
-                    amount = good.equals(FUEL) ? Workshops.fuelRoom(level, data, c) : Workshops.roomFor(level, c, good);
+                    amount = Workshops.importRoom(level, data, c, good);
                 } else {
                     amount = seeds.getOrDefault(good, 0L);
                 }
@@ -865,14 +867,15 @@ public final class Logistics {
                 c -> Stockpile.open(level, c).map(sp -> sp.view().entries()).orElse(List.of()));
         List<dev.concord.network.AdminSnapshotPayload.LinkLine> lines = new ArrayList<>();
         for (String good : only) {
-            if (good.equals(FUEL)) {
-                java.util.Set<String> allowed = Fuels.allowed(level, data, structure);
+            if (good.equals(FUEL) || Groups.isGroup(good)) {
+                java.util.Collection<String> allowed = good.equals(FUEL) ? Fuels.allowed(level, data, structure)
+                        : Groups.allowed(level, data, structure, good);
                 int before = lines.size();
                 for (dev.concord.network.StockpileViewPayload.Entry e : there) {
                     String item = Planting.id(e.item().getItem());
                     if (e.count() > 0 && allowed.contains(item)) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(item, "HELD", 0, e.count()));
                 }
-                if (lines.size() == before) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(FUEL, "HELD", 0, 0));
+                if (lines.size() == before) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(good, "HELD", 0, 0));
             } else if (good.equals(FOOD)) {
                 List<dev.concord.network.StockpileViewPayload.Entry> food = new ArrayList<>();
                 long total = 0;

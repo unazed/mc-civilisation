@@ -28,13 +28,25 @@ public final class StaffView {
                 Staff::new);
     }
 
-    /** A fuel a structure could burn: its item id, the loaves one bakes, how many the stockpiles it takes from hold, and whether it's allowed. */
-    public record Fuel(String item, double loaves, long stock, boolean allowed) {
-        public static final StreamCodec<ByteBuf, Fuel> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8, Fuel::item,
-                ByteBufCodecs.DOUBLE, Fuel::loaves,
-                ByteBufCodecs.VAR_LONG, Fuel::stock,
-                ByteBufCodecs.BOOL, Fuel::allowed,
-                Fuel::new);
+    /** A grouped import's member: its item id, how many the stockpiles the structure takes from hold, whether it's allowed, and what it burns for (ticks; 0 if not fuel). */
+    public record Member(String item, long stock, boolean allowed, int burn) {
+        public static final StreamCodec<ByteBuf, Member> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Member::item,
+                ByteBufCodecs.VAR_LONG, Member::stock,
+                ByteBufCodecs.BOOL, Member::allowed,
+                ByteBufCodecs.VAR_INT, Member::burn,
+                Member::new);
+    }
+
+    /** A grouped import (its id, "concord:fuel") and its members, the allowed ones first in priority order. */
+    public record Group(String id, List<Member> members) {
+        public static final StreamCodec<ByteBuf, Group> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Group::id,
+                Member.STREAM_CODEC.apply(ByteBufCodecs.list()), Group::members,
+                Group::new);
+
+        public long allowedCount() {
+            return members.stream().filter(Member::allowed).count();
+        }
     }
 }

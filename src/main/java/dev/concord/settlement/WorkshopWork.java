@@ -159,7 +159,11 @@ public final class WorkshopWork {
         List<Tasks.Machine> ms = new ArrayList<>();
         Set<String> others = Workshops.claimedByOthers(level, house, v.id());
         Set<BlockPos> skipped = skipped(level);
-        String fuel = Workshops.fuelToFetch(level, data, s, house);
+        // A grouped import (fuel, crushables) is fetched as its first allowed member the stores have.
+        Map<String, String> fetch = new HashMap<>();
+        for (var e : plan.flow().edges()) {
+            if (Groups.isGroup(e.item())) fetch.computeIfAbsent(e.item(), g -> Workshops.toFetch(level, data, s, house, g));
+        }
         for (int i = 0; i < plan.machines().size(); i++) {
             BlockPos p = plan.machines().get(i);
             if (skipped.contains(p) || !(level.getBlockEntity(p) instanceof Machine m)) continue;
@@ -167,8 +171,8 @@ public final class WorkshopWork {
             Map<String, Integer> room = new HashMap<>();
             for (var e : plan.flow().edges()) {
                 if (!e.to().equals(plan.flow().machineGroups().get(i))) continue;
-                boolean isFuel = e.item().equals(Workshops.FUEL);
-                room.put(e.item(), isFuel ? (fuel == null ? 0 : m.room(fuel)) : m.room(e.item()));
+                String item = Groups.isGroup(e.item()) ? fetch.get(e.item()) : e.item();
+                room.put(e.item(), item == null ? 0 : m.room(item));
             }
             ms.add(new Tasks.Machine(mid, plan.flow().machineGroups().get(i), m.holds(), room, m.size(), m.hand(), m.ready(),
                     others.contains("work|" + mid)));
@@ -176,13 +180,12 @@ public final class WorkshopWork {
         Map<String, Long> stores = new HashMap<>();
         for (var e : plan.flow().edges()) {
             if (!e.from().startsWith("in:") || stores.containsKey(e.item())) continue;
-            boolean isFuel = e.item().equals(Workshops.FUEL);
-            stores.put(e.item(), isFuel ? (fuel == null ? 0 : Workshops.stored(level, data, s, house, fuel))
-                    : Workshops.stored(level, data, s, house, e.item()));
+            String item = Groups.isGroup(e.item()) ? fetch.get(e.item()) : e.item();
+            stores.put(e.item(), item == null ? 0 : Workshops.stored(level, data, s, house, item));
         }
         List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Workshops.carryLimit(), others);
         for (Tasks.Task t : board) {
-            moving = t.item().equals(Workshops.FUEL) ? fuel : t.item();
+            moving = Groups.isGroup(t.item()) ? fetch.get(t.item()) : t.item();
             if (moving != null && start(level, data, s, v, house, hands, at, t)) {
                 task = t;
                 Workshops.claim(level, house, v.id(), Tasks.claims(t));
