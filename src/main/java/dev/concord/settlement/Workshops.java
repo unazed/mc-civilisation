@@ -122,7 +122,34 @@ public final class Workshops {
                 }
             }
         }
-        return new dev.concord.sim.process.Flow.Machine(type, rs, power, fuel, burn);
+        // Fuel is one import whichever fuel is burnt (the owner's ask: it read oddly when it changed
+        // from coal to bituminous); its rate is as the fuel to be had now burns.
+        return new dev.concord.sim.process.Flow.Machine(type, rs, power, fuel == null ? null : FUEL, burn);
+    }
+
+    /** The flow's name for a heat machine's fuel, whichever of the allowed fuels it is. */
+    public static final String FUEL = "concord:fuel";
+
+    /** The allowed fuel a worker fetches: the longest-burning one the stores have, or null. */
+    public static String fuelToFetch(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
+        String best = null;
+        int lasts = 0;
+        for (String f : Bakehouses.fuels(level, data, controller)) {
+            int b = Bakehouses.burn(Planting.item(f));
+            if (b <= lasts || stored(level, data, s, controller, f) <= 0) continue;
+            best = f;
+            lasts = b;
+        }
+        return best;
+    }
+
+    /** How many of an item the stockpiles a workshop draws from hold. */
+    public static long stored(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String item) {
+        long n = 0;
+        for (Stockpile sp : Logistics.sources(level, data, s, controller, item)) {
+            for (var en : sp.view().entries()) if (Planting.id(en.item().getItem()).equals(item)) n += en.count();
+        }
+        return n;
     }
 
     /** The workshop's screen data. */
@@ -135,6 +162,7 @@ public final class Workshops {
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((k, v) -> {
             if (v > 0) stock.add(k);
         });
+        for (String f : Bakehouses.fuels(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
         List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
         for (BlockPos p : at) ms.add(machine(level, p, controller, stock));
         var flow = dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller));
@@ -429,6 +457,7 @@ public final class Workshops {
         if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((item, n) -> {
             if (n > 0) stock.add(item);
         });
+        for (String f : Bakehouses.fuels(level, data, controller)) if (stock.contains(f)) stock.add(FUEL);
         List<dev.concord.sim.process.Flow.Machine> ms = new ArrayList<>();
         for (BlockPos p : at) ms.add(machine(level, p, controller, stock));
         Plan plan = new Plan(at, dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller)));

@@ -812,6 +812,7 @@
   "concord.screen.workshop.tab.flow": "Flow",
   "concord.screen.workshop.tab.workers": "Workers",
   "concord.screen.workshop.tab.fuel": "Fuel",
+  "concord.screen.workshop.fuel": "Fuel",
   "concord.screen.workshop.planned": "plan %s ✎",
   "concord.screen.workshop.no_plan": "stock",
   "concord.screen.workshop.plan_tip": "Click to plan a rate a game hour; right-click to go back to what's in stock.",

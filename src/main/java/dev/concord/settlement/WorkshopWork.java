@@ -37,6 +37,8 @@ public final class WorkshopWork {
     private Phase phase;
     private Access.Destination target;
     private Tasks.Task task;
+    /** The item a task moves: its item, or for fuel the fuel fetched. */
+    private String moving;
     private BlockPos shop;
     private final ArrayDeque<Bakehouses.Fetch> fetches = new ArrayDeque<>();
     private final ArrayDeque<Logistics.Stop> stops = new ArrayDeque<>();
@@ -141,7 +143,7 @@ public final class WorkshopWork {
         // A task under way goes on: the fetch's next stop, or what's in hand into its machine.
         if (task != null && house != null) {
             if (!fetches.isEmpty()) return go(Phase.FETCH, fetches.peek().at());
-            if ((task.kind() == Tasks.Kind.FETCH || task.kind() == Tasks.Kind.MOVE) && holding(hands, task.item()) > 0) {
+            if ((task.kind() == Tasks.Kind.FETCH || task.kind() == Tasks.Kind.MOVE) && moving != null && holding(hands, moving) > 0) {
                 return go(Phase.PUT, Workshops.stand(level, house, pos(task.to())));
             }
         }
@@ -157,13 +159,16 @@ public final class WorkshopWork {
         List<Tasks.Machine> ms = new ArrayList<>();
         Set<String> others = Workshops.claimedByOthers(level, house, v.id());
         Set<BlockPos> skipped = skipped(level);
+        String fuel = Workshops.fuelToFetch(level, data, s, house);
         for (int i = 0; i < plan.machines().size(); i++) {
             BlockPos p = plan.machines().get(i);
             if (skipped.contains(p) || !(level.getBlockEntity(p) instanceof Machine m)) continue;
             String mid = String.valueOf(p.asLong());
             Map<String, Integer> room = new HashMap<>();
             for (var e : plan.flow().edges()) {
-                if (e.to().equals(plan.flow().machineGroups().get(i))) room.put(e.item(), m.room(e.item()));
+                if (!e.to().equals(plan.flow().machineGroups().get(i))) continue;
+                boolean isFuel = e.item().equals(Workshops.FUEL);
+                room.put(e.item(), isFuel ? (fuel == null ? 0 : m.room(fuel)) : m.room(e.item()));
             }
             ms.add(new Tasks.Machine(mid, plan.flow().machineGroups().get(i), m.holds(), room, m.size(), m.hand(), m.ready(),
                     others.contains("work|" + mid)));
@@ -171,15 +176,14 @@ public final class WorkshopWork {
         Map<String, Long> stores = new HashMap<>();
         for (var e : plan.flow().edges()) {
             if (!e.from().startsWith("in:") || stores.containsKey(e.item())) continue;
-            long n = 0;
-            for (Stockpile sp : Logistics.sources(level, data, s, house, e.item())) {
-                for (var en : sp.view().entries()) if (id(en.item().getItem()).equals(e.item())) n += en.count();
-            }
-            stores.put(e.item(), n);
+            boolean isFuel = e.item().equals(Workshops.FUEL);
+            stores.put(e.item(), isFuel ? (fuel == null ? 0 : Workshops.stored(level, data, s, house, fuel))
+                    : Workshops.stored(level, data, s, house, e.item()));
         }
         List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Bakehouses.carryLimit(), others);
         for (Tasks.Task t : board) {
-            if (start(level, data, s, v, house, hands, at, t)) {
+            moving = t.item().equals(Workshops.FUEL) ? fuel : t.item();
+            if (moving != null && start(level, data, s, v, house, hands, at, t)) {
                 task = t;
                 Workshops.claim(level, house, v.id(), Tasks.claims(t));
                 return true;
@@ -195,8 +199,8 @@ public final class WorkshopWork {
             case FETCH -> {
                 fetches.clear();
                 int want = Math.min(t.amount(), handsFree(hands));
-                Item it = item(t.item());
-                for (BlockPos c : Logistics.sourcePlaces(level, data, s, house, t.item())) {
+                Item it = item(moving);
+                for (BlockPos c : Logistics.sourcePlaces(level, data, s, house, moving)) {
                     if (want <= 0) break;
                     var sp = Stockpile.open(level, c);
                     Access.Destination by = sp.isEmpty() ? null : Jobs.stockpileDestination(level, data, s, c);
@@ -253,10 +257,10 @@ public final class WorkshopWork {
             case PUT -> {
                 Machine m = task == null ? null : machine(level, task.to());
                 if (m != null) {
-                    int have = holding(hands, task.item());
-                    int in = m.put(new ItemStack(item(task.item()), have));
+                    int have = moving == null ? 0 : holding(hands, moving);
+                    int in = have <= 0 ? 0 : m.put(new ItemStack(item(moving), have));
                     if (in > 0) {
-                        hands.uncarry(item(task.item()), in);
+                        hands.uncarry(item(moving), in);
                         hands.gesture();
                     }
                 }

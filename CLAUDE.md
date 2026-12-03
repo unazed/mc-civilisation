@@ -649,7 +649,10 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   `Flow.Machine` carries the fuel it burns (the workshop's longest-burning allowed fuel in stock,
   `Bakehouses.fuels` by controller) and its burn; a heat recipe then takes burn ÷ that a batch as an
   input, so fuel is an import, fetched like any other (an oven's room for fuel is only what it's
-  short of for its flour and 4 loaves more). 3c (part): the workshop screen has tabs (Flow,
+  short of for its flour and 4 loaves more). Fuel is one import, `Workshops.FUEL` ("concord:fuel", shown as
+  "Fuel"), whichever allowed fuel it is (the owner's ask: the item it named kept changing); a worker
+  fetches the longest-burning allowed fuel the stores have (`Workshops.fuelToFetch`), and the oven
+  counts the fuel items it lights for the measured rate. 3c (part): the workshop screen has tabs (Flow,
   Workers, Fuel; `WorkshopViewPayload.Staff` reuses the bakehouse's Worker and Fuel rows; a fuel's tick
   goes through `FuelPayload` to `Workshops.allow` when it's a workshop) and the header counts workers
   against wanted. Graph columns can sit further apart (`Graph.spacing`; the workshop's 80) so rate

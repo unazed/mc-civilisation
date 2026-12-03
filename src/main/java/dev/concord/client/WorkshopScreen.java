@@ -111,6 +111,7 @@ public class WorkshopScreen extends KitScreen {
     }
 
     private static String itemName(String id) {
+        if (id.equals("concord:fuel")) return Component.translatable("concord.screen.workshop.fuel").getString();
         return ClientState.goodName(id).getString();
     }
 
