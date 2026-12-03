@@ -22,12 +22,24 @@ public final class FlueGraph {
     public static final double GRATE_BORE = 0.15, GRATE_LOSS = 650;
     private static final int SPACING = 8;
 
+    /**
+     * A damper plate's loss coefficient at an opening (0 to 1): about 0.5 wide open, climbing steeply
+     * as it closes (½ open about 200, ¼ about 1800, so a fire on it gets roughly 87% and 50% of its
+     * air); infinite shut.
+     */
+    public static double damper(double open) {
+        if (open >= 1) return 0;
+        if (open <= 0) return Double.POSITIVE_INFINITY;
+        double r = (1 - open) / open;
+        return 0.5 + 200 * r * r;
+    }
+
     /** A flue cell: its bore (m) and how far its damper is open (0 to 1). */
     public record Cell(double bore, double open) {
     }
 
-    /** One pipe as built: its ends (cells; a firebox's cell for its outlet), length (m), bore, damper, and the cells inside it. */
-    private record Run(long a, long b, int length, double bore, double open, List<Long> inner) {
+    /** One pipe as built: its ends (cells; a firebox's cell for its outlet), length (m), bore, its dampers' loss, and the cells inside it. */
+    private record Run(long a, long b, int length, double bore, double loss, List<Long> inner) {
     }
 
     /** The network and where everything is in it. */
@@ -99,7 +111,7 @@ public final class FlueGraph {
         }
         List<Run> runs;
         while (true) {
-            runs = runs(cells, fireboxes, links, keys);
+            runs = runs(cells, fireboxes, links, keys, open);
             Set<Long> covered = new HashSet<>(keys);
             for (Run r : runs) covered.addAll(r.inner());
             Long stray = null;
@@ -110,14 +122,18 @@ public final class FlueGraph {
             if (stray == null) break;
             keys.add(stray); // a ring with no key cell
         }
-        // Vents: an end cell breathes through the face opposite its only neighbour.
+        // Vents: an end cell breathes through the face opposite its only neighbour (its own damper goes there).
         Map<Long, Long> vent = new HashMap<>();
+        Map<Long, Double> ventLoss = new HashMap<>();
         for (long c : keys) {
             List<Long> ns = links.get(c);
             if (ns.size() != 1) continue;
             long o = ns.get(0);
             long face = step(c, x(c) - x(o), y(c) - y(o), z(c) - z(o));
-            if (open.test(face)) vent.put(c, face);
+            if (open.test(face)) {
+                vent.put(c, face);
+                ventLoss.put(c, damper(cells.get(c).open()));
+            }
         }
         Map<Long, Double> volume = new HashMap<>(), wall = new HashMap<>();
         for (Run r : runs) {
@@ -151,7 +167,7 @@ public final class FlueGraph {
         for (Run r : runs) {
             int p = net.pipe(node.get(r.a()), node.get(r.b()), r.length(), r.bore());
             net.roughness(p, 2.6e-4); // cast iron
-            if (r.open() < 1) net.valve(p, r.open());
+            shut(net, p, r.loss(), 0);
             for (long c : r.inner()) out.at.put(c, new int[]{node.get(r.a()), p});
             for (long end : new long[]{r.a(), r.b()}) {
                 int[] a = out.at.get(end);
@@ -163,8 +179,7 @@ public final class FlueGraph {
             double bore = cells.get(c).bore();
             int v = net.open(y(c) + 0.5 + 0.5 * (y(e.getValue()) - y(c)));
             int p = net.pipe(node.get(c), v, 0.5, bore);
-            net.minorLoss(p, 1); // what leaves a pipe's end
-            if (cells.get(c).open() < 1) net.valve(p, cells.get(c).open());
+            shut(net, p, ventLoss.getOrDefault(c, 0.0), 1); // 1: what leaves a pipe's end
             out.vents.put(e.getValue(), p);
             out.wall.merge(node.get(c), Math.PI * bore * 0.25, Double::sum);
             int[] a = out.at.get(c);
@@ -173,32 +188,50 @@ public final class FlueGraph {
         return out;
     }
 
-    private static List<Run> runs(Map<Long, Cell> cells, Set<Long> fireboxes, Map<Long, List<Long>> links, Set<Long> keys) {
+    /** A pipe's minor losses: its own plus its dampers'; shut by a damper, closed. */
+    private static void shut(FluidNetwork net, int p, double dampers, double own) {
+        if (Double.isInfinite(dampers)) net.valve(p, 0);
+        else net.minorLoss(p, own + dampers);
+    }
+
+    /** Whether a key cell would vent (its damper then belongs to the vent). */
+    private static boolean vents(long c, Map<Long, List<Long>> links, LongPredicate open) {
+        List<Long> ns = links.get(c);
+        if (ns.size() != 1) return false;
+        long o = ns.get(0);
+        return open.test(step(c, x(c) - x(o), y(c) - y(o), z(c) - z(o)));
+    }
+
+    private static List<Run> runs(Map<Long, Cell> cells, Set<Long> fireboxes, Map<Long, List<Long>> links, Set<Long> keys, LongPredicate vent) {
         List<Run> runs = new ArrayList<>();
         Set<String> done = new HashSet<>();
+        // Each damper counts once: a key cell's in the first pipe leaving it, unless it vents.
+        Set<Long> counted = new HashSet<>();
+        for (long k : keys) if (vents(k, links, vent)) counted.add(k);
         for (long k : keys) {
             for (long first : links.get(k)) {
                 if (fireboxes.contains(first)) {
-                    runs.add(new Run(first, k, 1, cells.get(k).bore(), cells.get(k).open(), List.of()));
+                    runs.add(new Run(first, k, 1, cells.get(k).bore(), counted.add(k) ? damper(cells.get(k).open()) : 0, List.of()));
                     continue;
                 }
                 if (done.contains(k + ">" + first)) continue;
                 List<Long> inner = new ArrayList<>();
                 long prev = k, cur = first;
-                double open = Math.min(cells.get(k).open(), cells.get(cur).open());
+                double loss = counted.add(k) ? damper(cells.get(k).open()) : 0;
                 int length = 1;
                 while (!keys.contains(cur)) {
                     inner.add(cur);
+                    loss += damper(cells.get(cur).open());
                     long next = cur;
                     for (long q : links.get(cur)) if (q != prev) next = q;
                     prev = cur;
                     cur = next;
-                    open = Math.min(open, cells.get(cur).open());
                     length++;
                 }
                 done.add(k + ">" + first);
                 done.add(cur + ">" + prev);
-                runs.add(new Run(k, cur, length, cells.get(k).bore(), open, inner));
+                if (counted.add(cur)) loss += damper(cells.get(cur).open());
+                runs.add(new Run(k, cur, length, cells.get(k).bore(), loss, inner));
             }
         }
         return runs;

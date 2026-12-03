@@ -42,10 +42,14 @@ class FlueGraphTest {
     }
 
     @Test
-    void aCappedChimneyOrAShutDamperDrawsNothing() {
+    void aCappedChimneyOrAShutDamperDrawsNothingAndOnePartOpenDrawsLess() {
         assertEquals(0, air(5, 0.2, 1, 900, true), 1e-5);
         assertEquals(0, air(5, 0.2, 0, 900, false), 1e-5);
-        assertTrue(air(5, 0.2, 0.25, 900, false) < air(5, 0.2, 1, 900, false));
+        double full = air(5, 0.2, 1, 900, false);
+        double half = air(5, 0.2, 0.5, 900, false) / full, quarter = air(5, 0.2, 0.25, 900, false) / full;
+        System.out.println("damper half " + half + ", quarter " + quarter);
+        assertTrue(half > 0.8 && half < 0.95, "" + half);
+        assertTrue(quarter > 0.35 && quarter < 0.65, "" + quarter);
     }
 
     @Test
