@@ -31,7 +31,7 @@ public final class RoomScanner {
     /** TOO_BIG: the fill hit the size limit before finding walls all round (say, a cave). */
     public enum Outcome { ENCLOSED, LEAKS, TOO_BIG, NO_DOOR, NO_SPACE }
 
-    /** cells holds the room's open cells (packed with {@link #pack}) when the outcome is ENCLOSED, else is empty. */
+    /** cells holds the room's open cells (packed with {@link #pack}) when the outcome is ENCLOSED or NO_DOOR, else is empty. */
     public record Result(Outcome outcome, int volume, int doors, Set<Long> cells) {
         public Result(Outcome outcome, int volume, int doors) {
             this(outcome, volume, doors, Set.of());
@@ -89,7 +89,7 @@ public final class RoomScanner {
             }
         }
         if (doors.isEmpty()) {
-            return new Result(Outcome.NO_DOOR, seen.size(), 0);
+            return new Result(Outcome.NO_DOOR, seen.size(), 0, seen); // its cells too: heat and smoke don't need a door
         }
         return new Result(Outcome.ENCLOSED, seen.size(), doors.size(), seen);
     }
