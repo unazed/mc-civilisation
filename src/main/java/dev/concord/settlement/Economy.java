@@ -524,7 +524,7 @@ public final class Economy {
             se.mealValue += k * each;
             se.mealMeals += k * lot.points() / mealPoints();
             if (ate.length() > 0) ate.append(", ");
-            ate.append(k).append(" ").append(got.getHoverName().getString()).append(" (").append(fmt(lot.portion())).append("/serving)");
+            ate.append(k).append(" ").append(got.getHoverName().getString());
             return new Taken(k, each);
         }
     }
@@ -575,19 +575,7 @@ public final class Economy {
         se.meal(Math.floorDiv(level.getGameTime() - settlementOffset(s), 1000L), Sittings.given(t));
         if (total <= 0) return; // nobody was hungry enough to sit down
         if (DebugLog.ENABLED) {
-            Map<String, String> names = new HashMap<>();
-            for (VillagerRecord v : due) names.put(v.id().toString(), v.name());
-            StringBuilder shares = new StringBuilder();
-            int eaters = 0;
-            for (Trace.Diner d : t.diners()) {
-                if (d.want() <= 0) continue;
-                if (eaters++ > 0) shares.append(", ");
-                shares.append(names.get(d.villager())).append(" ").append(fmt(d.share())).append("/").append(fmt(d.want())).append(" (")
-                        .append(Math.round(d.score() * 100)).append("%)");
-            }
-            DebugLog.log(level.getServer(), "meal", s.name() + ": " + fmt(total) + " servings for " + eaters
-                    + ", had " + fmt(t.carryServings()) + " carried + ate " + (pantry.ate.length() == 0 ? "nothing" : pantry.ate)
-                    + "; " + t.portioning() + " → " + shares + "; " + fmt(t.leftServings()) + " servings carried over");
+            DebugLog.log(level.getServer(), "meal", "ate " + (pantry.ate.length() == 0 ? "nothing" : pantry.ate));
         }
         if (Sittings.wentShort(t)) {
             Villagers.tellOwner(level, data, s, Component.translatable("concord.meals.short", s.name(),
