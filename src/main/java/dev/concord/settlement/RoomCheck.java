@@ -15,24 +15,27 @@ public final class RoomCheck {
     }
 
     /**
-     * Tries every open face of the controller and returns the first enclosed room found,
-     * so a controller can sit in a wall with only one face inside. If none is enclosed,
-     * returns the most informative failure.
+     * Tries every open face of the controller and returns the largest enclosed room found, so a
+     * controller can sit in a wall with only one face inside, and one in a corner by a small sealed
+     * gap (beside a door) takes the room it's in rather than the gap. A face whose start is in a room
+     * already found isn't scanned again. If none is enclosed, returns the most informative failure.
      */
     public static RoomScanner.Result around(Level level, BlockPos controller, int maxVolume) {
         RoomScanner.CellQuery query = (x, y, z) -> cellAt(level, new BlockPos(x, y, z));
-        RoomScanner.Result best = new RoomScanner.Result(RoomScanner.Outcome.NO_SPACE, 0, 0);
+        RoomScanner.Result best = new RoomScanner.Result(RoomScanner.Outcome.NO_SPACE, 0, 0), room = null;
         for (Direction d : Direction.values()) {
             BlockPos start = controller.relative(d);
+            if (room != null && room.cells().contains(RoomScanner.pack(start.getX(), start.getY(), start.getZ()))) continue;
             RoomScanner.Result r = RoomScanner.scan(query, start.getX(), start.getY(), start.getZ(), maxVolume);
             if (r.ok()) {
-                return r;
+                if (room == null || r.volume() > room.volume()) room = r;
+                continue;
             }
             if (rank(r.outcome()) > rank(best.outcome())) {
                 best = r;
             }
         }
-        return best;
+        return room != null ? room : best;
     }
 
     /** NO_DOOR means the walls were fine, so it's the most useful failure to report. */
