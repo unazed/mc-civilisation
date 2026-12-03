@@ -138,9 +138,10 @@ public class WorkshopScreen extends KitScreen {
                 .bounds(width / 2 - 75, height - 28, 150, 20).build());
     }
 
-    private static String itemName(String id) {
-        if (id.equals("concord:fuel")) return Component.translatable("concord.screen.workshop.fuel").getString();
-        return ClientState.goodName(id).getString();
+    /** A good's name as the player reads it (a mineral partly in signs), or "Fuel". Build onto it from Component.empty(). */
+    private static Component itemName(String id) {
+        if (id.equals("concord:fuel")) return Component.translatable("concord.screen.workshop.fuel");
+        return ClientState.goodName(id);
     }
 
     private static String blockName(String id) {
@@ -198,23 +199,27 @@ public class WorkshopScreen extends KitScreen {
             int c = col.get(n.id()), r = rows.merge(c, 1, Integer::sum) - 1;
             cells.put(n.id(), new Layout.Cell(c, r));
             String title, sub, note = null;
+            Component titleText = null, subText = null;
             switch (n.kind()) {
                 case "group" -> {
                     title = Math.round(n.num(0)) + " × " + blockName(n.label());
-                    sub = n.output().isEmpty() ? "" : "→ " + itemName(n.output());
+                    sub = n.output().isEmpty() ? "" : "→ " + itemName(n.output()).getString();
+                    if (!n.output().isEmpty()) subText = Component.empty().append("→ ").append(itemName(n.output()));
                 }
                 case "in" -> {
-                    title = itemName(n.label());
+                    titleText = itemName(n.label());
+                    title = titleText.getString();
                     sub = n.num(2) >= 0 ? Component.translatable("concord.screen.workshop.planned", rate(n.num(2))).getString()
                             : Component.translatable("concord.screen.workshop.import").getString();
                     if (n.num(1) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
                 }
                 default -> {
-                    title = itemName(n.label());
+                    titleText = itemName(n.label());
+                    title = titleText.getString();
                     sub = Component.translatable("concord.screen.workshop.export").getString();
                 }
             }
-            nodes.add(new Graph.Node(n.id(), c, r, title, sub, n.kind().equals("group"), note));
+            nodes.add(new Graph.Node(n.id(), c, r, title, sub, n.kind().equals("group"), note, false, titleText, subText));
         }
         List<Routes.Link> lines = new ArrayList<>();
         List<Link> kept = new ArrayList<>();
@@ -265,7 +270,7 @@ public class WorkshopScreen extends KitScreen {
         }
         if (!h.problems().isEmpty()) {
             Component worst = problem(h.problems().get(0));
-            String text = "⚠ " + worst.getString();
+            Component text = Component.empty().append("⚠ ").append(worst);
             g.drawString(font, text, MARGIN, 38, AMBER);
             List<Component> all = new ArrayList<>();
             for (String p : h.problems()) all.add(problem(p));
@@ -330,7 +335,7 @@ public class WorkshopScreen extends KitScreen {
                 g.drawString(font, Math.round(n.num(0)) + " × " + blockName(n.label()), x, y, GOLD);
                 y += 14;
                 if (!n.output().isEmpty()) {
-                    g.drawString(font, "→ " + itemName(n.output()), x, y, WHITE);
+                    g.drawString(font, Component.empty().append("→ ").append(itemName(n.output())), x, y, WHITE);
                     y += 12;
                 }
                 List<String> efforts = new ArrayList<>();

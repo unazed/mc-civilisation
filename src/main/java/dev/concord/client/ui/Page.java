@@ -56,6 +56,17 @@ public interface Page {
     }
 
     /** As above, cut so it stays told apart from the names shown beside it (see {@link #fit}). */
+    /** Styled text cut to fit width, keeping its styling (a name partly in signs). */
+    static void text(GuiGraphics g, net.minecraft.client.gui.Font font, net.minecraft.network.chat.Component c, int x, int y, int width, int colour) {
+        if (font.width(c) <= width) {
+            g.drawString(font, c, x, y, colour);
+            return;
+        }
+        net.minecraft.network.chat.FormattedText cut = font.substrByWidth(c, Math.max(0, width - font.width("…")));
+        g.drawString(font, net.minecraft.locale.Language.getInstance().getVisualOrder(
+                net.minecraft.network.chat.FormattedText.composite(cut, net.minecraft.network.chat.FormattedText.of("…"))), x, y, colour);
+    }
+
     static void text(GuiGraphics g, net.minecraft.client.gui.Font font, String s, int x, int y, int width, int colour,
                      java.util.Collection<String> beside) {
         g.drawString(font, fit(font, s, width, beside), x, y, colour);

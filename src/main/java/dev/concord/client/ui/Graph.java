@@ -25,8 +25,15 @@ public final class Graph {
     /**
      * filled: drawn solid (hollow otherwise). note: a line under the node in amber, which also
      * outlines it (null for none). hidden: its title and sub are drawn in the enchanting table's signs.
+     * titleText, subText: drawn instead of title and sub when given, with their own styling (a
+     * good's name partly in signs); title stays the plain text for fitting beside neighbours.
      */
-    public record Node(String id, int col, int row, String title, String sub, boolean filled, String note, boolean hidden) {
+    public record Node(String id, int col, int row, String title, String sub, boolean filled, String note, boolean hidden,
+                       net.minecraft.network.chat.Component titleText, net.minecraft.network.chat.Component subText) {
+        public Node(String id, int col, int row, String title, String sub, boolean filled, String note, boolean hidden) {
+            this(id, col, row, title, sub, filled, note, hidden, null, null);
+        }
+
         public Node(String id, int col, int row, String title, String sub, boolean filled, String note) {
             this(id, col, row, title, sub, filled, note, false);
         }
@@ -278,8 +285,10 @@ public final class Graph {
                 g.drawString(font, dev.concord.Glyphs.of(n.sub()), b.x() + 4, b.y() + 13, DIM);
                 g.disableScissor();
             } else {
-                Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, dim ? DIM : WHITE, titles);
-                Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, dim ? DIM : GREY);
+                if (n.titleText() != null) Page.text(g, font, n.titleText(), b.x() + 4, b.y() + 3, b.w() - 8, dim ? DIM : WHITE);
+                else Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, dim ? DIM : WHITE, titles);
+                if (n.subText() != null) Page.text(g, font, n.subText(), b.x() + 4, b.y() + 13, b.w() - 8, dim ? DIM : GREY);
+                else Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, dim ? DIM : GREY);
             }
             if (n.note() != null) g.drawString(font, n.note(), b.x() + b.w() / 2 - font.width(n.note()) / 2, b.bottom() + 2, AMBER);
         }
