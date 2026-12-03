@@ -1,7 +1,50 @@
 {
-  "parent": "minecraft:block/orientable_vertical",
+  "parent": "minecraft:block/block",
   "textures": {
-    "front": "minecraft:block/piston_inner",
-    "side": "minecraft:block/blast_furnace_side"
-  }
+    "out": "concord:block/pump_outlet",
+    "in": "concord:block/pump_inlet",
+    "axle": "concord:block/pump_axle_up",
+    "side": "concord:block/pump_side_up",
+    "particle": "concord:block/pump_side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#out",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#in",
+          "cullface": "down"
+        },
+        "east": {
+          "texture": "#axle",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#axle",
+          "cullface": "west"
+        },
+        "north": {
+          "texture": "#side",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#side",
+          "cullface": "south"
+        }
+      }
+    }
+  ]
 }

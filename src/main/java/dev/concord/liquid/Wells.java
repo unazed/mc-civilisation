@@ -71,10 +71,15 @@ public final class Wells {
         return Aquifer.rest(d[0], water(level, chunk).site().recharge(), (level.getGameTime() - d[1]) / 20.0);
     }
 
-    /** Draws so much from a chunk's store (kg) over dt (s), with its recharge coming back in. */
-    public static void draw(ServerLevel level, ChunkPos chunk, double kg, double dt) {
-        double now = Aquifer.step(deficit(level, chunk), kg, water(level, chunk).site().recharge(), dt);
+    /** Draws so much from a chunk's store (kg; less than 0 puts it back). What's refilled since it was last looked at is already in its deficit. */
+    public static void draw(ServerLevel level, ChunkPos chunk, double kg) {
+        double now = Aquifer.step(deficit(level, chunk), kg, water(level, chunk).site().recharge(), 0);
         ConcordData.get(level.getServer()).setAquifer(SettlementService.dimensionId(level), chunk.toLong(), now, level.getGameTime());
+    }
+
+    /** How the ground under a chunk resists giving a well its water now (Pa a kg/s of a liquid this dense). */
+    public static double seep(ServerLevel level, ChunkPos chunk, double density) {
+        return Aquifer.seep(water(level, chunk).site(), deficit(level, chunk), density);
     }
 
     /** The height of the water under a chunk now (y, m). */

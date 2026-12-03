@@ -11,6 +11,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public class PumpBlockEntity extends dev.concord.power.KineticBlockEntity {
     private double pascals;
     private double charged = -1;
+    /** Its inlet's pressure as its suction feels it (Pa gauge), NaN until its network first says. */
+    private double felt = Double.NaN;
 
     public PumpBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.PUMP_ENTITY.get(), pos, state);
@@ -23,6 +25,12 @@ public class PumpBlockEntity extends dev.concord.power.KineticBlockEntity {
 
     public double pushing() {
         return pascals;
+    }
+
+    /** Takes its inlet's pressure now (Pa gauge) over dt (s), and hands back what its suction feels of it. */
+    public double feel(double inletGauge, double dt) {
+        felt = dev.concord.sim.flows.Pumping.felt(felt, inletGauge, dt);
+        return felt;
     }
 
     /** The torque pumping takes off its shaft (N·m). */

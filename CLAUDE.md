@@ -773,14 +773,25 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   (0.5 L a turn, `set` from the shaft's speed, `suction` losing flow past 6 m of lift and none at 8,
   `torque` = Δp × displacement ÷ 2π ÷ 0.85, so a shut valve loads the shaft too). In the solver it's
   `FluidNetwork.displacement(pipe, set, STIFFNESS)`: a push k(set − Q), linear in the flow, so it's taken
-  in with the resistance (6 MPa a kg/s); `head(pipe)` reads it. `PipeGraph` makes a pump two 1 L junctions
+  in with the resistance (6 MPa a kg/s); `head(pipe)` reads it. Its suction goes by its inlet's pressure
+  averaged over a second (`Pumping.felt`, kept by `PumpBlockEntity.feel`): fed back raw, a tick's kick from
+  its own change of flow was past the whole 6 to 8 m band and it switched off and on every tick. A one-way
+  pipe pushing backwards is shut inside `FluidNetwork.step`'s solve (not zeroed after it, which left the
+  node behind a stopped pump at −1 MPa, so no pump ever primed from rest); test pumps through
+  `PumpTest.drive`, which runs the game's loop, not by setting `displacement` alone. `PipeGraph` makes a pump two 1 L junctions
   with a one-way pipe between, joined only on its inlet and outlet faces (stand-in keys). Liquids sets it
   every tick from `PumpBlockEntity.turning()` and tells it what it pushes; the shaft load goes on once a
   second when it's moved. Whichever is weaker gives: a pipe bursts (`rating`) or the shaft shears (150 N·m,
   about 1.6 MPa). Wells: each chunk's aquifer (`sim/flows/Aquifer`, owner's call: recharge, not a stock)
   is a table `Wells.water` (the generator's ground at the chunk's middle, not as built, minus a depth from
   noise and the biome's wetness) and a 200 m³ store; drawing it drops the water up to 8 m, refilling at
-  recharge × the share missing (`rest` in closed form while unwatched). `ConcordData.aquifers` keeps what's
+  recharge × the share missing (`rest` in closed form while unwatched). A well gives by how far it's drawn
+  down (the owner's call, kept gentle): the ground's water seeps into the well's own (`PipeGraph.Well.resistance`,
+  a bore junction behind a pipe with `FluidNetwork.resistance`) at `Aquifer.given` kg/s a metre, (1 + 6 ×
+  recharge) × the share of the store left, so drawn hard its water stands under the water around it (the pump
+  feels that as lift) and an emptying store gives less, down to about what refills it however deep the pump.
+  What it gives is the seep pipe's flow, in less out (`Liquids.wells`, which sets the resistance each second).
+  A tank or intake straight against a pump's inlet or outlet joins it. `ConcordData.aquifers` keeps what's
   missing, per chunk. A well head (`block/WellBlock`) sits over a shaft open (no full block, or a pump) straight
   down, and is a riser: a pipe cell joining only above and below (`PipeGraph.Cell.vertical`), so a pump on
   top draws up through it. Pipe cells in its column whose floor is under the water draw from a fixed node at the water's surface (`PipeGraph.Well`),

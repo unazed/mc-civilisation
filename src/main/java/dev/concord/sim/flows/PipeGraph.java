@@ -38,9 +38,19 @@ public final class PipeGraph {
     public record Pump(int[] in, int[] out, double bore) {
     }
 
-    /** A well's water: the height of its surface (m) and what it carries. */
-    public record Well(double level, double[] shares) {
+    /**
+     * A well's water: the height of its surface (m), what it carries, and how the ground resists giving
+     * it (Pa a kg/s; 0: it gives whatever's asked). With a resistance the pipes draw from the well's
+     * own water, which the ground's water seeps into: drawn hard it stands lower than the water around it.
+     */
+    public record Well(double level, double[] shares, double resistance) {
+        public Well(double level, double[] shares) {
+            this(level, shares, 0);
+        }
     }
+
+    /** The water standing in a well's shaft, as a volume (m³). */
+    private static final double BORE = 0.05;
 
     private record Run(long a, long b, int length, double bore, double open, List<Long> inner) {
     }
@@ -55,6 +65,8 @@ public final class PipeGraph {
         public final Map<Long, Integer> intake = new HashMap<>();
         /** A pump's pipe (inlet to outlet), and a well's fixed node, by their cells. */
         public final Map<Long, Integer> pump = new HashMap<>(), well = new HashMap<>();
+        /** A well with a resistance: its own water's node and the pipe the ground's water seeps in by (flow in positive), by its cell. */
+        public final Map<Long, Integer> wellBore = new HashMap<>(), seep = new HashMap<>();
         /** A spilling end: the open cell it spills into, and its pipe (flow out positive). */
         public final Map<Long, Integer> spills = new HashMap<>();
         /** Each pipe's cells in order from its first end to its second, and each pipe's bore. */
@@ -93,7 +105,8 @@ public final class PipeGraph {
     /**
      * As above, with pumps (by cell) and wells (by their head's cell): wellPipes maps each pipe cell
      * standing in a well's water to that well. A pipe on a pump's inlet or outlet face joins it there
-     * (a pump is two small volumes with the pump between them); a pipe in a well's water draws from it.
+     * (a pump is two small volumes with the pump between them), and so does a tank or an intake set
+     * straight against one; a pipe in a well's water draws from it.
      */
     public static Built build(Fluid fluid, Map<Long, Cell> pipes, Map<Long, Tank> tanks, Map<Long, Long> tankCells,
                               Map<Long, Intake> intakes, Map<Long, Pump> pumps, Map<Long, Well> wells, Map<Long, Long> wellPipes,
@@ -197,9 +210,34 @@ public final class PipeGraph {
             Well w = e.getValue();
             int n = net.open(w.level());
             if (w.shares() != null) net.shares(n, w.shares());
-            node.put(wellKey.get(e.getKey()), n);
             out.well.put(e.getKey(), n);
             out.cellOf.put(n, e.getKey());
+            if (w.resistance() > 0) {
+                int bore = net.junction(BORE, w.level());
+                if (w.shares() != null) net.shares(bore, w.shares());
+                int seep = net.pipe(n, bore, 1, 1);
+                net.resistance(seep, w.resistance());
+                out.wellBore.put(e.getKey(), bore);
+                out.seep.put(e.getKey(), seep);
+                out.cellOf.put(bore, e.getKey());
+                n = bore;
+            }
+            node.put(wellKey.get(e.getKey()), n);
+        }
+        // A tank or an intake straight against a pump's inlet or outlet: joined by the pump's own stub.
+        for (var e : pumps.entrySet()) {
+            long c = e.getKey();
+            Pump pm = e.getValue();
+            for (boolean inlet : new boolean[]{true, false}) {
+                int[] d = inlet ? pm.in() : pm.out();
+                long q = step(c, d[0], d[1], d[2]);
+                Integer other = tankCells.containsKey(q) ? node.get(tankCells.get(q)) : intakes.containsKey(q) ? node.get(q) : null;
+                if (other == null) continue;
+                int mine = node.get(inlet ? inKey.get(c) : outKey.get(c));
+                int p = inlet ? net.pipe(other, mine, 0.5, pm.bore()) : net.pipe(mine, other, 0.5, pm.bore());
+                out.bore.put(p, pm.bore());
+                out.path.put(p, inlet ? List.of(q, c) : List.of(c, q));
+            }
         }
         for (long k : keys) {
             int n = net.junction(Math.max(1e-4, volume.getOrDefault(k, 0.0)), y(k) + 0.5);

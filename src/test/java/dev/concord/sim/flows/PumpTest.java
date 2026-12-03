@@ -20,17 +20,105 @@ class PumpTest {
 
     /** A well at y 60 (water 0.5 m over its lowest pipe), pipe up to a pump at 64, pipe on up into a tank at 70. */
     private static PipeGraph.Built lift(double open) {
+        return lift(open, 61, 0.05);
+    }
+
+    /** As above with the well's water at a height (its lowest pipe under it) and the pipes' bore. */
+    private static PipeGraph.Built lift(double open, double water, double bore) {
         Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
-        for (int y = 60; y <= 63; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1));
-        for (int y = 65; y <= 69; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, y == 67 ? open : 1));
+        int low = (int) Math.floor(water) - 1;
+        for (int y = low; y <= 63; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(bore, 1));
+        for (int y = 65; y <= 69; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(bore, y == 67 ? open : 1));
         Map<Long, PipeGraph.Tank> tanks = Map.of(c(0, 70, 0), new PipeGraph.Tank(70, 4, 0, 288, null));
         Map<Long, Long> cells = new HashMap<>();
         for (int y = 70; y < 74; y++) cells.put(c(0, y, 0), c(0, 70, 0));
         Map<Long, PipeGraph.Pump> pumps = Map.of(c(0, 64, 0), new PipeGraph.Pump(new int[]{0, -1, 0}, new int[]{0, 1, 0}, 0.05));
         long head = c(5, 80, 5);
-        Map<Long, PipeGraph.Well> wells = Map.of(head, new PipeGraph.Well(61, null));
-        Map<Long, Long> wet = Map.of(c(0, 60, 0), head);
+        Map<Long, PipeGraph.Well> wells = Map.of(head, new PipeGraph.Well(water, null));
+        Map<Long, Long> wet = Map.of(c(0, low, 0), head);
         return PipeGraph.build(Fluid.WATER, pipes, tanks, cells, Map.of(), pumps, wells, wet, p -> false, 288);
+    }
+
+    /**
+     * Runs a pump the way the game does: each tick it's set from its shaft's speed (rad/s at a time, s)
+     * and what its suction feels of its inlet. Hands back the least and most it moved over the last 5 s.
+     */
+    private static double[] drive(FluidNetwork n, int pump, java.util.function.DoubleUnaryOperator speed, double seconds) {
+        double felt = Double.NaN, least = Double.MAX_VALUE, most = -Double.MAX_VALUE;
+        int ticks = (int) Math.round(seconds * 20);
+        for (int i = 0; i < ticks; i++) {
+            felt = Pumping.felt(felt, n.gauge(n.from(pump)), 0.05);
+            n.displacement(pump, Pumping.set(speed.applyAsDouble(i / 20.0), 1000) * Pumping.suction(felt, 1000), Pumping.STIFFNESS);
+            n.step(0.05);
+            if (i >= ticks - 100) {
+                least = Math.min(least, n.flow(pump));
+                most = Math.max(most, n.flow(pump));
+            }
+        }
+        return new double[]{least, most};
+    }
+
+    @Test
+    void atRestItsInletOnlyFeelsTheWaterHangingUnderIt() {
+        // The pump's inlet is at 64.5, the water at 61: 3.5 m of water hangs from it, and nothing more.
+        PipeGraph.Built b = lift(1);
+        int pump = b.pump.get(c(0, 64, 0));
+        drive(b.net, pump, t -> 0, 5);
+        assertEquals(-3.5 * 9806.65, b.net.gauge(b.net.from(pump)), 500);
+        // The same with an open end over it, which can't draw air in.
+        PipeGraph.Built s = spilling();
+        int p = s.pump.get(c(0, 65, 0));
+        drive(s.net, p, t -> 0, 5);
+        assertEquals(-4 * 9806.65, s.net.gauge(s.net.from(p)), 500);
+    }
+
+    @Test
+    void spunUpFromRestItPrimesAndRunsSteadily() {
+        for (double bore : new double[]{0.05, 0.025}) {
+            PipeGraph.Built b = lift(1, 61, bore);
+            int pump = b.pump.get(c(0, 64, 0));
+            double[] flow = drive(b.net, pump, t -> Math.min(1, t / 5) * 4 * Math.PI, 30); // to 120 rpm over 5 s
+            assertEquals(1, flow[0], 0.03, "bore " + bore);
+            assertTrue(flow[1] - flow[0] < 0.005, "bore " + bore + ": " + flow[0] + " to " + flow[1]);
+            PipeGraph.Built s = spilling();
+            int p = s.pump.get(c(0, 65, 0));
+            double[] out = drive(s.net, p, t -> Math.min(1, t / 5) * 4 * Math.PI, 30);
+            assertEquals(1, out[0], 0.03);
+            assertTrue(out[1] - out[0] < 0.005, out[0] + " to " + out[1]);
+        }
+    }
+
+    @Test
+    void aTankStraightOnItsOutletFills() {
+        // Water at 61.5, pipes up the shaft, the pump at 64 with a tank set right on top of it: no pipe between.
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int y = 61; y <= 63; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1));
+        Map<Long, PipeGraph.Pump> pumps = Map.of(c(0, 64, 0), new PipeGraph.Pump(new int[]{0, -1, 0}, new int[]{0, 1, 0}, 0.05));
+        long head = c(5, 80, 5);
+        PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, Map.of(c(0, 65, 0), new PipeGraph.Tank(65, 1, 0, 288, null)),
+                Map.of(c(0, 65, 0), c(0, 65, 0)), Map.of(), pumps, Map.of(head, new PipeGraph.Well(61.5, null)), Map.of(c(0, 61, 0), head), q -> false, 288);
+        int pump = b.pump.get(c(0, 64, 0)), tank = b.tank.get(c(0, 65, 0));
+        double[] flow = drive(b.net, pump, t -> Math.PI / 3, 60); // 10 rpm: a twelfth of a litre a second
+        double pushed = b.net.head(pump);
+        assertTrue(pushed > 20e3 && pushed < 50e3, "" + pushed); // a few metres of lift, not a dead end
+        assertEquals(1 / 12.0 - pushed / Pumping.STIFFNESS, flow[0], 0.001); // less what slips back at that pressure
+        assertEquals(60 * flow[0], b.net.mass(tank), 0.3);
+    }
+
+    @Test
+    void nearItsLiftLimitItRunsSteadilyAtPartOfItsFlow() {
+        for (double bore : new double[]{0.05, 0.025}) {
+            // Water 7 m under the pump's inlet: about half its flow, less for the friction, and steady.
+            PipeGraph.Built b = lift(1, 57.5, bore);
+            int pump = b.pump.get(c(0, 64, 0));
+            double[] flow = drive(b.net, pump, t -> Math.min(1, t / 5) * 4 * Math.PI, 60);
+            assertTrue(flow[0] > 0.2 && flow[1] < 0.55, "bore " + bore + ": " + flow[0] + " to " + flow[1]);
+            assertTrue(flow[1] - flow[0] < 0.005, "bore " + bore + ": " + flow[0] + " to " + flow[1]);
+            // Past 8 m it gets nothing.
+            PipeGraph.Built deep = lift(1, 55.5, bore);
+            int dp = deep.pump.get(c(0, 64, 0));
+            assertEquals(0, drive(deep.net, dp, t -> 4 * Math.PI, 20)[1], 0.01);
+        }
     }
 
     @Test
@@ -94,9 +182,8 @@ class PumpTest {
         assertTrue(wet.recharge() > 5 * dry.recharge());
     }
 
-    @Test
-    void aPumpOnAWellHeadDrawsUpThroughItAndSpills() {
-        // Water at 61.5; pipes at 61 to 63 in the shaft, the head at 64 (a riser), the pump on it at 65, an end at 66 spilling up.
+    /** Water at 61.5; pipes at 61 to 63 in the shaft, the head at 64 (a riser), the pump on it at 65, an end at 66 spilling up. */
+    private static PipeGraph.Built spilling() {
         Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
         for (int y = 61; y <= 63; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1));
         pipes.put(c(0, 64, 0), new PipeGraph.Cell(0.05, 1, true));
@@ -105,8 +192,83 @@ class PumpTest {
         Map<Long, PipeGraph.Pump> pumps = Map.of(c(0, 65, 0), new PipeGraph.Pump(new int[]{0, -1, 0}, new int[]{0, 1, 0}, 0.05));
         long head = c(0, 64, 0);
         Map<Long, PipeGraph.Well> wells = Map.of(head, new PipeGraph.Well(61.5, null));
-        PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, Map.of(), Map.of(), Map.of(), pumps, wells, Map.of(c(0, 61, 0), head),
+        return PipeGraph.build(Fluid.WATER, pipes, Map.of(), Map.of(), Map.of(), pumps, wells, Map.of(c(0, 61, 0), head),
                 q -> q == c(0, 67, 0) || q == c(2, 64, 0), 288);
+    }
+
+    /** A well whose ground resists (water at 61), pipes from 55 up to a pump at `at`, an open end over it. */
+    private static PipeGraph.Built seeping(double resistance, int at) {
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int y = 55; y < at; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.1, 1));
+        pipes.put(c(0, at + 1, 0), new PipeGraph.Cell(0.1, 1));
+        Map<Long, PipeGraph.Pump> pumps = Map.of(c(0, at, 0), new PipeGraph.Pump(new int[]{0, -1, 0}, new int[]{0, 1, 0}, 0.05));
+        long head = c(5, 80, 5);
+        return PipeGraph.build(Fluid.WATER, pipes, Map.of(), Map.of(), Map.of(), pumps, Map.of(head, new PipeGraph.Well(61, null, resistance)),
+                Map.of(c(0, 55, 0), head), q -> q == c(0, at + 2, 0), 288);
+    }
+
+    @Test
+    void aWellDrawnHardStandsLowerThanTheWaterAroundIt() {
+        // 2 kg/s a metre: drawing 4 kg/s pulls the well's own water 2 m under the ground's.
+        long head = c(5, 80, 5);
+        double r = 1000 * Fluid.G / 2;
+        PipeGraph.Built b = seeping(r, 62);
+        int pump = b.pump.get(c(0, 62, 0));
+        drive(b.net, pump, t -> 0, 5);
+        assertEquals(0, b.net.gauge(b.wellBore.get(head)), 100); // at rest it stands with the ground's water
+        double[] flow = drive(b.net, pump, t -> Math.min(1, t / 5) * 16 * Math.PI, 40); // 480 rpm: 4 kg/s
+        assertEquals(4, flow[0], 0.1);
+        assertTrue(flow[1] - flow[0] < 0.01, flow[0] + " to " + flow[1]);
+        assertEquals(flow[0], b.net.flow(b.seep.get(head)), 0.01); // what's drawn seeps in
+        assertEquals(-2 * 1000 * Fluid.G * flow[0] / 4, b.net.gauge(b.wellBore.get(head)), 300);
+        // And the pump feels it as lift: 1.5 m to the water at rest, 2 m more drawn so hard.
+        PipeGraph.Built free = seeping(0, 62);
+        int fp = free.pump.get(c(0, 62, 0));
+        drive(free.net, fp, t -> Math.min(1, t / 5) * 16 * Math.PI, 40);
+        assertEquals(2 * 1000 * Fluid.G, free.net.gauge(free.net.from(fp)) - b.net.gauge(b.net.from(pump)), 1500);
+    }
+
+    @Test
+    void anEmptyingAquiferGivesLessUntilItGivesWhatRefillsIt() {
+        Aquifer.Site site = new Aquifer.Site(3, 0.3);
+        assertEquals(1 + 6 * 0.3, Aquifer.given(site, 0), 1e-9);
+        assertEquals((1 + 6 * 0.3) / 2, Aquifer.given(site, Aquifer.STORAGE / 2), 1e-9);
+        assertEquals(0, Aquifer.given(site, Aquifer.STORAGE), 1e-9);
+        assertEquals(1000 * Fluid.G / 2.8, Aquifer.seep(site, 0, 1000), 1e-6);
+        assertEquals(Aquifer.SEALED, Aquifer.seep(site, Aquifer.STORAGE, 1000), 1e-6);
+        // A pump set 5 m under the water (so suction never limits it) at 8 kg/s, on a store all but empty:
+        // however deep it sits, it gets about what the ground refills, and the store never quite runs out.
+        long head = c(5, 80, 5);
+        double start = 0.99 * Aquifer.STORAGE, deficit = start;
+        PipeGraph.Built b = seeping(Aquifer.seep(site, deficit, 1000), 56);
+        int pump = b.pump.get(c(0, 56, 0)), seep = b.seep.get(head);
+        double felt = Double.NaN, drawn = 0, lastMinute = 0;
+        int seconds = 600;
+        for (int i = 0; i < seconds * 20; i++) {
+            felt = Pumping.felt(felt, b.net.gauge(b.net.from(pump)), 0.05);
+            b.net.displacement(pump, 8 * Pumping.suction(felt, 1000), Pumping.STIFFNESS);
+            b.net.step(0.05);
+            drawn += b.net.flow(seep) * 0.05;
+            if (i >= (seconds - 60) * 20) lastMinute += b.net.flow(seep) * 0.05;
+            if (i % 20 == 19) { // once a second, as the game does: the store, where its water stands, how it resists
+                deficit = Aquifer.step(deficit, drawn, site.recharge(), 1);
+                drawn = 0;
+                b.net.gauge(b.well.get(head), 1000 * Fluid.G * (Aquifer.drop(start) - Aquifer.drop(deficit)));
+                b.net.resistance(seep, Aquifer.seep(site, deficit, 1000));
+            }
+        }
+        double rate = lastMinute / 60;
+        assertTrue(rate > 0.2 && rate < 0.4, "" + rate);
+        assertTrue(deficit < Aquifer.STORAGE, "" + deficit);
+        // With its store full the same pump gets all it asks for.
+        PipeGraph.Built full = seeping(Aquifer.seep(site, 0, 1000), 56);
+        int fp = full.pump.get(c(0, 56, 0));
+        assertEquals(8, drive(full.net, fp, t -> Math.min(1, t / 5) * 32 * Math.PI, 30)[0], 0.2);
+    }
+
+    @Test
+    void aPumpOnAWellHeadDrawsUpThroughItAndSpills() {
+        PipeGraph.Built b = spilling();
         int pump = b.pump.get(c(0, 65, 0));
         b.net.displacement(pump, 1, Pumping.STIFFNESS);
         run(b.net, 20);

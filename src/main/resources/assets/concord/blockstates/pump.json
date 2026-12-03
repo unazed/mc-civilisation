@@ -34,7 +34,8 @@
       "model": "concord:block/pump_vertical"
     },
     "facing=up,axis=z": {
-      "model": "concord:block/pump_vertical"
+      "model": "concord:block/pump_vertical",
+      "y": 90
     },
     "facing=down,axis=x": {
       "model": "concord:block/pump_vertical",
@@ -42,7 +43,8 @@
     },
     "facing=down,axis=z": {
       "model": "concord:block/pump_vertical",
-      "x": 180
+      "x": 180,
+      "y": 90
     }
   }
 }

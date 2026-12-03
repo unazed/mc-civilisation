@@ -265,5 +265,42 @@ class FluidNetworkTest {
         g.oneWay(spill2, true);
         for (int i = 0; i < 20 * 30; i++) g.step(0.05);
         assertEquals(0, g.flow(spill2), 1e-12);
+        assertEquals(-10_000, g.gauge(j2), 50); // and what's behind it is at the suction's pressure, as behind a shut valve
+    }
+
+    @Test
+    void aOneWayPipeHeldShutLeavesItsNodeAlone() {
+        // A full tank 10 m up behind a one-way pipe that only lets flow up into it; below, a junction
+        // level with the water in a second tank. Nothing should move, and the junction should sit at
+        // the outside's pressure: the pipe is shut, so the tank above isn't there.
+        FluidNetwork f = new FluidNetwork(Fluid.WATER);
+        int above = f.tank(1, 80, 4), j = f.junction(0.002, 70.5), beside = f.tank(1, 70, 4);
+        f.mass(above, 2000);
+        f.mass(beside, 500);
+        int up = f.pipe(j, above, 10, 0.05), across = f.pipe(j, beside, 1, 0.05);
+        f.oneWay(up, true);
+        for (int i = 0; i < 20 * 20; i++) {
+            f.step(0.05);
+            assertEquals(0, f.gauge(j), 100, "after " + i + " ticks");
+            assertEquals(0, f.flow(across), 1e-3, "after " + i + " ticks");
+        }
+        assertEquals(0, f.flow(up), 1e-12);
+        assertEquals(2000, f.mass(above), 1e-6);
+        assertEquals(500, f.mass(beside), 1e-3);
+    }
+
+    @Test
+    void aOneWayPipeOpensAgainWhenThePressureTurns() {
+        // Suction behind a spilling end, then pressure: it runs once it's pushed.
+        FluidNetwork f = new FluidNetwork(Fluid.WATER);
+        int side = f.fixed(0, -10_000), end = f.fixed(0, 0), j = f.junction(0.01, 0);
+        f.pipe(side, j, 2, 0.05);
+        int spill = f.pipe(j, end, 1, 0.05);
+        f.oneWay(spill, true);
+        for (int i = 0; i < 100; i++) f.step(0.05);
+        assertEquals(0, f.flow(spill), 1e-12);
+        f.gauge(side, 10_000);
+        for (int i = 0; i < 20 * 30; i++) f.step(0.05);
+        assertTrue(f.flow(spill) > 0.5, "" + f.flow(spill));
     }
 }

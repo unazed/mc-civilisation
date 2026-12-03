@@ -22,6 +22,8 @@ public final class FluidNetwork {
     public enum Kind { JUNCTION, TANK, FIXED }
 
     private static final int PICARD = 2;
+    /** Rounds past PICARD a step may take while one-way pipes are still shutting. */
+    private static final int EXTRA = 3;
 
     private static final class Node {
         Kind kind;
@@ -34,6 +36,8 @@ public final class FluidNetwork {
     private static final class Pipe {
         int a, b;
         double length, diameter, area, roughness = 4.5e-5, minor, open = 1, boost, flow, loss;
+        /** A resistance that goes with the flow itself (Pa a kg/s), on top of its friction: water seeping through ground. */
+        double linear;
         /** A positive-displacement pump's: the flow it's set to (kg/s) and how little it gives way to pressure (Pa a kg/s). */
         double pumpSet, pumpStiff;
         /** Lets flow only from a to b (a check valve, or an open end that spills but can't draw). */
@@ -138,6 +142,11 @@ public final class FluidNetwork {
     /** How far its valve is open, 0 to 1: closed, nothing passes; part open, the loss grows as 1 / open². */
     public void valve(int pipe, double open) {
         pipes.get(pipe).open = Math.max(0, Math.min(1, open));
+    }
+
+    /** A resistance that goes with the flow itself (Pa a kg/s), on top of the pipe's friction: seeping through ground. */
+    public void resistance(int pipe, double pascalsPerKgPerSecond) {
+        pipes.get(pipe).linear = Math.max(0, pascalsPerKgPerSecond);
     }
 
     /** A pump's push along the pipe, from a to b (Pa). */
@@ -385,22 +394,32 @@ public final class FluidNetwork {
         double[] alpha = new double[m], beta = new double[m], est = new double[m], resist = new double[m];
         for (int j = 0; j < m; j++) est[j] = pipes.get(j).flow;
         double[] x = new double[free];
-        for (int round = 0; round <= PICARD; round++) {
+        // A one-way pipe found pushing backwards is shut: taken out of the solve, so the pressures
+        // around it are a closed valve's, not those of a backflow that's then thrown away (which left
+        // its node far under what it should be). Shut, it opens again if the pressures would push it
+        // forwards; a pipe that shuts in the last round gets another round.
+        boolean[] shut = new boolean[m];
+        double[] openAlpha = new double[m], openBeta = new double[m];
+        boolean changed = false;
+        for (int round = 0; round <= PICARD || changed && round <= PICARD + EXTRA; round++) {
+            changed = false;
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
-                if (q.open <= 0 || q.oneWay && round > 0 && est[j] < 0) {
-                    alpha[j] = beta[j] = resist[j] = 0;
+                if (q.open <= 0) {
+                    alpha[j] = beta[j] = resist[j] = openAlpha[j] = openBeta[j] = 0;
                     continue;
                 }
                 double dens = Math.abs(est[j]) < 1e-12 ? (rho[q.a] + rho[q.b]) / 2 : rho[est[j] >= 0 ? q.a : q.b];
                 double inert = q.length / q.area;
                 double fm = Friction.timesFlow(est[j], q.area, q.diameter, fluid.viscosity(), q.roughness / q.diameter);
                 double k = q.minor + (q.open < 1 ? 1 / (q.open * q.open) - 1 : 0);
-                double r = (fm * q.length / q.diameter + k * Math.abs(est[j])) / (2 * dens * q.area * q.area);
+                double r = (fm * q.length / q.diameter + k * Math.abs(est[j])) / (2 * dens * q.area * q.area) + q.linear;
                 double weight = dens * Fluid.G * (nodes.get(q.b).z - nodes.get(q.a).z);
                 // A displacement pump's push, k(set − Q), is linear in the flow: its k goes in with the resistance.
-                beta[j] = 1 / (inert / dt + r + q.pumpStiff);
-                alpha[j] = beta[j] * (inert / dt * q.flow + p[q.a] - p[q.b] - weight + q.boost + q.pumpStiff * q.pumpSet);
+                openBeta[j] = 1 / (inert / dt + r + q.pumpStiff);
+                openAlpha[j] = openBeta[j] * (inert / dt * q.flow + p[q.a] - p[q.b] - weight + q.boost + q.pumpStiff * q.pumpSet);
+                beta[j] = shut[j] ? 0 : openBeta[j];
+                alpha[j] = shut[j] ? 0 : openAlpha[j];
                 resist[j] = r;
             }
             double[] diag = new double[free], rhs = new double[free];
@@ -438,7 +457,17 @@ public final class FluidNetwork {
                 Pipe q = pipes.get(j);
                 double xa = row[q.a] >= 0 ? x[row[q.a]] : 0, xb = row[q.b] >= 0 ? x[row[q.b]] : 0;
                 est[j] = alpha[j] + beta[j] * (xa - xb);
-                if (q.oneWay && est[j] < 0) est[j] = 0;
+                if (!q.oneWay) continue;
+                if (shut[j]) {
+                    if (round < PICARD && openAlpha[j] + openBeta[j] * (xa - xb) > 0) {
+                        shut[j] = false;
+                        changed = true;
+                    }
+                } else if (est[j] < 0) {
+                    est[j] = 0;
+                    shut[j] = true;
+                    changed = true;
+                }
             }
         }
         // A node can't give more than it has: an emptied tank stops feeding its pipes (their flows

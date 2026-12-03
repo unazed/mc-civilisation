@@ -17,6 +17,20 @@ public final class Pumping {
     /** Suction: full flow up to LIFT_FULL m of lift, none past LIFT_NONE (m of water). */
     public static final double LIFT_FULL = 6, LIFT_NONE = 8;
 
+    /** How long its suction takes to follow its inlet's pressure (s). */
+    public static final double SETTLE = 1;
+
+    /**
+     * The inlet's pressure as its suction feels it (Pa gauge): the pressure there averaged over SETTLE,
+     * from what it felt before (NaN: nothing yet). Every change in a pump's flow kicks its inlet by the
+     * weight of the water in the pipe under it, for a tick; fed straight back, that kick alone was past
+     * the whole of the lift's range, so the pump switched itself off and on every tick.
+     */
+    public static double felt(double before, double inletGauge, double dt) {
+        if (Double.isNaN(before)) return inletGauge;
+        return before + (inletGauge - before) * Math.min(1, dt / SETTLE);
+    }
+
     /** The flow it's set to at a speed (rad/s, either way: its valves make it one way), kg/s of a liquid this dense. */
     public static double set(double radPerSecond, double density) {
         return DISPLACEMENT * Math.abs(radPerSecond) / (2 * Math.PI) * density;

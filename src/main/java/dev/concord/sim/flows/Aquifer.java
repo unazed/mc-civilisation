@@ -49,6 +49,29 @@ public final class Aquifer {
         return deficit * Math.exp(-recharge * seconds / STORAGE);
     }
 
+    /** What a well gives for each metre its water is pulled down, with a full store (kg/s a m): a base, and more where the ground refills quickly. */
+    public static final double YIELD = 1, YIELD_PER_RECHARGE = 6;
+    /** The most the ground ever resists (Pa a kg/s): an empty store's. */
+    public static final double SEALED = 1e9;
+
+    /**
+     * What a well here gives for each metre the water in it is pulled under the water around it (kg/s a
+     * m), with so much missing from the store: water seeps in through the ground in step with how far
+     * the well is drawn down, and through less of it as the store empties (less wet ground to come
+     * through), down to nothing at empty. So a well gives freely while its store is full, and as it
+     * empties what it gives falls towards what refills it.
+     */
+    public static double given(Site s, double deficit) {
+        double left = 1 - Math.max(0, Math.min(1, deficit / STORAGE));
+        return (YIELD + YIELD_PER_RECHARGE * s.recharge()) * left;
+    }
+
+    /** The same as a resistance between the ground's water and the well's (Pa a kg/s), for a liquid this dense. */
+    public static double seep(Site s, double deficit, double density) {
+        double y = given(s, deficit);
+        return y <= 0 ? SEALED : Math.min(SEALED, density * Fluid.G / y);
+    }
+
     /** The most a well can go on drawing for good (kg/s): what it refills at, empty. */
     public static double sustained(Site s) {
         return s.recharge();

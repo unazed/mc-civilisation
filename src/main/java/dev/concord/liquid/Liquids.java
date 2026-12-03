@@ -64,6 +64,8 @@ public final class Liquids {
     /** Each well head's readings (by dimension and cell: m down to the water, drawing L/s, refilling L/s), and what it drew last second (kg/s). */
     private static final Map<String, dev.concord.heat.Readings> WELL_READINGS = new HashMap<>();
     private static final Map<String, Double> DRAWING = new HashMap<>();
+    /** How far each well's own water stands under the water around it, drawn as hard as it is (m). */
+    private static final Map<String, Double> PULLED = new HashMap<>();
 
     public static void register(net.neoforged.bus.api.IEventBus bus) {
         bus.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
@@ -76,6 +78,7 @@ public final class Liquids {
             Wells.clear();
             WELL_READINGS.clear();
             DRAWING.clear();
+            PULLED.clear();
         });
     }
 
@@ -202,9 +205,11 @@ public final class Liquids {
                     if (!level.isLoaded(q) || seen.contains(cell(q))) continue;
                     BlockState o = level.getBlockState(q);
                     boolean vertical = d.getAxis() == Direction.Axis.Y, qWell = o.getBlock() instanceof dev.concord.block.WellBlock;
-                    // A pump joins on its inlet and outlet only; a well head above and below only.
+                    // A pump joins on its inlet and outlet only (a pipe, a well head under or over it, or a tank
+                    // or an intake set straight against it); a well head above and below only.
                     if (isPump) {
-                        boolean ok = (d == dev.concord.block.PumpBlock.inlet(s) || d == dev.concord.block.PumpBlock.outlet(s)) && (pipe(o) || qWell && vertical);
+                        boolean ok = (d == dev.concord.block.PumpBlock.inlet(s) || d == dev.concord.block.PumpBlock.outlet(s))
+                                && (pipe(o) || qWell && vertical || level.getBlockEntity(q) instanceof TankBlockEntity || level.getBlockEntity(q) instanceof IntakeBlockEntity);
                         if (ok && seen.add(cell(q))) queue.add(q.immutable());
                         continue;
                     }
@@ -212,7 +217,7 @@ public final class Liquids {
                         if (vertical && (pipe(o) || pumpFace(o, q, p)) && seen.add(cell(q))) queue.add(q.immutable());
                         continue;
                     }
-                    if (pipes.containsKey(cell(p)) && (pumpFace(o, q, p) || qWell && vertical)) {
+                    if (pumpFace(o, q, p) || pipes.containsKey(cell(p)) && qWell && vertical) {
                         if (seen.add(cell(q))) queue.add(q.immutable());
                         continue;
                     }
@@ -289,7 +294,7 @@ public final class Liquids {
                     wetPipes.put(c, hc);
                     n.wet.computeIfAbsent(hc, k -> new HashSet<>()).add(c);
                     if (!wells.containsKey(hc)) {
-                        wells.put(hc, new PipeGraph.Well(lv, null));
+                        wells.put(hc, new PipeGraph.Well(lv, null, Wells.seep(level, new net.minecraft.world.level.ChunkPos(head), fluid.density())));
                         n.wells.put(hc, head);
                         n.wellZ.put(hc, lv);
                     }
@@ -363,10 +368,21 @@ public final class Liquids {
             BUILT.put(level.dimension(), now);
         }
         List<BlockPos> burst = new ArrayList<>();
+        if (now % 20 == 0) {
+            // Wells say afresh each second what they give: one nothing draws from any more gives nothing.
+            String dim = dev.concord.settlement.SettlementService.dimensionId(level) + "@";
+            DRAWING.keySet().removeIf(k -> k.startsWith(dim));
+            PULLED.keySet().removeIf(k -> k.startsWith(dim));
+        }
         for (Net n : nets) {
             pump(level, n);
             n.b.net.step(DT);
-            for (var e : n.b.well.entrySet()) n.drawn.merge(e.getKey(), inOut(n, e.getValue())[1] * DT, Double::sum);
+            for (var e : n.b.well.entrySet()) {
+                // What leaves it less what runs back down it: water rocking in its pipe isn't drawn.
+                Integer seep = n.b.seep.get(e.getKey());
+                double[] io = seep == null ? inOut(n, e.getValue()) : null;
+                n.drawn.merge(e.getKey(), (seep == null ? io[1] - io[0] : n.b.net.flow(seep)) * DT, Double::sum);
+            }
             if (now % 20 == 0) {
                 writeBack(level, n);
                 record(level, n);
@@ -398,7 +414,7 @@ public final class Liquids {
             BlockPos at = n.pumps.get(e.getKey());
             if (at == null || !(level.getBlockEntity(at) instanceof dev.concord.block.PumpBlockEntity pe)) continue;
             int pipe = e.getValue();
-            double set = dev.concord.sim.flows.Pumping.set(pe.turning(), rho) * dev.concord.sim.flows.Pumping.suction(net.gauge(net.from(pipe)), rho);
+            double set = dev.concord.sim.flows.Pumping.set(pe.turning(), rho) * dev.concord.sim.flows.Pumping.suction(pe.feel(net.gauge(net.from(pipe)), DT), rho);
             net.displacement(pipe, set, dev.concord.sim.flows.Pumping.STIFFNESS);
             pe.pushing(net.head(pipe));
         }
@@ -417,10 +433,14 @@ public final class Liquids {
             var chunk = new net.minecraft.world.level.ChunkPos(e.getValue());
             double kg = n.drawn.getOrDefault(e.getKey(), 0.0);
             n.drawn.put(e.getKey(), 0.0);
-            DRAWING.put(wellKey(level, e.getValue()), kg);
-            Wells.draw(level, chunk, kg, 1.0);
+            DRAWING.merge(wellKey(level, e.getValue()), Math.max(0, kg), Double::sum);
+            Wells.draw(level, chunk, kg);
             double lv = Wells.level(level, chunk);
             n.b.net.gauge(node, rho * Fluid.G * (lv - n.wellZ.get(e.getKey())));
+            // The ground gives less freely as its store empties; and the well's own water stands under the ground's by what it's drawn.
+            Integer seep = n.b.seep.get(e.getKey()), bore = n.b.wellBore.get(e.getKey());
+            if (seep != null) n.b.net.resistance(seep, Wells.seep(level, chunk, rho));
+            if (bore != null) PULLED.merge(wellKey(level, e.getValue()), Math.max(0, lv - n.wellZ.get(e.getKey()) - n.b.net.gauge(bore) / (rho * Fluid.G)), Math::max);
             for (long c : n.wet.getOrDefault(e.getKey(), Set.of())) if (FlueGraph.y(c) >= lv) moved = true;
         }
         return moved;
@@ -444,11 +464,13 @@ public final class Liquids {
     private static double[] well(ServerLevel level, BlockPos head) {
         var chunk = new net.minecraft.world.level.ChunkPos(head);
         Wells.Water w = Wells.water(level, chunk);
-        double lv = Wells.level(level, chunk), deficit = Wells.deficit(level, chunk);
+        double around = Wells.level(level, chunk), deficit = Wells.deficit(level, chunk);
+        // Where the water stands in the well itself: under the water around it while it's drawn.
+        double lv = around - PULLED.getOrDefault(wellKey(level, head), 0.0);
         int bottom = Wells.bottom(level, head);
         double refill = w.site().recharge() * Math.min(1, deficit / dev.concord.sim.flows.Aquifer.STORAGE);
         double drawing = DRAWING.getOrDefault(wellKey(level, head), 0.0);
-        return new double[]{head.getY() - lv, w.table() - lv, refill, w.site().recharge(), drawing, head.getY() - bottom, bottom >= lv || bottom >= head.getY() ? 1 : 0};
+        return new double[]{head.getY() - lv, w.table() - around, refill, w.site().recharge(), drawing, head.getY() - bottom, bottom >= around || bottom >= head.getY() ? 1 : 0};
     }
 
     /** A well head's screen. */
