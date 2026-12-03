@@ -206,6 +206,20 @@ public final class ConcordRegistry {
                     .sound(SoundType.STONE)
                     .lightLevel(s -> s.getValue(dev.concord.block.FireboxBlock.LIT) ? 13 : 0)));
 
+    /** Flue pipe in three bores of the same iron (slice 3 of heat). */
+    public static final DeferredBlock<dev.concord.block.FlueBlock> FLUE_SMALL = flue("flue_small", 0.1);
+    public static final DeferredBlock<dev.concord.block.FlueBlock> FLUE_MEDIUM = flue("flue_medium", 0.2);
+    public static final DeferredBlock<dev.concord.block.FlueBlock> FLUE_LARGE = flue("flue_large", 0.4);
+
+    private static DeferredBlock<dev.concord.block.FlueBlock> flue(String id, double bore) {
+        return BLOCKS.register(id, () -> new dev.concord.block.FlueBlock(BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL).strength(2.0f, 6.0f).sound(SoundType.METAL).noOcclusion(), bore));
+    }
+
+    public static final DeferredBlock<dev.concord.block.FluePortBlock> FLUE_PORT = BLOCKS.register("flue_port",
+            () -> new dev.concord.block.FluePortBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED).strength(2.0f, 6.0f).sound(SoundType.STONE)));
+
     public static final DeferredBlock<dev.concord.block.OvenBlock> OVEN = BLOCKS.register("oven",
             () -> new dev.concord.block.OvenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
@@ -261,6 +275,10 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> STAMP_BATTERY_ITEM = ITEMS.registerSimpleBlockItem("stamp_battery", STAMP_BATTERY);
 
     public static final DeferredItem<BlockItem> FIREBOX_ITEM = ITEMS.registerSimpleBlockItem("firebox", FIREBOX);
+    public static final DeferredItem<BlockItem> FLUE_SMALL_ITEM = ITEMS.registerSimpleBlockItem("flue_small", FLUE_SMALL);
+    public static final DeferredItem<BlockItem> FLUE_MEDIUM_ITEM = ITEMS.registerSimpleBlockItem("flue_medium", FLUE_MEDIUM);
+    public static final DeferredItem<BlockItem> FLUE_LARGE_ITEM = ITEMS.registerSimpleBlockItem("flue_large", FLUE_LARGE);
+    public static final DeferredItem<BlockItem> FLUE_PORT_ITEM = ITEMS.registerSimpleBlockItem("flue_port", FLUE_PORT);
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
@@ -335,6 +353,10 @@ public final class ConcordRegistry {
                         out.accept(OVEN_ITEM);
                         out.accept(STAMP_BATTERY_ITEM);
                         out.accept(FIREBOX_ITEM);
+                        out.accept(ConcordRegistry.FLUE_SMALL_ITEM);
+                        out.accept(ConcordRegistry.FLUE_MEDIUM_ITEM);
+                        out.accept(ConcordRegistry.FLUE_LARGE_ITEM);
+                        out.accept(ConcordRegistry.FLUE_PORT_ITEM);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
                         out.accept(SHAFT_ITEM);
@@ -361,6 +383,7 @@ public final class ConcordRegistry {
                         out.accept(FLOUR);
                         out.accept(ASH);
                         out.accept(ConcordRegistry.THERMOMETER);
+                        out.accept(ConcordRegistry.PRESSURE_GAUGE);
                         MINERALS.values().forEach(out::accept);
                         CRUSHED.values().forEach(out::accept);
                     })
@@ -459,6 +482,10 @@ public final class ConcordRegistry {
     /** Reads a block's temperature: held, above the hotbar; used on it, its readings and chart. Made at the Workbench once Baking is researched. */
     public static final DeferredItem<dev.concord.item.ThermometerItem> THERMOMETER = ITEMS.register("thermometer",
             () -> new dev.concord.item.ThermometerItem(new Item.Properties().stacksTo(1)));
+
+    /** Reads a flue's pressure and flow, a firebox's draught, or the smoke in the air. Made at the Workbench once Baking is researched. */
+    public static final DeferredItem<dev.concord.item.PressureGaugeItem> PRESSURE_GAUGE = ITEMS.register("pressure_gauge",
+            () -> new dev.concord.item.PressureGaugeItem(new Item.Properties().stacksTo(1)));
 
     private ConcordRegistry() {
     }

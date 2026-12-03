@@ -50,7 +50,7 @@ public final class HeatChart {
             String unit = s.unit();
             byUnit.computeIfAbsent(unit, k -> new ArrayList<>()).add(new Chart.Series(
                     Component.translatable("concord.heat.series." + s.key()).getString(), s.colour(), t, v,
-                    x -> String.format(Locale.ROOT, unit.equals("°C") ? "%.0f %s" : "%.2f %s", x, unit), false));
+                    x -> String.format(Locale.ROOT, unit.equals("kg/h") ? "%.2f %s" : unit.equals("g/s") ? "%.1f %s" : "%.0f %s", x, unit), false));
         }
         float least = r.num(4);
         if (!Float.isNaN(least) && byUnit.containsKey("°C") && first < last) {
@@ -58,7 +58,7 @@ public final class HeatChart {
                     new double[]{first, last}, new double[]{least, least}, x -> String.format(Locale.ROOT, "%.0f °C", x), true));
         }
         List<Chart.Pane> out = new ArrayList<>();
-        byUnit.forEach((unit, series) -> out.add(new Chart.Pane(x -> String.format(Locale.ROOT, "%.0f", x), unit.equals("kg/h"), series)));
+        byUnit.forEach((unit, series) -> out.add(new Chart.Pane(x -> String.format(Locale.ROOT, "%.0f", x), unit.equals("kg/h") || unit.equals("g/s"), series)));
         return out;
     }
 

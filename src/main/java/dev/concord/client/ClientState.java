@@ -205,12 +205,17 @@ public final class ClientState {
 
     /** A heat body's last readings (thermometer popup, firebox chart). */
     public static dev.concord.network.HeatReadingPayload heat(BlockPos pos) {
-        return HEAT.get(pos.asLong());
+        return heat(pos, dev.concord.network.HeatReadingPayload.HEAT);
+    }
+
+    /** A block's last readings of a kind (HEAT or GAS). */
+    public static dev.concord.network.HeatReadingPayload heat(BlockPos pos, int kind) {
+        return HEAT.get(pos.asLong() * 2 + kind);
     }
 
     public static void setHeat(dev.concord.network.HeatReadingPayload payload) {
         if (HEAT.size() > 32) HEAT.clear();
-        HEAT.put(payload.pos().asLong(), payload);
+        HEAT.put(payload.pos().asLong() * 2 + payload.kind(), payload);
     }
 
     /** When a screen last asked for fresh data, by screen kind and block. */

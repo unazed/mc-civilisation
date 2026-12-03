@@ -39,14 +39,22 @@ public final class Heat {
     private static final Map<ResourceKey<Level>, Set<BlockPos>> BODIES = new HashMap<>();
     private static final Map<Long, Double> ROOM_T = new HashMap<>();
 
-    private record Room(long key, double capacity, double walls, double ambient, long at) {
+    private record Room(long key, double capacity, double walls, double ambient, long at, int cells, long[] sample) {
     }
+
+    /** Air changes an hour in a room (smoke clears at this rate), and the share of smoke that shows. */
+    private static final double AIR_CHANGES = 2, SMOKE_SHOWS = 0.002;
+    /** Smoke in each room (kg of flue gas), and what's coming into rooms this second: smoke (kg) and heat (W). */
+    private static final Map<Long, Double> ROOM_SMOKE = new HashMap<>();
+    private static final Map<Long, double[]> INTO_ROOM = new HashMap<>();
+    private static final Map<Long, Room> BY_KEY = new HashMap<>();
 
     private static final Map<Long, Room> ROOMS = new HashMap<>();
     /** Each body's heat in (W) and lost to its room (W) over the last second, by position. */
     private static final Map<ResourceKey<Level>, Map<Long, double[]>> FLOWS = new HashMap<>();
 
     public static void register(IEventBus bus) {
+        Flues.register(bus);
         bus.addListener(LevelTickEvent.Post.class, e -> {
             if (e.getLevel() instanceof ServerLevel sl && sl.getGameTime() % 20 == 7) step(sl);
         });
@@ -55,6 +63,10 @@ public final class Heat {
             FLOWS.clear();
             ROOM_T.clear();
             ROOMS.clear();
+            ROOM_SMOKE.clear();
+            INTO_ROOM.clear();
+            BY_KEY.clear();
+            Flues.clear();
         });
     }
 
@@ -70,6 +82,32 @@ public final class Heat {
     /** The outside air's temperature at a place (K): by its biome, 15 °C on plains, 45 in desert, −5 in snow. */
     public static double ambient(Level level, BlockPos pos) {
         return 273.15 + 25 * level.getBiome(pos).value().getBaseTemperature() - 5;
+    }
+
+    /** Flue gas (kg) and heat (W) let out into the air at a place this second; outdoors it's gone. */
+    public static void vent(ServerLevel level, BlockPos pos, double kg, double watts) {
+        Room r = room(level, pos);
+        if (r.key == Long.MIN_VALUE) return;
+        double[] in = INTO_ROOM.computeIfAbsent(r.key, k -> new double[2]);
+        in[0] += kg;
+        in[1] += watts;
+    }
+
+    /** The share of the air that's smoke at a place (kg of flue gas a kg of air); 0 outdoors. */
+    public static double smoke(ServerLevel level, BlockPos pos) {
+        Room r = room(level, pos);
+        if (r.key == Long.MIN_VALUE || r.cells == 0) return 0;
+        return Math.min(1, ROOM_SMOKE.getOrDefault(r.key, 0.0) / (r.cells * 1.2));
+    }
+
+    /** Whether a place is in a room. */
+    public static boolean indoors(ServerLevel level, BlockPos pos) {
+        return room(level, pos).key != Long.MIN_VALUE;
+    }
+
+    /** The loaded heat bodies of a level. */
+    static Set<BlockPos> bodies(Level level) {
+        return BODIES.getOrDefault(level.dimension(), Set.of());
     }
 
     /** A room's temperature now (K), or the outside's where it isn't in one. */
@@ -98,11 +136,12 @@ public final class Heat {
                 }
             }
             if (h.length > 2) series.add(line("burning", 0xFFB0B0B0, "kg/h", h[0], h[2]));
+            if (h.length > 3 && b instanceof dev.concord.block.FireboxBlockEntity fb && fb.flued()) series.add(line("draught", 0xFF7FB4FF, "Pa", h[0], h[3]));
         }
-        return new dev.concord.network.HeatReadingPayload(pos, level.getBlockState(pos).getBlock().getDescriptionId(), nums, series, open);
+        return new dev.concord.network.HeatReadingPayload(pos, level.getBlockState(pos).getBlock().getDescriptionId(), 0, nums, series, open);
     }
 
-    private static dev.concord.network.HeatReadingPayload.Series line(String key, int colour, String unit, float[] times, float[] values) {
+    static dev.concord.network.HeatReadingPayload.Series line(String key, int colour, String unit, float[] times, float[] values) {
         java.util.List<Float> t = new java.util.ArrayList<>(times.length), v = new java.util.ArrayList<>(values.length);
         for (int i = 0; i < times.length; i++) {
             t.add(times[i]);
@@ -133,7 +172,7 @@ public final class Heat {
         double ambient = ambient(level, pos);
         RoomScanner.Result found = dev.concord.settlement.RoomCheck.around(level, pos, dev.concord.ConcordConfig.MAX_ROOM_VOLUME.get());
         if (!found.ok()) {
-            r = new Room(Long.MIN_VALUE, 0, 0, ambient, now);
+            r = new Room(Long.MIN_VALUE, 0, 0, ambient, now, 0, new long[0]);
         } else {
             double walls = 0;
             Set<Long> lining = RoomBoxes.lining(found.cells());
@@ -143,7 +182,11 @@ public final class Heat {
                 walls += wall(level.getBlockState(p));
             }
             long key = java.util.Collections.min(found.cells());
-            r = new Room(key, found.cells().size() * AIR_CELL + lining.size() * WALL_SKIN, walls, ambient, now);
+            java.util.List<Long> all = new java.util.ArrayList<>(found.cells());
+            java.util.Collections.shuffle(all, new java.util.Random(key));
+            long[] sample = all.stream().limit(64).mapToLong(Long::longValue).toArray();
+            r = new Room(key, found.cells().size() * AIR_CELL + lining.size() * WALL_SKIN, walls, ambient, now, found.cells().size(), sample);
+            BY_KEY.put(key, r);
         }
         ROOMS.put(pos.asLong(), r);
         return r;
@@ -151,7 +194,11 @@ public final class Heat {
 
     private static void step(ServerLevel level) {
         Set<BlockPos> at = BODIES.get(level.dimension());
-        if (at == null || at.isEmpty()) return;
+        if (at == null || at.isEmpty()) {
+            smoke(level);
+            return;
+        }
+        Flues.step(level);
         ThermalNetwork net = new ThermalNetwork();
         Map<BlockPos, Integer> node = new HashMap<>();
         Map<BlockPos, HeatBody> bodies = new HashMap<>();
@@ -185,12 +232,25 @@ public final class Heat {
                 });
             }
             lossLink.put(p, net.link(n, air, b.loss()));
+            if (b.exhaust() > 0) net.link(n, outside.computeIfAbsent(Math.round(r.ambient * 10), k -> net.fixed(r.ambient)), b.exhaust());
+            if (b instanceof dev.concord.block.FireboxBlockEntity f && f.burning() > 0 && f.spill() > 0) vent(level, p, f.burning() * f.spill(), 0);
             if (!b.fire()) continue;
             for (Direction d : Direction.values()) {
                 BlockPos q = p.relative(d);
                 HeatBody other = bodies.get(q);
                 if (other != null && !other.fire()) contacts.add(new int[]{n, node.get(q), net.link(n, node.get(q), CONTACT)});
             }
+        }
+        // Heat let into rooms (flue pipes' walls, vents): rooms with no body in them get a node too.
+        for (var e : INTO_ROOM.entrySet()) {
+            Room r = BY_KEY.get(e.getKey());
+            if (r == null || e.getValue()[1] == 0) continue;
+            int a = rooms.computeIfAbsent(r.key, k -> {
+                int x = net.body(r.capacity, ROOM_T.getOrDefault(r.key, r.ambient));
+                net.link(x, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), r.walls);
+                return x;
+            });
+            net.heat(a, e.getValue()[1]);
         }
         net.step(1);
         for (var e : bodies.entrySet()) e.getValue().temperature(net.temperature(node.get(e.getKey())));
@@ -205,5 +265,36 @@ public final class Heat {
         }
         FLOWS.put(level.dimension(), flows);
         for (HeatBody b : bodies.values()) b.heated(1);
+        smoke(level);
+    }
+
+    /** Smoke let into rooms joins what's there, a room's air changes take some out, and a smoky room shows it. */
+    private static void smoke(ServerLevel level) {
+        double keep = Math.exp(-AIR_CHANGES / 3600);
+        for (var e : INTO_ROOM.entrySet()) if (e.getValue()[0] > 0) ROOM_SMOKE.merge(e.getKey(), e.getValue()[0], Double::sum);
+        INTO_ROOM.clear();
+        var it = ROOM_SMOKE.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            double kg = e.getValue() * keep;
+            Room r = BY_KEY.get(e.getKey());
+            if (kg < 1e-4 || r == null) {
+                it.remove();
+                continue;
+            }
+            e.setValue(kg);
+            double share = kg / Math.max(1, r.cells * 1.2);
+            if (share < SMOKE_SHOWS || r.sample.length == 0) continue;
+            long first = r.sample[0];
+            if (!level.isLoaded(new BlockPos(RoomScanner.unpackX(first), RoomScanner.unpackY(first), RoomScanner.unpackZ(first)))) continue;
+            int puffs = (int) Math.min(16, Math.ceil(share * 400));
+            var rand = level.getRandom();
+            for (int i = 0; i < puffs; i++) {
+                long c = r.sample[rand.nextInt(r.sample.length)];
+                level.sendParticles(share > 0.02 ? net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE : net.minecraft.core.particles.ParticleTypes.SMOKE,
+                        RoomScanner.unpackX(c) + rand.nextDouble(), RoomScanner.unpackY(c) + rand.nextDouble(), RoomScanner.unpackZ(c) + rand.nextDouble(),
+                        1, 0, 0.02, 0, 0.005);
+            }
+        }
     }
 }

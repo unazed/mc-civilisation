@@ -4,6 +4,10 @@
     "concord:quern",
     "concord:oven",
     "concord:wall_bearing",
-    "concord:firebox"
+    "concord:firebox",
+    "concord:flue_small",
+    "concord:flue_medium",
+    "concord:flue_large",
+    "concord:flue_port"
   ]
 }

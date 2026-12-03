@@ -62,7 +62,7 @@ public class QuernBlock extends dev.concord.power.KineticBlock {
     @Override
     protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                                net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
-        if (stack.is(dev.concord.ConcordRegistry.TACHOMETER.get())) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        if (dev.concord.item.Instruments.reads(stack)) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 

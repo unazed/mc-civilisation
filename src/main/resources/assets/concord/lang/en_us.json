@@ -1096,5 +1096,22 @@
   "concord.heat.series.heated": "Heated",
   "concord.heat.series.burning": "Burning",
   "concord.heat.series.body": "Temperature",
-  "concord.heat.series.least": "Needed"
+  "concord.heat.series.least": "Needed",
+  "block.concord.flue_small": "Small Flue (0.1 m)",
+  "block.concord.flue_medium": "Flue (0.2 m)",
+  "block.concord.flue_large": "Large Flue (0.4 m)",
+  "block.concord.flue_port": "Flue Port",
+  "item.concord.pressure_gauge": "Pressure Gauge",
+  "concord.flue.damper": "Damper %s%% open",
+  "concord.firebox.draught": "Draught %s Pa, flue %s °C",
+  "concord.gauge.draught": "%s: draught %s Pa",
+  "concord.gauge.no_flue": "%s: no flue",
+  "concord.gauge.flue": "%s: %s Pa, %s g/s",
+  "concord.gauge.still": "%s: no fire below",
+  "concord.gauge.outside": "Outside air",
+  "concord.gauge.smoke": "Smoke %s%%",
+  "concord.gauge.line": "Flow %s g/s · %s °C · smoke %s%%",
+  "concord.heat.series.draught": "Draught",
+  "concord.heat.series.pressure": "Pressure",
+  "concord.heat.series.flow": "Flow"
 }

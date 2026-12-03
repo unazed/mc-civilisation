@@ -158,6 +158,13 @@ public final class FluidNetwork {
         nodes.get(node).temperature = kelvin;
     }
 
+    /** Sets a closed gas volume's temperature at the outside pressure for its height (what it held before a rebuild). */
+    public void warm(int node, double kelvin) {
+        Node n = nodes.get(node);
+        n.temperature = kelvin;
+        if (n.kind == Kind.JUNCTION && fluid.gas()) n.mass = n.pRef * n.volume / (fluid.gasConstant() * kelvin);
+    }
+
     /** Sets how much fluid a node holds (kg): to fill a tank, or pressurise a vessel. */
     public void mass(int node, double kg) {
         nodes.get(node).mass = Math.max(0, kg);
@@ -210,6 +217,15 @@ public final class FluidNetwork {
     /** What a tank has spilled over its top, all told (kg). */
     public double spilled(int node) {
         return nodes.get(node).spilled;
+    }
+
+    /** A pipe's ends. */
+    public int from(int pipe) {
+        return pipes.get(pipe).a;
+    }
+
+    public int to(int pipe) {
+        return pipes.get(pipe).b;
     }
 
     /** Mass flow from a to b (kg/s). */

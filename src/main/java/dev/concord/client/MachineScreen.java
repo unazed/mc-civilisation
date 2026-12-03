@@ -196,6 +196,10 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         y += 11;
         g.drawString(font, Component.translatable("concord.firebox.air", String.format(java.util.Locale.ROOT, "%.1f", menu.reading(3) / 10.0)), x, y, LABEL, false);
         y += 11;
+        if (menu.reading(8) != -1000) {
+            g.drawString(font, Component.translatable("concord.firebox.draught", menu.reading(8), menu.reading(9)), x, y, LABEL, false);
+            y += 11;
+        }
         int dir = menu.reading(5);
         if (dir >= 0 && minecraft != null && minecraft.level != null) {
             var at = menu.pos().relative(net.minecraft.core.Direction.values()[dir]);

@@ -27,6 +27,8 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     private static final double CAPACITY = 1e4, LOSS = 8;
     /** Air an open grate draws by itself (kg/s) until there are chimneys, and what a kg of it carries off a kelvin (J). */
     public static final double AIR = 0.006, CP_AIR = 1005;
+    /** With a flue, the least air a fire gets: from the room, its smoke going back out the same way. */
+    private static final double START = 0.3;
     /** Ash on the grate that chokes it (kg; at most 90% choked), and an ash item (kg). */
     private static final double GRATE = 2, ASH_ITEM = 0.5, LOAD_BELOW = 0.05;
     /** Fuel it keeps on hand for workers to top up (items). */
@@ -36,7 +38,9 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     private String fuel = "";
     private boolean lit;
     private Fuel.Burn pending = Fuel.Burn.NONE;
-    private final Readings readings = new Readings(2);
+    private final Readings readings = new Readings(3);
+    /** With a flue (Flues sets these each second): the air its draught draws (kg/s), the draught (Pa), the flue gas over it (K). NaN: no flue. */
+    private double flueAir = Double.NaN, draught, flueT;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -49,11 +53,14 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
                 case 4 -> (int) Math.round(choke() * 100);
                 case 5 -> heated();
                 case 6 -> lit ? 1 : onGrate > 0 || !stack(FUEL).isEmpty() ? 2 : 0; // burning, too cold to light, or out
-                default -> {
+                case 8 -> flued() ? (int) Math.round(draught) : -1000;
+                case 9 -> flued() ? (int) Math.round(flueT - 273.15) : -1000;
+                case 7 -> {
                     int d = heated();
                     yield d < 0 || level == null || !(level.getBlockEntity(worldPosition.relative(net.minecraft.core.Direction.values()[d])) instanceof HeatBody b)
                             ? -1000 : (int) Math.round(b.temperature() - 273.15);
                 }
+                default -> 0;
             };
         }
 
@@ -63,7 +70,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
 
         @Override
         public int getCount() {
-            return 8;
+            return 10;
         }
     };
 
@@ -106,9 +113,56 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return CAPACITY;
     }
 
+    /** Its exhaust goes into the room, but for what its flue takes. */
     @Override
     public double loss() {
-        return LOSS + air() * CP_AIR;
+        return LOSS + (air() - (flued() ? flueAir : 0)) * CP_AIR;
+    }
+
+    /** Up its flue, the exhaust carries heat off to the outside air. */
+    @Override
+    public double exhaust() {
+        return flued() ? flueAir * CP_AIR : 0;
+    }
+
+    /** What an open grate draws by itself (kg/s), choked as it is. */
+    private double natural() {
+        return AIR * (1 - choke());
+    }
+
+    /**
+     * The share of its exhaust that comes out into the room: all of it without a flue; with one, as
+     * far as the flue draws less than the fire's own pull (a cold chimney smokes the room until it
+     * warms).
+     */
+    public double spill() {
+        if (!flued()) return 1;
+        double a = air();
+        return a <= 0 ? 0 : Math.max(0, a - flueAir) / a;
+    }
+
+    public boolean flued() {
+        return !Double.isNaN(flueAir);
+    }
+
+    /** Flues' reading for the second to come: the air through the grate (kg/s), the draught (Pa), the flue gas's temperature (K). */
+    public void flue(double air, double pascals, double kelvin) {
+        flueAir = Math.max(0, air);
+        draught = pascals;
+        flueT = kelvin;
+    }
+
+    public void noFlue() {
+        flueAir = Double.NaN;
+    }
+
+    public double draught() {
+        return flued() ? draught : Double.NaN;
+    }
+
+    /** Fuel burnt over the last second (kg/s). */
+    public double burning() {
+        return burning;
     }
 
     @Override
@@ -120,8 +174,9 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return Math.min(0.9, grateAsh / GRATE);
     }
 
+    /** Air reaching the fire (kg/s): what its flue draws (the grate's choke is in that), else what an open grate draws by itself. */
     public double air() {
-        return AIR * (1 - choke());
+        return flued() ? Math.max(flueAir, START * natural()) : natural();
     }
 
     private Fuel spec() {
@@ -161,7 +216,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         burning = pending.burnt() / seconds;
         if (onGrate <= 0 && stack(FUEL).isEmpty()) lit = false;
         showLit(lit);
-        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, burning * 3600);
+        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, burning * 3600, flued() ? draught : 0);
         sync();
         setChanged();
     }

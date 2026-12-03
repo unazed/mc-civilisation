@@ -46,7 +46,8 @@ public final class Techs {
     /** Baking: the Quern (wheat to flour), the Oven (flour to bread) and the Firebox that heats it, worked in a Workshop. Cost and samples are placeholders. */
     public static final Tech BAKING = new Tech("baking", List.of("agriculture"), 200,
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:bread", 2)),
-            List.of("concord:quern", "concord:oven", "concord:firebox", "concord:thermometer"));
+            List.of("concord:quern", "concord:oven", "concord:firebox", "concord:thermometer",
+                    "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port", "concord:pressure_gauge"));
 
     /**
      * Mining: the Mine, the prospector's pick, the Stamp Battery (crushing ore off a shaft), and reading what's in the ground (minerals are

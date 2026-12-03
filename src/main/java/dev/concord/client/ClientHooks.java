@@ -107,8 +107,10 @@ public final class ClientHooks {
     public static void onHeatReading(dev.concord.network.HeatReadingPayload payload) {
         ClientState.setHeat(payload);
         Minecraft mc = Minecraft.getInstance();
-        if (payload.open() && !(mc.screen instanceof ThermometerScreen open && open.pos().equals(payload.pos()))) {
-            mc.setScreen(new ThermometerScreen(payload.pos()));
+        int kind = payload.kind();
+        if (payload.open() && !(mc.screen instanceof ThermometerScreen open && open.pos().equals(payload.pos())
+                && open.screen().equals(kind == dev.concord.network.HeatReadingPayload.GAS ? "gauge" : "heat"))) {
+            mc.setScreen(new ThermometerScreen(payload.pos(), kind));
         }
     }
 

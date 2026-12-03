@@ -14,9 +14,10 @@ import java.util.List;
  * Server to client: a heat body's readings (the thermometer's popup, a firebox's chart). nums: its
  * °C now, heat in (W), heat lost to its room (W), the room's °C, and the least °C its work needs (NaN:
  * none). series: its recent history, each line with its own times (game hours). open: show the
- * thermometer's popup (a refresh doesn't).
+ * thermometer's popup (a refresh doesn't). kind: {@link #HEAT}, or {@link #GAS} (the pressure gauge's:
+ * nums are Pa, g/s, °C and smoke %).
  */
-public record HeatReadingPayload(BlockPos pos, String name, List<Float> nums, List<Series> series, boolean open) implements CustomPacketPayload {
+public record HeatReadingPayload(BlockPos pos, String name, int kind, List<Float> nums, List<Series> series, boolean open) implements CustomPacketPayload {
     /** One line: its lang key, colour, unit ("°C", "kg/h"), and points. */
     public record Series(String key, int colour, String unit, List<Float> times, List<Float> values) {
         public static final StreamCodec<ByteBuf, Series> STREAM_CODEC = StreamCodec.composite(
@@ -28,6 +29,8 @@ public record HeatReadingPayload(BlockPos pos, String name, List<Float> nums, Li
                 Series::new);
     }
 
+    public static final int HEAT = 0, GAS = 1;
+
     public float num(int i) {
         return i < nums.size() ? nums.get(i) : Float.NaN;
     }
@@ -37,6 +40,7 @@ public record HeatReadingPayload(BlockPos pos, String name, List<Float> nums, Li
     public static final StreamCodec<ByteBuf, HeatReadingPayload> STREAM_CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, HeatReadingPayload::pos,
             ByteBufCodecs.STRING_UTF8, HeatReadingPayload::name,
+            ByteBufCodecs.VAR_INT, HeatReadingPayload::kind,
             ByteBufCodecs.FLOAT.apply(ByteBufCodecs.list()), HeatReadingPayload::nums,
             Series.STREAM_CODEC.apply(ByteBufCodecs.list()), HeatReadingPayload::series,
             ByteBufCodecs.BOOL, HeatReadingPayload::open,

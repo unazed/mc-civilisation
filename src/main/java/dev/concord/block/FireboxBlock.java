@@ -80,6 +80,7 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     @Override
     protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                                net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (dev.concord.item.Instruments.reads(stack)) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         if (stack.getItem() instanceof net.minecraft.world.item.ShovelItem) {
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof FireboxBlockEntity f) {
                 double raked = f.rake(Double.MAX_VALUE);
