@@ -88,6 +88,15 @@ public final class RoomCheck {
     public static boolean isFurniture(Level level, BlockPos pos, BlockState state) {
         if (state.isAir() || state.getBlock() instanceof DoorBlock) return false;
         if (state.getBlock() instanceof dev.concord.block.ControllerBlock || level.getBlockEntity(pos) != null) return true;
+        if (building(state)) return false;
         return !net.minecraft.world.level.block.Block.isShapeFullBlock(state.getCollisionShape(level, pos));
+    }
+
+    /** Shapes walls are built from, which aren't furniture though they aren't full blocks: stairs, slabs, walls, fences, gates, panes and bars. */
+    private static boolean building(BlockState state) {
+        var b = state.getBlock();
+        return b instanceof net.minecraft.world.level.block.StairBlock || b instanceof net.minecraft.world.level.block.SlabBlock
+                || b instanceof net.minecraft.world.level.block.WallBlock || b instanceof net.minecraft.world.level.block.FenceBlock
+                || b instanceof net.minecraft.world.level.block.FenceGateBlock || b instanceof net.minecraft.world.level.block.IronBarsBlock;
     }
 }
