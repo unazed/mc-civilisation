@@ -102,7 +102,7 @@ public class BellowsBlock extends dev.concord.power.KineticBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof BellowsBlockEntity b) {
-            if (b.powered()) player.displayClientMessage(Component.translatable("concord.bellows.driven"), true);
+            if (b.powered()) player.displayClientMessage(Component.translatable("concord.bellows.driven", Math.round(b.pascals())), true);
             else {
                 b.pump(BellowsBlockEntity.PUMP);
                 player.displayClientMessage(Component.translatable("concord.bellows.pumped", Math.round(b.pascals())), true);

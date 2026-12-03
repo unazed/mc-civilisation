@@ -340,7 +340,9 @@ public final class Flues {
             BlockPos p = bh.getBlockPos();
             Component name = level.getBlockState(p).getBlock().getName();
             Object[] f = find(level, p);
-            if (level.getBlockEntity(p) instanceof FireboxBlockEntity fb) {
+            if (level.getBlockEntity(p) instanceof dev.concord.block.BellowsBlockEntity bel) {
+                line = Component.translatable(bel.firebox() != null ? "concord.gauge.bellows" : "concord.gauge.bellows_idle", name, fmt(bel.pascals()));
+            } else if (level.getBlockEntity(p) instanceof FireboxBlockEntity fb) {
                 line = fb.flued() ? Component.translatable("concord.gauge.draught", name, fmt(fb.draught()))
                         : Component.translatable("concord.gauge.no_flue", name);
             } else if (f != null) {
