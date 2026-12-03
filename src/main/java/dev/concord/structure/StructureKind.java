@@ -10,7 +10,7 @@ import java.util.List;
  * blocks (accessories) that belong to it, the room it needs, who works it, whether it's named and
  * whether it's a node on the Logistics page. Code asks the kind instead of checking block classes.
  */
-public record StructureKind(String id, Class<? extends Block> controller, List<Class<? extends Block>> stations, Room room,
+public record StructureKind(String id, Class<? extends Block> controller, java.util.function.Predicate<Block> stations, Room room,
                             Professions.Profession profession, boolean nameable, boolean node) {
 
     /**
@@ -24,8 +24,17 @@ public record StructureKind(String id, Class<? extends Block> controller, List<C
     }
 
     public boolean isStation(Block b) {
-        for (Class<? extends Block> c : stations) if (c.isInstance(b)) return true;
-        return false;
+        return stations.test(b);
+    }
+
+    /** Stations given as block classes. */
+    @SafeVarargs
+    public static java.util.function.Predicate<Block> of(Class<? extends Block>... classes) {
+        List<Class<? extends Block>> list = List.of(classes);
+        return b -> {
+            for (Class<? extends Block> c : list) if (c.isInstance(b)) return true;
+            return false;
+        };
     }
 
     /** Whether it's worked by a profession of its own (its workers carry, fetch and tend). */

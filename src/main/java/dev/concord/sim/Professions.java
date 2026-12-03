@@ -28,6 +28,16 @@ public final class Professions {
         public int tie() {
             return ALL.indexOf(this);
         }
+
+        /** The work its skill is in. A baker's is milling: the ovens bake by themselves, the stone is turned by hand. */
+        public Works.Work work() {
+            return switch (id) {
+                case "baker" -> Works.MILLING;
+                case "scholar" -> Works.STUDYING;
+                case "miner" -> Works.MINING;
+                default -> Works.FARMING;
+            };
+        }
     }
 
     public static final Profession FARMER = new Profession("farmer", "farm", "farm", true, false, 6, 18, 0xFF5DCAA5, 1.0);

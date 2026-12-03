@@ -164,21 +164,21 @@ public final class Economy {
     public static void farmWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos farm, long ticks) {
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(farm.asLong(), k -> new FarmDay());
         f.ticks += ticks;
-        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.FARMER.id())).multiplier * Productivity.multiplier(v), Double::sum);
+        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.FARMER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
     /** A baker worked a bakehouse for some ticks: its day is logged as a farm's is, its products as the crops. */
     public static void bakeWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos bakehouse, long ticks) {
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(bakehouse.asLong(), k -> new FarmDay());
         f.ticks += ticks;
-        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.BAKER.id())).multiplier * Productivity.multiplier(v), Double::sum);
+        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.BAKER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
     /** A miner worked a mine for some ticks: its day is logged as a farm's is, its minerals as the crops. */
     public static void mineWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos mine, long ticks) {
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(mine.asLong(), k -> new FarmDay());
         f.ticks += ticks;
-        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.MINER.id())).multiplier * Productivity.multiplier(v), Double::sum);
+        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.MINER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
     /**
@@ -288,14 +288,14 @@ public final class Economy {
     /** Ticks they've worked at heavy work (farming, baking) or light (study), all told. */
     static long worked(VillagerRecord v, boolean heavy) {
         long n = 0;
-        for (Professions.Profession p : Professions.ALL) if (p.heavy() == heavy) n += v.worked(p.id());
+        for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) if (k.heavy() == heavy) n += v.worked(k.id());
         return n;
     }
 
     /** The experience their skill at heavy or light work comes from: the profession of that weight they've worked most. */
     static long skilled(VillagerRecord v, boolean heavy) {
         long most = 0;
-        for (Professions.Profession p : Professions.ALL) if (p.heavy() == heavy) most = Math.max(most, v.worked(p.id()));
+        for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) if (k.heavy() == heavy) most = Math.max(most, v.worked(k.id()));
         return most;
     }
 

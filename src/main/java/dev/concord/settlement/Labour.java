@@ -103,7 +103,7 @@ public final class Labour {
     }
 
     public static Capacity capacity(ServerLevel level, ConcordData data, VillagerRecord v, BlockPos farm) {
-        return new Capacity(ConcordConfig.FARM_PLOTS_PER_WORKER.get(), Techs.skill(v.worked(dev.concord.sim.Professions.FARMER.id())).multiplier,
+        return new Capacity(ConcordConfig.FARM_PLOTS_PER_WORKER.get(), Techs.skill(v.worked(dev.concord.sim.Professions.FARMER.work().id())).multiplier,
                 Shifts.hoursAt(level, data, v, farm) / ConcordConfig.FATIGUE_BASELINE.get(), Productivity.multiplier(v));
     }
 

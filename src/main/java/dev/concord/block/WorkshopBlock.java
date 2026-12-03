@@ -1,0 +1,84 @@
+package dev.concord.block;
+
+import com.mojang.serialization.MapCodec;
+import dev.concord.ConcordConfig;
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.debug.DebugLog;
+import dev.concord.room.Box;
+import dev.concord.room.RoomScanner;
+import dev.concord.settlement.Marking;
+import dev.concord.settlement.RoomCheck;
+import dev.concord.settlement.SettlementService;
+import dev.concord.settlement.Workshops;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * A workshop's controller: a machine room. Placed inside a settlement in an enclosed room; its
+ * working boundary defaults to whatever part of the room isn't already used, and every machine
+ * (a block with recipes) in that space or lining it is one of its stations. See Workshops.
+ */
+public class WorkshopBlock extends Block implements ControllerBlock {
+    public static final MapCodec<WorkshopBlock> CODEC = simpleCodec(WorkshopBlock::new);
+
+    public WorkshopBlock(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    public MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!(level instanceof ServerLevel sl) || !(placer instanceof ServerPlayer player)) return;
+        ConcordData data = ConcordData.get(sl.getServer());
+        String dim = SettlementService.dimensionId(sl);
+        Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
+        if (s.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("concord.workshop.outside"));
+            return;
+        }
+        RoomScanner.Result room = RoomCheck.around(sl, pos, ConcordConfig.MAX_ROOM_VOLUME.get());
+        if (!room.ok()) {
+            player.sendSystemMessage(Component.translatable("concord.workshop.broken"));
+            return;
+        }
+        if (dev.concord.settlement.Accessories.isHallRoom(sl, data, room)) {
+            player.sendSystemMessage(Component.translatable("concord.structure.in_hall"));
+            return;
+        }
+        List<Box> working = Marking.defaultWorking(sl, pos, RoomCheck.space(sl, room));
+        data.setMarks(dim, pos, working);
+        DebugLog.log(sl.getServer(), "controller", "Workshop placed at " + pos.toShortString() + " in " + s.get().name()
+                + ": " + working.size() + " working box(es) from a room of " + room.volume() + " cells");
+        player.sendSystemMessage(Component.translatable(
+                working.isEmpty() ? "concord.workshop.no_space" : "concord.workshop.placed", s.get().name()));
+    }
+
+    /** Until its screen: what machines it has, in chat. */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) return InteractionResult.PASS;
+        sp.sendSystemMessage(Workshops.summary(sl, pos));
+        return InteractionResult.CONSUME;
+    }
+}

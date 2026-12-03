@@ -285,8 +285,8 @@ public final class PeoplePage implements Page {
         }
         y += 4;
         List<Long> worked = v.work().worked();
-        for (int i = 0; i < worked.size() && i < dev.concord.sim.Professions.ALL.size(); i++) {
-            y = skill(g, ui, x, y, dev.concord.sim.Professions.ALL.get(i).id(), worked.get(i));
+        for (int i = 0; i < worked.size() && i < dev.concord.sim.Works.ALL.size(); i++) {
+            y = skill(g, ui, x, y, dev.concord.sim.Works.ALL.get(i).id(), worked.get(i));
         }
         y += 4;
         AdminSnapshotPayload.Output o = v.output();
@@ -339,7 +339,7 @@ public final class PeoplePage implements Page {
     private static int skill(GuiGraphics g, UiContext ui, int x, int y, String profession, long worked) {
         var font = ui.font();
         Techs.Skill level = Techs.skill(worked);
-        g.drawString(font, Component.translatable("concord.profession." + profession), x, y, WHITE);
+        g.drawString(font, Component.translatable("concord.work." + profession), x, y, WHITE);
         g.drawString(font, Component.translatable("concord.skill." + level.name().toLowerCase(java.util.Locale.ROOT)), x + 70, y, GREY);
         if (level == Techs.Skill.NOVICE) {
             int bx = x + 112, bw = 40;

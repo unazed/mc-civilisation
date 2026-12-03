@@ -52,8 +52,8 @@ public final class VillagerDebug {
             case "fatigue" -> data.setFatigue(v, v.fatigue() + d, v.strainDays());
             case "strain" -> data.setFatigue(v, v.fatigue(), (int) Math.round(v.strainDays() + d));
             case "hours" -> data.setWorkToday(v, Math.round(v.workToday() + d * 1000));
-            case "farmer" -> data.setWorked(v, dev.concord.sim.Professions.FARMER.id(), Math.round(v.worked(dev.concord.sim.Professions.FARMER.id()) + d * DAY));
-            case "scholar" -> data.setWorked(v, dev.concord.sim.Professions.SCHOLAR.id(), Math.round(v.worked(dev.concord.sim.Professions.SCHOLAR.id()) + d * DAY));
+            case "farmer" -> data.setWorked(v, dev.concord.sim.Professions.FARMER.work().id(), Math.round(v.worked(dev.concord.sim.Professions.FARMER.work().id()) + d * DAY));
+            case "scholar" -> data.setWorked(v, dev.concord.sim.Professions.SCHOLAR.work().id(), Math.round(v.worked(dev.concord.sim.Professions.SCHOLAR.work().id()) + d * DAY));
             case "tenure" -> {
                 ServerLevel level = player.serverLevel();
                 long arrived = Math.min(level.getGameTime(), v.arrivedGameTime() - Math.round(d * DAY));
@@ -89,7 +89,7 @@ public final class VillagerDebug {
         PacketDistributor.sendToPlayer(player, new VillagerDebugPayload(
                 new VillagerDebugPayload.Header(v.id(), v.name(), s.map(Settlement::name).orElse(""), loyalty, Productivity.multiplier(v), opening),
                 new VillagerDebugPayload.Values(food, v.fatigue(), v.strainDays(), v.workToday() / 1000.0,
-                        v.worked(dev.concord.sim.Professions.FARMER.id()) / (double) DAY, v.worked(dev.concord.sim.Professions.SCHOLAR.id()) / (double) DAY),
+                        v.worked(dev.concord.sim.Professions.FARMER.work().id()) / (double) DAY, v.worked(dev.concord.sim.Professions.SCHOLAR.work().id()) / (double) DAY),
                 new VillagerDebugPayload.Extra(Math.max(0, now - v.arrivedGameTime()) / (double) DAY, v.timetable(), timetables,
                         keeping, v.pinned(), v.workplace() != null)));
     }

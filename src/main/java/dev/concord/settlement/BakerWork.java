@@ -286,7 +286,7 @@ public final class BakerWork {
         int wheat = holding(hands, Items.WHEAT);
         if (wheat > 0) moved |= !hands.uncarry(Items.WHEAT, q.put(QuernBlockEntity.WHEAT, new ItemStack(Items.WHEAT, wheat))).isEmpty();
         if (q.milling() && !q.powered() && ticks > 0) {
-            q.work(ticks * Techs.skill(v.worked(dev.concord.sim.Professions.BAKER.id())).multiplier * Productivity.multiplier(v), v.name());
+            q.work(ticks * Techs.skill(v.worked(dev.concord.sim.Professions.BAKER.work().id())).multiplier * Productivity.multiplier(v), v.name());
             if (++swings % 20 == 0) hands.gesture();
             return ticks;
         }

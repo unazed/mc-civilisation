@@ -187,6 +187,13 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .pushReaction(PushReaction.BLOCK)));
 
+    public static final DeferredBlock<dev.concord.block.WorkshopBlock> WORKSHOP = BLOCKS.register("workshop",
+            () -> new dev.concord.block.WorkshopBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
     public static final DeferredBlock<dev.concord.block.QuernBlock> QUERN = BLOCKS.register("quern",
             () -> new dev.concord.block.QuernBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.STONE)
@@ -240,6 +247,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> GRANARY_ITEM = ITEMS.registerSimpleBlockItem("granary", GRANARY);
 
     public static final DeferredItem<BlockItem> BAKEHOUSE_ITEM = ITEMS.registerSimpleBlockItem("bakehouse", BAKEHOUSE);
+    public static final DeferredItem<BlockItem> WORKSHOP_ITEM = ITEMS.registerSimpleBlockItem("workshop", WORKSHOP);
 
     public static final DeferredItem<BlockItem> QUERN_ITEM = ITEMS.registerSimpleBlockItem("quern", QUERN);
 
@@ -289,6 +297,7 @@ public final class ConcordRegistry {
                         out.accept(FARM_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(BAKEHOUSE_ITEM);
+                        out.accept(WORKSHOP_ITEM);
                         out.accept(QUERN_ITEM);
                         out.accept(OVEN_ITEM);
                         out.accept(MINE_ITEM);

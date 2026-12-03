@@ -594,7 +594,7 @@ public final class Bakehouses {
         List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
         counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
         held.sort(Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
-        return new dev.concord.network.BakehouseViewPayload.Worker(v.name(), Techs.skill(v.worked(dev.concord.sim.Professions.BAKER.id())).name().toLowerCase(java.util.Locale.ROOT),
+        return new dev.concord.network.BakehouseViewPayload.Worker(v.name(), Techs.skill(v.worked(dev.concord.sim.Professions.BAKER.work().id())).name().toLowerCase(java.util.Locale.ROOT),
                 status(level, v, controller), new dev.concord.network.FarmViewPayload.Hands(carry(), held));
     }
 

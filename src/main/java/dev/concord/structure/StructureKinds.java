@@ -28,22 +28,26 @@ public final class StructureKinds {
     private StructureKinds() {
     }
 
-    public static final StructureKind HALL = new StructureKind("town_hall", TownHallBlock.class, List.of(WorkbenchBlock.class),
+    public static final StructureKind HALL = new StructureKind("town_hall", TownHallBlock.class, StructureKind.of(WorkbenchBlock.class),
             StructureKind.Room.EXCLUSIVE, null, false, true);
-    public static final StructureKind HOUSE = new StructureKind("house", HouseBlock.class, List.of(),
+    public static final StructureKind HOUSE = new StructureKind("house", HouseBlock.class, StructureKind.of(),
             StructureKind.Room.ENCLOSED, null, true, false);
-    public static final StructureKind STOCKPILE = new StructureKind("stockpile", StockpileBlock.class, List.of(GranaryBlock.class),
+    public static final StructureKind STOCKPILE = new StructureKind("stockpile", StockpileBlock.class, StructureKind.of(GranaryBlock.class),
             StructureKind.Room.ENCLOSED, null, true, true);
-    public static final StructureKind BAKEHOUSE = new StructureKind("bakehouse", BakehouseBlock.class, List.of(QuernBlock.class, OvenBlock.class),
+    public static final StructureKind BAKEHOUSE = new StructureKind("bakehouse", BakehouseBlock.class, StructureKind.of(QuernBlock.class, OvenBlock.class),
             StructureKind.Room.ENCLOSED, Professions.BAKER, true, true);
-    public static final StructureKind LIBRARY = new StructureKind("library", LibraryBlock.class, List.of(StudyDeskBlock.class),
+    public static final StructureKind LIBRARY = new StructureKind("library", LibraryBlock.class, StructureKind.of(StudyDeskBlock.class),
             StructureKind.Room.ENCLOSED, null, true, false);
-    public static final StructureKind FARM = new StructureKind("farm", FarmControllerBlock.class, List.of(),
+    public static final StructureKind FARM = new StructureKind("farm", FarmControllerBlock.class, StructureKind.of(),
             StructureKind.Room.NONE, Professions.FARMER, true, true);
-    public static final StructureKind MINE = new StructureKind("mine", MineBlock.class, List.of(),
+    public static final StructureKind MINE = new StructureKind("mine", MineBlock.class, StructureKind.of(),
             StructureKind.Room.NONE, Professions.MINER, true, true);
 
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, BAKEHOUSE, LIBRARY, FARM, MINE);
+    /** A machine room: every machine (a block some recipe runs on) is its station. Not worked yet (stage 3). */
+    public static final StructureKind WORKSHOP = new StructureKind("workshop", dev.concord.block.WorkshopBlock.class,
+            dev.concord.settlement.Workshops::isMachine, StructureKind.Room.ENCLOSED, null, true, false);
+
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, BAKEHOUSE, LIBRARY, FARM, MINE, WORKSHOP);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

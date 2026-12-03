@@ -384,7 +384,9 @@ public final class VillagerRecord {
         if (t.contains("workplace")) v.workplace = net.minecraft.core.BlockPos.of(t.getLong("workplace"));
         v.pinned = t.getBoolean("pinned");
         CompoundTag w = t.getCompound("worked");
-        for (String k : w.getAllKeys()) v.worked.put(k, w.getLong(k));
+        java.util.Map<String, Long> saved = new java.util.HashMap<>();
+        for (String k : w.getAllKeys()) saved.put(k, w.getLong(k));
+        v.worked.putAll(dev.concord.sim.Works.migrate(saved)); // old saves kept experience by profession
         v.fatigue = t.getDouble("fatigue");
         v.peak = t.getDouble("peak");
         v.awake = t.getLong("awake");

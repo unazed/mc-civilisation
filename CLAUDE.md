@@ -602,7 +602,15 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   first), (3) process work driven by the graph's edges, replacing `BakerWork`, (4) the bakehouse
   removed, (5) the stamp battery as the first new machine (ore works numbers: four 150 kg stamps
   lifted 0.4 m twice a turn, about 750 N·m while crushing; recipes from `chains.json`'s stamp mill
-  steps).
+  steps). Stage 1 (done): `sim/Works` (farming, milling, baking, studying, mining; heavy or light):
+  experience is kept per work (`VillagerRecord.worked`, old saves' profession keys moved by
+  `Works.migrate`: a baker's half milling, half baking), a profession is a label with `work()` (a
+  baker's is milling, the oven bakes by itself), `Productivity.worked` credits the profession's
+  work, job allocation matches workplaces to workers by work, People → Work lists skills by work.
+  `WorkshopBlock` and the WORKSHOP kind (stations: any block some recipe runs on,
+  `Workshops.isMachine`; `StructureKind.stations` is a predicate, and `Accessories.belongs` asks the
+  controller's own kind, so a machine can belong to several); right-click lists its machines in
+  chat. Not worked yet, and a quern in it still runs as its user's own until process work.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

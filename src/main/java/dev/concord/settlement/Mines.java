@@ -240,7 +240,7 @@ public final class Mines {
     public static List<net.minecraft.world.item.ItemStack> dig(ServerLevel level, ConcordData data, dev.concord.data.Settlement s,
                                                                 dev.concord.data.VillagerRecord v, net.minecraft.core.BlockPos mine, double ticks) {
         if (ticks <= 0) return List.of();
-        double hours = ticks / 1000.0 * dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.id())).multiplier
+        double hours = ticks / 1000.0 * dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.work().id())).multiplier
                 * Productivity.multiplier(v);
         ChunkPos chunk = new ChunkPos(mine);
         List<Lode> lodes = lodes(level, chunk);
@@ -287,7 +287,7 @@ public final class Mines {
         counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
         held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
         return new dev.concord.network.BakehouseViewPayload.Worker(v.name(),
-                dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.id())).name().toLowerCase(java.util.Locale.ROOT),
+                dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.work().id())).name().toLowerCase(java.util.Locale.ROOT),
                 status(level, v, mine), new dev.concord.network.FarmViewPayload.Hands(CARRY, held));
     }
 
@@ -341,7 +341,7 @@ public final class Mines {
         for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
             if (!Shifts.placesOf(data, v).contains(mine)) continue;
             workers.add(worker(level, v, mine));
-            crewDay += Shifts.hoursAt(level, data, v, mine) * dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.id())).multiplier
+            crewDay += Shifts.hoursAt(level, data, v, mine) * dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.work().id())).multiplier
                     * Productivity.multiplier(v);
         }
         Colony colony = data.colony(s.colonyId()).orElse(null);

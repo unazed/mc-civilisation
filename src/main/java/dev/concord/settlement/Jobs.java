@@ -126,7 +126,7 @@ public final class Jobs {
             Professions.Profession p = professionAt(level, e.getKey());
             String key = String.valueOf(e.getKey().asLong());
             int openings = dev.concord.sim.ShiftAllocation.openings(e.getValue() * day, covered.getOrDefault(key, 0.0), day);
-            places.add(new dev.concord.sim.JobAllocation.Workplace(key, openings, data.priority(dim, e.getKey()), p.tie(), p.id()));
+            places.add(new dev.concord.sim.JobAllocation.Workplace(key, openings, data.priority(dim, e.getKey()), p.tie(), p.work().id()));
         }
         List<dev.concord.sim.JobAllocation.Worker> workers = new ArrayList<>();
         for (VillagerRecord v : villagers) {
@@ -141,7 +141,7 @@ public final class Jobs {
             }
             if (w != null && !level.isLoaded(w)) continue;
             Map<String, Long> worked = new HashMap<>();
-            for (Professions.Profession p : Professions.ALL) worked.put(p.id(), v.worked(p.id()));
+            for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) worked.put(k.id(), v.worked(k.id()));
             workers.add(new dev.concord.sim.JobAllocation.Worker(v.id().toString(), v.arrivedGameTime(), worked,
                     w == null ? null : String.valueOf(w.asLong()), v.pinned() && w != null && want.containsKey(w)));
         }

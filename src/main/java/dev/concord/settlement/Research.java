@@ -70,7 +70,7 @@ public final class Research {
 
     /** A scholar's points per day at a desk. */
     public static double deskRate(VillagerRecord v) {
-        return ConcordConfig.RESEARCH_DESK.get() * Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.id())).multiplier * Productivity.multiplier(v);
+        return ConcordConfig.RESEARCH_DESK.get() * Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.work().id())).multiplier * Productivity.multiplier(v);
     }
 
     /** Right-clicking a desk: who works it, their skill, and their rate. */
@@ -80,7 +80,7 @@ public final class Research {
         if (deskDestination(level, data, s.get(), desk) == null) return Component.translatable("concord.desk.no_stand");
         for (VillagerRecord v : data.villagersOf(s.get())) {
             if (Shifts.placesOf(data, v).contains(desk)) {
-                Techs.Skill skill = Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.id()));
+                Techs.Skill skill = Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.work().id()));
                 return Component.translatable("concord.desk.status", v.name(),
                         Component.translatable("concord.skill." + skill.name().toLowerCase()), Math.round(deskRate(v) * Library.factor(level, desk)));
             }
@@ -274,7 +274,7 @@ public final class Research {
             for (VillagerRecord v : data.villagersOf(s)) {
                 for (BlockPos w : Shifts.placesOf(data, v)) {
                     if (!ds.contains(w)) continue;
-                    scholars.add(v.name() + "|" + Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.id())).name().toLowerCase() + "|"
+                    scholars.add(v.name() + "|" + Techs.skill(v.worked(dev.concord.sim.Professions.SCHOLAR.work().id())).name().toLowerCase() + "|"
                             + Math.round(deskRate(v) * Library.factor(level, w) * Shifts.hoursAt(level, data, v, w) / day) + "|" + Productivity.multiplier(v));
                     break;
                 }

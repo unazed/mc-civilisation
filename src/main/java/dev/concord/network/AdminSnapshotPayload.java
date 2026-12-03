@@ -834,7 +834,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                     farmer = java.util.Optional.of(dev.concord.settlement.FarmView.worker(level, v, farm, plan, fs));
                 }
                 List<Long> worked = new ArrayList<>();
-                for (dev.concord.sim.Professions.Profession p : dev.concord.sim.Professions.ALL) worked.add(v.worked(p.id()));
+                for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) worked.add(v.worked(k.id()));
                 Work work = new Work(worked, farmer,
                         java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Bakehouses.of(level, data, v) : null)
                                 .map(house -> dev.concord.settlement.Bakehouses.worker(level, v, house))
@@ -891,7 +891,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             String where = !named.isEmpty() ? named
                     : net.minecraft.network.chat.Component.translatable("concord.workplace." + p.workplace(), w.getX() + " " + w.getY() + " " + w.getZ()).getString();
             // A farmer's skill shows in the Farm screen and People → Work; the others' here.
-            job = p == dev.concord.sim.Professions.FARMER ? where : where + " · " + dev.concord.sim.Techs.skill(v.worked(p.id())).name().toLowerCase();
+            job = p == dev.concord.sim.Professions.FARMER ? where : where + " · " + dev.concord.sim.Techs.skill(v.worked(p.work().id())).name().toLowerCase();
             if (places.size() > 1) job += " +" + (places.size() - 1);
         }
         final String label = job;

@@ -67,7 +67,7 @@ public final class Productivity {
      * fatigue, by how tiring the work is and whether it's the night's antisocial hours.
      */
     public static void worked(ServerLevel level, ConcordData data, VillagerRecord v, dev.concord.sim.Professions.Profession p, long ticks) {
-        data.addWorked(v, p.id(), ticks);
+        data.addWorked(v, p.work().id(), ticks);
         tire(level, data, v, ticks, ConcordConfig.tiring(p));
     }
 

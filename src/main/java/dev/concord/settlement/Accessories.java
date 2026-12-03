@@ -32,8 +32,9 @@ public final class Accessories {
 
     /** Whether a block may stand in a controller's working space: anything but another kind's accessory. */
     public static boolean belongs(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.Block controller) {
-        dev.concord.structure.StructureKind home = homeOf(block);
-        return home == null || home.isController(controller);
+        if (homeOf(block) == null) return true;
+        dev.concord.structure.StructureKind kind = dev.concord.structure.StructureKinds.ofController(controller);
+        return kind != null && kind.isStation(block);
     }
 
     /** How far from a block controllers are looked at for a working space holding it. */
