@@ -231,4 +231,39 @@ class FluidNetworkTest {
         }
         assertTrue(f.gauge(base) < 0 && f.gauge(up) < 0, f.gauge(base) + ", " + f.gauge(up));
     }
+
+    @Test
+    void carriedSharesMixByMass() {
+        // Seawater and fresh water at the same head, through equal pipes into a junction and out: half and half.
+        FluidNetwork f = new FluidNetwork(Fluid.WATER);
+        int salt = Fluid.WATER.share("salt");
+        int sea = f.fixed(0, 20_000), fresh = f.fixed(0, 20_000), out = f.fixed(0, 0);
+        f.shares(sea, new double[]{0.035});
+        int mix = f.junction(0.01, 0);
+        f.pipe(sea, mix, 5, 0.05);
+        f.pipe(fresh, mix, 5, 0.05);
+        f.pipe(mix, out, 5, 0.05);
+        for (int i = 0; i < 20 * 60; i++) f.step(0.05);
+        assertEquals(0.0175, f.share(mix, salt), 1e-4);
+    }
+
+    @Test
+    void aOneWayPipeNeverRunsBackwards() {
+        // A spilling end: pressure behind it pushes water out; with suction behind it nothing comes in.
+        FluidNetwork f = new FluidNetwork(Fluid.WATER);
+        int high = f.fixed(0, 10_000), low = f.fixed(0, -10_000), end = f.fixed(0, 0);
+        int j = f.junction(0.01, 0);
+        int feed = f.pipe(high, j, 2, 0.05), spill = f.pipe(j, end, 1, 0.05);
+        f.oneWay(spill, true);
+        for (int i = 0; i < 20 * 30; i++) f.step(0.05);
+        assertTrue(f.flow(spill) > 0);
+        FluidNetwork g = new FluidNetwork(Fluid.WATER);
+        int low2 = g.fixed(0, -10_000), end2 = g.fixed(0, 0);
+        int j2 = g.junction(0.01, 0);
+        g.pipe(low2, j2, 2, 0.05);
+        int spill2 = g.pipe(j2, end2, 1, 0.05);
+        g.oneWay(spill2, true);
+        for (int i = 0; i < 20 * 30; i++) g.step(0.05);
+        assertEquals(0, g.flow(spill2), 1e-12);
+    }
 }

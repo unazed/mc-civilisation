@@ -11,6 +11,7 @@
     "concord:workshop",
     "concord:mine",
     "concord:stamp_battery",
-    "concord:blower"
+    "concord:blower",
+    "concord:tank"
   ]
 }

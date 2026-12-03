@@ -11,7 +11,7 @@ import java.util.List;
  * (it takes time to start and stop: inertance L/A) and Darcy–Weisbach friction (laminar or
  * turbulent), and the weight of what's in it between its ends' heights: the upstream node's
  * density, so a pipe of hot gas weighs less than the air outside it and a chimney draws. A pump is
- * a pipe with a boost. Heat and smoke move with the fluid.
+ * a pipe with a boost. Heat, and whatever the fluid carries (salt, smoke), move with the fluid.
  *
  * <p>Each step is implicit (backward Euler), with each pipe's friction linearised about its flow and
  * refined twice: so it's stable at any step and stiff liquids are no trouble. Masses are carried
@@ -25,13 +25,17 @@ public final class FluidNetwork {
 
     private static final class Node {
         Kind kind;
-        double z, volume, area, height, mass, mass0, pRef, gauge, temperature, smoke, heat, held = Double.NaN, spilled;
-        double source, sourceT, sourceSmoke;
+        double z, volume, area, height, mass, mass0, pRef, gauge, temperature, heat, held = Double.NaN, spilled;
+        double source, sourceT;
+        /** What it carries, as shares of its mass; a fixed node's are what it lets in; and its source's. */
+        double[] shares, sourceShares;
     }
 
     private static final class Pipe {
         int a, b;
         double length, diameter, area, roughness = 4.5e-5, minor, open = 1, boost, flow, loss;
+        /** Lets flow only from a to b (a check valve, or an open end that spills but can't draw). */
+        boolean oneWay;
     }
 
     private final Fluid fluid;
@@ -62,6 +66,8 @@ public final class FluidNetwork {
     /** A closed volume (m³) at a height, full, at the outside pressure there and the outside temperature. */
     public int junction(double volume, double z) {
         Node n = new Node();
+        n.shares = new double[fluid.shares()];
+        n.sourceShares = new double[fluid.shares()];
         n.kind = Kind.JUNCTION;
         n.z = z;
         n.volume = volume;
@@ -77,6 +83,8 @@ public final class FluidNetwork {
     public int tank(double area, double z, double height) {
         if (fluid.gas()) throw new IllegalArgumentException("a gas has no open tank");
         Node n = new Node();
+        n.shares = new double[fluid.shares()];
+        n.sourceShares = new double[fluid.shares()];
         n.kind = Kind.TANK;
         n.z = z;
         n.area = area;
@@ -89,6 +97,8 @@ public final class FluidNetwork {
     /** A node whose pressure is held: the outside pressure at its height plus gauge (Pa); open to the air at 0. */
     public int fixed(double z, double gauge) {
         Node n = new Node();
+        n.shares = new double[fluid.shares()];
+        n.sourceShares = new double[fluid.shares()];
         n.kind = Kind.FIXED;
         n.z = z;
         n.gauge = gauge;
@@ -138,12 +148,30 @@ public final class FluidNetwork {
         nodes.get(node).heat = watts;
     }
 
-    /** Fluid put into a node from outside the network (kg/s), at a temperature and with so much smoke in it (a mass fraction). */
+    /** Fluid put into a node from outside the network (kg/s), at a temperature and with so much smoke in it (share 0, a mass fraction). */
     public void source(int node, double kgPerSecond, double temperature, double smoke) {
+        double[] sh = new double[fluid.shares()];
+        sh[0] = smoke;
+        source(node, kgPerSecond, temperature, sh);
+    }
+
+    /** As above, with every carried share (in the fluid's order). */
+    public void source(int node, double kgPerSecond, double temperature, double[] shares) {
         Node n = nodes.get(node);
         n.source = kgPerSecond;
         n.sourceT = temperature;
-        n.sourceSmoke = smoke;
+        for (int i = 0; i < n.sourceShares.length; i++) n.sourceShares[i] = i < shares.length ? shares[i] : 0;
+    }
+
+    /** Sets a node's carried shares now (a fixed node: what it lets in; a tank: what it held before a rebuild). */
+    public void shares(int node, double[] shares) {
+        Node n = nodes.get(node);
+        for (int i = 0; i < n.shares.length; i++) n.shares[i] = i < shares.length ? Math.max(0, Math.min(1, shares[i])) : 0;
+    }
+
+    /** A pipe that lets flow only from a to b. */
+    public void oneWay(int pipe, boolean only) {
+        pipes.get(pipe).oneWay = only;
     }
 
     /** Holds a node's fluid at a temperature (NaN lets it go): a fire, for a test. */
@@ -195,9 +223,15 @@ public final class FluidNetwork {
         return n.kind == Kind.FIXED ? ambient : n.temperature;
     }
 
+    /** Share 0 (smoke, for a gas). */
     public double smoke(int node) {
+        return share(node, 0);
+    }
+
+    /** A carried share at a node (a mass fraction). */
+    public double share(int node, int which) {
         Node n = nodes.get(node);
-        return n.kind == Kind.FIXED ? 0 : n.smoke;
+        return which < n.shares.length ? n.shares[which] : 0;
     }
 
     public double mass(int node) {
@@ -330,7 +364,7 @@ public final class FluidNetwork {
         for (int round = 0; round <= PICARD; round++) {
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
-                if (q.open <= 0) {
+                if (q.open <= 0 || q.oneWay && round > 0 && est[j] < 0) {
                     alpha[j] = beta[j] = resist[j] = 0;
                     continue;
                 }
@@ -379,6 +413,7 @@ public final class FluidNetwork {
                 Pipe q = pipes.get(j);
                 double xa = row[q.a] >= 0 ? x[row[q.a]] : 0, xb = row[q.b] >= 0 ? x[row[q.b]] : 0;
                 est[j] = alpha[j] + beta[j] * (xa - xb);
+                if (q.oneWay && est[j] < 0) est[j] = 0;
             }
         }
         // A node can't give more than it has: an emptied tank stops feeding its pipes (their flows
@@ -405,7 +440,9 @@ public final class FluidNetwork {
             }
         }
         // What came in and went out of each node this step, and what it brought with it.
-        double[] in = new double[n], out = new double[n], inHeat = new double[n], inSmoke = new double[n];
+        int k = fluid.shares();
+        double[] in = new double[n], out = new double[n], inHeat = new double[n];
+        double[][] inShares = new double[n][k];
         for (int j = 0; j < m; j++) {
             Pipe q = pipes.get(j);
             q.flow = est[j];
@@ -416,7 +453,7 @@ public final class FluidNetwork {
             out[from] += f;
             in[to] += f;
             inHeat[to] += f * temperature(from);
-            inSmoke[to] += f * smoke(from);
+            for (int c = 0; c < k; c++) inShares[to][c] += f * nodes.get(from).shares[c];
         }
         for (int i = 0; i < n; i++) {
             Node node = nodes.get(i);
@@ -425,7 +462,7 @@ public final class FluidNetwork {
             if (s > 0) {
                 in[i] += s;
                 inHeat[i] += s * node.sourceT;
-                inSmoke[i] += s * node.sourceSmoke;
+                for (int c = 0; c < k; c++) inShares[i][c] += s * node.sourceShares[c];
             } else {
                 out[i] -= s;
             }
@@ -434,7 +471,7 @@ public final class FluidNetwork {
             if (total > 1e-12) {
                 double t = (stays * node.temperature + inHeat[i] + node.heat * dt / fluid.specificHeat()) / total;
                 node.temperature = Math.max(1, t);
-                node.smoke = Math.max(0, Math.min(1, (stays * node.smoke + inSmoke[i]) / total));
+                for (int c = 0; c < k; c++) node.shares[c] = Math.max(0, Math.min(1, (stays * node.shares[c] + inShares[i][c]) / total));
             }
             if (!Double.isNaN(node.held)) node.temperature = node.held;
             node.mass += in[i] - out[i];

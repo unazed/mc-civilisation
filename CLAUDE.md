@@ -747,6 +747,23 @@ Owner: Mindaugas ("mindy", he/him). These notes are for picking the project up i
   breaks dropping what it held; a brick (right-click) mends a quarter. Workers don't mend yet. Its
   screen's title row shows the material and limit, or how sound it is once cracked; firebrick
   (kiln slice) and steel boiler fireboxes come later as their own blocks.
+  Slice 4a (done): liquids, generic from the start (the owner's call). Fluids are data
+  (`liquid/Fluids`: built-in water, air, flue gas; more from `data/<ns>/concord/fluid/*.json`); a
+  `Fluid` lists what it carries (salt in water, smoke in gas) and `FluidNetwork` tracks any number of
+  carried shares, mixed by mass where streams meet (smoke is share 0), plus one-way pipes and fixed
+  nodes with shares. `sim/flows/PipeGraph` (pure, `PipeGraphTest`) is the liquid side of FlueGraph:
+  pipe cells, tank columns (open-topped tank nodes, stacked tanks one column), intakes (fixed at the
+  head of water over them), spilling ends (one way). `liquid/Liquids` builds a network from every
+  tank and intake (anchors, by their block entities), of one fluid (the first a tank holds, else
+  water; a tank of another fluid doesn't join), steps it every tick (0.05 s), writes tanks back
+  bottom up every second, spills with particles, and bursts a pipe past its rating (100 mm 0.6 MPa,
+  50 mm 1 MPa, 25 mm 1.6 MPa). Blocks: `PipeBlock` (25/50/100 mm, sneak-use steps its valve),
+  `PipePortBlock`, `TankBlock` (1 m³, `TankBlockEntity`), `IntakeBlock` (salty in ocean or beach
+  biomes). The Plumbing tech (after the Workbench; my call, placeholder cost) unlocks them. The
+  pressure gauge reads pipes (kPa, L/s, % of rating) and tanks. Pipes are always full (no air
+  pockets): a rebuild carries each junction's mass over. Next (4a, rest): the gauge's popup and view
+  for liquids, the tank screen; then 4b: the piston pump, cisterns, wells and humidity, the still,
+  irrigation.
 - **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break a
   line, see if a test fails) and give each uncaught edge a unit test (`HungerModuleTest`,
   `SittingsTest`, `MarketModuleTest`, `LabourModuleTest`, `PayModuleTest`). Golden traces must be

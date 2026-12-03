@@ -1,28 +1,57 @@
 package dev.concord.sim.flows;
 
+import java.util.List;
+
 /**
  * What flows in a network. A liquid's density is fixed (it's squeezed only by its bulk modulus); a
  * gas is ideal: its density is p / (R T), so hot gas is light, which is where a chimney's draught
  * comes from. Viscosity (Pa·s) sets friction; specific heat (J/(kg·K)) carries heat with the flow.
+ * carries: what can ride along in it as a share of its mass (salt in water, smoke in flue gas), each
+ * carried with the flow and mixed by mass where streams meet; the first is share 0. Boiling and
+ * freezing points (K; NaN where it doesn't matter). Fluids beyond the built-in ones come from data.
  */
-public record Fluid(String name, boolean gas, double density, double gasConstant, double viscosity, double specificHeat, double bulkModulus) {
+public record Fluid(String name, boolean gas, double density, double gasConstant, double viscosity, double specificHeat, double bulkModulus,
+                    List<String> carries, double boilsK, double freezesK) {
     public static final double G = 9.80665, ATMOSPHERE = 101_325, AIR_R = 287.05, AMBIENT = 288.15;
 
+    public Fluid {
+        carries = List.copyOf(carries);
+    }
+
     public static Fluid liquid(String name, double density, double viscosity, double specificHeat, double bulkModulus) {
-        return new Fluid(name, false, density, 0, viscosity, specificHeat, bulkModulus);
+        return liquid(name, density, viscosity, specificHeat, bulkModulus, List.of(), Double.NaN, Double.NaN);
+    }
+
+    public static Fluid liquid(String name, double density, double viscosity, double specificHeat, double bulkModulus,
+                               List<String> carries, double boilsK, double freezesK) {
+        return new Fluid(name, false, density, 0, viscosity, specificHeat, bulkModulus, carries, boilsK, freezesK);
     }
 
     public static Fluid gas(String name, double gasConstant, double viscosity, double specificHeat) {
-        return new Fluid(name, true, 0, gasConstant, viscosity, specificHeat, 0);
+        return gas(name, gasConstant, viscosity, specificHeat, List.of());
     }
 
-    public static final Fluid WATER = liquid("water", 1000, 1.0e-3, 4186, 2.2e9);
-    public static final Fluid AIR = gas("air", AIR_R, 1.8e-5, 1005);
+    public static Fluid gas(String name, double gasConstant, double viscosity, double specificHeat, List<String> carries) {
+        return new Fluid(name, true, 0, gasConstant, viscosity, specificHeat, 0, carries, Double.NaN, Double.NaN);
+    }
+
+    public static final Fluid WATER = liquid("water", 1000, 1.0e-3, 4186, 2.2e9, List.of("salt"), 373.15, 273.15);
+    public static final Fluid AIR = gas("air", AIR_R, 1.8e-5, 1005, List.of("smoke"));
     /** Flue gas: hot air with smoke and the products of burning in it. */
-    public static final Fluid FLUE = gas("flue", 290, 2.5e-5, 1100);
+    public static final Fluid FLUE = gas("flue", 290, 2.5e-5, 1100, List.of("smoke"));
 
     /** Density at a pressure and temperature (a liquid's doesn't change). */
     public double density(double pressure, double temperature) {
         return gas ? pressure / (gasConstant * temperature) : density;
+    }
+
+    /** Which share a carried thing is (−1: it doesn't carry it). */
+    public int share(String what) {
+        return carries.indexOf(what);
+    }
+
+    /** How many shares a network of it tracks (at least one, so smoke(…) always answers). */
+    public int shares() {
+        return Math.max(1, carries.size());
     }
 }

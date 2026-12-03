@@ -72,6 +72,12 @@ public final class Construction {
             new Recipe("concord:flue_large", List.of(new Cost("minecraft:iron_ingot", 4))),
             new Recipe("concord:flue_port", List.of(new Cost("minecraft:bricks", 2))),
             new Recipe("concord:blower", List.of(new Cost("#minecraft:planks", 4), new Cost("minecraft:leather", 3), new Cost("minecraft:iron_ingot", 1))),
+            new Recipe("concord:pipe_small", List.of(new Cost("minecraft:iron_ingot", 1))),
+            new Recipe("concord:pipe_medium", List.of(new Cost("minecraft:iron_ingot", 2))),
+            new Recipe("concord:pipe_large", List.of(new Cost("minecraft:iron_ingot", 4))),
+            new Recipe("concord:pipe_port", List.of(new Cost("minecraft:stone", 2), new Cost("minecraft:iron_ingot", 1))),
+            new Recipe("concord:tank", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:iron_ingot", 2))),
+            new Recipe("concord:intake", List.of(new Cost("minecraft:iron_bars", 2), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:prospectors_pick", List.of(new Cost("minecraft:stick", 2), new Cost("minecraft:flint", 2),
                     new Cost("minecraft:cobblestone", 1))));
 

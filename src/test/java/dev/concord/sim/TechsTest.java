@@ -13,10 +13,10 @@ class TechsTest {
     @Test
     void onlyTheRootIsAvailableAtFirst() {
         assertEquals(List.of(Techs.WORKBENCH), Techs.available(Set.of()));
-        assertEquals(List.of(Techs.AGRICULTURE, Techs.MINING), Techs.available(Set.of("workbench")));
-        assertEquals(List.of(Techs.GRANARY, Techs.LOGISTICS, Techs.BAKING, Techs.MINING), Techs.available(Set.of("workbench", "agriculture")));
-        assertEquals(List.of(Techs.LOGISTICS, Techs.BAKING, Techs.MINING), Techs.available(Set.of("workbench", "agriculture", "granary")));
-        assertTrue(Techs.available(Set.of("workbench", "agriculture", "granary", "logistics", "baking", "mining")).isEmpty());
+        assertEquals(List.of(Techs.AGRICULTURE, Techs.MINING, Techs.PLUMBING), Techs.available(Set.of("workbench")));
+        assertEquals(List.of(Techs.GRANARY, Techs.LOGISTICS, Techs.BAKING, Techs.MINING, Techs.PLUMBING), Techs.available(Set.of("workbench", "agriculture")));
+        assertEquals(List.of(Techs.LOGISTICS, Techs.BAKING, Techs.MINING, Techs.PLUMBING), Techs.available(Set.of("workbench", "agriculture", "granary")));
+        assertTrue(Techs.available(Set.of("workbench", "agriculture", "granary", "logistics", "baking", "mining", "plumbing")).isEmpty());
     }
 
     @Test
@@ -60,8 +60,9 @@ class TechsTest {
         assertEquals(new Techs.Spot(2, 1), web.get("logistics"));
         assertEquals(new Techs.Spot(2, 2), web.get("baking"));
         assertEquals(new Techs.Spot(1, 3), web.get("mining"));
+        assertEquals(new Techs.Spot(1, 4), web.get("plumbing"));
         // A tech that needs nothing starts its own tree under the rest.
-        assertEquals(new Techs.Spot(0, 4), web.get("timekeeping"));
+        assertEquals(new Techs.Spot(0, 5), web.get("timekeeping"));
         // No two techs share a spot.
         assertEquals(web.size(), Set.copyOf(web.values()).size());
     }

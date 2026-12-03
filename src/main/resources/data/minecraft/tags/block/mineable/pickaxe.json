@@ -8,6 +8,11 @@
     "concord:flue_small",
     "concord:flue_medium",
     "concord:flue_large",
-    "concord:flue_port"
+    "concord:flue_port",
+    "concord:pipe_small",
+    "concord:pipe_medium",
+    "concord:pipe_large",
+    "concord:pipe_port",
+    "concord:intake"
   ]
 }

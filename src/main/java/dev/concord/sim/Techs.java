@@ -58,10 +58,15 @@ public final class Techs {
             List.of(new Sample("minecraft:cobblestone", 16), new Sample("minecraft:flint", 4)),
             List.of("concord:mine", "concord:prospectors_pick", "concord:stamp_battery"));
 
+    /** Plumbing: liquid pipes, pipe ports, tanks and intakes. After the Workbench; cost and samples are placeholders. */
+    public static final Tech PLUMBING = new Tech("plumbing", List.of("workbench"), 150,
+            List.of(new Sample("minecraft:bucket", 2), new Sample("minecraft:iron_ingot", 4)),
+            List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank", "concord:intake"));
+
     /** Work timetables and overwork. On its own outside the web until it has a place in it. */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);
 
-    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, LOGISTICS, BAKING, MINING, TIMEKEEPING);
+    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, LOGISTICS, BAKING, MINING, PLUMBING, TIMEKEEPING);
 
     private Techs() {
     }
