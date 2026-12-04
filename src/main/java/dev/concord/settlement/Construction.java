@@ -21,6 +21,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -110,6 +111,24 @@ public final class Construction {
             new Recipe("concord:freewheel", List.of(new Cost("#minecraft:planks", 10), new Cost("#minecraft:logs", 2),
                     new Cost("minecraft:iron_ingot", 1))));
 
+    /** The Workbench's groups, in the order it lists them: by the system a thing belongs to, instruments with theirs. */
+    public static final List<String> GROUPS = List.of("buildings", "machines", "power", "heat", "water", "tools");
+
+    private static final Map<String, List<String>> IN_GROUP = Map.of(
+            "buildings", List.of("concord:house", "concord:farm", "concord:granary", "concord:workshop", "concord:mine"),
+            "machines", List.of("concord:quern", "concord:oven", "concord:stamp_battery"),
+            "heat", List.of("concord:firebox", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
+                    "concord:blower", "concord:thermometer"),
+            "water", List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank",
+                    "concord:intake", "concord:pump", "concord:well", "concord:channel", "concord:pressure_gauge"),
+            "tools", List.of("concord:prospectors_pick", "concord:soil_probe"));
+
+    /** The group a recipe is listed under: kinetic parts, and anything not named, under power. */
+    public static String group(String block) {
+        for (var e : IN_GROUP.entrySet()) if (e.getValue().contains(block)) return e.getKey();
+        return "power";
+    }
+
     private Construction() {
     }
 
@@ -161,7 +180,7 @@ public final class Construction {
             List<WorkbenchViewPayload.Need> needs = new ArrayList<>();
             for (Cost c : r.costs()) needs.add(new WorkbenchViewPayload.Need(c.label(), c.count(), have(stock, c)));
             ItemStack icon = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(r.block())), r.count());
-            options.add(new WorkbenchViewPayload.Option(r.block(), icon, unlocked, tech, needs));
+            options.add(new WorkbenchViewPayload.Option(r.block(), icon, unlocked, tech, group(r.block()), needs));
         }
         return new WorkbenchViewPayload(bench, s.name(), options);
     }

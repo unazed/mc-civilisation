@@ -26,12 +26,14 @@ public record WorkbenchViewPayload(BlockPos workbench, String settlement, List<O
                 Need::new);
     }
 
-    public record Option(String block, ItemStack icon, boolean unlocked, String tech, List<Need> needs) {
+    /** group: which of the Workbench's groups it's listed under (Construction.group). */
+    public record Option(String block, ItemStack icon, boolean unlocked, String tech, String group, List<Need> needs) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Option> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Option::block,
                 ItemStack.OPTIONAL_STREAM_CODEC, Option::icon,
                 ByteBufCodecs.BOOL, Option::unlocked,
                 ByteBufCodecs.STRING_UTF8, Option::tech,
+                ByteBufCodecs.STRING_UTF8, Option::group,
                 Need.STREAM_CODEC.apply(ByteBufCodecs.list()), Option::needs,
                 Option::new);
 

@@ -10,7 +10,7 @@ import java.util.function.IntConsumer;
 /**
  * What a Table cell shows and does. Text by default; a stepper ("-  value  +": click either half,
  * shift for a big step), a dropdown ("value ▾": a Popup under the cell), a toggle (yes / no), a
- * link (text that does something), an expander (folds a Tree group), bars (a signal-strength meter: so many of
+ * link (text that does something), an expander (folds a Tree group), an item (icon and name), bars (a signal-strength meter: so many of
  * n rising bars lit), rich (text with its own styling) or progress (a bar filled so far). Kinds can
  * differ row by row, so a table also works as a form.
  */
@@ -192,6 +192,26 @@ public interface Cell {
 
             public int width(net.minecraft.client.gui.Font font) {
                 return font.width(text) + 6;
+            }
+        };
+    }
+
+    /** An item's icon (its count on it, if more than one) and a name beside it: the row wants to be 18 high. */
+    static Cell item(net.minecraft.world.item.ItemStack stack, String name, int colour) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                int y = r.y() + (r.h() - 16) / 2;
+                g.renderItem(stack, r.x() + 2, y);
+                g.renderItemDecorations(ui.font(), stack, r.x() + 2, y);
+                Page.text(g, ui.font(), name, r.x() + 22, r.y() + (r.h() - 8) / 2, r.w() - 26, colour);
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return font.width(name) + 28;
+            }
+
+            public String full() {
+                return name;
             }
         };
     }

@@ -34,6 +34,14 @@ sails 2). Timekeeping exists but has no place in the web yet (granted by command
 samples are placeholders; samples are single items, not tags. A tech's `unlocks` can be any item
 the Workbench makes.
 
+## The Workbench
+
+`client/WorkbenchScreen` (kit): a search box (by name; opens every group with a match) over a
+`Tree` of groups by system, `Construction.GROUPS` (buildings, machines, power, heat, water,
+tools; instruments with their system, kinetic parts and anything unnamed under power), folds kept
+for the session. A row: icon (with its count if it makes several), materials as need (have),
+green or red, and Make, or "Needs <tech>". Makeable first in a group, then short, then locked.
+
 ## The page
 
 A web (the owner's call): the kit's `Graph` laid out by `Techs.web`, solid for researched, a dashed
@@ -41,4 +49,4 @@ line to a locked tech, and a `Split` panel for the picked tech (bar, share stepp
 it unlocks). Techs more than one step past what's open are in signs. Once Mining is researched it
 has tabs: Web and Minerals (every mineral, in signs until read; mining.md).
 
-`/concord research add <tech>` grants one.
+`/concord research add <tech>` grants one (`all`: every tech; `remove` takes back).

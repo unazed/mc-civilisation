@@ -638,7 +638,8 @@ public final class ConcordCommands {
     private static ArgumentBuilder<CommandSourceStack, ?> change(String name, Change change, String done, String noop) {
         return Commands.literal(name)
                 .then(Commands.argument("tech", StringArgumentType.word())
-                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(Techs.ALL.stream().map(Techs.Tech::id), b))
+                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(java.util.stream.Stream.of("all"),
+                                Techs.ALL.stream().map(Techs.Tech::id)), b))
                         .executes(ctx -> run(ctx, null, change, done, noop))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ctx -> run(ctx, EntityArgument.getPlayer(ctx, "player"), change, done, noop))));
@@ -648,6 +649,19 @@ public final class ConcordCommands {
             throws CommandSyntaxException {
         CommandSourceStack src = ctx.getSource();
         String id = StringArgumentType.getString(ctx, "tech");
+        if (id.equals("all")) { // every tech at once, for testing
+            Optional<Colony> c = colony(src, target);
+            if (c.isEmpty()) return 0;
+            int n = 0;
+            for (Techs.Tech t : Techs.ALL) if (change.apply(src, c.get(), t)) n++;
+            Component every = Component.translatable("concord.command.every_tech");
+            if (n == 0) {
+                src.sendFailure(Component.translatable(noop, every, c.get().name()));
+                return 0;
+            }
+            src.sendSuccess(() -> Component.translatable(done, every, c.get().name()), true);
+            return n;
+        }
         Optional<Techs.Tech> tech = Techs.get(id);
         if (tech.isEmpty()) {
             src.sendFailure(Component.translatable("concord.command.unknown_tech", id));

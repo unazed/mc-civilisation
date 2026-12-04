@@ -137,7 +137,7 @@ ends "All N required tests passed". In the game, `/test runall`.
 - `/concord villager <name> birth` (their child is due now), `villager <name> fatigue`.
 - `/concord villagers add <count>`, `villagers reset`.
 - `/concord time set`, `/concord timetable add|clear`.
-- `/concord research add <tech>`, `research mineral read|forget <mineral|all>`.
+- `/concord research add|remove <tech|all>`, `research mineral read|forget <mineral|all>`.
 - `/concord deposit here|dig <hours>|survey|reset`.
 - `/concord trace`, `/concord forecast export|run`.
 
