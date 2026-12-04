@@ -42,8 +42,8 @@ class SoilTest {
         assertTrue(SWAMP.humidity() > 0.9);
         assertTrue(DESERT.evaporation() > 2 * PLAINS.evaporation() && PLAINS.evaporation() > SWAMP.evaporation());
         assertEquals(1, DESERT.reach());
-        assertEquals(2, PLAINS.reach());
-        assertEquals(4, SWAMP.reach());
+        assertEquals(1, PLAINS.reach());
+        assertEquals(2, SWAMP.reach());
     }
 
     @Test
@@ -63,14 +63,14 @@ class SoilTest {
         assertEquals(Soil.DRY, DESERT.ground());
         assertTrue(PLAINS.ground() > Soil.DRY && PLAINS.ground() < Soil.MOIST, "" + PLAINS.ground());
         assertEquals(Soil.MOIST, SWAMP.ground());
-        assertTrue(PLAINS.held(1) >= Soil.MOIST && PLAINS.held(2) > PLAINS.ground() && PLAINS.held(2) < PLAINS.held(1));
-        assertEquals(PLAINS.ground(), PLAINS.held(3));
-        assertEquals(Soil.WET, SWAMP.held(1));
-        assertTrue(SWAMP.held(4) >= Soil.MOIST - 1 && SWAMP.held(4) <= SWAMP.held(1));
-        assertEquals(SWAMP.ground(), SWAMP.held(5));
+        assertEquals(Soil.MOIST, PLAINS.held(1));
+        assertEquals(PLAINS.ground(), PLAINS.held(2));
+        assertEquals(Soil.MOIST + 1, SWAMP.held(1));
+        assertEquals(Soil.MOIST, SWAMP.held(2));
+        assertEquals(SWAMP.ground(), SWAMP.held(3));
         for (Soil.Climate c : new Soil.Climate[]{DESERT, PLAINS, SWAMP}) {
             for (int d = 1; d < c.reach(); d++) assertTrue(c.held(d + 1) <= c.held(d));
-            assertTrue(c.held(1) < Soil.FULL); // water beside a plot never waterlogs it
+            assertTrue(c.held(1) < Soil.WET); // water beside a plot never soaks it (nor looks it)
         }
     }
 
@@ -79,7 +79,7 @@ class SoilTest {
         // No rain: the water alone keeps it at its level, in a desert too.
         assertEquals(Soil.MOIST, run(DESERT, DESERT.held(1), 0, 0, 1)[0], 0.3);
         assertTrue(run(DESERT, DESERT.held(1), 0, 0, 1)[1] > 0.9);
-        assertEquals(Soil.WET, run(SWAMP, SWAMP.held(1), 0, 0, 2)[0], 0.3);
+        assertEquals(Soil.MOIST + 1, run(SWAMP, SWAMP.held(1), 0, 0, 2)[0], 0.3);
     }
 
     @Test

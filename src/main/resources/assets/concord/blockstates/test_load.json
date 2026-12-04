@@ -1,7 +1,27 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "concord:block/test_load"
+    },
+    "facing=east": {
+      "model": "concord:block/test_load",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/test_load",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "concord:block/test_load",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "concord:block/test_load",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "concord:block/test_load",
+      "x": 90
     }
   }
 }

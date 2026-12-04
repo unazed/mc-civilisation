@@ -1,10 +1,14 @@
-"""Concord creative test gear: endless sources and sinks of liquid and gas, and a heater.
+"""Concord creative test gear: endless sources and sinks of liquid and gas, a heater, and the test engine
+and test load for shafts.
 
 python tools/textures/test_gear.py <dir> writes liquid_source.png, liquid_sink.png, gas_source.png,
-gas_sink.png and heat_source.png (one texture for all six faces), and _test_gear.png at 8x with each
-one tiled 2 x 2 below it. All share one frame: an iron rim with a rivet in each corner round a sunk
-well that shows what the block deals in. Sources have orange arrows out of each edge (an outlet on
-every side, as on the pump), sinks green arrows in and a grate over the well. Copy the PNGs into
+gas_sink.png, heat_source.png (one texture for all six faces), test_engine.png and test_load.png (the
+shaft's face) with test_engine_side.png and test_load_side.png (the other five), and _test_gear.png at
+8x with each one tiled 2 x 2 below it. All share one frame: an iron rim with a rivet
+in each corner round a sunk well that shows what the block deals in. Sources have orange arrows out of
+each edge (an outlet on every side, as on the pump), sinks green arrows in and a grate over the well.
+The engine is a source of turning (a drive gear on the shaft's end), the load a sink (a brake drum
+with a wooden block clamped on each side). Copy the PNGs into
 src/main/resources/assets/concord/textures/block.
 """
 import os, random, sys
@@ -206,6 +210,81 @@ def heat_source():
     return px
 
 
+# Shared with pump.py: the shaft's end in its socket.
+WOOD = R('#1e140c', '#32231a', '#56402c')
+PIT = hexc('#1a1a1e')
+# Shared with blocks.py: the brake blocks' oak.
+OAK = R('#4a3420', '#634629', '#7a5833', '#8f6a3e')
+
+
+def shaft_end(px):
+    """The shaft's square end, 4 wide like the shaft itself, in the middle of the well."""
+    for y in range(6, 10):
+        for x in range(6, 10):
+            px[y][x] = WOOD[1]
+    for y in (7, 8):
+        for x in (7, 8):
+            px[y][x] = WOOD[2]
+    px[7][7] = px[8][8] = WOOD[0]
+
+
+def mapped(px, rows, cols):
+    """Draws an 8 x 8 map into the well: each letter a colour, a dot left alone."""
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch != '.':
+                px[LO + y][LO + x] = cols[ch]
+
+
+def test_engine():
+    """A drive gear on the shaft's end in a dark well, orange arrows out: power leaves it."""
+    px = frame()
+    well(px, lambda x, y: PIT)
+    # A tooth on each side of each edge, lit from the top left: a lit, b mid, c shade, d dark.
+    mapped(px, ('..a..b..',
+                '.aabbbc.',
+                'aabbbbcc',
+                '.abhhcc.',
+                '.bbhhcd.',
+                'abbcccdc',
+                '.bccccd.',
+                '..c..c..'),
+           {'a': IRON[4], 'b': IRON[3], 'c': IRON[1], 'd': IRON[0], 'h': WOOD[1]})
+    px[7][7] = WOOD[2]
+    arrows(px, True)
+    return px
+
+
+def test_load():
+    """A brake drum round the shaft's end, wooden brake blocks clamped on it, green arrows in: power goes into it."""
+    px = frame()
+    well(px, lambda x, y: PIT)
+    # The drum smooth and round, lit from the top left; a wooden block (p to s, light to dark) on each side.
+    mapped(px, ('..abbc..',
+                '.abbbbc.',
+                'pqbbbcrs',
+                'pqbhhcrs',
+                'qrbhhcrs',
+                'qrbccdrs',
+                '.bccccd.',
+                '..cddd..'),
+           {'a': IRON[4], 'b': IRON[3], 'c': IRON[1], 'd': IRON[0], 'h': WOOD[1],
+            'p': OAK[3], 'q': OAK[2], 'r': OAK[1], 's': OAK[0]})
+    px[7][7] = WOOD[2]
+    arrows(px, False)
+    return px
+
+
+def side(outward):
+    """The faces with no shaft: the rim round a shut iron plate, a band of the outlet's or inlet's colour across it."""
+    px = frame()
+    well(px, lambda x, y: IRON[2] if (x + y) % 5 else IRON[1])
+    c, d = (OUT, OUT_D) if outward else (IN, IN_D)
+    for x in range(LO, HI + 1):
+        px[7][x], px[8][x] = c, d
+    return px
+
+
 def image(px):
     im = Image.new('RGBA', (N, N))
     for y in range(N):
@@ -218,7 +297,8 @@ if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '.'
     os.makedirs(out, exist_ok=True)
     tex = {'liquid_source': liquid_source(), 'liquid_sink': liquid_sink(), 'gas_source': gas_source(),
-           'gas_sink': gas_sink(), 'heat_source': heat_source()}
+           'gas_sink': gas_sink(), 'heat_source': heat_source(), 'test_engine': test_engine(),
+           'test_load': test_load(), 'test_engine_side': side(True), 'test_load_side': side(False)}
     tex = {k: image(v) for k, v in tex.items()}
     for name, im in tex.items():
         im.save(os.path.join(out, name + '.png'))

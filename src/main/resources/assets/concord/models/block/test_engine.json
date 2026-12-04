@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "minecraft:block/exposed_copper"
+    "particle": "concord:block/test_engine_side",
+    "north": "concord:block/test_engine",
+    "south": "concord:block/test_engine_side",
+    "east": "concord:block/test_engine_side",
+    "west": "concord:block/test_engine_side",
+    "up": "concord:block/test_engine_side",
+    "down": "concord:block/test_engine_side"
   }
 }

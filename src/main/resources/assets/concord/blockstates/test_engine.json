@@ -3,20 +3,25 @@
     "facing=north": {
       "model": "concord:block/test_engine"
     },
-    "facing=south": {
-      "model": "concord:block/test_engine"
-    },
     "facing=east": {
-      "model": "concord:block/test_engine"
+      "model": "concord:block/test_engine",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/test_engine",
+      "y": 180
     },
     "facing=west": {
-      "model": "concord:block/test_engine"
+      "model": "concord:block/test_engine",
+      "y": 270
     },
     "facing=up": {
-      "model": "concord:block/test_engine"
+      "model": "concord:block/test_engine",
+      "x": 270
     },
     "facing=down": {
-      "model": "concord:block/test_engine"
+      "model": "concord:block/test_engine",
+      "x": 90
     }
   }
 }

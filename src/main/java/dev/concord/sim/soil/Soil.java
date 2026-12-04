@@ -58,20 +58,21 @@ public final class Soil {
             return (int) Math.round(DRY + (MOIST - DRY) * humidity());
         }
 
-        /** How far water nearby reaches through the soil (blocks): 1 where it's arid to 4 where it's humid. */
+        /** How far water nearby reaches through the soil (blocks): 1 where it's arid to 2 where it's humid. */
         public int reach() {
             return Soil.reach(humidity());
         }
 
         /**
          * The level a plot is held at with its nearest water so many blocks away (0 or less: none near): beside it,
-         * moist where it's arid to wet where it's humid, and less with every block between; out of its
-         * reach, only what the climate holds it at.
+         * moist (a level more where it's humid), a level less with every block between; out of its reach,
+         * only what the climate holds it at. Open water soaks only a metre or so sideways through soil
+         * (furrows are spaced 0.3 m on sand to 1.5 m on clay: FAO, Irrigation Methods, 1988), so a pond
+         * waters the ring round it and a field wants channels.
          */
         public int held(int distance) {
             if (distance < 1 || distance > reach()) return ground();
-            double h = humidity();
-            return Math.max(ground(), (int) Math.round(MOIST + 2 * h - (distance - 1) * (1.5 - 0.8 * h)));
+            return Math.max(ground(), (int) Math.round(MOIST + humidity() - (distance - 1)));
         }
     }
 
@@ -86,7 +87,7 @@ public final class Soil {
 
     /** How far water nearby reaches through soil where it's so humid (blocks). */
     public static int reach(double humidity) {
-        return (int) Math.round(1 + 3 * Math.max(0, Math.min(1, humidity)));
+        return (int) Math.round(1 + Math.max(0, Math.min(1, humidity)));
     }
 
     /** How much of its full speed a crop grows at on soil at a level. */

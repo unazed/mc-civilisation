@@ -34,8 +34,10 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
   climates), drainage from sodden soil.
 - Growth by level: 0.15 dry, 0.5, 0.8, then full speed from 4 (`MOIST`) to 6, 0.8 waterlogged at 7.
 - A `Climate` is a biome's rainfall and temperature. From it: humidity, evaporation, how far water
-  reaches through the soil (1 block arid to 4 humid), the level water so many blocks away holds a
-  plot at (`held`), and the level the climate holds soil at by itself (`ground`, 1 arid to 4 humid).
+  reaches through the soil (1 block arid to 2 humid: open water soaks only a metre or so sideways,
+  so a pond waters the ring round it and a field wants channels), the level water so many blocks
+  away holds a plot at (`held`: moist beside it, a level more where it's humid, a level less a block
+  further; never the wet look), and the level the climate holds soil at by itself (`ground`, 1 arid to 4 humid).
 - `step` moves a level on a random tick, by chance for the part of a level. `settled` gives the
   levels' shares over time, for planning.
 - Soil forgives being a bit off (`TAKES`: wet soil sheds what's put on it; `LOSES`: dry soil gives
