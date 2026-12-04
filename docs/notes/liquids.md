@@ -115,6 +115,16 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   faces only, and a well head above or below.
 - `WellBlock`: a well head, a riser. Pipes join it only above and below, so a pump on top draws up
   through it.
+- Creative test gear (no recipes; `FeedBlock`, `FeedBlockEntity`, `sim/flows/Feed`): the liquid
+  source and liquid sink, and their gas twins on flues (heat.md). Each is a reservoir that never runs
+  dry or fills, joined one way to a small volume the pipes open toward it join (any face, as an
+  intake). Set to a flow (kg/s) the link pushes it as the pump does (`Pumping.STIFFNESS`, relief at
+  `Pumping.RELIEF`: a sink pulling on nothing stops at the vapour limit); set to a pressure the
+  reservoir is held there and gives (a source) or takes (a sink: "all that comes") what the network
+  asks. A source says its fluid to the flood, as a tank does (a liquid by id, at its temperature;
+  a fixed node held at a temperature now reads as it, not the outside's). Settings are in the
+  network's signature, so a change rebuilds it. Screen: `client/SourceScreen` (`TestSources`,
+  `SourceViewPayload`), refreshed every second, showing what it's moving now.
 - `ChannelBlock`: an irrigation channel (farming.md). A run of them is an open trough in the
   network (`LiquidNet.channels`), no block entity. Which channels make a run, and the trough a run
   is, are `sim/flows/ChannelRuns` (tested).

@@ -57,6 +57,15 @@ public final class Fluids {
         return m.get(key) instanceof Number n ? n.doubleValue() : Double.NaN;
     }
 
+    /** Every liquid's id (water first, the rest by name): what a liquid source can give. */
+    public static List<String> liquids() {
+        List<String> out = new java.util.ArrayList<>();
+        for (var e : byId.entrySet()) if (!e.getValue().gas() && !e.getKey().equals("water")) out.add(e.getKey());
+        java.util.Collections.sort(out);
+        out.add(0, "water");
+        return out;
+    }
+
     /** A fluid by id, or null. */
     public static Fluid get(String id) {
         return id == null || id.isEmpty() ? null : byId.get(id);

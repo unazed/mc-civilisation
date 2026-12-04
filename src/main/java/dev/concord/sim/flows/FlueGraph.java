@@ -62,6 +62,8 @@ public final class FlueGraph {
         public final Map<Long, Integer> firebox = new HashMap<>(), grate = new HashMap<>();
         /** A firebox's mouth leak pipe (flow out positive), by its cell. */
         public final Map<Long, Integer> mouth = new HashMap<>();
+        /** A feed's (a creative gas source or sink) volume node and its link (flow positive as it should go), by its cell. */
+        public final Map<Long, int[]> feed = new HashMap<>();
         /** Every flue cell: the node it reads as, and the pipe it's in (or one leaving it; −1 if none). */
         public final Map<Long, int[]> at = new HashMap<>();
         /** A vent: the cell it breathes into, and its pipe (flow out positive). */
@@ -181,6 +183,14 @@ public final class FlueGraph {
      * open: whether the cell a vent would breathe into is open; ambient: the outside air (K).
      */
     public static Built build(Map<Long, Cell> cells, Map<Long, Long> fronts, LongPredicate open, double ambient) {
+        return build(cells, fronts, Map.of(), open, ambient);
+    }
+
+    /** A gas feed's push is capped at this (Pa): far over any draught, short of blowing a flue apart. */
+    public static final double FEED_RELIEF = 5000;
+
+    /** As above, with feeds (creative gas sources and sinks, by cell): a flue open toward one joins it, on any face. */
+    public static Built build(Map<Long, Cell> cells, Map<Long, Long> fronts, Map<Long, Feed> feeds, LongPredicate open, double ambient) {
         Set<Long> fireboxes = fronts.keySet();
         Map<Long, List<Long>> links = new HashMap<>();
         // Vents: a cell's open sides with nothing on them, where the cell beyond is open (its own damper goes there).
@@ -192,7 +202,7 @@ public final class FlueGraph {
                 if (!Cells.open(sides, i)) continue;
                 long q = Cells.side(c, i);
                 boolean joins = fireboxes.contains(q) ? fronts.get(q) != c
-                        : cells.containsKey(q) && Cells.meet(sides, cells.get(q).sides(), i);
+                        : feeds.containsKey(q) || cells.containsKey(q) && Cells.meet(sides, cells.get(q).sides(), i);
                 if (!joins) continue;
                 ns.add(q);
                 joined |= 1 << i;
@@ -202,7 +212,7 @@ public final class FlueGraph {
             for (int i = 0; i < 6; i++) {
                 if ((sides >> i & 1) == 0 || (joined >> i & 1) != 0) continue;
                 long q = Cells.side(c, i);
-                if (cells.containsKey(q) || fireboxes.contains(q) || !open.test(q)) continue;
+                if (cells.containsKey(q) || fireboxes.contains(q) || feeds.containsKey(q) || !open.test(q)) continue;
                 vent.computeIfAbsent(c, k -> new ArrayList<>()).add(q);
             }
         }
@@ -213,7 +223,7 @@ public final class FlueGraph {
         Set<Long> keys = collapsed.keys();
         List<Runs.Run> runs = new ArrayList<>();
         // A run into a firebox is built from the firebox: its outlet.
-        for (Runs.Run r : collapsed.runs()) runs.add(fireboxes.contains(r.b()) ? new Runs.Run(r.b(), r.a(), r.length(), r.bore(), r.loss(), r.inner()) : r);
+        for (Runs.Run r : collapsed.runs()) runs.add(fireboxes.contains(r.b()) || feeds.containsKey(r.b()) ? new Runs.Run(r.b(), r.a(), r.length(), r.bore(), r.loss(), r.inner()) : r);
         Map<Long, Double> volume = Runs.volumes(runs), wall = new HashMap<>();
         for (Runs.Run r : runs) {
             double half = r.length() / 2.0;
@@ -236,6 +246,13 @@ public final class FlueGraph {
             net.minorLoss(leak, MOUTH_LOSS);
             out.mouth.put(f, leak);
             if (fronts.get(f) != Long.MIN_VALUE) out.path.put(leak, List.of(f, fronts.get(f)));
+        }
+        for (var e : feeds.entrySet()) {
+            int[] f = e.getValue().build(net, y(e.getKey()) + 0.5, 0.2, FEED_RELIEF);
+            node.put(e.getKey(), f[0]);
+            out.feed.put(e.getKey(), f);
+            out.cellOf.put(f[0], e.getKey());
+            out.cellOf.put(net.from(f[1]) == f[0] ? net.to(f[1]) : net.from(f[1]), e.getKey());
         }
         for (long k : keys) {
             int n = net.junction(Math.max(1e-3, volume.getOrDefault(k, 0.0)), y(k) + 0.5);

@@ -69,6 +69,7 @@ final class LiquidGraphs {
         var be = level.getBlockEntity(p);
         if (be instanceof TankBlockEntity t) return PipeFlood.At.tank(t.fluid());
         if (be instanceof IntakeBlockEntity) return PipeFlood.At.INTAKE;
+        if (be instanceof dev.concord.block.FeedBlockEntity f && f.kind().liquid) return PipeFlood.At.feed(f.kind().source ? f.fluid() : "");
         if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(s));
         if (pipe(s)) return PipeFlood.At.PIPE;
         if (s.getBlock() instanceof ChannelBlock) return PipeFlood.At.channel(ChannelBlock.sides(s));
@@ -193,7 +194,11 @@ final class LiquidGraphs {
             // A well head's riser: the pipe up its shaft passes through it, to whatever's on top.
             for (long c : found.wells()) pipes.put(c, new PipeGraph.Cell(0.05, 1, true));
             for (long c : found.tanks()) if (level.getBlockEntity(pos(c)) instanceof TankBlockEntity t) tankBlocks.put(c, t);
-            for (long c : found.intakes()) intakeBlocks.put(c, pos(c));
+            Map<Long, dev.concord.sim.flows.Feed> feeds = new java.util.TreeMap<>();
+            for (long c : found.intakes()) {
+                if (level.getBlockEntity(pos(c)) instanceof dev.concord.block.FeedBlockEntity f) feeds.put(c, f.feed());
+                else intakeBlocks.put(c, pos(c));
+            }
             for (long c : found.pumps()) pumpBlocks.put(c, pos(c));
             String held = found.fluid();
             final String fid = held == null ? "water" : held;
@@ -321,7 +326,9 @@ final class LiquidGraphs {
                 if (o) open.append('E').append(c).append(';');
             });
             // The same as before: it carries on untouched, unbuilt.
-            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + over + turned + new TreeMap<>(n.wet) + open + channelSig;
+            StringBuilder feedSig = new StringBuilder();
+            feeds.forEach((c, f) -> feedSig.append('Q').append(c).append(f.signature()).append(';'));
+            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + over + turned + new TreeMap<>(n.wet) + open + channelSig + feedSig;
             LiquidNet same = bySig.get(n.sig);
             if (same != null) {
                 // Nothing changed but what the tanks hold, which was just written back: read it in again.
@@ -345,7 +352,7 @@ final class LiquidGraphs {
                 out.add(same);
                 continue;
             }
-            n.b = PipeGraph.build(fluid, pipes, vessels, tankCells, intakes, pumps, wells, wetPipes, c -> opens.getOrDefault(c, false),
+            n.b = PipeGraph.build(fluid, pipes, vessels, tankCells, intakes, pumps, wells, wetPipes, feeds, c -> opens.getOrDefault(c, false),
                     dev.concord.heat.Heat.ambient(level, anchor));
             // The gauges' charts, by place.
             for (int[] a : n.b.at.values()) {

@@ -96,10 +96,13 @@ ends "All N required tests passed". In the game, `/test runall`.
     cap is global. The mock player goes before the tick runs (its connection takes no mod payloads:
     a survey's lore would crash the server). A stockpile container holds one good, so a stockpile
     with one container throws away a harvest's seed once the wheat has it.
+- `SourceTests`: the creative test gear (liquids.md, heat.md): a liquid source fills a tank and a
+  sink drains one at their set 5 kg/s, a gas source pushes its 10 g/s up a chimney, the heat
+  source's thermostat holds 200 °C.
 - `DataTests`: a save in the layout from before each structure's settings were kept together (a
   list per setting) loads, writes back the same lists, and `forgetStructure` clears every setting.
   Built off the world, on an empty `ConcordData`. A new per-structure setting goes in it.
-- The whole run is about a minute (30 tests).
+- The whole run is about a minute and a half (34 tests).
 - Load tests (`StressTests`), only with `-PstressTest` (`-PstressDays`, 3; `-PstressBudget`, 10 ms):
   a thousand villagers as one settlement, and as ten of a hundred (founded as the game does: a
   capital, then each with settlers from it, a chunk apart), nothing else built, each its own batch.

@@ -109,6 +109,8 @@ public final class PipeGraph {
         public final Map<Long, Integer> tankAt = new HashMap<>(), tank = new HashMap<>();
         /** An intake's fixed node, by its cell. */
         public final Map<Long, Integer> intake = new HashMap<>();
+        /** A feed's (a creative source or sink) volume node and its link (flow positive as it should go), by its cell. */
+        public final Map<Long, int[]> feed = new HashMap<>();
         /** A pump's pipe (inlet to outlet), and a well's fixed node, by their cells. */
         public final Map<Long, Integer> pump = new HashMap<>(), well = new HashMap<>();
         /** A well with a resistance: its own water's node and the pipe the ground's water seeps in by (flow in positive), by its cell. */
@@ -153,6 +155,16 @@ public final class PipeGraph {
     public static Built build(Fluid fluid, Map<Long, Cell> pipes, Map<Long, Tank> tanks, Map<Long, Long> tankCells,
                               Map<Long, Intake> intakes, Map<Long, Pump> pumps, Map<Long, Well> wells, Map<Long, Long> wellPipes,
                               LongPredicate open, double ambient) {
+        return build(fluid, pipes, tanks, tankCells, intakes, pumps, wells, wellPipes, Map.of(), open, ambient);
+    }
+
+    /** The relief on a feed's flow: what a pump's is (Pumping.RELIEF), under what the weakest pipe takes. */
+    private static final double FEED_RELIEF = Pumping.RELIEF;
+
+    /** As above, with feeds (creative sources and sinks, by cell): a pipe joins one as it does an intake. */
+    public static Built build(Fluid fluid, Map<Long, Cell> pipes, Map<Long, Tank> tanks, Map<Long, Long> tankCells,
+                              Map<Long, Intake> intakes, Map<Long, Pump> pumps, Map<Long, Well> wells, Map<Long, Long> wellPipes,
+                              Map<Long, Feed> feeds, LongPredicate open, double ambient) {
         // A pump's faces and every well join pipes through stand-ins: keys no cell packs to.
         Map<Long, Long> inKey = new HashMap<>(), outKey = new HashMap<>(), wellKey = new HashMap<>(), real = new HashMap<>();
         long next = Long.MIN_VALUE;
@@ -177,7 +189,7 @@ public final class PipeGraph {
                 int before = ns.size();
                 if (pipes.containsKey(q)) {
                     if (Cells.meet(sides, pipes.get(q).sides(), i)) ns.add(q);
-                } else if (intakes.containsKey(q)) ns.add(q);
+                } else if (intakes.containsKey(q) || feeds.containsKey(q)) ns.add(q);
                 else if (tankCells.containsKey(q)) {
                     ns.add(q);
                     endOf.put(q, tankCells.get(q));
@@ -198,7 +210,7 @@ public final class PipeGraph {
             for (int i = 0; i < 6; i++) {
                 if ((sides >> i & 1) == 0 || (joined >> i & 1) != 0) continue;
                 long q = Cells.side(c, i);
-                if (pipes.containsKey(q) || tankCells.containsKey(q) || intakes.containsKey(q) || pumps.containsKey(q)) continue;
+                if (pipes.containsKey(q) || tankCells.containsKey(q) || intakes.containsKey(q) || feeds.containsKey(q) || pumps.containsKey(q)) continue;
                 ends.computeIfAbsent(c, k -> new ArrayList<>()).add(q);
             }
         }
@@ -231,6 +243,13 @@ public final class PipeGraph {
             node.put(e.getKey(), n);
             out.intake.put(e.getKey(), n);
             out.cellOf.put(n, e.getKey());
+        }
+        for (var e : feeds.entrySet()) {
+            int[] f = e.getValue().build(net, y(e.getKey()) + 0.5, 0.1, FEED_RELIEF);
+            node.put(e.getKey(), f[0]);
+            out.feed.put(e.getKey(), f);
+            out.cellOf.put(f[0], e.getKey());
+            out.cellOf.put(net.from(f[1]) == f[0] ? net.to(f[1]) : net.from(f[1]), e.getKey());
         }
         for (var e : pumps.entrySet()) {
             long c = e.getKey();
@@ -269,7 +288,7 @@ public final class PipeGraph {
             for (boolean inlet : new boolean[]{true, false}) {
                 int[] d = inlet ? pm.in() : pm.out();
                 long q = Cells.step(c, d);
-                Integer other = tankCells.containsKey(q) ? node.get(tankCells.get(q)) : intakes.containsKey(q) ? node.get(q) : null;
+                Integer other = tankCells.containsKey(q) ? node.get(tankCells.get(q)) : intakes.containsKey(q) || feeds.containsKey(q) ? node.get(q) : null;
                 int mine = node.get(inlet ? inKey.get(c) : outKey.get(c));
                 if (other == null) {
                     // Nothing on it: an open outlet pours out (an open inlet only finds air, and gets nothing).

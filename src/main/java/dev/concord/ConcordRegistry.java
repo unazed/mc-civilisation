@@ -132,6 +132,20 @@ public final class ConcordRegistry {
             () -> new dev.concord.power.TestLoadBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
                     .sound(SoundType.METAL)));
 
+    // Creative test gear for liquids, gas and heat (no recipes): endless sources and sinks, and a heat source.
+    private static DeferredBlock<dev.concord.block.FeedBlock> feed(String name, dev.concord.block.FeedBlock.Kind kind) {
+        return BLOCKS.register(name, () -> new dev.concord.block.FeedBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                .strength(2.0f, 6.0f).sound(SoundType.METAL), kind));
+    }
+
+    public static final DeferredBlock<dev.concord.block.FeedBlock> LIQUID_SOURCE = feed("liquid_source", dev.concord.block.FeedBlock.Kind.LIQUID_SOURCE);
+    public static final DeferredBlock<dev.concord.block.FeedBlock> LIQUID_SINK = feed("liquid_sink", dev.concord.block.FeedBlock.Kind.LIQUID_SINK);
+    public static final DeferredBlock<dev.concord.block.FeedBlock> GAS_SOURCE = feed("gas_source", dev.concord.block.FeedBlock.Kind.GAS_SOURCE);
+    public static final DeferredBlock<dev.concord.block.FeedBlock> GAS_SINK = feed("gas_sink", dev.concord.block.FeedBlock.Kind.GAS_SINK);
+    public static final DeferredBlock<dev.concord.block.HeatSourceBlock> HEAT_SOURCE = BLOCKS.register("heat_source",
+            () -> new dev.concord.block.HeatSourceBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f)
+                    .sound(SoundType.METAL)));
+
     public static final DeferredBlock<dev.concord.block.LibraryBlock> LIBRARY = BLOCKS.register("library",
             () -> new dev.concord.block.LibraryBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
@@ -281,6 +295,11 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> FANTAIL_ITEM = ITEMS.registerSimpleBlockItem("fantail", FANTAIL);
     public static final DeferredItem<BlockItem> TEST_ENGINE_ITEM = ITEMS.registerSimpleBlockItem("test_engine", TEST_ENGINE);
     public static final DeferredItem<BlockItem> TEST_LOAD_ITEM = ITEMS.registerSimpleBlockItem("test_load", TEST_LOAD);
+    public static final DeferredItem<BlockItem> LIQUID_SOURCE_ITEM = ITEMS.registerSimpleBlockItem("liquid_source", LIQUID_SOURCE);
+    public static final DeferredItem<BlockItem> LIQUID_SINK_ITEM = ITEMS.registerSimpleBlockItem("liquid_sink", LIQUID_SINK);
+    public static final DeferredItem<BlockItem> GAS_SOURCE_ITEM = ITEMS.registerSimpleBlockItem("gas_source", GAS_SOURCE);
+    public static final DeferredItem<BlockItem> GAS_SINK_ITEM = ITEMS.registerSimpleBlockItem("gas_sink", GAS_SINK);
+    public static final DeferredItem<BlockItem> HEAT_SOURCE_ITEM = ITEMS.registerSimpleBlockItem("heat_source", HEAT_SOURCE);
     public static final DeferredItem<BlockItem> WATER_WHEEL_ITEM = ITEMS.registerSimpleBlockItem("water_wheel", WATER_WHEEL);
     public static final DeferredItem<BlockItem> PADDLE_ITEM = ITEMS.registerSimpleBlockItem("paddle", PADDLE);
     public static final DeferredItem<BlockItem> BAFFLE_ITEM = ITEMS.registerSimpleBlockItem("baffle", BAFFLE);
@@ -417,6 +436,11 @@ public final class ConcordRegistry {
                         out.accept(WALL_BEARING_ITEM);
                         out.accept(TEST_ENGINE_ITEM);
                         out.accept(TEST_LOAD_ITEM);
+                        out.accept(LIQUID_SOURCE_ITEM);
+                        out.accept(LIQUID_SINK_ITEM);
+                        out.accept(GAS_SOURCE_ITEM);
+                        out.accept(GAS_SINK_ITEM);
+                        out.accept(HEAT_SOURCE_ITEM);
                         out.accept(WATER_WHEEL_ITEM);
                         out.accept(PADDLE_ITEM);
                         out.accept(BAFFLE_ITEM);
@@ -529,6 +553,14 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.TestBenchBlockEntity>> TEST_ENTITY =
             BLOCK_ENTITIES.register("test_bench", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.power.TestBenchBlockEntity::new, TEST_ENGINE.get(), TEST_LOAD.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.FeedBlockEntity>> FEED_ENTITY =
+            BLOCK_ENTITIES.register("feed", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.FeedBlockEntity::new, LIQUID_SOURCE.get(), LIQUID_SINK.get(), GAS_SOURCE.get(), GAS_SINK.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.HeatSourceBlockEntity>> HEAT_SOURCE_ENTITY =
+            BLOCK_ENTITIES.register("heat_source", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.HeatSourceBlockEntity::new, HEAT_SOURCE.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.WheelBlockEntity>> WHEEL_ENTITY =

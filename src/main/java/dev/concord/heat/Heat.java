@@ -247,7 +247,8 @@ public final class Heat {
         sweep(level);
         Set<BlockPos> at = BODIES.get(level.dimension());
         if (at == null || at.isEmpty()) {
-            // No bodies: only rooms still warm from one are left to cool.
+            // No bodies: only rooms still warm from one are left to cool (and creative gas feeds' flues run).
+            if (Flues.hasFeeds(level)) Flues.step(level);
             if (ROOM_T.isEmpty()) {
                 smoke(level);
                 return;

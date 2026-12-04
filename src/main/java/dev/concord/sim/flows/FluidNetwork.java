@@ -339,7 +339,12 @@ public final class FluidNetwork {
 
     public double temperature(int node) {
         Node n = nodes.get(node);
-        return n.kind == Kind.FIXED ? ambient : n.temperature;
+        return n.kind == Kind.FIXED ? fixedT(n) : n.temperature;
+    }
+
+    /** A fixed node's fluid: the outside's temperature, unless it's held at its own (a creative source). */
+    private double fixedT(Node n) {
+        return Double.isNaN(n.held) ? ambient : n.held;
     }
 
     /** Share 0 (smoke, for a gas). */
@@ -430,13 +435,13 @@ public final class FluidNetwork {
 
     private double density(Node n) {
         if (!fluid.gas()) return fluid.density();
-        if (n.kind == Kind.FIXED) return fluid.density(pressure(n), ambient);
+        if (n.kind == Kind.FIXED) return fluid.density(pressure(n), fixedT(n));
         return fluid.density(pressure(n), n.temperature);
     }
 
     /** A gas's density for its weight in a pipe: at the outside's ground pressure and its own temperature, as the outside air's is taken. */
     private double weighs(Node n) {
-        return fluid.density(Fluid.ATMOSPHERE, n.kind == Kind.FIXED ? ambient : n.temperature);
+        return fluid.density(Fluid.ATMOSPHERE, n.kind == Kind.FIXED ? fixedT(n) : n.temperature);
     }
 
     /** Mass taken in a Pa more pressure (kg/Pa); 0 for a fixed node. */

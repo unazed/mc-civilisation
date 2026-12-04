@@ -36,6 +36,11 @@ public final class PipeFlood {
      * cells on its inlet and outlet faces.
      */
     public record At(Kind kind, String fluid, int[] in, int[] out, int sides) {
+        /** A creative source of a fluid, or a sink (""): joined as an intake is. */
+        public static At feed(String fluid) {
+            return new At(Kind.INTAKE, fluid == null ? "" : fluid, null, null, Cells.ALL);
+        }
+
         public static final At PIPE = new At(Kind.PIPE, "", null, null, Cells.ALL), INTAKE = new At(Kind.INTAKE, "", null, null, Cells.ALL),
                 CHANNEL = new At(Kind.CHANNEL, "", null, null, Cells.ALL), WELL = new At(Kind.WELL, "", null, null, Cells.ALL);
 
@@ -113,7 +118,17 @@ public final class PipeFlood {
                     }
                     tanks.add(p);
                 }
-                case INTAKE -> intakes.add(p);
+                case INTAKE -> {
+                    // A creative source says its fluid, as a tank does (an intake and a sink say none).
+                    if (!at.fluid.isEmpty()) {
+                        if (fluid == null) fluid = at.fluid;
+                        else if (!at.fluid.equals(fluid)) {
+                            seen.remove(p);
+                            continue;
+                        }
+                    }
+                    intakes.add(p);
+                }
                 case PIPE -> pipes.add(p);
                 case CHANNEL -> channels.add(p);
                 case PUMP -> pumps.add(p);

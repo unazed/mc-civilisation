@@ -80,6 +80,16 @@ public final class Liquids {
         });
     }
 
+    /** A creative source's or sink's flow now (kg/s, as it should go) and the pressure where pipes join it (Pa over the outside's); null if it's in no network. */
+    public static double[] feedReading(Level level, BlockPos pos) {
+        long c = pos.asLong();
+        for (LiquidNet n : nets(level)) {
+            int[] f = n.b == null ? null : n.b.feed.get(c);
+            if (f != null) return new double[]{n.b.net.flow(f[1]), n.b.net.gauge(f[0])};
+        }
+        return null;
+    }
+
     /** An anchor (a tank, intake, pump or well head) loaded or set down. */
     public static void add(Level level, BlockPos pos) {
         if (level.isClientSide) return;

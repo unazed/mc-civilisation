@@ -54,6 +54,8 @@ public final class Flues {
         /** What it was built from: the same means the old network carries on untouched. */
         String sig = "";
         Map<Long, BlockPos> fireboxes = new HashMap<>();
+        /** Its creative gas sources and sinks, by cell. */
+        Map<Long, BlockPos> feeds = new HashMap<>();
         /** Every flue and firebox its flood took: what it's found by. */
         final Set<Long> cells = new HashSet<>();
         /** Every cell a flue's end could vent into, and whether it was open when it was built. */
@@ -74,6 +76,42 @@ public final class Flues {
     }
 
     private static final Map<ResourceKey<Level>, Grid> GRIDS = new HashMap<>();
+    /** Each level's loaded creative gas sources and sinks: they anchor flue networks, as fireboxes do. */
+    private static final Map<ResourceKey<Level>, Set<BlockPos>> FEEDS = new HashMap<>();
+
+    /** A creative gas source or sink loaded or set down. */
+    public static void addFeed(Level level, BlockPos pos) {
+        if (level.isClientSide) return;
+        FEEDS.computeIfAbsent(level.dimension(), k -> new HashSet<>()).add(pos.immutable());
+        changed(level, pos);
+    }
+
+    public static void removeFeed(Level level, BlockPos pos) {
+        if (level.isClientSide) return; // the client unloads chunks too, and in singleplayer shares these maps
+        Set<BlockPos> s = FEEDS.get(level.dimension());
+        if (s != null) s.remove(pos);
+        changed(level, pos);
+    }
+
+    /** Whether a level has creative gas feeds loaded: their networks step with no heat body about. */
+    static boolean hasFeeds(Level level) {
+        Set<BlockPos> s = FEEDS.get(level.dimension());
+        return s != null && !s.isEmpty();
+    }
+
+    /** A creative gas source's or sink's flow now (kg/s, as it should go) and the pressure where flues join it (Pa over the outside's); null if it's in no network. */
+    public static double[] feedReading(Level level, BlockPos pos) {
+        long c = cell(pos);
+        for (Net n : nets(level)) {
+            int[] f = n.b == null ? null : n.b.feed.get(c);
+            if (f != null) return new double[]{n.b.net.flow(f[1]), n.b.net.gauge(f[0])};
+        }
+        return null;
+    }
+
+    private static boolean gasFeed(ServerLevel level, BlockPos p) {
+        return level.getBlockEntity(p) instanceof dev.concord.block.FeedBlockEntity f && !f.kind().liquid;
+    }
 
     private static Grid grid(Level level) {
         return GRIDS.computeIfAbsent(level.dimension(), k -> new Grid());
@@ -106,6 +144,7 @@ public final class Flues {
     }
 
     static void clear() {
+        FEEDS.clear();
         PINNED.clear();
         PLUMES.clear();
         GRIDS.clear();
@@ -154,6 +193,7 @@ public final class Flues {
             BlockPos p = pos(c);
             if (!level.isLoaded(p)) return null;
             if (level.getBlockEntity(p) instanceof FireboxBlockEntity) return FlueFlood.At.firebox(cell(front(level, p)));
+            if (gasFeed(level, p)) return FlueFlood.At.firebox(Long.MIN_VALUE); // a feed: no mouth, it joins on every face
             BlockState s = level.getBlockState(p);
             return s.getBlock() instanceof FlueBlock ? FlueFlood.At.flue(FlueBlock.sides(s)) : flue(s) ? FlueFlood.At.FLUE : null;
         };
@@ -179,18 +219,29 @@ public final class Flues {
         Set<Long> seen = new HashSet<>();
         FlueFlood.World world = world(level);
         for (BlockPos f : fireboxes) {
-            if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity)) continue;
+            if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity) && !gasFeed(level, f)) continue;
             // What it takes in is FlueFlood's to say (one firebox, one network); the blocks are read here.
             FlueFlood.Found found = FlueFlood.from(cell(f), world, seen, MAX_CELLS);
             if (found.flues().isEmpty()) continue;
             Map<Long, FlueGraph.Cell> cells = new HashMap<>();
             for (long c : found.flues()) cells.put(c, cellAt(level, pos(c), level.getBlockState(pos(c))));
-            Map<Long, BlockPos> fires = new HashMap<>();
-            for (long c : found.fires().keySet()) fires.put(c, pos(c));
-            Map<Long, Long> fronts = new HashMap<>(found.fires());
+            Map<Long, BlockPos> fires = new HashMap<>(), feedAt = new HashMap<>();
+            Map<Long, Long> fronts = new HashMap<>();
+            Map<Long, dev.concord.sim.flows.Feed> feeds = new java.util.TreeMap<>();
+            for (var e : found.fires().entrySet()) {
+                long c = e.getKey();
+                if (level.getBlockEntity(pos(c)) instanceof dev.concord.block.FeedBlockEntity fe && !fe.kind().liquid) {
+                    feeds.put(c, fe.feed());
+                    feedAt.put(c, pos(c));
+                } else {
+                    fires.put(c, pos(c));
+                    fronts.put(c, e.getValue());
+                }
+            }
             double ambient = Heat.ambient(level, f);
             Net n = new Net();
             n.fireboxes = fires;
+            n.feeds = feedAt;
             n.cells.addAll(found.flues());
             n.cells.addAll(found.fires().keySet());
             // Whether each cell a flue's end could vent into is open: read once, for the signature and the build.
@@ -199,7 +250,7 @@ public final class Flues {
                 for (int i = 0; i < 6; i++) {
                     if (!dev.concord.sim.flows.Cells.open(cell.sides(), i)) continue;
                     long q = dev.concord.sim.flows.Cells.side(c, i);
-                    if (cells.containsKey(q) || fronts.containsKey(q) || opens.containsKey(q)) continue;
+                    if (cells.containsKey(q) || fronts.containsKey(q) || feeds.containsKey(q) || opens.containsKey(q)) continue;
                     BlockPos qp = pos(q);
                     if (!level.isLoaded(qp)) continue;
                     opens.put(q, !level.getBlockState(qp).isCollisionShapeFullBlock(level, qp));
@@ -207,10 +258,13 @@ public final class Flues {
             });
             n.opens.putAll(opens);
             // The same as before (cells, fireboxes, what's open round its ends): it carries on untouched, unbuilt.
-            n.sig = signature(cells, fronts, opens);
+            StringBuilder feedSig = new StringBuilder();
+            feeds.forEach((c, fe) -> feedSig.append('Q').append(c).append(fe.signature()).append(';'));
+            n.sig = signature(cells, fronts, opens) + feedSig;
             Net same = bySig.get(n.sig);
             if (same != null) {
                 same.fireboxes = n.fireboxes;
+                same.feeds = n.feeds;
                 same.cells.clear();
                 same.cells.addAll(n.cells);
                 same.opens.clear();
@@ -218,7 +272,7 @@ public final class Flues {
                 out.add(same);
                 continue;
             }
-            n.b = FlueGraph.build(cells, fronts, c -> opens.getOrDefault(c, false), ambient);
+            n.b = FlueGraph.build(cells, fronts, feeds, c -> opens.getOrDefault(c, false), ambient);
             // Something changed: carry over each node's temperature, each pipe's flow (so it doesn't start
             // from still), and each gauge's chart, all by place.
             n.b.cellOf.forEach((node, c) -> {
@@ -315,10 +369,16 @@ public final class Flues {
         for (long c : n.cells) g.byCell.put(c, n);
     }
 
-    /** The loaded fireboxes among the heat bodies, in their order. */
+    /** Every flue network's anchors: the loaded fireboxes among the heat bodies, in their order, then the creative gas feeds. */
     private static List<BlockPos> fireboxes(ServerLevel level, Set<Long> within) {
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos f : Heat.bodies(level)) if (within == null || within.contains(cell(f))) out.add(f);
+        Set<BlockPos> feeds = FEEDS.get(level.dimension());
+        if (feeds != null) {
+            List<BlockPos> sorted = new ArrayList<>(feeds);
+            sorted.sort(java.util.Comparator.comparingLong(BlockPos::asLong)); // a fixed order, so the same network comes of the same blocks
+            for (BlockPos f : sorted) if (within == null || within.contains(cell(f))) out.add(f);
+        }
         return out;
     }
 
@@ -386,6 +446,7 @@ public final class Flues {
                 net.minorLoss(n.b.grate.get(e.getKey()), FlueGraph.GRATE_LOSS / (open * open));
                 net.boost(n.b.grate.get(e.getKey()), fb.blown());
             }
+            for (BlockPos f : n.feeds.values()) if (!gasFeed(level, f)) gone = true;
             if (gone) g.stale.add(n);
             // Pipe walls lose heat to the room they're in, or the outside.
             Map<Integer, Double> lost = n.b.walls(WALL_U, node -> Heat.roomTemperature(level, pos(n.b.cellOf.get(node))));

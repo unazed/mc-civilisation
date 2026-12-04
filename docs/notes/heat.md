@@ -102,6 +102,13 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   cool the gas and warm their room.
 - A vent indoors puts gas, smoke and heat into the room. Smoke is a room's flue gas (`Heat.vent`,
   `Heat.smoke`), six air changes an hour, particles past 0.2%; only visible and measurable so far.
+- Creative gas source and sink (`FeedBlock`, as liquids.md's): to `FlueFlood` a firebox with no
+  mouth (joins a flue open toward it on any face), built by `FlueGraph` as a feed: flue gas (all
+  smoke) or air at a set temperature, a set flow or a held pressure (relief 5 kPa). They anchor
+  flue networks (`Flues.addFeed`), and their networks step with no heat body about.
+- The heat source (`HeatSourceBlockEntity`, creative): a heat body (5 kJ/K, 20 W/K to its room)
+  putting in a set power (±100 kW; negative cools), or as a thermostat what brings it to a set
+  temperature in a second and holds it. It warms its room and any body it touches as every body does.
 - The blower (`BlowerBlock`, a kinetic load) faces a firebox's mouth and pushes air through its
   grate: by hand a crank's push (80 Pa) fading over 4 s, off a shaft 120 Pa at 60 rpm growing as
   rpm², no cap. A workshop worker cranks it while what its firebox heats is short of its
