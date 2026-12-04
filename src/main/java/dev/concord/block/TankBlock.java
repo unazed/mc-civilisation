@@ -52,7 +52,7 @@ public class TankBlock extends Block implements EntityBlock, Wrenchable {
         while (level.getBlockEntity(floor.below()) instanceof TankBlockEntity) floor = floor.below();
         if (!(level.getBlockEntity(floor) instanceof TankBlockEntity tank)) return false;
         tank.overflows(!tank.overflows());
-        dev.concord.liquid.Liquids.touched(level);
+        dev.concord.liquid.Liquids.changed(level, pos);
         player.displayClientMessage(Component.translatable(tank.overflows() ? "concord.tank.overflow.on" : "concord.tank.overflow.off"), true);
         return true;
     }
@@ -60,7 +60,7 @@ public class TankBlock extends Block implements EntityBlock, Wrenchable {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level instanceof net.minecraft.server.level.ServerLevel sl && player instanceof net.minecraft.server.level.ServerPlayer sp) {
-            dev.concord.liquid.Liquids.sendTank(sp, sl, pos, true);
+            dev.concord.liquid.LiquidReadouts.sendTank(sp, sl, pos, true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -68,12 +68,12 @@ public class TankBlock extends Block implements EntityBlock, Wrenchable {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
-        if (!old.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!old.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         super.onRemove(state, level, pos, newState, moved);
-        if (!newState.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!newState.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 }

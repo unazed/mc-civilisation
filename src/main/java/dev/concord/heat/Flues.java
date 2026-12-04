@@ -33,8 +33,10 @@ import java.util.Set;
  * the room's air in, and what comes through the grate is the fire's air for the next second. The
  * firebox pays for all the gas its node heats (FlueGraph counts it), not the grate's air alone. A pipe's
  * wall loses heat to the room it's in (or outside); a vent indoors lets its gas, smoke and heat into
- * the room. Networks are rebuilt when a flue changes (and every 30 s), keeping each node's
- * temperature. Numbers are placeholders until balancing.
+ * the room. A change marks its place; at the next second the networks at it and beside it, and any
+ * sharing a stretch of joined cells with them (FlueFlood.reach), are flooded again from the fireboxes
+ * there, keeping each node's temperature, and nothing else is touched. Every 30 s the whole level
+ * is built again, in case a change went unseen. Numbers are placeholders until balancing.
  */
 public final class Flues {
     private Flues() {
@@ -44,39 +46,69 @@ public final class Flues {
     private static final double WALL_U = 2;
     private static final int MAX_CELLS = 1024, SUBSTEPS = 4;
     private static final long REBUILD = 600;
+    /** A stretch of joined cells bigger than this is left to a level-wide rebuild. */
+    private static final int MAX_REACH = 16384;
 
     private static final class Net {
         FlueGraph.Built b;
         /** What it was built from: the same means the old network carries on untouched. */
         String sig = "";
         Map<Long, BlockPos> fireboxes = new HashMap<>();
+        /** Every flue and firebox its flood took: what it's found by. */
+        final Set<Long> cells = new HashSet<>();
+        /** Every cell a flue's end could vent into, and whether it was open when it was built. */
+        final Map<Long, Boolean> opens = new HashMap<>();
         /** Readings by node and pipe: game hours, Pa, g/s, °C, smoke %. */
         final Map<Long, Readings> readings = new HashMap<>();
     }
 
-    private static final Map<ResourceKey<Level>, List<Net>> NETS = new HashMap<>();
-    private static final Map<ResourceKey<Level>, Long> BUILT = new HashMap<>();
-    /** Every cell a flue's end was asked about at the last build, and whether it was open then. */
-    private static final Map<ResourceKey<Level>, Map<Long, Boolean>> WATCH = new HashMap<>();
+    /** A level's networks, and what's to be found again. */
+    private static final class Grid {
+        /** Null until the first build. */
+        List<Net> nets;
+        final Map<Long, Net> byCell = new HashMap<>();
+        /** Places that changed since the last build, and networks that asked to be built again. */
+        final Set<Long> dirty = new java.util.LinkedHashSet<>();
+        final Set<Net> stale = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        long built;
+    }
 
-    public static void touched(Level level) {
-        if (!level.isClientSide) BUILT.remove(level.dimension());
+    private static final Map<ResourceKey<Level>, Grid> GRIDS = new HashMap<>();
+
+    private static Grid grid(Level level) {
+        return GRIDS.computeIfAbsent(level.dimension(), k -> new Grid());
+    }
+
+    private static List<Net> nets(Level level) {
+        Grid g = GRIDS.get(level.dimension());
+        return g == null || g.nets == null ? List.of() : g.nets;
+    }
+
+    /** Something gas goes through changed at a place (a flue or firebox set down, broken, turned, opened or shut, or loaded): the networks at it and beside it are found again. */
+    public static void changed(Level level, BlockPos pos) {
+        if (!level.isClientSide) grid(level).dirty.add(cell(pos));
     }
 
     /** A block beside a flue changed: only a cell a flue's end opens into, going from open to shut or back, rebuilds. */
     public static void neighbour(Level level, BlockPos at, BlockState now) {
         if (level.isClientSide) return;
-        Map<Long, Boolean> m = WATCH.get(level.dimension());
-        Boolean was = m == null ? null : m.get(cell(at));
-        if (was != null && was == now.isCollisionShapeFullBlock(level, at)) touched(level);
+        Grid g = GRIDS.get(level.dimension());
+        if (g == null) return;
+        long c = cell(at);
+        for (int i = 0; i < 6; i++) {
+            Net n = g.byCell.get(dev.concord.sim.flows.Cells.side(c, i));
+            Boolean was = n == null ? null : n.opens.get(c);
+            if (was != null && was == now.isCollisionShapeFullBlock(level, at)) {
+                g.dirty.add(c);
+                return;
+            }
+        }
     }
 
     static void clear() {
         PINNED.clear();
         PLUMES.clear();
-        NETS.clear();
-        BUILT.clear();
-        WATCH.clear();
+        GRIDS.clear();
     }
 
     public static void register(net.neoforged.bus.api.IEventBus bus) {
@@ -116,32 +148,37 @@ public final class Flues {
         return !front(level, firebox).equals(at);
     }
 
-    /** Every firebox with a flue beside it and what's joined to it, as networks; temperatures carried over from the old ones. */
-    private static List<Net> build(ServerLevel level, List<Net> old) {
-        Map<Long, Double> warm = new HashMap<>();
-        Map<String, Double> flows = new HashMap<>();
-        Map<String, Net> bySig = new HashMap<>();
-        Map<String, Readings> charts = new HashMap<>();
-        if (old != null) {
-            for (Net n : old) {
-                bySig.put(n.sig, n);
-                n.b.cellOf.forEach((node, c) -> warm.put(c, n.b.net.temperature(node)));
-                dev.concord.sim.flows.Carry.flows(n.b.path, n.b.net::flow, flows);
-                n.readings.forEach((k, r) -> charts.put(dev.concord.sim.flows.Carry.probe(n.b.cellOf, n.b.path, (int) (k >> 32), (int) (long) k), r));
-            }
-        }
-        List<Net> out = new ArrayList<>();
-        Set<Long> seen = new HashSet<>();
-        Map<Long, Boolean> watch = new HashMap<>();
-        WATCH.put(level.dimension(), watch);
-        FlueFlood.World world = c -> {
+    /** What stands at each place, as FlueFlood asks it. */
+    private static FlueFlood.World world(ServerLevel level) {
+        return c -> {
             BlockPos p = pos(c);
             if (!level.isLoaded(p)) return null;
             if (level.getBlockEntity(p) instanceof FireboxBlockEntity) return FlueFlood.At.firebox(cell(front(level, p)));
             BlockState s = level.getBlockState(p);
             return s.getBlock() instanceof FlueBlock ? FlueFlood.At.flue(FlueBlock.sides(s)) : flue(s) ? FlueFlood.At.FLUE : null;
         };
-        for (BlockPos f : Heat.bodies(level)) {
+    }
+
+    /**
+     * The networks flooded from these fireboxes (every one in the level, or those in one stretch of
+     * joined cells that no other network reaches into); temperatures, flows and charts carried over by
+     * place from the old ones being replaced, and one built from the same as an old one is that one.
+     */
+    private static List<Net> build(ServerLevel level, List<BlockPos> fireboxes, List<Net> old) {
+        Map<Long, Double> warm = new HashMap<>();
+        Map<String, Double> flows = new HashMap<>();
+        Map<String, Net> bySig = new HashMap<>();
+        Map<String, Readings> charts = new HashMap<>();
+        for (Net n : old) {
+            bySig.put(n.sig, n);
+            n.b.cellOf.forEach((node, c) -> warm.put(c, n.b.net.temperature(node)));
+            dev.concord.sim.flows.Carry.flows(n.b.path, n.b.net::flow, flows);
+            n.readings.forEach((k, r) -> charts.put(dev.concord.sim.flows.Carry.probe(n.b.cellOf, n.b.path, (int) (k >> 32), (int) (long) k), r));
+        }
+        List<Net> out = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        FlueFlood.World world = world(level);
+        for (BlockPos f : fireboxes) {
             if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity)) continue;
             // What it takes in is FlueFlood's to say (one firebox, one network); the blocks are read here.
             FlueFlood.Found found = FlueFlood.from(cell(f), world, seen, MAX_CELLS);
@@ -154,6 +191,8 @@ public final class Flues {
             double ambient = Heat.ambient(level, f);
             Net n = new Net();
             n.fireboxes = fires;
+            n.cells.addAll(found.flues());
+            n.cells.addAll(found.fires().keySet());
             // Whether each cell a flue's end could vent into is open: read once, for the signature and the build.
             Map<Long, Boolean> opens = new java.util.TreeMap<>();
             cells.forEach((c, cell) -> {
@@ -163,15 +202,19 @@ public final class Flues {
                     if (cells.containsKey(q) || fronts.containsKey(q) || opens.containsKey(q)) continue;
                     BlockPos qp = pos(q);
                     if (!level.isLoaded(qp)) continue;
-                    boolean open = !level.getBlockState(qp).isCollisionShapeFullBlock(level, qp);
-                    opens.put(q, open);
-                    watch.put(q, open);
+                    opens.put(q, !level.getBlockState(qp).isCollisionShapeFullBlock(level, qp));
                 }
             });
+            n.opens.putAll(opens);
             // The same as before (cells, fireboxes, what's open round its ends): it carries on untouched, unbuilt.
             n.sig = signature(cells, fronts, opens);
             Net same = bySig.get(n.sig);
             if (same != null) {
+                same.fireboxes = n.fireboxes;
+                same.cells.clear();
+                same.cells.addAll(n.cells);
+                same.opens.clear();
+                same.opens.putAll(n.opens);
                 out.add(same);
                 continue;
             }
@@ -231,7 +274,7 @@ public final class Flues {
         for (ServerPlayer p : level.players()) if (PLUMES.contains(p.getUUID())) players.add(p);
         if (players.isEmpty()) return;
         List<dev.concord.network.PlumesPayload.Plume> all = new ArrayList<>();
-        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+        for (Net n : nets(level)) {
             var net = n.b.net;
             for (var e : n.b.vents.entrySet()) {
                 double out = net.flow(e.getValue());
@@ -268,14 +311,59 @@ public final class Flues {
         }
     }
 
-    private static void stepNets(ServerLevel level) {
-        Long at = BUILT.get(level.dimension());
-        List<Net> nets = NETS.get(level.dimension());
-        if (at == null || level.getGameTime() - at > REBUILD || nets == null) {
-            nets = build(level, nets);
-            NETS.put(level.dimension(), nets);
-            BUILT.put(level.dimension(), level.getGameTime());
+    private static void index(Grid g, Net n) {
+        for (long c : n.cells) g.byCell.put(c, n);
+    }
+
+    /** The loaded fireboxes among the heat bodies, in their order. */
+    private static List<BlockPos> fireboxes(ServerLevel level, Set<Long> within) {
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos f : Heat.bodies(level)) if (within == null || within.contains(cell(f))) out.add(f);
+        return out;
+    }
+
+    /** Every network in the level built again from every firebox. */
+    private static void rebuildAll(ServerLevel level, Grid g) {
+        g.dirty.clear();
+        g.stale.clear();
+        g.nets = new ArrayList<>(build(level, fireboxes(level, null), g.nets == null ? List.of() : g.nets));
+        g.byCell.clear();
+        for (Net n : g.nets) index(g, n);
+        g.built = level.getGameTime();
+    }
+
+    /**
+     * Only what the changes touched (sim/flows/Rebuilds): the networks at each changed place and beside
+     * it, those that asked, and every network sharing a stretch of joined cells with them, flooded again
+     * from the fireboxes in that stretch. That's what a level-wide rebuild would make of it: no flood
+     * from outside it comes in.
+     */
+    private static void rebuildChanged(ServerLevel level, Grid g) {
+        FlueFlood.World world = world(level);
+        dev.concord.sim.flows.Rebuilds.Plan<Net> plan = dev.concord.sim.flows.Rebuilds.plan(g.dirty, g.stale, g.byCell::get, n -> n.cells,
+                seeds -> FlueFlood.reach(seeds, world, MAX_REACH), MAX_REACH);
+        g.dirty.clear();
+        g.stale.clear(); // only ever networks of the current list: every rebuild empties it
+        if (plan == null) {
+            rebuildAll(level, g);
+            return;
         }
+        if (plan.taken().isEmpty() && plan.reach().isEmpty()) return;
+        List<Net> old = new ArrayList<>();
+        for (Net n : g.nets) if (plan.taken().contains(n)) old.add(n);
+        g.nets.removeIf(plan.taken()::contains);
+        for (Net n : old) for (long c : n.cells) g.byCell.remove(c, n);
+        for (Net n : build(level, fireboxes(level, plan.reach()), old)) {
+            g.nets.add(n);
+            index(g, n);
+        }
+    }
+
+    private static void stepNets(ServerLevel level) {
+        Grid g = grid(level);
+        if (g.nets == null || level.getGameTime() - g.built > REBUILD) rebuildAll(level, g);
+        else if (!g.dirty.isEmpty() || !g.stale.isEmpty()) rebuildChanged(level, g);
+        List<Net> nets = g.nets;
         double hours = level.getGameTime() / 1000.0;
         Set<BlockPos> flued = new HashSet<>();
         for (Net n : nets) flued.addAll(n.fireboxes.values());
@@ -298,7 +386,7 @@ public final class Flues {
                 net.minorLoss(n.b.grate.get(e.getKey()), FlueGraph.GRATE_LOSS / (open * open));
                 net.boost(n.b.grate.get(e.getKey()), fb.blown());
             }
-            if (gone) touched(level);
+            if (gone) g.stale.add(n);
             // Pipe walls lose heat to the room they're in, or the outside.
             Map<Integer, Double> lost = n.b.walls(WALL_U, node -> Heat.roomTemperature(level, pos(n.b.cellOf.get(node))));
             for (int i = 0; i < SUBSTEPS; i++) n.b.step(1.0 / SUBSTEPS);
@@ -358,7 +446,7 @@ public final class Flues {
     /** Players holding the gauge (or pinned): every flue step around them, with its pipe's readings. */
     /** Sends the flue view (flues and liquid pipes) to whoever holds the gauge or has it pinned; once a second, from Liquids. */
     public static void sendView(ServerLevel level) {
-        List<Net> nets = NETS.getOrDefault(level.dimension(), List.of());
+        List<Net> nets = nets(level);
         for (ServerPlayer p : level.players()) {
             boolean pinned = PINNED.contains(p.getUUID());
             if (!holding(p) && !pinned) continue;
@@ -390,7 +478,7 @@ public final class Flues {
                     }
                 }
             }
-            dev.concord.liquid.Liquids.view(level, p.blockPosition(), VIEW_RANGE, VIEW_MAX, out, joints);
+            dev.concord.liquid.LiquidReadouts.view(level, p.blockPosition(), VIEW_RANGE, VIEW_MAX, out, joints);
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new dev.concord.network.FlueViewPayload(out, joints, pinned));
         }
     }
@@ -404,7 +492,7 @@ public final class Flues {
 
     /** The network and probe (node, pipe) a flue block reads as, or null. */
     private static Object[] find(ServerLevel level, BlockPos pos) {
-        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+        for (Net n : nets(level)) {
             int[] a = n.b.at.get(cell(pos));
             if (a != null) return new Object[]{n, a};
         }
@@ -422,7 +510,7 @@ public final class Flues {
             BlockPos p = bh.getBlockPos();
             Component name = level.getBlockState(p).getBlock().getName();
             Object[] f = find(level, p);
-            Component liquid = dev.concord.liquid.Liquids.reading(level, p, name);
+            Component liquid = dev.concord.liquid.LiquidReadouts.reading(level, p, name);
             if (liquid != null) {
                 line = liquid;
             } else if (level.getBlockEntity(p) instanceof dev.concord.block.BlowerBlockEntity blower) {
@@ -457,7 +545,7 @@ public final class Flues {
 
     /** Whether the pressure gauge has something to show for a block (a firebox with a flue, or a flue in a network). */
     public static boolean reads(ServerLevel level, BlockPos pos) {
-        if (dev.concord.liquid.Liquids.reads(level, pos)) return true;
+        if (dev.concord.liquid.LiquidReadouts.reads(level, pos)) return true;
         return find(level, pos) != null || (level.getBlockEntity(pos) instanceof FireboxBlockEntity fb && fb.flued());
     }
 
@@ -465,7 +553,7 @@ public final class Flues {
     public static HeatReadingPayload reading(ServerLevel level, BlockPos pos, boolean open) {
         Object[] f = find(level, pos);
         if (f == null && level.getBlockEntity(pos) instanceof FireboxBlockEntity) {
-            for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+            for (Net n : nets(level)) {
                 Integer node = n.b.firebox.get(cell(pos));
                 if (node != null) f = new Object[]{n, new int[]{node, n.b.grate.get(cell(pos))}};
             }
@@ -488,7 +576,7 @@ public final class Flues {
 
     public static void sendReading(ServerPlayer player, ServerLevel level, BlockPos pos, boolean open) {
         var r = reading(level, pos, open);
-        if (r == null) r = dev.concord.liquid.Liquids.gauge(level, pos, open);
+        if (r == null) r = dev.concord.liquid.LiquidReadouts.gauge(level, pos, open);
         if (r != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, r);
     }
 }

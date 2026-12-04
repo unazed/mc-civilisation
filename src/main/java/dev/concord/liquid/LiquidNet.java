@@ -1,0 +1,56 @@
+package dev.concord.liquid;
+
+import dev.concord.heat.Readings;
+import dev.concord.sim.flows.Fluid;
+import dev.concord.sim.flows.PipeGraph;
+import net.minecraft.core.BlockPos;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** One liquid network as the game keeps it: what it was built from, its solver, and what's read off it. */
+final class LiquidNet {
+    PipeGraph.Built b;
+    String fluid = "water";
+    /** Every cell its flood took (pipes, tanks, intakes, channels, pumps, well heads): what Liquids finds it by. */
+    final Set<Long> cells = new HashSet<>();
+    /** Every cell an end of it could spill into, and whether it was open when it was built. */
+    final Map<Long, Boolean> opens = new HashMap<>();
+    /** Each tank column by its floor cell: its blocks bottom up. */
+    final Map<Long, List<BlockPos>> columns = new HashMap<>();
+    String sig = "";
+    /** Readings, one a second: a pipe probe's (by node and pipe: kPa, L/s) and a tank's (by floor cell: m³, in L/s, out L/s). */
+    final Map<Long, Readings> probes = new HashMap<>(), tanks = new HashMap<>();
+    /** Each pump's block, by its cell; each well's head, the height its node was built at, its wet pipes, and what it's given this second (kg). */
+    final Map<Long, BlockPos> pumps = new HashMap<>(), wells = new HashMap<>();
+    final Map<Long, Double> wellZ = new HashMap<>(), drawn = new HashMap<>();
+    final Map<Long, Set<Long>> wet = new HashMap<>();
+    /** Each well's pipes standing over its water (they join when it rises past them), its head whether any pipe's wet or none, and how its ground resisted this second (Pa a kg/s). */
+    final Map<Long, Set<Long>> dry = new HashMap<>();
+    final Map<Long, BlockPos> heads = new HashMap<>();
+    final Map<Long, Double> seeped = new HashMap<>();
+    /** Each run of irrigation channels by its key (its least cell), and the run each channel cell is in. */
+    final Map<Long, List<Long>> channels = new HashMap<>();
+    final Map<Long, Long> channelAt = new HashMap<>();
+    /** Every intake it reached, standing in water or not, by its cell. */
+    final Map<Long, BlockPos> intakes = new HashMap<>();
+
+    double density() {
+        Fluid f = Fluids.get(fluid);
+        return f == null ? 1000 : f.density();
+    }
+
+    /** A real tank's node at a block (not a channel run's, which the network keeps as one too), or null. */
+    Integer tankNode(BlockPos pos) {
+        Integer node = b.tankAt.get(pos.asLong());
+        return node != null && columns.containsKey(b.cellOf.get(node)) ? node : null;
+    }
+
+    /** A probe's key: its node and pipe. */
+    static long key(int node, int pipe) {
+        return (long) node << 32 | (pipe & 0xFFFFFFFFL);
+    }
+}

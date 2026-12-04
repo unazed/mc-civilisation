@@ -4,7 +4,6 @@ import dev.concord.block.TankBlockEntity;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
-import dev.concord.liquid.Liquids;
 import dev.concord.room.RoomScanner;
 import dev.concord.sim.Loyalty;
 import dev.concord.sim.Thirst;
@@ -61,7 +60,7 @@ public final class Water {
 
     /** Fresh water on hand at the Hall (litres). */
     public static double onHand(ServerLevel level, ConcordData data, Settlement s) {
-        return Liquids.freshIn(level, tanks(level, data, s), Thirst.FRESH);
+        return dev.concord.liquid.LiquidStores.freshIn(level, tanks(level, data, s), Thirst.FRESH);
     }
 
     /**
@@ -78,7 +77,7 @@ public final class Water {
             total += wants[i];
         }
         List<BlockPos> tanks = tanks(level, data, s);
-        double got = total <= 0 || tanks.isEmpty() ? 0 : Liquids.drawFresh(level, tanks, Thirst.FRESH, total);
+        double got = total <= 0 || tanks.isEmpty() ? 0 : dev.concord.liquid.LiquidStores.drawFresh(level, tanks, Thirst.FRESH, total);
         double[] each = Thirst.pour(wants, got);
         for (int i = 0; i < wants.length; i++) {
             VillagerRecord v = due.get(i);

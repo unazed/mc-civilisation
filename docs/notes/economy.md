@@ -15,7 +15,7 @@
 - Drinking water (`sim/Thirst`, `settlement/Water`), loyalty's first amenity: at every sitting each
   villager due wants 20 L a day's worth since they last drank (a day's at most), drawn from fresh
   water (salt 0.5% at most) in the tanks standing in the Town Hall's working space or against it
-  (`Liquids.drawFresh`; found by a room scan, trusted 10 s). Short water is shared evenly; how well
+  (`LiquidStores.drawFresh`; found by a room scan, trusted 10 s). Short water is shared evenly; how well
   each was watered is remembered a sitting at a time on their record (`water`, `drank`), as meals
   are, and its average is the water factor. No water at all costs 4 points: a nudge, never a
   band on its own. It rides on `Economy.sitting`, outside `Sittings` and its traces; forecasts and

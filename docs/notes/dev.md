@@ -43,7 +43,8 @@ ends "All N required tests passed". In the game, `/test runall`.
   read one at least 40 ticks after it should have changed.
 - They're in the main source set (the game has to load them) but only registered when game tests
   are switched on, which the dev runs do and a released mod doesn't.
-- So far: `LiquidTests` (a capped pipe holds, an open end spills, a high tank fills a low one) and
+- So far: `LiquidTests` (a capped pipe holds, an open end spills, a high tank fills a low one, a
+  pipe laid between two networks joins them, a network shut in two by the wrench stops flowing) and
   `HeatTests` (a firebox on planks bare, under 5 m of chimney, and with the chimney capped, each
   watched for 45 game minutes and held to a band round heat.md's numbers). The heat ones log what
   they measured (`heat test ...` in the run's log): after a retune, read the new numbers off a
