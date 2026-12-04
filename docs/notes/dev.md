@@ -21,8 +21,11 @@ On top after that, about 3% each: the Hall's bed reach (`Homes.checkFromHall`),
 `ConcordData.villagersOf` (scans and sorts every villager, 56 callers), `Economy.tick`.
 
 Found and not done: spreading the farm reach check over ticks; staggering the 100-tick pass by
-settlement; a per-settlement villager index; clearing the static caches on server stop
-(`Travel.LAST_TRIP`, `Walking.LENGTHS`); `Stranded.tick` path-checks every body on one tick.
+settlement; a per-settlement villager index (`villagersOf` also runs every tick, through
+`Economy.due`); `Stranded.tick` path-checks every body on one tick. Static caches that belong to
+one world are cleared on server stop: each system clears its own in its `register`, the rest in
+`Concord`'s one listener (`Walking`, `Travel`). A time-stamped cache checks `now >= at` too, so a
+second world with an earlier clock doesn't read the first one's entries as fresh.
 
 ## Game tests (`gametest/`)
 

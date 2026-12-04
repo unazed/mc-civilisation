@@ -72,6 +72,7 @@ public final class Flues {
     }
 
     static void clear() {
+        PINNED.clear();
         NETS.clear();
         BUILT.clear();
         WATCH.clear();
@@ -83,12 +84,13 @@ public final class Flues {
         });
     }
 
+    /** A cell is BlockPos.asLong (sim/flows/Cells). */
     private static long cell(BlockPos p) {
-        return FlueGraph.pack(p.getX(), p.getY(), p.getZ());
+        return p.asLong();
     }
 
     private static BlockPos pos(long c) {
-        return new BlockPos(FlueGraph.x(c), FlueGraph.y(c), FlueGraph.z(c));
+        return BlockPos.of(c);
     }
 
     private static boolean flue(BlockState s) {
@@ -116,11 +118,13 @@ public final class Flues {
         Map<Long, Double> warm = new HashMap<>();
         Map<String, Double> flows = new HashMap<>();
         Map<String, Net> bySig = new HashMap<>();
+        Map<String, Readings> charts = new HashMap<>();
         if (old != null) {
             for (Net n : old) {
                 bySig.put(n.sig, n);
                 n.b.cellOf.forEach((node, c) -> warm.put(c, n.b.net.temperature(node)));
-                n.b.path.forEach((pipe, path) -> flows.put(path.get(0) + ">" + path.get(path.size() - 1), n.b.net.flow(pipe)));
+                dev.concord.sim.flows.Carry.flows(n.b.path, n.b.net::flow, flows);
+                n.readings.forEach((k, r) -> charts.put(dev.concord.sim.flows.Carry.probe(n.b.cellOf, n.b.path, (int) (k >> 32), (int) (long) k), r));
             }
         }
         List<Net> out = new ArrayList<>();
@@ -147,28 +151,39 @@ public final class Flues {
             double ambient = Heat.ambient(level, f);
             Net n = new Net();
             n.fireboxes = fires;
-            n.b = FlueGraph.build(cells, fronts, c -> {
-                BlockPos q = pos(c);
-                if (!level.isLoaded(q)) return false;
-                boolean open = !level.getBlockState(q).isCollisionShapeFullBlock(level, q);
-                watch.put(c, open);
-                return open;
-            }, ambient);
-            n.sig = signature(cells, fronts, n.b.vents.keySet());
+            // Whether each cell a flue's end could vent into is open: read once, for the signature and the build.
+            Map<Long, Boolean> opens = new java.util.TreeMap<>();
+            cells.forEach((c, cell) -> {
+                for (int i = 0; i < 6; i++) {
+                    if (!dev.concord.sim.flows.Cells.open(cell.sides(), i)) continue;
+                    long q = dev.concord.sim.flows.Cells.side(c, i);
+                    if (cells.containsKey(q) || fronts.containsKey(q) || opens.containsKey(q)) continue;
+                    BlockPos qp = pos(q);
+                    if (!level.isLoaded(qp)) continue;
+                    boolean open = !level.getBlockState(qp).isCollisionShapeFullBlock(level, qp);
+                    opens.put(q, open);
+                    watch.put(q, open);
+                }
+            });
+            // The same as before (cells, fireboxes, what's open round its ends): it carries on untouched, unbuilt.
+            n.sig = signature(cells, fronts, opens);
             Net same = bySig.get(n.sig);
             if (same != null) {
-                out.add(same); // nothing changed: keep it running as it was
+                out.add(same);
                 continue;
             }
-            // Something changed: carry over each node's temperature and each pipe's flow, so it doesn't start from still.
+            n.b = FlueGraph.build(cells, fronts, c -> opens.getOrDefault(c, false), ambient);
+            // Something changed: carry over each node's temperature, each pipe's flow (so it doesn't start
+            // from still), and each gauge's chart, all by place.
             n.b.cellOf.forEach((node, c) -> {
                 Double t = warm.get(c);
                 if (t != null) n.b.net.warm(node, t);
             });
-            n.b.path.forEach((pipe, path) -> {
-                Double q = flows.get(path.get(0) + ">" + path.get(path.size() - 1));
-                if (q != null) n.b.net.flow(pipe, q);
-            });
+            dev.concord.sim.flows.Carry.flows(n.b.path, flows, n.b.net::flow);
+            for (int[] a : probes(n)) {
+                Readings r = charts.get(dev.concord.sim.flows.Carry.probe(n.b.cellOf, n.b.path, a[0], a[1]));
+                if (r != null) n.readings.put((long) a[0] << 32 | (a[1] & 0xFFFFFFFFL), r);
+            }
             out.add(n);
         }
         return out;
@@ -180,11 +195,13 @@ public final class Flues {
         return true;
     }
 
-    private static String signature(Map<Long, FlueGraph.Cell> cells, Map<Long, Long> fronts, Set<Long> vents) {
+    private static String signature(Map<Long, FlueGraph.Cell> cells, Map<Long, Long> fronts, Map<Long, Boolean> opens) {
         StringBuilder b = new StringBuilder();
         new java.util.TreeMap<>(cells).forEach((c, v) -> b.append(c).append(':').append(v.bore()).append('/').append(v.open()).append('/').append(v.sides()).append(';'));
         new java.util.TreeMap<>(fronts).forEach((f, m) -> b.append('F').append(f).append('>').append(m).append(';'));
-        new java.util.TreeSet<>(vents).forEach(v -> b.append('V').append(v).append(';'));
+        opens.forEach((c, open) -> {
+            if (open) b.append('V').append(c).append(';');
+        });
         return b.toString();
     }
 

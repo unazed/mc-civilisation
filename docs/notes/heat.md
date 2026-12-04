@@ -85,7 +85,10 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   (dampers in a run add up; a venting cell's damper is on its vents) and turns a firebox's mouth.
 - Networks are built from fireboxes with a flue beside them (on placing or breaking a flue, port
   or firebox, a damper stepped, a cell a flue opens into going open to shut or back
-  (`Flues.neighbour`), and every 30 s; an unchanged one carries on) and stepped a second before Heat.
+  (`Flues.neighbour`), a firebox's chunk loading, and every 30 s) and stepped a second before Heat.
+  An unchanged one carries on without being built again (its signature is its cells, fireboxes and
+  which cells round its ends are open); a changed one keeps its temperatures, its pipes' flows
+  (either way round) and its gauges' charts by place (`sim/flows/Carry`).
   The flood goes on through a firebox's other faces, so a firebox is in exactly one network. The
   fire holds its node at the firebox's temperature; the grate's flow is the fire's air; the
   exhaust's heat goes up the flue, and the firebox pays for all of it (`Built.given`, handed to the

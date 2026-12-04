@@ -36,15 +36,15 @@ public final class PipeFlood {
      * cells on its inlet and outlet faces.
      */
     public record At(Kind kind, String fluid, int[] in, int[] out, int sides) {
-        public static final At PIPE = new At(Kind.PIPE, "", null, null, PipeGraph.ALL), INTAKE = new At(Kind.INTAKE, "", null, null, PipeGraph.ALL),
-                CHANNEL = new At(Kind.CHANNEL, "", null, null, PipeGraph.ALL), WELL = new At(Kind.WELL, "", null, null, PipeGraph.ALL);
+        public static final At PIPE = new At(Kind.PIPE, "", null, null, Cells.ALL), INTAKE = new At(Kind.INTAKE, "", null, null, Cells.ALL),
+                CHANNEL = new At(Kind.CHANNEL, "", null, null, Cells.ALL), WELL = new At(Kind.WELL, "", null, null, Cells.ALL);
 
         public static At tank(String fluid) {
-            return new At(Kind.TANK, fluid == null ? "" : fluid, null, null, PipeGraph.ALL);
+            return new At(Kind.TANK, fluid == null ? "" : fluid, null, null, Cells.ALL);
         }
 
         public static At pump(int[] in, int[] out) {
-            return new At(Kind.PUMP, "", in, out, PipeGraph.ALL);
+            return new At(Kind.PUMP, "", in, out, Cells.ALL);
         }
 
         /** A pipe open on these sides only (bits: down, up, north, south, west, east). */
@@ -74,10 +74,10 @@ public final class PipeFlood {
         }
     }
 
-    private static final int[][] DIRS = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+    private static final int[][] DIRS = Cells.DIRS;
 
     private static long step(long c, int[] d) {
-        return FlueGraph.pack(FlueGraph.x(c) + d[0], FlueGraph.y(c) + d[1], FlueGraph.z(c) + d[2]);
+        return Cells.step(c, d);
     }
 
     /** Whether the pump standing at q has its inlet or its outlet on the face toward p. */

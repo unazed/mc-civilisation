@@ -87,7 +87,7 @@ public final class Walking {
         Key key = new Key(SettlementService.dimensionId(level), from.asLong(), to.asLong());
         long now = level.getGameTime();
         Known k = LENGTHS.get(key);
-        if (k != null && now - k.at() < FRESH) return k.blocks();
+        if (k != null && now >= k.at() && now - k.at() < FRESH) return k.blocks();
         Path p = plan(level, from, to);
         double blocks = p == null ? Double.NaN : length(p);
         LENGTHS.put(key, new Known(blocks, now));
@@ -173,7 +173,7 @@ public final class Walking {
     public static BlockPos hallSpot(ServerLevel level, ConcordData data, Settlement s) {
         long now = level.getGameTime();
         Known k = HALLS.get(s.id());
-        if (k != null && now - k.at() < HALL_FRESH) return Double.isNaN(k.blocks()) ? null : BlockPos.of((long) k.blocks());
+        if (k != null && now >= k.at() && now - k.at() < HALL_FRESH) return Double.isNaN(k.blocks()) ? null : BlockPos.of((long) k.blocks());
         Optional<Long> p = Villagers.hallSpot(level, data, s);
         BlockPos spot = p.map(x -> new BlockPos(RoomScanner.unpackX(x), RoomScanner.unpackY(x), RoomScanner.unpackZ(x))).orElse(null);
         HALLS.put(s.id(), new Known(spot == null ? Double.NaN : spot.asLong(), now));

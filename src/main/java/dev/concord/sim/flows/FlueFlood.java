@@ -24,10 +24,10 @@ public final class FlueFlood {
      */
     public record At(boolean firebox, long front, int sides) {
         /** A flue open all round (a port). */
-        public static final At FLUE = new At(false, 0, FlueGraph.ALL);
+        public static final At FLUE = new At(false, 0, Cells.ALL);
 
         public static At firebox(long front) {
-            return new At(true, front, FlueGraph.ALL);
+            return new At(true, front, Cells.ALL);
         }
 
         public static At flue(int sides) {
@@ -48,10 +48,10 @@ public final class FlueFlood {
     public record Found(Set<Long> flues, Map<Long, Long> fires) {
     }
 
-    private static final int[][] DIRS = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+    private static final int[][] DIRS = Cells.DIRS;
 
     private static long step(long c, int[] d) {
-        return FlueGraph.pack(FlueGraph.x(c) + d[0], FlueGraph.y(c) + d[1], FlueGraph.z(c) + d[2]);
+        return Cells.step(c, d);
     }
 
     /** The flues beside a firebox that join it and no earlier flood took: queued, and marked seen. */

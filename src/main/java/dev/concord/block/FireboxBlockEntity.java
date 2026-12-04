@@ -108,7 +108,10 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level != null) Heat.add(level, worldPosition);
+        if (level != null) {
+            Heat.add(level, worldPosition);
+            dev.concord.heat.Flues.touched(level); // its flue is found again, not left to the half-minute rebuild
+        }
     }
 
     @Override

@@ -129,8 +129,7 @@ public class HouseBlock extends Block implements ControllerBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel sl) {
-            ConcordData.get(sl.getServer()).setMarks(SettlementService.dimensionId(sl), pos, List.of());
-            ConcordData.get(sl.getServer()).setStructureName(SettlementService.dimensionId(sl), pos, "");
+            ConcordData.get(sl.getServer()).forgetStructure(SettlementService.dimensionId(sl), pos);
             DebugLog.log(sl.getServer(), "controller", "House removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);

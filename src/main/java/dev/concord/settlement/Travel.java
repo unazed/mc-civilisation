@@ -55,7 +55,7 @@ public final class Travel {
         long now = level.getGameTime();
         long cooldown = ConcordConfig.TELEPORT_COOLDOWN.get() * 20L;
         Long last = LAST_TRIP.get(player.getUUID());
-        if (last != null && now - last < cooldown) {
+        if (last != null && now >= last && now - last < cooldown) {
             fail(player, "concord.travel.cooldown", (cooldown - (now - last) + 19) / 20);
             return;
         }
@@ -75,6 +75,11 @@ public final class Travel {
         player.teleportTo(level, x, y, z, yaw, 0f);
         LAST_TRIP.put(player.getUUID(), now);
         player.displayClientMessage(Component.translatable("concord.travel.arrived", dest.get().name()), true);
+    }
+
+    /** Cooldowns belong to one world. */
+    public static void forget() {
+        LAST_TRIP.clear();
     }
 
     private static boolean nearOwnHall(ServerPlayer player, ConcordData data, Colony colony, String dim, int range) {

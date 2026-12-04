@@ -392,11 +392,6 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
-    public void forgetWorkplace(String dimension, BlockPos pos) {
-        Map<Long, int[]> dim = workplaces.get(dimension);
-        if (dim != null && dim.remove(pos.asLong()) != null) setDirty();
-    }
-
     public void setPinned(VillagerRecord v, boolean pinned) {
         if (v.pinned() == pinned) return;
         v.setPinned(pinned);
@@ -598,6 +593,20 @@ public final class ConcordData extends SavedData {
         if (t != null && t.remove(structure.asLong()) != null) setDirty();
         Map<Long, Map<String, List<String>>> f = allowed.get(dimension);
         if (f != null && f.remove(structure.asLong()) != null) setDirty();
+    }
+
+    /**
+     * Everything kept for a structure at a controller: its marks, name, priority and cap, crop or
+     * mineral mix, links and their rules, mine target and import plan. Called when the controller
+     * goes, so one placed there later starts clean.
+     */
+    public void forgetStructure(String dimension, BlockPos controller) {
+        long at = controller.asLong();
+        for (Map<String, ? extends Map<Long, ?>> m : List.of(marks, names, workplaces, cropMix, mineTargets, plans)) {
+            Map<Long, ?> dim = m.get(dimension);
+            if (dim != null && dim.remove(at) != null) setDirty();
+        }
+        forgetLinks(dimension, controller);
     }
 
     /** A grouped import's allowed members in priority order, or null while the chief hasn't chosen (then the group's default). */
@@ -832,7 +841,11 @@ public final class ConcordData extends SavedData {
      */
     public void removeSettlement(Settlement s) {
         settlements.remove(s.id());
-        villagers.values().removeIf(v -> v.settlementId().equals(s.id()));
+        villagers.values().removeIf(v -> {
+            if (!v.settlementId().equals(s.id())) return false;
+            hands.remove(v.id());
+            return true;
+        });
         unindex(s);
         Colony colony = colonies.get(s.colonyId());
         if (colony != null) {

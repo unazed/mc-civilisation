@@ -152,4 +152,28 @@ class PipeGraphTest {
             }
         }
     }
+
+    /** How much runs from a full tank to an empty one in 5 s, along five pipes with valves at the given cells half open. */
+    private static double passed(int... halfOpen) {
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int x = 1; x <= 5; x++) pipes.put(c(x, 64, 0), new PipeGraph.Cell(0.05, 1));
+        for (int x : halfOpen) pipes.put(c(x, 64, 0), new PipeGraph.Cell(0.05, 0.5));
+        Map<Long, PipeGraph.Tank> tanks = Map.of(c(0, 64, 0), new PipeGraph.Tank(64, 3, 2000, 288, null),
+                c(6, 64, 0), new PipeGraph.Tank(64, 3, 0, 288, null));
+        Map<Long, Long> cells = new HashMap<>();
+        for (int y = 64; y < 67; y++) {
+            cells.put(c(0, y, 0), c(0, 64, 0));
+            cells.put(c(6, y, 0), c(6, 64, 0));
+        }
+        PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, tanks, cells, Map.of(), p -> false, 288);
+        run(b.net, 5);
+        return b.net.mass(b.tank.get(c(6, 64, 0)));
+    }
+
+    @Test
+    void valvesInSeriesAddUp() {
+        double open = passed(), one = passed(2), two = passed(2, 4);
+        assertTrue(one < open, one + " vs " + open);
+        assertTrue(two < 0.95 * one, "two half-open valves pass less than one: " + two + " vs " + one);
+    }
 }

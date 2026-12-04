@@ -351,7 +351,9 @@ public final class Power {
     private static void sync(ServerLevel level, Grid g) {
         for (Network n : g.nets) {
             for (long id : n.ids()) {
-                if (level.getBlockEntity(BlockPos.of(id)) instanceof KineticBlockEntity be) be.sync((float) n.speed(id));
+                BlockPos at = BlockPos.of(id);
+                if (!level.isLoaded(at)) continue; // getBlockEntity would load its chunk
+                if (level.getBlockEntity(at) instanceof KineticBlockEntity be) be.sync((float) n.speed(id));
             }
         }
     }

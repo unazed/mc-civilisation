@@ -73,6 +73,16 @@ public class WorkshopBlock extends Block implements ControllerBlock {
                 working.isEmpty() ? "concord.workshop.no_space" : "concord.workshop.placed", s.get().name()));
     }
 
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level instanceof ServerLevel sl) {
+            ConcordData.get(sl.getServer()).forgetStructure(SettlementService.dimensionId(sl), pos);
+            Workshops.changed();
+            DebugLog.log(sl.getServer(), "controller", "Workshop removed at " + pos.toShortString());
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
     /** Its screen. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {

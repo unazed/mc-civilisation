@@ -17,10 +17,8 @@ import java.util.function.LongPredicate;
  * cells, it hands back the network and where everything is in it.
  */
 public final class PipeGraph {
-    private static final int SPACING = 8;
-
     /** Every side open; and sides worked out from what's around the cell (see {@link Cell}). */
-    public static final int ALL = 63, AUTO = -1;
+    public static final int ALL = Cells.ALL, AUTO = Cells.AUTO;
 
     /**
      * A pipe cell: its bore (m), how far its valve is open (0 to 1), whether it joins only above and
@@ -103,9 +101,6 @@ public final class PipeGraph {
     /** The water standing in a well's shaft, as a volume (m³). */
     private static final double BORE = 0.05;
 
-    private record Run(long a, long b, int length, double bore, double open, List<Long> inner) {
-    }
-
     public static final class Built {
         public final FluidNetwork net;
         /** Every pipe cell: the node it reads as, and its pipe (−1 if none). */
@@ -133,14 +128,8 @@ public final class PipeGraph {
     private PipeGraph() {
     }
 
-    private static final int[][] DIRS = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
-
-    private static long step(long p, int dx, int dy, int dz) {
-        return FlueGraph.pack(FlueGraph.x(p) + dx, FlueGraph.y(p) + dy, FlueGraph.z(p) + dz);
-    }
-
     private static int y(long p) {
-        return FlueGraph.y(p);
+        return Cells.y(p);
     }
 
     /**
@@ -182,22 +171,20 @@ public final class PipeGraph {
             List<Long> ns = new ArrayList<>();
             int sides = pipes.get(c).sides(), joined = 0;
             for (int i = 0; i < 6; i++) {
-                int[] d = DIRS[i];
-                if (sides != AUTO && (sides >> i & 1) == 0) continue;
-                long q = step(c, d[0], d[1], d[2]);
-                if (d[1] == 0 && (pipes.get(c).vertical() || pipes.containsKey(q) && pipes.get(q).vertical())) continue;
+                if (!Cells.open(sides, i)) continue;
+                long q = Cells.side(c, i);
+                if (i > 1 && (pipes.get(c).vertical() || pipes.containsKey(q) && pipes.get(q).vertical())) continue;
                 int before = ns.size();
                 if (pipes.containsKey(q)) {
-                    int other = pipes.get(q).sides();
-                    if (other == AUTO || (other >> (i ^ 1) & 1) != 0) ns.add(q);
+                    if (Cells.meet(sides, pipes.get(q).sides(), i)) ns.add(q);
                 } else if (intakes.containsKey(q)) ns.add(q);
                 else if (tankCells.containsKey(q)) {
                     ns.add(q);
                     endOf.put(q, tankCells.get(q));
                 } else if (pumps.containsKey(q)) {
                     Pump pm = pumps.get(q);
-                    if (step(q, pm.in()[0], pm.in()[1], pm.in()[2]) == c) ns.add(inKey.get(q));
-                    else if (step(q, pm.out()[0], pm.out()[1], pm.out()[2]) == c) ns.add(outKey.get(q));
+                    if (Cells.step(q, pm.in()) == c) ns.add(inKey.get(q));
+                    else if (Cells.step(q, pm.out()) == c) ns.add(outKey.get(q));
                 }
                 if (ns.size() > before) joined |= 1 << i;
             }
@@ -206,43 +193,21 @@ public final class PipeGraph {
             if (wet) ns.add(wellKey.get(w));
             links.put(c, ns);
             // Worked out: an end (one thing on it) is open on the far side from that.
-            if (sides == AUTO) sides = ns.size() == 1 && joined != 0 ? joined | 1 << (Integer.numberOfTrailingZeros(joined) ^ 1) : joined;
+            if (sides == AUTO) sides = Cells.resolve(joined, ns.size());
             if (wet) continue; // standing in a well's water it draws from it, and spills nowhere
             for (int i = 0; i < 6; i++) {
                 if ((sides >> i & 1) == 0 || (joined >> i & 1) != 0) continue;
-                long q = step(c, DIRS[i][0], DIRS[i][1], DIRS[i][2]);
+                long q = Cells.side(c, i);
                 if (pipes.containsKey(q) || tankCells.containsKey(q) || intakes.containsKey(q) || pumps.containsKey(q)) continue;
                 ends.computeIfAbsent(c, k -> new ArrayList<>()).add(q);
             }
         }
-        Set<Long> keys = new HashSet<>();
-        for (long c : pipes.keySet()) {
-            List<Long> ns = links.get(c);
-            boolean key = ns.size() != 2 || ends.containsKey(c) || Math.floorMod(FlueGraph.x(c) + y(c) + FlueGraph.z(c), SPACING) == 0;
-            for (long q : ns) {
-                if (!pipes.containsKey(q) || pipes.get(q).bore() != pipes.get(c).bore()) key = true;
-            }
-            if (key) keys.add(c);
-        }
-        List<Run> runs;
-        while (true) {
-            runs = runs(pipes, links, keys);
-            Set<Long> covered = new HashSet<>(keys);
-            for (Run r : runs) covered.addAll(r.inner());
-            Long stray = null;
-            for (long c : pipes.keySet()) if (!covered.contains(c)) {
-                stray = c;
-                break;
-            }
-            if (stray == null) break;
-            keys.add(stray);
-        }
-        Map<Long, Double> volume = new HashMap<>();
-        for (Run r : runs) {
-            double half = Math.PI * r.bore() * r.bore() / 4 * r.length() / 2;
-            volume.merge(r.a(), half, Double::sum);
-            volume.merge(r.b(), half, Double::sum);
-        }
+        Map<Long, Double> bores = new HashMap<>();
+        pipes.forEach((c, cell) -> bores.put(c, cell.bore()));
+        Runs.Collapsed collapsed = Runs.collapse(bores, links, ends.keySet(), Set.of(), c -> valveLoss(pipes.get(c).open()));
+        Set<Long> keys = collapsed.keys();
+        List<Runs.Run> runs = collapsed.runs();
+        Map<Long, Double> volume = Runs.volumes(runs);
         FluidNetwork net = new FluidNetwork(fluid);
         net.ambient(ambient);
         Built out = new Built(net);
@@ -303,7 +268,7 @@ public final class PipeGraph {
             Pump pm = e.getValue();
             for (boolean inlet : new boolean[]{true, false}) {
                 int[] d = inlet ? pm.in() : pm.out();
-                long q = step(c, d[0], d[1], d[2]);
+                long q = Cells.step(c, d);
                 Integer other = tankCells.containsKey(q) ? node.get(tankCells.get(q)) : intakes.containsKey(q) ? node.get(q) : null;
                 int mine = node.get(inlet ? inKey.get(c) : outKey.get(c));
                 if (other == null) {
@@ -330,13 +295,13 @@ public final class PipeGraph {
             out.cellOf.put(n, k);
             out.at.put(k, new int[]{n, -1});
         }
-        for (Run r : runs) {
+        for (Runs.Run r : runs) {
             long a = endOf.getOrDefault(r.a(), r.a()), b = endOf.getOrDefault(r.b(), r.b());
             int p = net.pipe(node.get(a), node.get(b), r.length(), r.bore());
             net.roughness(p, 2.6e-4); // cast iron
             // Into a tank: at the height the pipe meets it, not its floor.
             if (tankCells.containsKey(r.b()) && endOf.containsKey(r.b())) net.port(p, node.get(b), port(tanks, tankCells, r.a(), r.b()));
-            if (r.open() < 1) net.valve(p, r.open());
+            if (r.loss() > 0) net.valve(p, opening(r.loss())); // valves in series: their losses add up
             out.bore.put(p, r.bore());
             List<Long> cells = new ArrayList<>();
             cells.add(r.a());
@@ -369,35 +334,15 @@ public final class PipeGraph {
         return out;
     }
 
-    private static List<Run> runs(Map<Long, Cell> pipes, Map<Long, List<Long>> links, Set<Long> keys) {
-        List<Run> runs = new ArrayList<>();
-        Set<String> done = new HashSet<>();
-        for (long k : keys) {
-            for (long first : links.get(k)) {
-                if (!pipes.containsKey(first)) {
-                    // Into a tank or an intake: one step, through this cell's valve.
-                    if (done.add(k + ">" + first)) runs.add(new Run(k, first, 1, pipes.get(k).bore(), pipes.get(k).open(), List.of()));
-                    continue;
-                }
-                if (done.contains(k + ">" + first)) continue;
-                List<Long> inner = new ArrayList<>();
-                long prev = k, cur = first;
-                double open = Math.min(pipes.get(k).open(), pipes.get(cur).open());
-                int length = 1;
-                while (!keys.contains(cur)) {
-                    inner.add(cur);
-                    long next = cur;
-                    for (long q : links.get(cur)) if (q != prev) next = q;
-                    prev = cur;
-                    cur = next;
-                    open = Math.min(open, pipes.get(cur).open());
-                    length++;
-                }
-                done.add(k + ">" + first);
-                done.add(cur + ">" + prev);
-                runs.add(new Run(k, cur, length, pipes.get(k).bore(), open, inner));
-            }
-        }
-        return runs;
+    /** A part-open valve's loss coefficient (1/open² − 1, as {@link FluidNetwork#valve}); infinite shut. */
+    private static double valveLoss(double open) {
+        if (open >= 1) return 0;
+        if (open <= 0) return Double.POSITIVE_INFINITY;
+        return 1 / (open * open) - 1;
+    }
+
+    /** The opening of one valve whose loss is the valves' in series added up. */
+    private static double opening(double loss) {
+        return Double.isInfinite(loss) ? 0 : 1 / Math.sqrt(1 + loss);
     }
 }

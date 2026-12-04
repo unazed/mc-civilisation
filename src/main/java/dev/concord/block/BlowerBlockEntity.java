@@ -30,6 +30,19 @@ public class BlowerBlockEntity extends BlockEntity implements dev.concord.struct
         super(ConcordRegistry.BLOWER_ENTITY.get(), pos, state);
     }
 
+    /** A kinetic part: Power learns when it loads or goes, so a network is cut at an unloaded edge. */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide) dev.concord.power.Power.changed(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide) dev.concord.power.Power.changed(level, worldPosition);
+    }
+
     public boolean powered() {
         if (level == null || level.isClientSide) return false;
         var n = dev.concord.power.Power.networkAt(level, worldPosition);

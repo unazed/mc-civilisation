@@ -57,6 +57,19 @@ public class ShaftMachineBlockEntity extends MachineBlockEntity implements dev.c
         this.torque = torque;
     }
 
+    /** A kinetic part: Power learns when it loads or goes, so a network is cut at an unloaded edge. */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide) dev.concord.power.Power.changed(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide) dev.concord.power.Power.changed(level, worldPosition);
+    }
+
     @Override
     public ContainerData data() {
         return data;

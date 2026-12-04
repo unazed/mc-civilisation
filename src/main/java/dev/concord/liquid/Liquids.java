@@ -126,6 +126,7 @@ public final class Liquids {
     }
 
     public static void remove(Level level, BlockPos pos) {
+        if (level.isClientSide) return; // the client unloads chunks too, and in singleplayer shares these maps
         Set<BlockPos> s = ANCHORS.get(level.dimension());
         if (s != null) s.remove(pos);
         touched(level);
@@ -151,12 +152,13 @@ public final class Liquids {
         return !s.isCollisionShapeFullBlock(level, at) && !pipe(s);
     }
 
+    /** A cell is BlockPos.asLong (sim/flows/Cells). */
     private static long cell(BlockPos p) {
-        return FlueGraph.pack(p.getX(), p.getY(), p.getZ());
+        return p.asLong();
     }
 
     private static BlockPos pos(long c) {
-        return new BlockPos(FlueGraph.x(c), FlueGraph.y(c), FlueGraph.z(c));
+        return BlockPos.of(c);
     }
 
     private static boolean pipe(BlockState s) {
@@ -195,19 +197,14 @@ public final class Liquids {
      */
     private static void flows(Net n, Map<String, Double> into) {
         var net = n.b.net;
-        n.b.path.forEach((pipe, path) -> into.put(path.get(0) + ">" + path.get(path.size() - 1), net.flow(pipe)));
+        dev.concord.sim.flows.Carry.flows(n.b.path, net::flow, into);
         n.b.pump.forEach((c, pipe) -> into.put("P" + c, net.flow(pipe)));
         n.b.seep.forEach((c, pipe) -> into.put("W" + c, net.flow(pipe)));
     }
 
     private static void carry(Net n, Map<String, Double> flows) {
         var net = n.b.net;
-        n.b.path.forEach((pipe, path) -> {
-            long a = path.get(0), z = path.get(path.size() - 1);
-            Double q = flows.get(a + ">" + z);
-            if (q != null) net.flow(pipe, q);
-            else if ((q = flows.get(z + ">" + a)) != null) net.flow(pipe, -q); // the same run, found from its other end
-        });
+        dev.concord.sim.flows.Carry.flows(n.b.path, flows, net::flow); // by where each runs, either way round
         n.b.pump.forEach((c, pipe) -> {
             Double q = flows.get("P" + c);
             if (q != null) net.flow(pipe, q);
@@ -268,10 +265,13 @@ public final class Liquids {
         Map<String, Net> bySig = new HashMap<>();
         Map<String, Double> flows = new HashMap<>();
         Set<Long> wasWet = new HashSet<>();
+        Map<String, dev.concord.heat.Readings> charts = new HashMap<>(), tankCharts = new HashMap<>();
         if (old != null) for (Net n : old) {
             writeBack(level, n);
             bySig.put(n.sig, n);
             flows(n, flows);
+            n.probes.forEach((k, r) -> charts.put(dev.concord.sim.flows.Carry.probe(n.b.cellOf, n.b.path, (int) (k >> 32), (int) (long) k), r));
+            n.tanks.forEach((k, r) -> tankCharts.put(String.valueOf(k), r));
             for (Set<Long> w : n.wet.values()) wasWet.addAll(w);
             // A channel run's water is kept by its cells, each its share: runs can join or part.
             for (var e : n.channels.entrySet()) {
@@ -418,18 +418,32 @@ public final class Liquids {
                         Math.min(mass, run.size() * dev.concord.block.ChannelBlock.CAPACITY), 288.15, new double[fluid.shares()], area));
                 channelSig.append('C').append(new java.util.TreeSet<>(run)).append(';');
             }
-            n.b = PipeGraph.build(fluid, pipes, vessels, tankCells, intakes, pumps, wells, wetPipes, c -> {
-                BlockPos q = pos(c);
-                if (!level.isLoaded(q)) return false;
-                boolean open = open(level, q, level.getBlockState(q));
-                watch.put(c, open);
-                return open;
-            }, dev.concord.heat.Heat.ambient(level, anchor));
-            // Open ends too: one shut in by a block, or opened again, is another network.
+            // Whether each cell an end could spill into is open (a pipe's open sides, a pump's outlet): read
+            // once, for the signature and the build. One shut in by a block, or opened again, is another network.
+            Map<Long, Boolean> opens = new java.util.TreeMap<>();
+            java.util.function.LongConsumer ask = q -> {
+                if (pipes.containsKey(q) || tankCells.containsKey(q) || intakes.containsKey(q) || pumps.containsKey(q) || opens.containsKey(q)) return;
+                BlockPos qp = pos(q);
+                if (!level.isLoaded(qp)) return;
+                boolean open = open(level, qp, level.getBlockState(qp));
+                opens.put(q, open);
+                watch.put(q, open);
+            };
+            pipes.forEach((c, cell) -> {
+                for (int i = 0; i < 6; i++) if (dev.concord.sim.flows.Cells.open(cell.sides(), i)) ask.accept(dev.concord.sim.flows.Cells.side(c, i));
+            });
+            pumps.forEach((c, pm) -> ask.accept(dev.concord.sim.flows.Cells.step(c, pm.out())));
             StringBuilder over = new StringBuilder();
             new java.util.TreeMap<>(tanks).forEach((c, t) -> over.append(t.overflows() ? 'O' : 'F'));
-            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + over + new java.util.TreeSet<>(pumps.keySet()) + new java.util.TreeMap<>(n.wet)
-                    + new java.util.TreeSet<>(n.b.spills.keySet()) + channelSig;
+            StringBuilder turned = new StringBuilder();
+            new java.util.TreeMap<>(pumps).forEach((c, pm) -> turned.append('P').append(c).append(java.util.Arrays.toString(pm.in()))
+                    .append(java.util.Arrays.toString(pm.out())).append(';'));
+            StringBuilder open = new StringBuilder();
+            opens.forEach((c, o) -> {
+                if (o) open.append('E').append(c).append(';');
+            });
+            // The same as before: it carries on untouched, unbuilt.
+            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + over + turned + new java.util.TreeMap<>(n.wet) + open + channelSig;
             Net same = bySig.get(n.sig);
             if (same != null) {
                 // Nothing changed but what the tanks hold, which was just written back: read it in again.
@@ -445,6 +459,17 @@ public final class Liquids {
                 same.heads.putAll(n.heads);
                 out.add(same);
                 continue;
+            }
+            n.b = PipeGraph.build(fluid, pipes, vessels, tankCells, intakes, pumps, wells, wetPipes, c -> opens.getOrDefault(c, false),
+                    dev.concord.heat.Heat.ambient(level, anchor));
+            // The gauges' charts, by place.
+            for (int[] a : n.b.at.values()) {
+                var r = charts.get(dev.concord.sim.flows.Carry.probe(n.b.cellOf, n.b.path, a[0], a[1]));
+                if (r != null) n.probes.put(key(a[0], a[1]), r);
+            }
+            for (long t : n.b.tank.keySet()) {
+                var r = tankCharts.get(String.valueOf(t));
+                if (r != null) n.tanks.put(t, r);
             }
             for (var e : n.b.at.entrySet()) {
                 Double share = pipeFilled.get(e.getKey());

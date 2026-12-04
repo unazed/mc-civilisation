@@ -89,11 +89,7 @@ public class MineBlock extends Block implements ControllerBlock {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel sl) {
             ConcordData data = ConcordData.get(sl.getServer());
             String dim = SettlementService.dimensionId(sl);
-            data.setMarks(dim, pos, List.of());
-            data.setStructureName(dim, pos, "");
-            data.forgetLinks(dim, pos);
-            data.forgetCropMix(dim, pos);
-            data.setMineTarget(dim, pos, null);
+            data.forgetStructure(dim, pos);
             DebugLog.log(sl.getServer(), "controller", "Mine removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);

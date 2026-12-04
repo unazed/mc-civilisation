@@ -52,6 +52,19 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
         super(ConcordRegistry.QUERN_ENTITY.get(), pos, state, 2);
     }
 
+    /** A kinetic part: Power learns when it loads or goes, so a network is cut at an unloaded edge. */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide) dev.concord.power.Power.changed(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide) dev.concord.power.Power.changed(level, worldPosition);
+    }
+
     @Override
     public ContainerData data() {
         return data;

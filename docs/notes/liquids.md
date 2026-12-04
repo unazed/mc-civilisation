@@ -17,6 +17,10 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   they had, but an end that spilt then is capped until its side is opened.
 - What joins what is `sim/flows/PipeFlood` (pure, tested): `Liquids` only says what stands at each
   cell (`standing`) and reads the blocks it took. Change a joining rule there, with a test.
+  `PipeGraph` reads the same rules again to join the cells up; `FloodGraphAgreementTest` runs one
+  after the other, as the game does, and checks every pipe the flood takes is joined. Cells,
+  sides and AUTO are `sim/flows/Cells` (BlockPos.asLong's layout); collapsing runs is
+  `sim/flows/Runs`, shared with flues. The pipe and flue blocks share `block/ConduitBlock`.
 - Every tank, intake, pump and well head anchors a network: the pipes, ports, tanks, intakes,
   pumps, well heads and channels joined to it, of one fluid (the first a tank holds, else water).
   A tank of another fluid doesn't join and nothing joins through it: the flood stops at it, a pipe
@@ -24,7 +28,10 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   where two fluids could each take a pipe the same one always does. Fluids are data
   (`liquid/Fluids`, `data/<ns>/concord/fluid/*.json`).
 - Stepped every tick (0.05 s). Rebuilt when something in it changes and every 30 s; a network whose
-  signature is unchanged carries on as it was. Open ends are part of the signature.
+  signature is unchanged carries on as it was, and isn't built again to find that out (the
+  signature is what it's built from: cells, tanks, pumps and which way they face, wet well pipes,
+  channel runs, and which cells round its ends are open). A changed one keeps its pipes' flows and
+  its gauges' charts by place (`sim/flows/Carry`), not by node number.
 - What rebuilds: placing or breaking a pipe, port, tank, pump, intake, well head or channel (guarded
   with `old.is(this)`, so property changes don't), a pump turned, a valve stepped, and a cell an end
   could spill into going open to shut or back (`Liquids.neighbour`, from `PipeBlock.updateShape`:
@@ -60,6 +67,9 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   kept by its lowest tank; `PipeGraph.Tank.overflowing`): then it has no float valve, and what it's
   fed past full is lost.
 - An end in the air spills, one way: it can't draw. So does a pump's outlet with nothing on it.
+- Valves in series add up: a run's loss is each part-open valve's 1/open² − 1 added together, each
+  counted once (`PipeGraph`, through `sim/flows/Runs`, as flues' dampers). Before, a run took only
+  its tightest valve, so two half-open valves in a row passed as much as one.
 - A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`).
 
 ## Blocks

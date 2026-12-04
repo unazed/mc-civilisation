@@ -221,8 +221,7 @@ public final class Research {
         ConcordData data = ConcordData.get(server);
         if (c.research().isDone(tech.id())) return false;
         data.finishResearch(c, tech.id());
-        announce(server, c, tech);
-        refresh(server, c);
+        announce(server, c, tech); // an open admin menu shows it at its next refresh; pushing a snapshot would open one
         return true;
     }
 
@@ -232,13 +231,7 @@ public final class Research {
         if (!c.research().isDone(tech.id())) return false;
         data.revokeResearch(c, tech.id());
         DebugLog.log(server, "research", c.name() + " lost " + tech.id());
-        refresh(server, c);
         return true;
-    }
-
-    private static void refresh(MinecraftServer server, Colony c) {
-        ServerPlayer owner = server.getPlayerList().getPlayer(c.owner());
-        if (owner != null) PacketDistributor.sendToPlayer(owner, AdminSnapshotPayload.forPlayer(owner));
     }
 
     // ---- the admin menu ----

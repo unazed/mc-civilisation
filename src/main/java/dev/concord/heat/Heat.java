@@ -105,6 +105,7 @@ public final class Heat {
     }
 
     public static void remove(Level level, BlockPos pos) {
+        if (level.isClientSide) return; // the client unloads chunks too, and in singleplayer shares these maps
         Set<BlockPos> s = BODIES.get(level.dimension());
         if (s != null) s.remove(pos);
     }
