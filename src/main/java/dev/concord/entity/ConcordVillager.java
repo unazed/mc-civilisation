@@ -194,6 +194,8 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
                     return;
                 }
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, new dev.concord.network.AdminFocusPayload(v.settlementId(), v.id()));
+                // The menu opens on their People page: build the snapshot for it.
+                dev.concord.network.AdminSnapshotPayload.viewing(sp, v.settlementId() + "/people");
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, dev.concord.network.AdminSnapshotPayload.forPlayer(sp));
             });
         }

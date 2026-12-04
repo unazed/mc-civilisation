@@ -18,11 +18,13 @@ sampler (4 ms), so small entries are fuzzy. Scale with `/concord villagers add <
 Last measured (2026-12-02, one settlement, one farm, 71 villagers, 16 bodies): 1.07 ms a tick in a
 sprint, the mod 0.21 of it, 6 ticks over 50 ms a day (about 110 ms each, the farm reach check).
 On top after that, about 3% each: the Hall's bed reach (`Homes.checkFromHall`),
-`ConcordData.villagersOf` (scans and sorts every villager, 56 callers), `Economy.tick`.
+`ConcordData.villagersOf` (scanned and sorted every villager, 56 callers), `Economy.tick`.
 
-Found and not done: spreading the farm reach check over ticks; staggering the 100-tick pass by
-settlement; a per-settlement villager index (`villagersOf` also runs every tick, through
-`Economy.due`); `Stranded.tick` path-checks every body on one tick. Static caches that belong to
+Done since (not measured yet): `villagersOf` reads a per-settlement index (`bySettlement`: the
+sorted, unmodifiable roll, dropped when one of its villagers comes, goes, moves or has their
+arrival set, made again on the next ask); and the admin snapshot builds only what the open page
+needs (economy.md). Found and not done: spreading the farm reach check over ticks; staggering the
+100-tick pass by settlement; `Stranded.tick` path-checks every body on one tick. Static caches that belong to
 one world are cleared on server stop: each system clears its own in its `register`, the rest in
 `Concord`'s one listener (`Walking`, `Travel`). A time-stamped cache checks `now >= at` too, so a
 second world with an earlier clock doesn't read the first one's entries as fresh.
@@ -50,7 +52,7 @@ ends "All N required tests passed". In the game, `/test runall`.
   run and move the bands and heat.md together.
   `ColonyTests` is a smoke test: a Town Hall in a plank house founded through a mock player,
   32 villagers, five days with nothing else built. It checks nothing throws and the settlement is
-  still there, and logs each day's head count and ms a tick (`colony test ...`; 0.29 ms a tick on
+  still there, that the admin snapshot's brief is the same whichever page it's built for, and logs each day's head count and ms a tick (`colony test ...`; 0.29 ms a tick on
   2026-12-04). The whole run is about a minute.
 - The tests' world is kept between runs (`run/world`), so a test that founds anything disbands it
   at its end, and clears what an earlier run left before it starts.

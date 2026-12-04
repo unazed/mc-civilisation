@@ -78,6 +78,12 @@ public final class ConcordData extends SavedData {
     private final Map<UUID, UUID> colonyByOwner = new HashMap<>();
     private final Map<String, Map<Long, UUID>> claimIndex = new HashMap<>();
     private final Map<String, Map<Long, UUID>> hallIndex = new HashMap<>();
+    /**
+     * Each settlement's villagers in villagersOf's order, as unmodifiable lists; a settlement's entry
+     * is dropped whenever one of its villagers comes, goes or has their arrival changed, and made
+     * again on the next ask (so it starts empty on load).
+     */
+    private final Map<UUID, List<VillagerRecord>> bySettlement = new HashMap<>();
 
     public static ConcordData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -162,14 +168,27 @@ public final class ConcordData extends SavedData {
         return Optional.ofNullable(villagers.get(id));
     }
 
-    /** A settlement's villagers, longest-serving first. */
+    /**
+     * A settlement's villagers, longest-serving first (then by id). Unmodifiable, and a snapshot: a
+     * villager added, removed or moved later doesn't change a list already handed out, so callers
+     * may change the roll while going through it.
+     */
     public List<VillagerRecord> villagersOf(Settlement s) {
+        return bySettlement.computeIfAbsent(s.id(), this::collect);
+    }
+
+    private List<VillagerRecord> collect(UUID settlement) {
         List<VillagerRecord> out = new ArrayList<>();
         for (VillagerRecord v : villagers.values()) {
-            if (v.settlementId().equals(s.id())) out.add(v);
+            if (v.settlementId().equals(settlement)) out.add(v);
         }
         out.sort(java.util.Comparator.comparingLong(VillagerRecord::arrivedGameTime).thenComparing(VillagerRecord::id));
-        return out;
+        return List.copyOf(out);
+    }
+
+    /** The settlement's roll changed (a villager came, went, or their arrival moved): make it again when next asked. */
+    private void rollChanged(UUID settlement) {
+        bySettlement.remove(settlement);
     }
 
     /** Controllers with saved working boundaries in a dimension (block positions). */
@@ -192,7 +211,9 @@ public final class ConcordData extends SavedData {
     public VillagerRecord addVillager(Settlement s, UUID id, String name, long gameTime, double foresight, double optimism) {
         VillagerRecord v = new VillagerRecord(id, s.id(), name, gameTime);
         v.setTraits(foresight, optimism);
-        villagers.put(v.id(), v);
+        VillagerRecord was = villagers.put(v.id(), v);
+        if (was != null) rollChanged(was.settlementId());
+        rollChanged(v.settlementId());
         setDirty();
         return v;
     }
@@ -228,7 +249,11 @@ public final class ConcordData extends SavedData {
     }
 
     public void removeVillager(UUID id) {
-        if (villagers.remove(id) != null) setDirty();
+        VillagerRecord was = villagers.remove(id);
+        if (was != null) {
+            rollChanged(was.settlementId());
+            setDirty();
+        }
         if (hands.remove(id) != null) setDirty();
     }
 
@@ -289,6 +314,7 @@ public final class ConcordData extends SavedData {
     /** Debug tool: when they arrived (tenure). */
     public void setArrived(VillagerRecord v, long gameTime) {
         v.setArrived(gameTime);
+        rollChanged(v.settlementId());
         setDirty();
     }
 
@@ -732,7 +758,9 @@ public final class ConcordData extends SavedData {
     public void moveVillager(VillagerRecord v, Settlement to, long gameTime) {
         v.setWorkplace(null); // a job doesn't move with them
         v.setPinned(false);
+        rollChanged(v.settlementId());
         v.moveTo(to.id(), gameTime);
+        rollChanged(to.id());
         setDirty();
     }
 
@@ -841,6 +869,7 @@ public final class ConcordData extends SavedData {
      */
     public void removeSettlement(Settlement s) {
         settlements.remove(s.id());
+        rollChanged(s.id());
         villagers.values().removeIf(v -> {
             if (!v.settlementId().equals(s.id())) return false;
             hands.remove(v.id());

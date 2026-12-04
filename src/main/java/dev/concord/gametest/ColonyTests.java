@@ -4,6 +4,7 @@ import dev.concord.Concord;
 import dev.concord.ConcordRegistry;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
+import dev.concord.network.AdminSnapshotPayload;
 import dev.concord.settlement.SettlementService;
 import dev.concord.settlement.Villagers;
 import net.minecraft.core.BlockPos;
@@ -25,8 +26,10 @@ import java.util.Optional;
  * game founds one (through a player), brought up to 32 villagers and left for five days with
  * nothing else built: no food, no beds, no work. It checks only that nothing throws and the
  * settlement is still there, and logs each day's head count and the time a tick took ("colony test
- * ..."), so a slow-down or a die-off shows in the run's log. The world the tests run in is kept
- * between runs (run/world), so it disbands what it founded, and anything an earlier run left.
+ * ..."), so a slow-down or a die-off shows in the run's log. On the last day it also checks the
+ * admin snapshot: built for any page, every settlement's brief is the same, and only the page's own
+ * sections are added. The world the tests run in is kept between runs (run/world), so it disbands
+ * what it founded, and anything an earlier run left.
  */
 @GameTestHolder(Concord.MODID)
 @PrefixGameTestTemplate(false)
@@ -50,6 +53,49 @@ public final class ColonyTests {
 
     private static void leave(ServerLevel level, ServerPlayer player) {
         level.getServer().getPlayerList().remove(player);
+    }
+
+    /**
+     * The admin snapshot built for the Overview and for each page with sections of its own: the
+     * settlement's brief must be the same in all of them, and each must have its page's section.
+     * Returns what's wrong, or null.
+     */
+    private static String snapshots(ServerLevel level, ConcordData data, ServerPlayer player, Settlement s) {
+        String dim = SettlementService.dimensionId(level);
+        data.setStructureName(dim, s.townHall(), "Test hall");
+        AdminSnapshotPayload.SettlementView brief = only(AdminSnapshotPayload.forPlayer(player, "colony/overview"), s);
+        if (brief == null) return "the snapshot hasn't the settlement";
+        for (String page : new String[]{"people", "wages", "buildings", "logistics"}) {
+            AdminSnapshotPayload snap = AdminSnapshotPayload.forPlayer(player, s.id() + "/" + page);
+            AdminSnapshotPayload.SettlementView full = only(snap, s);
+            if (full == null) return "the " + page + " snapshot hasn't the settlement";
+            if (!brief.summary().equals(full.summary()) || !brief.policies().equals(full.policies()) || !brief.jobs().equals(full.jobs())
+                    || !brief.stats().beds().equals(full.stats().beds()) || !brief.stats().larder().equals(full.stats().larder())
+                    || !brief.stats().births().equals(full.stats().births())) {
+                return "the brief differs on the " + page + " page";
+            }
+            if (brief.villagers().size() != full.villagers().size()) return "the " + page + " page has other villagers";
+            for (int i = 0; i < brief.villagers().size(); i++) {
+                AdminSnapshotPayload.VillagerView a = brief.villagers().get(i), b = full.villagers().get(i);
+                if (!a.id().equals(b.id()) || !a.who().equals(b.who()) || !a.factors().equals(b.factors()) || !a.body().equals(b.body())
+                        || !a.output().equals(b.output()) || !a.work().worked().equals(b.work().worked())) {
+                    return "villager " + a.name() + " differs on the " + page + " page";
+                }
+            }
+            if (page.equals("buildings") && full.buildings().stream().noneMatch(x -> x.name().equals("Test hall"))) return "the hall isn't listed";
+            if (!snap.colony().names().equals(List.of(new AdminSnapshotPayload.NameView(s.townHall(), "Test hall")))) {
+                return "the names are " + snap.colony().names() + " on the " + page + " page";
+            }
+            if (page.equals("people") && full.villagers().stream().anyMatch(v -> v.work().status().isEmpty())) return "People hasn't what they're doing";
+        }
+        if (!brief.buildings().isEmpty() || brief.villagers().stream().anyMatch(v -> !v.work().status().isEmpty())) {
+            return "the Overview's snapshot has a page's sections";
+        }
+        return null;
+    }
+
+    private static AdminSnapshotPayload.SettlementView only(AdminSnapshotPayload snap, Settlement s) {
+        return snap.settlements().stream().filter(x -> x.summary().id().equals(s.id())).findFirst().orElse(null);
     }
 
     @GameTest(template = Build.ROOM, timeoutTicks = DAY * DAYS + 200)
@@ -94,9 +140,11 @@ public final class ColonyTests {
                 clock[0] = now;
                 if (d < DAYS) return;
                 boolean there = s.isPresent();
+                String snapshot = s.map(x -> snapshots(level, data, player, x)).orElse(null);
                 s.ifPresent(x -> SettlementService.disband(level.getServer(), x, List.of()));
                 leave(level, player);
                 if (!there) helper.fail("the settlement was gone after " + DAYS + " days");
+                else if (snapshot != null) helper.fail(snapshot);
                 else helper.succeed();
             });
         }

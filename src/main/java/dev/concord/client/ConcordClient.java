@@ -153,7 +153,7 @@ public final class ConcordClient {
         if (inWorld) StressView.readout(mc);
 
         while (OPEN_ADMIN.consumeClick()) {
-            if (inWorld) PacketDistributor.sendToServer(RequestAdminPayload.INSTANCE);
+            if (inWorld) PacketDistributor.sendToServer(new RequestAdminPayload(AdminScreen.lastPath()));
         }
         while (OPEN_MAP.consumeClick()) {
             if (inWorld) openMap();

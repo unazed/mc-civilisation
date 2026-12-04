@@ -8,6 +8,7 @@ import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.settlement.Meals;
 import dev.concord.settlement.Homes;
+import dev.concord.sim.AdminPages;
 import dev.concord.sim.Loyalty;
 import dev.concord.sim.Policies;
 import io.netty.buffer.ByteBuf;
@@ -28,10 +29,31 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Server to client: everything the administration menu shows. Grows as systems are added. */
-public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<SettlementView> settlements, int mealsPerDay,
+/**
+ * Server to client: what the administration menu shows. Every settlement comes in brief; the costly
+ * sections (sim/AdminPages) only for the settlement whose page the player has open, which the client
+ * reports (AdminPagePayload, RequestAdminPayload) and the server remembers per player.
+ */
+public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<SettlementView> settlements, Basis basis,
                                    ResearchView research, TimetablesView timetables)
         implements CustomPacketPayload {
+
+    /** Meals a day per villager by the clock, and the admin page this snapshot was built for. */
+    public record Basis(int mealsPerDay, String page) {
+        public static final StreamCodec<ByteBuf, Basis> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Basis::mealsPerDay,
+                ByteBufCodecs.STRING_UTF8, Basis::page,
+                Basis::new);
+    }
+
+    public int mealsPerDay() {
+        return basis.mealsPerDay();
+    }
+
+    /** The admin page this was built for: what it holds beyond the brief (sim/AdminPages). */
+    public String page() {
+        return basis.page();
+    }
 
     /** A tech's progress in points, its cost, its share of each day's points, and what that comes to a day. */
     public record Progress(double done, double cost, int share, double perDay) {
@@ -680,12 +702,24 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 EventView::new);
     }
 
-    /** The colony itself: its name and its latest events, oldest first. */
-    public record ColonyView(String name, List<EventView> events) {
-        public static final ColonyView NONE = new ColonyView("", List.of());
+    /** A name the chief gave a structure: its controller and the name. */
+    public record NameView(BlockPos pos, String name) {
+        public static final StreamCodec<ByteBuf, NameView> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, NameView::pos,
+                ByteBufCodecs.STRING_UTF8, NameView::name,
+                NameView::new);
+    }
+
+    /**
+     * The colony itself: its name, its latest events (oldest first), and the names given to its
+     * settlements' buildings (the ones the Buildings page lists), which every page may show.
+     */
+    public record ColonyView(String name, List<EventView> events, List<NameView> names) {
+        public static final ColonyView NONE = new ColonyView("", List.of(), List.of());
         public static final StreamCodec<ByteBuf, ColonyView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, ColonyView::name,
                 EventView.STREAM_CODEC.apply(ByteBufCodecs.list()), ColonyView::events,
+                NameView.STREAM_CODEC.apply(ByteBufCodecs.list()), ColonyView::names,
                 ColonyView::new);
     }
 
@@ -697,7 +731,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             ByteBufCodecs.BOOL, AdminSnapshotPayload::hasColony,
             ColonyView.STREAM_CODEC, AdminSnapshotPayload::colony,
             SettlementView.STREAM_CODEC.apply(ByteBufCodecs.list()), AdminSnapshotPayload::settlements,
-            ByteBufCodecs.VAR_INT, AdminSnapshotPayload::mealsPerDay,
+            Basis.STREAM_CODEC, AdminSnapshotPayload::basis,
             ResearchView.STREAM_CODEC, AdminSnapshotPayload::research,
             TimetablesView.STREAM_CODEC, AdminSnapshotPayload::timetables,
             AdminSnapshotPayload::new);
@@ -833,14 +867,36 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
         return t.blocks().stream().map(b -> new BlockView(b.kind(), b.start(), b.end())).toList();
     }
 
+    /** The admin page each player last said they have open (server side, by player). */
+    private static final Map<UUID, String> PAGES = new HashMap<>();
+
+    /** A player's admin menu is on this page (a path, as AdminPages reads it): later snapshots are built for it. */
+    public static void viewing(ServerPlayer player, String page) {
+        PAGES.put(player.getUUID(), page.length() > 128 ? "" : page);
+    }
+
+    public static void register(net.neoforged.bus.api.IEventBus bus) {
+        bus.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
+                e -> PAGES.remove(e.getEntity().getUUID()));
+        bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> PAGES.clear());
+    }
+
+    /** The snapshot for the page the player last said they have open. */
     public static AdminSnapshotPayload forPlayer(ServerPlayer player) {
+        return forPlayer(player, PAGES.getOrDefault(player.getUUID(), ""));
+    }
+
+    /** The snapshot for a page: every settlement in brief, and what that page needs of its own settlement. */
+    public static AdminSnapshotPayload forPlayer(ServerPlayer player, String page) {
         ConcordData data = ConcordData.get(player.server);
-        int perDay = Math.max(1, 24000 / ConcordConfig.MEAL_INTERVAL.get());
+        Basis basis = new Basis(Math.max(1, 24000 / ConcordConfig.MEAL_INTERVAL.get()), page);
         Colony colony = data.colonyOf(player.getUUID()).orElse(null);
         if (colony == null) {
-            return new AdminSnapshotPayload(false, ColonyView.NONE, List.of(), perDay, ResearchView.EMPTY, TimetablesView.EMPTY);
+            return new AdminSnapshotPayload(false, ColonyView.NONE, List.of(), basis, ResearchView.EMPTY, TimetablesView.EMPTY);
         }
+        AdminPages.View view = AdminPages.of(page);
         List<SettlementView> list = new ArrayList<>();
+        List<NameView> names = new ArrayList<>();
         Map<UUID, List<UUID>> children = new HashMap<>();
         for (Settlement s : data.settlementsOf(colony)) {
             for (VillagerRecord v : data.villagersOf(s)) {
@@ -851,15 +907,19 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
         for (Settlement s : data.settlementsOf(colony)) {
             ServerLevel level = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(s.dimension())));
             boolean loaded = level != null && level.isLoaded(s.townHall());
+            java.util.Set<AdminPages.Section> detail = view.of(s.id());
+            boolean work = loaded && detail.contains(AdminPages.Section.WORK);
+            boolean structures = loaded && detail.contains(AdminPages.Section.STRUCTURES);
+            if (loaded) names.addAll(dev.concord.settlement.Buildings.names(level, data, s));
             Homes.Result homes = loaded ? Homes.compute(level, data, s) : null;
             Beds beds = homes == null ? new Beds(0, 0, 0) : new Beds(homes.proper(), homes.makeshift(), homes.overcrowded());
             double food = loaded ? Meals.foodServings(level, data, s) : s.foodBalance() / ConcordConfig.MEAL_POINTS.get();
             double need = loaded ? dev.concord.settlement.Economy.mealsPerDay(level, data, s) : 0;
-            WagesView wages = loaded ? dev.concord.settlement.Wages.view(level, data, s) : WagesView.EMPTY;
+            WagesView wages = loaded && detail.contains(AdminPages.Section.WAGES) ? dev.concord.settlement.Wages.view(level, data, s) : WagesView.EMPTY;
             int stockpiles = loaded ? Meals.stockpiles(level, data, s).size() : 0;
             double water = !loaded || dev.concord.settlement.Water.tanks(level, data, s).isEmpty() ? -1 : dev.concord.settlement.Water.onHand(level, data, s);
             List<WorkplaceView> jobs = loaded ? dev.concord.settlement.Jobs.view(level, data, s) : List.of();
-            List<BuildingView> buildings = loaded ? dev.concord.settlement.Buildings.view(level, data, s, homes) : List.of();
+            List<BuildingView> buildings = structures ? dev.concord.settlement.Buildings.view(level, data, s, homes) : List.of();
             List<String> policies = new ArrayList<>();
             for (Policies.Policy p : Policies.ALL) {
                 policies.add(p.id() + "=" + Policies.get(s.policies(), p));
@@ -876,7 +936,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 Homes.Bed bed = homes == null ? null : homes.homes().get(v.id());
                 Home home = bed == null ? new Home(BlockPos.ZERO, 0) : new Home(bed.head(), bed.quality());
                 java.util.Optional<FarmViewPayload.Worker> farmer = java.util.Optional.empty();
-                BlockPos farm = loaded ? dev.concord.settlement.Shifts.farmOf(level, data, v) : null;
+                BlockPos farm = work ? dev.concord.settlement.Shifts.farmOf(level, data, v) : null;
                 if (farm != null) {
                     dev.concord.settlement.Labour.Plan plan = plans.computeIfAbsent(farm, f -> dev.concord.settlement.Labour.plan(level, data, s, f));
                     List<List<Long>> fs = fields.computeIfAbsent(farm, f -> dev.concord.settlement.FarmView.fields(level, data, f));
@@ -884,13 +944,14 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 }
                 List<Long> worked = new ArrayList<>();
                 for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) worked.add(v.worked(k.id()));
-                Work work = new Work(worked, farmer,
-                        java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Workshops.of(level, data, v) : null)
+                // Only People shows these, and they're the costly part (walks, farm plans).
+                Work labour = new Work(worked, farmer,
+                        java.util.Optional.ofNullable(work ? dev.concord.settlement.Workshops.of(level, data, v) : null)
                                 .map(shop -> dev.concord.settlement.Workshops.worker(level, v, shop))
-                                .or(() -> java.util.Optional.ofNullable(loaded ? dev.concord.settlement.Mines.of(level, data, v) : null)
+                                .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Mines.of(level, data, v) : null)
                                         .map(mine -> dev.concord.settlement.Mines.worker(level, v, mine))),
-                        loaded ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty(),
-                        loaded ? dev.concord.settlement.Villagers.doing(level, data, v) : "away");
+                        work ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty(),
+                        work ? dev.concord.settlement.Villagers.doing(level, data, v) : loaded ? "" : "away");
                 List<Parent> parents = new ArrayList<>();
                 if (v.parent() != null) parents.add(new Parent(v.parent(), v.parentName()));
                 if (v.otherParent() != null) parents.add(new Parent(v.otherParent(), v.otherParentName()));
@@ -906,20 +967,20 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                         dev.concord.settlement.Births.restIn(v, now), kin);
                 villagers.add(new VillagerView(v.id(), who, new Factors(new Needs(Loyalty.foodFactor(v.meals()),
                         homes == null ? 0 : homes.housing(v.id()), dev.concord.settlement.Water.factor(v)), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),
-                        body(level, data, v, now), work, output));
+                        body(level, data, v, now), labour, output));
             }
             BirthsView births = dev.concord.settlement.Births.view(player.server, s);
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
-            List<LinkView> links = loaded ? dev.concord.settlement.Logistics.view(level, data, s) : List.of();
+            List<LinkView> links = structures ? dev.concord.settlement.Logistics.view(level, data, s) : List.of();
             list.add(new SettlementView(summary, new Stats(beds, new Larder(food, stockpiles, need, water), wages, births), policies, villagers, jobs,
                     new Structures(buildings, links, dev.concord.settlement.Logistics.unlocked(data, s),
-                            loaded ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of(),
-                            loaded ? dev.concord.settlement.Logistics.nodes(level, data, s) : List.of(),
-                            loaded ? dev.concord.settlement.Rooms.shared(level, buildings) : List.of())));
+                            structures ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of(),
+                            structures ? dev.concord.settlement.Logistics.nodes(level, data, s) : List.of(),
+                            structures ? dev.concord.settlement.Rooms.shared(level, buildings) : List.of())));
         }
-        ColonyView view = new ColonyView(colony.name(),
-                colony.events().stream().map(e -> new EventView(e.time(), e.kind(), e.args())).toList());
-        return new AdminSnapshotPayload(true, view, list, perDay,
+        ColonyView colonyView = new ColonyView(colony.name(),
+                colony.events().stream().map(e -> new EventView(e.time(), e.kind(), e.args())).toList(), names);
+        return new AdminSnapshotPayload(true, colonyView, list, basis,
                 dev.concord.settlement.Research.view(player.server, data, colony), timetables(data, colony));
     }
 

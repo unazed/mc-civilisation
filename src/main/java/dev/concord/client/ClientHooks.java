@@ -43,7 +43,9 @@ public final class ClientHooks {
             mc.setScreen(screen);
             screen.profile(on.settlement(), on.villager());
         } else if (!ClientState.lateRefresh("admin", net.minecraft.core.BlockPos.ZERO)) {
-            mc.setScreen(new AdminScreen(payload));
+            // Built for another page than the one the menu opens on: ask for that one, and open with it.
+            if (AdminScreen.covers(payload, AdminScreen.lastPath())) mc.setScreen(new AdminScreen(payload));
+            else ClientState.refreshAdmin(AdminScreen.lastPath());
         }
     }
 

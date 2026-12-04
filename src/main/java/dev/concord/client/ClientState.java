@@ -116,9 +116,7 @@ public final class ClientState {
 
     public static void names(dev.concord.network.AdminSnapshotPayload snapshot) {
         NAMES.clear();
-        for (var s : snapshot.settlements()) {
-            for (var b : s.buildings()) if (!b.name().isEmpty()) NAMES.put(b.pos().asLong(), b.name());
-        }
+        for (var n : snapshot.colony().names()) NAMES.put(n.pos().asLong(), n.name());
     }
 
     /** A structure's name, or "". */
@@ -255,6 +253,12 @@ public final class ClientState {
     public static void refresh(String screen, BlockPos pos) {
         REFRESHES.put(screen + "@" + pos.asLong(), System.currentTimeMillis());
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.RefreshPayload(screen, pos));
+    }
+
+    /** The admin menu's refresh ("admin" at BlockPos.ZERO for lateRefresh), for the page it's on or going to. */
+    public static void refreshAdmin(String page) {
+        REFRESHES.put("admin@" + BlockPos.ZERO.asLong(), System.currentTimeMillis());
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.RequestAdminPayload(page == null ? "" : page));
     }
 
     /**

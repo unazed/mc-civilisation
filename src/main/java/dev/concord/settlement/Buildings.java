@@ -23,6 +23,32 @@ public final class Buildings {
     private Buildings() {
     }
 
+    /**
+     * The names given to the structures view lists, without judging any of them: what every admin
+     * page needs of the Buildings page (to name workplaces), at the cost of a lookup or two each.
+     */
+    public static List<dev.concord.network.AdminSnapshotPayload.NameView> names(ServerLevel level, ConcordData data, Settlement s) {
+        String dim = SettlementService.dimensionId(level);
+        List<dev.concord.network.AdminSnapshotPayload.NameView> out = new ArrayList<>();
+        String hall = data.structureName(dim, s.townHall());
+        if (!hall.isEmpty()) out.add(new dev.concord.network.AdminSnapshotPayload.NameView(s.townHall(), hall));
+        for (BlockPos c : data.controllersIn(dim)) {
+            if (c.equals(s.townHall()) || !level.isLoaded(c)) continue;
+            String name = data.structureName(dim, c);
+            if (name.isEmpty() || !listed(level, c)) continue;
+            if (data.claimOwner(dim, ChunkPos.asLong(c)).filter(o -> o.id().equals(s.id())).isEmpty()) continue;
+            out.add(new dev.concord.network.AdminSnapshotPayload.NameView(c, name));
+        }
+        return out;
+    }
+
+    /** Whether view lists the structure at c (a loaded controller other than the Hall). */
+    private static boolean listed(ServerLevel level, BlockPos c) {
+        Block block = level.getBlockState(c).getBlock();
+        return block instanceof HouseBlock || block instanceof StockpileBlock || block instanceof dev.concord.block.LibraryBlock
+                || Workshops.isWorkshop(level, c) || Mines.isMine(level, c) || Farms.isFarm(level, c);
+    }
+
     public static List<BuildingView> view(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
         String dim = SettlementService.dimensionId(level);
         List<BuildingView> out = new ArrayList<>();

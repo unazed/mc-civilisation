@@ -31,6 +31,7 @@ public final class ConcordNetwork {
         registrar.playToServer(RequestAdminPayload.TYPE, RequestAdminPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
+                        AdminSnapshotPayload.viewing(player, payload.page());
                         PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
                     }
                 }));
@@ -97,10 +98,6 @@ public final class ConcordNetwork {
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (!(ctx.player() instanceof ServerPlayer player)
                             || !(player.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-                    if (payload.screen().equals("admin")) {
-                        PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
-                        return;
-                    }
                     // Block screens only while the player is still near the block (and it's loaded).
                     if (!level.isLoaded(payload.pos()) || player.distanceToSqr(payload.pos().getCenter()) > 16 * 16) return;
                     switch (payload.screen()) {
