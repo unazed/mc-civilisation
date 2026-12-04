@@ -72,6 +72,14 @@ public final class Aquifer {
         return y <= 0 ? SEALED : Math.min(SEALED, density * Fluid.G / y);
     }
 
+    /**
+     * As above with so many wells drawing on the one chunk: they share what its ground gives, each
+     * getting its part for a metre of its own drawdown, so two wells give no more than one would.
+     */
+    public static double seep(Site s, double deficit, double density, int wells) {
+        return Math.min(SEALED, seep(s, deficit, density) * Math.max(1, wells));
+    }
+
     /** The most a well can go on drawing for good (kg/s): what it refills at, empty. */
     public static double sustained(Site s) {
         return s.recharge();

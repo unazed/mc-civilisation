@@ -102,4 +102,83 @@ class FlueGraphTest {
         assertTrue(blown > 1.5 * still);
         assertTrue(air(5, 0.1, 1, 900, false, 120) < air(5, 0.4, 1, 900, false, 120));
     }
+
+    /** A chimney over the firebox, cold, as the game builds it. */
+    private static FlueGraph.Built chimney(int height, double bore) {
+        Map<Long, FlueGraph.Cell> cells = new HashMap<>();
+        for (int i = 1; i <= height; i++) cells.put(FlueGraph.pack(0, 64 + i, 0), new FlueGraph.Cell(bore, 1));
+        return FlueGraph.build(cells, Set.of(FIRE), p -> true, Fluid.AMBIENT);
+    }
+
+    /** A second as the game steps it (Flues.stepNets): the fire and its fuel, the walls' loss to the outside, four steps. What the walls took (J). */
+    private static double second(FlueGraph.Built b, double fireK, double fuel) {
+        b.fire(FIRE, fireK, fuel);
+        double walls = 0;
+        for (double w : b.walls(2, node -> Fluid.AMBIENT).values()) walls += w;
+        for (int i = 0; i < 4; i++) b.step(0.25);
+        return walls;
+    }
+
+    @Test
+    void aColdChimneyWarmsUpAndItsDraughtBuilds() {
+        // Nothing held but the fire: the flue's gas starts at the outside's temperature and is warmed
+        // only by what the fire sends up, less what its walls lose.
+        FlueGraph.Built b = chimney(12, 0.2);
+        int fire = b.firebox.get(FIRE), top = b.at.get(FlueGraph.pack(0, 76, 0))[0];
+        assertEquals(Fluid.AMBIENT, b.net.temperature(top), 1e-9);
+        second(b, 900, 0.0008);
+        double firstAir = b.net.flow(b.grate.get(FIRE)), firstTop = b.net.temperature(top), early = -b.net.gauge(fire);
+        for (int s = 1; s < 180; s++) second(b, 900, 0.0008);
+        double air = b.net.flow(b.grate.get(FIRE)), draught = -b.net.gauge(fire);
+        System.out.println("cold start: " + firstAir * 1000 + " g/s, " + early + " Pa and the top at " + firstTop + " K after a second; warm: "
+                + air * 1000 + " g/s, " + draught + " Pa, the top at " + b.net.temperature(top) + " K");
+        assertTrue(firstTop < 400, "" + firstTop); // the top is still cold after a second
+        assertTrue(firstAir < 0.5 * air, firstAir + " -> " + air); // a cold chimney hardly draws (or smokes back out of the grate)
+        assertTrue(draught > 2 * early && draught > 20, early + " -> " + draught);
+        assertTrue(air > 0.004 && air < 0.02, "" + air);
+        // Warm, but cooler than the fire: its walls take their share on the way up.
+        assertTrue(b.net.temperature(top) > 500 && b.net.temperature(top) < 880, "" + b.net.temperature(top));
+        for (int n : b.cellOf.keySet()) assertTrue(b.net.temperature(n) <= 900 + 1e-6 && b.net.temperature(n) >= Fluid.AMBIENT - 1e-6, "" + b.net.temperature(n));
+    }
+
+    /** Heat the gas in the network holds above the outside's temperature (J). */
+    private static double held(FlueGraph.Built b) {
+        double j = 0;
+        for (int n : b.cellOf.keySet()) j += b.net.mass(n) * (b.net.temperature(n) - Fluid.AMBIENT);
+        return j * b.net.fluid().specificHeat();
+    }
+
+    @Test
+    void theFireGivesExactlyWhatItsGasCarriesOffAndHolds() {
+        // From cold: what the fire gave = what the walls took + what left by the vent, the grate and
+        // the door's gaps + what the gas still holds. The grate's air alone comes well short of it.
+        FlueGraph.Built b = chimney(12, 0.2);
+        double cp = b.net.fluid().specificHeat(), fuel = 0.0008;
+        int fire = b.firebox.get(FIRE);
+        int[] ends = {b.vents.values().iterator().next(), b.mouth.get(FIRE), b.grate.get(FIRE)};
+        double given = 0, walls = 0, left = 0, grateOnly = 0, start = held(b);
+        for (int s = 0; s < 240; s++) {
+            double fireK = 600 + s; // a fire coming up to heat
+            b.fire(FIRE, fireK, fuel);
+            for (double w : b.walls(2, node -> Fluid.AMBIENT).values()) walls += w;
+            for (int i = 0; i < 4; i++) {
+                double[] before = new double[b.net.nodes()];
+                for (int n = 0; n < before.length; n++) before[n] = b.net.temperature(n);
+                b.step(0.25);
+                for (int p : ends) {
+                    double f = b.net.flow(p);
+                    int from = f >= 0 ? b.net.from(p) : b.net.to(p);
+                    left += Math.abs(f) * 0.25 * cp * (before[from] - Fluid.AMBIENT); // nothing, when it's the outside's air coming in
+                }
+                grateOnly += Math.max(0, b.net.flow(b.grate.get(FIRE))) * 0.25 * cp * (fireK - Fluid.AMBIENT);
+            }
+            given += b.given(FIRE);
+        }
+        double gained = held(b) - start;
+        System.out.println("fire gave " + given + " J: walls " + walls + ", left " + left + ", held " + gained + "; the grate's air alone " + grateOnly);
+        assertTrue(given > 1e5, "" + given);
+        assertEquals(given, walls + left + gained, 1e-6 * given);
+        assertTrue(given > 1.1 * grateOnly, given + " against " + grateOnly);
+        assertEquals(0, b.given(FIRE), 0); // asked, it starts again
+    }
 }

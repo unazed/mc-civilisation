@@ -249,9 +249,9 @@ public final class Power {
         for (java.util.Iterator<Long> it = g.couplings.iterator(); it.hasNext(); ) {
             long id = it.next();
             BlockPos c = BlockPos.of(id);
-            if (!level.isLoaded(c)) continue;
-            BlockState s = level.getBlockState(c);
-            if (!(s.getBlock() instanceof Coupling cp) || !(s.getBlock() instanceof KineticBlock cb)) {
+            // Gone, or unloaded: its block entity marks its place when it loads, and the rebuild meets it again.
+            BlockState s = level.isLoaded(c) ? level.getBlockState(c) : null;
+            if (s == null || !(s.getBlock() instanceof Coupling cp) || !(s.getBlock() instanceof KineticBlock cb)) {
                 it.remove();
                 g.slips.remove(id);
                 continue;
@@ -298,14 +298,17 @@ public final class Power {
             }
             double slip = wc - wq / r;
             if (st.first == 0 && Math.abs(slip) > TOGETHER) st.first = Math.signum(slip);
+            // No more than brings the two sides together this tick: the full capacity would throw a
+            // light side past the other. Short of capacity, it could hold if locked.
+            double tau = Kinetics.slip(nc, id, nq, qid, r, cp.capacity(), DT);
+            boolean holds = Math.abs(tau) < cp.capacity();
             boolean lock = !st.overload && Math.abs(slip) < TOGETHER
-                    || st.first != 0 && slip * st.first <= 0
+                    || st.first != 0 && (slip * st.first <= 0 || holds)
                     || st.overload && st.first == 0 && ++st.still > RETRY;
             if (lock && st.hold == 0) {
                 set(level, c, s, cp, st, true);
                 continue;
             }
-            double tau = slip == 0 ? 0 : -cp.capacity() * Math.signum(slip);
             torques.merge(id, tau, Double::sum);
             torques.merge(qid, -tau / r, Double::sum);
         }
@@ -403,10 +406,10 @@ public final class Power {
         }
     }
 
-    /** The torque a part carries (N·m): its load × its rating, or its own link's for an unrated part. */
+    /** The torque a part carries (N·m): its load × its rating, or the worst of its links for an unrated part (the root too). */
     public static double carried(Network n, long id, Map<Long, Double> loads) {
         double load = loads.getOrDefault(id, 0.0);
         double r = n.rating(id);
-        return r > 0 && !Double.isInfinite(r) ? load * r : n.torque(id);
+        return r > 0 && !Double.isInfinite(r) ? load * r : n.carried(id);
     }
 }

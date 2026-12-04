@@ -4,7 +4,8 @@ package dev.concord.sim.flows;
  * Solves the systems both networks make each step: symmetric, positive definite, one row a node,
  * with the diagonal its own weight plus its links' and each link a negative off-diagonal (a graph
  * Laplacian plus a diagonal). Conjugate gradients with a Jacobi preconditioner: networks are small
- * once runs are collapsed, and the answer from the last step is a good first guess.
+ * once runs are collapsed. FluidNetwork starts each solve from nothing: what it solves for is how
+ * far each pressure moves in the step.
  */
 final class Spd {
     private final int n;

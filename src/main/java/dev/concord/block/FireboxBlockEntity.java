@@ -50,8 +50,11 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     private boolean lit;
     private Fuel.Burn pending = Fuel.Burn.NONE;
     private final Readings readings = new Readings(3);
-    /** With a flue (Flues sets these each second): the air its draught draws (kg/s), the draught (Pa), the flue gas over it (K). NaN: no flue. */
-    private double flueAir = Double.NaN, draught, flueT;
+    /**
+     * With a flue (Flues sets these each second): the air its draught draws (kg/s), the draught (Pa), the flue gas over it (K),
+     * and what heating the gas that leaves by the flue takes (W/K above the outside air). NaN: no flue.
+     */
+    private double flueAir = Double.NaN, draught, flueT, flueLoss;
     /** How sound it is, 1 whole to 0 broken. */
     private double integrity = 1;
 
@@ -181,10 +184,13 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return shell.temperature();
     }
 
-    /** Up its flue, the exhaust carries heat off to the outside air. */
+    /**
+     * Up its flue, the exhaust carries heat off to the outside air: all the gas its fire heats (the
+     * grate's air, what its door's gaps let in, the burnt fuel), as Flues counted it.
+     */
     @Override
     public double exhaust() {
-        return flued() ? flueAir * CP_AIR : 0;
+        return flued() ? flueLoss : 0;
     }
 
     /** What an open grate draws by itself (kg/s), choked as it is, and with a blower blowing more. */
@@ -239,11 +245,15 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return !Double.isNaN(flueAir);
     }
 
-    /** Flues' reading for the second to come: the air through the grate (kg/s), the draught (Pa), the flue gas's temperature (K). */
-    public void flue(double air, double pascals, double kelvin) {
+    /**
+     * Flues' reading for the second to come: the air through the grate (kg/s), the draught (Pa), the flue gas's
+     * temperature (K), and what heating its gas takes (W/K above the outside air).
+     */
+    public void flue(double air, double pascals, double kelvin, double exhaust) {
         flueAir = Math.max(0, air);
         draught = pascals;
         flueT = kelvin;
+        flueLoss = Math.max(0, exhaust);
     }
 
     public void noFlue() {

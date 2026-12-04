@@ -78,6 +78,20 @@ public final class Wind {
         return Math.pow(Math.max(1, above) / REF, SHEAR);
     }
 
+    /** The strongest fair-weather wind a height ever gets (m/s): the breeziest day, the best patch, a gust. */
+    public static double fair(double above) {
+        return BREEZY * (1 + LOCAL) * (1 + GUST) * height(above);
+    }
+
+    /**
+     * The wind a mill's sails take of what blows at them (m/s). Sails are set for the strongest fair
+     * wind at their height and spill what a storm adds (as shuttered sails open under too much
+     * pressure): so weather gives a mill more on a calm day, and never more than its best fair day.
+     */
+    public static double taken(double head, double above) {
+        return Math.min(head, fair(above));
+    }
+
     /** The wind here (m/s), gusts and all. */
     public double speed(double x, double z, double above, double day, double seconds, double rain, double thunder) {
         return base(day, rain, thunder) * local(x, z, day) * gust(x, z, seconds) * height(above);

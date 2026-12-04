@@ -289,4 +289,165 @@ class KineticsTest {
         run(n, 1);
         assertEquals(0, n.speed(1), 1e-6);
     }
+
+    @Test
+    void aDriveTakesItThroughNoughtWithoutStopping() {
+        // 1 kg·m² at 0.975 rad/s against 10 N·m: half a rad/s a tick, so it crosses mid-tick and never sits at 0.
+        Network n = one(List.of(load(1, 0)), List.of());
+        n.seed(1, 0.975);
+        n.external(1, -10);
+        n.step(TICK);
+        assertEquals(0.475, n.speed(1), 1e-12);
+        n.step(TICK);
+        assertEquals(-0.025, n.speed(1), 1e-12, "through nought in one tick");
+        run(n, 1);
+        assertEquals(-10.025, n.speed(1), 1e-9);
+    }
+
+    @Test
+    void throughNoughtFrictionTurnsRoundWithIt() {
+        // 30 N·m against the turn and 10 of friction: 40 slowing it before nought, 20 speeding it after.
+        Network n = one(List.of(load(1, 10)), List.of());
+        n.seed(1, 1);
+        n.external(1, -30);
+        n.step(TICK); // 1 − 2 would be −1: nought is reached half way through, then 20 N·m for the other half
+        assertEquals(-0.5, n.speed(1), 1e-12);
+        // A drive friction can hold still stops there.
+        Network held = one(List.of(load(1, 10)), List.of());
+        held.seed(1, 0.1);
+        held.external(1, -8);
+        run(held, 1);
+        assertEquals(0, held.speed(1), 0);
+    }
+
+    @Test
+    void aMasslessNetworkWithNoDragStaysFinite() {
+        Network n = one(List.of(new Kinetics.Part(1, 0, Double.POSITIVE_INFINITY, 50, 0, 0)), List.of());
+        assertTrue(Double.isInfinite(n.settled()), "nothing limits it");
+        n.step(TICK);
+        assertEquals(0, n.speed(1), 0);
+        assertTrue(Double.isFinite(n.torque(1)));
+    }
+
+    @Test
+    void theRootCarriesWhatItsChildrenTake() {
+        // An unrated engine at the root: its own link torque is nothing, but it carries the load's 40.
+        Network n = one(List.of(wheel(1, 100, 4), shaft(2, 1000), load(3, 40)), List.of(along(1, 2), along(2, 3)));
+        run(n, 60);
+        assertEquals(0, n.torque(1), 0);
+        assertEquals(40, n.carried(1), 1e-2);
+        assertEquals(n.torque(2), n.carried(2), 1e-9);
+        // Geared up from the root, the root carries the child's torque at its own speed: twice it.
+        Network geared = one(List.of(wheel(1, 100, 4), load(2, 20)), List.of(new Kinetics.Link(1, 2, 2)));
+        run(geared, 60);
+        assertEquals(40, geared.carried(1), 1e-2);
+    }
+
+    @Test
+    void aJammedWheelOnTheFarSideOfTheJamStillLoadsTheShafts() {
+        // The loop 1-2-3-1 disagrees; the tree is 1→2 and 1→3, so the jam is the link 2-3 and the
+        // wheel sits at its far end (b). Its stall torque goes round through the root to the jam.
+        Network n = one(List.of(shaft(1, 80), shaft(2, 80), wheel(3, 100, 4)),
+                List.of(along(1, 2), along(2, 3), new Kinetics.Link(1, 3, -1)));
+        n.step(TICK);
+        assertTrue(n.jammed());
+        assertEquals(3, n.jam().b());
+        assertEquals(100, n.torque(3), 1e-9);
+        assertEquals(100, n.torque(2), 1e-9);
+        assertEquals(100, n.carried(1), 1e-9);
+        assertTrue(n.worst().breaks());
+    }
+
+    /** One tick as Power takes it: the clutch between part 1 of a and part 2 of b decides its torque, then both step. */
+    private static double clutch(Network a, Network b, double ratio, double capacity) {
+        double tau = Kinetics.slip(a, 1, b, 2, ratio, capacity, TICK);
+        a.external(1, tau);
+        b.external(2, -tau / ratio);
+        a.step(TICK);
+        b.step(TICK);
+        return tau;
+    }
+
+    @Test
+    void aSlippingClutchBringsALightSideUpWithoutThrowingItPast() {
+        // 700 N·m for a whole tick on 1 kg·m² would be 35 rad/s: past the flywheel's 10 and back again.
+        Network heavy = one(List.of(new Kinetics.Part(1, 50, Double.POSITIVE_INFINITY, 0, 0, 0)), List.of());
+        Network light = one(List.of(new Kinetics.Part(2, 1, Double.POSITIVE_INFINITY, 0, 0, 0)), List.of());
+        heavy.seed(1, 10);
+        double tau = clutch(heavy, light, 1, 700);
+        assertTrue(tau < 0 && tau > -700, "braking the faster side, short of capacity: " + tau);
+        assertEquals(heavy.speed(1), light.speed(2), 1e-6);
+        assertEquals(500 / 51.0, light.speed(2), 1e-6, "momentum kept");
+        for (int i = 0; i < 20; i++) assertEquals(0, clutch(heavy, light, 1, 700), 1e-3, "together: nothing more to do");
+        assertEquals(heavy.speed(1), light.speed(2), 1e-6);
+    }
+
+    @Test
+    void aSlippingClutchGivesItsCapacityWhileThatIsntEnough() {
+        // Two heavy flywheels: 700 N·m closes 1.4 rad/s a tick between them, so 20 rad/s takes 15 ticks.
+        Network a = one(List.of(new Kinetics.Part(1, 50, Double.POSITIVE_INFINITY, 0, 0, 0)), List.of());
+        Network b = one(List.of(new Kinetics.Part(2, 50, Double.POSITIVE_INFINITY, 0, 0, 0)), List.of());
+        b.seed(2, 20);
+        int full = 0;
+        for (int i = 0; i < 40; i++) {
+            double slip = a.speed(1) - b.speed(2);
+            double tau = clutch(a, b, 1, 700);
+            assertTrue(slip > -1e-6 || tau > 0, "driving the slower side");
+            assertTrue(a.speed(1) - b.speed(2) < 1e-6, "never past: tick " + i);
+            if (tau == 700) full++;
+        }
+        assertEquals(14, full);
+        assertEquals(10, a.speed(1), 1e-6);
+        assertEquals(10, b.speed(2), 1e-6);
+    }
+
+    @Test
+    void aClutchAcrossAGearMeetsAtTheRatio() {
+        // Locked, part 2 would turn at −2 × part 1.
+        Network a = one(List.of(new Kinetics.Part(1, 5, Double.POSITIVE_INFINITY, 0, 0, 0)), List.of());
+        Network b = one(List.of(new Kinetics.Part(2, 1, Double.POSITIVE_INFINITY, 0, 0, 0)), List.of());
+        a.seed(1, 3);
+        clutch(a, b, -2, 700);
+        assertEquals(-2 * a.speed(1), b.speed(2), 1e-6);
+        assertEquals(15 / 9.0, a.speed(1), 1e-6, "part 2 weighs four times as much at part 1");
+    }
+
+    @Test
+    void aClutchDrivenThroughHoldsItsSidesTogetherShortOfCapacity() {
+        // An engine on a light side, a flywheel with a little friction on the other: what the clutch
+        // passes settles at what the far side takes, and the sides stay together tick after tick.
+        Network engine = one(List.of(new Kinetics.Part(1, 1, Double.POSITIVE_INFINITY, 100, 25, 0)), List.of());
+        Network fly = one(List.of(new Kinetics.Part(2, 20, Double.POSITIVE_INFINITY, 0, 0, 30)), List.of());
+        for (int i = 0; i < 2000; i++) {
+            double tau = clutch(engine, fly, 1, 700);
+            assertTrue(Math.abs(tau) < 700, "it could lock: tick " + i);
+            assertEquals(engine.speed(1), fly.speed(2), 1e-6, "tick " + i);
+        }
+        assertEquals(2.8, engine.speed(1), 1e-3); // 100 − 25 w = 30
+        assertEquals(-30, clutch(engine, fly, 1, 700), 1e-3, "what the far side takes");
+    }
+
+    @Test
+    void anOverloadedClutchKeepsSlippingAtItsCapacity() {
+        // The far side needs 750 N·m to turn and the clutch has 700: it stays still however light
+        // it is, and the engine's side runs on against the full 700 (it once read as meeting).
+        Network engine = one(List.of(new Kinetics.Part(1, 20, Double.POSITIVE_INFINITY, 2000, 100, 0)), List.of());
+        Network held = one(List.of(new Kinetics.Part(2, 1, Double.POSITIVE_INFINITY, 0, 0, 750)), List.of());
+        engine.seed(1, 5);
+        for (int i = 0; i < 400; i++) {
+            assertEquals(-700, clutch(engine, held, 1, 700), 0, "tick " + i);
+            assertEquals(0, held.speed(2), 0);
+        }
+        assertEquals(13, engine.speed(1), 1e-3); // 2000 − 100 w = 700
+    }
+
+    @Test
+    void aClutchStopsALightSideAgainstAJam() {
+        Network jammed = one(List.of(load(1, 0), load(3, 0)), List.of(along(1, 3), new Kinetics.Link(1, 3, -1)));
+        Network light = one(List.of(new Kinetics.Part(2, 1, Double.POSITIVE_INFINITY, 0, 0, 0)), List.of());
+        light.seed(2, 8);
+        double tau = clutch(jammed, light, 1, 700);
+        assertEquals(160, tau, 1e-3); // 8 rad/s off 1 kg·m² in a tick
+        assertEquals(0, light.speed(2), 1e-6);
+    }
 }

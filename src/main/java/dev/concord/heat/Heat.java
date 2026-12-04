@@ -21,10 +21,11 @@ import java.util.Set;
 /**
  * Heat in the world (slice 2 of heat, gas and liquids): once a second, every loaded HeatBody, the
  * rooms they stand in and the outside air become one ThermalNetwork (sim/flows), stepped a second.
- * A fire heats what touches it; every body loses heat to its room; a room loses heat through its
+ * Bodies that touch exchange heat; every body loses heat to (or takes it from) its room; a room loses heat through its
  * walls to outside (one conductance from the blocks lining it). Outside, a body loses to the air
- * directly. Rooms' temperatures are kept in memory (they start at the outside temperature).
- * Numbers are placeholders until balancing.
+ * directly. Rooms' temperatures are kept in memory (they start at the outside temperature); a warm
+ * room with nothing left heating it cools through its walls all the same, and is forgotten once it's
+ * back at the outside's. Numbers are placeholders until balancing.
  */
 public final class Heat {
     private Heat() {
@@ -41,12 +42,31 @@ public final class Heat {
     }
     /** Air in a room (J/K a cell: 1.2 kg/m³ × 1005 J/kgK), and the inner skin of its walls (J/K a lining block). */
     private static final double AIR_CELL = 1206, WALL_SKIN = 1e5;
-    private static final long ROOM_FRESH = 100;
+    /**
+     * How long an answer about a place's room stands (ticks): a room 5 s; outdoors 30 s and up to 10 s
+     * more by the place (finding there's no room is the dear answer, a flood to the size limit from each
+     * face, and a chimney's cells would otherwise all ask again in the same tick). How often stale
+     * answers are thrown out, and how long a room nothing asks about is kept.
+     */
+    private static final long ROOM_FRESH = 100, OUTDOORS_FRESH = 600, OUTDOORS_SPREAD = 200, ROOM_SWEEP = 200, ROOM_KEEP = 1200;
+    /** A room nothing heats is forgotten within this of the outside's temperature (K). */
+    private static final double ROOM_SETTLED = 0.05;
 
     private static final Map<ResourceKey<Level>, Set<BlockPos>> BODIES = new HashMap<>();
     private static final Map<Long, Double> ROOM_T = new HashMap<>();
 
-    private record Room(long key, double capacity, double walls, double ambient, long at, int cells, long[] sample) {
+    /** A room as last scanned (key Long.MIN_VALUE: outdoors): open holds its open cells, so a place among them needn't be scanned again. */
+    private record Room(long key, double capacity, double walls, double ambient, long at, int cells, long[] sample,
+                        ResourceKey<Level> dimension, Set<Long> open) {
+        boolean fresh(long place, long now) {
+            long keep = key != Long.MIN_VALUE ? ROOM_FRESH : OUTDOORS_FRESH + Math.floorMod(Long.hashCode(place * 0x9E3779B97F4A7C15L), (int) OUTDOORS_SPREAD);
+            return now >= at && now - at < keep;
+        }
+
+        /** One of its cells (null: it has none). */
+        BlockPos first() {
+            return sample.length == 0 ? null : new BlockPos(RoomScanner.unpackX(sample[0]), RoomScanner.unpackY(sample[0]), RoomScanner.unpackZ(sample[0]));
+        }
     }
 
     /** Air changes an hour in a room (smoke clears at this rate), and the share of smoke that shows. */
@@ -56,7 +76,9 @@ public final class Heat {
     private static final Map<Long, double[]> INTO_ROOM = new HashMap<>();
     private static final Map<Long, Room> BY_KEY = new HashMap<>();
 
-    private static final Map<Long, Room> ROOMS = new HashMap<>();
+    /** The room each place asked about is in, by level; stale answers are swept out (sweep). */
+    private static final Map<ResourceKey<Level>, Map<Long, Room>> ROOMS = new HashMap<>();
+    private static final Map<ResourceKey<Level>, Long> SWEPT = new HashMap<>();
     /** Each body's heat in (W) and lost to its room (W) over the last second, by position. */
     private static final Map<ResourceKey<Level>, Map<Long, double[]>> FLOWS = new HashMap<>();
 
@@ -70,6 +92,7 @@ public final class Heat {
             FLOWS.clear();
             ROOM_T.clear();
             ROOMS.clear();
+            SWEPT.clear();
             ROOM_SMOKE.clear();
             INTO_ROOM.clear();
             BY_KEY.clear();
@@ -173,14 +196,23 @@ public final class Heat {
     }
 
     private static Room room(ServerLevel level, BlockPos pos) {
-        long now = level.getGameTime();
-        Room r = ROOMS.get(pos.asLong());
-        if (r != null && now >= r.at && now - r.at < ROOM_FRESH) return r;
+        long now = level.getGameTime(), place = pos.asLong();
+        Map<Long, Room> asked = ROOMS.computeIfAbsent(level.dimension(), k -> new HashMap<>());
+        Room r = asked.get(place);
+        if (r != null && r.fresh(place, now)) return r;
+        // An open cell of a room scanned lately is in that room: no flood for it.
+        long cell = RoomScanner.pack(pos.getX(), pos.getY(), pos.getZ());
+        for (Room known : BY_KEY.values()) {
+            if (known.dimension == level.dimension() && known.fresh(place, now) && known.open.contains(cell)) {
+                asked.put(place, known);
+                return known;
+            }
+        }
         double ambient = ambient(level, pos);
         RoomScanner.Result found = dev.concord.settlement.RoomCheck.anywhere(level, pos, dev.concord.ConcordConfig.MAX_ROOM_VOLUME.get());
         // A sealed space holds heat and smoke as well as a room with a door does.
         if (!found.ok() && found.outcome() != RoomScanner.Outcome.NO_DOOR) {
-            r = new Room(Long.MIN_VALUE, 0, 0, ambient, now, 0, new long[0]);
+            r = new Room(Long.MIN_VALUE, 0, 0, ambient, now, 0, new long[0], level.dimension(), Set.of());
         } else {
             double walls = 0;
             Set<Long> lining = RoomBoxes.lining(found.cells());
@@ -193,27 +225,46 @@ public final class Heat {
             java.util.List<Long> all = new java.util.ArrayList<>(found.cells());
             java.util.Collections.shuffle(all, new java.util.Random(key));
             long[] sample = all.stream().limit(64).mapToLong(Long::longValue).toArray();
-            r = new Room(key, found.cells().size() * AIR_CELL + lining.size() * WALL_SKIN, walls, ambient, now, found.cells().size(), sample);
+            r = new Room(key, found.cells().size() * AIR_CELL + lining.size() * WALL_SKIN, walls, ambient, now, found.cells().size(), sample,
+                    level.dimension(), found.cells());
             BY_KEY.put(key, r);
         }
-        ROOMS.put(pos.asLong(), r);
+        asked.put(place, r);
         return r;
     }
 
+    /** Every so often: answers gone stale are thrown out, and rooms nothing has asked about for a while that hold no heat or smoke. */
+    private static void sweep(ServerLevel level) {
+        long now = level.getGameTime();
+        Long last = SWEPT.get(level.dimension());
+        if (last != null && now >= last && now - last < ROOM_SWEEP) return;
+        SWEPT.put(level.dimension(), now);
+        Map<Long, Room> asked = ROOMS.get(level.dimension());
+        if (asked != null) asked.entrySet().removeIf(e -> !e.getValue().fresh(e.getKey(), now));
+        BY_KEY.values().removeIf(r -> r.dimension == level.dimension() && !(now >= r.at && now - r.at < ROOM_KEEP)
+                && !ROOM_T.containsKey(r.key) && !ROOM_SMOKE.containsKey(r.key));
+    }
+
     private static void step(ServerLevel level) {
+        sweep(level);
         Set<BlockPos> at = BODIES.get(level.dimension());
         if (at == null || at.isEmpty()) {
-            smoke(level);
-            return;
+            // No bodies: only rooms still warm from one are left to cool.
+            if (ROOM_T.isEmpty()) {
+                smoke(level);
+                return;
+            }
+            at = Set.of();
+        } else {
+            Flues.step(level);
         }
-        Flues.step(level);
         ThermalNetwork net = new ThermalNetwork();
         Map<BlockPos, Integer> node = new HashMap<>();
         Map<BlockPos, HeatBody> bodies = new HashMap<>();
         for (BlockPos p : new java.util.ArrayList<>(at)) {
             if (!level.isLoaded(p)) continue;
             if (!(level.getBlockEntity(p) instanceof HeatBody b)) {
-                at.remove(p);
+                remove(level, p);
                 continue;
             }
             bodies.put(p, b);
@@ -223,7 +274,7 @@ public final class Heat {
         Map<Long, Integer> outside = new HashMap<>();
         Map<BlockPos, Integer> lossLink = new HashMap<>();
         Map<BlockPos, int[]> shells = new HashMap<>(); // shell node, lining link, shell's loss link
-        java.util.List<int[]> contacts = new java.util.ArrayList<>(); // fire node, heated node, link
+        java.util.List<int[]> contacts = new java.util.ArrayList<>(); // one body's node, the other's, their link
         for (var e : bodies.entrySet()) {
             BlockPos p = e.getKey();
             HeatBody b = e.getValue();
@@ -248,11 +299,10 @@ public final class Heat {
             }
             if (b.exhaust() > 0) net.link(n, outside.computeIfAbsent(Math.round(r.ambient * 10), k -> net.fixed(r.ambient)), b.exhaust());
             if (b instanceof dev.concord.block.FireboxBlockEntity f && f.burning() > 0 && f.spill() > 0) vent(level, p, f.burning() * f.spill(), 0);
-            if (!b.fire()) continue;
-            for (Direction d : Direction.values()) {
+            // Bodies touching exchange heat, whatever they are (each pair once: the three faces looked at from here).
+            for (Direction d : new Direction[]{Direction.UP, Direction.SOUTH, Direction.EAST}) {
                 BlockPos q = p.relative(d);
-                HeatBody other = bodies.get(q);
-                if (other != null && !other.fire()) contacts.add(new int[]{n, node.get(q), net.link(n, node.get(q), CONTACT)});
+                if (bodies.containsKey(q)) contacts.add(new int[]{n, node.get(q), net.link(n, node.get(q), CONTACT)});
             }
         }
         // Heat let into rooms (flue pipes' walls, vents): rooms with no body in them get a node too.
@@ -266,13 +316,48 @@ public final class Heat {
             });
             net.heat(a, e.getValue()[1]);
         }
+        // A room nothing heats this second still loses through its walls, as it would with a body in it:
+        // else it kept the temperature its last fire left it at for good.
+        Map<Long, Integer> idle = new HashMap<>();
+        for (var it = ROOM_T.entrySet().iterator(); it.hasNext(); ) {
+            long key = it.next().getKey();
+            if (rooms.containsKey(key)) continue;
+            Room was = BY_KEY.get(key);
+            BlockPos in = was == null ? null : was.first();
+            if (in == null) {
+                it.remove();
+                continue;
+            }
+            if (was.dimension != level.dimension() || !level.isLoaded(in)) continue; // another level's, or unloaded: it waits
+            // Opened up or rebuilt, its warmth is gone with its air.
+            if (room(level, in).key != key) {
+                it.remove();
+                continue;
+            }
+            Room r = BY_KEY.get(key);
+            int a = net.body(r.capacity, ROOM_T.get(key));
+            net.link(a, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), r.walls);
+            idle.put(key, a);
+        }
+        if (node.isEmpty() && rooms.isEmpty() && idle.isEmpty()) {
+            smoke(level);
+            return;
+        }
         net.step(1);
         for (var e : bodies.entrySet()) e.getValue().temperature(net.temperature(node.get(e.getKey())));
         shells.forEach((p, sh) -> bodies.get(p).shell().temperature(net.temperature(sh[0])));
         rooms.forEach((key, n) -> ROOM_T.put(key, net.temperature(n)));
+        idle.forEach((key, n) -> {
+            if (Math.abs(net.temperature(n) - BY_KEY.get(key).ambient) < ROOM_SETTLED) ROOM_T.remove(key);
+            else ROOM_T.put(key, net.temperature(n));
+        });
         Map<Long, double[]> flows = new HashMap<>();
         Map<Integer, Double> into = new HashMap<>();
-        for (int[] c : contacts) into.merge(c[1], net.flow(c[2]), Double::sum);
+        // Heat in by contact: what came across, to whichever side it came.
+        for (int[] c : contacts) {
+            double f = net.flow(c[2]);
+            into.merge(f >= 0 ? c[1] : c[0], Math.abs(f), Double::sum);
+        }
         for (var e : bodies.entrySet()) {
             int n = node.get(e.getKey());
             double in = into.getOrDefault(n, 0.0) + Math.max(0, e.getValue().heatIn());
@@ -292,12 +377,12 @@ public final class Heat {
         var it = ROOM_SMOKE.entrySet().iterator();
         while (it.hasNext()) {
             var e = it.next();
-            double kg = e.getValue() * keep;
             Room r = BY_KEY.get(e.getKey());
+            if (r != null && r.dimension != level.dimension()) continue; // another level's: it clears on that level's second
+            double kg = e.getValue() * keep;
             if (r != null && r.sample.length > 0) {
                 // A room that's been opened up or rebuilt lets its smoke out.
-                long c = r.sample[0];
-                BlockPos at = new BlockPos(RoomScanner.unpackX(c), RoomScanner.unpackY(c), RoomScanner.unpackZ(c));
+                BlockPos at = r.first();
                 if (level.isLoaded(at) && room(level, at).key != r.key) r = null;
             }
             if (r == null || kg < 1e-4 || kg / Math.max(1, r.cells * 1.2) < SMOKE_GONE) {

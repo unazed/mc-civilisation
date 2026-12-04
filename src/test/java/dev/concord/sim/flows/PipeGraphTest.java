@@ -54,6 +54,23 @@ class PipeGraphTest {
     }
 
     @Test
+    void aTankOfAnotherFluidIsAShutEnd() {
+        // A water tank at x 0, a pipe along to x 4 where a tank of oil stands: the game leaves that one out
+        // of the water's network (it's a network of its own), so the pipe just ends against it.
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int x = 1; x <= 3; x++) pipes.put(c(x, 64, 0), new PipeGraph.Cell(0.05, 1));
+        Map<Long, PipeGraph.Tank> tanks = Map.of(c(0, 64, 0), new PipeGraph.Tank(64, 1, 800, 288, null));
+        PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, tanks, Map.of(c(0, 64, 0), c(0, 64, 0)), Map.of(), p -> false, 288);
+        assertTrue(b.spills.isEmpty());
+        assertTrue(!b.tankAt.containsKey(c(4, 64, 0)));
+        assertEquals(1, b.tank.size());
+        int t = b.tank.get(c(0, 64, 0));
+        run(b.net, 60);
+        assertEquals(800, b.net.mass(t), 0.01); // nothing leaves by the shut end
+        assertEquals(0, b.net.flow(b.at.get(c(3, 64, 0))[1]), 1e-6);
+    }
+
+    @Test
     void anOpenEndSpillsButNeverDraws() {
         // A full tank with a pipe out of its foot, ending in the air: it drains; an end above an empty tank draws nothing.
         Map<Long, PipeGraph.Cell> pipes = new HashMap<>();

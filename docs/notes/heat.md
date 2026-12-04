@@ -18,21 +18,39 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   the last one), never zeroed afterwards: zeroing left the node behind it at −1 MPa.
 - A warming gas volume's expansion goes into the flow solve as mass put in (`expansion`), or it
   leaves pressure jumps behind.
-- `ThermalNetwork`: bodies, fixed temperatures, conductances; implicit.
+- `ThermalNetwork`: bodies, fixed temperatures, conductances; implicit. Nothing goes under 1 K
+  (`FLOOR`): heat taken at a set rate stops at what the body has.
 - `Fluid`: water, air, flue gas, more from data; a fluid lists what it carries. SI units, a block
   is 1 m.
 - `FlueGraph` and `PipeGraph` turn block cells into a network: runs collapse into one pipe between
-  key cells.
+  key cells. A flue network's gas is `Fluid.FLUE` (R 290, 1100 J/(kg·K)), weighed against the outside
+  air (R 287); specific heats come from the network's fluid, never a number in `Flues`. So a cold
+  flue is about 1% lighter than the air and draws a trickle by itself.
+- `FlueGraph.Built` also holds the pure half of a flue's second, which `Flues` and the tests both
+  run: `fire` (hold the node, add the burnt fuel), `walls` (the pipe walls' loss), `step`, and
+  `given`: the heat the fire gave its gas, which is everything that came into its node colder than
+  the fire (grate air, air through the door's gaps, gas pushed back down the flue, the fuel's own mass).
 
 ## Heat in the game (`heat/Heat`)
 
 - Once a second a `ThermalNetwork` is built from every loaded `HeatBody`, the rooms they stand in
   (capacity from cells and lining, walls from the lining's U values) and the outside air (by biome,
   25 × its temperature − 5 °C). Touching bodies exchange 150 W/K.
+- A room's temperature is kept by its key. A warm room nothing heats any more (no body, nothing from
+  a flue) still cools through its walls, and is dropped within 0.05 K of outside, or at once if
+  it's been opened up; unloaded, it waits. Rooms, their smoke and their warmth belong to one level:
+  each level's second only touches its own.
+- Which room a place is in (`Heat.room`) is asked a lot (every flue node and vent, every second), so
+  answers are kept: a room for 5 s, outdoors for 30 to 40 s (spread by place; finding no room is the
+  dear answer, a flood to `maxRoomVolume` from each face). An open cell of a room scanned in the last
+  5 s is in that room without a scan. Stale answers are swept every 10 s. So walling in a firebox or
+  a flue outdoors takes up to 40 s to count as a room.
 - Fuels are data (`data/concord/concord/fuel/*.json`, by item or tag: MJ/kg, kg an item, moisture,
   volatiles, ash, sulphur, air a kg, ignition; `sim/flows/Fuel`, `settlement/Fuels`). Anything
-  without data comes from its vanilla burn time. Air sets how fast a fuel burns, so burn time
-  follows the draught.
+  without data comes from its vanilla burn time: 28 MJ for a coal's 1600 ticks is what it gives as
+  it is (`effective()`), its dry value worked back through 10% moisture. Air sets how fast a fuel
+  burns, so burn time follows the draught; a grate needs 50% more air than the burning itself
+  takes (`Fuel.EXCESS_AIR`), which goes up the flue with the rest and cools the gas.
 - The firebox (`FireboxBlock`, after Baking): fuel and ash slots; 6 g/s of air on its own, less what
   ash chokes (2 kg chokes it, 90% at most); kindles from its own fire or what kindles easily; heats
   what touches it. Ash (`concord:ash`) is raked out with a shovel or by a workshop worker.
@@ -55,8 +73,11 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   its one neighbour, if open.
 - Networks are built from fireboxes with a flue beside them (on placing or breaking a flue, port
   or firebox, a damper stepped, a cell a flue opens into going open to shut or back
-  (`Flues.neighbour`), and every 30 s; an unchanged one carries on) and stepped a second before Heat. The fire holds its node at the
-  firebox's temperature; the grate's flow is the fire's air; the exhaust's heat goes up the flue.
+  (`Flues.neighbour`), and every 30 s; an unchanged one carries on) and stepped a second before Heat.
+  The flood goes on through a firebox's other faces, so a firebox is in exactly one network. The
+  fire holds its node at the firebox's temperature; the grate's flow is the fire's air; the
+  exhaust's heat goes up the flue, and the firebox pays for all of it (`Built.given`, handed to the
+  firebox as its `exhaust()` W/K for the next second), so firebox, flue and room balance.
   Hot gas is light, so a chimney draws by itself, and a cold one smokes until it warms. Pipe walls
   cool the gas and warm their room.
 - A vent indoors puts gas, smoke and heat into the room. Smoke is a room's flue gas (`Heat.vent`,

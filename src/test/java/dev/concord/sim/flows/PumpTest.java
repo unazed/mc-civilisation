@@ -89,6 +89,76 @@ class PumpTest {
     }
 
     @Test
+    void everyPipeUnderAWellsWaterDrawsFromIt() {
+        // As the game builds it: water at 61, pipes from 57 up to the pump at 64, and every one whose floor
+        // is under the water (57 to 60) stands in it, each a joint of its own with its own way in.
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int y = 57; y <= 63; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1));
+        for (int y = 65; y <= 69; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1));
+        Map<Long, Long> cells = new HashMap<>();
+        for (int y = 70; y < 74; y++) cells.put(c(0, y, 0), c(0, 70, 0));
+        Map<Long, PipeGraph.Pump> pumps = Map.of(c(0, 64, 0), new PipeGraph.Pump(new int[]{0, -1, 0}, new int[]{0, 1, 0}, 0.05));
+        long head = c(5, 80, 5);
+        Map<Long, Long> wet = new HashMap<>();
+        for (int y = 57; y <= 60; y++) wet.put(c(0, y, 0), head);
+        PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, Map.of(c(0, 70, 0), new PipeGraph.Tank(70, 4, 0, 288, null)), cells, Map.of(), pumps,
+                Map.of(head, new PipeGraph.Well(61, null, 1000 * Fluid.G / 2.8)), wet, p -> false, 288);
+        for (int y = 57; y <= 60; y++) assertEquals(c(0, y, 0), b.cellOf.get(b.at.get(c(0, y, 0))[0]), "a wet pipe is its own joint");
+        int pump = b.pump.get(c(0, 64, 0)), tank = b.tank.get(c(0, 70, 0));
+        drive(b.net, pump, t -> 0, 5);
+        assertEquals(-3.5 * 9806.65, b.net.gauge(b.net.from(pump)), 500); // still, only the water hanging under it
+        double before = b.net.mass(tank);
+        double[] flow = drive(b.net, pump, t -> Math.min(1, t / 5) * 4 * Math.PI, 30);
+        assertEquals(1, flow[0], 0.03);
+        assertTrue(flow[1] - flow[0] < 0.005, flow[0] + " to " + flow[1]);
+        assertEquals(flow[0], b.net.flow(b.seep.get(head)), 0.01); // what's pumped seeps in, by whichever pipes
+        assertTrue(b.net.mass(tank) - before > 25, "" + (b.net.mass(tank) - before));
+        // Drawn down 1 / 2.8 m at 1 kg/s.
+        assertEquals(-1000 * Fluid.G / 2.8 * flow[0], b.net.gauge(b.wellBore.get(head)), 200);
+    }
+
+    @Test
+    void aPumpOnATankRunDryPullsNoHarderThanTheWaterCanTakeAndPicksUpAgain() {
+        // A tank with 20 kg in it, a pipe along its floor to a pump, and on into a tall tank.
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int x = 1; x <= 3; x++) pipes.put(c(x, 64, 0), new PipeGraph.Cell(0.05, 1));
+        pipes.put(c(5, 64, 0), new PipeGraph.Cell(0.05, 1));
+        Map<Long, PipeGraph.Tank> tanks = Map.of(c(0, 64, 0), new PipeGraph.Tank(64, 1, 20, 288, null), c(6, 64, 0), new PipeGraph.Tank(64, 4, 0, 288, null));
+        Map<Long, Long> cells = new HashMap<>();
+        cells.put(c(0, 64, 0), c(0, 64, 0));
+        for (int y = 64; y < 68; y++) cells.put(c(6, y, 0), c(6, 64, 0));
+        Map<Long, PipeGraph.Pump> pumps = Map.of(c(4, 64, 0), new PipeGraph.Pump(new int[]{-1, 0, 0}, new int[]{1, 0, 0}, 0.05));
+        PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, tanks, cells, Map.of(), pumps, Map.of(), Map.of(), p -> false, 288);
+        FluidNetwork n = b.net;
+        int pump = b.pump.get(c(4, 64, 0)), from = b.tank.get(c(0, 64, 0));
+        // The game's loop, kept going across the tank's running dry and its being filled again.
+        double felt = Double.NaN, least = Double.MAX_VALUE, all = 0;
+        for (int i = 0; i < n.nodes(); i++) all += n.mass(i);
+        for (int i = 0; i < 20 * 70; i++) {
+            if (i == 20 * 60) {
+                n.mass(from, n.mass(from) + 500);
+                all += 500;
+            }
+            felt = Pumping.felt(felt, n.gauge(n.from(pump)), 0.05);
+            n.displacement(pump, Pumping.set(4 * Math.PI, 1000) * Pumping.suction(felt, 1000), Pumping.STIFFNESS);
+            n.step(0.05);
+            for (int k = 0; k < n.nodes(); k++) least = Math.min(least, n.pressure(k));
+            if (i == 20 * 60 - 1) {
+                // Dry: nothing moves, and its inlet reads the pressure water breaks at, not megapascals under nothing.
+                assertEquals(0, n.mass(from), 1e-9);
+                assertEquals(0, n.flow(pump), 1e-6);
+                assertEquals(FluidNetwork.VAPOUR, n.pressure(n.from(pump)), 1e-6);
+            }
+            if (i == 20 * 65) assertTrue(n.flow(pump) > 0.95, "5 s after it's filled again: " + n.flow(pump));
+        }
+        assertTrue(least >= FluidNetwork.VAPOUR, "" + least);
+        assertEquals(1, n.flow(pump), 0.03);
+        double held = 0;
+        for (int i = 0; i < n.nodes(); i++) held += n.mass(i);
+        assertEquals(all, held, 1e-6);
+    }
+
+    @Test
     void aTankStraightOnItsOutletFills() {
         // Water at 61.5, pipes up the shaft, the pump at 64 with a tank set right on top of it: no pipe between.
         Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
@@ -284,6 +354,10 @@ class PumpTest {
         assertEquals(0, Aquifer.given(site, Aquifer.STORAGE), 1e-9);
         assertEquals(1000 * Fluid.G / 2.8, Aquifer.seep(site, 0, 1000), 1e-6);
         assertEquals(Aquifer.SEALED, Aquifer.seep(site, Aquifer.STORAGE, 1000), 1e-6);
+        // Two wells on the one chunk share it: each gives half for a metre of its drawdown, the two no more than one would.
+        assertEquals(1000 * Fluid.G / 1.4, Aquifer.seep(site, 0, 1000, 2), 1e-6);
+        assertEquals(Aquifer.seep(site, 0, 1000), Aquifer.seep(site, 0, 1000, 1), 1e-9);
+        assertEquals(Aquifer.SEALED, Aquifer.seep(site, Aquifer.STORAGE, 1000, 2), 1e-6);
         // A pump set 5 m under the water (so suction never limits it) at 8 kg/s, on a store all but empty:
         // however deep it sits, it gets about what the ground refills, and the store never quite runs out.
         long head = c(5, 80, 5);

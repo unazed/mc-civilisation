@@ -184,6 +184,11 @@ public final class Wells {
         return Aquifer.seep(water(level, chunk).site(), deficit(level, chunk), density);
     }
 
+    /** As above for each of so many wells drawing on the chunk, which share what its ground gives. */
+    public static double seep(ServerLevel level, ChunkPos chunk, double density, int wells) {
+        return Aquifer.seep(water(level, chunk).site(), deficit(level, chunk), density, wells);
+    }
+
     /** The height of the water under a chunk now (y, m). */
     public static double level(ServerLevel level, ChunkPos chunk) {
         return water(level, chunk).table() - Aquifer.drop(deficit(level, chunk));

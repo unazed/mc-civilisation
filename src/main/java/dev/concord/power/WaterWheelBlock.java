@@ -22,9 +22,9 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * A water wheel's hub. Build a ring of paddles round it in the plane square to its axle (3 to 9
- * blocks across), then right-click it with an empty hand to assemble the wheel; sneak and
- * right-click to take it apart again. An axle comes out of both its ends.
+ * A water wheel's hub. Build a ring of paddles round it in the plane square to its axle (3 to 33
+ * blocks across, {@link Wheel#MAX}), then right-click it with an empty hand to assemble the wheel;
+ * sneak and right-click to take it apart again. An axle comes out of both its ends.
  */
 public class WaterWheelBlock extends KineticBlock {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;

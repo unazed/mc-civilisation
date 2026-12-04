@@ -29,7 +29,8 @@ import java.util.Set;
  * Flue gas in the world (slice 3 of heat, gas and liquids). Each firebox with a flue over it, and
  * the flues joined to it, is one gas network (sim/flows FlueGraph), stepped once a second just before
  * Heat: the fire holds its node at the firebox's temperature and adds its burnt fuel, the grate lets
- * the room's air in, and what comes through the grate is the fire's air for the next second. A pipe's
+ * the room's air in, and what comes through the grate is the fire's air for the next second. The
+ * firebox pays for all the gas its node heats (FlueGraph counts it), not the grate's air alone. A pipe's
  * wall loses heat to the room it's in (or outside); a vent indoors lets its gas, smoke and heat into
  * the room. Networks are rebuilt when a flue changes (and every 30 s), keeping each node's
  * temperature. Numbers are placeholders until balancing.
@@ -145,9 +146,14 @@ public final class Flues {
                     if (!level.isLoaded(q)) continue;
                     BlockState o = level.getBlockState(q);
                     if (level.getBlockEntity(q) instanceof FireboxBlockEntity) {
-                        if (joins(level, q, p)) {
-                            fires.put(cell(q), q.immutable());
+                        if (joins(level, q, p) && fires.put(cell(q), q.immutable()) == null) {
                             fronts.put(cell(q), cell(front(level, q)));
+                            // On through its other faces: a flue only this firebox touches is the same
+                            // network (left for the firebox's own turn, it became a second one with the firebox in both).
+                            for (Direction e : Direction.values()) {
+                                BlockPos r = q.relative(e);
+                                if (level.isLoaded(r) && joins(level, q, r) && flue(level.getBlockState(r)) && seen.add(cell(r))) queue.add(r);
+                            }
                         }
                     } else if (flue(o) && seen.add(cell(q))) {
                         queue.add(q.immutable());
@@ -219,6 +225,7 @@ public final class Flues {
         }
         for (Net n : nets) {
             var net = n.b.net;
+            double cp = net.fluid().specificHeat();
             // Any of it unloaded: it waits as it is (asking an unloaded chunk for a block loads it).
             if (!loaded(level, n)) continue;
             boolean gone = false;
@@ -227,34 +234,15 @@ public final class Flues {
                     gone = true;
                     continue;
                 }
-                int node = n.b.firebox.get(e.getKey());
-                net.holdTemperature(node, fb.temperature());
-                net.source(node, fb.burning() * (1 - fb.spill()), fb.temperature(), 1);
+                n.b.fire(e.getKey(), fb.temperature(), fb.burning() * (1 - fb.spill()));
                 double open = Math.max(0.1, 1 - fb.choke());
                 net.minorLoss(n.b.grate.get(e.getKey()), FlueGraph.GRATE_LOSS / (open * open));
                 net.boost(n.b.grate.get(e.getKey()), fb.blown());
             }
             if (gone) touched(level);
             // Pipe walls lose heat to the room they're in, or the outside.
-            // Gas flowing through a stretch of wall cools exponentially towards what's outside it
-            // (worked out exactly, so it's stable however short the stretch); still gas only by what it holds.
-            Map<Integer, Double> through = new HashMap<>();
-            for (int i = 0; i < net.pipes(); i++) {
-                double f = Math.abs(net.flow(i)) / 2;
-                through.merge(net.from(i), f, Double::sum);
-                through.merge(net.to(i), f, Double::sum);
-            }
-            Map<Integer, Double> lost = new HashMap<>();
-            n.b.wall.forEach((node, area) -> {
-                BlockPos p = pos(n.b.cellOf.get(node));
-                double excess = net.temperature(node) - Heat.roomTemperature(level, p), flow = through.getOrDefault(node, 0.0) * 1005;
-                double ua = WALL_U * area, held = net.mass(node) * 1005;
-                // Gas going through, and what the stretch holds: either way never more than it has above its surroundings.
-                double w = excess * Math.max(flow > 0 ? flow * (1 - Math.exp(-ua / flow)) : 0, held > 0 ? held * (1 - Math.exp(-ua / held)) : 0);
-                net.heat(node, -w);
-                lost.put(node, w);
-            });
-            for (int i = 0; i < SUBSTEPS; i++) net.step(1.0 / SUBSTEPS);
+            Map<Integer, Double> lost = n.b.walls(WALL_U, node -> Heat.roomTemperature(level, pos(n.b.cellOf.get(node))));
+            for (int i = 0; i < SUBSTEPS; i++) n.b.step(1.0 / SUBSTEPS);
             lost.forEach((node, w) -> Heat.vent(level, pos(n.b.cellOf.get(node)), 0, w));
             for (var e : n.fireboxes.entrySet()) {
                 if (!(level.getBlockEntity(e.getValue()) instanceof FireboxBlockEntity fb)) continue;
@@ -264,11 +252,14 @@ public final class Flues {
                 for (Direction d : Direction.values()) {
                     if (over == null && joins(level, e.getValue(), e.getValue().relative(d))) over = n.b.at.get(cell(e.getValue().relative(d)));
                 }
-                fb.flue(in, -net.gauge(node), over == null ? fb.temperature() : net.temperature(over[0]));
+                // What its node's gas took from it over the second, as W/K above the outside air (what Heat links it by).
+                double above = fb.temperature() - Heat.ambient(level, e.getValue());
+                double exhaust = above > 1 ? Math.max(0, n.b.given(e.getKey())) / above : Math.max(0, in) * cp;
+                fb.flue(in, -net.gauge(node), over == null ? fb.temperature() : net.temperature(over[0]), exhaust);
                 // Drawing down: the fire's gas comes out of the grate into the room; pushed past the
                 // outside's pressure (blown harder than the flue carries), out round its door.
                 double out = Math.max(0, -in) + Math.max(0, net.flow(n.b.mouth.get(e.getKey())));
-                if (out > 0) Heat.vent(level, e.getValue(), out * net.smoke(node), out * 1005 * (net.temperature(node) - Heat.roomTemperature(level, e.getValue())));
+                if (out > 0) Heat.vent(level, e.getValue(), out * net.smoke(node), out * cp * (net.temperature(node) - Heat.roomTemperature(level, e.getValue())));
             }
             for (var e : n.b.vents.entrySet()) {
                 double out = net.flow(e.getValue());
@@ -280,7 +271,7 @@ public final class Flues {
                 }
                 if (from < 0) continue;
                 BlockPos p = pos(e.getKey());
-                Heat.vent(level, p, out * net.smoke(from), out * 1005 * (net.temperature(from) - Heat.roomTemperature(level, p)));
+                Heat.vent(level, p, out * net.smoke(from), out * cp * (net.temperature(from) - Heat.roomTemperature(level, p)));
             }
             for (int[] a : new HashSet<>(probes(n))) {
                 long key = (long) a[0] << 32 | (a[1] & 0xFFFFFFFFL);

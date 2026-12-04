@@ -321,11 +321,124 @@ class FluidNetworkTest {
         assertTrue(b.gauge(k) < 1e5, "a rebuild mustn't burst it: " + b.gauge(k));
     }
 
+    /** A full tank at the ground, a pipe up to a crest and down to an empty tank 5 m lower: its nodes (high tank, crest, low tank). */
+    private static int[] siphon(FluidNetwork f, double crest) {
+        int high = f.tank(1, 0, 3), top = f.junction((crest + crest + 5) / 2 * Math.PI * 0.05 * 0.05 / 4, crest), low = f.tank(1, -5, 3);
+        f.mass(high, 2000);
+        f.pipe(high, top, crest, 0.05);
+        f.pipe(top, low, crest + 5, 0.05);
+        return new int[]{high, top, low};
+    }
+
+    @Test
+    void aSiphonRunsOverALowCrestButNotOverOneTooHighToLift() {
+        // Over 5 m the pipe's own water pulls the rest after it.
+        FluidNetwork f = new FluidNetwork(Fluid.WATER);
+        int[] s = siphon(f, 5);
+        for (int i = 0; i < 20 * 60; i++) f.step(0.05);
+        assertTrue(f.mass(s[0]) < 1900, "" + f.mass(s[0]));
+        assertTrue(f.pressure(s[1]) > FluidNetwork.VAPOUR && f.gauge(s[1]) < -40e3, "" + f.gauge(s[1]));
+        // Over 15 m the outside's pressure can't hold the column up: it breaks at the crest, each leg
+        // runs back down, and nothing more crosses.
+        FluidNetwork g = new FluidNetwork(Fluid.WATER);
+        int[] t = siphon(g, 15);
+        double pipe = g.mass(t[1]);
+        for (int i = 0; i < 20 * 120; i++) {
+            g.step(0.05);
+            for (int n : t) assertTrue(g.pressure(n) >= FluidNetwork.VAPOUR, "" + g.pressure(n));
+        }
+        assertTrue(g.mass(t[0]) >= 2000 - 1e-6, "" + g.mass(t[0]));
+        assertTrue(g.mass(t[2]) <= pipe + 1e-6, "" + g.mass(t[2])); // only what stood in the pipe
+        assertEquals(2000 + pipe, g.mass(t[0]) + g.mass(t[1]) + g.mass(t[2]), 1e-6);
+        assertEquals(FluidNetwork.VAPOUR, g.pressure(t[1]), 1e-9);
+        assertEquals(0, g.flow(0), 1e-9);
+        assertEquals(0, g.flow(1), 1e-9);
+    }
+
+    @Test
+    void aBrokenColumnFillsAgainWithoutAKick() {
+        // A closed pipe end emptied (its column broken), then fed from a tank 2 m up: its gap fills first,
+        // and its pressure comes up to the tank's without a blow that would burst the pipe (a 50 mm pipe's rating is 1 MPa).
+        FluidNetwork f = new FluidNetwork(Fluid.WATER);
+        int tank = f.tank(1, 2, 3), end = f.junction(0.02, 0);
+        f.mass(tank, 1000);
+        int p = f.pipe(tank, end, 6, 0.05);
+        f.valve(p, 0);
+        f.mass(end, 5);
+        assertEquals(FluidNetwork.VAPOUR, f.pressure(end), 1e-9);
+        f.valve(p, 1);
+        double most = 0;
+        for (int i = 0; i < 20 * 20; i++) {
+            f.step(0.05);
+            most = Math.max(most, f.gauge(end));
+        }
+        assertEquals(1000 + 5, f.mass(tank) + f.mass(end), 1e-6);
+        assertEquals(3 * 9806.65, f.gauge(end), 300); // 2 m up and a metre deep, less the 15 kg it took
+        assertTrue(most < 100e3, "" + most);
+    }
+
     @Test
     void anEmptyJunctionRebuiltStaysEmpty() {
         FluidNetwork b = new FluidNetwork(Fluid.WATER);
         int k = b.junction(0.01, 0);
         b.pressure(k, -1e12);
         assertEquals(0, b.mass(k), 1e-12);
+    }
+
+    @Test
+    void anOverflowPipeDrainsOnlyDownToItself() {
+        // A tank 3 m deep with a pipe 2 m up its side, running down into a wide tank below, as the game ticks it.
+        FluidNetwork w = new FluidNetwork(Fluid.WATER);
+        int high = w.tank(1, 10, 4), low = w.tank(100, 0, 4), j = w.junction(0.002, 12);
+        w.mass(high, 3000);
+        int out = w.pipe(high, j, 1, 0.05);
+        w.port(out, high, 2);
+        w.pipe(j, low, 12, 0.05);
+        double all = w.mass(high) + w.mass(low) + w.mass(j);
+        for (int i = 0; i < 20 * 900; i++) w.step(0.05);
+        // It settles at the pipe (within its own width), and everything above went down.
+        assertEquals(2, w.level(high), 0.03);
+        assertEquals(all, w.mass(high) + w.mass(low) + w.mass(j), 1e-6);
+        // The same pipe at the floor empties it.
+        FluidNetwork floor = new FluidNetwork(Fluid.WATER);
+        int h2 = floor.tank(1, 10, 4), l2 = floor.tank(100, 0, 4);
+        floor.mass(h2, 3000);
+        floor.pipe(h2, l2, 13, 0.05);
+        for (int i = 0; i < 20 * 900; i++) floor.step(0.05);
+        assertEquals(0, floor.level(h2), 0.01);
+    }
+
+    @Test
+    void fillingThroughATopPortTakesTheHeadToReachIt() {
+        // A feed tank whose surface stands 1.5 m up, piped to a port 3 m up an almost empty tank beside it.
+        FluidNetwork w = new FluidNetwork(Fluid.WATER);
+        int feed = w.tank(1, 0, 4), tank = w.tank(1, 0, 4);
+        w.mass(feed, 1500);
+        w.mass(tank, 500);
+        int in = w.pipe(feed, tank, 4, 0.05);
+        w.port(in, tank, 3);
+        for (int i = 0; i < 20 * 120; i++) w.step(0.05);
+        // Its water can't climb to the port: nothing moves either way (the port's dry, so nothing comes back).
+        assertEquals(1.5, w.level(feed), 1e-6);
+        assertEquals(0.5, w.level(tank), 1e-6);
+        // Pushed with enough to reach it, it pours in.
+        w.boost(in, 1000 * G * 2);
+        for (int i = 0; i < 20 * 30; i++) w.step(0.05);
+        assertTrue(w.level(tank) > 0.6, "pumped over the port: " + w.level(tank));
+    }
+
+    @Test
+    void aPortUnderTheWaterIsTheSameAsOneAtTheFloor() {
+        FluidNetwork a = new FluidNetwork(Fluid.WATER), b = new FluidNetwork(Fluid.WATER);
+        for (FluidNetwork w : new FluidNetwork[]{a, b}) {
+            int x = w.tank(1, 0, 5), y = w.tank(1, 0, 5);
+            w.mass(x, 4000);
+            w.mass(y, 2000);
+            int p = w.pipe(x, y, 5, 0.05);
+            if (w == b) w.port(p, y, 1.5);
+            for (int i = 0; i < 20 * 20; i++) w.step(0.05);
+        }
+        assertEquals(a.mass(0), b.mass(0), 1e-6);
+        assertEquals(a.mass(1), b.mass(1), 1e-6);
     }
 }

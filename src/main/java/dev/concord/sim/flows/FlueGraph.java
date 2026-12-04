@@ -15,7 +15,9 @@ import java.util.function.LongPredicate;
  * key cells (ends, branches, a change of bore, a cell over a firebox, and every cell whose
  * x + y + z is a multiple of 8, so a tall chimney still cools along its height). A firebox is a
  * junction fed through its grate from the air around it: what comes through the grate is the fire's
- * air. Pure: the game hands it cells, it hands back the network and where everything is in it.
+ * air. The gas is flue gas (Fluid.FLUE); the air outside it, which its draught is weighed against, is
+ * the network's own (FluidNetwork.atmosphere). Pure: the game hands it cells, it hands back the
+ * network and where everything is in it.
  */
 public final class FlueGraph {
     /** A grate: a short wide opening with a loss that grows as ash chokes it (the game scales it). */
@@ -60,9 +62,80 @@ public final class FlueGraph {
         public final Map<Integer, Double> wall = new HashMap<>();
         /** Each pipe's cells in order from its first end to its second (a firebox's or a vent's cell at its end). */
         public final Map<Integer, List<Long>> path = new HashMap<>();
+        /** Each fire's burnt fuel joining its gas (kg/s), and the heat it has given the gas at its node since last asked (J), by its cell. */
+        private final Map<Long, Double> fuel = new HashMap<>(), given = new HashMap<>();
 
         Built(FluidNetwork net) {
             this.net = net;
+        }
+
+        /**
+         * A fire for the steps to come: the gas at its node is held at its temperature (K), and its
+         * burnt fuel joins it there as smoke (kg/s).
+         */
+        public void fire(long firebox, double kelvin, double fuelKgPerSecond) {
+            int n = this.firebox.get(firebox);
+            // What the node holds comes to the fire's temperature with it.
+            given.merge(firebox, net.mass(n) * net.fluid().specificHeat() * (kelvin - net.temperature(n)), Double::sum);
+            net.holdTemperature(n, kelvin);
+            net.source(n, fuelKgPerSecond, kelvin, 1);
+            fuel.put(firebox, fuelKgPerSecond);
+        }
+
+        /**
+         * Steps the network, counting what each fire's held temperature costs it: everything that
+         * comes into its node colder than the fire leaves it at the fire's temperature, so the fire
+         * gives it the difference. That's the grate's air, the air its door's gaps let in, gas a
+         * downdraught pushes back from the flue, and the burnt fuel itself (it went on the grate at
+         * the outside's temperature). Counting the grate's air alone let the rest warm up for nothing.
+         */
+        public void step(double dt) {
+            double[] before = new double[net.nodes()];
+            for (int i = 0; i < before.length; i++) before[i] = net.temperature(i);
+            net.step(dt);
+            for (var e : fuel.entrySet()) {
+                int n = firebox.get(e.getKey());
+                double outside = net.temperature(net.from(grate.get(e.getKey())));
+                double kgK = Math.max(0, e.getValue()) * dt * (before[n] - outside);
+                for (int p = 0; p < net.pipes(); p++) {
+                    double f = net.flow(p);
+                    if (f > 0 && net.to(p) == n) kgK += f * dt * (before[n] - before[net.from(p)]);
+                    else if (f < 0 && net.from(p) == n) kgK -= f * dt * (before[n] - before[net.to(p)]);
+                }
+                given.merge(e.getKey(), kgK * net.fluid().specificHeat(), Double::sum);
+            }
+        }
+
+        /** The heat a fire has given the gas at its node since this was last asked (J). */
+        public double given(long firebox) {
+            Double j = given.remove(firebox);
+            return j == null ? 0 : j;
+        }
+
+        /**
+         * Pipe walls for the second to come: each node's gas loses heat through its share of wall
+         * (u: W/m²K) to what's around it (around: K, by node), set on the network; what each loses (W).
+         * Gas flowing through a stretch of wall cools exponentially towards what's outside it (worked
+         * out exactly, so it's stable however short the stretch); still gas only by what it holds.
+         */
+        public Map<Integer, Double> walls(double u, java.util.function.IntToDoubleFunction around) {
+            double cp = net.fluid().specificHeat();
+            Map<Integer, Double> through = new HashMap<>();
+            for (int i = 0; i < net.pipes(); i++) {
+                double f = Math.abs(net.flow(i)) / 2;
+                through.merge(net.from(i), f, Double::sum);
+                through.merge(net.to(i), f, Double::sum);
+            }
+            Map<Integer, Double> lost = new HashMap<>();
+            wall.forEach((node, area) -> {
+                double excess = net.temperature(node) - around.applyAsDouble(node), flow = through.getOrDefault(node, 0.0) * cp;
+                double ua = u * area, held = net.mass(node) * cp;
+                // Gas going through, and what the stretch holds: either way never more than it has above its surroundings.
+                double w = excess * Math.max(flow > 0 ? flow * (1 - Math.exp(-ua / flow)) : 0, held > 0 ? held * (1 - Math.exp(-ua / held)) : 0);
+                net.heat(node, -w);
+                lost.put(node, w);
+            });
+            return lost;
         }
     }
 
@@ -157,7 +230,7 @@ public final class FlueGraph {
                 wall.merge(end, Math.PI * r.bore() * half, Double::sum);
             }
         }
-        FluidNetwork net = new FluidNetwork(Fluid.AIR);
+        FluidNetwork net = new FluidNetwork(Fluid.FLUE);
         net.ambient(ambient);
         Built out = new Built(net);
         Map<Long, Integer> node = new HashMap<>();

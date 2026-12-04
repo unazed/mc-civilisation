@@ -43,6 +43,43 @@ public final class Kinetics {
     public record Link(long a, long b, double ratio) {
     }
 
+    /**
+     * The friction torque a slipping clutch puts on part pa of one network (N·m at pa's own speed);
+     * part pb of the other gets −τ/ratio, where locked would mean speed(pb) = ratio × speed(pa). It's
+     * what brings the two sides to one speed by the end of this step and no more, up to the clutch's
+     * capacity: the full capacity for a whole step would throw a light side past the other, which
+     * reads as the speeds having met. Short of capacity (in size), the clutch could hold if locked.
+     *
+     * <p>Each side's own drives, drag and friction are in it ({@link Network#ahead}), so a side that
+     * friction holds still isn't taken for one that will follow. With several clutches on one
+     * network each reckons with what the others pushed last step.
+     */
+    public static double slip(Network na, long pa, Network nb, long pb, double ratio, double capacity, double dt) {
+        if (!(capacity > 0)) return 0;
+        // The difference in speed after the step, at pa's speed: it only grows with the torque on pa.
+        java.util.function.DoubleUnaryOperator apart = t -> na.ahead(pa, t, dt) - nb.ahead(pb, -t / ratio, dt) / ratio;
+        double none = apart.applyAsDouble(0);
+        if (none == 0) return 0;
+        double lo, hi; // apart(lo) is under nought or at it, apart(hi) over or at it
+        if (none > 0) {
+            if (apart.applyAsDouble(-capacity) > 0) return -capacity;
+            lo = -capacity;
+            hi = 0;
+        } else {
+            if (apart.applyAsDouble(capacity) < 0) return capacity;
+            lo = 0;
+            hi = capacity;
+        }
+        // Halving finds the least torque that does it (a side held by friction gives a flat stretch).
+        for (int i = 0; i < 60 && hi - lo > 1e-9 * capacity; i++) {
+            double mid = (lo + hi) / 2;
+            double d = apart.applyAsDouble(mid);
+            if (none > 0 ? d > 0 : d >= 0) hi = mid;
+            else lo = mid;
+        }
+        return none > 0 ? lo : hi;
+    }
+
     /** Splits parts into networks: one for each connected set, each with its parts' factors and any jam found. */
     public static List<Network> build(Collection<Part> parts, Collection<Link> links) {
         List<Part> sorted = new ArrayList<>(parts);

@@ -4,7 +4,7 @@ import dev.concord.sim.wind.Wind;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
-/** The world's wind ({@link Wind}) read from a level: its seed, its clock, its weather. None under a ceiling. */
+/** The world's wind ({@link Wind}) read from a level: its seed, its clock, its weather. None under a ceiling, nor in the End. */
 public final class Winds {
     private static Wind wind;
     private static long seed;
@@ -26,7 +26,7 @@ public final class Winds {
     }
 
     public static boolean still(Level level) {
-        return level.dimensionType().hasCeiling();
+        return level.dimensionType().hasCeiling() || level.dimension() == Level.END;
     }
 
     /** The day's wind for the whole level (m/s), weather in. */

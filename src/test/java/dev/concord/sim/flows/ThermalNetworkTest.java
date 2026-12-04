@@ -46,4 +46,27 @@ class ThermalNetworkTest {
         for (int i = 0; i < 10; i++) t.step(1000);
         assertTrue(Math.abs(t.temperature(a) - 300) < 1 && Math.abs(t.temperature(b) - 300) < 1);
     }
+
+    @Test
+    void heatTakenFasterThanABodyHasItStopsAtTheFloor() {
+        // 1 MW taken from a small body the air can only feed at 2 W/K: it would settle 500 000 K under the air.
+        ThermalNetwork t = new ThermalNetwork();
+        int body = t.body(10, 300), air = t.fixed(300), ground = t.fixed(280);
+        t.link(body, air, 1);
+        t.link(body, ground, 1);
+        t.heat(body, -1e6);
+        for (int i = 0; i < 20; i++) {
+            t.step(1);
+            assertTrue(t.temperature(body) >= ThermalNetwork.FLOOR, "" + t.temperature(body));
+        }
+        assertEquals(ThermalNetwork.FLOOR, t.temperature(body), 0);
+        // Left alone again, it comes back up between what it's joined to.
+        t.heat(body, 0);
+        for (int i = 0; i < 200; i++) t.step(1);
+        assertEquals(290, t.temperature(body), 1e-3);
+        // A modest draw is untouched by the floor: 100 W over 2 W/K sits 50 K under.
+        t.heat(body, -100);
+        for (int i = 0; i < 200; i++) t.step(1);
+        assertEquals(240, t.temperature(body), 1e-3);
+    }
 }

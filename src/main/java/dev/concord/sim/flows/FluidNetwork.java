@@ -17,6 +17,12 @@ import java.util.List;
  * refined twice: so it's stable at any step and stiff liquids are no trouble. Masses are carried
  * exactly (what leaves one node enters the next), and pressures follow from them. Units are SI:
  * metres (a block is 1 m), Pa absolute, kg, kg/s, K, W.
+ *
+ * <p>A liquid can't be pulled under its vapour pressure: there its column breaks (it cavitates). A
+ * closed volume of liquid holding less than fills it at that pressure reads that pressure, the rest
+ * of it a gap that has to be filled again before its pressure climbs. So a pump on a dry tank pulls
+ * its inlet no further down than that, and a siphon can't lift over a crest some 10 m of water high.
+ * A gap closes softly: the water filling it is stopped without a hammer blow.
  */
 public final class FluidNetwork {
     public enum Kind { JUNCTION, TANK, FIXED }
@@ -24,6 +30,8 @@ public final class FluidNetwork {
     private static final int PICARD = 2;
     /** Rounds past PICARD a step may take while one-way pipes are still shutting. */
     private static final int EXTRA = 3;
+    /** The pressure a liquid's column breaks at (Pa absolute): about water's vapour pressure, cold. */
+    public static final double VAPOUR = 2_000;
 
     private static final class Node {
         Kind kind;
@@ -42,6 +50,9 @@ public final class FluidNetwork {
         double pumpSet, pumpStiff;
         /** Lets flow only from a to b (a check valve, or an open end that spills but can't draw). */
         boolean oneWay;
+        /** Where it meets the tank at one of its ends (portAtA: at a, else at b): so far over the tank's floor (m). 0: at the floor. */
+        double port;
+        boolean portAtA;
     }
 
     private final Fluid fluid;
@@ -202,6 +213,20 @@ public final class FluidNetwork {
         for (int i = 0; i < n.shares.length; i++) n.shares[i] = i < shares.length ? Math.max(0, Math.min(1, shares[i])) : 0;
     }
 
+    /**
+     * Where a pipe meets the open tank (a node) at one of its ends: so far over the tank's floor (m). While the
+     * tank's water stands over it, nothing changes (the depth over the port is what pushes). Once the
+     * water's under it the port is in the air: the tank can still be filled through it, against the
+     * outside's pressure there and no less, and nothing can be drawn out of it. As the water falls
+     * across the port's own width it's throttled, like a weir, so an overflow settles at its pipe.
+     */
+    public void port(int pipe, int tank, double height) {
+        Pipe p = pipes.get(pipe);
+        if (nodes.get(tank).kind != Kind.TANK || p.a != tank && p.b != tank) throw new IllegalArgumentException("not a tank at this pipe's end");
+        p.port = Math.max(0, height);
+        p.portAtA = p.a == tank;
+    }
+
     /** A pipe that lets flow only from a to b. */
     public void oneWay(int pipe, boolean only) {
         pipes.get(pipe).oneWay = only;
@@ -241,6 +266,22 @@ public final class FluidNetwork {
         if (n.kind != Kind.JUNCTION) return;
         n.mass = Math.max(0, fluid.gas() ? pascals * n.volume / (fluid.gasConstant() * n.temperature)
                 : n.mass0 * (1 + (pascals - n.pRef) / fluid.bulkModulus()));
+    }
+
+    /**
+     * How full a closed volume is: what it holds over what fills it at the outside's pressure (1: just
+     * full; a liquid's pressure goes with this, and under 1 by more than a hair its column has broken).
+     * This is what a rebuild carries for a junction: it keeps its pressure whatever its new volume, and
+     * a gap stays a gap.
+     */
+    public double filled(int node) {
+        Node n = nodes.get(node);
+        return n.kind == Kind.JUNCTION && n.mass0 > 0 ? n.mass / n.mass0 : 1;
+    }
+
+    public void filled(int node, double share) {
+        Node n = nodes.get(node);
+        if (n.kind == Kind.JUNCTION) n.mass = Math.max(0, n.mass0 * share);
     }
 
     // ---- reading ----
@@ -334,8 +375,24 @@ public final class FluidNetwork {
             case FIXED -> atmosphere(n.z) + n.gauge;
             case TANK -> atmosphere(n.z) + Fluid.G * n.mass / n.area;
             case JUNCTION -> fluid.gas() ? n.mass * fluid.gasConstant() * n.temperature / n.volume
-                    : n.pRef + fluid.bulkModulus() * (n.mass / n.mass0 - 1);
+                    : Math.max(VAPOUR, n.pRef + fluid.bulkModulus() * (n.mass / n.mass0 - 1));
         };
+    }
+
+    /** What a closed volume of liquid holds when it's just full at the pressure its column breaks at (kg). */
+    private double brimful(Node n) {
+        return n.mass0 * (1 + (VAPOUR - n.pRef) / fluid.bulkModulus());
+    }
+
+    /** What comes into each node less what leaves it at these flows, its source too (kg/s). */
+    private double[] gains(double[] est) {
+        double[] net = new double[nodes.size()];
+        for (int i = 0; i < net.length; i++) net[i] = nodes.get(i).source;
+        for (int j = 0; j < est.length; j++) {
+            net[pipes.get(j).a] -= est[j];
+            net[pipes.get(j).b] += est[j];
+        }
+        return net;
     }
 
     private double density(Node n) {
@@ -395,26 +452,54 @@ public final class FluidNetwork {
     public void step(double dt) {
         int n = nodes.size(), m = pipes.size();
         int[] row = new int[n];
-        int free = 0;
         double[] p = new double[n], rho = new double[n];
+        // A closed volume of liquid whose column has broken is held at that pressure, out of the solve
+        // like a fixed node, while the gap in it lasts; one being filled past its gap goes back in, with
+        // the gap as mass it has to take first. Each is short of full by so much (kg; under 0: over full).
+        boolean[] breaks = new boolean[n], held = new boolean[n];
+        double[] whole = new double[n], shortOf = new double[n];
         for (int i = 0; i < n; i++) {
             Node node = nodes.get(i);
-            row[i] = node.kind == Kind.FIXED ? -1 : free++;
-            p[i] = pressure(node);
+            p[i] = whole[i] = pressure(node);
             rho[i] = density(node);
+            if (fluid.gas() || node.kind != Kind.JUNCTION) continue;
+            breaks[i] = true;
+            shortOf[i] = brimful(node) - node.mass;
+            held[i] = shortOf[i] > 1e-12 * node.mass0;
         }
         double[] alpha = new double[m], beta = new double[m], est = new double[m], resist = new double[m];
         for (int j = 0; j < m; j++) est[j] = pipes.get(j).flow;
-        double[] x = new double[free];
         // A one-way pipe found pushing backwards is shut: taken out of the solve, so the pressures
         // around it are a closed valve's, not those of a backflow that's then thrown away (which left
         // its node far under what it should be). Shut, it opens again if the pressures would push it
         // forwards; a pipe that shuts in the last round gets another round.
         boolean[] shut = new boolean[m];
         double[] openAlpha = new double[m], openBeta = new double[m];
-        boolean changed = false;
-        for (int round = 0; round <= PICARD || changed && round <= PICARD + EXTRA; round++) {
+        // Ports over a tank's floor: how much of each the water covers (1: all), the pressure the air
+        // there holds over what the tank's water gives at its floor, and which way flow leaves the tank.
+        double[] cover = new double[m], lift = new double[m];
+        int[] leaves = new int[m], only = new int[m];
+        for (int j = 0; j < m; j++) {
+            Pipe q = pipes.get(j);
+            cover[j] = 1;
+            only[j] = q.oneWay ? 1 : 0;
+            if (!(q.port > 0)) continue;
+            boolean atA = q.portAtA;
+            Node tank = nodes.get(atA ? q.a : q.b);
+            double depth = tank.mass / (fluid.density() * tank.area);
+            leaves[j] = atA ? 1 : -1;
+            cover[j] = Math.max(0, Math.min(1, (depth - q.port) / q.diameter + 0.5));
+            lift[j] = fluid.density() * Fluid.G * Math.max(0, q.port - depth);
+            if (cover[j] <= 0 && only[j] == 0) only[j] = -leaves[j]; // in the air: it only pours in
+        }
+        boolean changed = false, last = false;
+        for (int round = 0; ; round++) {
             changed = false;
+            int free = 0;
+            for (int i = 0; i < n; i++) {
+                row[i] = nodes.get(i).kind == Kind.FIXED || held[i] ? -1 : free++;
+                if (breaks[i]) p[i] = held[i] ? VAPOUR : whole[i];
+            }
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
                 if (q.open <= 0) {
@@ -425,11 +510,17 @@ public final class FluidNetwork {
                 double inert = q.length / q.area;
                 double fm = Friction.timesFlow(est[j], q.area, q.diameter, fluid.viscosity(), q.roughness / q.diameter);
                 double k = q.minor + (q.open < 1 ? 1 / (q.open * q.open) - 1 : 0);
+                // A port the water only part covers lets less out, as a valve part open would.
+                if (cover[j] > 0 && cover[j] < 1 && est[j] * leaves[j] > 0) k += 1 / (cover[j] * cover[j]) - 1;
                 double r = (fm * q.length / q.diameter + k * Math.abs(est[j])) / (2 * dens * q.area * q.area) + q.linear;
                 double weight = dens * Fluid.G * (nodes.get(q.b).z - nodes.get(q.a).z);
                 // A displacement pump's push, k(set − Q), is linear in the flow: its k goes in with the resistance.
                 openBeta[j] = 1 / (inert / dt + r + q.pumpStiff);
-                openAlpha[j] = openBeta[j] * (inert / dt * q.flow + p[q.a] - p[q.b] - weight + q.boost + q.pumpStiff * q.pumpSet);
+                // Water rushing in to close a gap is stopped by it: its momentum is spent in the gap's collapse,
+                // not kept for a hammer blow of a megapascal on the pipe being filled again (softened on purpose).
+                int into = q.flow >= 0 ? q.b : q.a;
+                double moving = breaks[into] && !held[into] && shortOf[into] > 0 ? 0 : q.flow;
+                openAlpha[j] = openBeta[j] * (inert / dt * moving + p[q.a] - p[q.b] + leaves[j] * lift[j] - weight + q.boost + q.pumpStiff * q.pumpSet);
                 beta[j] = shut[j] ? 0 : openBeta[j];
                 alpha[j] = shut[j] ? 0 : openAlpha[j];
                 resist[j] = r;
@@ -444,6 +535,7 @@ public final class FluidNetwork {
                 if (row[i] < 0) continue;
                 diag[row[i]] += compliance(node) / dt;
                 rhs[row[i]] += node.source + grow[i] / dt; // warming acts as mass put in: its pressure pushes the gas on
+                if (breaks[i] && shortOf[i] > 0) rhs[row[i]] -= shortOf[i] / dt; // its gap fills before its pressure climbs
             }
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
@@ -463,24 +555,56 @@ public final class FluidNetwork {
                     lw[links++] = beta[j];
                 }
             }
-            java.util.Arrays.fill(x, 0);
+            double[] x = new double[free];
             new Spd(free, diag, la, lb, lw, links).solve(rhs, x);
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
                 double xa = row[q.a] >= 0 ? x[row[q.a]] : 0, xb = row[q.b] >= 0 ? x[row[q.b]] : 0;
                 est[j] = alpha[j] + beta[j] * (xa - xb);
-                if (!q.oneWay) continue;
+                if (only[j] == 0) continue;
                 if (shut[j]) {
-                    if (round < PICARD && openAlpha[j] + openBeta[j] * (xa - xb) > 0) {
+                    if (round < PICARD && (openAlpha[j] + openBeta[j] * (xa - xb)) * only[j] > 0) {
                         shut[j] = false;
                         changed = true;
                     }
-                } else if (est[j] < 0) {
+                } else if (est[j] * only[j] < 0) {
                     est[j] = 0;
                     shut[j] = true;
                     changed = true;
                 }
             }
+            if (last) break;
+            // A volume pulled under the pressure its column breaks at is held there; a held one that would
+            // be filled past its gap is let go (only in the first rounds, as a one-way pipe opens, so the two
+            // can't take turns for ever).
+            double[] net = null;
+            for (int i = 0; i < n; i++) {
+                if (!breaks[i]) continue;
+                if (!held[i]) {
+                    if (p[i] + x[row[i]] < VAPOUR - 1e-3) {
+                        held[i] = true;
+                        changed = true;
+                    }
+                } else if (round < PICARD) {
+                    if (net == null) net = gains(est);
+                    if (net[i] * dt > shortOf[i] + 1e-12) {
+                        held[i] = false;
+                        changed = true;
+                    }
+                }
+            }
+            if (round < PICARD || changed && round < PICARD + EXTRA) continue;
+            // Out of rounds. A volume still held that would be filled past its gap gets one more round, let
+            // go: left held, what's over would read as a kick of many MPa in a stiff liquid.
+            if (!fluid.gas()) {
+                net = gains(est);
+                for (int i = 0; i < n; i++) {
+                    if (!held[i] || net[i] * dt <= shortOf[i] + 1e-12) continue;
+                    held[i] = false;
+                    last = true;
+                }
+            }
+            if (!last) break;
         }
         // A node can't give more than it has: an emptied tank stops feeding its pipes (their flows
         // are cut to what it holds, so nothing is made from nothing). Twice, as one cut can starve the next.

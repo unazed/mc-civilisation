@@ -19,10 +19,12 @@ class FuelTest {
 
     @Test
     void theAirSetsHowFastItBurns() {
-        Fuel.Burn b = COAL.burn(2, 0.01, 10); // 0.1 kg of air: 10 g of coal
-        assertEquals(0.01, b.burnt(), 1e-12);
-        assertEquals(0.01 * COAL.effective() * 1e6, b.heat(), 1e-6);
-        assertEquals(0.01 * 0.08, b.ash(), 1e-12);
+        // 0.1 kg of air would burn 10 g of coal if every bit of it met the fuel; a grate needs half as much again.
+        Fuel.Burn b = COAL.burn(2, 0.01, 10);
+        double burnt = 0.01 / (1 + Fuel.EXCESS_AIR);
+        assertEquals(burnt, b.burnt(), 1e-12);
+        assertEquals(burnt * COAL.effective() * 1e6, b.heat(), 1e-6);
+        assertEquals(burnt * 0.08, b.ash(), 1e-12);
         assertEquals(0.5, COAL.burn(0.5, 1, 10).burnt(), 1e-12); // no more than what's there
         assertEquals(Fuel.Burn.NONE, COAL.burn(1, 0, 10));
     }
@@ -35,8 +37,12 @@ class FuelTest {
 
     @Test
     void aFuelWithoutDataBurnsLikeItsVanillaTimeSays() {
+        // What it gives as it is, wet, is what its burn time says: a coal's 1600 ticks are 28 MJ.
         Fuel f = Fuel.fromBurnTicks("x", 800);
-        assertEquals(14, f.mjPerKg(), 1e-9);
+        assertEquals(14, f.effective(), 1e-9);
+        assertEquals(28, Fuel.fromBurnTicks("coal", 1600).effective(), 1e-9);
+        assertEquals(28e6, Fuel.fromBurnTicks("coal", 1600).burn(1, 100, 1).heat(), 1e-3);
+        assertTrue(f.mjPerKg() > f.effective()); // dry, it's worth more
         assertTrue(f.kindles());
     }
 }

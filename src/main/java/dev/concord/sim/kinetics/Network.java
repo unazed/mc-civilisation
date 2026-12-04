@@ -139,6 +139,11 @@ public final class Network {
 
     /** Where the network settles: the speed (root) at which the torques balance, 0 when friction holds it. */
     public double settled() {
+        return settled(a);
+    }
+
+    /** Where it would settle with this much drive (root units). Without drag nothing limits it: infinite. */
+    private double settled(double a) {
         if (jammed() || Math.abs(a) <= c) return 0;
         if (!(b > 0)) return Double.POSITIVE_INFINITY * Math.signum(a);
         return (a - c * Math.signum(a)) / b;
@@ -193,29 +198,44 @@ public final class Network {
     /** Moves the network on by dt seconds. */
     public void step(double dt) {
         double before = w;
-        if (jammed()) {
-            w = 0;
-        } else if (!(inertia > 0)) {
-            w = settled();
+        w = after(a, dt);
+        // At rest nothing is accelerating: friction or the jam holds, and the torques balance.
+        alpha = w != 0 && dt > 0 ? (w - before) / dt : 0;
+    }
+
+    /**
+     * A part's speed a step from now if the outside put this torque on it (N·m at its own speed) in
+     * place of what it puts there now. Nothing moves: for working out what a clutch should push with.
+     */
+    public double ahead(long id, double torque, double dt) {
+        int i = index.get(id);
+        return k[i] * after(a + k[i] * (torque - ext[i]), dt);
+    }
+
+    /** The root's speed dt seconds on with drives summing to this (root units). Always finite. */
+    private double after(double a, double dt) {
+        if (jammed()) return 0;
+        double next;
+        if (!(inertia > 0)) {
+            next = settled(a);
         } else {
             double s = Math.signum(w);
             if (s == 0) {
-                if (Math.abs(a) <= c) {
-                    alpha = 0;
-                    return;
-                }
+                if (Math.abs(a) <= c) return 0;
                 s = Math.signum(a);
             }
-            double next = (inertia * w + dt * (a - c * s)) / (inertia + dt * b);
-            // Friction stops it; it never turns it the other way.
+            next = (inertia * w + dt * (a - c * s)) / (inertia + dt * b);
             if (Math.signum(next) != s) {
-                w = 0;
-                alpha = 0; // held by friction from here: the torques balance, nothing is accelerating
-                return;
+                // Friction stops it; it never turns it the other way.
+                if (Math.abs(a) <= c) return 0;
+                // A drive that beats friction takes it through nought: the rest of the step from
+                // there, friction now against the new turn.
+                double rest = dt * next / (next - w);
+                next = rest * (a + c * s) / (inertia + rest * b);
             }
-            w = next;
         }
-        alpha = dt > 0 ? (w - before) / dt : 0;
+        // A massless network with no drag has nowhere to settle, and a number gone wrong must not spread.
+        return Double.isFinite(next) ? next : 0;
     }
 
     /** The torque a part carries right now (N·m, at its own speed): what the parts beyond it on the tree need. */
@@ -228,7 +248,7 @@ public final class Network {
             double x = towardJam.contains(i) ? a - sa[i] : sa[i];
             return Math.abs(x / k[i]);
         }
-        if (i == 0) return 0; // the root passes nothing on: everything is beyond it
+        if (i == 0) return 0; // the root passes nothing on: everything is beyond it (see carried)
         // Turning, friction pushes against the turn at its full size. At rest it holds: every part's
         // friction takes its share of the drives (in proportion to what it can hold), so the parts
         // between a stalled wheel and what holds it carry the wheel's torque, whichever end is the root.
@@ -261,6 +281,18 @@ public final class Network {
      * carries, each at its own speed (its link to its parent, and each child's). 0 for an unrated part.
      */
     public Map<Long, Double> loads() {
+        int n = parts.length;
+        double[] carried = carried();
+        Map<Long, Double> out = new HashMap<>();
+        for (int i = 0; i < n; i++) {
+            double r = parts[i].rating();
+            out.put(parts[i].id(), r > 0 && !Double.isInfinite(r) ? carried[i] / r : 0);
+        }
+        return out;
+    }
+
+    /** The most torque each part carries (N·m at its own speed): the worst of its link to its parent and each child's. */
+    private double[] carried() {
         refresh();
         int n = parts.length;
         double[] carried = new double[n];
@@ -270,12 +302,16 @@ public final class Network {
             int p = parent[i];
             carried[p] = Math.max(carried[p], t * Math.abs(k[i] / k[p]));
         }
-        Map<Long, Double> out = new HashMap<>();
-        for (int i = 0; i < n; i++) {
-            double r = parts[i].rating();
-            out.put(parts[i].id(), r > 0 && !Double.isInfinite(r) ? carried[i] / r : 0);
-        }
-        return out;
+        return carried;
+    }
+
+    /**
+     * The most torque a part carries across any of its links (N·m at its own speed), rated or not.
+     * Unlike {@link #torque}, the root has one: what its children take from it. It walks the
+     * network, so it's for a reading, not a tick.
+     */
+    public double carried(long id) {
+        return carried()[index.get(id)];
     }
 
     /** A part's torque against its rating; past 1 it breaks. */

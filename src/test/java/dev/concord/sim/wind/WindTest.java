@@ -72,4 +72,23 @@ class WindTest {
         assertEquals(7, Wind.point(Math.toRadians(-45)));
         assertEquals(0, Wind.point(Math.toRadians(350)));
     }
+
+    @Test
+    void sailsSpillWhatAStormAddsButKeepEveryFairWind() {
+        Wind w = new Wind(42);
+        for (double above : new double[]{1, 64, 200}) {
+            double worst = 0;
+            for (int d = 0; d < 400; d++) {
+                for (int i = 0; i < 20; i++) {
+                    // No fair wind is ever cut...
+                    double fair = w.speed(i * 97, i * 31, above, d / 4.0, d * 7 + i, 0, 0);
+                    assertEquals(fair, Wind.taken(fair, above), 1e-12);
+                    // ...and a thunderstorm never gives more than the best fair day.
+                    worst = Math.max(worst, Wind.taken(w.speed(i * 97, i * 31, above, d / 4.0, d * 7 + i, 1, 1), above));
+                }
+            }
+            assertTrue(worst <= Wind.fair(above) + 1e-12);
+            assertTrue(worst > Wind.BREEZY * Wind.height(above) * 0.9, "a storm still blows hard: " + worst);
+        }
+    }
 }

@@ -10,6 +10,14 @@ import java.util.List;
  * once a second loses nothing. A room's walls are one conductance to outside, not a node a block.
  */
 public final class ThermalNetwork {
+    /**
+     * The coldest a body gets (K). Heat taken at a set rate (W) takes no notice of how little the
+     * body has left, so on its own it would run a small body through absolute zero; nothing gets
+     * there, and a body held at the floor has simply given all it had. 1 K rather than 0, as
+     * FluidNetwork keeps its gas, so nothing downstream divides by a temperature of nothing.
+     */
+    public static final double FLOOR = 1;
+
     private final List<double[]> bodies = new ArrayList<>(); // capacity (0: fixed), temperature, heat in
     private final List<double[]> links = new ArrayList<>(); // a, b, conductance
 
@@ -53,7 +61,7 @@ public final class ThermalNetwork {
         return l[2] * (temperature((int) l[0]) - temperature((int) l[1]));
     }
 
-    /** Heat held above absolute zero by the bodies that aren't fixed (J): conserved but for what's put in or reaches a fixed one. */
+    /** Heat held above absolute zero by the bodies that aren't fixed (J): conserved but for what's put in or reaches a fixed one (or was asked of a body at the floor). */
     public double energy() {
         double e = 0;
         for (double[] b : bodies) if (b[0] > 0) e += b[0] * b[1];
@@ -94,6 +102,6 @@ public final class ThermalNetwork {
             }
         }
         new Spd(free, diag, la, lb, lw, count).solve(rhs, x);
-        for (int i = 0; i < n; i++) if (row[i] >= 0) bodies.get(i)[1] += x[row[i]];
+        for (int i = 0; i < n; i++) if (row[i] >= 0) bodies.get(i)[1] = Math.max(FLOOR, bodies.get(i)[1] + x[row[i]]);
     }
 }

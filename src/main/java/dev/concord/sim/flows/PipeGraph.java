@@ -26,12 +26,33 @@ public final class PipeGraph {
         }
     }
 
-    /** A column of tank cells: its floor cell's height, how many cells tall, and what it holds now (kg, K, shares). */
-    public record Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area) {
-        /** A column of tank blocks: a square metre across. */
+    /**
+     * A column of tank cells: its floor cell's height, how many cells tall, and what it holds now (kg, K,
+     * shares); and whether a pipe meets it at the pipe's own height (a tank's wall: one over the water
+     * pours in and draws nothing) or at its floor wherever it touches (a shallow trough).
+     */
+    public record Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area, boolean ports) {
+        /** A column of tank blocks: a square metre across, pipes meeting it where they touch. */
         public Tank(double floorY, double height, double mass, double kelvin, double[] shares) {
-            this(floorY, height, mass, kelvin, shares, 1);
+            this(floorY, height, mass, kelvin, shares, 1, true);
         }
+
+        /** A trough so wide: pipes meet it at its floor. */
+        public Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area) {
+            this(floorY, height, mass, kelvin, shares, area, false);
+        }
+    }
+
+    /**
+     * How far over its tank's floor a pipe (or a pump's stub) at `from` meets the tank cell `at` (m):
+     * the foot of the cell from the side or below (so a pipe on a tank's lowest block drains all of
+     * it, softened from the pipe's middle), its top from above. 0 for a trough.
+     */
+    private static double port(Map<Long, Tank> tanks, Map<Long, Long> tankCells, long from, long at) {
+        Tank t = tanks.get(tankCells.get(at));
+        if (t == null || !t.ports()) return 0;
+        double y = y(at) + (y(from) > y(at) ? 1 : 0);
+        return Math.max(0, y - t.floorY());
     }
 
     /** An intake: the head of water over it (Pa), what that water carries, and its temperature (K). */
@@ -252,6 +273,7 @@ public final class PipeGraph {
                     continue;
                 }
                 int p = inlet ? net.pipe(other, mine, 0.5, pm.bore()) : net.pipe(mine, other, 0.5, pm.bore());
+                if (tankCells.containsKey(q)) net.port(p, other, port(tanks, tankCells, c, q));
                 out.bore.put(p, pm.bore());
                 out.path.put(p, inlet ? List.of(q, c) : List.of(c, q));
             }
@@ -266,6 +288,8 @@ public final class PipeGraph {
             long a = endOf.getOrDefault(r.a(), r.a()), b = endOf.getOrDefault(r.b(), r.b());
             int p = net.pipe(node.get(a), node.get(b), r.length(), r.bore());
             net.roughness(p, 2.6e-4); // cast iron
+            // Into a tank: at the height the pipe meets it, not its floor.
+            if (tankCells.containsKey(r.b()) && endOf.containsKey(r.b())) net.port(p, node.get(b), port(tanks, tankCells, r.a(), r.b()));
             if (r.open() < 1) net.valve(p, r.open());
             out.bore.put(p, r.bore());
             List<Long> cells = new ArrayList<>();

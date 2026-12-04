@@ -21,7 +21,8 @@ import java.util.Optional;
  * straight at the front turns the sails (a sail's torque goes with that squared, so a mill built
  * side-on to the wind gets little). Its stall torque is ½ρv²·Σr over the sails (a sail 1 m², its
  * thrust's lever its distance from the hub), and it freewheels at a tip-speed ratio of
- * {@link #TIP_RATIO}, the drag making the line between. Blocks upwind shelter it. Sails turn
+ * {@link #TIP_RATIO}, the drag making the line between. Blocks upwind shelter it, and its sails
+ * spill what a storm adds over the strongest fair wind ({@link Wind#taken}). Sails turn
  * clockwise seen from the front.
  */
 public class WindmillBlockEntity extends KineticBlockEntity {
@@ -30,7 +31,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
     public static final int MIN = 2, MAX = 16;
     /** How far upwind blocks shelter it (m), and how much one right by it takes off the wind. */
     public static final int SHELTER = 24;
-    public static final double SHELTERED = 0.6;
+    public static final double SHELTERED = 0.4;
     private static final int SAMPLE = 20;
     /** With a fantail: how fast it turns the cap (rad/s at most, the wind side-on at 5 m/s or more). */
     public static final double YAW = 0.1;
@@ -265,7 +266,8 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         // Only what blows straight at the front turns the sails.
         double[] t = Wind.toward(from);
         double facing = -(t[0] * fx + t[1] * fz);
-        double head = v * Math.max(0, facing);
+        // Sails spill what a storm adds over the strongest fair wind here: weather doesn't shear a working mill.
+        double head = Wind.taken(v * Math.max(0, facing), y - level.getSeaLevel());
         double sum = leverSum(arms), tip = arms + 0.5;
         double stall = 0.5 * RHO * head * head * sum;
         // Clockwise seen from the front: about the front's own direction, backwards.

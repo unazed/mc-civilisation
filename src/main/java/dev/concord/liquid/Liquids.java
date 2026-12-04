@@ -25,12 +25,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Liquids in the world (slice 4 of heat, gas and liquids). Every tank and intake anchors a network:
- * the pipes, pipe ports, tanks and intakes joined to it, of one fluid (the first a tank in it holds;
- * water where only intakes or empty tanks say), built with PipeGraph and stepped every tick. Tanks
- * keep what they hold in their block entities (written back every second, bottom up); a tank of
- * another fluid doesn't join. Ends in the air spill; a pipe past its rating bursts. Networks are
- * rebuilt when something in them changes (and every 30 s), an unchanged one carrying on as it was.
+ * Liquids in the world (slice 4 of heat, gas and liquids). Every tank, intake, pump and well head
+ * anchors a network: the pipes, pipe ports, tanks, intakes, pumps, well heads and channels joined to
+ * it, of one fluid (the first a tank in it holds; water where only intakes or empty tanks say), built
+ * with PipeGraph and stepped every tick. Tanks keep what they hold in their block entities (written
+ * back every second, bottom up); a tank of another fluid doesn't join, and nothing joins through it:
+ * it's a network of its own. Ends in the air spill; a pipe past its rating bursts. Networks are
+ * rebuilt when something in them changes (and every 30 s), an unchanged one carrying on as it was
+ * and a changed one keeping its pipes' pressures and flows.
  */
 public final class Liquids {
     private Liquids() {
@@ -39,6 +41,10 @@ public final class Liquids {
     private static final double DT = 0.05;
     private static final int MAX_CELLS = 2048;
     private static final long REBUILD = 600;
+    /** A pipe in a well's shaft joins its water once that stands so far over the pipe's floor (m), and leaves it at its floor. */
+    private static final double JOIN = 0.25;
+    /** How fast a well's own water comes back up to the water around it once it's drawn less (m a second). */
+    private static final double RISE = 0.1;
     /** A pipe's rating (Pa above outside) by bore: thin iron walls, the wider the weaker. */
     public static double rating(double bore) {
         return bore >= 0.1 ? 6e5 : bore >= 0.05 ? 1e6 : 1.6e6;
@@ -56,6 +62,10 @@ public final class Liquids {
         final Map<Long, BlockPos> pumps = new HashMap<>(), wells = new HashMap<>();
         final Map<Long, Double> wellZ = new HashMap<>(), drawn = new HashMap<>();
         final Map<Long, Set<Long>> wet = new HashMap<>();
+        /** Each well's pipes standing over its water (they join when it rises past them), its head whether any pipe's wet or none, and how its ground resisted this second (Pa a kg/s). */
+        final Map<Long, Set<Long>> dry = new HashMap<>();
+        final Map<Long, BlockPos> heads = new HashMap<>();
+        final Map<Long, Double> seeped = new HashMap<>();
         /** Each run of irrigation channels by its key (its least cell), and the run each channel cell is in. */
         final Map<Long, List<Long>> channels = new HashMap<>();
         final Map<Long, Long> channelAt = new HashMap<>();
@@ -86,8 +96,10 @@ public final class Liquids {
     /** Each well head's readings (by dimension and cell: m down to the water, drawing L/s, refilling L/s), and what it drew last second (kg/s). */
     private static final Map<String, dev.concord.heat.Readings> WELL_READINGS = new HashMap<>();
     private static final Map<String, Double> DRAWING = new HashMap<>();
-    /** How far each well's own water stands under the water around it, drawn as hard as it is (m). */
+    /** How far each well's own water stands under the water around it, drawn as hard as it is (m): coming back up at RISE when it's drawn less. */
     private static final Map<String, Double> PULLED = new HashMap<>();
+    /** The wells that gave water last second, by dimension and chunk: they share what its ground gives. */
+    private static final Map<String, Set<String>> BUSY = new HashMap<>();
 
     public static void register(net.neoforged.bus.api.IEventBus bus) {
         bus.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
@@ -102,6 +114,7 @@ public final class Liquids {
             WELL_READINGS.clear();
             DRAWING.clear();
             PULLED.clear();
+            BUSY.clear();
         });
     }
 
@@ -168,6 +181,48 @@ public final class Liquids {
         return out;
     }
 
+    /** Where a well's own water stands (y, m): the water around it, less what it's drawn down by. */
+    private static double stands(ServerLevel level, BlockPos head) {
+        return Wells.level(level, new net.minecraft.world.level.ChunkPos(head)) - PULLED.getOrDefault(wellKey(level, head), 0.0);
+    }
+
+    /** How the ground resists giving a well its water now (Pa a kg/s): its chunk's, shared with the other wells drawing on it. */
+    private static double seep(ServerLevel level, BlockPos head, double density) {
+        var chunk = new net.minecraft.world.level.ChunkPos(head);
+        Set<String> busy = BUSY.get(dev.concord.settlement.SettlementService.dimensionId(level) + "@" + chunk.toLong());
+        int wells = busy == null ? 1 : busy.size() + (busy.contains(wellKey(level, head)) ? 0 : 1);
+        return Wells.seep(level, chunk, density, wells);
+    }
+
+    /**
+     * Each pipe's flow by where it runs (its path's first and last cell; a pump's and a well's seep by
+     * their own cell), for a rebuild to carry over: the same run is the same pipe however the rest changed.
+     */
+    private static void flows(Net n, Map<String, Double> into) {
+        var net = n.b.net;
+        n.b.path.forEach((pipe, path) -> into.put(path.get(0) + ">" + path.get(path.size() - 1), net.flow(pipe)));
+        n.b.pump.forEach((c, pipe) -> into.put("P" + c, net.flow(pipe)));
+        n.b.seep.forEach((c, pipe) -> into.put("W" + c, net.flow(pipe)));
+    }
+
+    private static void carry(Net n, Map<String, Double> flows) {
+        var net = n.b.net;
+        n.b.path.forEach((pipe, path) -> {
+            long a = path.get(0), z = path.get(path.size() - 1);
+            Double q = flows.get(a + ">" + z);
+            if (q != null) net.flow(pipe, q);
+            else if ((q = flows.get(z + ">" + a)) != null) net.flow(pipe, -q); // the same run, found from its other end
+        });
+        n.b.pump.forEach((c, pipe) -> {
+            Double q = flows.get("P" + c);
+            if (q != null) net.flow(pipe, q);
+        });
+        n.b.seep.forEach((c, pipe) -> {
+            Double q = flows.get("W" + c);
+            if (q != null) net.flow(pipe, q);
+        });
+    }
+
     private static long column(BlockPos p) {
         return net.minecraft.world.level.ChunkPos.asLong(p.getX(), p.getZ());
     }
@@ -197,44 +252,60 @@ public final class Liquids {
 
     private static List<Net> build(ServerLevel level, List<Net> old) {
         // What the old networks held goes back to their tanks first, and their pipes' contents are kept by cell.
-        Map<Long, Double> pipePressure = new HashMap<>(), channelMass = new HashMap<>();
+        Map<Long, Double> pipeFilled = new HashMap<>(), channelMass = new HashMap<>();
         Map<String, Net> bySig = new HashMap<>();
+        Map<String, Double> flows = new HashMap<>();
+        Set<Long> wasWet = new HashSet<>();
         if (old != null) for (Net n : old) {
             writeBack(level, n);
             bySig.put(n.sig, n);
+            flows(n, flows);
+            for (Set<Long> w : n.wet.values()) wasWet.addAll(w);
             // A channel run's water is kept by its cells, each its share: runs can join or part.
             for (var e : n.channels.entrySet()) {
                 Integer node = n.b.tank.get(e.getKey());
                 if (node == null) continue;
                 for (long c : e.getValue()) channelMass.put(c, n.b.net.mass(node) / e.getValue().size());
             }
-            // A key cell reads as its own junction: keep its pressure (its volume can change with the layout).
+            // A key cell reads as its own junction: keep how full it is, not its mass (its volume can change
+            // with the layout, and its pressure goes with the one over the other).
             for (var e : n.b.at.entrySet()) {
                 Long c = n.b.cellOf.get(e.getValue()[0]);
-                if (e.getKey().equals(c)) pipePressure.put(c, n.b.net.pressure(e.getValue()[0]));
+                if (e.getKey().equals(c)) pipeFilled.put(c, n.b.net.filled(e.getValue()[0]));
             }
         }
         List<Net> out = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
         Map<Long, Boolean> watch = new HashMap<>();
         WATCH.put(level.dimension(), watch);
-        for (BlockPos anchor : new ArrayList<>(ANCHORS.getOrDefault(level.dimension(), Set.of()))) {
+        // In a fixed order: where two networks could each take a cell, the same one always does.
+        List<BlockPos> anchors = new ArrayList<>(ANCHORS.getOrDefault(level.dimension(), Set.of()));
+        anchors.sort(null);
+        for (BlockPos anchor : anchors) {
             if (seen.contains(cell(anchor)) || !level.isLoaded(anchor)) continue;
             Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
             Map<Long, TankBlockEntity> tankBlocks = new HashMap<>();
             Map<Long, BlockPos> intakeBlocks = new HashMap<>(), pumpBlocks = new HashMap<>();
-            List<TankBlockEntity> order = new ArrayList<>();
             Set<Long> channelCells = new HashSet<>();
             ArrayDeque<BlockPos> queue = new ArrayDeque<>(List.of(anchor));
             seen.add(cell(anchor));
+            // One fluid: the first a tank holds, else water. A tank of another isn't walked into or through:
+            // it's left unseen, for a network of its own.
+            String held = null;
             while (!queue.isEmpty() && pipes.size() + tankBlocks.size() < MAX_CELLS) {
                 BlockPos p = queue.poll();
                 BlockState s = level.getBlockState(p);
                 boolean isTank = level.getBlockEntity(p) instanceof TankBlockEntity;
                 if (isTank) {
                     TankBlockEntity t = (TankBlockEntity) level.getBlockEntity(p);
+                    if (!t.fluid().isEmpty()) {
+                        if (held == null) held = t.fluid();
+                        else if (!t.fluid().equals(held)) {
+                            seen.remove(cell(p));
+                            continue;
+                        }
+                    }
                     tankBlocks.put(cell(p), t);
-                    order.add(t);
                 } else if (level.getBlockEntity(p) instanceof IntakeBlockEntity) {
                     intakeBlocks.put(cell(p), p);
                 } else if (s.getBlock() instanceof PipeBlock pb) {
@@ -282,16 +353,9 @@ public final class Liquids {
                     if (join && seen.add(cell(q))) queue.add(q.immutable());
                 }
             }
-            // One fluid: the first a tank holds, else water.
-            String fluidId = "water";
-            for (TankBlockEntity t : order) if (!t.fluid().isEmpty()) {
-                fluidId = t.fluid();
-                break;
-            }
-            Fluid fluid = Fluids.get(fluidId);
+            final String fid = held == null ? "water" : held;
+            Fluid fluid = Fluids.get(fid);
             if (fluid == null || fluid.gas()) continue;
-            final String fid = fluidId;
-            tankBlocks.values().removeIf(t -> !t.fluid().isEmpty() && !t.fluid().equals(fid));
             if (!fid.equals("water")) intakeBlocks.clear(); // intakes give water
             // Tank columns: stacked tank cells, by their floor.
             Net n = new Net();
@@ -332,7 +396,8 @@ public final class Liquids {
                 pumps.put(e.getKey(), new PipeGraph.Pump(vec(dev.concord.block.PumpBlock.inlet(ps)), vec(dev.concord.block.PumpBlock.outlet(ps)), 0.05));
                 n.pumps.put(e.getKey(), e.getValue());
             }
-            // Wells: a pipe in a well's shaft standing in its water draws from it (fresh water only).
+            // Wells: a pipe in a well's shaft standing in its water draws from it (fresh water only). Its own
+            // water, drawn down as it is: a wet pipe stays wet until that's at its floor, a dry one joins at JOIN over it.
             Map<Long, PipeGraph.Well> wells = new HashMap<>();
             Map<Long, Long> wetPipes = new HashMap<>();
             if (fid.equals("water")) {
@@ -342,16 +407,24 @@ public final class Liquids {
                 for (long c : pipes.keySet()) {
                     BlockPos p = pos(c), head = columns.get(column(p));
                     if (head == null || p.getY() >= head.getY()) continue;
-                    double lv = levels.computeIfAbsent(head, h -> Wells.level(level, new net.minecraft.world.level.ChunkPos(h)));
+                    double own = levels.computeIfAbsent(head, h -> stands(level, h));
                     int bottom = bottoms.computeIfAbsent(head, h -> Wells.bottom(level, h));
-                    if (p.getY() < bottom || p.getY() >= lv) continue; // standing in the water: its floor under the surface
+                    if (p.getY() < bottom) continue;
                     long hc = cell(head);
+                    n.heads.put(hc, head);
+                    if (wasWet.contains(c) ? p.getY() >= own : p.getY() + JOIN > own) { // not standing in the water: its floor isn't under the surface
+                        n.dry.computeIfAbsent(hc, k -> new HashSet<>()).add(c);
+                        continue;
+                    }
                     wetPipes.put(c, hc);
                     n.wet.computeIfAbsent(hc, k -> new HashSet<>()).add(c);
                     if (!wells.containsKey(hc)) {
-                        wells.put(hc, new PipeGraph.Well(lv, null, Wells.seep(level, new net.minecraft.world.level.ChunkPos(head), fluid.density())));
+                        // The well's node is the water around it; its own stands under that by what the ground resists.
+                        double lv = Wells.level(level, new net.minecraft.world.level.ChunkPos(head)), resists = seep(level, head, fluid.density());
+                        wells.put(hc, new PipeGraph.Well(lv, null, resists));
                         n.wells.put(hc, head);
                         n.wellZ.put(hc, lv);
+                        n.seeped.put(hc, resists);
                     }
                 }
             }
@@ -400,13 +473,18 @@ public final class Liquids {
                     same.b.net.temperature(node, t.kelvin());
                     same.b.net.shares(node, t.shares());
                 }
+                same.dry.clear();
+                same.dry.putAll(n.dry);
+                same.heads.putAll(n.heads);
                 out.add(same);
                 continue;
             }
             for (var e : n.b.at.entrySet()) {
-                Double p = pipePressure.get(e.getKey());
-                if (p != null && e.getKey().equals(n.b.cellOf.get(e.getValue()[0]))) n.b.net.pressure(e.getValue()[0], p);
+                Double share = pipeFilled.get(e.getKey());
+                if (share != null && e.getKey().equals(n.b.cellOf.get(e.getValue()[0]))) n.b.net.filled(e.getValue()[0], share);
             }
+            // And each pipe's flow, so a changed network doesn't start from still.
+            carry(n, flows);
             out.add(n);
         }
         return out;
@@ -455,19 +533,25 @@ public final class Liquids {
         if (now % 20 == 0) {
             // Wells say afresh each second what they give: one nothing draws from any more gives nothing.
             String dim = dev.concord.settlement.SettlementService.dimensionId(level) + "@";
+            // Those that gave last second share what their chunk's ground gives this one.
+            BUSY.keySet().removeIf(k -> k.startsWith(dim));
+            for (var e : DRAWING.entrySet()) {
+                if (!e.getKey().startsWith(dim) || e.getValue() < 1e-3) continue;
+                BlockPos head = BlockPos.of(Long.parseLong(e.getKey().substring(dim.length())));
+                BUSY.computeIfAbsent(dim + new net.minecraft.world.level.ChunkPos(head).toLong(), k -> new HashSet<>()).add(e.getKey());
+            }
             DRAWING.keySet().removeIf(k -> k.startsWith(dim));
-            PULLED.keySet().removeIf(k -> k.startsWith(dim));
+            // A well's own water comes back up at RISE; one still drawn says below how far down it's held.
+            PULLED.entrySet().removeIf(e -> e.getKey().startsWith(dim) && e.getValue() <= RISE);
+            PULLED.replaceAll((k, v) -> k.startsWith(dim) ? v - RISE : v);
         }
         for (Net n : nets) {
             pump(level, n);
             n.b.net.step(DT);
             pushed(level, n);
-            for (var e : n.b.well.entrySet()) {
-                // What leaves it less what runs back down it: water rocking in its pipe isn't drawn.
-                Integer seep = n.b.seep.get(e.getKey());
-                double[] io = seep == null ? inOut(n, e.getValue()) : null;
-                n.drawn.merge(e.getKey(), (seep == null ? io[1] - io[0] : n.b.net.flow(seep)) * DT, Double::sum);
-            }
+            // What seeps into each well, less what runs back: water rocking in its pipe isn't drawn.
+            // (Every well has a seep: the ground always resists, Aquifer.seep is never 0.)
+            for (var e : n.b.seep.entrySet()) n.drawn.merge(e.getKey(), n.b.net.flow(e.getValue()) * DT, Double::sum);
             if (now % 20 == 0) {
                 writeBack(level, n);
                 channels(level, n);
@@ -480,6 +564,7 @@ public final class Liquids {
             }
         }
         if (now % 20 == 0) {
+            if (risen(level, nets)) touched(level);
             dev.concord.heat.Flues.sendView(level);
             recordWells(level);
         }
@@ -519,7 +604,7 @@ public final class Liquids {
 
     /**
      * Once a second: what each well gave comes out of its chunk's aquifer, and its water stands where
-     * the aquifer now is. True when a well's water has moved past a pipe (the network's to be built again).
+     * the aquifer now is. True when a well's own water has fallen past a pipe (the network's to be built again).
      */
     private static boolean wells(ServerLevel level, Net n) {
         boolean moved = false;
@@ -534,13 +619,34 @@ public final class Liquids {
             Wells.draw(level, chunk, kg);
             double lv = Wells.level(level, chunk);
             n.b.net.gauge(node, rho * Fluid.G * (lv - n.wellZ.get(e.getKey())));
-            // The ground gives less freely as its store empties; and the well's own water stands under the ground's by what it's drawn.
-            Integer seep = n.b.seep.get(e.getKey()), bore = n.b.wellBore.get(e.getKey());
-            if (seep != null) n.b.net.resistance(seep, Wells.seep(level, chunk, rho));
-            if (bore != null) PULLED.merge(wellKey(level, e.getValue()), Math.max(0, lv - n.wellZ.get(e.getKey()) - n.b.net.gauge(bore) / (rho * Fluid.G)), Math::max);
-            for (long c : n.wet.getOrDefault(e.getKey(), Set.of())) if (FlueGraph.y(c) >= lv) moved = true;
+            // The well's own water stands under the ground's by what it's drawn: what it gave over the second
+            // against how the ground resisted (the second's flow, not the moment's: water rocks in the pipes).
+            double pulled = Math.max(0, kg * n.seeped.getOrDefault(e.getKey(), 0.0) / (rho * Fluid.G));
+            double own = lv - PULLED.merge(wellKey(level, e.getValue()), pulled, Math::max);
+            // The ground gives less freely as its store empties, and to each well as more draw on it.
+            Integer seep = n.b.seep.get(e.getKey());
+            double resists = seep(level, e.getValue(), rho);
+            if (seep != null) n.b.net.resistance(seep, resists);
+            n.seeped.put(e.getKey(), resists);
+            for (long c : n.wet.getOrDefault(e.getKey(), Set.of())) if (FlueGraph.y(c) >= own) moved = true;
         }
         return moved;
+    }
+
+    /**
+     * Once a second, after every well has said how far it's drawn: whether a well's own water has risen
+     * past a pipe standing dry in its shaft (the network's to be built again, with the pipe in the water).
+     */
+    private static boolean risen(ServerLevel level, List<Net> nets) {
+        for (Net n : nets) {
+            for (var e : n.dry.entrySet()) {
+                BlockPos head = n.heads.get(e.getKey());
+                if (head == null || !level.isLoaded(head)) continue;
+                double own = stands(level, head);
+                for (long c : e.getValue()) if (FlueGraph.y(c) + JOIN <= own) return true;
+            }
+        }
+        return false;
     }
 
     private static String wellKey(ServerLevel level, BlockPos head) {

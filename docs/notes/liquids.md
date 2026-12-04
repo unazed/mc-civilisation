@@ -6,9 +6,11 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 ## Networks (`liquid/Liquids`)
 
 - Every tank, intake, pump and well head anchors a network: the pipes, ports, tanks, intakes,
-  pumps, well heads and channels joined to it, of one fluid (the first a tank holds, else water;
-  a tank of another fluid doesn't join). Fluids are data (`liquid/Fluids`,
-  `data/<ns>/concord/fluid/*.json`).
+  pumps, well heads and channels joined to it, of one fluid (the first a tank holds, else water).
+  A tank of another fluid doesn't join and nothing joins through it: the flood stops at it, a pipe
+  against it is a shut end, and it's a network of its own. Anchors are walked in a fixed order, so
+  where two fluids could each take a pipe the same one always does. Fluids are data
+  (`liquid/Fluids`, `data/<ns>/concord/fluid/*.json`).
 - Stepped every tick (0.05 s). Rebuilt when something in it changes and every 30 s; a network whose
   signature is unchanged carries on as it was. Open ends are part of the signature.
 - What rebuilds: placing or breaking a pipe, port, tank, pump, intake, well head or channel (guarded
@@ -16,10 +18,27 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   could spill into going open to shut or back (`Liquids.neighbour`, from `PipeBlock.updateShape`:
   crops, farmland and flowing water beside a pipe don't). An intake's depth is read again each
   second and only moves its node's pressure; it rebuilds only when it goes dry or gets wet.
-- Pipes are always full (no air pockets). A rebuild carries each key junction's pressure over by cell
-  (`FluidNetwork.pressure(node, Pa)`), not its mass: a liquid junction's pressure goes with mass over
-  its own full mass, so the same kilograms in a smaller junction read gigapascals and burst pipes.
+- Pipes are always full (no air pockets). A rebuild carries how full each key junction is over by cell
+  (`FluidNetwork.filled`: mass over its own full mass), not its mass: a liquid junction's pressure
+  goes with that share, so the same kilograms in a smaller junction read gigapascals and burst pipes.
+  It carries each pipe's flow too, as flues do (`Liquids.flows`, `carry`: by a path's first and last
+  cell, either way round; a pump's and a well's seep by their cell), so a changed network doesn't
+  start from still.
+- Liquid can't be pulled under its vapour pressure (`FluidNetwork.VAPOUR`, 2 kPa absolute: about
+  −99 kPa on a gauge). There its column breaks: the junction reads that pressure, held out of the
+  solve like a fixed node, and what it's short of full is a gap that fills before its pressure
+  climbs (mass is still carried exactly). So a pump on a tank run dry stops at −99 kPa and picks up
+  a few seconds after the tank's filled, and a siphon can't lift over a crest about 10 m high: the
+  legs run back down. A gap closes softly, on purpose: the water filling it loses its momentum
+  rather than hammering the pipe.
 - Tanks keep what they hold in their block entities, written back bottom up every second.
+- A pipe meets a tank at the pipe's own height (`FluidNetwork.port`, set by `PipeGraph`: the foot
+  of the cell it touches from the side or below, its top from above; so a pipe on a tank's lowest
+  block still drains all of it). Under the water it's as
+  before. Over it the port is in the air: the tank can be filled through it, against the outside's
+  pressure there (so a pump has to lift the water that high), and nothing is drawn out. Across the
+  port's own width it's throttled like a weir, so an overflow pipe settles the tank at itself.
+  Channels are troughs: pipes meet them at their floor.
 - An end in the air spills, one way: it can't draw. So does a pump's outlet with nothing on it.
 - A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`).
 
@@ -63,10 +82,18 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - A well gives by how far it's drawn down: the ground's water seeps into the well's own
   (`PipeGraph.Well.resistance`) at `Aquifer.given`, (1 + 6 × recharge) kg/s a metre × the share of
   the store left. Drawn hard, its water stands under the water around it and the pump feels that
-  as lift; an emptying store gives less, down to about what refills it however deep the pump.
+  as lift; an emptying store gives less, down to about what refills it.
+- Wells on one chunk share what its ground gives: each well that gave water last second
+  (`Liquids.BUSY`) gets the yield divided by how many did (`Aquifer.seep(…, wells)`), so two wells
+  give no more than one. A well nobody draws from costs the others nothing.
 - A well head sits over a shaft open straight down (pumps don't block it). Pipe cells in its
-  column whose floor is under the water draw from it. The network is rebuilt when the water leaves
-  a pipe.
+  column whose floor is under the well's own water draw from it: the water around it less what
+  it's drawn down by (`Liquids.PULLED`, from what it gave over the last second against the
+  ground's resistance; it comes back up 0.1 m a second once drawn less). A wet pipe leaves when
+  the water is at its floor, a dry one joins when it stands 0.25 m over its floor (`JOIN`), and
+  either rebuilds the network within a second (`Liquids.wells`, `risen`). So a pump can't draw a
+  well down past its lowest pipe: drawn harder than the ground gives at that depth it sucks air,
+  stops, and starts again as the water comes back. To get more, set the pipe deeper.
 - `Wells.water` asks only the generator, never a chunk or the level's biomes, so the claim map's
   survey can work chunks out on its own thread (`Wells.survey`).
 - In a flat world wetness and depth are made up from the seed (farming.md).
@@ -85,5 +112,4 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 - A drained store takes real-world days to refill at these numbers.
 - A pipe's burst can pick no block when the over-pressure sits beside a pump, tank or port.
-- Rebuilds don't carry pipe flows yet, so every changed network restarts still.
 - Still to come: cisterns, the solar still, fluid slots in machines, the washing table, steam.

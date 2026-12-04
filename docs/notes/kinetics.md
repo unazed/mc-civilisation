@@ -15,9 +15,15 @@ must be easy to spot. All numbers are placeholders.
   is O(1) a network; only building or breaking is O(size). A part's torque is what's beyond it on
   the tree (loop links carry nothing).
 - `Kinetics.build` turns parts and links into networks (factors, jams). `Network`: `step` (drag
-  implicit, friction that stops but never reverses), `settled`, `update` in O(1), `torque` per
-  part, `worst` for breaking, `loads` (every part's load: the worst of its links), `join` (momentum
-  kept across a rebuild), `external` and `across` (for couplings).
+  implicit, friction that stops but never reverses; a drive that beats friction takes it through
+  nought within the tick), `settled`, `update` in O(1), `torque` per part (nothing for the root),
+  `carried` (the worst of a part's links, the root's too: what an unrated part's reading shows),
+  `worst` for breaking, `loads` (every part's load: the worst of its links), `join` (momentum kept
+  across a rebuild), `external`, `across` and `ahead` (for couplings).
+- `Kinetics.slip` is a slipping clutch's torque: what brings its two sides to one speed by the end
+  of the tick (each side's own drives, drag and friction counted, through `Network.ahead`), up to
+  its capacity. The full capacity for a whole tick threw a light side past the other, which read
+  as the speeds meeting: it locked, overloaded, let go and chattered.
 - A jammed network holds like an anchor at the jam. At rest, friction holds against the drives in
   proportion to what each part can hold, so a stalled source's torque reaches whatever holds it
   whichever end the tree grew from.
@@ -37,9 +43,11 @@ must be easy to spot. All numbers are placeholders.
 - Couplings (`Coupling`): each belongs to its input side and joins the far axle only while locked;
   `Power.couple` decides each tick before the step, summing slip torques by part before putting them
   on (two clutches on one shaft both count). `ClutchBlock`: right-click toggles; engages
-  slipping (700 N·m across) and locks when the speeds meet; locked, it slips again past capacity, so
-  it's a torque limiter below the cogwheel's 800. `FreewheelBlock`: lets go when power would flow
-  back into its input, locks when the input catches the output. Each change holds 10 ticks.
+  slipping (up to 700 N·m across, `Kinetics.slip`) and locks when the speeds meet or it needs less
+  than its capacity to bring them together; locked, it slips again past capacity, so it's a torque
+  limiter below the cogwheel's 800. `FreewheelBlock`: lets go when power would flow
+  back into its input, locks when the input catches the output. Each change holds 10 ticks. A coupling in a chunk that
+  unloads is forgotten, and met again by the rebuild when it loads.
 - `WallBearingBlock`: the only way power crosses a room's wall (see rooms.md).
   `WallBearingBlock.intoRoom` gives the power going in.
 - Creative `TestEngineBlock` and `TestLoadBlock`: settings in `TestBenchBlockEntity`, typed in
@@ -84,12 +92,15 @@ gaps, strays, anything solid inside), sneak-right-click to take it apart. Paddle
 - `sim/wind/Wind` (pure, seeded): speed = base × local × gust × height. Base 3 to 6 m/s over days,
   × 1.25 in rain, × 1.6 in thunder; local ±6% in patches 384 blocks across; gusts ±4%; height
   (h / 64)^(1/7). One prevailing bearing a world, veering ±30° over days. `power/Winds` reads it off
-  a level (none under a ceiling). It's a survey view on the claim map.
+  a level (none under a ceiling, nor in the End). It's a survey view on the claim map.
 - `WindmillBlock` (hub; front is towards the placer, axle out of the back) and `SailBlock`: four
   equal arms of 2 to 16 sails, assembled like the wheel (`WindmillBlockEntity`). Only wind blowing
   straight at the front turns it: stall ½ρ·head²·Σr, freewheeling at a tip-speed ratio of 3.
   Facing is the player's to find out: the tachometer says the wind it feels, never the angle.
   Shelter: the nearest solid block within 24 m upwind takes up to 40% off. Hub rated 2500 N·m.
+  Sails spill what a storm adds over the strongest fair wind at their height (`Wind.taken`: 6 m/s
+  × 1.06 × 1.04 × height): weather gives more on a calm day but never shears a mill that stands its
+  best fair day. The tachometer still shows the wind that blows.
 - `FantailBlock` right behind the hub: the cap turns to the wind (up to 0.1 rad/s), and the drive
   comes out of the bottom as an upright shaft. The sails then turn round the block in front of the
   hub, which must be clear.
