@@ -178,6 +178,16 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         if (!passes(other)) super.doPush(other);
     }
 
+    /**
+     * Never hurt by a crowd (vanilla's entity cramming: over 24 in one place). Villagers pass through
+     * each other, so a full Town Hall can stack them on one stand spot: with the body cap over 24
+     * they died of it (the rough ground load test lost half of 64 that way).
+     */
+    @Override
+    public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {
+        return source.is(net.minecraft.world.damagesource.DamageTypes.CRAMMING) || super.isInvulnerableTo(source);
+    }
+
     /** Right-click for a quick status line. */
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {

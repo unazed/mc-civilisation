@@ -24,7 +24,7 @@ Done since (not measured yet): `villagersOf` reads a per-settlement index (`bySe
 sorted, unmodifiable roll, dropped when one of its villagers comes, goes, moves or has their
 arrival set, made again on the next ask); and the admin snapshot builds only what the open page
 needs (economy.md). Found and not done: spreading the farm reach check over ticks; staggering the
-100-tick pass by settlement (`TickSchedule`); `Stranded.tick` path-checks every body on one tick. Static caches that belong to
+100-tick pass by settlement (`TickSchedule`, done). Static caches that belong to
 one world are cleared on server stop: each system clears its own in its `register`, the rest in
 `Concord`'s one listener (`Walking`, `Travel`). A time-stamped cache checks `now >= at` too, so a
 second world with an earlier clock doesn't read the first one's entries as fresh.
@@ -38,8 +38,10 @@ settlements 0, Town Hall rooms 25, research 50 (both were on 0 with the pass); o
 liquids' half-second 3 and 13, power's check and stress view 4 and 14, heat 7, liquids' second 18
 (liquids and power were on 0). Block entities' own once-a-second jobs (blower 3, pump 7, wheel and
 windmill 0) still run in their own tick. Goals stay out of it: a running goal is checked every
-other tick by entity id, so never gate one on the game time. Not done: staggering the settlement
-pass by settlement (all settlements still pass on the same tick).
+other tick by entity id, so never gate one on the game time. Each settlement passes at its own
+offset over the 100 ticks (`TickSchedule.passOf`, from its id): with all on one tick, ten of a
+hundred made about 80 ticks a day over 50 ms (the load tests). Not done: splitting one big
+settlement's pass over several ticks.
 
 ## Game tests (`gametest/`)
 
@@ -98,6 +100,30 @@ ends "All N required tests passed". In the game, `/test runall`.
   list per setting) loads, writes back the same lists, and `forgetStructure` clears every setting.
   Built off the world, on an empty `ConcordData`. A new per-structure setting goes in it.
 - The whole run is about a minute (30 tests).
+- Load tests (`StressTests`), only with `-PstressTest` (`-PstressDays`, 3; `-PstressBudget`, 10 ms):
+  a thousand villagers as one settlement, and as ten of a hundred (founded as the game does: a
+  capital, then each with settlers from it, a chunk apart), nothing else built, each its own batch.
+  Each day logs ("stress test ...") heads, bodies, the tick (mean, 99th percentile, worst, ticks
+  over 50 ms) and each `TickSchedule` step's mean and worst run (`TickSchedule.measure`, counting
+  nothing when off). Fails if the mean tick passes the budget. On 2026-12-04, over three days: one
+  of 1000 ran 0.5 to 1.3 ms a tick, worst 81 ms; ten of 100 ran 0.9 to 3.2 ms, worst 126 ms, about
+  80 ticks a day over 50 ms. The worst runs are all the settlements step (75 to 113 ms; nothing else
+  passes 5 ms): every settlement's pass on the same tick. Spread by settlement since; the step's
+  parts are timed too ("pass: stranded", ...).
+  - Rough ground (`stress_rough`, `gametest/Terrain`): one settlement on noise hills over its
+    claim (-PstressSeed, else random and logged), the body cap raised to -PstressBodies (64), every
+    body put down at random, an eighth in walled pits or on sheer mesas. Logs how many can walk to
+    the Town Hall at the start and at the end, and fails if any that started stuck still can't.
+    Any load test fails if villagers die (this one found cramming deaths, villagers.md). On
+    2026-12-04, seed -123643762051774719: 42 could walk home at the start, 8 couldn't (the pits and
+    mesas), 14 not yet on their feet; all 8 rescued; 0.8 to 1.8 ms a tick.
+  - The stranded check asking only bodies that moved took its share of ten of 100 from 12.9% of the
+    server thread to 5.3% (spark). The rest of the pathfinding there is vanilla's: idle strolls and
+    paths recomputed (about 36 s of 183 in that run, which was slower all round than the one
+    before: compare runs from one sitting).
+  - `-PstressSpark` (spark in `run/gametest/mods`) profiles each to `run/gametest/config/spark`.
+    `tools/profile/profile_report.py html OUT.html PROFILE...` makes a page to read them in a
+    browser (set up a local venv first: the script's own help).
 - The tests' world is kept between runs (`run/gametest/world`: the test server has its own folder, since `run/mods` holds client-only dev mods), so a test that founds anything disbands it
   at its end, and clears what an earlier run left before it starts.
 - Not for anything seen (overlays, screens) or real terrain (the room is in a flat world).

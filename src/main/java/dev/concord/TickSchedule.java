@@ -30,7 +30,8 @@ import java.util.function.IntSupplier;
  * named here too, its offset chosen so the dear ones don't land on one tick. Each step gets the
  * level whose tick it is; a step only for the overworld says so.
  *
- * <p>Offsets over the 100-tick pass: the settlement pass 0, Town Hall rooms 25, research 50. Over a
+ * <p>Offsets over the 100-tick pass: each settlement's pass its own (from its id), Town Hall rooms
+ * 25, research 50; the economy's prune 60 of 2400. Over a
  * second: liquids' half-second 3 and 13, power's check 4 and 14, heat 7, liquids' second 18. Power
  * syncs every other tick. Block entities' own once-a-second jobs run in their own tick, before
  * these (blower 3, pump 7, wheel and windmill 0).
@@ -58,10 +59,23 @@ public final class TickSchedule {
     public static final Cadence EVERY_TICK = Cadence.of(1, 0);
     /** How long a settlement's pass is: what it hands out (work, sleep, an unseen villager's time) is this many ticks. */
     public static final int PASS_TICKS = 100;
-    /** A loaded settlement's pass: births, sleep, bodies, homes, jobs and work, walking, productivity, hunger. */
-    public static final Cadence PASS = Cadence.of(PASS_TICKS, 0);
-    /** The economy forgets what belonged to settlements that are gone (a pass tick: 2400 is a multiple of the pass). */
-    public static final Cadence PRUNE = Cadence.of(2400, 0);
+    /**
+     * A loaded settlement's pass: births, sleep, bodies, homes, jobs and work, walking, productivity,
+     * hunger. Each settlement has its own offset over the pass, so settlements don't all pass on one
+     * tick.
+     */
+    public static Cadence passOf(Settlement s) {
+        return Cadence.of(PASS_TICKS, passOffset(s.id()));
+    }
+
+    /** A settlement's offset over the pass: from its id, so it stays put, spread by a multiplicative hash. */
+    static int passOffset(java.util.UUID id) {
+        long h = id.getMostSignificantBits() ^ id.getLeastSignificantBits();
+        return (int) Math.floorMod((h * 0x9E3779B97F4A7C15L) >>> 32, (long) PASS_TICKS);
+    }
+
+    /** The economy forgets what belonged to settlements that are gone (overworld). */
+    public static final Cadence PRUNE = Cadence.of(2400, 60);
     /** Every loaded Town Hall's room checked again, on top of the checks after block changes near one (config). */
     public static final Cadence TOWN_HALLS = new Cadence(() -> ConcordConfig.INTEGRITY_CHECK_TICKS.get(), 25);
     /** How long research's pass is (Research counts each as this many ticks of study). */
@@ -89,6 +103,7 @@ public final class TickSchedule {
             new Step("town halls", TOWN_HALLS, SettlementIntegrity::sweep),
             new Step("calendar", EVERY_TICK, TickSchedule::calendar),
             new Step("research", RESEARCH, TickSchedule::research),
+            new Step("economy prune", PRUNE, TickSchedule::prune),
             new Step("settlements", EVERY_TICK, TickSchedule::settlements),
             new Step("heat", HEAT, dev.concord.heat.Heat::step),
             new Step("liquids", EVERY_TICK, dev.concord.liquid.Liquids::step),
@@ -102,7 +117,37 @@ public final class TickSchedule {
 
     private static void tick(ServerLevel level) {
         long now = level.getGameTime();
-        for (Step s : STEPS) if (s.when().due(now)) s.run().accept(level);
+        java.util.Map<String, long[]> m = measured;
+        for (Step s : STEPS) {
+            if (!s.when().due(now)) continue;
+            if (m == null) {
+                s.run().accept(level);
+                continue;
+            }
+            long t = System.nanoTime();
+            s.run().accept(level);
+            long took = System.nanoTime() - t;
+            long[] a = m.computeIfAbsent(s.name(), k -> new long[3]);
+            a[0] += took;
+            a[1]++;
+            a[2] = Math.max(a[2], took);
+        }
+    }
+
+    /** Each step's time (ns), runs and worst run while measuring is on (the stress tests); null when off, so nothing is counted. */
+    private static volatile java.util.Map<String, long[]> measured;
+
+    /** Starts measuring each step's time afresh, or stops. */
+    public static void measure(boolean on) {
+        measured = on ? new java.util.LinkedHashMap<>() : null;
+    }
+
+    /** What's been measured since measuring started (or last taken): step → {ns, runs, worst run's ns}, in step order; and starts again. */
+    public static java.util.Map<String, long[]> takeMeasured() {
+        java.util.Map<String, long[]> m = measured;
+        if (m == null) return java.util.Map.of();
+        measured = new java.util.LinkedHashMap<>();
+        return m;
     }
 
     /** Which day of the week it is (overworld). */
@@ -110,21 +155,27 @@ public final class TickSchedule {
         if (level.dimension() == Level.OVERWORLD) Shifts.today(level);
     }
 
+    private static void prune(ServerLevel level) {
+        if (level.dimension() == Level.OVERWORLD) dev.concord.settlement.Economy.prune(level.getServer());
+    }
+
     private static void research(ServerLevel level) {
         if (level.dimension() == Level.OVERWORLD) Research.tick(level.getServer());
     }
 
     /**
-     * Every loaded settlement in this level, a settlement at a time: its pass when due, homes again
+     * Every loaded settlement in this level, a settlement at a time: its pass when due (at its own
+     * offset), homes again
      * when a bed was placed or broken, and the economy every tick. A settlement whose Town Hall
      * isn't loaded stands still.
      */
     private static void settlements(ServerLevel level) {
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
-        boolean pass = PASS.due(level.getGameTime());
+        long now = level.getGameTime();
         for (Settlement s : List.copyOf(data.allSettlements())) {
             if (!s.dimension().equals(dim) || !level.isLoaded(s.townHall())) continue; // its time stands still
+            boolean pass = passOf(s).due(now);
             if (pass) pass(level, data, s);
             else if (Homes.takeTouched(s.id())) Homes.refresh(level, data, s); // a bed was placed or broken
             Economy.tick(level, data, s, pass);
@@ -133,15 +184,34 @@ public final class TickSchedule {
 
     /** A settlement's pass, in this order. */
     private static void pass(ServerLevel level, ConcordData data, Settlement s) {
-        Births.tick(level, data, s);
-        Sleep.tick(level, data, s);
-        Villagers.embodyMissing(level, data, s);
+        part("births", () -> Births.tick(level, data, s));
+        part("sleep", () -> Sleep.tick(level, data, s));
+        part("bodies", () -> Villagers.embodyMissing(level, data, s));
         Homes.takeTouched(s.id());
-        Homes.Result homes = Homes.refresh(level, data, s);
-        Homes.checkFromHall(level, data, s, homes.usable()); // beds are judged from the Town Hall alone
-        Stranded.tick(level, data, s);
-        Jobs.tick(level, data, s);
-        Walking.tick(level, data, s);
-        Productivity.update(level, data, s, homes);
+        Homes.Result[] homes = new Homes.Result[1];
+        part("homes", () -> {
+            homes[0] = Homes.refresh(level, data, s);
+            Homes.checkFromHall(level, data, s, homes[0].usable()); // beds are judged from the Town Hall alone
+        });
+        part("stranded", () -> Stranded.tick(level, data, s));
+        part("jobs", () -> Jobs.tick(level, data, s));
+        part("walking", () -> Walking.tick(level, data, s));
+        part("productivity", () -> Productivity.update(level, data, s, homes[0]));
+    }
+
+    /** One part of a settlement's pass, counted as "pass: name" while measuring (the parts are in the settlements step). */
+    private static void part(String name, Runnable run) {
+        java.util.Map<String, long[]> m = measured;
+        if (m == null) {
+            run.run();
+            return;
+        }
+        long t = System.nanoTime();
+        run.run();
+        long took = System.nanoTime() - t;
+        long[] a = m.computeIfAbsent("pass: " + name, k -> new long[3]);
+        a[0] += took;
+        a[1]++;
+        a[2] = Math.max(a[2], took);
     }
 }

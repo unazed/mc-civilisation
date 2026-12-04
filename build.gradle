@@ -101,6 +101,13 @@ neoForge {
             // Its own folder: run/mods holds the client-only dev mods (devMods), which crash a server.
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // The load tests (gametest/StressTests): -PstressTest, with -PstressDays (3) and -PstressBudget (10 ms a tick).
+            systemProperty 'concord.stress', (project.findProperty('stressTest') != null).toString()
+            systemProperty 'concord.stressDays', (project.findProperty('stressDays') ?: '3').toString()
+            systemProperty 'concord.stressBudget', (project.findProperty('stressBudget') ?: '10').toString()
+            systemProperty 'concord.stressSpark', (project.findProperty('stressSpark') != null).toString()
+            systemProperty 'concord.stressSeed', (project.findProperty('stressSeed') ?: '').toString()
+            systemProperty 'concord.stressBodies', (project.findProperty('stressBodies') ?: '64').toString()
         }
 
         data {

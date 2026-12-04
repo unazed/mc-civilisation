@@ -59,6 +59,7 @@ public final class Concord {
             dev.concord.settlement.Travel.forget();
             dev.concord.settlement.Unseen.clear();
             dev.concord.settlement.WorkPlan.clear();
+            dev.concord.settlement.Stranded.clear();
         });
         dev.concord.command.ConcordCommands.register(NeoForge.EVENT_BUS);
     }

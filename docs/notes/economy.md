@@ -27,9 +27,10 @@
   goldens count water as met (`Loyalty.Factors.amenitiesMet`). Shown in People (a factor row) and
   Summary (litres and days at the Hall).
 - The settlement loop is `TickSchedule.settlements` (it was in `Meals`): every tick for each loaded
-  settlement, its pass when due (`TickSchedule.PASS`, every 100 ticks at offset 0: births, sleep,
+  settlement, its pass when due (`TickSchedule.passOf`, every 100 ticks at an offset from its id, so
+  settlements don't all pass on one tick: births, sleep,
   bodies, homes and the Hall's bed reach, stranded, jobs and work, walking, productivity), else its
-  homes again if a bed changed, then `Economy.tick`. The economy's prune is `TickSchedule.PRUNE`.
+  homes again if a bed changed, then `Economy.tick`. The economy's prune is its own step (`TickSchedule.PRUNE`, every 2400 at 60).
 - Day closes are staggered by id (colonies in the first 100 ticks, settlements the next 200).
 - Economy reads stock through a 10 s cache (`Economy.stock`): never scan stockpiles on a hot path.
 - The admin snapshot is built for the page that's open (`sim/AdminPages`). Every settlement comes

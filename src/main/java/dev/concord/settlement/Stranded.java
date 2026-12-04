@@ -28,7 +28,7 @@ import java.util.UUID;
  * their bed is judged from the Town Hall like a simulated villager's.
  */
 public final class Stranded {
-    /** Checks happen every this many of a settlement's 100-tick passes (TickSchedule.PASS). */
+    /** Checks happen every this many of a settlement's 100-tick passes (TickSchedule.passOf). */
     private static final int CHECK_EVERY = 3;
     private static final int FAILS_TO_STRAND = 3;
 
@@ -37,6 +37,26 @@ public final class Stranded {
 
     private static final Map<UUID, Integer> FAILS = new HashMap<>();
     private static final Map<UUID, State> STRANDED = new HashMap<>();
+
+    /**
+     * Where a body last walked back to the Town Hall from, and when. A body still within
+     * {@link #STILL} blocks of there isn't asked again (a path is the dear part) until
+     * {@link #RECHECK} ticks have passed, in case it was walled in while standing still. A body that
+     * moved is asked as before: walking somewhere can take it where it can't walk back from.
+     */
+    private record Seen(BlockPos at, long when) {
+    }
+
+    private static final Map<UUID, Seen> SEEN = new HashMap<>();
+    private static final int STILL = 3;
+    private static final long RECHECK = 3000;
+
+    /** What's kept here belongs to one world (Concord clears it when the server stops). */
+    public static void clear() {
+        FAILS.clear();
+        STRANDED.clear();
+        SEEN.clear();
+    }
 
     private Stranded() {
     }
@@ -78,7 +98,12 @@ public final class Stranded {
             // Too far to plan a path isn't the same as stuck; leave it for when they're closer.
             double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
             if (mob.distanceToSqr(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5) > range * range) continue;
+            Seen seen = SEEN.get(v.id());
+            if (st == null && seen != null && now - seen.when() < RECHECK
+                    && mob.blockPosition().distSqr(seen.at()) <= STILL * STILL) continue; // still where it could walk back from
             boolean ok = Boolean.TRUE.equals(Access.check(mob, mob.getUUID(), hall));
+            if (ok) SEEN.put(v.id(), new Seen(mob.blockPosition(), now));
+            else SEEN.remove(v.id());
             if (ok) {
                 FAILS.remove(v.id());
                 if (st != null) {
@@ -100,6 +125,7 @@ public final class Stranded {
     private static void clear(VillagerRecord v, ConcordVillager mob, Settlement s) {
         STRANDED.remove(v.id());
         FAILS.remove(v.id());
+        SEEN.remove(v.id());
         mob.bind(v, s); // restores the leash to the Town Hall
     }
 

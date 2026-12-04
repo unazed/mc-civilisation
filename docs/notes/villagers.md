@@ -39,6 +39,12 @@ profession:
   (accuracy 0), so what a body can't reach can't be reached unseen. Someone first taken up unseen
   starts by their workplace only if that can be walked to from the Town Hall, else at the Hall.
 
+Stranded (`Stranded`): every third pass a body is asked whether it can walk back to the Town Hall
+(a real path); three noes in a row and the owner is told, and after `strandedGraceTicks` (half a
+day) it's put back at the Hall. A body still within 3 blocks of where it last could walk back from
+isn't asked again for 3000 ticks (a path is the dear part: asking all of them every time was the
+biggest share of the mod's tick with ten settlements); one that moved is asked every time.
+
 ## Professions and jobs
 
 - `sim/Professions` (farmer, workshop, scholar, miner) is the one place each job's names and
@@ -99,4 +105,5 @@ profession:
 - Everything is path-based: a `Destination` is blocks plus stand spots, and only complete paths
   count. Unloaded villagers are judged from the Town Hall's working space.
 - Villagers idle round the Town Hall, or round their farm by day while farming. They don't push or
-  get pushed.
+  get pushed, and aren't hurt by crowding (vanilla's cramming: with the body cap over 24, a full
+  Hall stacked them on one spot and killed them).

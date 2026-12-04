@@ -241,6 +241,13 @@ public final class Economy {
         return 100 + Math.floorMod(s.id().hashCode(), 200);
     }
 
+    /** Forgets what belonged to settlements that are gone (TickSchedule's prune). */
+    public static void prune(net.minecraft.server.MinecraftServer server) {
+        ConcordData data = ConcordData.get(server);
+        EconomyData.get(server).prune(data);
+        STOCK.keySet().removeIf(id -> data.settlement(id).isEmpty());
+    }
+
     public static void tick(ServerLevel level, ConcordData data, Settlement s, boolean pass) {
         EconomyData eco = EconomyData.get(level.getServer());
         SettlementEcon se = eco.settlement(s.id());
@@ -259,13 +266,7 @@ public final class Economy {
         }
         long hour = Math.floorDiv(now - offset, 1000L);
         if (se.history.startHour(hour)) sampleHour(level, data, eco, s, se);
-        if (pass) {
-            accrue(level, data, eco, s);
-            if (dev.concord.TickSchedule.PRUNE.due(now)) {
-                eco.prune(data);
-                STOCK.keySet().removeIf(id -> data.settlement(id).isEmpty());
-            }
-        }
+        if (pass) accrue(level, data, eco, s);
         List<VillagerRecord> due = due(level, data, eco, s, se, now);
         if (!due.isEmpty()) sitting(level, data, eco, s, se, due);
     }
