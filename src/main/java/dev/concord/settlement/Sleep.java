@@ -65,7 +65,7 @@ public final class Sleep {
     }
 
     /** Every pass (100 ticks): each villager's sleep counts on, and whole blocks of it take fatigue off. */
-    static void tick(ServerLevel level, ConcordData data, Settlement s) {
+    public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         double block = ConcordConfig.SLEEP_HOURS.get(), per = ConcordConfig.SLEEP_REST.get();
         for (VillagerRecord v : data.villagersOf(s)) {
             double r = rate(level, data, v);
@@ -73,7 +73,7 @@ public final class Sleep {
                 STRETCH.remove(v.id()); // awake: only whole blocks in one stretch count
                 continue;
             }
-            double before = STRETCH.getOrDefault(v.id(), 0.0), after = before + 100 / 1000.0;
+            double before = STRETCH.getOrDefault(v.id(), 0.0), after = before + dev.concord.TickSchedule.PASS_TICKS / 1000.0;
             STRETCH.put(v.id(), after);
             int blocks = Fatigue.blocksSlept(before, after, block);
             if (blocks > 0) data.setAwake(v, 0); // slept: the next shift starts fresh

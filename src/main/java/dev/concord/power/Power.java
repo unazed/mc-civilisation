@@ -16,7 +16,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayDeque;
@@ -44,7 +43,7 @@ import java.util.Set;
  */
 public final class Power {
     public static final double DT = 0.05;
-    private static final int SYNC = 2, CHECK = 10, STRESS = 10, STRESS_RANGE = 32, STRESS_MAX = 4096;
+    private static final int STRESS_RANGE = 32, STRESS_MAX = 4096;
 
     private static final class Grid {
         final Map<Long, Network> byPos = new HashMap<>();
@@ -85,9 +84,6 @@ public final class Power {
     }
 
     public static void register(IEventBus bus) {
-        bus.addListener(LevelTickEvent.Post.class, e -> {
-            if (e.getLevel() instanceof ServerLevel sl) tick(sl);
-        });
         bus.addListener(ServerStoppedEvent.class, e -> {
             GRIDS.clear();
             PINNED.clear();
@@ -170,16 +166,19 @@ public final class Power {
 
     // ---- the tick ----
 
-    private static void tick(ServerLevel level) {
+    /** Every tick (TickSchedule): the networks step; syncing, checking and the stress view on their cadences. */
+    public static void tick(ServerLevel level) {
         Grid g = GRIDS.get(level.dimension());
         if (g == null) return;
         rebuild(level, g);
         couple(level, g);
         long now = level.getGameTime();
         for (Network n : g.nets) n.step(DT);
-        if (now % SYNC == 0) sync(level, g);
-        if (now % CHECK == 0) check(level, g);
-        if (now % STRESS == 0) stress(level, g);
+        if (dev.concord.TickSchedule.POWER_SYNC.due(now)) sync(level, g);
+        if (dev.concord.TickSchedule.POWER_CHECK.due(now)) {
+            check(level, g);
+            stress(level, g);
+        }
     }
 
     private static void rebuild(ServerLevel level, Grid g) {

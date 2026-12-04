@@ -88,7 +88,7 @@ public final class Unseen {
                 w.plan = plan;
                 w.pass.reset();
             }
-            run(level, data, s, v, w, hands, here != null ? 100 * Walking.workShare(level, data, s, v, here) : 100);
+            run(level, data, s, v, w, hands, here != null ? dev.concord.TickSchedule.PASS_TICKS * Walking.workShare(level, data, s, v, here) : dev.concord.TickSchedule.PASS_TICKS);
         }
     }
 

@@ -24,10 +24,22 @@ Done since (not measured yet): `villagersOf` reads a per-settlement index (`bySe
 sorted, unmodifiable roll, dropped when one of its villagers comes, goes, moves or has their
 arrival set, made again on the next ask); and the admin snapshot builds only what the open page
 needs (economy.md). Found and not done: spreading the farm reach check over ticks; staggering the
-100-tick pass by settlement; `Stranded.tick` path-checks every body on one tick. Static caches that belong to
+100-tick pass by settlement (`TickSchedule`); `Stranded.tick` path-checks every body on one tick. Static caches that belong to
 one world are cleared on server stop: each system clears its own in its `register`, the rest in
 `Concord`'s one listener (`Walking`, `Travel`). A time-stamped cache checks `now >= at` too, so a
 second world with an earlier clock doesn't read the first one's entries as fresh.
+
+## The tick (`TickSchedule`)
+
+Every system's level tick is one listener, `TickSchedule`: named steps in a written order (rooms
+touched, Town Halls, calendar, research, settlements, heat, liquids, power; the order the `register`
+lines used to give them), and every cadence named with an offset. Offsets over the 100-tick pass:
+settlements 0, Town Hall rooms 25, research 50 (both were on 0 with the pass); over a second:
+liquids' half-second 3 and 13, power's check and stress view 4 and 14, heat 7, liquids' second 18
+(liquids and power were on 0). Block entities' own once-a-second jobs (blower 3, pump 7, wheel and
+windmill 0) still run in their own tick. Goals stay out of it: a running goal is checked every
+other tick by entity id, so never gate one on the game time. Not done: staggering the settlement
+pass by settlement (all settlements still pass on the same tick).
 
 ## Game tests (`gametest/`)
 

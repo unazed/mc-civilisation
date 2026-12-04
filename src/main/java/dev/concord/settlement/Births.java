@@ -58,7 +58,7 @@ public final class Births {
     }
 
     /** Every pass: children whose time has come are born into their parent's settlement, and the old die. */
-    static void tick(ServerLevel level, ConcordData data, Settlement s) {
+    public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         age(level, data, s);
         long now = level.getGameTime();
         for (VillagerRecord parent : List.copyOf(data.villagersOf(s))) {

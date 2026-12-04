@@ -113,7 +113,7 @@ public final class Jobs {
         ours.addAll(Workshops.workshopsOf(level, data, s));
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
-            if (w != null && ours.contains(w)) WorkPlan.worked(level, data, s, v, w, 100);
+            if (w != null && ours.contains(w)) WorkPlan.worked(level, data, s, v, w, dev.concord.TickSchedule.PASS_TICKS);
         }
         Unseen.tick(level, data, s);
     }

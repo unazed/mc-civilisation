@@ -230,7 +230,7 @@ public final class Economy {
         eco.villager(v.id()).pointsToday += points;
     }
 
-    // ---- the tick (from Meals, for a loaded settlement) ----
+    // ---- the tick (from TickSchedule, for a loaded settlement) ----
 
     /** Each colony closes its day within the first 100 ticks of the game day, each settlement within the next 200: spread out by id. */
     static long colonyOffset(UUID colony) {
@@ -261,7 +261,7 @@ public final class Economy {
         if (se.history.startHour(hour)) sampleHour(level, data, eco, s, se);
         if (pass) {
             accrue(level, data, eco, s);
-            if (now % 2400 == 0) {
+            if (dev.concord.TickSchedule.PRUNE.due(now)) {
                 eco.prune(data);
                 STOCK.keySet().removeIf(id -> data.settlement(id).isEmpty());
             }

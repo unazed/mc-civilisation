@@ -28,7 +28,7 @@ public final class Shifts {
         return Timetables.standard(ConcordConfig.DAY_START.get(), ConcordConfig.FATIGUE_BASELINE.get(), ConcordConfig.MEAL_HOUR.get());
     }
 
-    /** The day of the week it is (0 to 6, from 06:00): kept by Meals every tick, for code without a level. */
+    /** The day of the week it is (0 to 6, from 06:00): kept by TickSchedule every tick, for code without a level. */
     private static volatile int today;
 
     public static int today() {
@@ -42,7 +42,7 @@ public final class Shifts {
         return dayTime;
     }
 
-    static void today(ServerLevel overworld) {
+    public static void today(ServerLevel overworld) {
         dayTime = overworld.getDayTime();
         today = Timetables.day(dayTime);
     }

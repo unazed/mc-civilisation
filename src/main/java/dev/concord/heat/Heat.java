@@ -11,7 +11,6 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -84,9 +83,6 @@ public final class Heat {
 
     public static void register(IEventBus bus) {
         Flues.register(bus);
-        bus.addListener(LevelTickEvent.Post.class, e -> {
-            if (e.getLevel() instanceof ServerLevel sl && sl.getGameTime() % 20 == 7) step(sl);
-        });
         bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
             BODIES.clear();
             FLOWS.clear();
@@ -246,7 +242,8 @@ public final class Heat {
                 && !ROOM_T.containsKey(r.key) && !ROOM_SMOKE.containsKey(r.key));
     }
 
-    private static void step(ServerLevel level) {
+    /** Once a second (TickSchedule.HEAT). */
+    public static void step(ServerLevel level) {
         sweep(level);
         Set<BlockPos> at = BODIES.get(level.dimension());
         if (at == null || at.isEmpty()) {

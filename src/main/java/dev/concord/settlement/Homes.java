@@ -126,7 +126,7 @@ public final class Homes {
     }
 
     /** Whether a settlement's beds changed since this was last asked. */
-    static boolean takeTouched(UUID settlement) {
+    public static boolean takeTouched(UUID settlement) {
         return TOUCHED.remove(settlement);
     }
 

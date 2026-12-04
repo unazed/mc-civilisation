@@ -13,7 +13,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,7 +35,6 @@ public final class SettlementIntegrity {
     public static void register(IEventBus gameBus) {
         gameBus.addListener(SettlementIntegrity::onBreak);
         gameBus.addListener(SettlementIntegrity::onPlace);
-        gameBus.addListener(SettlementIntegrity::onLevelTick);
     }
 
     private static void onBreak(BlockEvent.BreakEvent event) {
@@ -76,24 +74,24 @@ public final class SettlementIntegrity {
                 .ifPresent(s -> PENDING.computeIfAbsent(dim, k -> new HashSet<>()).add(s.id()));
     }
 
-    private static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
-            return;
-        }
+    /** Every tick (TickSchedule): the Town Halls whose rooms had a block change near them are checked again. */
+    public static void touched(ServerLevel level) {
         ConcordData data = ConcordData.get(level.getServer());
-        String dim = SettlementService.dimensionId(level);
-
-        Set<UUID> pending = PENDING.remove(dim);
+        Set<UUID> pending = PENDING.remove(SettlementService.dimensionId(level));
         if (pending != null) {
             for (UUID id : pending) {
                 data.settlement(id).ifPresent(s -> recheck(level, data, s));
             }
         }
-        if (level.getGameTime() % ConcordConfig.INTEGRITY_CHECK_TICKS.get() == 0) {
-            for (Settlement s : data.allSettlements().stream().filter(s -> s.dimension().equals(dim)).toList()) {
-                if (level.isLoaded(s.townHall())) {
-                    recheck(level, data, s);
-                }
+    }
+
+    /** Now and then (TickSchedule.TOWN_HALLS): every loaded Town Hall's room is checked again. */
+    public static void sweep(ServerLevel level) {
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        for (Settlement s : data.allSettlements().stream().filter(s -> s.dimension().equals(dim)).toList()) {
+            if (level.isLoaded(s.townHall())) {
+                recheck(level, data, s);
             }
         }
     }

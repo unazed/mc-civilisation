@@ -106,6 +106,10 @@ for a system before working on it**, and keep it up to date as you change that s
   and cap, mix, links, draws, rules, sent, allowed imports, mine target, import plan) is a field of
   `ConcordData.Kept`, so `forgetStructure` (a controller broken, a settlement disbanded) is one
   removal. A new setting is a field there plus its save list; the save layout is a list per setting.
+- **The server tick is `TickSchedule`** (`dev.concord`): named steps run in a written order (Town
+  Hall rooms, calendar, research, settlements, heat, liquids, power), and every cadence is named
+  there with its offset spread over the pass. A system that ticks adds a step and a cadence there,
+  never its own `LevelTickEvent` listener or `% N`.
 - **Never scan stockpiles on a hot path**: read stock through `Economy.stock`'s cache.
 - **Screens refresh every second** (`RefreshPayload`); market history and reading charts are
   fetched on demand, never pushed in a snapshot.

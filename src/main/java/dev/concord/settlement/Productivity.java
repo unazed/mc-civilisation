@@ -91,7 +91,7 @@ public final class Productivity {
         if (f != v.fatigue()) data.rested(v, f);
     }
 
-    static void update(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
+    public static void update(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
         long day = Math.floorDiv(level.getDayTime(), 24000L);
         Fatigue.Params p = ConcordConfig.fatigue();
         Loyalty.Effects effects = ConcordConfig.loyaltyEffects();

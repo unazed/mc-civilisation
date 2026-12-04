@@ -32,8 +32,8 @@ profession:
   `sim/Professions`; the structure's profession is `Jobs.worked` (the kind's).
 - **With a body:** `entity/WorkGoal`, one goal for all three: walks (`Access.path`, stand spots,
   accuracy 0), arrives, hides a miner, learns from hauling walks.
-- **Without:** `Unseen.tick` (from `Jobs.tick`) gives each villager not in person their pass:
-  100 ticks less the shift's walking share (`Walking.workShare`), or 100 off shift with a load.
+- **Without:** `Unseen.tick` (from `Jobs.tick`, in the settlement pass: `TickSchedule`) gives each
+  villager not in person their pass: `TickSchedule.PASS_TICKS` (100) ticks less the shift's walking share (`Walking.workShare`), or 100 off shift with a load.
   `sim/Pass` spends it (walks carried over passes, time in 20-tick pieces, a step a tick, 64 steps
   at most). A walk is `Walking.walk`: the path a body would take to the place's own stand spots
   (accuracy 0), so what a body can't reach can't be reached unseen. Someone first taken up unseen

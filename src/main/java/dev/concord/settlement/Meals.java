@@ -12,16 +12,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
- * The periodic pass for loaded settlements (bodies, homes, jobs, productivity every 100 ticks)
- * and food values. Eating itself is in Economy: villagers sit down to meals by their timetables.
- * A settlement whose Town Hall isn't loaded stands still.
+ * Food values: what an item is worth to eat. Eating itself is in Economy (villagers sit down to
+ * meals by their timetables); the settlement pass is in TickSchedule.
  */
 public final class Meals {
     /** Whether an item smelts into another food, i.e. it's uncooked. Cleared when recipes reload. */
@@ -31,45 +28,7 @@ public final class Meals {
     }
 
     public static void register(IEventBus bus) {
-        bus.addListener(LevelTickEvent.Post.class, e -> {
-            if (e.getLevel() instanceof ServerLevel level) tick(level);
-        });
         bus.addListener(net.neoforged.neoforge.event.AddReloadListenerEvent.class, e -> UNCOOKED.clear());
-    }
-
-    private static void tick(ServerLevel level) {
-        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
-            Shifts.today(level);
-            Research.tick(level.getServer(), level.getGameTime());
-        }
-        ConcordData data = ConcordData.get(level.getServer());
-        String dim = SettlementService.dimensionId(level);
-        boolean embodyTick = level.getGameTime() % 100 == 0;
-        for (Settlement s : List.copyOf(data.allSettlements())) {
-            if (!s.dimension().equals(dim) || !level.isLoaded(s.townHall())) continue; // its time stands still
-            if (embodyTick) {
-                Births.tick(level, data, s);
-                Sleep.tick(level, data, s);
-                Villagers.embodyMissing(level, data, s);
-                Homes.takeTouched(s.id());
-                Homes.Result homes = Homes.refresh(level, data, s);
-                checkReach(level, data, s, homes);
-                Stranded.tick(level, data, s);
-                Jobs.tick(level, data, s);
-                Walking.tick(level, data, s);
-                Productivity.update(level, data, s, homes);
-            }
-            if (!embodyTick && Homes.takeTouched(s.id())) Homes.refresh(level, data, s); // a bed was placed or broken
-            Economy.tick(level, data, s, embodyTick);
-        }
-    }
-
-    /**
-     * Re-checks (when stale) that each embodied villager can still walk to their bed from where
-     * they are, and that the Town Hall can reach every usable bed (standing in for unloaded villagers).
-     */
-    private static void checkReach(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
-        Homes.checkFromHall(level, data, s, homes.usable()); // beds are judged from the Town Hall alone
     }
 
     // ---- food values ----

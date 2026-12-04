@@ -30,10 +30,11 @@ import java.util.Set;
 /**
  * Colony research: points from a base rate plus worked Study Desks (by day, times the scholar's
  * skill), split between available techs by share, sped up by samples where switched on. Runs
- * every 100 ticks.
+ * every 100 ticks (TickSchedule.RESEARCH).
  */
 public final class Research {
-    private static final int PASS = 100;
+    /** How many ticks a pass counts for: as often as TickSchedule runs it. */
+    private static final int PASS = dev.concord.TickSchedule.RESEARCH_TICKS;
 
     private Research() {
     }
@@ -90,9 +91,8 @@ public final class Research {
 
     // ---- the tick ----
 
-    /** Called every tick for the overworld; does a pass every 100 ticks. */
-    public static void tick(MinecraftServer server, long gameTime) {
-        if (gameTime % PASS != 0) return;
+    /** Research's pass (TickSchedule.RESEARCH, for the overworld). */
+    public static void tick(MinecraftServer server) {
         ConcordData data = ConcordData.get(server);
         for (Colony c : List.copyOf(data.allColonies())) {
             double points = ConcordConfig.RESEARCH_BASE.get() * PASS / 24000.0;

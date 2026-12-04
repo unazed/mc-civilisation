@@ -73,9 +73,6 @@ public final class Liquids {
     }
 
     public static void register(net.neoforged.bus.api.IEventBus bus) {
-        bus.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
-            if (e.getLevel() instanceof ServerLevel sl) step(sl);
-        });
         bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
             GRIDS.clear();
             Wells.clear();
@@ -176,14 +173,16 @@ public final class Liquids {
 
     // ---- the tick ----
 
-    private static void step(ServerLevel level) {
+    /** Every tick (TickSchedule), with a second's and a half-second's work on their own cadences. */
+    public static void step(ServerLevel level) {
         Grid g = grid(level);
         long now = level.getGameTime();
+        boolean second = dev.concord.TickSchedule.LIQUID_SECOND.due(now), half = dev.concord.TickSchedule.LIQUID_HALF.due(now);
         if (g.nets == null || now - g.built > REBUILD) rebuildAll(level, g);
         else if (!g.dirty.isEmpty() || !g.stale.isEmpty()) rebuildChanged(level, g);
         List<LiquidNet> nets = g.nets;
         List<BlockPos> burst = new ArrayList<>();
-        if (now % 20 == 0) WellDraws.second(level);
+        if (second) WellDraws.second(level);
         for (LiquidNet n : nets) {
             LiquidSteps.pump(level, n);
             n.b.net.step(LiquidSteps.DT);
@@ -191,18 +190,18 @@ public final class Liquids {
             // What seeps into each well, less what runs back: water rocking in its pipe isn't drawn.
             // (Every well has a seep: the ground always resists, Aquifer.seep is never 0.)
             for (var e : n.b.seep.entrySet()) n.drawn.merge(e.getKey(), n.b.net.flow(e.getValue()) * LiquidSteps.DT, Double::sum);
-            if (now % 20 == 0) {
+            if (second) {
                 LiquidStores.writeBack(level, n);
                 LiquidSteps.channels(level, n);
                 LiquidReadouts.record(level, n);
                 if (WellDraws.wells(level, n) | LiquidSteps.intakes(level, n)) g.stale.add(n);
             }
-            if (now % 10 == 0) {
+            if (half) {
                 LiquidSteps.spills(level, n);
                 burst.addAll(LiquidSteps.bursts(n));
             }
         }
-        if (now % 20 == 0) {
+        if (second) {
             g.stale.addAll(WellDraws.risen(level, nets));
             dev.concord.heat.Flues.sendView(level);
             WellDraws.record(level, g.anchors);
