@@ -82,7 +82,10 @@ ends "All N required tests passed". In the game, `/test runall`.
     cap is global. The mock player goes before the tick runs (its connection takes no mod payloads:
     a survey's lore would crash the server). A stockpile container holds one good, so a stockpile
     with one container throws away a harvest's seed once the wheat has it.
-- The whole run is about a minute (29 tests).
+- `DataTests`: a save in the layout from before each structure's settings were kept together (a
+  list per setting) loads, writes back the same lists, and `forgetStructure` clears every setting.
+  Built off the world, on an empty `ConcordData`. A new per-structure setting goes in it.
+- The whole run is about a minute (30 tests).
 - The tests' world is kept between runs (`run/world`), so a test that founds anything disbands it
   at its end, and clears what an earlier run left before it starts.
 - Not for anything seen (overlays, screens) or real terrain (the room is in a flat world).

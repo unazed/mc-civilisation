@@ -201,7 +201,7 @@ public final class SettlementService {
                     net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(each.dimension())));
             if (level != null) Villagers.removeBodies(level, data, each);
             DebugLog.log(server, "settlement", "Disbanded " + each.name() + " (" + data.villagersOf(each).size() + " villager(s))");
-            data.setMarks(each.dimension(), each.townHall(), List.of());
+            data.forgetStructure(each.dimension(), each.townHall()); // its name, links and rules go with its marks
             ChunkLoading.release(server, each);
             data.removeSettlement(each);
         }

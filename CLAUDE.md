@@ -102,6 +102,10 @@ for a system before working on it**, and keep it up to date as you change that s
 - **Everything is path-based.** Only complete paths to stand spots count.
 - **Pure logic goes in `sim/`** with tests; the game side adapts it.
 - **Nothing is stored inside a worked structure** but what its workers hold and its machines hold.
+- **A structure's settings are one record**: everything kept per controller (marks, name, priority
+  and cap, mix, links, draws, rules, sent, allowed imports, mine target, import plan) is a field of
+  `ConcordData.Kept`, so `forgetStructure` (a controller broken, a settlement disbanded) is one
+  removal. A new setting is a field there plus its save list; the save layout is a list per setting.
 - **Never scan stockpiles on a hot path**: read stock through `Economy.stock`'s cache.
 - **Screens refresh every second** (`RefreshPayload`); market history and reading charts are
   fetched on demand, never pushed in a snapshot.
