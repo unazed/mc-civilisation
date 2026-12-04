@@ -93,4 +93,47 @@ public final class FlueFlood {
         }
         return new Found(flues, fires);
     }
+
+    /**
+     * Every flue and firebox joined to any of some seeds: what the floods from fireboxes among them
+     * could reach (they never leave it, and no flood from outside comes in), so the networks there
+     * can be found again on their own. Seeds with nothing on them are passed over. Null if it's more
+     * than max cells.
+     */
+    public static Set<Long> reach(Iterable<Long> seeds, World world, int max) {
+        Map<Long, At> known = new java.util.HashMap<>();
+        Set<Long> out = new LinkedHashSet<>();
+        ArrayDeque<Long> queue = new ArrayDeque<>();
+        java.util.function.LongFunction<At> w = c -> {
+            if (known.containsKey(c)) return known.get(c);
+            At a = world.at(c);
+            known.put(c, a);
+            return a;
+        };
+        for (long s : seeds) if (!out.contains(s) && w.apply(s) != null) {
+            out.add(s);
+            queue.add(s);
+        }
+        while (!queue.isEmpty()) {
+            if (out.size() > max) return null;
+            long p = queue.poll();
+            At at = w.apply(p);
+            for (int i = 0; i < 6; i++) {
+                long q = Cells.side(p, i);
+                if (out.contains(q)) continue;
+                At o = w.apply(q);
+                if (o == null || at.firebox && o.firebox) continue;
+                // A flue and a firebox join where the flue's open toward it and it isn't the firebox's mouth;
+                // two flues where both are open to each other.
+                boolean joined = at.firebox ? o.open(i ^ 1) && at.front != q
+                        : o.firebox ? at.open(i) && o.front != p
+                        : at.open(i) && o.open(i ^ 1);
+                if (joined) {
+                    out.add(q);
+                    queue.add(q);
+                }
+            }
+        }
+        return out;
+    }
 }

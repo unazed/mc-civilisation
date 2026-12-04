@@ -66,7 +66,7 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
   wrench opens and shuts the rest: liquids.md); a pipe against
   any block feeds it; it holds 50 kg a block and spills past that; its blocks show water (`WET`).
 - It waters every settlement plot within 4 blocks. Each plot's tick takes 1/32 of the water in the
-  nearest wet run (`Liquids.takeFromChannel`), so a run holds about a minute of what it's fed and
+  nearest wet run (`LiquidStores.takeFromChannel`), so a run holds about a minute of what it's fed and
   its plots share that, needed or not. The pipe's valve and the pump's speed set how much.
 - Placeholder recipe (2 bricks, a clay ball) and vanilla terracotta.
 

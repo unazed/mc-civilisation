@@ -127,7 +127,7 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     public boolean turn(Level level, BlockPos pos, BlockState state, net.minecraft.core.Direction side, Player player) {
         if (side.getAxis() == net.minecraft.core.Direction.Axis.Y || state.getValue(FACING) == side) return true; // nothing to do, and its screen stays shut
         level.setBlock(pos, state.setValue(FACING, side), 3);
-        dev.concord.heat.Flues.touched(level);
+        dev.concord.heat.Flues.changed(level, pos);
         return true;
     }
 
@@ -140,7 +140,7 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
-        if (!old.is(this)) dev.concord.heat.Flues.touched(level);
+        if (!old.is(this)) dev.concord.heat.Flues.changed(level, pos);
     }
 
     /** Broken: what it held falls out. */
@@ -151,7 +151,7 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
         }
         if (!state.is(newState.getBlock())) {
             dev.concord.settlement.Workshops.changed();
-            dev.concord.heat.Flues.touched(level);
+            dev.concord.heat.Flues.changed(level, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

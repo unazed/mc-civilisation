@@ -58,8 +58,8 @@ public class PipeBlock extends ConduitBlock {
     }
 
     @Override
-    protected void touched(Level level) {
-        dev.concord.liquid.Liquids.touched(level);
+    protected void touched(Level level, BlockPos pos) {
+        dev.concord.liquid.Liquids.changed(level, pos);
     }
 
     @Override

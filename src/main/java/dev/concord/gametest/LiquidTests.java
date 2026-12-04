@@ -60,4 +60,57 @@ public final class LiquidTests {
             helper.succeed();
         });
     }
+
+    private static final BlockPos LEFT = new BlockPos(1, 2, 3), RIGHT = new BlockPos(5, 2, 3);
+
+    /**
+     * Two networks side by side, a full tank and an empty one each with a capped pipe on it: nothing
+     * crosses. A pipe laid between them, the caps opened to it, makes them one, and the water goes over.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 500)
+    public static void aPipeLaidBetweenTwoNetworksJoinsThem(GameTestHelper helper) {
+        Build.tank(helper, LEFT, 1000);
+        Build.tank(helper, RIGHT, 0);
+        Build.pipe(helper, LEFT.east(), Direction.WEST);
+        Build.pipe(helper, RIGHT.west(), Direction.EAST);
+        helper.runAfterDelay(60, () -> {
+            Build.between(helper, "the empty tank's water before the pipe's laid", Build.water(helper, RIGHT), 0, 0.5);
+            Build.pipe(helper, LEFT.east(), Direction.WEST, Direction.EAST);
+            Build.pipe(helper, RIGHT.west(), Direction.WEST, Direction.EAST);
+            Build.pipe(helper, LEFT.east(2), Direction.WEST, Direction.EAST);
+        });
+        helper.runAfterDelay(360, () -> {
+            double left = Build.water(helper, LEFT), right = Build.water(helper, RIGHT);
+            Build.between(helper, "the empty tank's water once they're joined", right, 50, 1000);
+            Build.between(helper, "the water in both tanks", left + right, 985, 1001);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * One network, a full tank piped to an empty one, split by the wrench shutting the pipe between
+     * them: the water that went over stays, and no more follows.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 500)
+    public static void aNetworkShutInTwoStopsFlowing(GameTestHelper helper) {
+        Build.tank(helper, LEFT, 1000);
+        Build.tank(helper, RIGHT, 0);
+        for (int x = 1; x <= 3; x++) Build.pipe(helper, LEFT.east(x), Direction.WEST, Direction.EAST);
+        double[] then = new double[1];
+        helper.runAfterDelay(100, () -> {
+            BlockPos at = helper.absolutePos(LEFT.east());
+            var state = helper.getLevel().getBlockState(at);
+            ((dev.concord.block.PipeBlock) state.getBlock()).turn(helper.getLevel(), at, state, Direction.EAST, null);
+        });
+        helper.runAfterDelay(160, () -> {
+            then[0] = Build.water(helper, RIGHT);
+            Build.between(helper, "the water that went over before it was shut", then[0], 5, 990);
+        });
+        helper.runAfterDelay(300, () -> {
+            double right = Build.water(helper, RIGHT);
+            Build.between(helper, "the water that came over after it was shut (kg)", right - then[0], -2, 2);
+            Build.between(helper, "the water in both tanks", Build.water(helper, LEFT) + right, 985, 1001);
+            helper.succeed();
+        });
+    }
 }

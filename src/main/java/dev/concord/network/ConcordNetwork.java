@@ -109,8 +109,8 @@ public final class ConcordNetwork {
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
                         case "granary" -> dev.concord.settlement.Granary.refresh(player, level, payload.pos());
                         case "heat" -> dev.concord.heat.Heat.sendReading(player, level, payload.pos(), false);
-                        case "tank" -> dev.concord.liquid.Liquids.sendTank(player, level, payload.pos(), false);
-                        case "well" -> dev.concord.liquid.Liquids.sendWell(player, level, payload.pos(), false);
+                        case "tank" -> dev.concord.liquid.LiquidReadouts.sendTank(player, level, payload.pos(), false);
+                        case "well" -> dev.concord.liquid.WellDraws.sendWell(player, level, payload.pos(), false);
                         case "gauge" -> dev.concord.heat.Flues.sendReading(player, level, payload.pos(), false);
                         default -> {
                         }

@@ -5,6 +5,13 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 ## Networks (`liquid/Liquids`)
 
+- The package, split by job: `Liquids` (anchors, what changed, the rebuilds and the tick),
+  `LiquidGraphs` (reading the blocks into a `PipeGraph`, carrying an old network over),
+  `LiquidSteps` (pumps, intakes, channels' wet flag, spills, bursts), `LiquidStores` (tanks written
+  back; what settlements take: `takeFromChannel`, `freshIn`, `drawFresh`), `LiquidReadouts` (the
+  gauge, tank screen, charts, the flue view's pipes), `WellDraws` (wells' second, their screen),
+  `LiquidNet` (one network as kept).
+
 - **Nothing joins by itself** (the owner's call, after GregTech's pipes). A pipe has six sides, each
   open or shut (its blockstate's flags, `PipeBlock.sides`). Set down it opens toward what it was set
   against if that joins it (else toward what joins it on the placer's side: the pipe before it, laid
@@ -27,20 +34,33 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   against it is a shut end, and it's a network of its own. Anchors are walked in a fixed order, so
   where two fluids could each take a pipe the same one always does. Fluids are data
   (`liquid/Fluids`, `data/<ns>/concord/fluid/*.json`).
-- Stepped every tick (0.05 s). Rebuilt when something in it changes and every 30 s; a network whose
-  signature is unchanged carries on as it was, and isn't built again to find that out (the
-  signature is what it's built from: cells, tanks, pumps and which way they face, wet well pipes,
-  channel runs, and which cells round its ends are open). A changed one keeps its pipes' flows and
-  its gauges' charts by place (`sim/flows/Carry`), not by node number.
+- Stepped every tick (0.05 s). Only what a change touched is built again, as Power does
+  (`Liquids.changed(level, pos)` marks the place; `sim/flows/Rebuilds` says what that takes apart):
+  the networks at the place and beside it (`byCell`, every cell a flood took), and any network asking
+  (an intake gone dry, a well's water past a pipe), then every network sharing a stretch of joined
+  cells with those (`PipeFlood.reach`: what any flood from in there could take, through a tank of
+  another fluid too), until none is left out. The anchors in that stretch are flooded again in the
+  level's order, which is exactly what a level-wide rebuild makes of it: no flood from outside comes
+  in. So a pipe laid between two networks makes one, and one taken out (or shut with the wrench)
+  leaves two; networks elsewhere aren't touched. `RebuildsTest` changes random worlds a cell at a
+  time and checks against flooding everything again. A stretch past 16384 cells, and every 30 s
+  whatever happened, the whole level is built again (the safety net: it has caught real misses).
+- A network whose signature is unchanged carries on as it was, and isn't built again to find that out
+  (the signature is what it's built from: cells, tanks, pumps and which way they face, wet well
+  pipes, channel runs, and which cells round its ends are open). A changed one keeps its pipes'
+  flows and its gauges' charts by place (`sim/flows/Carry`), not by node number.
 - What rebuilds: placing or breaking a pipe, port, tank, pump, intake, well head or channel (guarded
-  with `old.is(this)`, so property changes don't), a pump turned, a valve stepped, and a cell an end
-  could spill into going open to shut or back (`Liquids.neighbour`, from `PipeBlock.updateShape`:
-  crops, farmland and flowing water beside a pipe don't). An intake's depth is read again each
-  second and only moves its node's pressure; it rebuilds only when it goes dry or gets wet.
+  with `old.is(this)`, so property changes don't), an anchor loading or unloading, a pump turned, a
+  valve stepped, a side opened or shut, a tank set to run over, and a cell an end could spill into
+  going open to shut or back (`Liquids.neighbour`, from `PipeBlock.updateShape`, asks the networks
+  beside the cell, each of which keeps what it found there: crops, farmland and flowing water beside
+  a pipe don't). An intake's depth is read again each second and only moves its node's pressure; it
+  rebuilds only when it goes dry or gets wet. Anything new that changes a network calls
+  `Liquids.changed` with its place: there's no level-wide "touched" any more.
 - Pipes are always full (no air pockets). A rebuild carries how full each key junction is over by cell
   (`FluidNetwork.filled`: mass over its own full mass), not its mass: a liquid junction's pressure
   goes with that share, so the same kilograms in a smaller junction read gigapascals and burst pipes.
-  It carries each pipe's flow too, as flues do (`Liquids.flows`, `carry`: by a path's first and last
+  It carries each pipe's flow too, as flues do (`LiquidGraphs.flows`, `carry`: by a path's first and last
   cell, either way round; a pump's and a well's seep by their cell), so a changed network doesn't
   start from still.
 - Liquid can't be pulled under its vapour pressure (`FluidNetwork.VAPOUR`, 2 kPa absolute: about
@@ -71,6 +91,9 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   counted once (`PipeGraph`, through `sim/flows/Runs`, as flues' dampers). Before, a run took only
   its tightest valve, so two half-open valves in a row passed as much as one.
 - A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`).
+- A network carried on unchanged now takes the intakes its flood found afresh: an intake set down
+  dry beside one used to be missed for good (dry intakes aren't in the signature), and never joined
+  when the water came.
 
 ## Blocks
 
@@ -93,7 +116,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - `WellBlock`: a well head, a riser. Pipes join it only above and below, so a pump on top draws up
   through it.
 - `ChannelBlock`: an irrigation channel (farming.md). A run of them is an open trough in the
-  network (`Net.channels`), no block entity.
+  network (`LiquidNet.channels`), no block entity. Which channels make a run, and the trough a run
+  is, are `sim/flows/ChannelRuns` (tested).
 
 ## The pump (`sim/flows/Pumping`)
 
@@ -108,7 +132,7 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   a second (`Pumping.felt`, kept by `PumpBlockEntity.feel`): fed back raw, a tick's kick from its
   own change of flow switched it off and on every tick. To lift further, put the pump lower.
 - The shaft is loaded by the pressure averaged over a second, told after each step
-  (`Liquids.pushed`, `PumpBlockEntity.charge`).
+  (`LiquidSteps.pushed`, `PumpBlockEntity.charge`).
 - Test pumps through `PumpTest.drive`, which runs the game's loop; setting `displacement` alone
   misses the suction loop and starting from rest.
 
@@ -123,14 +147,15 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   the store left. Drawn hard, its water stands under the water around it and the pump feels that
   as lift; an emptying store gives less, down to about what refills it.
 - Wells on one chunk share what its ground gives: each well that gave water last second
-  (`Liquids.BUSY`) gets the yield divided by how many did (`Aquifer.seep(…, wells)`), so two wells
+  (`WellDraws.BUSY`) gets the yield divided by how many did (`Aquifer.seep(…, wells)`), so two wells
   give no more than one. A well nobody draws from costs the others nothing.
 - A well head sits over a shaft open straight down (pumps don't block it). Pipe cells in its
   column whose floor is under the well's own water draw from it: the water around it less what
-  it's drawn down by (`Liquids.PULLED`, from what it gave over the last second against the
+  it's drawn down by (`WellDraws.PULLED`, from what it gave over the last second against the
   ground's resistance; it comes back up 0.1 m a second once drawn less). A wet pipe leaves when
   the water is at its floor, a dry one joins when it stands 0.25 m over its floor (`JOIN`), and
-  either rebuilds the network within a second (`Liquids.wells`, `risen`). So a pump can't draw a
+  either rebuilds that network within a second (`WellDraws.wells`, `risen`). The rules (in the
+  shaft, wet or dry, drawn down and rising, wells sharing a chunk) are `sim/flows/Shaft`, tested. So a pump can't draw a
   well down past its lowest pipe: drawn harder than the ground gives at that depth it sucks air,
   stops, and starts again as the water comes back. To get more, set the pipe deeper.
 - `Wells.water` asks only the generator, never a chunk or the level's biomes, so the claim map's
@@ -144,7 +169,7 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - The pressure gauge reads pipes (kPa, L/s, % of rating) and tanks; its popup has a chart.
 - The flue view shows liquid pipes: lines coloured by the worse end's pressure against the rating.
   Pressure is written where it's read, not over a pipe's middle (`FlueViewPayload.Joint` from
-  `Liquids.joints`): each joint of pipes, each face of a pump (suction and delivery), a tank's
+  `LiquidReadouts.joints`): each joint of pipes, each face of a pump (suction and delivery), a tank's
   foot, an intake. Flow and the rest stay on the pipe.
 
 ## Known gaps

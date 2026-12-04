@@ -38,19 +38,19 @@ public class WellBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level instanceof ServerLevel sl && player instanceof net.minecraft.server.level.ServerPlayer sp) dev.concord.liquid.Liquids.sendWell(sp, sl, pos, true);
+        if (level instanceof ServerLevel sl && player instanceof net.minecraft.server.level.ServerPlayer sp) dev.concord.liquid.WellDraws.sendWell(sp, sl, pos, true);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
-        if (!old.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!old.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         super.onRemove(state, level, pos, newState, moved);
-        if (!newState.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!newState.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 }

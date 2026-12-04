@@ -34,7 +34,7 @@ final class Build {
         helper.setBlock(at, ConcordRegistry.TANK.get().defaultBlockState());
         TankBlockEntity tank = helper.getBlockEntity(at);
         tank.hold("water", kg, 288.15, new double[Fluids.get("water").shares()]);
-        dev.concord.liquid.Liquids.touched(helper.getLevel());
+        dev.concord.liquid.Liquids.changed(helper.getLevel(), helper.absolutePos(at));
     }
 
     /** The water in a tank (kg), as its block last had it written (once a second). */
@@ -55,7 +55,7 @@ final class Build {
         helper.setBlock(at, ConcordRegistry.FIREBOX.get().defaultBlockState());
         dev.concord.block.FireboxBlockEntity box = helper.getBlockEntity(at);
         box.put(dev.concord.block.FireboxBlockEntity.FUEL, new net.minecraft.world.item.ItemStack(fuel, count));
-        dev.concord.heat.Flues.touched(helper.getLevel());
+        dev.concord.heat.Flues.changed(helper.getLevel(), helper.absolutePos(at));
         return box;
     }
 

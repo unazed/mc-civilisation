@@ -120,18 +120,54 @@ public final class PipeFlood {
                 case WELL -> wells.add(p);
             }
             for (int i = 0; i < 6; i++) {
-                int[] d = DIRS[i];
-                long q = step(p, d);
+                long q = step(p, DIRS[i]);
                 if (seen.contains(q)) continue;
-                At o = w.at(q);
-                if (o == null) continue;
-                // A pipe's shut side joins nothing; a channel's, no channel.
-                if (at.kind == Kind.PIPE && !at.open(i) || o.kind == Kind.PIPE && !o.open(i ^ 1)) continue;
-                if (at.kind == Kind.CHANNEL && o.kind == Kind.CHANNEL && !(at.open(i) && o.open(i ^ 1))) continue;
-                if (joins(at, p, o, q, d[1] != 0) && seen.add(q)) queue.add(q);
+                if (link(at, p, w.at(q), q, i) && seen.add(q)) queue.add(q);
             }
         }
         return new Found(pipes, tanks, intakes, channels, pumps, wells, fluid);
+    }
+
+    /**
+     * Every cell joined to any of some seeds, whatever it holds: what the floods from anchors among
+     * them could reach, across a tank of another fluid too, so the networks there can be found again
+     * on their own (the floods never leave it, and no flood from outside comes in). Seeds with
+     * nothing on them are passed over. Null if it's more than max cells.
+     */
+    public static Set<Long> reach(Iterable<Long> seeds, World world, int max) {
+        Map<Long, At> known = new HashMap<>();
+        World w = c -> known.containsKey(c) ? known.get(c) : remember(known, c, world.at(c));
+        Set<Long> out = new LinkedHashSet<>();
+        ArrayDeque<Long> queue = new ArrayDeque<>();
+        for (long s : seeds) if (!out.contains(s) && w.at(s) != null) {
+            out.add(s);
+            queue.add(s);
+        }
+        while (!queue.isEmpty()) {
+            if (out.size() > max) return null;
+            long p = queue.poll();
+            At at = w.at(p);
+            for (int i = 0; i < 6; i++) {
+                long q = Cells.side(p, i);
+                if (out.contains(q)) continue;
+                At o = w.at(q);
+                // Either way round, to be sure of a superset.
+                if (link(at, p, o, q, i) || link(o, q, at, p, i ^ 1)) {
+                    out.add(q);
+                    queue.add(q);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Whether what stands at p takes in what stands at q, on p's side i. */
+    private static boolean link(At at, long p, At o, long q, int i) {
+        if (at == null || o == null) return false;
+        // A pipe's shut side joins nothing; a channel's, no channel.
+        if (at.kind == Kind.PIPE && !at.open(i) || o.kind == Kind.PIPE && !o.open(i ^ 1)) return false;
+        if (at.kind == Kind.CHANNEL && o.kind == Kind.CHANNEL && !(at.open(i) && o.open(i ^ 1))) return false;
+        return joins(at, p, o, q, DIRS[i][1] != 0);
     }
 
     private static At remember(Map<Long, At> known, long c, At at) {

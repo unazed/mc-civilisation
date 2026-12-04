@@ -60,7 +60,7 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
     protected abstract boolean joinsAt(BlockGetter level, BlockPos pos, Direction side);
 
     /** Its network should be found again. */
-    protected abstract void touched(Level level);
+    protected abstract void touched(Level level, BlockPos pos);
 
     /** A block beside it changed (an open end may have been shut in, or opened). */
     protected abstract void neighbour(Level level, BlockPos pos, BlockState state);
@@ -125,7 +125,7 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
         boolean open = !state.getValue(SIDES.get(side));
         level.setBlock(pos, state.setValue(SIDES.get(side), open), 3);
         meet(level, pos, side, open);
-        touched(level);
+        touched(level, pos);
         return true;
     }
 
@@ -135,7 +135,7 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
         int next = Math.max(0, Math.min(4, state.getValue(stepper()) + by));
         if (next != state.getValue(stepper())) {
             level.setBlock(pos, state.setValue(stepper(), next), 3);
-            touched(level);
+            touched(level, pos);
         }
         player.displayClientMessage(Component.translatable(stepKey(), next * 25), true);
         return true;
@@ -161,13 +161,13 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
-        if (!old.is(this)) touched(level);
+        if (!old.is(this)) touched(level, pos);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         super.onRemove(state, level, pos, newState, moved);
-        if (!newState.is(this)) touched(level);
+        if (!newState.is(this)) touched(level, pos);
     }
 
     @Override

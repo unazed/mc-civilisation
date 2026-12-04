@@ -73,7 +73,7 @@ public class PumpBlock extends dev.concord.power.KineticBlock implements Wrencha
         Direction.Axis shaft = side.getAxis() == Direction.Axis.Y ? state.getValue(SHAFT) : side.getAxis() == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
         level.setBlock(pos, state.setValue(FACING, side).setValue(SHAFT, shaft), 3);
         dev.concord.power.Power.changed(level, pos);
-        dev.concord.liquid.Liquids.touched(level);
+        dev.concord.liquid.Liquids.changed(level, pos);
         return true;
     }
 
@@ -126,13 +126,13 @@ public class PumpBlock extends dev.concord.power.KineticBlock implements Wrencha
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
         super.onPlace(state, level, pos, old, moving);
-        if (!old.is(this) || old.getValue(FACING) != state.getValue(FACING)) dev.concord.liquid.Liquids.touched(level);
+        if (!old.is(this) || old.getValue(FACING) != state.getValue(FACING)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moving) {
         super.onRemove(state, level, pos, now, moving);
-        if (!now.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!now.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 
     @Override

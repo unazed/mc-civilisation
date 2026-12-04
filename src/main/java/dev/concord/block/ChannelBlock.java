@@ -107,7 +107,7 @@ public class ChannelBlock extends Block implements Wrenchable {
         boolean open = !state.getValue(p);
         level.setBlock(pos, state.setValue(p, open), 3);
         meet(level, pos, side, open);
-        dev.concord.liquid.Liquids.touched(level);
+        dev.concord.liquid.Liquids.changed(level, pos);
         return true;
     }
 
@@ -130,12 +130,12 @@ public class ChannelBlock extends Block implements Wrenchable {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
-        if (!old.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!old.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moved) {
         super.onRemove(state, level, pos, now, moved);
-        if (!now.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!now.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 }

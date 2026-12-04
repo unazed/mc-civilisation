@@ -53,8 +53,8 @@ public class FlueBlock extends ConduitBlock {
     }
 
     @Override
-    protected void touched(Level level) {
-        dev.concord.heat.Flues.touched(level);
+    protected void touched(Level level, BlockPos pos) {
+        dev.concord.heat.Flues.changed(level, pos);
     }
 
     @Override

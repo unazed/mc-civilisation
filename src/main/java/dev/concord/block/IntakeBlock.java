@@ -61,13 +61,13 @@ public class IntakeBlock extends Block implements EntityBlock, net.minecraft.wor
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
-        if (!old.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!old.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         super.onRemove(state, level, pos, newState, moved);
-        if (!newState.is(this)) dev.concord.liquid.Liquids.touched(level);
+        if (!newState.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 
 }

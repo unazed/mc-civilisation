@@ -83,9 +83,14 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   wrench opens and shuts the rest, and an open side with nothing on it vents, if the cell
   beyond is open. A port works its sides out as before. The wrench, sneaking, steps its damper in quarters
   (dampers in a run add up; a venting cell's damper is on its vents) and turns a firebox's mouth.
-- Networks are built from fireboxes with a flue beside them (on placing or breaking a flue, port
-  or firebox, a damper stepped, a cell a flue opens into going open to shut or back
-  (`Flues.neighbour`), a firebox's chunk loading, and every 30 s) and stepped a second before Heat.
+- Networks are built from fireboxes with a flue beside them and stepped a second before Heat. A
+  change marks its place (`Flues.changed(level, pos)`: placing or breaking a flue, port or firebox, a
+  side opened or shut, a damper stepped, a mouth turned, a firebox's chunk loading, and a cell a flue
+  opens into going open to shut or back, `Flues.neighbour`), and at the next second only what it
+  touched is built again, as liquids do (`sim/flows/Rebuilds` with `FlueFlood.reach`; liquids.md):
+  the networks at it and beside it, any sharing a stretch of joined cells with them, flooded again
+  from the fireboxes in that stretch. A network whose firebox has gone asks for itself. Every 30 s
+  the whole level is built again anyway, as a safety net.
   An unchanged one carries on without being built again (its signature is its cells, fireboxes and
   which cells round its ends are open); a changed one keeps its temperatures, its pipes' flows
   (either way round) and its gauges' charts by place (`sim/flows/Carry`).
