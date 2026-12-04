@@ -178,7 +178,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 ## Reading it
 
-- The pressure gauge reads pipes (kPa, L/s, % of rating) and tanks; its popup has a chart.
+- The pressure gauge reads pipes (kPa, L/s, % of rating), tanks (m³ of m³, kPa at the foot) and,
+  held, channel runs (L of L, cm deep); its popup has a chart.
 - The flue view shows liquid pipes: lines coloured by the worse end's pressure against the rating.
   Pressure is written where it's read, not over a pipe's middle (`FlueViewPayload.Joint` from
   `LiquidReadouts.joints`): each joint of pipes, each face of a pump (suction and delivery), a tank's

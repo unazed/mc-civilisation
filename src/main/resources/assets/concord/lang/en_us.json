@@ -1230,6 +1230,7 @@
   "concord.tank.overflow.off": "Shuts when full",
   "concord.pipe.burst": "A pipe burst",
   "concord.tank.holds": "%s: %s of %s m³ · %s kPa at its foot",
+  "concord.channel.holds": "%s: %s of %s L · %s cm deep",
   "concord.tank.empty": "Empty",
   "concord.fluid.water": "Water",
   "concord.fluid.air": "Air",

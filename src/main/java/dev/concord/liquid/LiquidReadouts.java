@@ -67,6 +67,14 @@ public final class LiquidReadouts {
             }
             Integer t = n.tankNode(pos);
             if (t != null) return describeTank(level, pos);
+            Long run = n.channelAt.get(pos.asLong());
+            Integer trough = run == null ? null : n.b.tank.get(run);
+            if (trough != null) {
+                // A channel run: what's in it of what it holds (L), and how deep that stands.
+                double held = net.mass(trough) / rho * 1000, most = n.channels.get(run).size() * dev.concord.block.ChannelBlock.CAPACITY / rho * 1000;
+                return Component.translatable("concord.channel.holds", name, String.format(Locale.ROOT, "%.0f", held),
+                        String.format(Locale.ROOT, "%.0f", most), String.format(Locale.ROOT, "%.1f", net.level(trough) * 100));
+            }
         }
         return null;
     }
