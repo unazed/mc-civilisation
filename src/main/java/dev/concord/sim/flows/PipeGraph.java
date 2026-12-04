@@ -27,7 +27,11 @@ public final class PipeGraph {
     }
 
     /** A column of tank cells: its floor cell's height, how many cells tall, and what it holds now (kg, K, shares). */
-    public record Tank(int floorY, int height, double mass, double kelvin, double[] shares) {
+    public record Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area) {
+        /** A column of tank blocks: a square metre across. */
+        public Tank(double floorY, double height, double mass, double kelvin, double[] shares) {
+            this(floorY, height, mass, kelvin, shares, 1);
+        }
     }
 
     /** An intake: the head of water over it (Pa), what that water carries, and its temperature (K). */
@@ -106,7 +110,9 @@ public final class PipeGraph {
      * As above, with pumps (by cell) and wells (by their head's cell): wellPipes maps each pipe cell
      * standing in a well's water to that well. A pipe on a pump's inlet or outlet face joins it there
      * (a pump is two small volumes with the pump between them), and so does a tank or an intake set
-     * straight against one; a pipe in a well's water draws from it.
+     * straight against one; an outlet with nothing on it and its face open spills, as a pipe's open end
+     * does (shut in by a block it's sealed, and the pump pushes against that); a pipe in a well's water
+     * draws from it.
      */
     public static Built build(Fluid fluid, Map<Long, Cell> pipes, Map<Long, Tank> tanks, Map<Long, Long> tankCells,
                               Map<Long, Intake> intakes, Map<Long, Pump> pumps, Map<Long, Well> wells, Map<Long, Long> wellPipes,
@@ -177,7 +183,7 @@ public final class PipeGraph {
         Map<Long, Integer> node = new HashMap<>();
         for (var e : tanks.entrySet()) {
             Tank t = e.getValue();
-            int n = net.tank(1, t.floorY(), t.height());
+            int n = net.tank(t.area(), t.floorY(), t.height());
             net.mass(n, t.mass());
             net.temperature(n, t.kelvin());
             if (t.shares() != null) net.shares(n, t.shares());
@@ -232,8 +238,19 @@ public final class PipeGraph {
                 int[] d = inlet ? pm.in() : pm.out();
                 long q = step(c, d[0], d[1], d[2]);
                 Integer other = tankCells.containsKey(q) ? node.get(tankCells.get(q)) : intakes.containsKey(q) ? node.get(q) : null;
-                if (other == null) continue;
                 int mine = node.get(inlet ? inKey.get(c) : outKey.get(c));
+                if (other == null) {
+                    // Nothing on it: an open outlet pours out (an open inlet only finds air, and gets nothing).
+                    if (inlet || pipes.containsKey(q) || !open.test(q)) continue;
+                    int air = net.open(y(c) + 0.5 + 0.5 * (y(q) - y(c)));
+                    int spill = net.pipe(mine, air, 0.5, pm.bore());
+                    net.minorLoss(spill, 1);
+                    net.oneWay(spill, true);
+                    out.spills.put(q, spill);
+                    out.bore.put(spill, pm.bore());
+                    out.path.put(spill, List.of(c, q));
+                    continue;
+                }
                 int p = inlet ? net.pipe(other, mine, 0.5, pm.bore()) : net.pipe(mine, other, 0.5, pm.bore());
                 out.bore.put(p, pm.bore());
                 out.path.put(p, inlet ? List.of(q, c) : List.of(c, q));

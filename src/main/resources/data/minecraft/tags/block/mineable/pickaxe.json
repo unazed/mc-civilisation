@@ -14,6 +14,7 @@
     "concord:pipe_large",
     "concord:pipe_port",
     "concord:intake",
+    "concord:channel",
     "concord:pump",
     "concord:well"
   ]

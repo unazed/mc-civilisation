@@ -38,24 +38,21 @@ import java.util.Map;
 /**
  * A top-down map of the chunks around the player: the terrain as the client has seen it (like a
  * vanilla map), with claims tinted and outlined in their settlement's colour, Town Halls, and the
- * player as an arrow. North is up. Scroll or use − / + to zoom.
+ * player as an arrow. North is up. Scroll or use − / + to zoom. The side column is the Map tab
+ * (claims and structures, the settlements, a picked structure's details) and, for those who may see
+ * them, the Survey tab: the survey views (one on at a time) and the panel of the one that's on.
  */
 public class ClaimMapScreen extends Screen {
     private static final ResourceLocation TERRAIN = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_terrain");
-    private static final ResourceLocation DEPOSITS = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_deposits");
-    private static final ResourceLocation WIND = ResourceLocation.fromNamespaceAndPath(Concord.MODID, "claim_map_wind");
-    /** The wind layer's streaks. */
-    private static final int STREAK = 0xFF5AA9E6;
     private static final int MIN_RADIUS = 2, MAX_RADIUS = 16;
-    /** Deposit layer key: abundance steps and their labels. */
-    private static final double[] KEY = {0.85, 0.6, 0.35, 0.15};
+    /** A survey view's row in the Survey tab's list. */
+    private static final int VIEW_ROW = 12;
     private static final int LEGEND = 170;
     private static final int PANEL_BG = 0xC0101010, LINE = 0xFF3A3A3A, UNEXPLORED = 0xFF1C1C1C;
 
-    private DynamicTexture terrain, depositTexture, windTexture;
-    private int depositSize, windSize;
-    private dev.concord.network.WindMapPayload windBuilt;
-    private dev.concord.network.DepositMapPayload depositsBuilt;
+    private DynamicTexture terrain;
+    /** The side column's tabs (Map, Survey), for those who may see the survey views; else null. */
+    private dev.concord.client.ui.Tabs tabs;
     private int terrainSize;
     /** The view the terrain texture was built for, so it's rebuilt when the data changes. */
     private ClaimsPayload built;
@@ -93,33 +90,19 @@ public class ClaimMapScreen extends Screen {
         addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.map.refresh"), b -> request())
                 .bounds(right - 166, by, 80, 20).build());
 
-        // Layer toggles, top of the right column.
-        int lx = panelX + panelW - LEGEND, ly = panelY + 28, lw = (LEGEND - 14) / 2;
+        // The side column: its tabs, then the Map tab's layer toggles or the survey view's own buttons.
+        int lx = panelX + panelW - LEGEND, lw = (LEGEND - 14) / 2;
+        tabs = canSeeDeposits() ? new dev.concord.client.ui.Tabs("claim_map", List.of(
+                Component.translatable("concord.screen.map.tab.map"), Component.translatable("concord.screen.map.tab.survey"))) : null;
+        if (surveyOpen()) {
+            Survey view = survey();
+            if (view != null) view.widgets(this::addRenderableWidget, this::rebuildWidgets, lx, surveyPanelTop(), LEGEND - 10);
+            return;
+        }
+        int ly = sideTop();
         layerButton("claims", lx, ly, lw, ClientState.layerClaims, () -> ClientState.layerClaims = !ClientState.layerClaims);
         layerButton("structures", lx + lw + 4, ly, lw, ClientState.layerStructures,
                 () -> ClientState.layerStructures = !ClientState.layerStructures);
-        Button appeal = layerButton("appeal", lx, ly + 18, lw, false, () -> {});
-        Button pollution = layerButton("pollution", lx + lw + 4, ly + 18, lw, false, () -> {});
-        appeal.active = false;
-        pollution.active = false;
-        appeal.setTooltip(Tooltip.create(Component.translatable("concord.screen.map.layer.later")));
-        pollution.setTooltip(Tooltip.create(Component.translatable("concord.screen.map.layer.later")));
-        if (canSeeDeposits()) {
-            layerButton("deposits", lx, ly + 36, lw, ClientState.layerDeposits, () -> {
-                ClientState.layerDeposits = !ClientState.layerDeposits;
-                if (ClientState.mapRadius > maxRadius()) ClientState.mapRadius = MAX_RADIUS;
-                request();
-            });
-            layerButton("wind", lx + lw + 4, ly + 36, lw, ClientState.layerWind, () -> {
-                ClientState.layerWind = !ClientState.layerWind;
-                if (ClientState.mapRadius > maxRadius()) ClientState.mapRadius = MAX_RADIUS;
-                request();
-            });
-            if (ClientState.layerDeposits) {
-                addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.literal("◂"), b -> family(-1)).bounds(lx, ly + 54, 16, 16).build());
-                addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.literal("▸"), b -> family(1)).bounds(lx + LEGEND - 26, ly + 54, 16, 16).build());
-            }
-        }
 
         if (selected != null) {
             int py = panelY + panelH - 62;
@@ -147,6 +130,8 @@ public class ClaimMapScreen extends Screen {
     private void select(BlockPos pos) {
         selected = pos;
         info = null;
+        // A picked structure's details are on the Map tab.
+        if (pos != null && tabs != null) tabs.open(0);
         if (pos != null) PacketDistributor.sendToServer(new StructureQueryPayload(pos));
         rebuildWidgets();
     }
@@ -165,18 +150,90 @@ public class ClaimMapScreen extends Screen {
                 || Boolean.getBoolean("concord.debugChat"));
     }
 
-    private int maxRadius() {
-        return ClientState.layerDeposits || ClientState.layerWind ? ClaimsPayload.DEPOSIT_RADIUS : MAX_RADIUS;
+    /** The survey view that's on, for those who may see them. */
+    private Survey survey() {
+        return canSeeDeposits() ? Survey.of(ClientState.surveyView) : null;
     }
 
-    private void family(int step) {
-        int count = ClientState.deposits == null ? 1 : Math.max(1, ClientState.deposits.families().size());
-        ClientState.depositFamily = Math.floorMod(ClientState.depositFamily + step, count);
-        PacketDistributor.sendToServer(new dev.concord.network.DepositMapRequestPayload(ClientState.depositFamily, ClientState.mapRadius));
+    /** Whether the side column shows the Survey tab. */
+    private boolean surveyOpen() {
+        return tabs != null && tabs.open() == 1;
+    }
+
+    /** Where the side column's own content starts: under its tabs, if it has them. */
+    private int sideTop() {
+        return panelY + 28 + (tabs == null ? 0 : dev.concord.client.ui.Tabs.HEIGHT + 2);
+    }
+
+    private dev.concord.client.ui.Rect tabStrip() {
+        return new dev.concord.client.ui.Rect(panelX + panelW - LEGEND, panelY + 28, LEGEND - 10, dev.concord.client.ui.Tabs.HEIGHT);
+    }
+
+    /** Where the survey view's panel starts: under the list of views and a line. */
+    private int surveyPanelTop() {
+        return sideTop() + Survey.ALL.size() * VIEW_ROW + 8;
+    }
+
+    private dev.concord.client.ui.Rect viewRow(int i) {
+        return new dev.concord.client.ui.Rect(panelX + panelW - LEGEND, sideTop() + i * VIEW_ROW, LEGEND - 10, VIEW_ROW - 1);
+    }
+
+    /** Turns a survey view on, or off if it's the one that's on. */
+    private void pick(Survey view) {
+        ClientState.surveyView = view.id().equals(ClientState.surveyView) ? "" : view.id();
+        if (ClientState.mapRadius > maxRadius()) ClientState.mapRadius = MAX_RADIUS;
+        request();
+        rebuildWidgets();
+    }
+
+    private int maxRadius() {
+        return survey() != null ? ClaimsPayload.DEPOSIT_RADIUS : MAX_RADIUS;
+    }
+
+    /** What the kit's tabs ask of a screen: the font and the mouse. */
+    private dev.concord.client.ui.UiContext ui(int mouseX, int mouseY) {
+        return new dev.concord.client.ui.UiContext() {
+            @Override
+            public net.minecraft.client.gui.Font font() {
+                return font;
+            }
+
+            @Override
+            public int mouseX() {
+                return mouseX;
+            }
+
+            @Override
+            public int mouseY() {
+                return mouseY;
+            }
+
+            @Override
+            public <T extends net.minecraft.client.gui.components.AbstractWidget> T add(T widget) {
+                return addRenderableWidget(widget);
+            }
+
+            @Override
+            public void tooltip(List<Component> lines) {
+            }
+
+            @Override
+            public void navigate(String path, String focus) {
+            }
+
+            @Override
+            public void rebuild() {
+                rebuildWidgets();
+            }
+
+            @Override
+            public void popup(dev.concord.client.ui.Popup popup) {
+            }
+        };
     }
 
     private void zoom(int step) {
-        // Bigger steps further out, so the wide deposit view doesn't take forty clicks.
+        // Bigger steps further out, so a wide survey view doesn't take forty clicks.
         int by = Math.max(1, ClientState.mapRadius / 8);
         int r = Mth.clamp(ClientState.mapRadius + step * by, MIN_RADIUS, maxRadius());
         if (r != ClientState.mapRadius) {
@@ -187,10 +244,9 @@ public class ClaimMapScreen extends Screen {
 
     private static void request() {
         PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapRadius, true));
-        if (ClientState.layerDeposits) {
-            PacketDistributor.sendToServer(new dev.concord.network.DepositMapRequestPayload(ClientState.depositFamily, ClientState.mapRadius));
-        }
-        if (ClientState.layerWind) PacketDistributor.sendToServer(new dev.concord.network.WindMapRequestPayload(ClientState.mapRadius));
+        // The server only answers those who may see it.
+        Survey view = Survey.of(ClientState.surveyView);
+        if (view != null) view.request(ClientState.mapRadius);
     }
 
     private void layout(ClaimsPayload claims) {
@@ -266,132 +322,13 @@ public class ClaimMapScreen extends Screen {
         return colour.calculateRGBColor(b);
     }
 
-    /** The family's colour (RGB): spread round the colour wheel by its index. */
-    private static int familyColour(int index) {
-        float hue = (index * 0.618034f) % 1f;
-        return java.awt.Color.HSBtoRGB(hue, 0.85f, 0.95f) & 0xFFFFFF;
-    }
-
-    /** ABGR pixel for an abundance: clear when there's none, more opaque the richer. */
-    private static int depositPixel(int rgb, double a) {
-        if (a < 0.02) return 0;
-        int alpha = (int) (70 + 175 * a);
-        int r = (rgb >> 16) & 0xFF, gr = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-        return alpha << 24 | b << 16 | gr << 8 | r;
-    }
-
-    /** One pixel per chunk, the family's colour, opacity by abundance. */
-    private void buildDeposits(dev.concord.network.DepositMapPayload d) {
-        int size = 2 * d.radius() + 1;
-        if (depositTexture == null || depositSize != size) {
-            if (depositTexture != null) minecraft.getTextureManager().release(DEPOSITS);
-            depositTexture = new DynamicTexture(new NativeImage(size, size, true));
-            depositSize = size;
-            minecraft.getTextureManager().register(DEPOSITS, depositTexture);
-        }
-        NativeImage img = depositTexture.getPixels();
-        if (img == null) return;
-        int rgb = familyColour(d.family());
-        for (int z = 0; z < size; z++) {
-            for (int x = 0; x < size; x++) img.setPixelRGBA(x, z, depositPixel(rgb, d.at(x, z)));
-        }
-        depositTexture.upload();
-        depositsBuilt = d;
-    }
-
-    /** A pixel a sample: white where it's calmest, black where it's windiest. */
-    private void buildWind(dev.concord.network.WindMapPayload w) {
-        int size = w.size();
-        if (windTexture == null || windSize != size) {
-            if (windTexture != null) minecraft.getTextureManager().release(WIND);
-            windTexture = new DynamicTexture(new NativeImage(size, size, true));
-            windSize = size;
-            minecraft.getTextureManager().register(WIND, windTexture);
-        }
-        NativeImage img = windTexture.getPixels();
-        if (img == null) return;
-        for (int z = 0; z < size; z++) {
-            for (int x = 0; x < size; x++) {
-                int v = 255 - (int) Math.round(w.shade(x, z) * 255);
-                img.setPixelRGBA(x, z, 0xE0000000 | v << 16 | v << 8 | v);
-            }
-        }
-        windTexture.upload();
-        windBuilt = w;
-    }
-
-    /** Streaks the way it blows, longer where it's windier, about a dozen across. */
-    private void drawStreaks(GuiGraphics g, dev.concord.network.WindMapPayload w) {
-        int size = w.size();
-        int every = Math.max(1, Math.round(size / 12f));
-        double px = mapSize / (double) size;
-        for (int sz = every / 2; sz < size; sz += every) {
-            for (int sx = every / 2; sx < size; sx += every) {
-                double[] t = dev.concord.sim.wind.Wind.toward(w.from(sx, sz));
-                double len = every * px * (0.35 + 0.3 * w.shade(sx, sz));
-                double cx = gridX + (sx + 0.5) * px, cy = gridY + (sz + 0.5) * px;
-                double ax = cx - t[0] * len / 2, ay = cy - t[1] * len / 2;
-                int steps = (int) Math.ceil(len);
-                for (int i = 0; i <= steps; i++) {
-                    double f = i / (double) Math.max(1, steps);
-                    int x = (int) Math.round(ax + t[0] * len * f), y = (int) Math.round(ay + t[1] * len * f);
-                    g.fill(x, y, x + 1, y + 1, STREAK);
-                }
-                // The head: two short barbs back from the downwind end.
-                double hx = ax + t[0] * len, hy = ay + t[1] * len;
-                for (int side = -1; side <= 1; side += 2) {
-                    double bx = -t[0] * 0.8 + side * -t[1] * 0.6, by = -t[1] * 0.8 + side * t[0] * 0.6;
-                    for (int i = 1; i <= 3; i++) {
-                        int x = (int) Math.round(hx + bx * i), y = (int) Math.round(hy + by * i);
-                        g.fill(x, y, x + 1, y + 1, STREAK);
-                    }
-                }
-            }
-        }
-    }
-
-    private static final String[] POINTS = {"n", "ne", "e", "se", "s", "sw", "w", "nw"};
-
-    private static Component compass(double from) {
-        return Component.translatable("concord.compass." + POINTS[dev.concord.sim.wind.Wind.point(from)]);
-    }
-
-    /** The wind's key under its button: the shades' scale and today's prevailing direction. */
-    private void drawWindKey(GuiGraphics g) {
-        if (!canSeeDeposits() || !ClientState.layerWind) return;
-        int lx = panelX + panelW - LEGEND, y = windKeyTop();
-        dev.concord.network.WindMapPayload w = ClientState.wind;
-        int bw = LEGEND - 10;
-        for (int i = 0; i < bw; i++) {
-            int v = 255 - Math.round(i * 255f / (bw - 1));
-            g.fill(lx + i, y, lx + i + 1, y + 6, 0xFF000000 | v << 16 | v << 8 | v);
-        }
-        g.renderOutline(lx - 1, y - 1, bw + 2, 8, 0xFF606060);
-        if (w == null) return;
-        String lo = String.format(java.util.Locale.ROOT, "%.1f", w.scale().lo()), hi = String.format(java.util.Locale.ROOT, "%.1f m/s", w.scale().hi());
-        g.drawString(font, lo, lx, y + 9, 0xFF909090);
-        g.drawString(font, hi, lx + bw - font.width(hi), y + 9, 0xFF909090);
-        g.drawString(font, Component.translatable("concord.screen.map.wind_from", compass(w.scale().from())), lx, y + 20, 0xFF909090);
-    }
-
-    private int windKeyTop() {
-        return panelY + 28 + 56 + (ClientState.layerDeposits ? 38 : 0);
-    }
-
     @Override
     public void removed() {
         if (terrain != null) {
             minecraft.getTextureManager().release(TERRAIN);
             terrain = null;
         }
-        if (depositTexture != null) {
-            minecraft.getTextureManager().release(DEPOSITS);
-            depositTexture = null;
-        }
-        if (windTexture != null) {
-            minecraft.getTextureManager().release(WIND);
-            windTexture = null;
-        }
+        for (Survey view : Survey.ALL) view.close();
         super.removed();
     }
 
@@ -440,29 +377,10 @@ public class ClaimMapScreen extends Screen {
             g.blit(TERRAIN, gridX, gridY, size, size, 0, 0, terrainSize, terrainSize, terrainSize, terrainSize);
         }
 
-        // Deposits, when they're for this view.
-        dev.concord.network.DepositMapPayload dep = ClientState.layerDeposits ? ClientState.deposits : null;
-        if (dep != null && (dep.centre() != claims.centre() || dep.radius() != r)) dep = null;
-        if (dep != null) {
-            if (depositsBuilt != dep) buildDeposits(dep);
-            // Plain blit draws partly transparent pixels as solid; blend so the terrain shows through.
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-            g.blit(DEPOSITS, gridX, gridY, size, size, 0, 0, depositSize, depositSize, depositSize, depositSize);
-            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-        }
-
-        // Wind, when it's for this view.
-        dev.concord.network.WindMapPayload wind = ClientState.layerWind && canSeeDeposits() ? ClientState.wind : null;
-        if (wind != null && (wind.centre() != claims.centre() || wind.radius() != r)) wind = null;
-        if (wind != null) {
-            if (windBuilt != wind) buildWind(wind);
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-            g.blit(WIND, gridX, gridY, size, size, 0, 0, windSize, windSize, windSize, windSize);
-            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-            drawStreaks(g, wind);
-        }
+        // The survey view that's on, over the terrain.
+        Survey view = survey();
+        Survey.Area area = new Survey.Area(gridX, gridY, size, claims.centre(), r);
+        if (view != null) view.draw(g, area);
 
         // Faint chunk grid, then claims: a tint and a solid edge where the owner changes.
         if (cell >= 6) {
@@ -539,9 +457,11 @@ public class ClaimMapScreen extends Screen {
         g.drawString(font, "E", gridX + size + 3, gridY + size / 2 - 4, 0xFF909090);
 
         hoveredRow = null;
-        drawDepositKey(g);
-        drawWindKey(g);
-        if (selected != null) {
+        if (tabs != null) tabs.render(g, ui(mouseX, mouseY), tabStrip());
+        if (surveyOpen()) {
+            legendRows.clear();
+            drawSurvey(g, view, mouseX, mouseY);
+        } else if (selected != null) {
             drawInfo(g);
         } else {
             drawLegend(g, claims, mouseX, mouseY);
@@ -570,25 +490,7 @@ public class ClaimMapScreen extends Screen {
                 lines.add(Component.literal(o.settlement() + (o.capital() ? " ★" : "")).withStyle(ChatFormatting.WHITE));
                 lines.add(Component.translatable("concord.screen.map.colony", o.colony()).withStyle(ChatFormatting.GRAY));
             }
-            if (dep != null) {
-                double a = dep.at(hover % n, hover / n);
-                String fam = Component.translatable(familyKey(dep)).getString();
-                Component band;
-                if (minecraft.level != null && minecraft.level.getChunkSource().hasChunk(cx, cz)) {
-                    int ground = minecraft.level.getHeight(Heightmap.Types.WORLD_SURFACE, cx * 16 + 8, cz * 16 + 8);
-                    band = Component.translatable("concord.screen.map.deposit_y", ground - dep.band().max(), ground - dep.band().min());
-                } else {
-                    band = Component.translatable("concord.screen.map.deposit_depth", dep.band().min(), dep.band().max());
-                }
-                lines.add(Component.literal(fam + " " + Math.round(a * 100) + "% · ").append(band)
-                        .withColor(0xFF000000 | familyColour(dep.family())));
-            }
-            if (wind != null) {
-                double sp = mapSize / (double) wind.size();
-                int sx = Mth.clamp((int) ((mouseX - gridX) / sp), 0, wind.size() - 1), sz = Mth.clamp((int) ((mouseY - gridY) / sp), 0, wind.size() - 1);
-                lines.add(Component.translatable("concord.screen.map.wind_here",
-                        String.format(java.util.Locale.ROOT, "%.1f", wind.speed(sx, sz)), compass(wind.from(sx, sz))).withColor(0xFF000000 | STREAK));
-            }
+            if (view != null) view.hover(area, hover % n, hover / n, mouseX, mouseY, lines);
             lines.add(Component.translatable("concord.screen.map.chunk", cx, cz, cx * 16, cz * 16).withStyle(ChatFormatting.DARK_GRAY));
             g.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
@@ -606,38 +508,26 @@ public class ClaimMapScreen extends Screen {
         g.fill(-2, 1, 3, 2, 0xFFFFFFFF);
     }
 
-    private static String familyKey(dev.concord.network.DepositMapPayload d) {
-        if (d.families().isEmpty()) return "concord.screen.map.no_families";
-        return "concord.family." + d.families().get(d.family()).replace(':', '.');
-    }
-
-    /** Where the legend starts: under the layer buttons, and the deposit picker and key when shown. */
+    /** Where the legend starts: under the Map tab's layer buttons. */
     private int legendTop() {
-        int y = panelY + 70;
-        if (canSeeDeposits()) y += 18;
-        if (canSeeDeposits() && ClientState.layerDeposits) y += 38;
-        if (canSeeDeposits() && ClientState.layerWind) y += 32;
-        return y;
+        return sideTop() + 22;
     }
 
-    /** The deposit picker's name and the abundance key, under the Deposits button. */
-    private void drawDepositKey(GuiGraphics g) {
-        if (!canSeeDeposits() || !ClientState.layerDeposits) return;
-        int lx = panelX + panelW - LEGEND, ly = panelY + 28;
-        dev.concord.network.DepositMapPayload d = ClientState.deposits;
-        String name = d == null ? "…" : Component.translatable(familyKey(d)).getString();
-        name = font.plainSubstrByWidth(name, LEGEND - 50);
-        g.drawCenteredString(font, name, lx + (LEGEND - 10) / 2, ly + 58, 0xFFFFFFFF);
-        int rgb = d == null ? 0xFFFFFF : familyColour(d.family());
-        int kx = lx, ky = ly + 76, w = (LEGEND - 10) / KEY.length;
-        for (double k : KEY) {
-            int abgr = depositPixel(rgb, k);
-            int argb = (abgr & 0xFF00FF00) | ((abgr & 0xFF) << 16) | ((abgr >> 16) & 0xFF);
-            g.fill(kx, ky, kx + 8, ky + 8, UNEXPLORED);
-            g.fill(kx, ky, kx + 8, ky + 8, argb);
-            g.drawString(font, Math.round(k * 100) + "%", kx + 10, ky, 0xFF909090);
-            kx += w;
+    /** The Survey tab: the views, the one that's on lit, and under a line that one's own panel. */
+    private void drawSurvey(GuiGraphics g, Survey on, int mouseX, int mouseY) {
+        int x = panelX + panelW - LEGEND, w = LEGEND - 10;
+        for (int i = 0; i < Survey.ALL.size(); i++) {
+            Survey view = Survey.ALL.get(i);
+            dev.concord.client.ui.Rect row = viewRow(i);
+            boolean lit = view == on;
+            if (lit) g.fill(row.x(), row.y(), row.right(), row.bottom(), 0x40FFFFFF);
+            else if (row.contains(mouseX, mouseY)) g.fill(row.x(), row.y(), row.right(), row.bottom(), 0x20FFFFFF);
+            g.drawString(font, Component.translatable("concord.screen.map.view." + view.id()), row.x() + 4, row.y() + 2, lit ? 0xFFFFFFFF : 0xFF9A9A9A);
         }
+        if (on == null) return;
+        int top = surveyPanelTop();
+        g.fill(x, top - 5, x + w, top - 4, LINE);
+        on.panel(g, font, x, top, w);
     }
 
     private void drawLegend(GuiGraphics g, ClaimsPayload claims, int mouseX, int mouseY) {
@@ -779,7 +669,21 @@ public class ClaimMapScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
-        if (button == 0 && selected == null) {
+        if (button == 0 && tabs != null && tabs.click(ui((int) mouseX, (int) mouseY), tabStrip(), mouseX, mouseY)) {
+            rebuildWidgets();
+            return true;
+        }
+        if (button == 0 && surveyOpen()) {
+            for (int i = 0; i < Survey.ALL.size(); i++) {
+                if (viewRow(i).contains(mouseX, mouseY)) {
+                    pick(Survey.ALL.get(i));
+                    return true;
+                }
+            }
+            Survey view = survey();
+            if (view != null && view.click(font, panelX + panelW - LEGEND, surveyPanelTop(), LEGEND - 10, mouseX, mouseY)) return true;
+        }
+        if (button == 0 && selected == null && !surveyOpen()) {
             for (LegendRow row : legendRows) {
                 if (mouseX >= row.x() && mouseX < row.x() + row.w() && mouseY >= row.y() && mouseY < row.y() + row.h()) {
                     select(row.hall());

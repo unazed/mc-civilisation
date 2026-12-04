@@ -17,7 +17,9 @@ import java.util.Locale;
  * block to block, coloured by its pipe's pressure, flow, temperature or smoke (sneak and hit with the
  * gauge to change which), chevrons crawling along it the way the gas goes, faster as more goes, a
  * small box where a pipe vents (green breathing out, amber drawing in), and each pipe's reading
- * written over its middle. Drawn through everything, like the stress view.
+ * written over its middle. A liquid network's pressure is written at its joints instead (and at each
+ * face of a pump: its suction and what it delivers), since a pipe's two ends can be far apart; the
+ * line's colour is still its worse end against its rating. Drawn through everything, like the stress view.
  */
 public final class FlueView {
     private FlueView() {
@@ -166,12 +168,28 @@ public final class FlueView {
         var camera = mc.gameRenderer.getMainCamera();
         var font = mc.font;
         for (FlueViewPayload.Step s : steps) {
-            if (!s.label()) continue;
+            if (!s.label() || mode == 0 && s.v().liquid()) continue;
             Vec3 m = s.vent() ? mid(s.a()) : mid(s.a()).add(mid(s.b())).scale(0.5);
             if (eye.distanceToSqr(m) > LABEL_RANGE * LABEL_RANGE) continue;
             float[] c = colour(s.v());
             int argb = 0xFF000000 | Math.round(c[0] * 255) << 16 | Math.round(c[1] * 255) << 8 | Math.round(c[2] * 255);
             String text = label(s.v());
+            pose.pushPose();
+            pose.translate(m.x, m.y + 0.3, m.z);
+            pose.mulPose(camera.rotation());
+            pose.scale(0.02f, -0.02f, 0.02f);
+            font.drawInBatch(text, -font.width(text) / 2f, 0, argb, false, pose.last().pose(), buffers,
+                    net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0x60000000, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+            pose.popPose();
+        }
+        // A liquid network's pressure, at the places it's read.
+        if (mode == 0) for (FlueViewPayload.Joint j : ClientState.joints()) {
+            Vec3 m = new Vec3(j.x(), j.y(), j.z());
+            if (eye.distanceToSqr(m) > LABEL_RANGE * LABEL_RANGE) continue;
+            float[] c = j.rating() > 0 ? stress(j.pascals() / j.rating()) : CLEAR;
+            int argb = 0xFF000000 | Math.round(c[0] * 255) << 16 | Math.round(c[1] * 255) << 8 | Math.round(c[2] * 255);
+            String text = j.rating() > 0 ? String.format(Locale.ROOT, "%.1f kPa (%.0f%%)", j.pascals() / 1000, 100 * Math.max(0, j.pascals()) / j.rating())
+                    : String.format(Locale.ROOT, "%.1f kPa", j.pascals() / 1000);
             pose.pushPose();
             pose.translate(m.x, m.y + 0.3, m.z);
             pose.mulPose(camera.rotation());

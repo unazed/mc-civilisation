@@ -51,6 +51,14 @@ public final class ConcordClient {
             e.registerBlockEntityRenderer(ConcordRegistry.WHEEL_ENTITY.get(), WheelRenderer::new);
             e.registerBlockEntityRenderer(ConcordRegistry.WINDMILL_ENTITY.get(), WindmillRenderer::new);
         });
+        // The water in an irrigation channel takes its biome's colour, as water does.
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block.class, e -> e.register(
+                (state, level, pos, tint) -> level != null && pos != null ? net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(level, pos) : 0xFF3F76E4,
+                ConcordRegistry.CHANNEL.get()));
+        // Farmland between dry and wet: vanilla's dry soil, darkened by how damp it is (its blockstate is ours).
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block.class, e -> e.register(
+                (state, level, pos, tint) -> tint != 0 ? -1 : state.getValue(net.minecraft.world.level.block.FarmBlock.MOISTURE) >= dev.concord.sim.soil.Soil.MOIST
+                        ? 0xFFB89E73 : 0xFFDBCCB3, net.minecraft.world.level.block.Blocks.FARMLAND));
         modBus.addListener(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional.class, e -> {
             e.register(KineticRenderer.SHAFT);
             e.register(KineticRenderer.COGWHEEL);

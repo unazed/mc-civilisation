@@ -168,7 +168,7 @@ public final class FarmView {
                         yields.get(c), fits.get(c)));
             });
             fields.add(new FarmViewPayload.Field(all, unreachable, empty, empty > 0 && noSeeds, cropRows,
-                    tenders.getOrDefault(fi, List.of())));
+                    new FarmViewPayload.Care(tenders.getOrDefault(fi, List.of()), Soils.reading(level, all))));
         }
         int wanted = Labour.wanted(level, data, farm);
         return new FarmViewPayload(farm, Naming.place(level, farm), problem, new FarmViewPayload.Staff(workers, wanted, Labour.staffingLoad(level, data, farm)),

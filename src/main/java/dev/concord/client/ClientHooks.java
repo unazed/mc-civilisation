@@ -162,6 +162,9 @@ public final class ClientHooks {
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.screen instanceof ClaimMapScreen)) {
             mc.setScreen(new ClaimMapScreen());
+            // The survey view left on from last time is for where the player was then: ask for it here.
+            Survey view = Survey.of(ClientState.surveyView);
+            if (view != null) view.request(payload.radius());
         }
     }
 

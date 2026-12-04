@@ -66,6 +66,11 @@ public final class ClientState {
         return flues == null || System.currentTimeMillis() - fluesAt > 2500 ? java.util.List.of() : flues.steps();
     }
 
+    /** The places the flue view writes a liquid network's pressure at. */
+    public static java.util.List<dev.concord.network.FlueViewPayload.Joint> joints() {
+        return flues().isEmpty() ? java.util.List.of() : flues.joints();
+    }
+
     public static boolean fluesPinned() {
         return !flues().isEmpty() && flues.pinned();
     }
@@ -143,7 +148,14 @@ public final class ClientState {
     /** The claim map's current zoom (radius in chunks); remembered between openings. */
     public static int mapRadius = MAP_RADIUS;
     /** Claim map layers that are switched on; remembered between openings. */
-    public static boolean layerClaims = true, layerStructures = true, layerDeposits, layerWind;
+    public static boolean layerClaims = true, layerStructures = true;
+    /** The survey view that's on (a Survey's id; "" for none), remembered between openings. */
+    public static String surveyView = "";
+    /** The water view's measures that are ticked, and its latest map. */
+    public static boolean waterDepth = true, waterRefill = true;
+    public static dev.concord.network.WaterMapPayload water;
+    /** The humidity view's latest map. */
+    public static dev.concord.network.HumidityMapPayload humidity;
     /** The wind layer's latest map. */
     public static dev.concord.network.WindMapPayload wind;
     /** The family shown by the deposit layer (index into the server's list), and its latest map. */

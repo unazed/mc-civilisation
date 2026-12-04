@@ -95,6 +95,8 @@ public class FarmScreen extends KitScreen {
             .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::next).right()
                     .colour(r -> !fits(r) ? RED : soonest(r) < 0 ? YELLOW : GREY)
                     .tip(this::nextTip))
+            .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::soil).right()
+                    .colour(r -> r.isGroup() ? SOIL_COLOUR[soilBand(field(r).soil())] : GREY).tip(r -> r.isGroup() ? soilTip(field(r).soil()) : null))
             .onSelect(r -> {
                 if (r == null) return;
                 Field f = field(r);
@@ -225,6 +227,50 @@ public class FarmScreen extends KitScreen {
 
     private static boolean problems(Field f) {
         return f.noSeeds() || !f.unreachable().isEmpty();
+    }
+
+    /** Soil's bands, driest first: the levels each takes in, its name's key and its colour. */
+    private static final int[][] SOIL_LEVELS = {{0, 1}, {2, 3}, {4, 5}, {6, 6}, {7, 7}};
+    private static final String[] SOIL_BAND = {"dry", "damp", "moist", "wet", "waterlogged"};
+    private static final int[] SOIL_COLOUR = {RED, YELLOW, WHITE, WHITE, 0xFF7FB4FF};
+
+    /** The band a field's soil is in: its plots' mean level's. */
+    private static int soilBand(FarmViewPayload.Soil s) {
+        int plots = s.plots(0, 7);
+        if (plots == 0) return 2;
+        double sum = 0;
+        for (int level = 0; level < s.levels().size(); level++) sum += level * s.levels().get(level);
+        int mean = (int) Math.round(sum / plots);
+        for (int b = 0; b < SOIL_LEVELS.length; b++) if (mean <= SOIL_LEVELS[b][1]) return b;
+        return SOIL_LEVELS.length - 1;
+    }
+
+    /** A field's soil and the growth it gives its crops: "damp · 62%". */
+    private String soil(Tree.Row<Integer, Crop> r) {
+        if (!r.isGroup()) return "";
+        FarmViewPayload.Soil s = field(r).soil();
+        int plots = s.plots(0, 7);
+        if (plots == 0) return "";
+        double growth = 0;
+        for (int level = 0; level < s.levels().size(); level++) growth += dev.concord.sim.soil.Soil.growth(level) * s.levels().get(level);
+        return Component.translatable("concord.screen.farm.soil", Component.translatable("concord.screen.farm.soil." + SOIL_BAND[soilBand(s)]),
+                Math.round(100 * growth / plots)).getString();
+    }
+
+    /** How its plots split, the water in reach, and what it would take to keep it moist. */
+    private static List<Component> soilTip(FarmViewPayload.Soil s) {
+        List<Component> out = new ArrayList<>();
+        List<String> split = new ArrayList<>();
+        for (int b = 0; b < SOIL_LEVELS.length; b++) {
+            int n = s.plots(SOIL_LEVELS[b][0], SOIL_LEVELS[b][1]);
+            if (n > 0) split.add(n + " " + Component.translatable("concord.screen.farm.soil." + SOIL_BAND[b]).getString());
+        }
+        if (split.isEmpty()) return null;
+        out.add(Component.literal(String.join(" · ", split)));
+        out.add(s.reached() > 0 ? Component.translatable("concord.screen.farm.tip.water_reach", s.reached())
+                : Component.translatable("concord.screen.farm.tip.no_water").withColor(YELLOW));
+        out.add(Component.translatable("concord.screen.farm.tip.water_needs", s.litres()).withColor(GREY));
+        return out;
     }
 
     /** How many plots: a field's (red with a problem), a crop's. */

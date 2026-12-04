@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "moisture=0": {
+      "model": "minecraft:block/farmland"
+    },
+    "moisture=1": {
+      "model": "minecraft:block/farmland"
+    },
+    "moisture=2": {
+      "model": "concord:block/farmland_damp"
+    },
+    "moisture=3": {
+      "model": "concord:block/farmland_damp"
+    },
+    "moisture=4": {
+      "model": "concord:block/farmland_damp"
+    },
+    "moisture=5": {
+      "model": "concord:block/farmland_damp"
+    },
+    "moisture=6": {
+      "model": "minecraft:block/farmland_moist"
+    },
+    "moisture=7": {
+      "model": "minecraft:block/farmland_moist"
+    }
+  }
+}

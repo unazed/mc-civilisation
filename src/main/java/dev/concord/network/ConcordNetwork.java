@@ -57,6 +57,20 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(WaterMapRequestPayload.TYPE, WaterMapRequestPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
+                        dev.concord.liquid.Wells.survey(player, payload.radius());
+                    }
+                }));
+
+        registrar.playToServer(HumidityMapRequestPayload.TYPE, HumidityMapRequestPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
+                        PacketDistributor.sendToPlayer(player, dev.concord.settlement.Soils.map(player, payload.radius()));
+                    }
+                }));
+
         registrar.playToServer(SaveMarksPayload.TYPE, SaveMarksPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
@@ -331,6 +345,12 @@ public final class ConcordNetwork {
 
         registrar.playToClient(WindMapPayload.TYPE, WindMapPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.wind = payload));
+
+        registrar.playToClient(WaterMapPayload.TYPE, WaterMapPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.water = payload));
+
+        registrar.playToClient(HumidityMapPayload.TYPE, HumidityMapPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.humidity = payload));
 
         registrar.playToClient(MarketMealsPayload.TYPE, MarketMealsPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.marketMeals = payload));

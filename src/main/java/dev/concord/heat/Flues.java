@@ -289,6 +289,7 @@ public final class Flues {
             boolean pinned = PINNED.contains(p.getUUID());
             if (!holding(p) && !pinned) continue;
             List<dev.concord.network.FlueViewPayload.Step> out = new ArrayList<>();
+            List<dev.concord.network.FlueViewPayload.Joint> joints = new ArrayList<>();
             for (Net n : nets) {
                 boolean near = false;
                 for (long c : n.b.cellOf.values()) if (pos(c).closerThan(p.blockPosition(), VIEW_RANGE)) {
@@ -315,8 +316,8 @@ public final class Flues {
                     }
                 }
             }
-            dev.concord.liquid.Liquids.view(level, p.blockPosition(), VIEW_RANGE, VIEW_MAX, out);
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new dev.concord.network.FlueViewPayload(out, pinned));
+            dev.concord.liquid.Liquids.view(level, p.blockPosition(), VIEW_RANGE, VIEW_MAX, out, joints);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new dev.concord.network.FlueViewPayload(out, joints, pinned));
         }
     }
 

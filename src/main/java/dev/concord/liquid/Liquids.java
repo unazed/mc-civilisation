@@ -56,6 +56,9 @@ public final class Liquids {
         final Map<Long, BlockPos> pumps = new HashMap<>(), wells = new HashMap<>();
         final Map<Long, Double> wellZ = new HashMap<>(), drawn = new HashMap<>();
         final Map<Long, Set<Long>> wet = new HashMap<>();
+        /** Each run of irrigation channels by its key (its least cell), and the run each channel cell is in. */
+        final Map<Long, List<Long>> channels = new HashMap<>();
+        final Map<Long, Long> channelAt = new HashMap<>();
     }
 
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ANCHORS = new HashMap<>();
@@ -158,11 +161,17 @@ public final class Liquids {
 
     private static List<Net> build(ServerLevel level, List<Net> old) {
         // What the old networks held goes back to their tanks first, and their pipes' contents are kept by cell.
-        Map<Long, Double> pipeMass = new HashMap<>();
+        Map<Long, Double> pipeMass = new HashMap<>(), channelMass = new HashMap<>();
         Map<String, Net> bySig = new HashMap<>();
         if (old != null) for (Net n : old) {
             writeBack(level, n);
             bySig.put(n.sig, n);
+            // A channel run's water is kept by its cells, each its share: runs can join or part.
+            for (var e : n.channels.entrySet()) {
+                Integer node = n.b.tank.get(e.getKey());
+                if (node == null) continue;
+                for (long c : e.getValue()) channelMass.put(c, n.b.net.mass(node) / e.getValue().size());
+            }
             // A key cell reads as its own junction: keep what it holds.
             for (var e : n.b.at.entrySet()) {
                 Long c = n.b.cellOf.get(e.getValue()[0]);
@@ -177,6 +186,7 @@ public final class Liquids {
             Map<Long, TankBlockEntity> tankBlocks = new HashMap<>();
             Map<Long, BlockPos> intakeBlocks = new HashMap<>(), pumpBlocks = new HashMap<>();
             List<TankBlockEntity> order = new ArrayList<>();
+            Set<Long> channelCells = new HashSet<>();
             ArrayDeque<BlockPos> queue = new ArrayDeque<>(List.of(anchor));
             seen.add(cell(anchor));
             while (!queue.isEmpty() && pipes.size() + tankBlocks.size() < MAX_CELLS) {
@@ -193,6 +203,8 @@ public final class Liquids {
                     pipes.put(cell(p), new PipeGraph.Cell(pb.bore(), s.getValue(PipeBlock.VALVE) / 4.0));
                 } else if (s.getBlock() instanceof PipePortBlock) {
                     pipes.put(cell(p), new PipeGraph.Cell(PipePortBlock.bore(level, p), 1));
+                } else if (s.getBlock() instanceof dev.concord.block.ChannelBlock) {
+                    channelCells.add(cell(p));
                 } else if (s.getBlock() instanceof dev.concord.block.PumpBlock) {
                     pumpBlocks.put(cell(p), p.immutable());
                 } else if (level.getBlockEntity(p) instanceof dev.concord.block.WellBlockEntity) {
@@ -209,7 +221,8 @@ public final class Liquids {
                     // or an intake set straight against it); a well head above and below only.
                     if (isPump) {
                         boolean ok = (d == dev.concord.block.PumpBlock.inlet(s) || d == dev.concord.block.PumpBlock.outlet(s))
-                                && (pipe(o) || qWell && vertical || level.getBlockEntity(q) instanceof TankBlockEntity || level.getBlockEntity(q) instanceof IntakeBlockEntity);
+                                && (pipe(o) || qWell && vertical || level.getBlockEntity(q) instanceof TankBlockEntity || level.getBlockEntity(q) instanceof IntakeBlockEntity
+                                || o.getBlock() instanceof dev.concord.block.ChannelBlock);
                         if (ok && seen.add(cell(q))) queue.add(q.immutable());
                         continue;
                     }
@@ -224,7 +237,10 @@ public final class Liquids {
                     boolean qTank = level.getBlockEntity(q) instanceof TankBlockEntity, qIntake = level.getBlockEntity(q) instanceof IntakeBlockEntity;
                     // Tanks join the tank above and below them (one column), and pipes on any face; intakes only pipes.
                     boolean fromPipe = pipes.containsKey(cell(p));
-                    boolean join = pipe(o) || qTank && (fromPipe || isTank && d.getAxis() == Direction.Axis.Y) || qIntake && fromPipe;
+                    // Channels join the channels beside them (one run) and pipes on any face.
+                    boolean qChannel = o.getBlock() instanceof dev.concord.block.ChannelBlock;
+                    boolean join = channelCells.contains(cell(p)) ? pipe(o) || qChannel && !vertical
+                            : pipe(o) || qTank && (fromPipe || isTank && d.getAxis() == Direction.Axis.Y) || qIntake && fromPipe || qChannel && fromPipe;
                     if (join && seen.add(cell(q))) queue.add(q.immutable());
                 }
             }
@@ -300,13 +316,40 @@ public final class Liquids {
                     }
                 }
             }
-            n.b = PipeGraph.build(fluid, pipes, tanks, tankCells, intakes, pumps, wells, wetPipes, c -> {
+            // Channel runs (water only): each an open trough, as wide as it's long, a pipe against any of its blocks feeding it.
+            Map<Long, PipeGraph.Tank> vessels = new HashMap<>(tanks);
+            StringBuilder channelSig = new StringBuilder();
+            if (fid.equals("water")) for (long start : new java.util.TreeSet<>(channelCells)) {
+                if (n.channelAt.containsKey(start)) continue;
+                List<Long> run = new ArrayList<>();
+                ArrayDeque<Long> next = new ArrayDeque<>(List.of(start));
+                n.channelAt.put(start, start);
+                double mass = 0;
+                while (!next.isEmpty()) {
+                    long c = next.poll();
+                    run.add(c);
+                    mass += channelMass.getOrDefault(c, 0.0);
+                    for (Direction d : Direction.Plane.HORIZONTAL) {
+                        long q = cell(pos(c).relative(d));
+                        if (channelCells.contains(q) && n.channelAt.putIfAbsent(q, start) == null) next.add(q);
+                    }
+                }
+                n.channels.put(start, run);
+                for (long c : run) tankCells.put(c, start);
+                double area = run.size() * dev.concord.block.ChannelBlock.CAPACITY / (fluid.density() * dev.concord.block.ChannelBlock.DEPTH);
+                vessels.put(start, new PipeGraph.Tank(FlueGraph.y(start) + 0.4, dev.concord.block.ChannelBlock.DEPTH,
+                        Math.min(mass, run.size() * dev.concord.block.ChannelBlock.CAPACITY), 288.15, new double[fluid.shares()], area));
+                channelSig.append('C').append(new java.util.TreeSet<>(run)).append(';');
+            }
+            n.b = PipeGraph.build(fluid, pipes, vessels, tankCells, intakes, pumps, wells, wetPipes, c -> {
                 BlockPos q = pos(c);
                 if (!level.isLoaded(q)) return false;
                 BlockState o = level.getBlockState(q);
                 return !o.isCollisionShapeFullBlock(level, q) && !pipe(o);
             }, dev.concord.heat.Heat.ambient(level, anchor));
-            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + new java.util.TreeSet<>(pumps.keySet()) + new java.util.TreeMap<>(n.wet);
+            // Open ends too: one shut in by a block, or opened again, is another network.
+            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + new java.util.TreeSet<>(pumps.keySet()) + new java.util.TreeMap<>(n.wet)
+                    + new java.util.TreeSet<>(n.b.spills.keySet()) + channelSig;
             Net same = bySig.get(n.sig);
             if (same != null) {
                 // Nothing changed but what the tanks hold, which was just written back: read it in again.
@@ -377,6 +420,7 @@ public final class Liquids {
         for (Net n : nets) {
             pump(level, n);
             n.b.net.step(DT);
+            pushed(level, n);
             for (var e : n.b.well.entrySet()) {
                 // What leaves it less what runs back down it: water rocking in its pipe isn't drawn.
                 Integer seep = n.b.seep.get(e.getKey());
@@ -385,6 +429,7 @@ public final class Liquids {
             }
             if (now % 20 == 0) {
                 writeBack(level, n);
+                channels(level, n);
                 record(level, n);
                 if (wells(level, n)) touched(level);
             }
@@ -406,7 +451,19 @@ public final class Liquids {
         }
     }
 
-    /** Each pump is set to what its shaft turns it at, less what its suction can't lift; and is told what it pushes. */
+    /**
+     * Each pump is told the pressure it made this step: after the step, so it's the pressure that moved
+     * the flow just worked out (before it, a network just built again had no flow yet, and a pump read
+     * its whole stiffness as pressure).
+     */
+    private static void pushed(ServerLevel level, Net n) {
+        for (var e : n.b.pump.entrySet()) {
+            BlockPos at = n.pumps.get(e.getKey());
+            if (at != null && level.getBlockEntity(at) instanceof dev.concord.block.PumpBlockEntity pe) pe.pushing(n.b.net.head(e.getValue()), DT);
+        }
+    }
+
+    /** Each pump is set to what its shaft turns it at, less what its suction can't lift. */
     private static void pump(ServerLevel level, Net n) {
         var net = n.b.net;
         double rho = density(n);
@@ -416,7 +473,6 @@ public final class Liquids {
             int pipe = e.getValue();
             double set = dev.concord.sim.flows.Pumping.set(pe.turning(), rho) * dev.concord.sim.flows.Pumping.suction(pe.feel(net.gauge(net.from(pipe)), DT), rho);
             net.displacement(pipe, set, dev.concord.sim.flows.Pumping.STIFFNESS);
-            pe.pushing(net.head(pipe));
         }
     }
 
@@ -490,6 +546,47 @@ public final class Liquids {
                 dev.concord.network.HeatReadingPayload.WELL, nums, series, open));
     }
 
+    /** Once a second: each channel run's blocks show whether there's water in it. */
+    private static void channels(ServerLevel level, Net n) {
+        for (var e : n.channels.entrySet()) {
+            Integer node = n.b.tank.get(e.getKey());
+            if (node == null) continue;
+            boolean wet = n.b.net.mass(node) >= 0.5;
+            for (long c : e.getValue()) {
+                BlockPos p = pos(c);
+                if (!level.isLoaded(p)) continue;
+                BlockState s = level.getBlockState(p);
+                if (s.getBlock() instanceof dev.concord.block.ChannelBlock && s.getValue(dev.concord.block.ChannelBlock.WET) != wet) {
+                    level.setBlock(p, s.setValue(dev.concord.block.ChannelBlock.WET, wet), 2);
+                }
+            }
+        }
+    }
+
+    /**
+     * Takes a share of the water in the channel run a block is part of, for a plot it waters (kg; 0 if
+     * it's dry or fed by nothing). Each plot taking a small share as its turn comes, a run settles
+     * holding what it's fed over about a minute, and its plots get what it's fed between them.
+     */
+    public static double takeFromChannel(ServerLevel level, BlockPos channel, double share) {
+        long c = cell(channel);
+        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+            Long run = n.channelAt.get(c);
+            Integer node = run == null ? null : n.b.tank.get(run);
+            if (node == null) continue;
+            double held = n.b.net.mass(node), take = held * Math.max(0, Math.min(1, share));
+            n.b.net.mass(node, held - take);
+            return take;
+        }
+        return 0;
+    }
+
+    /** A real tank's node at a block (not a channel run's, which the network keeps as one too), or null. */
+    private static Integer tankNode(Net n, BlockPos pos) {
+        Integer node = n.b.tankAt.get(cell(pos));
+        return node != null && n.columns.containsKey(n.b.cellOf.get(node)) ? node : null;
+    }
+
     /** Spilling ends and overfull tanks show it. */
     private static void spills(ServerLevel level, Net n) {
         var flows = n.b.net;
@@ -523,7 +620,7 @@ public final class Liquids {
     /** A tank's line for the action bar: what it holds, of how much, and the pressure at its foot. */
     public static Component describeTank(ServerLevel level, BlockPos pos) {
         for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
-            Integer node = n.b.tankAt.get(cell(pos));
+            Integer node = tankNode(n, pos);
             if (node == null) continue;
             var net = n.b.net;
             Fluid fluid = Fluids.get(n.fluid);
@@ -560,7 +657,7 @@ public final class Liquids {
                 return Component.translatable("concord.gauge.pipe", name, String.format(Locale.ROOT, "%.1f", net.gauge(a[0]) / 1000),
                         String.format(Locale.ROOT, "%.2f", litres), Math.round(100 * Math.max(0, net.gauge(a[0])) / rating(bore)));
             }
-            Integer t = n.b.tankAt.get(cell(pos));
+            Integer t = tankNode(n, pos);
             if (t != null) return describeTank(level, pos);
         }
         return null;
@@ -619,7 +716,7 @@ public final class Liquids {
     /** Whether the pressure gauge has something to show for a block: a pipe or a tank in a network. */
     public static boolean reads(ServerLevel level, BlockPos pos) {
         for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
-            if (n.b.at.containsKey(cell(pos)) || n.b.tankAt.containsKey(cell(pos))) return true;
+            if (n.b.at.containsKey(cell(pos)) || tankNode(n, pos) != null) return true;
         }
         return false;
     }
@@ -629,7 +726,7 @@ public final class Liquids {
         for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
             int[] a = n.b.at.get(cell(pos));
             if (a == null) {
-                if (n.b.tankAt.containsKey(cell(pos))) return tank(level, pos, open);
+                if (tankNode(n, pos) != null) return tank(level, pos, open);
                 continue;
             }
             var net = n.b.net;
@@ -652,7 +749,7 @@ public final class Liquids {
     /** A tank's screen: what it holds, of how much, its depth and the pressure at its foot, its flows, and their history. */
     public static dev.concord.network.HeatReadingPayload tank(ServerLevel level, BlockPos pos, boolean open) {
         for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
-            Integer node = n.b.tankAt.get(cell(pos));
+            Integer node = tankNode(n, pos);
             if (node == null) continue;
             var net = n.b.net;
             Fluid fluid = Fluids.get(n.fluid);
@@ -682,8 +779,51 @@ public final class Liquids {
         else if (open) player.displayClientMessage(Component.translatable("concord.tank.empty"), true);
     }
 
-    /** The liquid pipes near a place as flue-view steps: pressure (Pa), flow (L/s), °C, first carried share (%), rating. */
-    public static void view(ServerLevel level, BlockPos near, int range, int max, List<dev.concord.network.FlueViewPayload.Step> out) {
+    private static dev.concord.network.FlueViewPayload.Joint joint(BlockPos p, Direction face, double pascals, double rating) {
+        double off = face == null ? 0 : 0.45;
+        return new dev.concord.network.FlueViewPayload.Joint((float) (p.getX() + 0.5 + (face == null ? 0 : face.getStepX()) * off),
+                (float) (p.getY() + 0.5 + (face == null ? 0 : face.getStepY()) * off), (float) (p.getZ() + 0.5 + (face == null ? 0 : face.getStepZ()) * off),
+                (float) pascals, (float) rating);
+    }
+
+    /**
+     * The places a network's pressure is read at, near enough: each joint of its pipes, each face of a
+     * pump (its suction, and what it delivers), a tank's foot, an intake.
+     */
+    private static void joints(ServerLevel level, Net n, BlockPos near, int range, int max, List<dev.concord.network.FlueViewPayload.Joint> out) {
+        var net = n.b.net;
+        for (var e : n.b.at.entrySet()) {
+            long c = e.getKey();
+            int node = e.getValue()[0], pipe = e.getValue()[1];
+            // A key cell reads as its own junction; a pump's cell is its two faces, below.
+            if (out.size() >= max || n.b.pump.containsKey(c) || !Long.valueOf(c).equals(n.b.cellOf.get(node))) continue;
+            BlockPos p = pos(c);
+            if (p.closerThan(near, range)) out.add(joint(p, null, net.gauge(node), rating(pipe < 0 ? 0.05 : n.b.bore.getOrDefault(pipe, 0.05))));
+        }
+        for (var e : n.b.pump.entrySet()) {
+            BlockPos p = n.pumps.get(e.getKey());
+            if (p == null || out.size() >= max || !p.closerThan(near, range)) continue;
+            BlockState s = level.getBlockState(p);
+            if (!(s.getBlock() instanceof dev.concord.block.PumpBlock)) continue;
+            out.add(joint(p, dev.concord.block.PumpBlock.inlet(s), net.gauge(net.from(e.getValue())), 0));
+            out.add(joint(p, dev.concord.block.PumpBlock.outlet(s), net.gauge(net.to(e.getValue())), 0));
+        }
+        for (var e : n.b.tank.entrySet()) {
+            BlockPos p = pos(e.getKey());
+            if (out.size() < max && p.closerThan(near, range)) out.add(joint(p, null, net.gauge(e.getValue()), 0));
+        }
+        for (var e : n.b.intake.entrySet()) {
+            BlockPos p = pos(e.getKey());
+            if (out.size() < max && p.closerThan(near, range)) out.add(joint(p, null, net.gauge(e.getValue()), 0));
+        }
+    }
+
+    /**
+     * The liquid pipes near a place as flue-view steps: pressure (Pa: its worse end, for its colour against
+     * its rating), flow (L/s), °C, first carried share (%), rating; and the places their pressure is read at.
+     */
+    public static void view(ServerLevel level, BlockPos near, int range, int max, List<dev.concord.network.FlueViewPayload.Step> out,
+                            List<dev.concord.network.FlueViewPayload.Joint> joints) {
         for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
             boolean close = false;
             for (long c : n.b.cellOf.values()) if (pos(c).closerThan(near, range)) {
@@ -691,6 +831,7 @@ public final class Liquids {
                 break;
             }
             if (!close) continue;
+            joints(level, n, near, range, max, joints);
             var net = n.b.net;
             double rho = density(n);
             for (var e : n.b.path.entrySet()) {

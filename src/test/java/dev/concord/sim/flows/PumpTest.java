@@ -106,6 +106,54 @@ class PumpTest {
     }
 
     @Test
+    void anOutletWithNothingOnItPoursOutUnlessItsShutIn() {
+        // Water at 61.5, pipes up the shaft to a pump at 64 with nothing on its outlet.
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int y = 61; y <= 63; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1));
+        Map<Long, PipeGraph.Pump> pumps = Map.of(c(0, 64, 0), new PipeGraph.Pump(new int[]{0, -1, 0}, new int[]{0, 1, 0}, 0.05));
+        long head = c(5, 80, 5);
+        Map<Long, PipeGraph.Well> wells = Map.of(head, new PipeGraph.Well(61.5, null));
+        // Open air over it: it pours out all it's set to, against next to no pressure.
+        PipeGraph.Built open = PipeGraph.build(Fluid.WATER, pipes, Map.of(), Map.of(), Map.of(), pumps, wells, Map.of(c(0, 61, 0), head), q -> q == c(0, 65, 0), 288);
+        int pump = open.pump.get(c(0, 64, 0));
+        double[] flow = drive(open.net, pump, t -> Math.min(1, t / 5) * 4 * Math.PI, 30);
+        assertEquals(1, flow[0], 0.03);
+        assertEquals(flow[0], open.net.flow(open.spills.get(c(0, 65, 0))), 0.01);
+        assertTrue(open.net.head(pump) < 60e3, "" + open.net.head(pump));
+        // A block over it: sealed, and its pressure climbs.
+        PipeGraph.Built shut = PipeGraph.build(Fluid.WATER, pipes, Map.of(), Map.of(), Map.of(), pumps, wells, Map.of(c(0, 61, 0), head), q -> false, 288);
+        int sp = shut.pump.get(c(0, 64, 0));
+        assertTrue(shut.spills.isEmpty());
+        shut.net.displacement(sp, 1, Pumping.STIFFNESS);
+        run(shut.net, 5);
+        assertTrue(shut.net.head(sp) > 3e6, "" + shut.net.head(sp));
+    }
+
+    @Test
+    void aChannelFillsToItsBrimAndSpillsTheRest() {
+        // Water at 61.5, pipes up the shaft to a pump at 64, a pipe at 65 and beside it a run of ten channel
+        // blocks: a wide shallow trough (0.2 m² and 50 kg a block), its water standing 0.4 m up its blocks.
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int y = 61; y <= 63; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1));
+        pipes.put(c(0, 65, 0), new PipeGraph.Cell(0.05, 1));
+        Map<Long, PipeGraph.Pump> pumps = Map.of(c(0, 64, 0), new PipeGraph.Pump(new int[]{0, -1, 0}, new int[]{0, 1, 0}, 0.05));
+        long head = c(5, 80, 5), run = c(1, 65, 0);
+        Map<Long, Long> cells = new HashMap<>();
+        for (int x = 1; x <= 10; x++) cells.put(c(x, 65, 0), run);
+        PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, Map.of(run, new PipeGraph.Tank(65.4, 0.25, 0, 288, null, 2)), cells, Map.of(), pumps,
+                Map.of(head, new PipeGraph.Well(61.5, null)), Map.of(c(0, 61, 0), head), q -> false, 288);
+        int pump = b.pump.get(c(0, 64, 0)), trough = b.tank.get(run);
+        drive(b.net, pump, t -> Math.min(1, t / 5) * 4 * Math.PI, 600); // 1 kg/s for ten minutes: more than its 500 kg
+        assertEquals(1, b.net.flow(pump), 0.05);
+        assertEquals(500, b.net.mass(trough), 1); // full to its brim
+        assertTrue(b.net.spilled(trough) > 80, "" + b.net.spilled(trough));
+        // What plots take leaves room, and it fills again.
+        b.net.mass(trough, 100);
+        drive(b.net, pump, t -> 4 * Math.PI, 20);
+        assertEquals(120, b.net.mass(trough), 3);
+    }
+
+    @Test
     void nearItsLiftLimitItRunsSteadilyAtPartOfItsFlow() {
         for (double bore : new double[]{0.05, 0.025}) {
             // Water 7 m under the pump's inlet: about half its flow, less for the friction, and steady.

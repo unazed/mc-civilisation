@@ -211,16 +211,51 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
                 Crop::new);
     }
 
-    /** A field: its plots (for outlining), the unreachable ones, how many have nothing growing, its crops, and who tends it. */
+    /**
+     * A field's soil: how many of its plots are at each level of moisture (0 to 7), how many have water
+     * within reach, and the water it loses a day (L): what it would take to keep it moist with no rain.
+     */
+    public record Soil(List<Integer> levels, int reached, int litres) {
+        public static final StreamCodec<ByteBuf, Soil> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Soil::levels,
+                ByteBufCodecs.VAR_INT, Soil::reached,
+                ByteBufCodecs.VAR_INT, Soil::litres,
+                Soil::new);
+
+        /** Plots from one level to another. */
+        public int plots(int from, int to) {
+            int n = 0;
+            for (int i = Math.max(0, from); i <= to && i < levels.size(); i++) n += levels.get(i);
+            return n;
+        }
+    }
+
+    /** Who looks after a field, and its soil. */
+    public record Care(List<String> tenders, Soil soil) {
+        public static final StreamCodec<ByteBuf, Care> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Care::tenders,
+                Soil.STREAM_CODEC, Care::soil,
+                Care::new);
+    }
+
+    /** A field: its plots (for outlining), the unreachable ones, how many have nothing growing, its crops, who tends it and its soil. */
     public record Field(List<BlockPos> plots, List<BlockPos> unreachable, int empty, boolean noSeeds, List<Crop> crops,
-                        List<String> tenders) {
+                        Care care) {
+        public List<String> tenders() {
+            return care.tenders();
+        }
+
+        public Soil soil() {
+            return care.soil();
+        }
+
         public static final StreamCodec<ByteBuf, Field> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::plots,
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::unreachable,
                 ByteBufCodecs.VAR_INT, Field::empty,
                 ByteBufCodecs.BOOL, Field::noSeeds,
                 Crop.STREAM_CODEC.apply(ByteBufCodecs.list()), Field::crops,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Field::tenders,
+                Care.STREAM_CODEC, Field::care,
                 Field::new);
     }
 

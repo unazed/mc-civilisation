@@ -294,6 +294,9 @@ public final class Farms {
         if (rts <= 0) return -1;
         double perStage = ((int) (25f / growthSpeed(c, level, pos)) + 1) * 4096.0 / rts;
         if (c instanceof BeetrootBlock) perStage *= 1.5; // beetroot skips a third of its growth ticks
+        // A settlement's plot grows by its soil's water (as wet as it is now).
+        BlockState soil = level.getBlockState(plot);
+        if (soil.getBlock() instanceof FarmBlock && Soils.ours(level, plot)) perStage /= Soils.growth(soil);
         return Math.round(perStage * left);
     }
 

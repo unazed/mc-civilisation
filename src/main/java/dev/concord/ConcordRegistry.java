@@ -233,6 +233,9 @@ public final class ConcordRegistry {
     public static final DeferredBlock<dev.concord.block.IntakeBlock> INTAKE = BLOCKS.register("intake",
             () -> new dev.concord.block.IntakeBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f).sound(SoundType.METAL).noOcclusion()));
 
+    public static final DeferredBlock<dev.concord.block.ChannelBlock> CHANNEL = BLOCKS.register("channel",
+            () -> new dev.concord.block.ChannelBlock(BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_ORANGE).strength(1.5f, 4.0f).sound(SoundType.STONE).noOcclusion()));
+
     public static final DeferredBlock<dev.concord.block.PumpBlock> PUMP = BLOCKS.register("pump",
             () -> new dev.concord.block.PumpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).sound(SoundType.METAL)));
     public static final DeferredBlock<dev.concord.block.WellBlock> WELL = BLOCKS.register("well",
@@ -311,6 +314,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> PIPE_PORT_ITEM = ITEMS.registerSimpleBlockItem("pipe_port", PIPE_PORT);
     public static final DeferredItem<BlockItem> TANK_ITEM = ITEMS.registerSimpleBlockItem("tank", TANK);
     public static final DeferredItem<BlockItem> INTAKE_ITEM = ITEMS.registerSimpleBlockItem("intake", INTAKE);
+    public static final DeferredItem<BlockItem> CHANNEL_ITEM = ITEMS.registerSimpleBlockItem("channel", CHANNEL);
     public static final DeferredItem<BlockItem> BLOWER_ITEM = ITEMS.registerSimpleBlockItem("blower", BLOWER);
     public static final DeferredItem<BlockItem> PUMP_ITEM = ITEMS.registerSimpleBlockItem("pump", PUMP);
     public static final DeferredItem<BlockItem> WELL_ITEM = ITEMS.registerSimpleBlockItem("well", WELL);
@@ -399,6 +403,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.PIPE_PORT_ITEM);
                         out.accept(ConcordRegistry.TANK_ITEM);
                         out.accept(ConcordRegistry.INTAKE_ITEM);
+                        out.accept(ConcordRegistry.CHANNEL_ITEM);
                         out.accept(ConcordRegistry.PUMP_ITEM);
                         out.accept(ConcordRegistry.WELL_ITEM);
                         out.accept(MINE_ITEM);

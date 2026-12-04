@@ -96,7 +96,7 @@ public class PumpBlock extends dev.concord.power.KineticBlock {
 
     @Override
     public dev.concord.sim.kinetics.Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        double pumping = level.getBlockEntity(pos) instanceof PumpBlockEntity p ? p.load() : 0;
+        double pumping = level.getBlockEntity(pos) instanceof PumpBlockEntity p ? p.charge() : 0;
         return new dev.concord.sim.kinetics.Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, IDLE + pumping);
     }
 
