@@ -12,6 +12,9 @@ public final class VisualsConfig {
     public static final ModConfigSpec.BooleanValue PLUMES = B
             .comment("Draw smoke from chimneys, from the flow, heat and smoke the flue works out.")
             .define("plumes", true);
+    public static final ModConfigSpec.BooleanValue HAZE = B
+            .comment("Air shimmering over hot fireboxes, ovens and chimney mouths.")
+            .define("heatHaze", true);
     public static final ModConfigSpec.IntValue STEPS = B
             .comment("Samples along each ray through a plume: more is smoother and costs more.")
             .defineInRange("plumeSteps", 24, 12, 96);

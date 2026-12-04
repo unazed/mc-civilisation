@@ -11,7 +11,9 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   anything (`Flues.wantPlumes`, forgotten on logout and server stop). A client without the addon
   asks for nothing and is sent nothing.
 - `PlumesPayload`, once a second after the flues step: every vent breathing out within 128 blocks
-  (the open cell, the side, g/s, °C, smoke share, bore). Concord's client keeps the last one in
+  (the open cell, the side, g/s, °C, smoke share, bore, and the wind there from `Winds`: none
+  breathing into a room), and every hot body whose outside is over 60 °C (a firebox's shell, an
+  oven: `Haze`). Plume has its own codec (eight fields; composite takes six). Concord's client keeps the last one in
   `client/ClientPlumes` (empty 2.5 s after the server stops sending), which the addon reads.
 - New things to draw go the same way: the core sends only what's asked for, the addon draws it.
 
@@ -26,9 +28,20 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   frame what's shown eases toward the latest reading (1.5 s), and the smoke's rise is added up per
   vent on the client: scrolling the noise by time × speed jumped the whole column every time a
   reading changed the speed.
-- Lit by the light a few blocks over the mouth, sky mostly (a lit firebox floods its own chimney
-  with block light, which made the smoke glow at night), and shaded by the smoke just above each
-  point (one extra sample), so it's darker underneath.
+- Wind bends it: it rises at its exit speed (mass flow over density 353/T × bore area) plus its
+  buoyancy (√(g·bore·ΔT/T)), and leans about wind / (rise + 1.5) across per block up (at most 3).
+  The path keeps its length; the column rises, then curves downwind (h^1.5), and its billows
+  stream along the path. Wind also thins it (1 / (1 + wind/10)). The box is drawn to hold it bent.
+- Lit by the sun (by night the moon, dim and cool; rain takes most of it): shaded by the smoke
+  toward the light (two cheap samples), a silver lining when the eye looks toward it, warm and
+  orange near the horizon. Direct light goes by the vent's open sky, not by the hour (the sky's
+  light is dimmed at dawn, which left the low sun nothing to tint); the moon and sun both fade to
+  nothing just under the horizon so the hand-over is smooth. All-round sky light by the light a
+  few blocks over the mouth (a lit firebox floods its own chimney's mouth). Shaded smoke keeps
+  some of the direct light (scattered on through it), so backlit it's dark grey, not black.
+- The box is drawn with every face and no culling; the shader keeps only the face each ray leaves
+  by (farther than the middle of the ray's run through the box). Choosing faces by winding and an
+  inside-the-box test left wedges undrawn from some places.
 - With an Iris shaderpack on (asked through Iris's API by reflection, once a second), or
   `particlesOnly` set, it spawns campfire smoke particles instead.
 - A core shader's json sets no blending in 1.21 (only post effects' do; a "blend" there is
@@ -45,7 +58,15 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   back onto the particles' target under Fabulous, else the main one.
 - `plumeSteps` (12 to 96, 24) trades smoothness for cost.
 
+## Heat shimmer (`visuals/Haze`)
+
+- Over each hot body (strength from its outside's °C, full at 320) and each hot chimney mouth (the
+  gas's °C, full at 430), a soft column of warm air. The scene drawn so far is copied (a blit of
+  the main target), and each column draws that copy back, nudged by noise rising with the air: by
+  how much hot air the eye looks through, and less with distance. It never pulls in what stands in
+  front of the column. Full size; drawn before the plumes so smoke lies over it. `heatHaze` turns
+  it off. Shares the plume's vertex shader, ray-box and depth reading.
+
 ## Still to come
 
-- Heat shimmer over a hot chimney (a screen-space distortion: needs the scene's colour).
 - Pipes shimmering with flow, firebox glow, windmill blur.

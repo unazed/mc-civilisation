@@ -217,6 +217,8 @@ public final class Flues {
     /** Players whose client has the visuals addon: they're sent the vents near them each second. */
     private static final Set<java.util.UUID> PLUMES = new HashSet<>();
     private static final int PLUME_RANGE = 128;
+    /** °C a body's outside must pass for the air over it to shimmer. */
+    private static final double HAZE_FROM = 60;
 
     public static void wantPlumes(ServerPlayer p) {
         PLUMES.add(p.getUUID());
@@ -242,14 +244,27 @@ public final class Flues {
                 Direction side = Direction.fromDelta(face.getX() - cell.getX(), face.getY() - cell.getY(), face.getZ() - cell.getZ());
                 if (side == null || !level.isLoaded(cell)) continue;
                 double bore = level.getBlockState(cell).getBlock() instanceof FlueBlock f ? f.bore() : 0.2;
+                // The wind where it comes out: none breathing into a room.
+                boolean in = Heat.indoors(level, face);
+                double wind = in ? 0 : dev.concord.power.Winds.at(level, face.getX() + 0.5, face.getY() + 0.5, face.getZ() + 0.5);
+                double bearing = in ? 0 : dev.concord.power.Winds.from(level, face.getX() + 0.5, face.getZ() + 0.5);
                 all.add(new dev.concord.network.PlumesPayload.Plume(face, side.ordinal(), (float) (out * 1000),
-                        (float) (net.temperature(a[0]) - 273.15), (float) net.smoke(a[0]), (float) bore));
+                        (float) (net.temperature(a[0]) - 273.15), (float) net.smoke(a[0]), (float) bore, (float) wind, (float) bearing));
             }
+        }
+        // Hot bodies, by the heat of their outside (a firebox's shell, not its fire): warm enough to shimmer.
+        List<dev.concord.network.PlumesPayload.Haze> hot = new ArrayList<>();
+        for (BlockPos b : Heat.bodies(level)) {
+            if (!level.isLoaded(b) || !(level.getBlockEntity(b) instanceof HeatBody body)) continue;
+            double c = (body.shell() != null ? body.shell().temperature() : body.temperature()) - 273.15;
+            if (c > HAZE_FROM) hot.add(new dev.concord.network.PlumesPayload.Haze(b, (float) c));
         }
         for (ServerPlayer p : players) {
             List<dev.concord.network.PlumesPayload.Plume> near = new ArrayList<>();
             for (var pl : all) if (pl.at().closerToCenterThan(p.position(), PLUME_RANGE)) near.add(pl);
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new dev.concord.network.PlumesPayload(near));
+            List<dev.concord.network.PlumesPayload.Haze> hazes = new ArrayList<>();
+            for (var h : hot) if (h.at().closerToCenterThan(p.position(), PLUME_RANGE)) hazes.add(h);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new dev.concord.network.PlumesPayload(near, hazes));
         }
     }
 
