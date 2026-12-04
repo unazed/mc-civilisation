@@ -34,7 +34,7 @@ public class WorkbenchScreen extends KitScreen {
     private static final int TOP = 46, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070,
             RED = 0xFFFF6060, GREEN = 0xFF80E080;
     /** Which groups are folded, kept for the session. */
-    private static final Folds FOLDS = Folds.open();
+    private static final Folds FOLDS = Folds.closed();
 
     private WorkbenchViewPayload view;
     private EditBox search;

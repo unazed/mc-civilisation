@@ -38,7 +38,8 @@ the Workbench makes.
 
 `client/WorkbenchScreen` (kit): a search box (by name; opens every group with a match) over a
 `Tree` of groups by system, `Construction.GROUPS` (buildings, machines, power, heat, water,
-tools; instruments with their system, kinetic parts and anything unnamed under power), folds kept
+tools; instruments with their system, kinetic parts and anything unnamed under power), all folded
+at first, folds kept
 for the session. A row: icon (with its count if it makes several), materials as need (have),
 green or red, and Make, or "Needs <tech>". Makeable first in a group, then short, then locked.
 
