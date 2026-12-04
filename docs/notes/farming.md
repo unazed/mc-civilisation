@@ -72,7 +72,10 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
   any block feeds it, as a free outfall: beside the run it meets it at the pipe's middle (the trough's
   floor is 0.4 up its block), so it pours over shallow water and hangs no column of water off the
   pipe, and a pipe can only draw from a run once its water's over the mouth (`PipeGraph.port`, as a
-  tank's wall). Such a pipe ends in a spout over the channel's edge (`PipeBlock.SPOUT`). A run no
+  tank's wall). Such a pipe ends in a spout over the channel's edge (`PipeBlock.SPOUT`), and the
+  channel's side there shuts (and won't open to the wrench) so the spout pours over its wall. A
+  channel side opened with no channel beside it and room beyond is an open end: the run's water runs
+  out there (`PipeGraph.openEnd`, a spill; a loose run loses 5 kg/s an end). A run no
   network reaches (its pipe cut off or shut) keeps its water (`liquid/LooseChannels`, not saved):
   plots still drink it, the gauge reads it "not fed", and a network that reaches it again takes it in; it holds 50 kg a block and spills past that; its blocks show water (`WET`).
 - It waters every settlement plot within 4 blocks. Each plot's tick takes 1/32 of the water in the

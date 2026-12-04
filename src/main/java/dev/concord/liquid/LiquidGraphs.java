@@ -58,6 +58,22 @@ final class LiquidGraphs {
         return !s.isCollisionShapeFullBlock(level, at) && !pipe(s);
     }
 
+    /** A channel's open sides with no channel beside them and room beyond: the cells its water runs out into. */
+    static List<Long> channelEnds(BlockGetter level, long cell) {
+        BlockPos p = pos(cell);
+        BlockState s = level.getBlockState(p);
+        List<Long> out = new ArrayList<>();
+        if (!(s.getBlock() instanceof ChannelBlock)) return out;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (!ChannelBlock.opens(s, d)) continue;
+            BlockPos q = p.relative(d);
+            if (level instanceof net.minecraft.world.level.LevelReader r && !r.hasChunkAt(q)) continue;
+            BlockState o = level.getBlockState(q);
+            if (!(o.getBlock() instanceof ChannelBlock) && open(level, q, o)) out.add(q.asLong());
+        }
+        return out;
+    }
+
     static int[] vec(Direction d) {
         return new int[]{d.getStepX(), d.getStepY(), d.getStepZ()};
     }
@@ -289,6 +305,7 @@ final class LiquidGraphs {
             // Channel runs (water only, ChannelRuns): each an open trough, a pipe against any of its blocks feeding it.
             Map<Long, PipeGraph.Tank> vessels = new HashMap<>(tanks);
             StringBuilder channelSig = new StringBuilder();
+            List<long[]> channelEnds = new ArrayList<>(); // {run, cell, the cell its water runs out into}
             if (fid.equals("water")) {
                 Map<Long, List<Long>> runs = ChannelRuns.runs(channelCells, c -> ChannelBlock.sides(level.getBlockState(pos(c))));
                 for (var r : runs.entrySet()) {
@@ -303,6 +320,10 @@ final class LiquidGraphs {
                     for (long c : run) tankCells.put(c, start);
                     vessels.put(start, ChannelRuns.trough(start, run.size(), mass, fluid.density(), ChannelBlock.CAPACITY, ChannelBlock.DEPTH, fluid.shares()));
                     channelSig.append('C').append(new TreeSet<>(run)).append(';');
+                    for (long c : run) for (long face : channelEnds(level, c)) {
+                        channelEnds.add(new long[]{start, c, face});
+                        channelSig.append('X').append(face).append(';');
+                    }
                 }
             }
             // Whether each cell an end could spill into is open (a pipe's open sides, a pump's outlet): read
@@ -357,6 +378,7 @@ final class LiquidGraphs {
             }
             n.b = PipeGraph.build(fluid, pipes, vessels, tankCells, intakes, pumps, wells, wetPipes, feeds, c -> opens.getOrDefault(c, false),
                     dev.concord.heat.Heat.ambient(level, anchor));
+            for (long[] e : channelEnds) PipeGraph.openEnd(n.b, e[0], e[1], e[2]);
             // The gauges' charts, by place.
             for (int[] a : n.b.at.values()) {
                 var r = charts.get(Carry.probe(n.b.cellOf, n.b.path, a[0], a[1]));

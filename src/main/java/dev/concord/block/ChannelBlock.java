@@ -99,16 +99,39 @@ public class ChannelBlock extends Block implements Wrenchable {
         if (o.getBlock() instanceof ChannelBlock && o.getValue(back) != open) level.setBlock(at, o.setValue(back, open), 3);
     }
 
-    /** The wrench: opens or shuts it to the channel on a side, and that one to match. */
+    /** A pipe open toward it on that side: it pours in over the wall there, so that side stays shut. */
+    private static boolean spout(BlockState other, Direction side) {
+        return other.getBlock() instanceof PipeBlock && other.getValue(ConduitBlock.SIDES.get(side.getOpposite()));
+    }
+
+    /**
+     * The wrench: opens or shuts it to the channel on a side, and that one to match. Opened with no
+     * channel there, it's an open end, and its water runs out; never open against a pipe pouring in.
+     */
     @Override
     public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, net.minecraft.world.entity.player.Player player) {
         BooleanProperty p = SIDES.get(side);
         if (p == null) return false;
         boolean open = !state.getValue(p);
+        if (open && spout(level.getBlockState(pos.relative(side)), side)) return false;
         level.setBlock(pos, state.setValue(p, open), 3);
         meet(level, pos, side, open);
         dev.concord.liquid.Liquids.changed(level, pos);
         return true;
+    }
+
+    /**
+     * A pipe opened toward it shuts its side there (the pipe's spout pours over the wall); and what's
+     * beside an open end changing (a block set against it, or taken away) changes where its water goes.
+     */
+    @Override
+    protected BlockState updateShape(BlockState state, Direction side, BlockState other, LevelAccessor level, BlockPos pos, BlockPos otherPos) {
+        BooleanProperty p = SIDES.get(side);
+        if (p == null || !state.getValue(p)) return state;
+        if (spout(other, side)) state = state.setValue(p, false);
+        // (A channel beside it changing is only its water showing: it changes nothing here.)
+        if (!(other.getBlock() instanceof ChannelBlock) && level instanceof Level l && !l.isClientSide) dev.concord.liquid.Liquids.changed(l, pos);
+        return state;
     }
 
     @Override

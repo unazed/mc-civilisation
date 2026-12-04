@@ -127,6 +127,17 @@ class FeedTest {
         assertEquals(60, left, 3); // down to the mouth's lower edge, 7.5 cm (the pipe's middle less its radius), throttled like a weir
     }
 
+    @Test
+    void aChannelOpenAtItsEndWithNothingThereRunsDry() {
+        // 4 cm of water in a run whose last block is open to the air beyond: it runs out there in moments, and the end shows a spill.
+        PipeGraph.Built b = channel(new Feed(true, 0, 1, 288, null), 80);
+        PipeGraph.openEnd(b, c(2, 64, 0), c(5, 64, 0), c(6, 64, 0));
+        run(b.net, 5);
+        assertTrue(b.net.flow(b.spills.get(c(6, 64, 0))) > 0.5, "" + b.net.flow(b.spills.get(c(6, 64, 0))));
+        run(b.net, 120);
+        assertTrue(b.net.mass(b.tank.get(c(2, 64, 0))) < 2, "" + b.net.mass(b.tank.get(c(2, 64, 0))));
+    }
+
     /** A 200 mm flue rising from y 64 to y 68, open at the bottom to a feed at y 63, its top open to the air or shut. */
     private static FlueGraph.Built chimney(Map<Long, Feed> feeds, boolean topOpen) {
         Map<Long, FlueGraph.Cell> cells = new HashMap<>();

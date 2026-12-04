@@ -31,6 +31,8 @@ final class LooseChannels {
         final Map<Long, Double> mass = new HashMap<>();
         /** The run each loose cell is in. */
         final Map<Long, Long> runAt = new HashMap<>();
+        /** How many open ends each run has with nothing beside them: its water runs out there. */
+        final Map<Long, Integer> ends = new HashMap<>();
     }
 
     private static final Map<ResourceKey<Level>, Loose> LEVELS = new HashMap<>();
@@ -74,6 +76,7 @@ final class LooseChannels {
         l.runs.clear();
         l.mass.clear();
         l.runAt.clear();
+        l.ends.clear();
         if (cells.isEmpty()) return;
         Map<Long, List<Long>> runs = ChannelRuns.runs(cells.keySet(), c -> {
             BlockState s = level.getBlockState(BlockPos.of(c));
@@ -81,10 +84,13 @@ final class LooseChannels {
         });
         for (var e : runs.entrySet()) {
             double kg = 0;
+            int ends = 0;
             for (long c : e.getValue()) {
                 kg += cells.getOrDefault(c, 0.0);
                 l.runAt.put(c, e.getKey());
+                if (level.isLoaded(BlockPos.of(c))) ends += LiquidGraphs.channelEnds(level, c).size();
             }
+            if (ends > 0) l.ends.put(e.getKey(), ends);
             l.runs.put(e.getKey(), new ArrayList<>(e.getValue()));
             l.mass.put(e.getKey(), kg);
         }
@@ -107,10 +113,14 @@ final class LooseChannels {
         return run == null ? null : new double[]{l.mass.getOrDefault(run, 0.0), l.runs.get(run).size()};
     }
 
-    /** Once a second: each loose run's blocks show whether there's water in it (as a network's do). */
+    /** What an open end lets out of a loose run a second (kg): it's empty in moments, as one in a network is. */
+    private static final double END_RUNS = 5;
+
+    /** Once a second: open ends let their runs' water out, and each loose run's blocks show whether there's water in it (as a network's do). */
     static void wet(ServerLevel level) {
         Loose l = LEVELS.get(level.dimension());
         if (l == null) return;
+        l.ends.forEach((run, n) -> l.mass.computeIfPresent(run, (k, kg) -> Math.max(0, kg - END_RUNS * n)));
         for (var e : l.runs.entrySet()) {
             boolean wet = l.mass.getOrDefault(e.getKey(), 0.0) >= 0.5;
             for (long c : e.getValue()) {

@@ -48,6 +48,25 @@ public final class PipeGraph {
      * pipe's foot, from below at the floor). Either way a pipe that meets it over the water pours in
      * and draws nothing: a free outfall (FluidNetwork.port).
      */
+    /** A channel's open end as the flow sees it: as wide across as a pipe this big. */
+    public static final double END_BORE = 0.15;
+
+    /**
+     * A channel run's open end with nothing beside it (the cell beyond open): its water runs out over the
+     * floor there, one way, as from a sluice with no gate. Added to a built network; shows as a spill.
+     */
+    public static void openEnd(Built out, long run, long cell, long face) {
+        int trough = out.tank.get(run);
+        int air = out.net.open(y(cell) + 0.4);
+        int p = out.net.pipe(trough, air, 0.5, END_BORE);
+        out.net.minorLoss(p, 1);
+        out.net.oneWay(p, true);
+        out.net.port(p, trough, 0);
+        out.spills.put(face, p);
+        out.bore.put(p, END_BORE);
+        out.path.put(p, List.of(cell, face));
+    }
+
     public record Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area, boolean ports, boolean overflows) {
         public Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area, boolean ports) {
             this(floorY, height, mass, kelvin, shares, area, ports, !ports);
