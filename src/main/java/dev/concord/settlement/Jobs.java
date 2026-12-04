@@ -98,7 +98,7 @@ public final class Jobs {
     }
 
     /**
-     * Called from Meals' periodic pass for a loaded settlement: allocation; then the pass's time on
+     * Called from a loaded settlement's pass (TickSchedule): allocation; then the pass's time on
      * shift at a farm, mine or workshop counted for everyone there, with a body or without
      * (WorkPlan#worked); then the work of villagers without a body (Unseen).
      */

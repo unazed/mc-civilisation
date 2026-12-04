@@ -28,7 +28,7 @@ import java.util.UUID;
  * their bed is judged from the Town Hall like a simulated villager's.
  */
 public final class Stranded {
-    /** Checks happen every this many of Meals' 100-tick passes. */
+    /** Checks happen every this many of a settlement's 100-tick passes (TickSchedule.PASS). */
     private static final int CHECK_EVERY = 3;
     private static final int FAILS_TO_STRAND = 3;
 
@@ -54,7 +54,7 @@ public final class Stranded {
         return Math.max(0, ConcordConfig.STRANDED_GRACE.get() - (now - st.since()));
     }
 
-    /** Called from Meals' periodic pass for a loaded settlement. */
+    /** Called from a loaded settlement's pass (TickSchedule). */
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         long now = level.getGameTime();
         if ((now / 100) % CHECK_EVERY != 0) return;
