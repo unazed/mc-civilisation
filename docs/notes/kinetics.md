@@ -52,6 +52,8 @@ must be easy to spot. All numbers are placeholders.
   `WallBearingBlock.intoRoom` gives the power going in.
 - Creative `TestEngineBlock` and `TestLoadBlock`: settings in `TestBenchBlockEntity`, typed in
   `client/TestBenchScreen` (stall torque, free speed, direction; friction and drag).
+  Their shaft face is the one they're set against; the wrench turns it to another (not into a large
+  cogwheel's teeth).
 - Loads: a powered quern, the stamp battery, the blower (see workshops.md, heat.md), the pump
   (liquids.md).
 

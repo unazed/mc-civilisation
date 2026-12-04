@@ -20,7 +20,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * Creative only: a load on the face it was placed against, to try stress before there are machines.
  * Right-click to set its friction (N·m against the turn) and drag (N·m more for every rpm).
  */
-public class TestLoadBlock extends KineticBlock {
+public class TestLoadBlock extends KineticBlock implements dev.concord.block.Wrenchable {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final MapCodec<TestLoadBlock> CODEC = simpleCodec(TestLoadBlock::new);
 
@@ -43,6 +43,22 @@ public class TestLoadBlock extends KineticBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState s = defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite());
         return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
+    }
+
+    /** The wrench turns its shaft face to the side picked, unless a large cogwheel's teeth would be in the way there. */
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, Player player) {
+        if (state.getValue(FACING) == side) return true;
+        BlockState turned = state.setValue(FACING, side);
+        if (Cogs.blocked(level, pos, this, turned)) return false;
+        level.setBlock(pos, turned, 3);
+        Power.changed(level, pos);
+        return true;
+    }
+
+    @Override
+    public Direction marked(BlockState state) {
+        return state.getValue(FACING);
     }
 
     @Override

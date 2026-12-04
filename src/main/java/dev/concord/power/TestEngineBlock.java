@@ -4,6 +4,8 @@ import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
@@ -16,7 +18,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
  * Creative only, for trying networks: drives the face it was placed against, by default STALL N·m
  * held still and freewheeling at FREE rad/s (about 19 rpm); right-click to set both and its direction.
  */
-public class TestEngineBlock extends KineticBlock {
+public class TestEngineBlock extends KineticBlock implements dev.concord.block.Wrenchable {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final MapCodec<TestEngineBlock> CODEC = simpleCodec(TestEngineBlock::new);
     public static final double STALL = 1500, FREE = 2;
@@ -40,6 +42,22 @@ public class TestEngineBlock extends KineticBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState s = defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite());
         return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
+    }
+
+    /** The wrench turns its shaft face to the side picked, unless a large cogwheel's teeth would be in the way there. */
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, Player player) {
+        if (state.getValue(FACING) == side) return true;
+        BlockState turned = state.setValue(FACING, side);
+        if (Cogs.blocked(level, pos, this, turned)) return false;
+        level.setBlock(pos, turned, 3);
+        Power.changed(level, pos);
+        return true;
+    }
+
+    @Override
+    public Direction marked(BlockState state) {
+        return state.getValue(FACING);
     }
 
     @Override
