@@ -36,7 +36,7 @@ repositories {
             includeGroup 'net.mezzdev.config'
         }
     }
-    // Sodium, for trying the visuals addon under it in dev runs
+    // Sodium and Iris, for trying the visuals addon under them in dev runs
     maven {
         url = 'https://api.modrinth.com/maven'
         content {
@@ -87,6 +87,7 @@ neoForge {
 
         server {
             server()
+            gameDirectory = project.file('run/server') // not run/: see gameTestServer
             programArgument '--nogui'
             systemProperty 'concord.debugChat', (project.findProperty('debugChat') ?: 'true').toString()
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
@@ -97,6 +98,8 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
+            // Its own folder: run/mods holds the client-only dev mods (devMods), which crash a server.
+            gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
@@ -155,12 +158,28 @@ tasks.register('visualsJar', Jar) {
 }
 tasks.named('assemble') { dependsOn 'visualsJar' }
 
+// Puts the dev-only mods (devMods) in run/mods, and takes out any switched off since; other jars
+// there are left alone.
+tasks.register('devMods', Sync) {
+    from configurations.devMods
+    into file('run/mods')
+    preserve {
+        include '**'
+        exclude 'sodium-*.jar', 'iris-*.jar', 'connected_-*.jar'
+    }
+}
+tasks.matching { it.name == 'runClient' }.configureEach { dependsOn 'devMods' }
+
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
 // a dependency that will be present for runtime testing but that is
 // "optional", meaning it will not be pulled by dependents of this mod.
 configurations {
     runtimeClasspath.extendsFrom localRuntime
+    // Mods for the dev client that only work from the mods folder (see devMods below).
+    devMods {
+        transitive = false
+    }
 }
 
 dependencies {
@@ -176,9 +195,18 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
 
-    // Sodium in dev runs only (to check the visuals addon works under it); -Psodium=false leaves it out.
+    // Sodium and Iris in the dev client only (to check the visuals addon works under them, and under
+    // a shaderpack: run/shaderpacks); -Psodium=false leaves both out, -Piris=false just Iris. They go
+    // in run/mods, not on the classpath: their real code is a jar inside the jar, which FML only
+    // unpacks from the mods folder (on the classpath Sodium is listed but never runs).
     if (providers.gradleProperty('sodium').getOrElse('true') != 'false') {
-        localRuntime "maven.modrinth:sodium:mc1.21.1-0.8.13-neoforge"
+        devMods "maven.modrinth:sodium:mc1.21.1-0.8.13-neoforge"
+        if (providers.gradleProperty('iris').getOrElse('true') != 'false') {
+            devMods "maven.modrinth:iris:1.8.14-beta.1+1.21.1-neoforge"
+            // Connected textures in OptiFine's format, which shader resource packs (Patrix) lean on.
+            // (Continuity's NeoForge build needs Sinytra Connector, a whole Fabric layer: not in dev.)
+            devMods "maven.modrinth:connected_:upMrtStg" // its NeoForge 1.0.0 (by id: "1.0.0" is also the Fabric one)
+        }
     }
 
     // Example mod dependency using a mod jar from ./libs with a flat dir repository

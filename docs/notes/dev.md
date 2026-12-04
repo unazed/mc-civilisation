@@ -98,7 +98,7 @@ ends "All N required tests passed". In the game, `/test runall`.
   list per setting) loads, writes back the same lists, and `forgetStructure` clears every setting.
   Built off the world, on an empty `ConcordData`. A new per-structure setting goes in it.
 - The whole run is about a minute (30 tests).
-- The tests' world is kept between runs (`run/world`), so a test that founds anything disbands it
+- The tests' world is kept between runs (`run/gametest/world`: the test server has its own folder, since `run/mods` holds client-only dev mods), so a test that founds anything disbands it
   at its end, and clears what an earlier run left before it starts.
 - Not for anything seen (overlays, screens) or real terrain (the room is in a flat world).
 

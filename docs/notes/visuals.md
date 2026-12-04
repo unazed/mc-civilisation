@@ -43,7 +43,8 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   by (farther than the middle of the ray's run through the box). Choosing faces by winding and an
   inside-the-box test left wedges undrawn from some places.
 - With an Iris shaderpack on (asked through Iris's API by reflection, once a second), or
-  `particlesOnly` set, it spawns campfire smoke particles instead.
+  `particlesOnly` set, it spawns campfire smoke particles instead (bent by the wind too), and
+  there's no shimmer: a pack draws the world into its own buffers, which differ pack to pack.
 - A core shader's json sets no blending in 1.21 (only post effects' do; a "blend" there is
   ignored): `Plumes.render` sets it, alpha as coverage, since under Fabulous the particle layer it
   draws into is laid over the scene as premultiplied. Left to chance it drew additively, pure white.
@@ -53,8 +54,9 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   the scene's depth (read from the main target, turned back into a distance through the inverse
   projection). Where to read the depth comes from the box's own clip position (gl_FragCoord over
   the target's size read it from half as far across). The draw binds its sampler by hand past
-  GlStateManager's cache: under Sodium the cache believed a binding that wasn't real, and the
-  shader read another texture as depth. Plumes are drawn farthest first, premultiplied, so several overlap properly. It goes
+  GlStateManager's cache: the cache believed a binding that wasn't real, and the shader read
+  another texture as depth (seen while Sodium was thought to be running; it wasn't, see below, so
+  something else leaves the cache stale). Plumes are drawn farthest first, premultiplied, so several overlap properly. It goes
   back onto the particles' target under Fabulous, else the main one.
 - `plumeSteps` (12 to 96, 24) trades smoothness for cost.
 
@@ -70,3 +72,17 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
 ## Still to come
 
 - Pipes shimmering with flow, firebox glow, windmill blur.
+
+## Trying it under Sodium and Iris
+
+- The dev client gets Sodium and Iris from Modrinth's maven (`devMods` in `build.gradle`), synced
+  into `run/mods`: `-Psodium=false` leaves both out, `-Piris=false` just Iris. They have to be in
+  the mods folder: Sodium's jar is a wrapper with the real mod as a jar inside it, which FML only
+  unpacks from there. On the classpath (`localRuntime`) it's listed as loaded and never runs.
+- Shaderpacks go in `run/shaderpacks` (Complementary Reimagined and Unbound were put there by hand;
+  `run/` isn't tracked). Complementary's "Unknown variable: BIOME_PALE_GARDEN" on applying is
+  harmless: it asks for a 1.21.4 biome.
+- With Iris comes Connected (`devMods`), for resource packs built on OptiFine's connected and
+  repeating textures (Patrix: without it blocks read "enable connect texture"). Continuity's
+  NeoForge build needs Sinytra Connector, so it isn't used. Patrix 32x (in `run/resourcepacks`) has
+  normal maps but no heights, so no parallax.
