@@ -73,6 +73,7 @@ public final class Flues {
 
     static void clear() {
         PINNED.clear();
+        PLUMES.clear();
         NETS.clear();
         BUILT.clear();
         WATCH.clear();
@@ -82,6 +83,8 @@ public final class Flues {
         bus.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, e -> {
             if (e.getEntity() instanceof ServerPlayer p && p.tickCount % 10 == 0) readout(p);
         });
+        bus.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
+                e -> PLUMES.remove(e.getEntity().getUUID()));
     }
 
     /** A cell is BlockPos.asLong (sim/flows/Cells). */
@@ -208,6 +211,46 @@ public final class Flues {
     /** Steps every network a second, then shows them to whoever holds the gauge; called by Heat before its own step. */
     static void step(ServerLevel level) {
         stepNets(level);
+        sendPlumes(level);
+    }
+
+    /** Players whose client has the visuals addon: they're sent the vents near them each second. */
+    private static final Set<java.util.UUID> PLUMES = new HashSet<>();
+    private static final int PLUME_RANGE = 128;
+
+    public static void wantPlumes(ServerPlayer p) {
+        PLUMES.add(p.getUUID());
+    }
+
+    /** Every vent breathing out near each player who wants them (see dev.concord.network.PlumesPayload). */
+    private static void sendPlumes(ServerLevel level) {
+        if (PLUMES.isEmpty()) return;
+        List<ServerPlayer> players = new ArrayList<>();
+        for (ServerPlayer p : level.players()) if (PLUMES.contains(p.getUUID())) players.add(p);
+        if (players.isEmpty()) return;
+        List<dev.concord.network.PlumesPayload.Plume> all = new ArrayList<>();
+        for (Net n : NETS.getOrDefault(level.dimension(), List.of())) {
+            var net = n.b.net;
+            for (var e : n.b.vents.entrySet()) {
+                double out = net.flow(e.getValue());
+                if (out <= 1e-5) continue;
+                List<Long> path = n.b.path.get(e.getValue());
+                long from = path.get(0);
+                int[] a = n.b.at.get(from);
+                if (a == null) continue;
+                BlockPos cell = pos(from), face = pos(e.getKey());
+                Direction side = Direction.fromDelta(face.getX() - cell.getX(), face.getY() - cell.getY(), face.getZ() - cell.getZ());
+                if (side == null || !level.isLoaded(cell)) continue;
+                double bore = level.getBlockState(cell).getBlock() instanceof FlueBlock f ? f.bore() : 0.2;
+                all.add(new dev.concord.network.PlumesPayload.Plume(face, side.ordinal(), (float) (out * 1000),
+                        (float) (net.temperature(a[0]) - 273.15), (float) net.smoke(a[0]), (float) bore));
+            }
+        }
+        for (ServerPlayer p : players) {
+            List<dev.concord.network.PlumesPayload.Plume> near = new ArrayList<>();
+            for (var pl : all) if (pl.at().closerToCenterThan(p.position(), PLUME_RANGE)) near.add(pl);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new dev.concord.network.PlumesPayload(near));
+        }
     }
 
     private static void stepNets(ServerLevel level) {

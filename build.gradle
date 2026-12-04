@@ -36,10 +36,23 @@ repositories {
             includeGroup 'net.mezzdev.config'
         }
     }
+    // Sodium, for trying the visuals addon under it in dev runs
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup 'maven.modrinth'
+        }
+    }
 }
 
 base {
     archivesName = mod_id
+}
+
+// Concord Visuals: an optional client-only addon, built from this repo as its own jar
+// (build/libs/concord_visuals-<version>.jar). Dev runs load both; -Pvisuals=false leaves it out.
+sourceSets {
+    visuals
 }
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
@@ -119,8 +132,28 @@ neoForge {
         "${mod_id}" {
             sourceSet(sourceSets.main)
         }
+        if (project.findProperty('visuals') != 'false') {
+            concord_visuals {
+                sourceSet(sourceSets.visuals)
+            }
+        }
     }
 }
+
+neoForge.addModdingDependenciesTo(sourceSets.visuals)
+
+dependencies {
+    visualsImplementation sourceSets.main.output
+}
+
+tasks.register('visualsJar', Jar) {
+    group = 'build'
+    description = 'Builds the Concord Visuals addon jar.'
+    archiveBaseName = 'concord_visuals'
+    archiveVersion = project.mod_version
+    from sourceSets.visuals.output
+}
+tasks.named('assemble') { dependsOn 'visualsJar' }
 
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
@@ -142,6 +175,11 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+
+    // Sodium in dev runs only (to check the visuals addon works under it); -Psodium=false leaves it out.
+    if (providers.gradleProperty('sodium').getOrElse('true') != 'false') {
+        localRuntime "maven.modrinth:sodium:mc1.21.1-0.8.13-neoforge"
+    }
 
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar

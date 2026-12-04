@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="concord_visuals"
+version="0.1.0"
+displayName="Concord Visuals"
+description='''
+Optional client-side visuals for Concord: smoke from chimneys drawn from what the flue simulation works out.
+'''
+
+[[dependencies.concord_visuals]]
+    modId="concord"
+    type="required"
+    versionRange="[0.1.0,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.concord_visuals]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1.268,)"
+    ordering="NONE"
+    side="BOTH"

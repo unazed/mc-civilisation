@@ -1,0 +1,7 @@
+{
+    "vertex": "concord_visuals:plume_blit",
+    "fragment": "concord_visuals:plume_blit",
+    "attributes": [ "Position" ],
+    "samplers": [ { "name": "PlumeSampler" } ],
+    "uniforms": []
+}

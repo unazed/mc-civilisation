@@ -90,6 +90,7 @@ for a system before working on it**, and keep it up to date as you change that s
 | `claim-map.md` | the claim map and its survey views |
 | `textures.md` | the texture scripts and what's still a placeholder |
 | `dev.md` | profiling with spark, operator commands for testing |
+| `visuals.md` | the optional Concord Visuals addon (`src/visuals`, its own jar): chimney plumes |
 
 ## Rules that cut across systems
 

@@ -99,6 +99,7 @@ public final class ConcordClient {
 
     private static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientState.reset();
+        ClientPlumes.reset();
         DebugView.reset();
         lastBorderChunk = Long.MIN_VALUE;
     }
