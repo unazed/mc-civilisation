@@ -1,7 +1,6 @@
 package dev.concord.settlement;
 
 import dev.concord.ConcordConfig;
-import dev.concord.block.StockpileBlock;
 import dev.concord.data.ConcordData;
 import dev.concord.data.EconomyData;
 import dev.concord.data.Settlement;
@@ -177,7 +176,7 @@ public final class Walking {
         } else {
             if (!level.isLoaded(request.from()) || !level.isLoaded(request.to()) || !Farms.isFarm(level, request.from())) return;
             Settlement s = data.claimOwner(dim, ChunkPos.asLong(request.from())).orElse(null);
-            if (s == null || !SettlementService.canBuild(player, data, s) || !Logistics.stores(level, data, s).contains(request.to())) return;
+            if (s == null || !SettlementService.canBuild(player, data, s) || !Stockpile.places(level, data, s).contains(request.to())) return;
             leg(level, legs, dev.concord.network.WalkTracePayload.WORK_TO_STOCKPILE, standNear(level, request.from()), request.to());
         }
         if (legs.isEmpty()) player.displayClientMessage(net.minecraft.network.chat.Component.translatable("concord.walk.no_path"), true);
@@ -237,13 +236,9 @@ public final class Walking {
     public static BlockPos nearestStockpile(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         BlockPos from = standNear(level, farm);
         if (from == null) return null;
-        String dim = SettlementService.dimensionId(level);
         BlockPos best = null;
         double bestLen = Double.MAX_VALUE;
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof StockpileBlock)) continue;
-            if (!data.claimOwner(dim, ChunkPos.asLong(c)).map(o -> o.id().equals(s.id())).orElse(false)) continue;
-            if (Stockpile.open(level, c).isEmpty()) continue;
+        for (BlockPos c : Stockpile.places(level, data, s)) {
             double len = length(level, from, c);
             if (!Double.isNaN(len) && len < bestLen) {
                 bestLen = len;

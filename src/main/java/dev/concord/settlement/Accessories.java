@@ -104,10 +104,7 @@ public final class Accessories {
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) return Optional.empty();
         long packed = RoomScanner.pack(pos.getX(), pos.getY(), pos.getZ());
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof dev.concord.block.StockpileBlock)) continue;
-            Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(c));
-            if (owner.isEmpty() || !owner.get().id().equals(s.get().id())) continue;
+        for (BlockPos c : Structures.of(level, data, s.get(), dev.concord.structure.StructureKinds.STOCKPILE)) {
             if (Stockpile.reach(level, c).contains(packed)) return s;
         }
         return Optional.empty();

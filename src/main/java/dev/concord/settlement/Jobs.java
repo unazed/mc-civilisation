@@ -1,7 +1,6 @@
 package dev.concord.settlement;
 
 import dev.concord.ConcordConfig;
-import dev.concord.block.StockpileBlock;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
@@ -335,29 +334,9 @@ public final class Jobs {
         return Haul.fits(Logistics.deliveryStores(level, data, s, farm), drops);
     }
 
-    /**
-     * Somewhere to stand by a stockpile container (one that took this round's harvest), for the
-     * walk after a round. Null if it's no longer part of a working stockpile.
-     */
-    public static Access.Destination container(ServerLevel level, ConcordData data, Settlement s, BlockPos pos) {
-        String dim = SettlementService.dimensionId(level);
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof StockpileBlock)) continue;
-            if (c.distSqr(pos) > 64 * 64) continue;
-            RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
-            if (!room.ok()) continue;
-            Set<Long> working = RoomBoxes.clip(RoomCheck.space(level, room), data.marks(dim, c));
-            long p = RoomScanner.pack(pos.getX(), pos.getY(), pos.getZ());
-            if (working.contains(p) || RoomBoxes.lining(working).contains(p)) {
-                return Access.destination(level, pos, List.of(pos), working);
-            }
-        }
-        return null;
-    }
-
     /** Somewhere to stand by a stockpile's controller, inside its working space, or null. */
     public static Access.Destination stockpileDestination(ServerLevel level, ConcordData data, Settlement s, BlockPos c) {
-        if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof StockpileBlock)) return null;
+        if (dev.concord.structure.StructureKinds.at(level, c) != dev.concord.structure.StructureKinds.STOCKPILE) return null;
         String dim = SettlementService.dimensionId(level);
         RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());
         if (!room.ok()) return null;
@@ -370,9 +349,7 @@ public final class Jobs {
         String dim = SettlementService.dimensionId(level);
         Access.Destination best = null;
         double bestD = Double.MAX_VALUE;
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof StockpileBlock)) continue;
-            if (!data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(c)).map(o -> o.id().equals(s.id())).orElse(false)) continue;
+        for (BlockPos c : Stockpile.places(level, data, s)) {
             double d = c.distSqr(from);
             if (d >= bestD) continue;
             RoomScanner.Result room = RoomCheck.around(level, c, ConcordConfig.MAX_ROOM_VOLUME.get());

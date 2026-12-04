@@ -56,6 +56,14 @@ Distribution list and the popup were approved in chat.
 
 ## Stock
 
+A settlement's stockpiles are found one way: `Stockpile.places` (the working ones' controllers, in
+position order: placed on its claim, asked of the structure kind through `Structures.of`, and
+`Stockpile.problem` empty), `Stockpile.of` (the same opened) and `Stockpile.working` (is this one of
+them). Links, defaults, nearest-by-path, the Hall's pantry and the counts all start there; a
+lookup that scans the room itself (a Granary's stockpile, by reach) takes `Structures.of` alone.
+Before, about ten places each walked every controller: some in hash order, some without the room
+check (a stockpile in the Hall's room counted as the nearest), one not asking the settlement.
+
 `Economy.stock` is the stockpiles alone (meals, wages, the granary). `Economy.carried` is what
 villagers hold. `Economy.held` is both, plus what machines hold: the market's samples use that.
 

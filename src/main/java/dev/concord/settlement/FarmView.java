@@ -76,7 +76,7 @@ public final class FarmView {
         if (data.marks(dim, farm).isEmpty() || plots.isEmpty()) problem = "concord.screen.farm.problem.no_plots";
         else if (!level.getBlockState(Farms.start(farm)).getCollisionShape(level, Farms.start(farm)).isEmpty())
             problem = "concord.screen.farm.problem.top_blocked";
-        else if (Meals.stockpiles(level, data, s).isEmpty()) problem = "concord.screen.farm.problem.no_stockpile";
+        else if (Stockpile.places(level, data, s).isEmpty()) problem = "concord.screen.farm.problem.no_stockpile";
 
         // Each farmer's patch, and who tends each field.
         Labour.Plan plan = Labour.plan(level, data, s, farm);

@@ -615,15 +615,7 @@ public final class Workshops {
 
     /** The workshops of a settlement. */
     public static List<BlockPos> workshopsOf(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
-        List<BlockPos> out = new ArrayList<>();
-        String dim = SettlementService.dimensionId(level);
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!isWorkshop(level, c)) continue;
-            var owner = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(c));
-            if (owner.isPresent() && owner.get().id().equals(s.id())) out.add(c);
-        }
-        out.sort(java.util.Comparator.comparingLong(BlockPos::asLong));
-        return out;
+        return Structures.of(level, data, s, dev.concord.structure.StructureKinds.WORKSHOP);
     }
 
     // ---- claims: who's doing which task ----

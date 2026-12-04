@@ -194,7 +194,7 @@ public final class ForecastExport {
 
     /** Counts, and room: each item's spare space in its containers, and what each free container would take of each item. */
     private static Scenario.Store store(ServerLevel level, ConcordData data, Settlement s, Map<String, Long> stock, Set<String> items) {
-        List<Stockpile> stockpiles = Meals.stockpiles(level, data, s);
+        List<Stockpile> stockpiles = Stockpile.of(level, data, s);
         Map<String, Long> spare = new LinkedHashMap<>();
         List<Map<String, Long>> free = new ArrayList<>();
         for (String id : items) {

@@ -117,15 +117,7 @@ public final class Farms {
 
     /** The farm controllers in a settlement's claims (with a saved working boundary), loaded ones only. */
     public static List<BlockPos> farmsOf(ServerLevel level, ConcordData data, Settlement s) {
-        String dim = SettlementService.dimensionId(level);
-        List<BlockPos> out = new ArrayList<>();
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!level.isLoaded(c) || !isFarm(level, c)) continue;
-            Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(c));
-            if (owner.isPresent() && owner.get().id().equals(s.id())) out.add(c);
-        }
-        out.sort(Comparator.comparingLong(BlockPos::asLong));
-        return out;
+        return Structures.of(level, data, s, dev.concord.structure.StructureKinds.FARM);
     }
 
     // ---- access ----

@@ -70,6 +70,33 @@ public final class Stockpile {
         this.slots = slots;
     }
 
+    // ---- a settlement's stockpiles: the one lookup ----
+
+    /**
+     * A settlement's working stockpiles' controllers, in position order: placed on its claim
+     * ({@link Structures#of}) and usable ({@link #problem} empty). Every taker of "this
+     * settlement's stockpiles" starts here; a structure's own links narrow it (Logistics).
+     */
+    public static List<BlockPos> places(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos c : Structures.of(level, data, s, dev.concord.structure.StructureKinds.STOCKPILE)) {
+            if (problem(level, c).isEmpty()) out.add(c);
+        }
+        return out;
+    }
+
+    /** The same stockpiles opened, in the same order (each room scanned once). */
+    public static List<Stockpile> of(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
+        List<Stockpile> out = new ArrayList<>();
+        for (BlockPos c : Structures.of(level, data, s, dev.concord.structure.StructureKinds.STOCKPILE)) open(level, c).ifPresent(out::add);
+        return out;
+    }
+
+    /** Whether c is one of the settlement's working stockpiles (one of {@link #places}). */
+    public static boolean working(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos c) {
+        return Structures.isOf(level, data, s, c, dev.concord.structure.StructureKinds.STOCKPILE) && problem(level, c).isEmpty();
+    }
+
     /**
      * Scans a stockpile controller's containers. Empty if its room isn't enclosed or it has no
      * working boundary; the reason is left to the caller (see {@link #problem}).

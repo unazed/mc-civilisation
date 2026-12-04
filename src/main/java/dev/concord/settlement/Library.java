@@ -99,16 +99,8 @@ public final class Library {
 
     /** A settlement's libraries. */
     public static List<BlockPos> of(ServerLevel level, ConcordData data, Settlement s) {
-        String dim = SettlementService.dimensionId(level);
-        List<BlockPos> out = new ArrayList<>();
-        if (!s.dimension().equals(dim)) return out;
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!isLibrary(level, c)) continue;
-            if (data.claimOwner(dim, ChunkPos.asLong(c)).filter(o -> o.id().equals(s.id())).isEmpty()) continue;
-            out.add(c);
-        }
-        out.sort(java.util.Comparator.comparingLong(BlockPos::asLong));
-        return out;
+        if (!s.dimension().equals(SettlementService.dimensionId(level))) return new ArrayList<>();
+        return Structures.of(level, data, s, dev.concord.structure.StructureKinds.LIBRARY);
     }
 
     /** The library a desk works for, if any. */

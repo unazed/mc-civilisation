@@ -600,7 +600,7 @@ public final class Economy {
         StockCache c = STOCK.get(s.id());
         if (c != null && now >= c.at() && now - c.at() < STOCK_TTL) return c.counts();
         Map<String, Long> out = new HashMap<>();
-        for (Stockpile sp : Meals.stockpiles(level, data, s)) {
+        for (Stockpile sp : Stockpile.of(level, data, s)) {
             for (StockpileViewPayload.Entry e : sp.view().entries()) out.merge(id(e.item()), e.count(), Long::sum);
         }
         STOCK.put(s.id(), new StockCache(now, out));

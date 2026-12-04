@@ -135,14 +135,7 @@ public final class Mines {
 
     /** A settlement's mines, in a set order. */
     public static List<net.minecraft.core.BlockPos> minesOf(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
-        String dim = SettlementService.dimensionId(level);
-        List<net.minecraft.core.BlockPos> out = new ArrayList<>();
-        for (net.minecraft.core.BlockPos c : data.controllersIn(dim)) {
-            if (!isMine(level, c)) continue;
-            if (data.claimOwner(dim, ChunkPos.asLong(c)).filter(o -> o.id().equals(s.id())).isPresent()) out.add(c.immutable());
-        }
-        out.sort(java.util.Comparator.comparingLong(net.minecraft.core.BlockPos::asLong));
-        return out;
+        return Structures.of(level, data, s, dev.concord.structure.StructureKinds.MINE);
     }
 
     /** The mine a villager is working now, else the first they're down for, or null. */

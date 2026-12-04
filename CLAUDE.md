@@ -97,7 +97,8 @@ for a system before working on it**, and keep it up to date as you change that s
 - **Bodies and no bodies work the same.** A villager without a body does exactly what one in the
   world does, through the same plan.
 - **One list of jobs.** `sim/Professions` and `Jobs.professionAt`; never add a second.
-- **Ask the structure kind**, not block classes (`structure/StructureKinds`).
+- **Ask the structure kind**, not block classes (`structure/StructureKinds`). A settlement's
+  structures of a kind are `settlement/Structures.of`; its stockpiles `Stockpile.places` / `of`.
 - **Everything is path-based.** Only complete paths to stand spots count.
 - **Pure logic goes in `sim/`** with tests; the game side adapts it.
 - **Nothing is stored inside a worked structure** but what its workers hold and its machines hold.

@@ -916,7 +916,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             double food = loaded ? Meals.foodServings(level, data, s) : s.foodBalance() / ConcordConfig.MEAL_POINTS.get();
             double need = loaded ? dev.concord.settlement.Economy.mealsPerDay(level, data, s) : 0;
             WagesView wages = loaded && detail.contains(AdminPages.Section.WAGES) ? dev.concord.settlement.Wages.view(level, data, s) : WagesView.EMPTY;
-            int stockpiles = loaded ? Meals.stockpiles(level, data, s).size() : 0;
+            int stockpiles = loaded ? dev.concord.settlement.Stockpile.places(level, data, s).size() : 0;
             double water = !loaded || dev.concord.settlement.Water.tanks(level, data, s).isEmpty() ? -1 : dev.concord.settlement.Water.onHand(level, data, s);
             List<WorkplaceView> jobs = loaded ? dev.concord.settlement.Jobs.view(level, data, s) : List.of();
             List<BuildingView> buildings = structures ? dev.concord.settlement.Buildings.view(level, data, s, homes) : List.of();

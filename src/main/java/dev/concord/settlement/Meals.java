@@ -1,19 +1,9 @@
 package dev.concord.settlement;
 
-import dev.concord.debug.DebugLog;
 import dev.concord.ConcordConfig;
-import dev.concord.block.StockpileBlock;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
-import dev.concord.data.VillagerRecord;
-import dev.concord.network.StockpileViewPayload;
-import dev.concord.sim.Loyalty;
-import dev.concord.sim.Policies;
-import dev.concord.sim.Portioning;
-import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.food.FoodProperties;
@@ -21,16 +11,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * The periodic pass for loaded settlements (bodies, homes, jobs, productivity every 100 ticks)
@@ -105,19 +91,6 @@ public final class Meals {
                 .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(stack.copyWithCount(1)), level)
                 .map(r -> r.value().getResultItem(level.registryAccess()).has(DataComponents.FOOD))
                 .orElse(false));
-    }
-
-    /** The settlement's working stockpiles (loaded, inside its claim). */
-    public static List<Stockpile> stockpiles(ServerLevel level, ConcordData data, Settlement s) {
-        String dim = SettlementService.dimensionId(level);
-        List<Stockpile> out = new ArrayList<>();
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof StockpileBlock)) continue;
-            Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(c));
-            if (owner.isEmpty() || !owner.get().id().equals(s.id())) continue;
-            Stockpile.open(level, c).ifPresent(out::add);
-        }
-        return out;
     }
 
     /** Food in a settlement's stockpiles (plus leftovers), in servings at their portions. */

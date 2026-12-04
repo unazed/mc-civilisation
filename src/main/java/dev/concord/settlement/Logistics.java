@@ -1,6 +1,5 @@
 package dev.concord.settlement;
 
-import dev.concord.block.StockpileBlock;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.network.AdminSnapshotPayload.LinkView;
@@ -58,22 +57,6 @@ public final class Logistics {
         return unlocked(data, s);
     }
 
-    private static boolean storeOf(ServerLevel level, ConcordData data, Settlement s, String dim, BlockPos c) {
-        return level.isLoaded(c) && level.getBlockState(c).getBlock() instanceof StockpileBlock
-                && data.claimOwner(dim, ChunkPos.asLong(c)).filter(o -> o.id().equals(s.id())).isPresent();
-    }
-
-    /** The settlement's working stockpiles' controllers, in a set order. */
-    public static List<BlockPos> stores(ServerLevel level, ConcordData data, Settlement s) {
-        String dim = SettlementService.dimensionId(level);
-        List<BlockPos> out = new ArrayList<>();
-        for (BlockPos c : data.controllersIn(dim)) {
-            if (storeOf(level, data, s, dim, c) && Stockpile.problem(level, c).isEmpty()) out.add(c.immutable());
-        }
-        out.sort(Comparator.comparingLong(BlockPos::asLong));
-        return out;
-    }
-
     /**
      * A structure's own list for one side, cut down to stockpiles that still work here, and (what
      * it delivers to) structures that still take some of what it makes; null while it has none.
@@ -84,7 +67,7 @@ public final class Logistics {
         if (list == null) return null;
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos c : list) {
-            if (storeOf(level, data, s, dim, c) && Stockpile.problem(level, c).isEmpty()) out.add(c);
+            if (Stockpile.working(level, data, s, c)) out.add(c);
             else if (side == ConcordData.LINK_TO && !offer(level, data, s, structure, c).isEmpty()) out.add(c);
         }
         return out;
@@ -179,7 +162,7 @@ public final class Logistics {
         if (o != null && now >= o.at() && now - o.at() < FRESH) return o.stores();
         BlockPos at = Walking.standNear(level, structure);
         Map<BlockPos, Double> walk = new HashMap<>();
-        List<BlockPos> out = new ArrayList<>(stores(level, data, s));
+        List<BlockPos> out = new ArrayList<>(Stockpile.places(level, data, s));
         for (BlockPos c : out) walk.put(c, at == null ? Double.NaN : Walking.length(level, at, c));
         out.sort(Comparator.comparing((BlockPos c) -> Double.isNaN(walk.get(c)))
                 .thenComparingDouble(c -> Double.isNaN(walk.get(c)) ? c.distSqr(structure) : walk.get(c))
@@ -280,7 +263,7 @@ public final class Logistics {
     /** Where a farm's harvest can be put: the stockpiles it delivers to, in order, else all of the settlement's. */
     public static List<Stockpile> deliveryStores(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         List<BlockPos> list = deliveries(level, data, s, farm);
-        if (list == null) return Meals.stockpiles(level, data, s);
+        if (list == null) return Stockpile.of(level, data, s);
         List<Stockpile> out = new ArrayList<>();
         for (BlockPos c : list) Stockpile.open(level, c).ifPresent(out::add);
         return out;
@@ -537,7 +520,7 @@ public final class Logistics {
         List<BlockPos> listed = farm == null ? null : deliveries(level, data, s, farm);
         if (listed != null) return listed;
         BlockPos origin = farm == null ? from : farm;
-        List<BlockPos> out = new ArrayList<>(stores(level, data, s));
+        List<BlockPos> out = new ArrayList<>(Stockpile.places(level, data, s));
         out.sort(Comparator.comparingDouble(c -> c.distSqr(origin)));
         BlockPos nearest = farm == null ? null : Walking.nearestStockpile(level, data, s, farm);
         if (nearest != null && out.remove(nearest)) out.add(0, nearest);
@@ -920,7 +903,7 @@ public final class Logistics {
         // The far end is a stockpile, or (carrying only) a structure that takes some of what this one makes.
         List<String> offered = deliver ? offer(level, data, s, p.structure(), p.stockpile()) : List.of();
         boolean toStructure = deliver && holds(level, p.stockpile());
-        if (toStructure ? add && offered.isEmpty() : !storeOf(level, data, s, dim, p.stockpile())) return;
+        if (toStructure ? add && offered.isEmpty() : !Structures.isOf(level, data, s, p.stockpile(), dev.concord.structure.StructureKinds.STOCKPILE)) return;
         int side = deliver ? ConcordData.LINK_TO : ConcordData.LINK_FROM;
         List<BlockPos> list = data.links(dim, p.structure(), side);
         if (list == null) {
