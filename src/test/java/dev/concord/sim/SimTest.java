@@ -40,12 +40,12 @@ class SimTest {
 
     @Test
     void loyaltyScoreAndBands() {
-        assertEquals(100, Loyalty.score(1, 1, 1), 1e-9);
+        assertEquals(100, Loyalty.Factors.amenitiesMet(1, 1, 1, 1).score(), 1e-9);
         assertEquals(Loyalty.Band.CONTENT, Loyalty.band(100));
-        assertEquals(90, Loyalty.score(1, 1, 0), 1e-9);
-        assertEquals(70, Loyalty.score(0, 1, 1), 1e-9);
+        assertEquals(90, Loyalty.Factors.amenitiesMet(1, 1, 1, 0).score(), 1e-9);
+        assertEquals(70, Loyalty.Factors.amenitiesMet(0, 1, 1, 1).score(), 1e-9);
         assertEquals(Loyalty.Band.UNSETTLED, Loyalty.band(70));
-        assertEquals(45, Loyalty.score(0, 0, 1), 1e-9);
+        assertEquals(45, Loyalty.Factors.amenitiesMet(0, 0, 1, 1).score(), 1e-9);
         assertEquals(Loyalty.Band.RESTLESS, Loyalty.band(45));
         assertEquals(Loyalty.Band.THRIVING, Loyalty.band(101));
     }

@@ -45,10 +45,10 @@ class MarketTest {
 
     @Test
     void loyaltyCountsPay() {
-        assertEquals(100, Loyalty.score(1, 1, 1, 1), 1e-9);
-        assertEquals(75, Loyalty.score(1, 1, 0, 1), 1e-9);
+        assertEquals(100, Loyalty.Factors.amenitiesMet(1, 1, 1, 1).score(), 1e-9);
+        assertEquals(75, Loyalty.Factors.amenitiesMet(1, 1, 0, 1).score(), 1e-9);
         // Starving and homeless but overpaid: money can't make up for food and shelter.
-        assertEquals(51.25, Loyalty.score(0, 0, 1.25, 1), 1e-9);
+        assertEquals(51.25, Loyalty.Factors.amenitiesMet(0, 0, 1.25, 1).score(), 1e-9);
     }
 
     @Test

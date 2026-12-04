@@ -5,6 +5,10 @@ package dev.concord.sim;
  * work 10, amenities 10, capped at 110. The first amenity is drinking water (Thirst), 4 of the
  * 10; the rest don't exist yet and count as fully met, so a fed, housed, paid, employed, watered
  * villager sits at 100 and one with no water at all at 96. Plain Java, unit tested.
+ *
+ * <p>A score is only ever made from {@link Factors}; the game gathers a villager's in one place
+ * ({@code settlement/Productivity.loyalty}). A new amenity is a field here, its weight, and a line
+ * there.
  */
 public final class Loyalty {
     public static final double FOOD = 30, HOUSING = 25, PAY = 25, WORK = 10, AMENITIES = 10, CAP = 110;
@@ -18,19 +22,26 @@ public final class Loyalty {
     private Loyalty() {
     }
 
-    /** work: 1 with a job, 0 without (professions and skill come later). Pay counted as met. */
-    public static double score(double food, double housing, double work) {
-        return score(food, housing, 1, work);
-    }
+    /**
+     * What a villager's loyalty is made of. food: recent meals (foodFactor); housing: 1 in a bed of
+     * their own, less makeshift; pay: against the going wage (up to 1.25 when overpaid); work: 1
+     * with a job (less for strain and night work); water: how well they've been watered at their
+     * sittings, 0 to 1 (Thirst.factor).
+     */
+    public record Factors(double food, double housing, double pay, double work, double water) {
+        /** Where amenities aren't counted (forecasts, old traces): every one as met. */
+        public static Factors amenitiesMet(double food, double housing, double pay, double work) {
+            return new Factors(food, housing, pay, work, 1);
+        }
 
-    /** pay: against the going wage (up to 1.25 when overpaid). Water counted as met (where there's none to drink: forecasts, old traces). */
-    public static double score(double food, double housing, double pay, double work) {
-        return score(food, housing, pay, work, 1);
-    }
+        /** The amenities' points: water by how well watered, the ones not built yet as met. */
+        public double amenities() {
+            return WATER * Math.max(0, Math.min(1, water)) + PENDING;
+        }
 
-    /** water: how well they've been watered at their sittings, 0 to 1 (Thirst.factor). */
-    public static double score(double food, double housing, double pay, double work, double water) {
-        return Math.min(CAP, FOOD * food + HOUSING * housing + PAY * pay + WORK * work + WATER * Math.max(0, Math.min(1, water)) + PENDING);
+        public double score() {
+            return Math.min(CAP, FOOD * food + HOUSING * housing + PAY * pay + WORK * work + amenities());
+        }
     }
 
     /** Output multipliers by band: content and up, each point over 100, restless. Unsettled is 1. */

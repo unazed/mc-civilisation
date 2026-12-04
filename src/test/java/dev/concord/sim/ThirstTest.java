@@ -49,12 +49,12 @@ class ThirstTest {
 
     @Test
     void goingWithoutWaterOnlyNudgesLoyalty() {
-        assertEquals(100, Loyalty.score(1, 1, 1, 1, 1), 1e-9);
-        assertEquals(100, Loyalty.score(1, 1, 1, 1), 1e-9); // where there's no water to count, it's met
-        double dry = Loyalty.score(1, 1, 1, 1, 0);
+        assertEquals(100, new Loyalty.Factors(1, 1, 1, 1, 1).score(), 1e-9);
+        assertEquals(100, Loyalty.Factors.amenitiesMet(1, 1, 1, 1).score(), 1e-9); // where there's no water to count, it's met
+        double dry = new Loyalty.Factors(1, 1, 1, 1, 0).score();
         assertEquals(100 - Loyalty.WATER, dry, 1e-9);
         assertTrue(Loyalty.band(dry) == Loyalty.Band.CONTENT, "no water alone never unsettles anyone");
-        assertEquals(98, Loyalty.score(1, 1, 1, 1, 0.5), 1e-9);
+        assertEquals(98, new Loyalty.Factors(1, 1, 1, 1, 0.5).score(), 1e-9);
     }
 
     @Test

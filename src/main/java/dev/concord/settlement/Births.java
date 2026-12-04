@@ -6,7 +6,6 @@ import dev.concord.data.EconomyData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.debug.DebugLog;
-import dev.concord.sim.Loyalty;
 import dev.concord.sim.econ.BirthModule;
 import dev.concord.sim.econ.Trace;
 import net.minecraft.ChatFormatting;
@@ -30,8 +29,7 @@ public final class Births {
         List<BirthModule.Adult> eligible = new ArrayList<>();
         for (VillagerRecord v : villagers) {
             if (v.expecting()) continue;
-            double loyalty = Loyalty.score(Loyalty.foodFactor(v.meals()), homes.housing(v.id()), Economy.payFactor(level.getServer(), v),
-                    Productivity.work(data, v), Water.factor(v));
+            double loyalty = Productivity.loyalty(level.getServer(), data, v, homes.housing(v.id())).score();
             eligible.add(new Adult(data, v, loyalty));
         }
         BirthModule.Streak streak = new BirthModule.Streak() {

@@ -378,8 +378,12 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             return factors.water();
         }
 
+        public Loyalty.Factors loyaltyFactors() {
+            return new Loyalty.Factors(food(), housing(), pay(), output.work(), water());
+        }
+
         public double loyalty() {
-            return Loyalty.score(food(), housing(), pay(), output.work(), water());
+            return loyaltyFactors().score();
         }
     }
 
@@ -958,15 +962,15 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 Kin kin = new Kin(v.aged() ? Math.max(0, now - v.birthday()) : 0, v.lifespan(), parents,
                         children.getOrDefault(v.id(), List.of()), dev.concord.settlement.Births.maturing(v, now));
                 var part = dev.concord.settlement.Productivity.of(v);
-                Output output = new Output(dev.concord.settlement.Productivity.work(data, v), part.loyalty(), part.fatigue(),
+                Loyalty.Factors loyal = dev.concord.settlement.Productivity.loyalty(player.server, data, v, homes == null ? 0 : homes.housing(v.id()));
+                Output output = new Output(loyal.work(), part.loyalty(), part.fatigue(),
                         v.fatigue(), new Strain(v.strainDays(), dev.concord.settlement.Productivity.employedNightShare(data, v)),
                         v.workToday() / 1000.0);
                 var slip = dev.concord.settlement.Economy.slip(player.server, v);
-                PayView pay = new PayView(dev.concord.settlement.Economy.payFactor(player.server, v), slip.going(), slip.meals(), slip.basket());
+                PayView pay = new PayView(loyal.pay(), slip.going(), slip.meals(), slip.basket());
                 Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now),
                         dev.concord.settlement.Births.restIn(v, now), kin);
-                villagers.add(new VillagerView(v.id(), who, new Factors(new Needs(Loyalty.foodFactor(v.meals()),
-                        homes == null ? 0 : homes.housing(v.id()), dev.concord.settlement.Water.factor(v)), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),
+                villagers.add(new VillagerView(v.id(), who, new Factors(new Needs(loyal.food(), loyal.housing(), loyal.water()), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),
                         body(level, data, v, now), labour, output));
             }
             BirthsView births = dev.concord.settlement.Births.view(player.server, s);

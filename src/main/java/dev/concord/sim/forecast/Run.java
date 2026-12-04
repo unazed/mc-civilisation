@@ -310,7 +310,7 @@ final class Run {
 
     private double loyalty(Villager v) {
         double work = v.employed ? Fatigue.workFactor(v.strain, rules.fatigue()) : 0;
-        return Loyalty.score(Loyalty.foodFactor(v.meals), v.housing, Market.payFactor(v.pay), work);
+        return Loyalty.Factors.amenitiesMet(Loyalty.foodFactor(v.meals), v.housing, Market.payFactor(v.pay), work).score();
     }
 
     // ---- each tick: the economy ----

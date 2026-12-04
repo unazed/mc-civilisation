@@ -11,7 +11,12 @@
 - Value = colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of
   cover, on stock averaged over about 24 h).
 - Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
-- Loyalty = 30·food + 25·housing + 25·pay + 10·work + 4·water + 6 (pending amenities).
+- Loyalty = 30·food + 25·housing + 25·pay + 10·work + 4·water + 6 (pending amenities). A score is
+  only made from `Loyalty.Factors` (pure, `LoyaltyTest`), and the game gathers a villager's factors
+  in one place, `Productivity.loyalty` (the pass, births, the status line, the debug screen and the
+  admin snapshot all ask it; the client scores the snapshot's own factors the same way). Forecasts
+  and old traces count amenities as met (`Factors.amenitiesMet`). A new amenity: a field and weight
+  in `Factors`, a line in `Productivity.loyalty`.
 - Drinking water (`sim/Thirst`, `settlement/Water`), loyalty's first amenity: at every sitting each
   villager due wants 20 L a day's worth since they last drank (a day's at most), drawn from fresh
   water (salt 0.5% at most) in the tanks standing in the Town Hall's working space or against it
@@ -19,7 +24,7 @@
   each was watered is remembered a sitting at a time on their record (`water`, `drank`), as meals
   are, and its average is the water factor. No water at all costs 4 points: a nudge, never a
   band on its own. It rides on `Economy.sitting`, outside `Sittings` and its traces; forecasts and
-  goldens count water as met (the 4-argument `Loyalty.score`). Shown in People (a factor row) and
+  goldens count water as met (`Loyalty.Factors.amenitiesMet`). Shown in People (a factor row) and
   Summary (litres and days at the Hall).
 - Day closes are staggered by id (colonies in the first 100 ticks, settlements the next 200).
 - Economy reads stock through a 10 s cache (`Economy.stock`): never scan stockpiles on a hot path.

@@ -75,15 +75,14 @@ public final class VillagerDebug {
         VillagerRecord v = found.get();
         Optional<Settlement> s = data.settlement(v.settlementId());
         Optional<Colony> c = s.flatMap(st -> data.colony(st.colonyId()));
-        double food = Loyalty.foodFactor(v.meals());
         double housing = 0;
         long now = player.serverLevel().getGameTime();
         if (s.isPresent()) {
             ServerLevel level = Villagers.levelOf(player.server, s.get().dimension());
             if (level != null && level.isLoaded(s.get().townHall())) housing = Homes.compute(level, data, s.get()).housing(v.id());
         }
-        double loyalty = Loyalty.score(food, housing, dev.concord.settlement.Economy.payFactor(player.server, v), Productivity.work(data, v),
-                dev.concord.settlement.Water.factor(v));
+        Loyalty.Factors factors = Productivity.loyalty(player.server, data, v, housing);
+        double food = factors.food(), loyalty = factors.score();
         boolean keeping = c.map(Shifts::timekeeping).orElse(false);
         List<String> timetables = new ArrayList<>();
         if (keeping) c.get().timetables().forEach(t -> timetables.add(t.name()));
