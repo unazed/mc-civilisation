@@ -25,7 +25,7 @@ import java.util.Map;
  * them dry, too much runs off and can leave them sodden). It holds a little water itself (CAPACITY a
  * block) and spills what's past that. Low enough to walk over.
  */
-public class ChannelBlock extends Block {
+public class ChannelBlock extends Block implements Wrenchable {
     public static final MapCodec<ChannelBlock> CODEC = simpleCodec(ChannelBlock::new);
     /** Whether there's water in it. */
     public static final BooleanProperty WET = BooleanProperty.create("wet");
@@ -57,17 +57,63 @@ public class ChannelBlock extends Block {
         return level.getBlockState(pos.relative(side)).getBlock() instanceof ChannelBlock;
     }
 
+    /** Whether it's open to the channel on that side (never above or below). */
+    public static boolean opens(BlockState state, Direction side) {
+        BooleanProperty p = SIDES.get(side);
+        return p != null && state.getValue(p);
+    }
+
+    /** Its open sides as bits (down, up, north, south, west, east), as the network reads them. */
+    public static int sides(BlockState state) {
+        int mask = 0;
+        for (var e : SIDES.entrySet()) if (state.getValue(e.getValue())) mask |= 1 << e.getKey().ordinal();
+        return mask;
+    }
+
+    /**
+     * Set down it opens only toward the channel it was set against, or else the one on the placer's side
+     * (laid along the ground, the one before it): nothing else. The wrench does the rest.
+     */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState s = defaultBlockState();
-        for (var e : SIDES.entrySet()) s = s.setValue(e.getValue(), joins(context.getLevel(), context.getClickedPos(), e.getKey()));
+        Direction against = context.getClickedFace().getOpposite(), near = context.getHorizontalDirection().getOpposite();
+        for (Direction d : new Direction[]{against, near}) {
+            if (SIDES.containsKey(d) && joins(context.getLevel(), context.getClickedPos(), d)) return s.setValue(SIDES.get(d), true);
+        }
         return s;
     }
 
+    /** And the channel it opened toward opens back. */
     @Override
-    protected BlockState updateShape(BlockState state, Direction side, BlockState other, LevelAccessor level, BlockPos pos, BlockPos otherPos) {
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, net.minecraft.world.item.ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (level.isClientSide) return;
+        for (var e : SIDES.entrySet()) if (state.getValue(e.getValue())) meet(level, pos, e.getKey(), true);
+    }
+
+    private static void meet(Level level, BlockPos pos, Direction side, boolean open) {
+        BlockPos at = pos.relative(side);
+        BlockState o = level.getBlockState(at);
+        BooleanProperty back = SIDES.get(side.getOpposite());
+        if (o.getBlock() instanceof ChannelBlock && o.getValue(back) != open) level.setBlock(at, o.setValue(back, open), 3);
+    }
+
+    /** The wrench: opens or shuts it to the channel on a side, and that one to match. */
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, net.minecraft.world.entity.player.Player player) {
         BooleanProperty p = SIDES.get(side);
-        return p == null ? state : state.setValue(p, other.getBlock() instanceof ChannelBlock);
+        if (p == null) return false;
+        boolean open = !state.getValue(p);
+        level.setBlock(pos, state.setValue(p, open), 3);
+        meet(level, pos, side, open);
+        dev.concord.liquid.Liquids.touched(level);
+        return true;
+    }
+
+    @Override
+    public Boolean open(BlockState state, Direction side) {
+        return opens(state, side);
     }
 
     @Override

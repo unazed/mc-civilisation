@@ -27,6 +27,9 @@ for a system before working on it**, and keep it up to date as you change that s
   villager's own share (their fields and load in People → Work) is fine.
 - Don't turn discussion-only topics into code or docs unless asked.
 - Say when a change needs a fresh world (`-PfreshWorld`) or a new marking tool.
+- **Nothing connects by itself.** Pipes, flues and channels join only on the sides opened (on
+  placing, toward what they were set against; the rest with the wrench). Anything new that's
+  configured in the world goes through the wrench (`block/Wrenchable`), not sneak-with-an-empty-hand.
 - Terminology: a **plot** is one farmland block; a **field** is a connected group of plots.
 - British spelling. Units written properly.
 - Batch small fixes; update README/concord.html at milestones or when asked, not every commit.

@@ -96,7 +96,7 @@ public final class Flues {
     }
 
     private static FlueGraph.Cell cellAt(ServerLevel level, BlockPos p, BlockState s) {
-        if (s.getBlock() instanceof FlueBlock f) return new FlueGraph.Cell(f.bore(), s.getValue(FlueBlock.DAMPER) / 4.0);
+        if (s.getBlock() instanceof FlueBlock f) return new FlueGraph.Cell(f.bore(), s.getValue(FlueBlock.DAMPER) / 4.0, FlueBlock.sides(s));
         return new FlueGraph.Cell(FluePortBlock.bore(level, p), 1);
     }
 
@@ -131,7 +131,8 @@ public final class Flues {
             BlockPos p = pos(c);
             if (!level.isLoaded(p)) return null;
             if (level.getBlockEntity(p) instanceof FireboxBlockEntity) return FlueFlood.At.firebox(cell(front(level, p)));
-            return flue(level.getBlockState(p)) ? FlueFlood.At.FLUE : null;
+            BlockState s = level.getBlockState(p);
+            return s.getBlock() instanceof FlueBlock ? FlueFlood.At.flue(FlueBlock.sides(s)) : flue(s) ? FlueFlood.At.FLUE : null;
         };
         for (BlockPos f : Heat.bodies(level)) {
             if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity)) continue;
@@ -181,7 +182,7 @@ public final class Flues {
 
     private static String signature(Map<Long, FlueGraph.Cell> cells, Map<Long, Long> fronts, Set<Long> vents) {
         StringBuilder b = new StringBuilder();
-        new java.util.TreeMap<>(cells).forEach((c, v) -> b.append(c).append(':').append(v.bore()).append('/').append(v.open()).append(';'));
+        new java.util.TreeMap<>(cells).forEach((c, v) -> b.append(c).append(':').append(v.bore()).append('/').append(v.open()).append('/').append(v.sides()).append(';'));
         new java.util.TreeMap<>(fronts).forEach((f, m) -> b.append('F').append(f).append('>').append(m).append(';'));
         new java.util.TreeSet<>(vents).forEach(v -> b.append('V').append(v).append(';'));
         return b.toString();

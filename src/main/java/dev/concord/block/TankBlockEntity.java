@@ -18,6 +18,17 @@ public class TankBlockEntity extends BlockEntity {
     private String fluid = "";
     private double mass, kelvin = 288.15;
     private double[] shares = new double[0];
+    /** Whether its column runs over when full, rather than shutting its inlets (asked of the lowest tank). */
+    private boolean overflows;
+
+    public boolean overflows() {
+        return overflows;
+    }
+
+    public void overflows(boolean on) {
+        overflows = on;
+        setChanged();
+    }
 
     public TankBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.TANK_ENTITY.get(), pos, state);
@@ -68,6 +79,7 @@ public class TankBlockEntity extends BlockEntity {
         tag.putString("fluid", fluid);
         tag.putDouble("mass", mass);
         tag.putDouble("kelvin", kelvin);
+        tag.putBoolean("overflows", overflows);
         long[] bits = new long[shares.length];
         for (int i = 0; i < bits.length; i++) bits[i] = Double.doubleToLongBits(shares[i]);
         tag.putLongArray("shares", bits);
@@ -79,6 +91,7 @@ public class TankBlockEntity extends BlockEntity {
         fluid = tag.getString("fluid");
         mass = tag.getDouble("mass");
         kelvin = tag.contains("kelvin") ? tag.getDouble("kelvin") : 288.15;
+        overflows = tag.getBoolean("overflows");
         long[] bits = tag.getLongArray("shares");
         shares = new double[bits.length];
         for (int i = 0; i < bits.length; i++) shares[i] = Double.longBitsToDouble(bits[i]);

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -86,5 +87,69 @@ class PipeGraphTest {
                 Map.of(), p -> p == c(4, 64, 0), 288);
         run(e.net, 60);
         assertEquals(0, e.net.mass(e.tank.get(c(0, 64, 0))), 0.05); // only what the pipes held when built runs in
+    }
+
+    // Sides as bits: down 1, up 2, north 4, south 8, west 16, east 32.
+
+    /** A tank at x 0 holding a tonne, and these pipe cells along x from 1 at its foot. */
+    private static PipeGraph.Built line(int... sides) {
+        Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+        for (int i = 0; i < sides.length; i++) pipes.put(c(1 + i, 64, 0), new PipeGraph.Cell(0.05, 1, sides[i]));
+        PipeGraph.Tank tank = new PipeGraph.Tank(64, 1, 1000, 288.15, null);
+        return PipeGraph.build(Fluid.WATER, pipes, Map.of(c(0, 64, 0), tank), Map.of(c(0, 64, 0), c(0, 64, 0)), Map.of(), p -> true, 288);
+    }
+
+    @Test
+    void aPipeSpillsOnlyThroughASideLeftOpen() {
+        // Open to the tank and to each other, the last one capped: nothing leaves.
+        PipeGraph.Built capped = line(16 | 32, 16);
+        assertTrue(capped.spills.isEmpty());
+        run(capped.net, 30);
+        assertEquals(1000, capped.net.mass(capped.tank.get(c(0, 64, 0))), 1);
+        // Its far side opened: an open end, and the tank drains through it, down to the pipe's own middle.
+        PipeGraph.Built open = line(16 | 32, 16 | 32);
+        assertEquals(Set.of(c(3, 64, 0)), open.spills.keySet());
+        run(open.net, 600);
+        assertTrue(open.net.mass(open.tank.get(c(0, 64, 0))) < 520, "" + open.net.mass(open.tank.get(c(0, 64, 0))));
+    }
+
+    @Test
+    void anOpenSideInTheMiddleOfARunSpillsToo() {
+        // The first of two opened upward as well: two open ends, each its own way out.
+        PipeGraph.Built b = line(16 | 32 | 2, 16 | 32);
+        assertEquals(Set.of(c(1, 65, 0), c(3, 64, 0)), b.spills.keySet());
+    }
+
+    @Test
+    void pipesShutToEachOtherAreNoPipe() {
+        // The second shut toward the first: the first is a capped stub, the second joins nothing, and nothing spills
+        // between them (a pipe isn't open air).
+        PipeGraph.Built b = line(16 | 32, 32);
+        assertEquals(Set.of(c(3, 64, 0)), b.spills.keySet()); // the second's own open end, cut off from the tank
+        run(b.net, 60);
+        assertEquals(1000, b.net.mass(b.tank.get(c(0, 64, 0))), 1);
+    }
+
+    @Test
+    void aTankSetToRunOverSpillsAndOneWithItsFloatValveDoesnt() {
+        for (boolean over : new boolean[]{false, true}) {
+            // A header tank high up feeding a small one at the ground, through a pipe down.
+            Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
+            for (int y = 65; y <= 79; y++) pipes.put(c(0, y, 0), new PipeGraph.Cell(0.05, 1, 1 | 2));
+            Map<Long, PipeGraph.Tank> tanks = new HashMap<>();
+            tanks.put(c(0, 80, 0), new PipeGraph.Tank(80, 4, 4000, 288.15, null));
+            tanks.put(c(0, 64, 0), new PipeGraph.Tank(64, 1, 0, 288.15, null).overflowing(over));
+            Map<Long, Long> cells = new HashMap<>();
+            cells.put(c(0, 64, 0), c(0, 64, 0));
+            for (int y = 80; y < 84; y++) cells.put(c(0, y, 0), c(0, 80, 0));
+            PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, tanks, cells, Map.of(), p -> true, 288);
+            run(b.net, 600);
+            int low = b.tank.get(c(0, 64, 0));
+            if (over) assertTrue(b.net.spilled(low) > 500, "" + b.net.spilled(low));
+            else {
+                assertEquals(0, b.net.spilled(low), 1e-9);
+                assertTrue(b.net.mass(low) > 970, "" + b.net.mass(low));
+            }
+        }
     }
 }

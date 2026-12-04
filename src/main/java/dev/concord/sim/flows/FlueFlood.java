@@ -17,12 +17,25 @@ public final class FlueFlood {
     private FlueFlood() {
     }
 
-    /** What stands at a cell: a flue, or a firebox with the cell in front of its mouth. */
-    public record At(boolean firebox, long front) {
-        public static final At FLUE = new At(false, 0);
+    /**
+     * What stands at a cell: a flue and the sides it's open on (bits: down, up, north, south, west,
+     * east; set with the wrench), or a firebox with the cell in front of its mouth. A flue joins what's
+     * on an open side of it; two flues only where both are open to each other.
+     */
+    public record At(boolean firebox, long front, int sides) {
+        /** A flue open all round (a port). */
+        public static final At FLUE = new At(false, 0, FlueGraph.ALL);
 
         public static At firebox(long front) {
-            return new At(true, front);
+            return new At(true, front, FlueGraph.ALL);
+        }
+
+        public static At flue(int sides) {
+            return new At(false, 0, sides);
+        }
+
+        boolean open(int side) {
+            return (sides >> side & 1) != 0;
         }
     }
 
@@ -43,11 +56,11 @@ public final class FlueFlood {
 
     /** The flues beside a firebox that join it and no earlier flood took: queued, and marked seen. */
     private static void beside(long firebox, At fire, World world, Set<Long> seen, ArrayDeque<Long> queue) {
-        for (int[] d : DIRS) {
-            long q = step(firebox, d);
+        for (int i = 0; i < 6; i++) {
+            long q = step(firebox, DIRS[i]);
             if (q == fire.front) continue;
             At o = world.at(q);
-            if (o != null && !o.firebox && seen.add(q)) queue.add(q);
+            if (o != null && !o.firebox && o.open(i ^ 1) && seen.add(q)) queue.add(q);
         }
     }
 
@@ -64,10 +77,12 @@ public final class FlueFlood {
         while (!queue.isEmpty() && flues.size() < max) {
             long p = queue.poll();
             flues.add(p);
-            for (int[] d : DIRS) {
-                long q = step(p, d);
+            At at = world.at(p);
+            for (int i = 0; i < 6; i++) {
+                if (at != null && !at.open(i)) continue;
+                long q = step(p, DIRS[i]);
                 At o = world.at(q);
-                if (o == null) continue;
+                if (o == null || !o.firebox && !o.open(i ^ 1)) continue;
                 if (o.firebox) {
                     // Joined anywhere but at its mouth; and on through its other faces.
                     if (o.front != p && fires.putIfAbsent(q, o.front) == null) beside(q, o, world, seen, queue);

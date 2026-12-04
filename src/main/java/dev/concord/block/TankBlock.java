@@ -18,7 +18,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * holds one fluid at a time; a pipe of another fluid doesn't join it. Overfull, it spills over the top.
  * Breaking one loses what it held.
  */
-public class TankBlock extends Block implements EntityBlock {
+public class TankBlock extends Block implements EntityBlock, Wrenchable {
     public static final MapCodec<TankBlock> CODEC = simpleCodec(TankBlock::new);
 
     public TankBlock(Properties properties) {
@@ -40,6 +40,21 @@ public class TankBlock extends Block implements EntityBlock {
                                                                Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
         if (dev.concord.item.Instruments.reads(stack)) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    /**
+     * The wrench: sets its column to run over when full, or back to shutting its inlets (its float
+     * valve). Kept by the column's lowest tank.
+     */
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, net.minecraft.core.Direction side, Player player) {
+        BlockPos floor = pos;
+        while (level.getBlockEntity(floor.below()) instanceof TankBlockEntity) floor = floor.below();
+        if (!(level.getBlockEntity(floor) instanceof TankBlockEntity tank)) return false;
+        tank.overflows(!tank.overflows());
+        dev.concord.liquid.Liquids.touched(level);
+        player.displayClientMessage(Component.translatable(tank.overflows() ? "concord.tank.overflow.on" : "concord.tank.overflow.off"), true);
+        return true;
     }
 
     @Override

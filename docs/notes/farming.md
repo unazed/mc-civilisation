@@ -61,7 +61,9 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
 
 ### Channels (`block/ChannelBlock`, in Plumbing)
 
-- A shallow lined ditch, low enough to walk over. Channels side by side are a run; a pipe against
+- A shallow lined ditch, low enough to walk over. Channels side by side are a run where they're open to
+  each other (set down one opens toward the channel it was set against, or the one before it; the
+  wrench opens and shuts the rest: liquids.md); a pipe against
   any block feeds it; it holds 50 kg a block and spills past that; its blocks show water (`WET`).
 - It waters every settlement plot within 4 blocks. Each plot's tick takes 1/32 of the water in the
   nearest wet run (`Liquids.takeFromChannel`), so a run holds about a minute of what it's fed and

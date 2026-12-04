@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
  * its outlet, a shaft through its sides. Each turn moves half a litre whatever it pushes against, the
  * shaft paying the pressure it makes; it pulls water up about 7 m on its inlet side at most.
  */
-public class PumpBlock extends dev.concord.power.KineticBlock {
+public class PumpBlock extends dev.concord.power.KineticBlock implements Wrenchable {
     public static final MapCodec<PumpBlock> CODEC = simpleCodec(PumpBlock::new);
     /** Its outlet. */
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
@@ -64,6 +64,22 @@ public class PumpBlock extends dev.concord.power.KineticBlock {
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
+    }
+
+    /** The wrench: its outlet turns to the side picked (its inlet opposite, its shaft across). */
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, net.minecraft.world.entity.player.Player player) {
+        if (state.getValue(FACING) == side) return true;
+        Direction.Axis shaft = side.getAxis() == Direction.Axis.Y ? state.getValue(SHAFT) : side.getAxis() == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
+        level.setBlock(pos, state.setValue(FACING, side).setValue(SHAFT, shaft), 3);
+        dev.concord.power.Power.changed(level, pos);
+        dev.concord.liquid.Liquids.touched(level);
+        return true;
+    }
+
+    @Override
+    public Direction marked(BlockState state) {
+        return state.getValue(FACING);
     }
 
     public static Direction outlet(BlockState state) {

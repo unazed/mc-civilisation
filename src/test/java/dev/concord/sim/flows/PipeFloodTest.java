@@ -160,4 +160,39 @@ class PipeFloodTest {
         PipeFlood.Found f = PipeFlood.from(c(0, 0, 0), world::get, new HashSet<>(), 10);
         assertEquals(10, f.pipes().size() + f.tanks().size());
     }
+
+    // Sides as bits: down 1, up 2, north 4, south 8, west 16, east 32.
+
+    @Test
+    void twoPipesSideBySideJoinOnlyWhereBothAreOpenToEachOther() {
+        // A tank, a pipe open west (to it) and east, and a second pipe beyond: shut toward the first, then open.
+        world.put(c(0, 0, 0), PipeFlood.At.tank("water"));
+        world.put(c(1, 0, 0), PipeFlood.At.pipe(16 | 32));
+        world.put(c(2, 0, 0), PipeFlood.At.pipe(32));
+        assertEquals(Set.of(c(1, 0, 0)), flood(c(0, 0, 0)).pipes());
+        world.put(c(2, 0, 0), PipeFlood.At.pipe(16));
+        assertEquals(Set.of(c(1, 0, 0), c(2, 0, 0)), flood(c(0, 0, 0)).pipes());
+        // And the first shut toward the second: apart again.
+        world.put(c(1, 0, 0), PipeFlood.At.pipe(16));
+        assertEquals(Set.of(c(1, 0, 0)), flood(c(0, 0, 0)).pipes());
+    }
+
+    @Test
+    void aPipeShutTowardATankDoesntJoinIt() {
+        world.put(c(0, 0, 0), PipeFlood.At.tank("water"));
+        world.put(c(1, 0, 0), PipeFlood.At.pipe(32));
+        assertTrue(flood(c(0, 0, 0)).pipes().isEmpty());
+    }
+
+    @Test
+    void channelsAreOneRunOnlyWhereOpenToEachOther() {
+        // A pipe over a channel, and a channel beside that one: shut between them, then open.
+        world.put(c(0, 1, 0), PipeFlood.At.tank("water"));
+        world.put(c(1, 1, 0), PipeFlood.At.pipe(16 | 1));
+        world.put(c(1, 0, 0), PipeFlood.At.channel(0));
+        world.put(c(2, 0, 0), PipeFlood.At.channel(16));
+        assertEquals(Set.of(c(1, 0, 0)), flood(c(0, 1, 0)).channels());
+        world.put(c(1, 0, 0), PipeFlood.At.channel(32));
+        assertEquals(Set.of(c(1, 0, 0), c(2, 0, 0)), flood(c(0, 1, 0)).channels());
+    }
 }

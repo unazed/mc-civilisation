@@ -225,8 +225,9 @@ public final class Liquids {
         var be = level.getBlockEntity(p);
         if (be instanceof TankBlockEntity t) return PipeFlood.At.tank(t.fluid());
         if (be instanceof IntakeBlockEntity) return PipeFlood.At.INTAKE;
+        if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(s));
         if (pipe(s)) return PipeFlood.At.PIPE;
-        if (s.getBlock() instanceof dev.concord.block.ChannelBlock) return PipeFlood.At.CHANNEL;
+        if (s.getBlock() instanceof dev.concord.block.ChannelBlock) return PipeFlood.At.channel(dev.concord.block.ChannelBlock.sides(s));
         if (s.getBlock() instanceof dev.concord.block.PumpBlock) {
             return PipeFlood.At.pump(vec(dev.concord.block.PumpBlock.inlet(s)), vec(dev.concord.block.PumpBlock.outlet(s)));
         }
@@ -304,7 +305,7 @@ public final class Liquids {
             for (long c : found.pipes()) {
                 BlockPos p = pos(c);
                 BlockState s = level.getBlockState(p);
-                pipes.put(c, s.getBlock() instanceof PipeBlock pb ? new PipeGraph.Cell(pb.bore(), s.getValue(PipeBlock.VALVE) / 4.0)
+                pipes.put(c, s.getBlock() instanceof PipeBlock pb ? new PipeGraph.Cell(pb.bore(), s.getValue(PipeBlock.VALVE) / 4.0, PipeBlock.sides(s))
                         : new PipeGraph.Cell(PipePortBlock.bore(level, p), 1));
             }
             // A well head's riser: the pipe up its shaft passes through it, to whatever's on top.
@@ -342,7 +343,8 @@ public final class Liquids {
                 }
                 if (mass > 0) for (int i = 0; i < sh.length; i++) sh[i] /= mass;
                 n.columns.put(fc, col);
-                tanks.put(fc, new PipeGraph.Tank(floor.getY(), col.size(), mass, mass > 0 ? heat / mass : 288.15, sh));
+                tanks.put(fc, new PipeGraph.Tank(floor.getY(), col.size(), mass, mass > 0 ? heat / mass : 288.15, sh)
+                        .overflowing(tankBlocks.get(fc).overflows()));
             }
             Map<Long, PipeGraph.Intake> intakes = new HashMap<>();
             n.intakes.putAll(intakeBlocks);
@@ -401,9 +403,12 @@ public final class Liquids {
                     long c = next.poll();
                     run.add(c);
                     mass += channelMass.getOrDefault(c, 0.0);
+                    BlockState mine = level.getBlockState(pos(c));
                     for (Direction d : Direction.Plane.HORIZONTAL) {
                         long q = cell(pos(c).relative(d));
-                        if (channelCells.contains(q) && n.channelAt.putIfAbsent(q, start) == null) next.add(q);
+                        // One run only where both are open to each other (the wrench's to set).
+                        if (!channelCells.contains(q) || !channelOpen(mine, d) || !channelOpen(level.getBlockState(pos(q)), d.getOpposite())) continue;
+                        if (n.channelAt.putIfAbsent(q, start) == null) next.add(q);
                     }
                 }
                 n.channels.put(start, run);
@@ -421,7 +426,9 @@ public final class Liquids {
                 return open;
             }, dev.concord.heat.Heat.ambient(level, anchor));
             // Open ends too: one shut in by a block, or opened again, is another network.
-            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + new java.util.TreeSet<>(pumps.keySet()) + new java.util.TreeMap<>(n.wet)
+            StringBuilder over = new StringBuilder();
+            new java.util.TreeMap<>(tanks).forEach((c, t) -> over.append(t.overflows() ? 'O' : 'F'));
+            n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + over + new java.util.TreeSet<>(pumps.keySet()) + new java.util.TreeMap<>(n.wet)
                     + new java.util.TreeSet<>(n.b.spills.keySet()) + channelSig;
             Net same = bySig.get(n.sig);
             if (same != null) {
@@ -450,10 +457,14 @@ public final class Liquids {
         return out;
     }
 
+    private static boolean channelOpen(BlockState s, Direction side) {
+        return s.getBlock() instanceof dev.concord.block.ChannelBlock && dev.concord.block.ChannelBlock.opens(s, side);
+    }
+
     private static String signature(String fluid, Map<Long, PipeGraph.Cell> pipes, Set<Long> tanks, Map<Long, List<BlockPos>> columns,
                                     Map<Long, PipeGraph.Intake> intakes) {
         StringBuilder b = new StringBuilder(fluid).append('|');
-        new java.util.TreeMap<>(pipes).forEach((c, v) -> b.append(c).append(':').append(v.bore()).append('/').append(v.open()).append(';'));
+        new java.util.TreeMap<>(pipes).forEach((c, v) -> b.append(c).append(':').append(v.bore()).append('/').append(v.open()).append('/').append(v.sides()).append(';'));
         new java.util.TreeSet<>(tanks).forEach(t -> b.append('T').append(t).append('x').append(columns.get(t).size()).append(';'));
         // Only whether an intake stands in water: how deep is read again each second (intakes(), below).
         new java.util.TreeSet<>(intakes.keySet()).forEach(c -> b.append('I').append(c).append(';'));

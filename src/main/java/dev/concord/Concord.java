@@ -32,6 +32,7 @@ public final class Concord {
         SettlementIntegrity.register(NeoForge.EVENT_BUS);
         DevTweaks.register(NeoForge.EVENT_BUS);
         DebugToolItem.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener(dev.concord.item.WrenchItem::onLeftClick);
         dev.concord.settlement.ChunkLoading.registerModBus(modBus);
         dev.concord.settlement.ChunkLoading.registerGameBus(NeoForge.EVENT_BUS);
         dev.concord.settlement.SettlementService.register(NeoForge.EVENT_BUS);

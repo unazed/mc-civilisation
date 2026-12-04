@@ -10,8 +10,9 @@ import java.util.function.LongPredicate;
 
 /**
  * Flues as a gas network (slice 3 of heat, gas and liquids). Flue cells join face to face (any
- * sizes), a firebox joins the cell above it (its outlet), and a cell with a single neighbour vents
- * through the face opposite it if that face is open. Straight runs collapse into one pipe between
+ * sizes) where both are open to each other (a flue's sides are set with the wrench), a firebox joins
+ * a flue open to it on any face but its mouth, and a flue's open side with nothing on it vents if
+ * the cell beyond is open. Straight runs collapse into one pipe between
  * key cells (ends, branches, a change of bore, a cell over a firebox, and every cell whose
  * x + y + z is a multiple of 8, so a tall chimney still cools along its height). A firebox is a
  * junction fed through its grate from the air around it: what comes through the grate is the fire's
@@ -41,8 +42,18 @@ public final class FlueGraph {
         return 0.5 + 60 * r * r;
     }
 
-    /** A flue cell: its bore (m) and how far its damper is open (0 to 1). */
-    public record Cell(double bore, double open) {
+    /** Every side open; and sides worked out from what's around the cell. */
+    public static final int ALL = 63, AUTO = -1;
+
+    /**
+     * A flue cell: its bore (m), how far its damper is open (0 to 1), and the sides it's open on (bits:
+     * down, up, north, south, west, east). AUTO (a port): open to whatever joins it, and with one thing
+     * only on it, on the far side from that.
+     */
+    public record Cell(double bore, double open, int sides) {
+        public Cell(double bore, double open) {
+            this(bore, open, AUTO);
+        }
     }
 
     /** One pipe as built: its ends (cells; a firebox's cell for its outlet), length (m), bore, its dampers' loss, and the cells inside it. */
@@ -182,18 +193,33 @@ public final class FlueGraph {
     public static Built build(Map<Long, Cell> cells, Map<Long, Long> fronts, LongPredicate open, double ambient) {
         Set<Long> fireboxes = fronts.keySet();
         Map<Long, List<Long>> links = new HashMap<>();
+        // Vents: a cell's open sides with nothing on them, where the cell beyond is open (its own damper goes there).
+        Map<Long, List<Long>> vent = new java.util.TreeMap<>();
         for (long c : cells.keySet()) {
             List<Long> ns = new ArrayList<>();
-            for (int[] d : DIRS) {
-                long q = step(c, d[0], d[1], d[2]);
-                if (cells.containsKey(q) || (fireboxes.contains(q) && fronts.get(q) != c)) ns.add(q);
+            int sides = cells.get(c).sides(), joined = 0;
+            for (int i = 0; i < 6; i++) {
+                if (sides != AUTO && (sides >> i & 1) == 0) continue;
+                long q = step(c, DIRS[i][0], DIRS[i][1], DIRS[i][2]);
+                boolean joins = fireboxes.contains(q) ? fronts.get(q) != c
+                        : cells.containsKey(q) && (cells.get(q).sides() == AUTO || (cells.get(q).sides() >> (i ^ 1) & 1) != 0);
+                if (!joins) continue;
+                ns.add(q);
+                joined |= 1 << i;
             }
             links.put(c, ns);
+            if (sides == AUTO) sides = ns.size() == 1 ? joined | 1 << (Integer.numberOfTrailingZeros(joined) ^ 1) : joined;
+            for (int i = 0; i < 6; i++) {
+                if ((sides >> i & 1) == 0 || (joined >> i & 1) != 0) continue;
+                long q = step(c, DIRS[i][0], DIRS[i][1], DIRS[i][2]);
+                if (cells.containsKey(q) || fireboxes.contains(q) || !open.test(q)) continue;
+                vent.computeIfAbsent(c, k -> new ArrayList<>()).add(q);
+            }
         }
         Set<Long> keys = new HashSet<>();
         for (long c : cells.keySet()) {
             List<Long> ns = links.get(c);
-            boolean key = ns.size() != 2 || Math.floorMod(x(c) + y(c) + z(c), SPACING) == 0;
+            boolean key = ns.size() != 2 || vent.containsKey(c) || Math.floorMod(x(c) + y(c) + z(c), SPACING) == 0;
             for (long q : ns) {
                 if (fireboxes.contains(q) || (cells.containsKey(q) && cells.get(q).bore() != cells.get(c).bore())) key = true;
             }
@@ -201,7 +227,7 @@ public final class FlueGraph {
         }
         List<Run> runs;
         while (true) {
-            runs = runs(cells, fireboxes, links, keys, open);
+            runs = runs(cells, fireboxes, links, keys, vent.keySet());
             Set<Long> covered = new HashSet<>(keys);
             for (Run r : runs) covered.addAll(r.inner());
             Long stray = null;
@@ -211,19 +237,6 @@ public final class FlueGraph {
             }
             if (stray == null) break;
             keys.add(stray); // a ring with no key cell
-        }
-        // Vents: an end cell breathes through the face opposite its only neighbour (its own damper goes there).
-        Map<Long, Long> vent = new HashMap<>();
-        Map<Long, Double> ventLoss = new HashMap<>();
-        for (long c : keys) {
-            List<Long> ns = links.get(c);
-            if (ns.size() != 1) continue;
-            long o = ns.get(0);
-            long face = step(c, x(c) - x(o), y(c) - y(o), z(c) - z(o));
-            if (open.test(face)) {
-                vent.put(c, face);
-                ventLoss.put(c, damper(cells.get(c).open()));
-            }
         }
         Map<Long, Double> volume = new HashMap<>(), wall = new HashMap<>();
         for (Run r : runs) {
@@ -273,14 +286,14 @@ public final class FlueGraph {
                 if (a != null && a[1] < 0) a[1] = p;
             }
         }
-        for (var e : vent.entrySet()) {
+        for (var e : vent.entrySet()) for (long face : e.getValue()) {
             long c = e.getKey();
             double bore = cells.get(c).bore();
-            int v = net.open(y(c) + 0.5 + 0.5 * (y(e.getValue()) - y(c)));
+            int v = net.open(y(c) + 0.5 + 0.5 * (y(face) - y(c)));
             int p = net.pipe(node.get(c), v, 0.5, bore);
-            shut(net, p, ventLoss.getOrDefault(c, 0.0), 1); // 1: what leaves a pipe's end
-            out.vents.put(e.getValue(), p);
-            out.path.put(p, List.of(c, e.getValue()));
+            shut(net, p, damper(cells.get(c).open()), 1); // 1: what leaves a pipe's end
+            out.vents.put(face, p);
+            out.path.put(p, List.of(c, face));
             out.wall.merge(node.get(c), Math.PI * bore * 0.25, Double::sum);
             int[] a = out.at.get(c);
             if (a[1] < 0) a[1] = p;
@@ -294,20 +307,13 @@ public final class FlueGraph {
         else net.minorLoss(p, own + dampers);
     }
 
-    /** Whether a key cell would vent (its damper then belongs to the vent). */
-    private static boolean vents(long c, Map<Long, List<Long>> links, LongPredicate open) {
-        List<Long> ns = links.get(c);
-        if (ns.size() != 1) return false;
-        long o = ns.get(0);
-        return open.test(step(c, x(c) - x(o), y(c) - y(o), z(c) - z(o)));
-    }
-
-    private static List<Run> runs(Map<Long, Cell> cells, Set<Long> fireboxes, Map<Long, List<Long>> links, Set<Long> keys, LongPredicate vent) {
+    /** venting: the cells that vent (a venting cell's damper belongs to its vents). */
+    private static List<Run> runs(Map<Long, Cell> cells, Set<Long> fireboxes, Map<Long, List<Long>> links, Set<Long> keys, Set<Long> venting) {
         List<Run> runs = new ArrayList<>();
         Set<String> done = new HashSet<>();
         // Each damper counts once: a key cell's in the first pipe leaving it, unless it vents.
         Set<Long> counted = new HashSet<>();
-        for (long k : keys) if (vents(k, links, vent)) counted.add(k);
+        for (long k : keys) if (venting.contains(k)) counted.add(k);
         for (long k : keys) {
             for (long first : links.get(k)) {
                 if (fireboxes.contains(first)) {

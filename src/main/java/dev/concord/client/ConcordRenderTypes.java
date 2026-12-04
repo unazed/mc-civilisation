@@ -37,6 +37,19 @@ public final class ConcordRenderTypes {
     /** The stress view's links: wide, through the parts they join. */
     public static final RenderType XRAY_WIDE = lines("concord_lines_xray_wide", 7.0, false);
 
+    /**
+     * Flat colour the world can hide (the wrench's grid). It goes where the level's lines go and
+     * writes depth as they do, so it sorts with them and sits on a block drawn by its block entity.
+     */
+    public static final RenderType FILL = RenderType.create("concord_fill", DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS, 256, RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                    .setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setOutputState(RenderStateShard.ITEM_ENTITY_TARGET)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .createCompositeState(false));
+
     private static RenderType lines(String name, double width, boolean depthTest) {
         return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536,
                 RenderType.CompositeState.builder()

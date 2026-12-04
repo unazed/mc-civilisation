@@ -57,6 +57,38 @@
         "model": "concord:block/flue_medium_arm",
         "x": 90
       }
+    },
+    {
+      "when": {
+        "damper": "3"
+      },
+      "apply": {
+        "model": "concord:block/flue_medium_damper_3"
+      }
+    },
+    {
+      "when": {
+        "damper": "2"
+      },
+      "apply": {
+        "model": "concord:block/flue_medium_damper_2"
+      }
+    },
+    {
+      "when": {
+        "damper": "1"
+      },
+      "apply": {
+        "model": "concord:block/flue_medium_damper_1"
+      }
+    },
+    {
+      "when": {
+        "damper": "0"
+      },
+      "apply": {
+        "model": "concord:block/flue_medium_damper_0"
+      }
     }
   ]
 }

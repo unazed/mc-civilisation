@@ -27,7 +27,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * A shovel rakes its grate. Inside a Workshop's working space, or lining it, it's one of the
  * workshop's machines: workers bring its fuel, rake it and carry its ash out.
  */
-public class FireboxBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
+public class FireboxBlock extends Block implements net.minecraft.world.level.block.EntityBlock, Wrenchable {
     public static final MapCodec<FireboxBlock> CODEC = simpleCodec(FireboxBlock::new);
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -120,6 +120,20 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new FireboxBlockEntity(pos, state);
+    }
+
+    /** The wrench: its mouth turns to the side picked (never up or down). */
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, net.minecraft.core.Direction side, Player player) {
+        if (side.getAxis() == net.minecraft.core.Direction.Axis.Y || state.getValue(FACING) == side) return true; // nothing to do, and its screen stays shut
+        level.setBlock(pos, state.setValue(FACING, side), 3);
+        dev.concord.heat.Flues.touched(level);
+        return true;
+    }
+
+    @Override
+    public net.minecraft.core.Direction marked(BlockState state) {
+        return state.getValue(FACING);
     }
 
     /** Set down: the flues beside it may join it now. */

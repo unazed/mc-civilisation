@@ -10,11 +10,12 @@ import java.util.Set;
  * What one liquid network takes in, flooding out from an anchor (a tank, an intake, a pump, a well
  * head) through whatever joins what:
  * <ul>
- * <li>a pipe joins pipes, tanks, intakes and channels on any face, a well head above or below it,
- * and a pump whose inlet or outlet faces it;</li>
+ * <li>a pipe joins pipes, tanks, intakes and channels on any face of its own that's open (its sides
+ * are set with the wrench; a port's are all open), a well head above or below it, and a pump whose
+ * inlet or outlet faces it; two pipes join only where both are open to each other;</li>
  * <li>a tank joins pipes on any face and the tank above and below it (one column); an intake joins
  * pipes only;</li>
- * <li>a channel joins pipes on any face and the channels beside it (one run);</li>
+ * <li>a channel joins pipes on any face and the channels beside it it's open to, and they to it (one run);</li>
  * <li>a pump joins on its inlet and outlet only: a pipe, a tank, an intake or a channel set against
  * it, or a well head over or under it;</li>
  * <li>a well head joins above and below only: a pipe, or a pump facing it.</li>
@@ -34,16 +35,30 @@ public final class PipeFlood {
      * What stands at a cell: its kind; a tank's fluid ("" for an empty one); a pump's steps to the
      * cells on its inlet and outlet faces.
      */
-    public record At(Kind kind, String fluid, int[] in, int[] out) {
-        public static final At PIPE = new At(Kind.PIPE, "", null, null), INTAKE = new At(Kind.INTAKE, "", null, null),
-                CHANNEL = new At(Kind.CHANNEL, "", null, null), WELL = new At(Kind.WELL, "", null, null);
+    public record At(Kind kind, String fluid, int[] in, int[] out, int sides) {
+        public static final At PIPE = new At(Kind.PIPE, "", null, null, PipeGraph.ALL), INTAKE = new At(Kind.INTAKE, "", null, null, PipeGraph.ALL),
+                CHANNEL = new At(Kind.CHANNEL, "", null, null, PipeGraph.ALL), WELL = new At(Kind.WELL, "", null, null, PipeGraph.ALL);
 
         public static At tank(String fluid) {
-            return new At(Kind.TANK, fluid == null ? "" : fluid, null, null);
+            return new At(Kind.TANK, fluid == null ? "" : fluid, null, null, PipeGraph.ALL);
         }
 
         public static At pump(int[] in, int[] out) {
-            return new At(Kind.PUMP, "", in, out);
+            return new At(Kind.PUMP, "", in, out, PipeGraph.ALL);
+        }
+
+        /** A pipe open on these sides only (bits: down, up, north, south, west, east). */
+        public static At pipe(int sides) {
+            return new At(Kind.PIPE, "", null, null, sides);
+        }
+
+        /** A channel open to the channels on these sides only (pipes it takes anywhere). */
+        public static At channel(int sides) {
+            return new At(Kind.CHANNEL, "", null, null, sides);
+        }
+
+        boolean open(int side) {
+            return (sides >> side & 1) != 0;
         }
     }
 
@@ -104,11 +119,15 @@ public final class PipeFlood {
                 case PUMP -> pumps.add(p);
                 case WELL -> wells.add(p);
             }
-            for (int[] d : DIRS) {
+            for (int i = 0; i < 6; i++) {
+                int[] d = DIRS[i];
                 long q = step(p, d);
                 if (seen.contains(q)) continue;
                 At o = w.at(q);
                 if (o == null) continue;
+                // A pipe's shut side joins nothing; a channel's, no channel.
+                if (at.kind == Kind.PIPE && !at.open(i) || o.kind == Kind.PIPE && !o.open(i ^ 1)) continue;
+                if (at.kind == Kind.CHANNEL && o.kind == Kind.CHANNEL && !(at.open(i) && o.open(i ^ 1))) continue;
                 if (joins(at, p, o, q, d[1] != 0) && seen.add(q)) queue.add(q);
             }
         }

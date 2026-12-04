@@ -27,11 +27,11 @@ import java.util.Map;
 
 /**
  * A flue pipe (slice 3 of heat, gas and liquids): one of three bores (0.1, 0.2, 0.4 m) of the same
- * iron pipe, joining any flue, flue port or firebox beside it (a firebox on any face but its mouth). A pipe end vents through
- * the face opposite its one neighbour: under the sky that's a chimney, indoors its smoke fills the
- * room. Its damper is stepped by sneaking with an empty hand (open, ¾, ½, ¼, shut). Heat's Flues works the gas.
+ * iron pipe, joining any flue, flue port or firebox beside it (a firebox on any face but its mouth). It joins only on the sides it's open on: set down it opens toward what it was set
+ * against, and the wrench opens and shuts the rest. An open side with nothing on it vents: under
+ * the sky that's a chimney, indoors its smoke fills the room. The wrench, sneaking, steps its damper (open, ¾, ½, ¼, shut). Heat's Flues works the gas.
  */
-public class FlueBlock extends Block implements net.minecraft.world.level.block.SimpleWaterloggedBlock {
+public class FlueBlock extends Block implements net.minecraft.world.level.block.SimpleWaterloggedBlock, Wrenchable {
     public static final MapCodec<FlueBlock> CODEC = simpleCodec(p -> new FlueBlock(p, 0.2));
     public static final Map<Direction, BooleanProperty> SIDES = new EnumMap<>(Map.of(
             Direction.NORTH, BlockStateProperties.NORTH, Direction.SOUTH, BlockStateProperties.SOUTH,
@@ -74,16 +74,71 @@ public class FlueBlock extends Block implements net.minecraft.world.level.block.
                 || (o.getBlock() instanceof FireboxBlock && o.getValue(FireboxBlock.FACING) != side.getOpposite());
     }
 
-    private BlockState joined(BlockGetter level, BlockPos pos, BlockState s) {
-        for (var e : SIDES.entrySet()) s = s.setValue(e.getValue(), joins(level, pos, e.getKey()));
+    /** Its open sides as bits (down, up, north, south, west, east), as the network reads them. */
+    public static int sides(BlockState state) {
+        int mask = 0;
+        for (var e : SIDES.entrySet()) if (state.getValue(e.getValue())) mask |= 1 << e.getKey().ordinal();
+        return mask;
+    }
+
+    /**
+     * Set down it opens only toward what it was set against, if that joins it, or else toward what joins it
+     * on the placer's side (laid along a floor, the one before it): nothing else. The wrench does the rest.
+     * Set in water it holds the water (waterlogged), so it isn't washed away.
+     */
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        boolean wet = level.getFluidState(pos).getType() == net.minecraft.world.level.material.Fluids.WATER;
+        BlockState s = defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, wet);
+        Direction against = context.getClickedFace().getOpposite(), near = context.getNearestLookingDirection().getOpposite();
+        if (joins(level, pos, against)) return s.setValue(SIDES.get(against), true);
+        if (joins(level, pos, near)) return s.setValue(SIDES.get(near), true);
         return s;
     }
 
-    /** Set in water it holds the water (waterlogged), so it isn't washed away. */
+    /** And what it opened toward opens back, if it's one of these. */
     @Override
-    public BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean wet = context.getLevel().getFluidState(context.getClickedPos()).getType() == net.minecraft.world.level.material.Fluids.WATER;
-        return joined(context.getLevel(), context.getClickedPos(), defaultBlockState()).setValue(BlockStateProperties.WATERLOGGED, wet);
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, net.minecraft.world.item.ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (level.isClientSide) return;
+        for (var e : SIDES.entrySet()) if (state.getValue(e.getValue())) meet(level, pos, e.getKey(), true);
+    }
+
+    /** The flue on that side is opened or shut toward this one, to match. */
+    private static void meet(Level level, BlockPos pos, Direction side, boolean open) {
+        BlockPos at = pos.relative(side);
+        BlockState o = level.getBlockState(at);
+        BooleanProperty back = SIDES.get(side.getOpposite());
+        if (o.getBlock() instanceof FlueBlock && o.getValue(back) != open) level.setBlock(at, o.setValue(back, open), 3);
+    }
+
+    /** The wrench: opens or shuts a side, and the flue on it to match. An open side with nothing on it is an open end. */
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, Player player) {
+        boolean open = !state.getValue(SIDES.get(side));
+        level.setBlock(pos, state.setValue(SIDES.get(side), open), 3);
+        meet(level, pos, side, open);
+        dev.concord.heat.Flues.touched(level);
+        return true;
+    }
+
+    /** The wrench, sneaking: use opens its damper a quarter, a hit shuts it one (open, ¾, ½, ¼, shut; it stops at each end). */
+    @Override
+    public boolean step(Level level, BlockPos pos, BlockState state, int by, Player player) {
+        int next = Math.max(0, Math.min(4, state.getValue(DAMPER) + by));
+        if (next != state.getValue(DAMPER)) {
+            level.setBlock(pos, state.setValue(DAMPER, next), 3);
+            dev.concord.heat.Flues.touched(level);
+        }
+        player.displayClientMessage(Component.translatable("concord.flue.damper", next * 25), true);
+        return true;
+    }
+
+    @Override
+    public Boolean open(BlockState state, Direction side) {
+        return state.getValue(SIDES.get(side));
     }
 
     @Override
@@ -97,7 +152,7 @@ public class FlueBlock extends Block implements net.minecraft.world.level.block.
             level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
         }
         if (level instanceof Level l) dev.concord.heat.Flues.neighbour(l, otherPos, other);
-        return state.setValue(SIDES.get(side), joins(level, pos, side));
+        return state; // its sides are the wrench's to set
     }
 
     @Override
@@ -112,19 +167,6 @@ public class FlueBlock extends Block implements net.minecraft.world.level.block.
         if (!newState.is(this)) dev.concord.heat.Flues.touched(level);
     }
 
-    /** Sneaking with an empty hand steps the damper: open, ¾, ½, ¼, shut, open again. Otherwise a flue is built on like any block. */
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.isSecondaryUseActive() || !player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
-        int next = (state.getValue(DAMPER) + 4) % 5;
-        if (!level.isClientSide) {
-            level.setBlock(pos, state.setValue(DAMPER, next), 3);
-            dev.concord.heat.Flues.touched(level);
-            player.displayClientMessage(Component.translatable("concord.flue.damper", next * 25), true);
-        }
-        return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-
     /** The pipe's outside, in pixels across. */
     private int width() {
         return bore >= 0.4 ? 8 : bore >= 0.2 ? 6 : 4;
@@ -132,6 +174,17 @@ public class FlueBlock extends Block implements net.minecraft.world.level.block.
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        // Wrench in hand it's picked as a whole block, so every square of the wrench's grid can be reached.
+        if (context.isHoldingItem(dev.concord.ConcordRegistry.WRENCH.get())) return Shapes.block();
+        return thin(state);
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return thin(state);
+    }
+
+    private VoxelShape thin(BlockState state) {
         return shapes.computeIfAbsent(state, s -> {
             double lo = 8 - width() / 2.0, hi = 8 + width() / 2.0;
             VoxelShape shape = box(lo, lo, lo, hi, hi, hi);

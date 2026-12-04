@@ -5,6 +5,16 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 ## Networks (`liquid/Liquids`)
 
+- **Nothing joins by itself** (the owner's call, after GregTech's pipes). A pipe has six sides, each
+  open or shut (its blockstate's flags, `PipeBlock.sides`). Set down it opens toward what it was set
+  against if that joins it (else toward what joins it on the placer's side: the pipe before it, laid
+  along a floor), and a pipe it opened toward opens back. The wrench does the rest. Two pipes join
+  only where both are open to each other; a pipe joins a tank, pump face, intake, channel or well
+  head on an open side. An open side with nothing on it is an open end and spills, anywhere along a
+  run. Ports and well risers have no flags: they work theirs out as before (`PipeGraph.AUTO`: open
+  to what joins them, and with one thing on them, on the far side from it). Channels are the same
+  between themselves (four sides; a pipe joins one anywhere). Worlds from before keep the sides
+  they had, but an end that spilt then is capped until its side is opened.
 - What joins what is `sim/flows/PipeFlood` (pure, tested): `Liquids` only says what stands at each
   cell (`standing`) and reads the blocks it took. Change a joining rule there, with a test.
 - Every tank, intake, pump and well head anchors a network: the pipes, ports, tanks, intakes,
@@ -46,12 +56,23 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   takes nothing more, so the water backs up and goes on to a tank higher up and nothing runs over.
   Water still leaves by the same pipes. Before it a full tank spilt what it was fed without a sign,
   and a tower over a full cistern never filled.
+- A tank's column can be set to run over instead (the wrench on it; `TankBlockEntity.overflows`,
+  kept by its lowest tank; `PipeGraph.Tank.overflowing`): then it has no float valve, and what it's
+  fed past full is lost.
 - An end in the air spills, one way: it can't draw. So does a pump's outlet with nothing on it.
 - A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`).
 
 ## Blocks
 
-- `PipeBlock` (25, 50, 100 mm; sneak-use steps its valve in quarters), `PipePortBlock` (crosses a
+- The wrench (`item/WrenchItem`, any `block/Wrenchable`): the face looked at is a 3×3 grid
+  (`sim/Grid3`: the middle is that face, the strips the sides round it, the corners the far side;
+  `client/WrenchView` draws it, with an X on the side a thing faces and a mark on each open side).
+  Use opens or shuts that side of a pipe, flue or channel, turns a pump's outlet or a firebox's
+  mouth to it, or sets a tank to run over or not. Sneaking, use opens a pipe's valve or a flue's
+  damper a quarter and a hit shuts it one (`Wrenchable.step`; it stops at each end). A valve or
+  damper not fully open shows as a band on the block: yellow ¾, orange ½, red ¼, black shut.
+  With it in hand pipes and flues are picked as whole blocks, so every square can be reached.
+- `PipeBlock` (25, 50, 100 mm; the wrench, sneaking, steps its valve in quarters), `PipePortBlock` (crosses a
   room's wall), `TankBlock` (1 m³; stacked tanks are one column; `client/TankScreen`),
   `IntakeBlock` (set under water: feeds at the head of water over it, as much as is taken; salty
   in ocean and beach biomes).

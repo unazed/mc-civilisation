@@ -19,10 +19,27 @@ import java.util.function.LongPredicate;
 public final class PipeGraph {
     private static final int SPACING = 8;
 
-    /** A pipe cell: its bore (m), how far its valve is open (0 to 1), and whether it joins only above and below (a well head's riser). */
-    public record Cell(double bore, double open, boolean vertical) {
+    /** Every side open; and sides worked out from what's around the cell (see {@link Cell}). */
+    public static final int ALL = 63, AUTO = -1;
+
+    /**
+     * A pipe cell: its bore (m), how far its valve is open (0 to 1), whether it joins only above and
+     * below (a well head's riser), and the sides it's open on (bits: down, up, north, south, west,
+     * east; set with the wrench). It joins what's on an open side (two pipes only where both are open
+     * to each other), and an open side with nothing on it is an open end: it spills there. AUTO (a
+     * port, a riser): open to whatever joins it, and with one thing only on it, on the far side from that.
+     */
+    public record Cell(double bore, double open, boolean vertical, int sides) {
         public Cell(double bore, double open) {
-            this(bore, open, false);
+            this(bore, open, false, AUTO);
+        }
+
+        public Cell(double bore, double open, boolean vertical) {
+            this(bore, open, vertical, AUTO);
+        }
+
+        public Cell(double bore, double open, int sides) {
+            this(bore, open, false, sides);
         }
     }
 
@@ -31,15 +48,24 @@ public final class PipeGraph {
      * shares); and whether a pipe meets it at the pipe's own height (a tank's wall: one over the water
      * pours in and draws nothing) or at its floor wherever it touches (a shallow trough).
      */
-    public record Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area, boolean ports) {
-        /** A column of tank blocks: a square metre across, pipes meeting it where they touch. */
+    public record Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area, boolean ports, boolean overflows) {
+        public Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area, boolean ports) {
+            this(floorY, height, mass, kelvin, shares, area, ports, !ports);
+        }
+
+        /** A column of tank blocks: a square metre across, pipes meeting it where they touch; its float valve shuts it full. */
         public Tank(double floorY, double height, double mass, double kelvin, double[] shares) {
             this(floorY, height, mass, kelvin, shares, 1, true);
         }
 
-        /** A trough so wide: pipes meet it at its floor. */
+        /** A trough so wide: pipes meet it at its floor, and full it runs over. */
         public Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area) {
             this(floorY, height, mass, kelvin, shares, area, false);
+        }
+
+        /** The same, set to run over when full (no float valve) or not. */
+        public Tank overflowing(boolean on) {
+            return new Tank(floorY, height, mass, kelvin, shares, area, ports, on);
         }
     }
 
@@ -151,12 +177,20 @@ public final class PipeGraph {
         // What each pipe cell joins: pipes, and the tanks and intakes beside it (by a stand-in cell: the tank's floor, the intake).
         Map<Long, List<Long>> links = new HashMap<>();
         Map<Long, Long> endOf = new HashMap<>(); // a link's far end for joins into tanks and intakes
+        Map<Long, List<Long>> ends = new HashMap<>(); // each cell's open sides with nothing on them: the cells they'd spill into
         for (long c : pipes.keySet()) {
             List<Long> ns = new ArrayList<>();
-            for (int[] d : DIRS) {
+            int sides = pipes.get(c).sides(), joined = 0;
+            for (int i = 0; i < 6; i++) {
+                int[] d = DIRS[i];
+                if (sides != AUTO && (sides >> i & 1) == 0) continue;
                 long q = step(c, d[0], d[1], d[2]);
                 if (d[1] == 0 && (pipes.get(c).vertical() || pipes.containsKey(q) && pipes.get(q).vertical())) continue;
-                if (pipes.containsKey(q) || intakes.containsKey(q)) ns.add(q);
+                int before = ns.size();
+                if (pipes.containsKey(q)) {
+                    int other = pipes.get(q).sides();
+                    if (other == AUTO || (other >> (i ^ 1) & 1) != 0) ns.add(q);
+                } else if (intakes.containsKey(q)) ns.add(q);
                 else if (tankCells.containsKey(q)) {
                     ns.add(q);
                     endOf.put(q, tankCells.get(q));
@@ -165,15 +199,26 @@ public final class PipeGraph {
                     if (step(q, pm.in()[0], pm.in()[1], pm.in()[2]) == c) ns.add(inKey.get(q));
                     else if (step(q, pm.out()[0], pm.out()[1], pm.out()[2]) == c) ns.add(outKey.get(q));
                 }
+                if (ns.size() > before) joined |= 1 << i;
             }
             Long w = wellPipes.get(c);
-            if (w != null && wellKey.containsKey(w)) ns.add(wellKey.get(w));
+            boolean wet = w != null && wellKey.containsKey(w);
+            if (wet) ns.add(wellKey.get(w));
             links.put(c, ns);
+            // Worked out: an end (one thing on it) is open on the far side from that.
+            if (sides == AUTO) sides = ns.size() == 1 && joined != 0 ? joined | 1 << (Integer.numberOfTrailingZeros(joined) ^ 1) : joined;
+            if (wet) continue; // standing in a well's water it draws from it, and spills nowhere
+            for (int i = 0; i < 6; i++) {
+                if ((sides >> i & 1) == 0 || (joined >> i & 1) != 0) continue;
+                long q = step(c, DIRS[i][0], DIRS[i][1], DIRS[i][2]);
+                if (pipes.containsKey(q) || tankCells.containsKey(q) || intakes.containsKey(q) || pumps.containsKey(q)) continue;
+                ends.computeIfAbsent(c, k -> new ArrayList<>()).add(q);
+            }
         }
         Set<Long> keys = new HashSet<>();
         for (long c : pipes.keySet()) {
             List<Long> ns = links.get(c);
-            boolean key = ns.size() != 2 || Math.floorMod(FlueGraph.x(c) + y(c) + FlueGraph.z(c), SPACING) == 0;
+            boolean key = ns.size() != 2 || ends.containsKey(c) || Math.floorMod(FlueGraph.x(c) + y(c) + FlueGraph.z(c), SPACING) == 0;
             for (long q : ns) {
                 if (!pipes.containsKey(q) || pipes.get(q).bore() != pipes.get(c).bore()) key = true;
             }
@@ -205,7 +250,7 @@ public final class PipeGraph {
         for (var e : tanks.entrySet()) {
             Tank t = e.getValue();
             int n = net.tank(t.area(), t.floorY(), t.height());
-            if (t.ports()) net.floatValve(n); // a real tank (not a channel run, which runs over)
+            if (!t.overflows()) net.floatValve(n); // a tank, unless it's set to run over (a channel run always does)
             net.mass(n, t.mass());
             net.temperature(n, t.kelvin());
             if (t.shares() != null) net.shares(n, t.shares());
@@ -306,14 +351,8 @@ public final class PipeGraph {
                 if (at != null && at[1] < 0) at[1] = p;
             }
         }
-        // Spilling ends: a key cell with one neighbour, the face opposite it open.
-        for (long c : keys) {
-            List<Long> ns = links.get(c);
-            if (ns.size() != 1) continue;
-            long o = ns.get(0);
-            if (wellKey.containsValue(o)) continue; // an end standing in a well's water draws from it
-            o = real.getOrDefault(o, o);
-            long face = step(c, FlueGraph.x(c) - FlueGraph.x(o), y(c) - y(o), FlueGraph.z(c) - FlueGraph.z(o));
+        // Spilling ends: a cell's open side with nothing on it, the cell beyond it open.
+        for (long c : new java.util.TreeSet<>(ends.keySet())) for (long face : ends.get(c)) {
             if (!open.test(face)) continue;
             double bore = pipes.get(c).bore();
             int v = net.open(y(c) + 0.5 + 0.5 * (y(face) - y(c)));

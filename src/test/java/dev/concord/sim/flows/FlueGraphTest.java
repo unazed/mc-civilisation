@@ -190,4 +190,31 @@ class FlueGraphTest {
         assertTrue(given > 1.1 * grateOnly, given + " against " + grateOnly);
         assertEquals(0, b.given(FIRE), 0); // asked, it starts again
     }
+
+    // Sides as bits: down 1, up 2, north 4, south 8, west 16, east 32.
+
+    /** A chimney of three flues over the firebox with these sides, and the air it draws at 900 K. */
+    private static FlueGraph.Built sided(int... sides) {
+        Map<Long, FlueGraph.Cell> cells = new HashMap<>();
+        for (int i = 0; i < sides.length; i++) cells.put(FlueGraph.pack(0, 65 + i, 0), new FlueGraph.Cell(0.2, 1, sides[i]));
+        return FlueGraph.build(cells, Set.of(FIRE), p -> true, Fluid.AMBIENT);
+    }
+
+    @Test
+    void aFlueVentsOnlyThroughASideLeftOpen() {
+        // The top one shut above: no vent, and nothing drawn.
+        FlueGraph.Built capped = sided(1 | 2, 1 | 2, 1);
+        assertTrue(capped.vents.isEmpty());
+        // Open above: it vents there.
+        FlueGraph.Built open = sided(1 | 2, 1 | 2, 1 | 2);
+        assertEquals(Set.of(FlueGraph.pack(0, 68, 0)), open.vents.keySet());
+        for (int i = 0; i < 60; i++) second(open, 900, 0);
+        assertTrue(open.net.flow(open.grate.get(FIRE)) > 0.005, "" + open.net.flow(open.grate.get(FIRE)));
+    }
+
+    @Test
+    void aSideOpenedPartWayUpVentsThereAsWell() {
+        FlueGraph.Built b = sided(1 | 2 | 32, 1 | 2, 1 | 2);
+        assertEquals(Set.of(FlueGraph.pack(1, 65, 0), FlueGraph.pack(0, 68, 0)), b.vents.keySet());
+    }
 }

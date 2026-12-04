@@ -81,4 +81,28 @@ class FlueFloodTest {
         for (int y = 1; y <= 100; y++) flue(0, y, 0);
         assertEquals(10, FlueFlood.from(c(0, 0, 0), world::get, new HashSet<>(), 10).flues().size());
     }
+
+    // Sides as bits: down 1, up 2, north 4, south 8, west 16, east 32.
+
+    @Test
+    void fluesJoinOnlyWhereBothAreOpenToEachOther() {
+        // A firebox, a flue over it open down and up, and one above that: shut toward it, then open.
+        firebox(0, 0, 0);
+        world.put(c(0, 1, 0), FlueFlood.At.flue(1 | 2));
+        world.put(c(0, 2, 0), FlueFlood.At.flue(2));
+        assertEquals(Set.of(c(0, 1, 0)), FlueFlood.from(c(0, 0, 0), world::get, new HashSet<>(), 512).flues());
+        world.put(c(0, 2, 0), FlueFlood.At.flue(1 | 2));
+        assertEquals(2, FlueFlood.from(c(0, 0, 0), world::get, new HashSet<>(), 512).flues().size());
+    }
+
+    @Test
+    void aFlueShutTowardTheFireboxDoesntJoinIt() {
+        firebox(0, 0, 0);
+        world.put(c(0, 1, 0), FlueFlood.At.flue(2));
+        assertTrue(FlueFlood.from(c(0, 0, 0), world::get, new HashSet<>(), 512).flues().isEmpty());
+        // Nor is a second firebox reached through a side shut toward it.
+        world.put(c(0, 1, 0), FlueFlood.At.flue(1));
+        firebox(1, 1, 0);
+        assertEquals(Set.of(c(0, 0, 0)), FlueFlood.from(c(0, 0, 0), world::get, new HashSet<>(), 512).fires().keySet());
+    }
 }
