@@ -5,15 +5,34 @@ belong to a Library, rooms.md). Points split by share; samples are optional per 
 
 ## The web
 
-Workbench → Agriculture → Granary, Logistics, Baking. Workbench → Mining. Workbench → Plumbing.
-Timekeeping exists but has no place in the web yet (granted by command). Plumbing's place after the
-Workbench, and the Workshop being unlocked at the Workbench itself, are unconfirmed. Costs and samples are
-mostly placeholders. A tech's `unlocks` can be any item the Workbench makes.
+One branch a system, each an early step and a refinement; a machine joining two systems needs both
+(it hangs from the first it lists, `Techs.ALL` is in layout order so the others come earlier).
 
-- Baking: the Quern, the Oven; also the firebox, flues, the flue port, the thermometer and the
-  pressure gauge (the last few unconfirmed).
-- Mining: the Mine, the prospector's pick, the Stamp Battery.
-- Plumbing: pipes, the pipe port, tank, intake, pump, well head, irrigation channel.
+```
+Workbench
+├─ Millwrighting ─┬─ Windmills
+│                 └─ Gearing
+├─ Fire ── + Millwrighting → Forced Draught
+├─ Agriculture ─┬─ Granary, Logistics, Irrigation
+│               └─ + Fire → Baking
+├─ Plumbing ── + Millwrighting → Pumps
+└─ Mining ── + Millwrighting → Stamping
+```
+
+- Millwrighting: shaft, cogwheels, water wheel, paddle, wall bearing, tachometer.
+- Windmills: windmill, sail, fantail, baffle. Gearing: gearbox, clutch, freewheel.
+- Fire: firebox, flues, flue port, thermometer. Forced Draught: the blower.
+- Irrigation: the channel and the soil probe (ditches before pipes, historically by millennia).
+- Baking: the Quern (by hand, so no shaft needed), the Oven.
+- Plumbing: pipes, pipe port, tank, intake, well head, pressure gauge. Pumps: the pump.
+- Mining: the Mine, the prospector's pick. Stamping: the Stamp Battery.
+
+Instruments come with their system (needed to tune what was just unlocked). Free from the start
+(vanilla recipes): the Workbench, Town Hall, Stockpile, Library, Study Desk, marking tool, wrench.
+Kinetic parts are made at the Workbench (a `Construction.Recipe` can make several: shafts 4,
+sails 2). Timekeeping exists but has no place in the web yet (granted by command). Costs and
+samples are placeholders; samples are single items, not tags. A tech's `unlocks` can be any item
+the Workbench makes.
 
 ## The page
 

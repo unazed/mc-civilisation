@@ -43,31 +43,77 @@ public final class Techs {
     public static final Tech LOGISTICS = new Tech("logistics", List.of("agriculture"), 200,
             List.of(new Sample("minecraft:chest", 2), new Sample("minecraft:barrel", 2)), List.of());
 
-    /** Baking: the Quern (wheat to flour), the Oven (flour to bread) and the Firebox that heats it, worked in a Workshop. Cost and samples are placeholders. */
-    public static final Tech BAKING = new Tech("baking", List.of("agriculture"), 200,
+    /** Irrigation: ditches before pipes (by some five thousand years). The channel, and the soil probe to see what it does. */
+    public static final Tech IRRIGATION = new Tech("irrigation", List.of("agriculture"), 150,
+            List.of(new Sample("minecraft:clay_ball", 8), new Sample("minecraft:brick", 4)),
+            List.of("concord:channel", "concord:soil_probe"));
+
+    /** Millwrighting: shafts, cogs, the water wheel and its paddles, the wall bearing, the tachometer. */
+    public static final Tech MILLWRIGHTING = new Tech("millwrighting", List.of("workbench"), 150,
+            List.of(new Sample("minecraft:grindstone", 1), new Sample("minecraft:stick", 16)),
+            List.of("concord:shaft", "concord:cogwheel", "concord:large_cogwheel", "concord:water_wheel", "concord:paddle",
+                    "concord:wall_bearing", "concord:tachometer"));
+
+    /** Windmills: the windmill, its sails, the fantail that turns it into the wind, baffles. */
+    public static final Tech WINDMILLS = new Tech("windmills", List.of("millwrighting"), 200,
+            List.of(new Sample("minecraft:white_wool", 4), new Sample("minecraft:stick", 8)),
+            List.of("concord:windmill", "concord:sail", "concord:fantail", "concord:baffle"));
+
+    /** Gearing: the gearbox, the clutch and the freewheel. */
+    public static final Tech GEARING = new Tech("gearing", List.of("millwrighting"), 200,
+            List.of(new Sample("minecraft:iron_ingot", 4), new Sample("minecraft:lever", 2)),
+            List.of("concord:gearbox", "concord:clutch", "concord:freewheel"));
+
+    /** Fire: the firebox, flues and their port, the thermometer. */
+    public static final Tech FIRE = new Tech("fire", List.of("workbench"), 150,
+            List.of(new Sample("minecraft:coal", 8), new Sample("minecraft:bricks", 4)),
+            List.of("concord:firebox", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
+                    "concord:thermometer"));
+
+    /** Forced draught: a shaft driving air into a fire. The blower. */
+    public static final Tech FORCED_DRAUGHT = new Tech("forced_draught", List.of("fire", "millwrighting"), 150,
+            List.of(new Sample("minecraft:leather", 4)),
+            List.of("concord:blower"));
+
+    /** Baking: the Quern (wheat to flour, by hand or a shaft) and the Oven (flour to bread, off a firebox), worked in a Workshop. */
+    public static final Tech BAKING = new Tech("baking", List.of("agriculture", "fire"), 200,
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:bread", 2)),
-            List.of("concord:quern", "concord:oven", "concord:firebox", "concord:thermometer",
-                    "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port", "concord:pressure_gauge", "concord:blower"));
+            List.of("concord:quern", "concord:oven"));
 
-    /**
-     * Mining: the Mine, the prospector's pick, the Stamp Battery (crushing ore off a shaft), and reading what's in the ground (minerals are
-     * deciphered once the colony has come across them). Beside farming, not after it. Cost and
-     * samples are placeholders.
-     */
-    public static final Tech MINING = new Tech("mining", List.of("workbench"), 200,
-            List.of(new Sample("minecraft:cobblestone", 16), new Sample("minecraft:flint", 4)),
-            List.of("concord:mine", "concord:prospectors_pick", "concord:stamp_battery"));
-
-    /** Plumbing: liquid pipes, pipe ports, tanks, intakes, pumps, wells, irrigation channels and the soil probe. After the Workbench; cost and samples are placeholders. */
+    /** Plumbing: liquid pipes, pipe ports, tanks, intakes, wells, the pressure gauge. */
     public static final Tech PLUMBING = new Tech("plumbing", List.of("workbench"), 150,
             List.of(new Sample("minecraft:bucket", 2), new Sample("minecraft:iron_ingot", 4)),
             List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank", "concord:intake",
-                    "concord:pump", "concord:well", "concord:channel", "concord:soil_probe"));
+                    "concord:well", "concord:pressure_gauge"));
+
+    /** Pumps: a shaft driving water up a pipe. */
+    public static final Tech PUMPS = new Tech("pumps", List.of("plumbing", "millwrighting"), 200,
+            List.of(new Sample("minecraft:piston", 1), new Sample("minecraft:leather", 2)),
+            List.of("concord:pump"));
+
+    /**
+     * Mining: the Mine, the prospector's pick, and reading what's in the ground (minerals are
+     * deciphered once the colony has come across them). Beside farming, not after it.
+     */
+    public static final Tech MINING = new Tech("mining", List.of("workbench"), 200,
+            List.of(new Sample("minecraft:cobblestone", 16), new Sample("minecraft:flint", 4)),
+            List.of("concord:mine", "concord:prospectors_pick"));
+
+    /** Stamping: the Stamp Battery, crushing ore off a shaft. */
+    public static final Tech STAMPING = new Tech("stamping", List.of("mining", "millwrighting"), 200,
+            List.of(new Sample("minecraft:raw_iron", 4), new Sample("minecraft:iron_ingot", 4)),
+            List.of("concord:stamp_battery"));
 
     /** Work timetables and overwork. On its own outside the web until it has a place in it. */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);
 
-    public static final List<Tech> ALL = List.of(WORKBENCH, AGRICULTURE, GRANARY, LOGISTICS, BAKING, MINING, PLUMBING, TIMEKEEPING);
+    /**
+     * Every tech, in the order the web lays them out: one needing two hangs from the first it lists,
+     * and each other one it needs comes earlier here, so its column is known. Costs and samples are
+     * placeholders.
+     */
+    public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, FIRE, FORCED_DRAUGHT,
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, MINING, STAMPING, TIMEKEEPING);
 
     private Techs() {
     }

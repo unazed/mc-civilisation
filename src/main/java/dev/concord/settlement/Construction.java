@@ -45,7 +45,11 @@ public final class Construction {
         }
     }
 
-    public record Recipe(String block, List<Cost> costs) {
+    /** What the Workbench makes: so many of a block or item (parts come several at a time) from its materials. */
+    public record Recipe(String block, int count, List<Cost> costs) {
+        public Recipe(String block, List<Cost> costs) {
+            this(block, 1, costs);
+        }
     }
 
     public static final List<Recipe> RECIPES = List.of(
@@ -84,7 +88,27 @@ public final class Construction {
                     new Cost("minecraft:glass_pane", 1))),
             new Recipe("concord:well", List.of(new Cost("minecraft:cobblestone", 8), new Cost("#minecraft:planks", 2))),
             new Recipe("concord:prospectors_pick", List.of(new Cost("minecraft:stick", 2), new Cost("minecraft:flint", 2),
-                    new Cost("minecraft:cobblestone", 1))));
+                    new Cost("minecraft:cobblestone", 1))),
+            // Kinetic parts, from what they're made of (a cog's shaft as half a log).
+            new Recipe("concord:shaft", 4, List.of(new Cost("#minecraft:logs", 2))),
+            new Recipe("concord:cogwheel", List.of(new Cost("#minecraft:planks", 4), new Cost("#minecraft:logs", 1))),
+            new Recipe("concord:large_cogwheel", List.of(new Cost("#minecraft:planks", 12), new Cost("#minecraft:logs", 1))),
+            new Recipe("concord:water_wheel", List.of(new Cost("#minecraft:logs", 3))),
+            new Recipe("concord:paddle", 2, List.of(new Cost("#minecraft:planks", 2), new Cost("minecraft:stick", 1))),
+            new Recipe("concord:wall_bearing", 2, List.of(new Cost("minecraft:stone_bricks", 6), new Cost("minecraft:iron_nugget", 2),
+                    new Cost("#minecraft:logs", 1))),
+            new Recipe("concord:tachometer", List.of(new Cost("minecraft:iron_ingot", 3), new Cost("#minecraft:planks", 4),
+                    new Cost("minecraft:stick", 1))),
+            new Recipe("concord:windmill", List.of(new Cost("#minecraft:planks", 8), new Cost("#minecraft:logs", 3))),
+            new Recipe("concord:sail", 2, List.of(new Cost("minecraft:stick", 2), new Cost("#minecraft:wool", 2))),
+            new Recipe("concord:fantail", List.of(new Cost("minecraft:stick", 4), new Cost("#minecraft:wool", 4),
+                    new Cost("#minecraft:planks", 4), new Cost("#minecraft:logs", 2))),
+            new Recipe("concord:baffle", 4, List.of(new Cost("#minecraft:planks", 8), new Cost("minecraft:clay_ball", 1))),
+            new Recipe("concord:gearbox", List.of(new Cost("#minecraft:planks", 12), new Cost("#minecraft:logs", 2))),
+            new Recipe("concord:clutch", List.of(new Cost("#minecraft:planks", 10), new Cost("#minecraft:logs", 2),
+                    new Cost("minecraft:lever", 1))),
+            new Recipe("concord:freewheel", List.of(new Cost("#minecraft:planks", 10), new Cost("#minecraft:logs", 2),
+                    new Cost("minecraft:iron_ingot", 1))));
 
     private Construction() {
     }
@@ -136,7 +160,7 @@ public final class Construction {
             boolean unlocked = tech.isEmpty() || (colony != null && colony.research().isDone(tech));
             List<WorkbenchViewPayload.Need> needs = new ArrayList<>();
             for (Cost c : r.costs()) needs.add(new WorkbenchViewPayload.Need(c.label(), c.count(), have(stock, c)));
-            ItemStack icon = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(r.block())));
+            ItemStack icon = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(r.block())), r.count());
             options.add(new WorkbenchViewPayload.Option(r.block(), icon, unlocked, tech, needs));
         }
         return new WorkbenchViewPayload(bench, s.name(), options);
@@ -156,7 +180,7 @@ public final class Construction {
         return n;
     }
 
-    /** Makes one block: checks everything again, takes the materials from the stockpiles, gives the item. */
+    /** Makes one of a recipe: checks everything again, takes the materials from the stockpiles, gives what it makes. */
     public static void build(ServerPlayer player, BlockPos bench, String block) {
         if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(bench.getCenter()) > 64) return;
         ConcordData data = ConcordData.get(level.getServer());
@@ -192,7 +216,7 @@ public final class Construction {
                 }
             }
         }
-        ItemStack made = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(block)));
+        ItemStack made = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(block)), recipe.get().count());
         if (!player.getInventory().add(made)) player.drop(made, false);
         DebugLog.log(level.getServer(), "build", player.getName().getString() + " made " + block + " at the Workbench in " + s.get().name());
         PacketDistributor.sendToPlayer(player, view(level, data, s.get(), bench));
