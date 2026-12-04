@@ -13,8 +13,8 @@ import java.util.List;
 /**
  * Server to client: a creative source's, sink's or heat source's settings and what it's doing now.
  * kind: 0 to 3 a feed (FeedBlock.Kind's order: liquid source, liquid sink, gas source, gas sink), 4
- * the heat source. A feed: its fluid (and the fluids it could give), mode true for a set flow, rate
- * (kg/s), pascals (over the outside's), celsius; now its flow (kg/s) and pressure (Pa over the
+ * the heat source. A feed: its fluid (and the fluids it could give), mode unused, rate the most it
+ * moves (kg/s), pascals the most it pushes (over the outside's), celsius; now its flow (kg/s) and pressure (Pa over the
  * outside's) where it joins. The heat source: mode true for a thermostat, rate its power (W), celsius
  * its set temperature; now what it gives (W) and its temperature (°C).
  */

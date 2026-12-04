@@ -24,10 +24,10 @@ public final class SourceTests {
 
     private static final BlockPos TANK = new BlockPos(1, 2, 3), PIPE = new BlockPos(2, 2, 3), FEED = new BlockPos(3, 2, 3);
 
-    private static FeedBlockEntity feed(GameTestHelper helper, BlockPos at, Block block, boolean flow, double rate, double pascals, double celsius) {
+    private static FeedBlockEntity feed(GameTestHelper helper, BlockPos at, Block block, double rate, double pascals, double celsius) {
         helper.setBlock(at, block);
         FeedBlockEntity f = helper.getBlockEntity(at);
-        f.set(f.fluid(), flow, rate, pascals, celsius);
+        f.set(f.fluid(), rate, pascals, celsius);
         return f;
     }
 
@@ -36,7 +36,7 @@ public final class SourceTests {
     public static void aLiquidSourceFillsATankAtItsRate(GameTestHelper helper) {
         Build.tank(helper, TANK, 0);
         Build.pipe(helper, PIPE, Direction.WEST, Direction.EAST);
-        feed(helper, FEED, ConcordRegistry.LIQUID_SOURCE.get(), true, 5, 0, 15);
+        feed(helper, FEED, ConcordRegistry.LIQUID_SOURCE.get(), 5, 1_000_000, 15);
         double[] at = new double[1];
         helper.runAfterDelay(100, () -> at[0] = Build.water(helper, TANK));
         helper.runAfterDelay(300, () -> {
@@ -53,7 +53,7 @@ public final class SourceTests {
     public static void aLiquidSinkDrainsATankAtItsRate(GameTestHelper helper) {
         Build.tank(helper, TANK, 1000);
         Build.pipe(helper, PIPE, Direction.WEST, Direction.EAST);
-        feed(helper, FEED, ConcordRegistry.LIQUID_SINK.get(), true, 5, 0, 15);
+        feed(helper, FEED, ConcordRegistry.LIQUID_SINK.get(), 5, 1_000_000, 15);
         double[] at = new double[1];
         helper.runAfterDelay(100, () -> at[0] = Build.water(helper, TANK));
         helper.runAfterDelay(300, () -> {
@@ -66,7 +66,7 @@ public final class SourceTests {
     @GameTest(template = Build.ROOM, timeoutTicks = 300)
     public static void aGasSourcePushesItsFlowUpAChimney(GameTestHelper helper) {
         BlockPos at = new BlockPos(3, 1, 3);
-        feed(helper, at, ConcordRegistry.GAS_SOURCE.get(), true, 0.01, 0, 300);
+        feed(helper, at, ConcordRegistry.GAS_SOURCE.get(), 0.01, 5000, 300);
         for (int i = 1; i <= 4; i++) Build.flue(helper, at.above(i), Direction.DOWN, Direction.UP);
         helper.runAfterDelay(200, () -> {
             double[] now = dev.concord.heat.Flues.feedReading(helper.getLevel(), helper.absolutePos(at));

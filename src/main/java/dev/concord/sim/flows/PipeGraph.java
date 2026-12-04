@@ -159,7 +159,6 @@ public final class PipeGraph {
     }
 
     /** The relief on a feed's flow: what a pump's is (Pumping.RELIEF), under what the weakest pipe takes. */
-    private static final double FEED_RELIEF = Pumping.RELIEF;
 
     /** As above, with feeds (creative sources and sinks, by cell): a pipe joins one as it does an intake. */
     public static Built build(Fluid fluid, Map<Long, Cell> pipes, Map<Long, Tank> tanks, Map<Long, Long> tankCells,
@@ -245,7 +244,7 @@ public final class PipeGraph {
             out.cellOf.put(n, e.getKey());
         }
         for (var e : feeds.entrySet()) {
-            int[] f = e.getValue().build(net, y(e.getKey()) + 0.5, 0.1, FEED_RELIEF);
+            int[] f = e.getValue().build(net, y(e.getKey()) + 0.5, 0.1);
             node.put(e.getKey(), f[0]);
             out.feed.put(e.getKey(), f);
             out.cellOf.put(f[0], e.getKey());

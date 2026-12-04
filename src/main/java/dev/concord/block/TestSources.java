@@ -25,7 +25,7 @@ public final class TestSources {
             FeedBlock.Kind k = f.kind();
             double[] now = k.liquid ? dev.concord.liquid.Liquids.feedReading(level, pos) : dev.concord.heat.Flues.feedReading(level, pos);
             PacketDistributor.sendToPlayer(player, new SourceViewPayload(pos, k.ordinal(), f.fluid(),
-                    k.liquid ? dev.concord.liquid.Fluids.liquids() : GASES, f.flow(), f.rate(), f.pascals(), f.celsius(),
+                    k.liquid ? dev.concord.liquid.Fluids.liquids() : GASES, false, f.rate(), f.pascals(), f.celsius(),
                     now == null ? 0 : (float) now[0], now == null ? 0 : (float) now[1]));
         } else if (be instanceof HeatSourceBlockEntity h) {
             PacketDistributor.sendToPlayer(player, new SourceViewPayload(pos, SourceViewPayload.HEAT, "", List.of(), h.thermostat(),
@@ -39,22 +39,20 @@ public final class TestSources {
         if (be instanceof FeedBlockEntity f) {
             boolean liquid = f.kind().liquid;
             String fluid = f.fluid();
-            boolean flow = f.flow();
             double rate = f.rate(), pa = f.pascals(), c = f.celsius();
             switch (p.field()) {
                 case "fluid" -> {
                     if (!(liquid ? dev.concord.liquid.Fluids.liquids() : GASES).contains(p.text())) return;
                     fluid = p.text();
                 }
-                case "mode" -> flow = !flow;
                 case "rate" -> rate = clamp(p.value(), 0, liquid ? MAX_LIQUID_FLOW : MAX_GAS_FLOW);
-                case "pressure" -> pa = clamp(p.value(), liquid ? -90_000 : -MAX_GAS_PA, liquid ? MAX_LIQUID_PA : MAX_GAS_PA);
+                case "pressure" -> pa = clamp(p.value(), 0, liquid ? MAX_LIQUID_PA : MAX_GAS_PA);
                 case "celsius" -> c = clamp(p.value(), MIN_C, liquid ? MAX_LIQUID_C : MAX_GAS_C);
                 default -> {
                     return;
                 }
             }
-            f.set(fluid, flow, rate, pa, c);
+            f.set(fluid, rate, pa, c);
         } else if (be instanceof HeatSourceBlockEntity h) {
             boolean thermostat = h.thermostat();
             double w = h.watts(), c = h.celsius();

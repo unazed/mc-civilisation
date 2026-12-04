@@ -186,8 +186,6 @@ public final class FlueGraph {
         return build(cells, fronts, Map.of(), open, ambient);
     }
 
-    /** A gas feed's push is capped at this (Pa): far over any draught, short of blowing a flue apart. */
-    public static final double FEED_RELIEF = 5000;
 
     /** As above, with feeds (creative gas sources and sinks, by cell): a flue open toward one joins it, on any face. */
     public static Built build(Map<Long, Cell> cells, Map<Long, Long> fronts, Map<Long, Feed> feeds, LongPredicate open, double ambient) {
@@ -248,7 +246,7 @@ public final class FlueGraph {
             if (fronts.get(f) != Long.MIN_VALUE) out.path.put(leak, List.of(f, fronts.get(f)));
         }
         for (var e : feeds.entrySet()) {
-            int[] f = e.getValue().build(net, y(e.getKey()) + 0.5, 0.2, FEED_RELIEF);
+            int[] f = e.getValue().build(net, y(e.getKey()) + 0.5, 0.2);
             node.put(e.getKey(), f[0]);
             out.feed.put(e.getKey(), f);
             out.cellOf.put(f[0], e.getKey());

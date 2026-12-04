@@ -104,7 +104,7 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   `Heat.smoke`), six air changes an hour, particles past 0.2%; only visible and measurable so far.
 - Creative gas source and sink (`FeedBlock`, as liquids.md's): to `FlueFlood` a firebox with no
   mouth (joins a flue open toward it on any face), built by `FlueGraph` as a feed: flue gas (all
-  smoke) or air at a set temperature, a set flow or a held pressure (relief 5 kPa). They anchor
+  smoke) or air at a set temperature, up to a set flow and a set pressure (at most 5 kPa). They anchor
   flue networks (`Flues.addFeed`), and their networks step with no heat body about.
 - The heat source (`HeatSourceBlockEntity`, creative): a heat body (5 kJ/K, 20 W/K to its room)
   putting in a set power (±100 kW; negative cools), or as a thermostat what brings it to a set

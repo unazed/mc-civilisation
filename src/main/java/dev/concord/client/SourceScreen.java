@@ -21,12 +21,12 @@ import java.util.Locale;
 
 /**
  * A creative liquid or gas source's or sink's settings, or the heat source's, as a form: the fluid
- * (a source's), the mode, the flow, pressure or power, the temperature (a source's); then what it's
- * doing now. A number's "-" and "+" step it (shift: ten steps); click its value to type one.
+ * (a source's), the flow and pressure it goes up to (whichever it comes to first) or the heat
+ * source's mode and power or temperature, the temperature (a source's); then what it's doing now. A number's "-" and "+" step it (shift: ten steps); click its value to type one.
  * Refreshes every second.
  */
 public class SourceScreen extends KitScreen {
-    private static final int WIDTH = 220, ROW = 14, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, LINK = 0xFFA0C8FF;
+    private static final int WIDTH = 240, ROW = 14, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, LINK = 0xFFA0C8FF;
     /** The part of a number's cell each end gives its "-" or "+". */
     private static final int END = 12;
 
@@ -96,9 +96,6 @@ public class SourceScreen extends KitScreen {
         return view.heat() || view.liquid() ? si : si * 1000;
     }
 
-    private double flowSi(double shown) {
-        return view.heat() || view.liquid() ? shown : shown / 1000;
-    }
 
     private String flowUnit() {
         return view.heat() ? "W" : view.liquid() ? "kg/s" : "g/s";
@@ -109,9 +106,6 @@ public class SourceScreen extends KitScreen {
         return view.liquid() ? si / 1000 : si;
     }
 
-    private double paSi(double shown) {
-        return view.liquid() ? shown * 1000 : shown;
-    }
 
     private String paUnit() {
         return view.liquid() ? "kPa" : "Pa";
@@ -133,14 +127,9 @@ public class SourceScreen extends KitScreen {
             return out;
         }
         if (view.source()) out.add(new Row(t("fluid"), fluids()));
-        out.add(new Row(t("mode"), modes(view.source() ? "pressure" : "all", "flow", true)));
-        if (view.mode()) {
-            out.add(new Row(t("flow"), number(flowShown(view.rate()), view.liquid() ? 0.1 : 1, flowUnit(), "rate", view.liquid() ? 1 : 0.001)));
-        } else if (view.source()) {
-            out.add(new Row(t("pressure"), number(paShown(view.pascals()), 10, paUnit(), "pressure", view.liquid() ? 1000 : 1)));
-        } else {
-            out.add(new Row(t("holds"), number(paShown(view.pascals()), 10, paUnit(), "pressure", view.liquid() ? 1000 : 1)));
-        }
+        // Both are limits: it moves its flow unless that takes more than its pressure (a bench supply's current and voltage).
+        out.add(new Row(t("flow"), number(flowShown(view.rate()), view.liquid() ? 0.1 : 1, flowUnit(), "rate", view.liquid() ? 1 : 0.001)));
+        out.add(new Row(t("pressure"), number(paShown(view.pascals()), 10, paUnit(), "pressure", view.liquid() ? 1000 : 1)));
         if (view.source()) out.add(new Row(t("temperature"), number(view.celsius(), 5, "°C", "celsius", 1)));
         return out;
     }
@@ -235,7 +224,9 @@ public class SourceScreen extends KitScreen {
             now = t("giving", num(view.nowA()) + " W", num(view.nowB()) + " °C");
         } else {
             String flow = num(flowShown(Math.abs(view.nowA()))) + " " + flowUnit(), pa = num(paShown(view.nowB())) + " " + paUnit();
-            now = t(view.source() ? "giving" : "taking", flow, pa);
+            // Short of its flow by more than a whisker, it's its pressure that's holding it back.
+            boolean full = Math.abs(view.nowA()) >= 0.98 * view.rate() - 1e-6;
+            now = t(view.source() ? "giving" : "taking", flow, pa) + " · " + t(full ? "flow_limited" : "pressure_limited");
         }
         g.drawString(font, now, l, y + 6, WHITE);
         edit.renderOpen(g, mouseX(), mouseY());
