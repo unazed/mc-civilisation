@@ -1,0 +1,80 @@
+# Heat and gas
+
+Packages `heat` (game) over `sim/flows` (pure, tested). Realistic, like kinetics; the owner's
+calls throughout. One solver idea for heat, gas and liquids, the circuit analogy: pressure or
+temperature is the voltage, flow (kg/s) or heat (W) the current, pipes and walls resistors, vessels
+and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbers are placeholders.
+
+## The solvers (`sim/flows`)
+
+- `FluidNetwork`: one fluid a network. Junctions (closed volumes: gas by the ideal gas law, liquid
+  by its bulk modulus), open tanks (with an area), fixed nodes (the outside pressure plus a gauge).
+  Pipes have Darcy–Weisbach friction (`Friction`: laminar, Swamee–Jain, a blend), momentum, the
+  upstream node's weight between their ends, valves, minor losses, a pump's boost, a linear
+  resistance (`resistance`), a positive-displacement pump (`displacement`), and can be one-way.
+  Heat and whatever the fluid carries (smoke, salt) move with it. Steps are implicit, friction
+  linearised and refined twice; masses are carried exactly. Solved by `Spd` (conjugate gradients).
+- A one-way pipe pushing backwards is shut inside the solve (and gets another round if it shuts in
+  the last one), never zeroed afterwards: zeroing left the node behind it at −1 MPa.
+- A warming gas volume's expansion goes into the flow solve as mass put in (`expansion`), or it
+  leaves pressure jumps behind.
+- `ThermalNetwork`: bodies, fixed temperatures, conductances; implicit.
+- `Fluid`: water, air, flue gas, more from data; a fluid lists what it carries. SI units, a block
+  is 1 m.
+- `FlueGraph` and `PipeGraph` turn block cells into a network: runs collapse into one pipe between
+  key cells.
+
+## Heat in the game (`heat/Heat`)
+
+- Once a second a `ThermalNetwork` is built from every loaded `HeatBody`, the rooms they stand in
+  (capacity from cells and lining, walls from the lining's U values) and the outside air (by biome,
+  25 × its temperature − 5 °C). Touching bodies exchange 150 W/K.
+- Fuels are data (`data/concord/concord/fuel/*.json`, by item or tag: MJ/kg, kg an item, moisture,
+  volatiles, ash, sulphur, air a kg, ignition; `sim/flows/Fuel`, `settlement/Fuels`). Anything
+  without data comes from its vanilla burn time. Air sets how fast a fuel burns, so burn time
+  follows the draught.
+- The firebox (`FireboxBlock`, after Baking): fuel and ash slots; 6 g/s of air on its own, less what
+  ash chokes (2 kg chokes it, 90% at most); kindles from its own fire or what kindles easily; heats
+  what touches it. Ash (`concord:ash`) is raked out with a shovel or by a workshop worker.
+  It's brick, hot inside and cooler outside: an inside body joined through the lining (40 W/K) to
+  a shell that loses to the room by convection and radiation (`Heat.shellLoss`). Past 1000 °C it
+  cracks, whole to broken in a minute; a brick mends a quarter. Its recipe `burning.json` is a
+  BURN effort.
+- The oven has no fuel slot and sits on a firebox: bakes at 180 °C or more, 200 kJ a loaf, about
+  28 s a loaf once hot.
+- `heat/Readings`: 150 points over 3 game hours, in memory, sent as `HeatReadingPayload` (kinds
+  heat, GAS, LIQUID, TANK, WELL). The thermometer (`ThermometerItem`): held, the aimed block's °C
+  above the hotbar (`client/HeatView`); used, `ThermometerScreen` with a chart (`client/HeatChart`).
+  The firebox screen has the same chart.
+
+## Gas: flues (`heat/Flues`)
+
+- `FlueBlock` in three bores (`flue_small` 0.1 m, `flue_medium` 0.2, `flue_large` 0.4) joins flues,
+  `FluePortBlock` (crosses a wall) and a firebox on any face but its mouth. Sneak with an empty hand
+  steps its damper in quarters (dampers in a run add up). A pipe end vents through the face opposite
+  its one neighbour, if open.
+- Networks are built from fireboxes with a flue beside them (on a flue change and every 30 s; an
+  unchanged one carries on) and stepped a second before Heat. The fire holds its node at the
+  firebox's temperature; the grate's flow is the fire's air; the exhaust's heat goes up the flue.
+  Hot gas is light, so a chimney draws by itself, and a cold one smokes until it warms. Pipe walls
+  cool the gas and warm their room.
+- A vent indoors puts gas, smoke and heat into the room. Smoke is a room's flue gas (`Heat.vent`,
+  `Heat.smoke`), six air changes an hour, particles past 0.2%; only visible and measurable so far.
+- The blower (`BlowerBlock`, a kinetic load) faces a firebox's mouth and pushes air through its
+  grate: by hand a crank's push (80 Pa) fading over 4 s, off a shaft 120 Pa at 60 rpm growing as
+  rpm², no cap. A workshop worker cranks it while what its firebox heats is short of its
+  temperature. Blown harder than its flue carries, smoke comes out of the firebox's mouth.
+- The pressure gauge (`PressureGaugeItem`): held, a flue's Pa and g/s, a firebox's draught or the
+  room's smoke; used, the thermometer's popup in its gas kind. `item/Instruments`: the reading
+  tools pass through machine screens.
+- The flue view (`client/FlueView`, `FlueViewPayload` once a second): while the gauge is held or
+  pinned, every flue step within 48 blocks as a line coloured by pressure, flow, temperature or
+  smoke (sneak-hit cycles), chevrons crawling the way the gas goes, a box at each vent. It shows
+  liquid pipes too (liquids.md).
+
+## Still to come
+
+Steam (boilers, safety valves, engines at 5 to 10%), the kiln, coke ovens and coal gas, firebrick
+and steel fireboxes, the rest of the ore chain. Heat as a market good and district heating: not for
+a long while. Lag plan: only things that matter are nodes, pipe runs collapse to one link, heat
+steps once a second, fluids every tick, unloaded chunks freeze.

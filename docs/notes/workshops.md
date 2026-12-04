@@ -1,0 +1,80 @@
+# Structures, machines and workshops
+
+`structure/` (`StructureKind`, `StructureKinds`, `Machine`), `settlement/Workshops`,
+`WorkshopWork`, `Processes`, `Groups`, `Fuels`; pure `sim/process` (`Recipe`, `Batches`, `Flow`,
+`Tasks`), `sim/Works`. The owner's design: adding a structure should be declaring it.
+
+## Kinds
+
+A structure kind (`StructureKinds`) says its controller block, its station blocks (a predicate),
+its room rule (NONE, ENCLOSED, EXCLUSIVE), its profession, whether it's nameable and whether it's a
+Logistics node. Code asks the kind instead of checking block classes (`Accessories`,
+`Naming.nameable`, `Jobs.professionAt`, `Logistics.isWorked`, `Rooms.shared`).
+
+## Recipes and machines
+
+- Recipes are JSON, `data/<ns>/concord/recipe/*.json` (the same shape as `chains.json`), loaded by
+  `settlement/Processes`: machine, inputs, outputs (fractional counts allowed), and an effort:
+  WORKER (hours of standard work), HEAT (joules at a temperature), BURN (kg of fuel), ROTATION
+  (joules).
+- One batch engine for every machine, `sim/process/Batches`; `Recipe.spec()` turns a recipe into
+  its batch.
+- Machines hold their own stock as block entities (`block/MachineBlockEntity`): the Quern
+  (`QuernBlockEntity`), the Oven (`OvenBlockEntity`), and anything a shaft drives
+  (`ShaftMachineBlockEntity`: one in, one out, a fixed torque while it works). Menu and screen
+  `menu/MachineMenu`, `client/MachineScreen` (drawn in code). Breaking one drops what it held.
+  `structure/Machine` is the one view of a machine workshops use (holds, room, put, take, work).
+- The quern: by hand, or by a shaft from below (never both). Powered, it puts 300 N·m of friction
+  on the network while it has milling to do and nobody turns it (`milling_powered.json`, 1200 J a
+  wheat). Its flour is then credited no labour.
+- The oven: bakes on a firebox's heat (heat.md).
+- The stamp battery (`StampBatteryBlock`, after Mining): a horizontal camshaft, 750 N·m while
+  crushing, shaft only. Six crushing recipes (`crushing_*.json`) and their products
+  (`ConcordRegistry.CRUSHED`); its input is the tagged group `#concord:crushables`.
+- Standard numbers: 1 wheat to 1 flour, 3 flour to 1 bread (`milling.json`, `baking.json`;
+  `sim/Baking` holds the reference the tests check against).
+
+## The workshop
+
+One generic machine-room controller (`WorkshopBlock`, unlocked at the Workbench; that unlock is
+unconfirmed). Machines placed in its working space define it. Machines always need human tending.
+
+- The flow (`sim/process/Flow`, `FlowTest`): each machine's recipe is inferred from what's to be
+  had (in stock or made inside); machines are grouped by type and recipe; rates in batches a game
+  hour; each group is cut to its scarcest input. An output one machine makes and another takes is
+  an internal edge; inputs nobody inside makes are imports, outputs nobody inside uses are exports.
+  Edges are OK, STARVED, OVER or MISSING; problems come worst first.
+- An import's rate can be typed (`PlanPayload` → `Workshops.plan`, `ConcordData.plans`): the flow
+  takes it as that import's supply whatever the stock. Machines count what they take and make
+  (`Workshops.counted`), so lines show "theory · measured".
+- Grouped imports (`settlement/Groups`): recipes whose input is in a group show as one import, and
+  the chief picks members in that import's side panel (a tick each, stock, ▲▼ for priority).
+  Groups: `FUEL` (every furnace fuel; the coals and charcoal allowed by default) and tagged groups.
+  Kept per structure and group (`ConcordData.allowed`). Workers fetch the first allowed member the
+  stores have. `GroupPayload` → `Groups.act`.
+- Work (`sim/process/Tasks`, `settlement/WorkshopWork`): workers aren't given machines. A task
+  exists only while its conditions hold and a free worker takes the most pressing: WORK (a hand
+  machine ready with nobody at it), MOVE (an internal edge), FETCH (an import, several stops), HAUL
+  (an export, by the rules). Claims keep two workers off one task (200 ticks, renewed). With a body
+  (`entity/WorkshopWorkGoal`) or without (`Unseen.workshop`).
+- Staffing (`Workshops.wanted`): a worker a hand machine, plus one carrier for every 60 items an
+  hour flowing; at least one.
+- It's a Logistics node: imports from its flow, goods its flow's exports. It's never a destination
+  of its own, so its lists have no "itself".
+- `client/WorkshopScreen`: tabs Flow (the graph with tinted edges, a side panel), Workers, and
+  Distribution once Logistics is researched. Header: machines, kW in (from its wall bearings),
+  workers against wanted, the worst problem.
+
+## Skills and labour
+
+- Experience is kept per work (`sim/Works`: farming, milling, baking, studying, mining, carrying).
+  A profession is a label with a `work()`. The workshop's profession is `Professions.WORKSHOP`.
+- A processed good's labour value is its inputs plus the work (`LabourValue.Process`;
+  `Economy.RecipeBook.process`). What a workshop's machines make is `Economy.made`, with the
+  standard work a unit (0 off a shaft, so labour per unit falls as shafts take over); its workers'
+  hours are `Economy.workshopWork`. A trace with a workshop in it won't replay exactly yet.
+
+## Order of the larger plan
+
+Kinds, machines and recipes, process work and wall bearings are done. Next: flues and pipes as
+ports, then the rest of the ore works.

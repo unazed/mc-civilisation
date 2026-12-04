@@ -1,0 +1,82 @@
+# Farms and irrigation
+
+`settlement/Farms`, `Planting`, `Labour`, `FarmerWork`, `Soils`; pure `sim/soil/Soil`,
+`sim/Patches`, `sim/CropMix`. A **plot** is one farmland block; a **field** is a connected group of
+plots.
+
+## Farms
+
+- Range 32 blocks from the controller, clipped to its claim. Plots are tilled farmland.
+- Load a plot: wheat and beetroot 1, carrots and potatoes 2. A novice carries 32 (more with skill).
+  Staffing comes from the crop mix's load, so it's stable across harvests.
+- Patches go best-fit: the best farmer to the fields growing most of the mix's main crop. Tending
+  makes a patch grow 1.5× while its farmer is there by day.
+- Which plots can be walked to (`Farms.findUnreachable`) is looked for 16 at a time and trusted for
+  5 minutes; a block placed or broken by a player near the farm, a new marking and opening the Farm
+  screen drop it sooner.
+- A farmer's order of work (`FarmerWork`): field work (harvest and resow, sow), tending, hauling
+  last (hands full or the shift over). With a body or without, the same steps (villagers.md).
+- `Labour.plan` looks a farm's workers up at most once a second.
+
+## Irrigation (the owner's calls throughout)
+
+Only plots in a settlement's farms; farmland anywhere else is vanilla. Water is a need, never a
+bonus: a well-watered crop grows at normal speed and nothing grows faster.
+
+### Soil (`sim/soil/Soil`, `SoilTest`)
+
+- Each plot is a bucket whose level is farmland's own moisture, 1 (`DRY`) to 7 (`FULL`). No saved
+  data. Plots never go to 0, which vanilla slows crops on by a rule of its own.
+- In: rain, water nearby, irrigation. Out: the crop drinking, evaporation (fastest in hot dry
+  climates), drainage from sodden soil.
+- Growth by level: 0.15 dry, 0.5, 0.8, then full speed from 4 (`MOIST`) to 6, 0.8 waterlogged at 7.
+- A `Climate` is a biome's rainfall and temperature. From it: humidity, evaporation, how far water
+  reaches through the soil (1 block arid to 4 humid), the level water so many blocks away holds a
+  plot at (`held`), and the level the climate holds soil at by itself (`ground`, 1 arid to 4 humid).
+- `step` moves a level on a random tick, by chance for the part of a level. `settled` gives the
+  levels' shares over time, for planning.
+- Soil forgives being a bit off (`TAKES`: wet soil sheds what's put on it; `LOSES`: dry soil gives
+  up less). Fed half what it loses a field grows at 0.5, three quarters 0.8, one to two times 1.0,
+  five times 0.91.
+- On rain alone: desert 0.15, plains about 0.7, forest and swamp about 0.97. A wheat plot loses
+  about 8 L a day on the plains, 14 in a desert (4 L a level). Placeholders.
+
+### In the game (`settlement/Soils`)
+
+- `mixin/FarmBlockMixin` (the project's first; `concord.mixins.json`, the `[[mixins]]` block in the
+  mods.toml template, annotation stubs in `tools/check/stubs/org/spongepowered`) hands a farmland
+  random tick to `Soils.tick`. On a settlement's plot it moves the moisture by `Soil.step` and
+  vanilla's rule doesn't run; such a plot never turns back to dirt for being dry.
+- `Soils.ours`: every farm's plots as a set, gathered every 5 s. It's asked on every farmland
+  random tick in the world, so it must stay a set lookup.
+- Crops there grow as often as `Soil.growth` lets them (`Soils.onGrow`, `CropGrowEvent.Pre`;
+  tending's extra ticks go through it too). `Farms.ticksToRipe` counts it.
+- Farmland has four looks, from our `assets/minecraft/blockstates/farmland.json`: 0 to 1 vanilla's
+  dry; 2 to 5 `concord:block/farmland_damp`, vanilla's dry top darkened by a colour handler in
+  `ConcordClient` (two shades); 6 to 7 vanilla's wet. No texture of ours. Vanilla's own wet
+  farmland is 7, so a waterlogged plot looks only wet.
+- The Farm screen: each field's row says its soil ("damp · 62%"), with a tooltip of how its plots
+  split, how many have water within reach, and the litres a day it loses (`FarmViewPayload.Soil`
+  from `Soils.reading`).
+
+### Channels (`block/ChannelBlock`, in Plumbing)
+
+- A shallow lined ditch, low enough to walk over. Channels side by side are a run; a pipe against
+  any block feeds it; it holds 50 kg a block and spills past that; its blocks show water (`WET`).
+- It waters every settlement plot within 4 blocks. Each plot's tick takes 1/32 of the water in the
+  nearest wet run (`Liquids.takeFromChannel`), so a run holds about a minute of what it's fed and
+  its plots share that, needed or not. The pipe's valve and the pump's speed set how much.
+- Placeholder recipe (2 bricks, a clay ball) and vanilla terracotta.
+
+### Humidity and flat worlds
+
+- Humidity is a survey view on the claim map (`Soils.map`).
+- In a flat world (`Soils.flat`) there's one biome, so climate and ground water are made up from
+  the seed, for testing: `Soils.made` gives the climate in patches a couple of hundred blocks
+  across, a well's wetness is that humidity, and the water table's spread of depths is fitted into
+  the few blocks of ground there are.
+
+### Later
+
+Drinking water at the Town Hall as loyalty's first amenity (about 20 L a villager a day), water in
+baking, field crates.

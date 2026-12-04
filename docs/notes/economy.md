@@ -1,0 +1,73 @@
+# Economy, forecasts and the chains page
+
+`settlement/Economy`, `Meals`, `Wages`, `Granary`, `MarketHistory`, `Births`, `Walking`; pure
+`sim/econ`, `sim/forecast`, `sim/chains`; saved in `data/EconomyData`.
+
+## How it works
+
+- Hunger builds by activity (farm 1/8, study 1/10, free 1/16 meals an hour). Sittings at wake, the
+  meal hour and after work by timetable; every timetable has a fixed, movable 1 h meal, never
+  worked.
+- Value = colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of
+  cover, on stock averaged over about 24 h).
+- Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
+- Loyalty = 30·food + 25·housing + 25·pay + 10·work + 10 (pending amenities).
+- Day closes are staggered by id (colonies in the first 100 ticks, settlements the next 200).
+- Economy reads stock through a 10 s cache (`Economy.stock`): never scan stockpiles on a hot path.
+- Market history is fetched on demand (`MarketRequestPayload`), never pushed in the snapshot.
+  Every sitting adds its servings to its clock hour (`SettlementEcon.meals`, a saved two-week
+  ring); the Market page's Meals toggle draws them as `Chart.Marker`s.
+
+## Births (`BirthModule`, `Births`)
+
+At each day close after payday, cover = servings ÷ servings eaten a day. A streak counts closes
+with cover ≥ 3 d; from 2, floor(n/2) of the villagers not expecting project cover forward and, if
+that's ≥ 3 d, roll 25% × a loyalty band factor. A hit is due in 3 days. Newborns rest 5 d before
+they can check, parents 3 d. Traces `BirthCheck` and `Born` carry every draw. Config `[births]`.
+
+## Walking (`TravelModule`, `Walking`; not the teleport `Travel`)
+
+Path lengths home ↔ Hall ↔ work and farm → nearest stockpile, kept a day; a day's walks × a
+multiplier drawn round the learnt real/planned ratio. Inside work hours it cuts the shift
+(`Walking.workShare`); outside it counts as work for hunger. Traces `TravelDay`. Clicking a walking
+figure draws the paths in the world for 30 s (`WalkRequestPayload`, `WorldOverlay.drawTrace`).
+
+## The pure modules and the goldens
+
+- The economy's logic lives in pure `sim/econ` modules over state interfaces the game implements
+  once in `Economy`: `HungerModule`, `Sittings`, `MarketModule`, `LabourModule`, `LabourValue`,
+  `PayModule`, `BirthModule`, `TravelModule`. Modules emit their own traces.
+- `/concord trace` records every step's inputs and outputs (`sim/econ/Trace`); `Replay` (test side)
+  drives the modules and compares each emitted line to the recorded one byte for byte. Golden
+  traces are in `src/test/resources/traces`.
+- **Goldens only guard the paths play went through.** Before moving logic, mutation-check it (break
+  a line, see if a test fails) and give each uncaught edge a unit test. Golden traces must be
+  recorded on the build before the move, never after. The JUnit stub's double `assertEquals` must
+  fail on NaN against a number, or NaN mutants slip through.
+- The goldens predate the meal hour, `TravelDay` and births: they replay through compatibility
+  shims (`Settings.mealHours` false, Replay's `withoutMeals`). Record fresh goldens on the current
+  build before the next stage moves logic.
+- Rows the game makes in hash order are emitted sorted by item.
+
+## Forecasts and balance sweeps (`sim/forecast`)
+
+- `Scenario` JSON; `Run` steps one run tick by tick in the game's order through the same modules;
+  `Forecast` for seeded runs, CSV and the summary; `Main` for `gradlew forecast`. Game side
+  `ForecastExport` and `Forecasts` (`/concord forecast export|run`). A forecast's own trace must
+  replay cleanly (`ForecastReplayTest`).
+- Not modelled: job reallocation, bodiless harvest budgets, growth-speed changes, births, walking,
+  the meal hour, ageing, weeks (it knows one day), soil water.
+- Sweeps: `Blueprint` (made-up colonies on an export's tables), `Sweep` (axes set blueprint paths
+  by `Expr` through `Paths`; metrics, stats across seeds, targets), `Report` (one offline HTML
+  page), `SweepMain` for `gradlew sweep`. Files in `balance/`; reports are gitignored. Review a
+  report by rendering it headless before showing it.
+- Next: a fidelity check against a real trace.
+
+## The processing chains page
+
+`docs/chains.json` lists the steps (structure, work, hours a batch, inputs, outputs, `status`
+built or planned) and raw goods' sources; `gradlew chains` (`sim/chains`) writes
+`docs/chains.html`. Rough chains for every mineral are in as planned steps; their structures,
+amounts and hours are placeholders. Nutrition and base hours come from
+`balance/vanilla.tables.json`. `ChainsTest` fails when the committed page is out of date:
+regenerate after changing the JSON or the generator.

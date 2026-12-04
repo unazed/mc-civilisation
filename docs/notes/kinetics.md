@@ -1,0 +1,110 @@
+# Kinetics: rotational power
+
+Package `power` (game) over `sim/kinetics` (pure, `KineticsTest`). The owner's design: physically
+realistic and visible, so a processing room feels like a factory; mistakes are meant to happen and
+must be easy to spot. All numbers are placeholders.
+
+## The model
+
+- Torque and speed are separate (power = τ·ω). Gears trade one for the other. A source has a
+  torque-speed curve τ₀(1 − ω/ω_free). Loads slow a network rather than switch it off. Parts have
+  inertia (spin-up, coasting) and torque ratings; past its rating a part breaks (sound, particles,
+  a chat line to players within 48). Loops whose ratios disagree jam.
+- A connected network has one degree of freedom: every part turns at k times the root, k along a
+  spanning tree, and everything reflects to the root (I = Σk²I, torque A − Bω − C·sign ω). A tick
+  is O(1) a network; only building or breaking is O(size). A part's torque is what's beyond it on
+  the tree (loop links carry nothing).
+- `Kinetics.build` turns parts and links into networks (factors, jams). `Network`: `step` (drag
+  implicit, friction that stops but never reverses), `settled`, `update` in O(1), `torque` per
+  part, `worst` for breaking, `loads` (every part's load: the worst of its links), `join` (momentum
+  kept across a rebuild), `external` and `across` (for couplings).
+- A jammed network holds like an anchor at the jam. At rest, friction holds against the drives in
+  proportion to what each part can hold, so a stalled source's torque reaches whatever holds it
+  whichever end the tree grew from.
+
+## Parts
+
+- `KineticBlock`: axis, which faces have an axle, gear kind, its `Kinetics.Part`. `seals()` says
+  which kinetic blocks still count as wall for a room (the wall bearing, a quern's body, a pump).
+- `ShaftBlock` by `Gear`: shaft (oak, 1200 N·m), cogwheel (800), large cogwheel (1600).
+  `GearboxBlock` (1000; axles on every face, straight through reverses).
+- Links: axle to axle on facing faces. Cogwheels on one axis: small-small side by side −1,
+  large-small corner to corner −2, large-large two apart −1.
+- Placement (`power/Cogs`): a large cogwheel fills the 3 × 3 in its plane, where nothing kinetic
+  may stand but small cogwheels on its axis at the corners. A shaft or cogwheel set against the side
+  of another takes its axis. A see-through ghost shows where one would go, red where it can't
+  (`client/PlacementGhost`).
+- Couplings (`Coupling`): each belongs to its input side and joins the far axle only while locked;
+  `Power.couple` decides each tick before the step. `ClutchBlock`: right-click toggles; engages
+  slipping (700 N·m across) and locks when the speeds meet; locked, it slips again past capacity, so
+  it's a torque limiter below the cogwheel's 800. `FreewheelBlock`: lets go when power would flow
+  back into its input, locks when the input catches the output. Each change holds 10 ticks.
+- `WallBearingBlock`: the only way power crosses a room's wall (see rooms.md).
+  `WallBearingBlock.intoRoom` gives the power going in.
+- Creative `TestEngineBlock` and `TestLoadBlock`: settings in `TestBenchBlockEntity`, typed in
+  `client/TestBenchScreen` (stall torque, free speed, direction; friction and drag).
+- Loads: a powered quern, the stamp battery, the blower (see workshops.md, heat.md), the pump
+  (liquids.md).
+
+## In the world (`Power`)
+
+- Per level. A change marks its place; next tick the networks within 2 of it are taken apart and
+  flooded again, speeds kept. Every tick each network steps. Speeds go to block entities every 2
+  ticks (`KineticBlockEntity` saves a part's speed). Every 10 ticks the most strained part of each
+  network past its rating breaks.
+- `Power.update` hands a part's new numbers to its network without a rebuild; `Power.networkAt`.
+- A rebuild reads each block's `part()` afresh, so a block whose load changes must hand out a
+  steady number there, never a one-tick reading (a pump once sheared this way).
+- A network spanning unloaded chunks is cut at the edge (the cut part stops).
+- Rendering: `client/KineticRenderer` turns rotor models (`block/shaft_rotor`, `cogwheel_rotor`,
+  `large_cogwheel_rotor`) onto the axis and by the angle.
+
+## Water wheel
+
+`WaterWheelBlock` (hub, an axle out of both ends) and `PaddleBlock`. Build a ring of paddles round
+the hub, radius 1 to 16; right-click the hub with an empty hand to assemble (the ring is checked:
+gaps, strays, anything solid inside), sneak-right-click to take it apart. Paddles are kept in
+`WheelBlockEntity`, their cells left empty for water.
+
+- Every second each ring cell is read: the water's speed along the wheel's tangent (flowing 2 m/s,
+  falling adds 4 m/s down, a river biome's still water 0.4 m/s). Each wet paddle pushes
+  100 N·s/m × r × v and drags × r², so the wheel freewheels where its rim keeps pace. Water on both
+  sides cancels.
+- Falling water is also caught and carried down: its weight, 40 kg × g × r, fading as the rim nears
+  the water's speed. That's where an overshot wheel's advantage comes from.
+- Anything solid in the disc holds it still. `BaffleBlock` keeps water out of its cell but has no
+  collision: for shielding half a wheel.
+- Mass 20 kg hub + 25 kg a paddle; bearing friction 16 N·m at radius 1, more with every ring; hub
+  rated 2500 N·m. `client/WheelRenderer`.
+
+## Wind and the windmill
+
+- `sim/wind/Wind` (pure, seeded): speed = base × local × gust × height. Base 3 to 6 m/s over days,
+  × 1.25 in rain, × 1.6 in thunder; local ±6% in patches 384 blocks across; gusts ±4%; height
+  (h / 64)^(1/7). One prevailing bearing a world, veering ±30° over days. `power/Winds` reads it off
+  a level (none under a ceiling). It's a survey view on the claim map.
+- `WindmillBlock` (hub; front is towards the placer, axle out of the back) and `SailBlock`: four
+  equal arms of 2 to 16 sails, assembled like the wheel (`WindmillBlockEntity`). Only wind blowing
+  straight at the front turns it: stall ½ρ·head²·Σr, freewheeling at a tip-speed ratio of 3.
+  Facing is the player's to find out: the tachometer says the wind it feels, never the angle.
+  Shelter: the nearest solid block within 24 m upwind takes up to 40% off. Hub rated 2500 N·m.
+- `FantailBlock` right behind the hub: the cap turns to the wind (up to 0.1 rad/s), and the drive
+  comes out of the bottom as an upright shaft. The sails then turn round the block in front of the
+  hub, which must be clear.
+
+## Reading it
+
+- The tachometer, held: `client/StressView` tints every link of the networks around by its load
+  (green under half, yellow, orange past 80%, red past 100%), writes each link's use of its rating
+  within 16 blocks, flashes a jam's link, and shows the aimed part's numbers above the hotbar.
+  Drawn through everything. Sneak-use pins it (`Power.togglePin`). Loads go out as `StressPayload`
+  every 10 ticks, only to a player holding or pinning the tool.
+- Used on a part it says its numbers in chat (`power/Readout`): speed, torque against rating,
+  network size. A wheel adds water and push each way; a windmill adds Wind, Held still (its stall
+  torque), Now, and Freewheels at.
+- A source is weakest where it's fastest: at freewheel speed it has no torque left, and its most
+  power is stall × freewheel ÷ 4, at half speed.
+
+## Later
+
+Steam replacing the river, wires replacing shafts.
