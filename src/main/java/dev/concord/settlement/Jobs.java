@@ -43,9 +43,16 @@ public final class Jobs {
 
     /** The profession a workplace is worked by: what its structure is (anything else counts as a farm). */
     public static Professions.Profession professionAt(ServerLevel level, BlockPos pos) {
+        Professions.Profession p = worked(level, pos);
+        return p != null ? p : Professions.FARMER;
+    }
+
+    /** The profession the structure at pos is worked by, or null when nothing worked is there (or it isn't loaded). */
+    public static Professions.Profession worked(ServerLevel level, BlockPos pos) {
+        if (pos == null || !level.isLoaded(pos)) return null;
         if (Research.isDesk(level, pos)) return Professions.SCHOLAR;
         dev.concord.structure.StructureKind k = dev.concord.structure.StructureKinds.at(level, pos);
-        return k != null && k.worked() ? k.profession() : Professions.FARMER;
+        return k != null && k.worked() ? k.profession() : null;
     }
 
     /** A workplace's kind (its profession's workplace: farm, workshop, mine, desk). */
@@ -91,22 +98,25 @@ public final class Jobs {
         return want;
     }
 
-    /** Called from Meals' periodic pass for a loaded settlement: allocation, then work for villagers without a body. */
+    /**
+     * Called from Meals' periodic pass for a loaded settlement: allocation; then the pass's time on
+     * shift at a farm, mine or workshop counted for everyone there, with a body or without
+     * (WorkPlan#worked); then the work of villagers without a body (Unseen).
+     */
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         Map<BlockPos, Integer> want = allocate(level, data, s);
         Map<BlockPos, Professions.Profession> known = new HashMap<>();
         for (BlockPos p : want.keySet()) known.put(p.immutable(), professionAt(level, p));
         KNOWN.put(s.id(), known);
+        // Its farms, mines and workshops (a mine that can't be worked wants nobody, but is still its own).
+        Set<BlockPos> ours = new java.util.HashSet<>(want.keySet());
+        ours.addAll(Mines.minesOf(level, data, s));
+        ours.addAll(Workshops.workshopsOf(level, data, s));
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
-            if (w != null && want.containsKey(w) && Farms.isFarm(level, w)) {
-                Productivity.worked(level, data, v, Professions.FARMER, 100);
-                Economy.farmWork(level.getServer(), s, v, w, 100);
-            }
+            if (w != null && ours.contains(w)) WorkPlan.worked(level, data, s, v, w, 100);
         }
-        farmUnseen(level, data, s);
-        Workshops.tick(level, data, s);
-        Mines.tick(level, data, s);
+        Unseen.tick(level, data, s);
     }
 
     /**
@@ -274,29 +284,7 @@ public final class Jobs {
     }
 
 
-    /**
-     * Farmers without a body in the world (past the cap, or stranded) do this pass's work through
-     * the same steps as a farmer on foot (Unseen), less the share of their shift today's walking
-     * to the Hall takes; off shift, only as long as they've a load to carry in.
-     */
-    private static void farmUnseen(ServerLevel level, ConcordData data, Settlement s) {
-        for (VillagerRecord v : data.villagersOf(s)) {
-            if (inPerson(level, v)) {
-                Unseen.forgetFarming(v.id());
-                continue; // a farmer in the world works with their own hands (FarmWorkGoal)
-            }
-            BlockPos w = FarmerWork.onShiftAt(level, v);
-            boolean farmer = w != null || Shifts.farmOf(level, data, v) != null;
-            if (!farmer || w == null && (Workshops.of(level, data, v) != null || Mines.of(level, data, v) != null
-                    || Unseen.hands(level, data, v).carriedCount() == 0)) {
-                Unseen.forgetFarming(v.id());
-                continue;
-            }
-            Unseen.farm(level, data, s, v, w != null ? 100 * Walking.workShare(level, data, s, v, w) : 100);
-        }
-    }
-
-    /** Whether this worker tends their farm in person (a loaded, unstranded body). */
+    /** Whether this villager works in person: a loaded, unstranded body (else Unseen works them). */
     public static boolean inPerson(ServerLevel level, VillagerRecord v) {
         if (v.entity() == null || Stranded.is(v.id())) return false;
         Entity e = level.getEntity(v.entity());

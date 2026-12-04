@@ -31,7 +31,6 @@ public final class Labour {
     private static final long CACHE_TICKS = 100;
     private static final Map<String, Plan> PLANS = new HashMap<>();
     private static final Map<String, Cached> LOADS = new HashMap<>();
-    private static final Map<UUID, String> STATUS = new HashMap<>();
 
     private Labour() {
     }
@@ -165,16 +164,11 @@ public final class Labour {
 
     // ---- what they're doing ----
 
-    /** Set by the farmer's work (FarmerWork): harvesting, sowing, hauling, tending; null clears it (waiting). */
-    public static void setStatus(UUID villager, String status) {
-        if (status == null) STATUS.remove(villager);
-        else STATUS.put(villager, status);
-    }
-
-    /** One of harvesting, sowing, hauling, tending, waiting or off_duty (off shift here): with a body or without. */
+    /** One of harvesting, sowing, hauling, tending, waiting or off_duty (off shift here): with a body or without (set by FarmerWork). */
     public static String status(ServerLevel level, VillagerRecord v, BlockPos farm) {
         if (!farm.equals(Shifts.workingAt(level, v))) return "off_duty";
-        return STATUS.getOrDefault(v.id(), "waiting");
+        String s = WorkPlan.status(v.id());
+        return s == null ? "waiting" : s;
     }
 
     // ---- tending ----

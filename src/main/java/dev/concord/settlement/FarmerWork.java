@@ -4,193 +4,110 @@ import dev.concord.ConcordConfig;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
+import dev.concord.sim.Professions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
- * What a farmer does, step by step, the same with a body or without. On shift they go to ripe
- * crops and empty plots, their own patch first, then anywhere on the farm, and harvest or sow
- * them, carrying the harvest (Jobs#harvest). With nothing to harvest or sow, they stand at a plot
- * of their patch for a while (tending it). Hauling comes last: with their hands full (once every
- * plot they can sow is sown) or their shift over, they carry the load round the stockpiles a
- * haul plan names (Logistics#round), one stop after another, and a haul once begun runs to its
- * end. Where farms don't supply themselves the seed is in the stockpiles, so they also haul as
- * soon as there's nothing left to harvest. What no stockpile has room for is thrown away.
+ * A farmer's part of the work (WorkPlan has the rest). On shift they go to ripe crops and empty
+ * plots, their own patch first, then anywhere on the farm, and harvest or sow them, carrying the
+ * harvest (Jobs#harvest). With nothing to harvest or sow, they stand at a plot of their patch for a
+ * while (tending it). Hauling comes last: with their hands full (once every plot they can sow is
+ * sown) or their shift over. Where farms don't supply themselves the seed is in the stockpiles, so
+ * they also haul as soon as there's nothing left to harvest.
  *
- * <p>It picks a place to go ({@link #target}); whoever runs it gets the farmer there (a body
- * walks, Unseen charges the walk's time) and then calls {@link #arrive}.
+ * <p>Where to stand at a plot is one of Farms#destination's spots. Without a body, a walk from plot
+ * to plot is costed as the crow flies (the fields are open ground, and a path planned for every plot
+ * would cost more than it tells), and their patch is tended while they're on shift, as a body's
+ * presence would.
  */
-public final class FarmerWork {
-    /** A breather after a haul or a plot tended, or with nothing to do; how long a place that couldn't be used is left alone; how long a plot is tended (ticks). */
-    public static final int REST_TICKS = 100, SKIP_TICKS = 600, TEND_TICKS = 60;
+public final class FarmerWork extends WorkPlan {
+    /** How long a plot is tended (ticks). */
+    public static final int TEND_TICKS = 60;
+    /** How near a body comes to a plot to work it. */
+    private static final double REACH = 1.9;
 
-    public enum Phase { HARVEST, HAUL, TEND }
-
-    private Phase phase;
-    private Access.Destination target;
-    /** The haul under way: the stops still to make, and the stockpiles it has been to. */
-    private final ArrayDeque<Logistics.Stop> stops = new ArrayDeque<>();
-    private final Set<BlockPos> visited = new HashSet<>();
-    /** Something planned for a stop didn't fit there after all. */
-    private boolean spilled;
     /** A harvest didn't fit in their hands: nothing more is picked until some of the load is gone. */
     private boolean laden;
-    /** Places that couldn't be walked to or used, and until when (game time) they're left alone. */
-    private final Map<BlockPos, Long> skip = new HashMap<>();
-    private long planAfter, restUntil;
     /** Ticks stood at the plot being tended. */
     private double tending;
 
-    public Access.Destination target() {
-        return target;
+    @Override
+    public Professions.Profession profession() {
+        return Professions.FARMER;
     }
 
-    public Phase phase() {
-        return phase;
-    }
-
-    public boolean resting(ServerLevel level) {
-        return level.getGameTime() < restUntil;
-    }
-
-    public void rest(ServerLevel level) {
-        restUntil = Math.max(restUntil, level.getGameTime() + REST_TICKS);
-    }
-
-    /** The farm they're on shift at right now, or null. */
-    public static BlockPos onShiftAt(ServerLevel level, VillagerRecord v) {
-        BlockPos w = Shifts.workingAt(level, v);
-        return w != null && Farms.isFarm(level, w) ? w : null;
+    @Override
+    protected void unloaded() {
+        laden = false;
     }
 
     private boolean full(Carrier hands) {
         return laden || hands.carriedCount() >= ConcordConfig.FARM_CARRY.get();
     }
 
-    private boolean skipped(ServerLevel level, BlockPos pos) {
-        Long until = skip.get(pos);
-        return until != null && until > level.getGameTime();
-    }
-
-    /**
-     * What to do next, and where (false: nothing): a haul under way first, then field work (with
-     * full hands, only sowing), then hauling if it's time to, then tending.
-     */
-    public boolean choose(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        target = null;
-        boolean ok = !resting(level) && pick(level, data, s, v, hands, at);
-        if (!ok) target = null;
-        Labour.setStatus(v.id(), ok ? status(level) : null);
-        return ok;
-    }
-
-    private boolean pick(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        BlockPos farm = onShiftAt(level, v);
-        boolean duty = farm != null;
-        boolean carrying = hands.carriedCount() > 0;
-        // A workshop worker's load and a miner's are their work's to carry, off the farm.
-        if (!duty && (Workshops.of(level, data, v) != null || Mines.of(level, data, v) != null)) return false;
-        if (!carrying) {
-            laden = false;
-            stops.clear();
-            visited.clear();
-            spilled = false;
-        }
-        if (carrying && !stops.isEmpty() && planned(level, data, s, v, hands, at)) return go(Phase.HAUL);
-        if (duty && nextCrop(level, data, s, v, farm, hands, at, !full(hands))) return go(Phase.HARVEST);
-        if (carrying && (!duty || full(hands) || !Logistics.selfSupplies(data, s)) && planned(level, data, s, v, hands, at)) return go(Phase.HAUL);
-        if (duty && nextTend(level, data, v)) return go(Phase.TEND);
-        return carrying && duty && planned(level, data, s, v, hands, at) && go(Phase.HAUL);
-    }
-
-    private boolean go(Phase to) {
-        phase = to;
+    /** A haul under way first, then field work (with full hands, only sowing), then hauling if it's time to, then tending. */
+    @Override
+    protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos farm) {
         tending = 0;
-        return true;
+        if (haulOn(level, data, s, v, hands, at)) return true;
+        if (nextCrop(level, data, s, v, farm, hands, at, !full(hands))) return go(Step.HARVEST);
+        boolean carrying = hands.carriedCount() > 0;
+        if (carrying && (full(hands) || !Logistics.selfSupplies(data, s)) && haul(level, data, s, v, hands, at)) return true;
+        if (nextTend(level, data, v)) return go(Step.TEND);
+        return carrying && haul(level, data, s, v, hands, at);
     }
 
-    /** harvesting, sowing, hauling or tending. */
-    private String status(ServerLevel level) {
-        if (phase == Phase.HAUL) return "hauling";
-        if (phase == Phase.TEND) return "tending";
+    @Override
+    protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
+        BlockPos farm = onShiftAt(level, v);
+        if (step == Step.TEND) {
+            double used = farm == null ? 0 : Math.min(ticks, TEND_TICKS - tending);
+            if (used <= 0) return BREATHER; // one plot at a time, then a breather
+            tending += used;
+            return used;
+        }
+        if (farm == null) return NEXT;
+        BlockPos plot = target.key();
+        if (Planting.empty(level, plot)) {
+            // An empty plot: sow it, with their own seed first where farms supply themselves.
+            if (Planting.plant(level, data, s, farm, plot, Logistics.own(level, data, s, farm, hands.asHand()))) hands.gesture();
+            else skip(level, plot, SKIP_TICKS);
+            return NEXT;
+        }
+        Jobs.Result r = Jobs.harvest(level, data, s, farm, plot, hands);
+        if (r.outcome() == Jobs.Outcome.FULL) laden = true;
+        else if (r.done()) hands.gesture();
+        else if (r.outcome() == Jobs.Outcome.NO_ROOM) skip(level, plot, SKIP_TICKS);
+        return NEXT;
+    }
+
+    /** harvesting, sowing or tending. */
+    @Override
+    protected String doing(ServerLevel level) {
+        if (step == Step.TEND) return "tending";
         return target != null && Planting.empty(level, target.key()) ? "sowing" : "harvesting";
     }
 
-    /** Stops: what they were doing is dropped. */
-    public void stop(VillagerRecord v) {
-        target = null;
-        Labour.setStatus(v.id(), null);
+    @Override
+    public double reach() {
+        return hauling() ? super.reach() : REACH;
     }
 
-    public String describe(ServerLevel level) {
-        return target == null || phase == null ? "farm work" : "farm work: " + status(level) + " at " + target.key().toShortString();
+    @Override
+    public double hop(BlockPos at, Access.Destination to) {
+        return hauling() ? Double.NaN : Math.max(1, at.distManhattan(to.key()));
     }
 
-    /**
-     * At the target, with up to ticks of time there. Returns the ticks used staying on (tending a
-     * plot), or 0 when the visit's done: then the next target is picked (null: none, for now).
-     */
-    public double arrive(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
-        switch (phase) {
-            case TEND -> {
-                double used = onShiftAt(level, v) == null ? 0 : Math.min(ticks, TEND_TICKS - tending);
-                if (used > 0) {
-                    tending += used;
-                    return used;
-                }
-                rest(level); // one plot at a time, then a breather
-                stop(v);
-                return 0;
-            }
-            case HARVEST -> {
-                BlockPos farm = onShiftAt(level, v);
-                BlockPos plot = target.key();
-                if (farm == null) break;
-                if (Planting.empty(level, plot)) {
-                    // An empty plot: sow it, with their own seed first where farms supply themselves.
-                    if (Planting.plant(level, data, s, farm, plot, Logistics.own(level, data, s, farm, hands.asHand()))) hands.gesture();
-                    else skip.put(plot, level.getGameTime() + SKIP_TICKS);
-                    break;
-                }
-                Jobs.Result r = Jobs.harvest(level, data, s, farm, plot, hands);
-                if (r.outcome() == Jobs.Outcome.FULL) laden = true;
-                else if (r.done()) hands.gesture();
-                else if (r.outcome() == Jobs.Outcome.NO_ROOM) skip.put(plot, level.getGameTime() + SKIP_TICKS);
-            }
-            case HAUL -> {
-                deliver(level, data, s, v, hands, at);
-                if (stops.isEmpty()) { // the haul's over: a breather
-                    rest(level);
-                    stop(v);
-                    return 0;
-                }
-            }
-        }
-        next(level, data, s, v, hands, at);
-        return 0;
-    }
-
-    /** A walk that can't be made: the place is left alone for a while (a stockpile drops out of the haul). */
-    public void giveUp(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        if (target != null) skip.put(target.key(), level.getGameTime() + SKIP_TICKS);
-        if (phase == Phase.HAUL) stops.poll();
-        next(level, data, s, v, hands, at);
-    }
-
-    /** Picks the next thing to go to, or stops (target null) for a breather if there's nothing. */
-    private void next(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        if (!choose(level, data, s, v, hands, at)) {
-            target = null;
-            rest(level);
-        }
+    /** A pass is five of a body's 20-tick turns at the farm (ConcordVillager). */
+    @Override
+    public void pass(ServerLevel level, VillagerRecord v) {
+        if (onShiftAt(level, v) == null || Stranded.is(v.id())) return;
+        for (int i = 0; i < 5; i++) Labour.tend(level, v);
     }
 
     /** A random plot in their patch to go and tend. */
@@ -232,53 +149,5 @@ public final class FarmerWork {
         if (best == null) return false;
         target = Farms.destination(level, best);
         return target != null;
-    }
-
-    /**
-     * The next stop of the haul, planning one from what they carry if none is under way. False once
-     * there's nowhere to go: then the haul is over, and what no stockpile had room for is thrown away.
-     */
-    private boolean planned(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        if (stops.isEmpty()) {
-            long now = level.getGameTime();
-            if (now < planAfter) return false;
-            Set<BlockPos> blocked = new HashSet<>();
-            skip.forEach((pos, until) -> {
-                if (until > now) blocked.add(pos);
-            });
-            Logistics.Round round = Logistics.round(level, data, s, Shifts.farmOf(level, data, v), at, hands.carried(), visited, blocked);
-            stops.addAll(round.stops());
-            if (stops.isEmpty()) {
-                if (round.full() && !round.spare().isEmpty()) {
-                    Logistics.discard(hands, round.spare());
-                    laden = false;
-                } else {
-                    planAfter = now + SKIP_TICKS;
-                }
-                visited.clear();
-                spilled = false;
-                return false;
-            }
-        }
-        target = stops.peek().at();
-        return true;
-    }
-
-    /** Beside a stockpile: puts this stop's share in, and plans on past it if something didn't fit. */
-    private void deliver(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        Logistics.Stop stop = stops.poll();
-        if (stop == null) return;
-        int before = hands.carriedCount();
-        spilled |= Logistics.unload(level, hands, stop) > 0;
-        visited.add(stop.store());
-        if (hands.carriedCount() < before) {
-            laden = false;
-            hands.gesture();
-        }
-        if (!stops.isEmpty()) return;
-        planAfter = 0;
-        if (spilled && hands.carriedCount() > 0 && planned(level, data, s, v, hands, at)) return; // on to the stockpiles not yet tried
-        visited.clear();
-        spilled = false;
     }
 }

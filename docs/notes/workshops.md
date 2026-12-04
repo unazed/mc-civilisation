@@ -55,8 +55,9 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
 - Work (`sim/process/Tasks`, `settlement/WorkshopWork`): workers aren't given machines. A task
   exists only while its conditions hold and a free worker takes the most pressing: WORK (a hand
   machine ready with nobody at it), MOVE (an internal edge), FETCH (an import, several stops), HAUL
-  (an export, by the rules). Claims keep two workers off one task (200 ticks, renewed). With a body
-  (`entity/WorkshopWorkGoal`) or without (`Unseen.workshop`).
+  (an export, by the rules). Claims keep two workers off one task (200 ticks, renewed). It's the
+  workshop's part of `WorkPlan` (villagers.md), with a body (`entity/WorkGoal`) or without
+  (`Unseen`); unlike a farm's or a mine's, a haul's end has no breather after it.
 - Staffing (`Workshops.wanted`): a worker a hand machine, plus one carrier for every 60 items an
   hour flowing; at least one.
 - It's a Logistics node: imports from its flow, goods its flow's exports. It's never a destination

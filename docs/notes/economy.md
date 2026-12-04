@@ -49,6 +49,10 @@ Path lengths home ↔ Hall ↔ work and farm → nearest stockpile, kept a day; 
 multiplier drawn round the learnt real/planned ratio. Inside work hours it cuts the shift
 (`Walking.workShare`); outside it counts as work for hunger. Traces `TravelDay`. Clicking a walking
 figure draws the paths in the world for 30 s (`WalkRequestPayload`, `WorldOverlay.drawTrace`).
+The Hall's stand spot is cached as a `BlockPos`: it was once kept as a packed position in a double,
+which loses the low bits (the height) at any real coordinates, so every cached ask got a wrong
+spot and the Hall's legs went unmeasured. Work walks without a body are `Walking.walk`, to a place's
+own stand spots (villagers.md).
 
 ## The pure modules and the goldens
 

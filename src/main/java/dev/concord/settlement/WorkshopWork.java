@@ -1,9 +1,12 @@
 package dev.concord.settlement;
 
 import dev.concord.data.ConcordData;
+import dev.concord.data.EconomyData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
+import dev.concord.sim.Professions;
 import dev.concord.sim.Techs;
+import dev.concord.sim.Works;
 import dev.concord.sim.process.Tasks;
 import dev.concord.structure.Machine;
 import net.minecraft.core.BlockPos;
@@ -16,56 +19,31 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * A workshop worker's steps, the same with a body (entity.WorkshopWorkGoal walks them) or without
- * (Unseen.workshop): take the most pressing task on the workshop's board (Tasks) and do it. WORK:
- * stand at a hand machine and turn it while it has a batch to work (training that work's skill).
- * MOVE: take an output out of one machine and put it into another. FETCH: walk the stockpiles the
- * workshop draws from (several in one trip) and put what was fetched into the machine. HAUL: take an
- * output out and carry it by the workshop's rules. Off shift, what's in hand is carried out.
+ * A workshop worker's part of the work (WorkPlan has the rest): take the most pressing task on the
+ * workshop's board (Tasks) and do it. WORK: stand at a hand machine and turn it while it has a batch
+ * to work (training that work's skill). MOVE: take an output out of one machine and put it into
+ * another. FETCH: walk the stockpiles the workshop draws from (several in one trip) and put what was
+ * fetched into the machine. HAUL: take an output out and carry it by the workshop's rules. Where to
+ * stand at a machine is Workshops#stand. A task's claims keep others off it while it's under way. A
+ * haul's end isn't followed by a breather: outputs come off the machines all shift.
  */
-public final class WorkshopWork {
-    public static final int REST_TICKS = 100, SKIP_TICKS = 600;
-
-    public enum Phase { FETCH, TAKE, PUT, WORK, HAUL }
-
-    private Phase phase;
-    private Access.Destination target;
+public final class WorkshopWork extends WorkPlan {
     private Tasks.Task task;
     /** The item a task moves: its item, or for fuel the fuel fetched. */
     private String moving;
     private BlockPos shop;
     private final ArrayDeque<Fetch> fetches = new ArrayDeque<>();
-    private final ArrayDeque<Logistics.Stop> stops = new ArrayDeque<>();
-    private final Set<BlockPos> visited = new HashSet<>();
-    private final Map<BlockPos, Long> skip = new HashMap<>();
-    private long restUntil, planAfter;
     private int swings;
 
-    public Access.Destination target() {
-        return target;
-    }
-
-    public Phase phase() {
-        return phase;
-    }
-
-    public boolean resting(ServerLevel level) {
-        return level.getGameTime() < restUntil;
-    }
-
-    public void rest(ServerLevel level) {
-        restUntil = Math.max(restUntil, level.getGameTime() + REST_TICKS);
-    }
-
-    private static BlockPos onShiftAt(ServerLevel level, VillagerRecord v) {
-        BlockPos w = Shifts.workingAt(level, v);
-        return w != null && Workshops.isWorkshop(level, w) ? w : null;
+    @Override
+    public Professions.Profession profession() {
+        return Professions.WORKSHOP;
     }
 
     private static String id(Item item) {
@@ -86,74 +64,63 @@ public final class WorkshopWork {
         return Math.max(0, Workshops.carryLimit() - hands.carriedCount());
     }
 
-    private Set<BlockPos> skipped(ServerLevel level) {
-        long now = level.getGameTime();
-        skip.values().removeIf(until -> until <= now);
-        return new HashSet<>(skip.keySet());
-    }
-
     private static Machine machine(ServerLevel level, String id) {
         if (id == null) return null;
-        return level.getBlockEntity(BlockPos.of(Long.parseLong(id))) instanceof Machine m ? m : null;
+        return level.getBlockEntity(pos(id)) instanceof Machine m ? m : null;
     }
 
     private static BlockPos pos(String id) {
         return BlockPos.of(Long.parseLong(id));
     }
 
-    /** Keeps the task's claims while it's under way. Call every tick (a body) or every step (without one). */
-    public void renew(ServerLevel level, VillagerRecord v) {
+    /** Keeps the task's claims while it's under way. */
+    @Override
+    public void keep(ServerLevel level, VillagerRecord v) {
         if (task != null && shop != null) Workshops.claim(level, shop, v.id(), Tasks.claims(task));
     }
 
-    /** What to do next, and where (false: nothing to do now). */
-    public boolean choose(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        target = null;
-        boolean ok = !resting(level) && pick(level, data, s, v, hands, at);
-        if (!ok) {
-            target = null;
-            dropTask(v);
-        }
-        Workshops.setStatus(v.id(), ok ? status() : "waiting");
-        return ok;
+    @Override
+    protected boolean restsAfterHaul() {
+        return false;
     }
 
-    private String status() {
-        return phase == Phase.WORK ? "working" : phase == Phase.FETCH ? "fetching" : phase == Phase.HAUL ? "hauling" : "carrying";
-    }
-
-    private void dropTask(VillagerRecord v) {
+    /** The task is let go: its claims, and a fetch's stops still to make. */
+    @Override
+    protected void drop(VillagerRecord v) {
         if (shop != null) Workshops.release(shop, v.id());
         task = null;
+        fetches.clear();
     }
 
-    private boolean go(Phase p, Access.Destination to) {
+    @Override
+    protected void gaveUp(ServerLevel level, VillagerRecord v) {
+        if (!hauling()) drop(v);
+    }
+
+    @Override
+    protected String doing(ServerLevel level) {
+        return step == Step.WORK ? "working" : step == Step.FETCH ? "fetching" : "carrying";
+    }
+
+    private boolean go(Step p, Access.Destination to) {
         if (to == null) return false;
-        phase = p;
         target = to;
-        return true;
+        return go(p);
     }
 
-    private boolean pick(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        BlockPos house = onShiftAt(level, v);
-        BlockPos job = house != null ? house : Workshops.of(level, data, v);
-        if (job == null) return false;
-        shop = job;
-        boolean carrying = hands.carriedCount() > 0;
+    @Override
+    protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos house) {
+        shop = house;
         // A task under way goes on: the fetch's next stop, or what's in hand into its machine.
-        if (task != null && house != null) {
-            if (!fetches.isEmpty()) return go(Phase.FETCH, fetches.peek().at());
+        if (task != null) {
+            if (!fetches.isEmpty()) return go(Step.FETCH, fetches.peek().at());
             if ((task.kind() == Tasks.Kind.FETCH || task.kind() == Tasks.Kind.MOVE) && moving != null && holding(hands, moving) > 0) {
-                return go(Phase.PUT, Workshops.stand(level, house, pos(task.to())));
+                return go(Step.PUT, Workshops.stand(level, house, pos(task.to())));
             }
         }
-        if (!stops.isEmpty()) return go(Phase.HAUL, stops.peek().at());
-        if (carrying) {
-            dropTask(v);
-            return planned(level, data, s, job, hands, at) && go(Phase.HAUL, stops.peek().at());
-        }
-        dropTask(v);
-        if (house == null) return false;
+        if (haulOn(level, data, s, v, hands, at)) return true;
+        drop(v);
+        if (hands.carriedCount() > 0) return haul(level, data, s, v, hands, at);
         // The board: the most pressing task nobody else holds.
         Workshops.Plan plan = Workshops.plan(level, house);
         List<Tasks.Machine> ms = new ArrayList<>();
@@ -186,7 +153,7 @@ public final class WorkshopWork {
         List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Workshops.carryLimit(), others);
         for (Tasks.Task t : board) {
             moving = Groups.isGroup(t.item()) ? fetch.get(t.item()) : t.item();
-            if (moving != null && start(level, data, s, v, house, hands, at, t)) {
+            if (moving != null && start(level, data, s, house, hands, t)) {
                 task = t;
                 Workshops.claim(level, house, v.id(), Tasks.claims(t));
                 return true;
@@ -195,10 +162,10 @@ public final class WorkshopWork {
         return false;
     }
 
-    private boolean start(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos house, Carrier hands, BlockPos at, Tasks.Task t) {
+    private boolean start(ServerLevel level, ConcordData data, Settlement s, BlockPos house, Carrier hands, Tasks.Task t) {
         return switch (t.kind()) {
-            case WORK -> go(Phase.WORK, Workshops.stand(level, house, pos(t.to())));
-            case MOVE, HAUL -> go(Phase.TAKE, Workshops.stand(level, house, pos(t.from())));
+            case WORK -> go(Step.WORK, Workshops.stand(level, house, pos(t.to())));
+            case MOVE, HAUL -> go(Step.TAKE, Workshops.stand(level, house, pos(t.from())));
             case FETCH -> {
                 fetches.clear();
                 int want = Math.min(t.amount(), handsFree(hands));
@@ -212,26 +179,24 @@ public final class WorkshopWork {
                     for (var en : sp.get().view().entries()) if (en.item().is(it)) have += en.count();
                     int n = (int) Math.min(want, have);
                     if (n <= 0) continue;
-                    Map<Item, Integer> take = new java.util.LinkedHashMap<>();
+                    Map<Item, Integer> take = new LinkedHashMap<>();
                     take.put(it, n);
                     fetches.add(new Fetch(c, by, take));
                     want -= n;
                 }
-                yield !fetches.isEmpty() && go(Phase.FETCH, fetches.peek().at());
+                yield !fetches.isEmpty() && go(Step.FETCH, fetches.peek().at());
             }
         };
     }
 
-    /** Got there: do what's done there. The ticks used if they stay (at a hand machine), else 0. */
-    public double arrive(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
-        if (target == null) return 0;
-        BlockPos house = onShiftAt(level, v);
-        switch (phase) {
+    @Override
+    protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
+        switch (step) {
             case WORK -> {
                 Machine m = task == null ? null : machine(level, task.to());
-                if (house != null && m != null && m.hand() && m.ready() && ticks > 0) {
-                    renew(level, v);
-                    dev.concord.sim.Works.Work work = workOf(level, task.to());
+                if (onShiftAt(level, v) != null && m != null && m.hand() && m.ready() && ticks > 0) {
+                    keep(level, v);
+                    Works.Work work = workOf(level, task.to());
                     m.work(ticks * Techs.skill(v.worked(work.id())).multiplier * Productivity.multiplier(v), v.name());
                     data.addWorked(v, work.id(), Math.round(ticks));
                     if (++swings % 20 == 0) hands.gesture();
@@ -247,7 +212,7 @@ public final class WorkshopWork {
                         hands.carry(List.of(out));
                         hands.gesture();
                     } else {
-                        skip.put(pos(task.from()), level.getGameTime() + SKIP_TICKS / 6);
+                        skip(level, pos(task.from()), SKIP_TICKS / 6);
                     }
                     if (task.kind() == Tasks.Kind.HAUL) task = null; // it leaves by the rules from here
                 }
@@ -267,84 +232,32 @@ public final class WorkshopWork {
                         hands.gesture();
                     }
                 }
-                dropTask(v);
+                drop(v);
             }
-            case HAUL -> deliver(level, data, s, hands, at);
+            default -> {
+            }
         }
-        next(level, data, s, v, hands, at);
-        return 0;
+        return NEXT;
     }
 
     /** The work a machine's hand batch trains: its recipe's (milling for a quern). */
-    private static dev.concord.sim.Works.Work workOf(ServerLevel level, String machineId) {
+    private static Works.Work workOf(ServerLevel level, String machineId) {
         String type = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos(machineId)).getBlock()).getPath();
-        return type.equals("quern") ? dev.concord.sim.Works.MILLING : dev.concord.sim.Works.CARRYING;
-    }
-
-    public void giveUp(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        if (target != null) skip.put(target.key(), level.getGameTime() + SKIP_TICKS);
-        if (phase == Phase.HAUL) stops.poll();
-        if (phase == Phase.FETCH) fetches.poll();
-        if (phase != Phase.HAUL) dropTask(v);
-        next(level, data, s, v, hands, at);
-    }
-
-    private void next(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        if (!choose(level, data, s, v, hands, at)) {
-            target = null;
-            rest(level);
-        }
-    }
-
-    public void stop(VillagerRecord v) {
-        target = null;
-        dropTask(v);
-        fetches.clear();
-        Workshops.setStatus(v.id(), "waiting");
-    }
-
-    public String describe() {
-        return target == null || phase == null ? "workshop work" : "workshop work: " + phase.name().toLowerCase() + " at " + target.key().toShortString();
-    }
-
-    /** The haul's next stop, planned from what they hold if none is under way; false once there's nowhere to go. */
-    private boolean planned(ServerLevel level, ConcordData data, Settlement s, BlockPos house, Carrier hands, BlockPos at) {
-        if (stops.isEmpty()) {
-            if (level.getGameTime() < planAfter) return false;
-            Logistics.Round round = Logistics.round(level, data, s, house, at, hands.carried(), visited, skipped(level));
-            stops.addAll(round.stops());
-            if (stops.isEmpty()) {
-                if (round.full() && !round.spare().isEmpty()) Logistics.discard(hands, round.spare());
-                else planAfter = level.getGameTime() + SKIP_TICKS;
-                visited.clear();
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private void deliver(ServerLevel level, ConcordData data, Settlement s, Carrier hands, BlockPos at) {
-        Logistics.Stop stop = stops.poll();
-        if (stop == null) return;
-        int before = hands.carriedCount();
-        Logistics.unload(level, hands, stop);
-        visited.add(stop.store());
-        if (hands.carriedCount() < before) hands.gesture();
-        if (stops.isEmpty()) visited.clear();
+        return type.equals("quern") ? Works.MILLING : Works.CARRYING;
     }
 
     /** One stop of a fetch: a stockpile, where to stand by it, and what to take. */
-    record Fetch(BlockPos store, Access.Destination at, java.util.Map<net.minecraft.world.item.Item, Integer> take) {
+    record Fetch(BlockPos store, Access.Destination at, Map<Item, Integer> take) {
     }
 
     /** At a fetch's stop: takes what was planned out of the stockpile (a draw for use), as far as it's still there. */
-    private static void pickUp(ServerLevel level, dev.concord.data.Settlement s, Carrier hands, Fetch fetch) {
+    private static void pickUp(ServerLevel level, Settlement s, Carrier hands, Fetch fetch) {
         var sp = Stockpile.open(level, fetch.store());
         if (sp.isEmpty()) return;
         fetch.take().forEach((item, n) -> {
-            net.minecraft.world.item.ItemStack out = sp.get().extract(new net.minecraft.world.item.ItemStack(item), n);
+            ItemStack out = sp.get().extract(new ItemStack(item), n);
             if (out.isEmpty()) return;
-            Economy.drew(level.getServer(), s, out, out.getCount(), dev.concord.data.EconomyData.USE);
+            Economy.drew(level.getServer(), s, out, out.getCount(), EconomyData.USE);
             hands.carry(List.of(out));
         });
     }

@@ -56,6 +56,8 @@ public final class Concord {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
             dev.concord.settlement.Walking.forget();
             dev.concord.settlement.Travel.forget();
+            dev.concord.settlement.Unseen.clear();
+            dev.concord.settlement.WorkPlan.clear();
         });
         dev.concord.command.ConcordCommands.register(NeoForge.EVENT_BUS);
     }

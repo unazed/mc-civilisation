@@ -1,16 +1,43 @@
 # Villagers: bodies, jobs, time and homes
 
-`entity/ConcordVillager` and its goals, `data/VillagerRecord`, `settlement/Jobs`, `Unseen`,
-`Sleep`, `Homes`, `Naming`; pure `sim/Professions`, `JobAllocation`, `Timetables`, `Calendar`.
+`entity/ConcordVillager` and its goals, `data/VillagerRecord`, `settlement/Jobs`, `WorkPlan`,
+`Unseen`, `Sleep`, `Homes`, `Naming`; pure `sim/Professions`, `JobAllocation`, `Timetables`,
+`Calendar`, `Pass`.
 
 ## Bodies and no bodies work the same (the owner's rule)
 
 A villager past the body cap (or stranded) does exactly what one in the world does, unseen: same
-steps, same machines and stockpiles, walks costed from path lengths. Each job has one plan
-(`FarmerWork`, `WorkshopWork`, `MinerWork`): it picks a target, the runner gets there, then
-`arrive`. A goal walks a body through it; `Unseen` runs it without one. Hands are a `Carrier`
+steps, same machines and stockpiles, walks costed from path lengths. Hands are a `Carrier`
 (`ConcordVillager`, or `Unseen`'s kept in `ConcordData.hands`, saved, handed to a new body in
 `Villagers.spawnBody`).
+
+Farm, mine and workshop work is one machinery (`settlement/WorkPlan`) with a small part per
+profession:
+
+- **The plan.** `WorkPlan` picks a target (`choose`), the runner gets there, then `arrive` does
+  what's done there and picks the next; a walk that can't be made (`giveUp`) leaves the place alone
+  600 ticks; breathers (100); statuses (one map, read by `Labour.status`, `Mines.status`,
+  `Workshops.status`); and hauling, every plan's: a haul round the stockpiles by the workplace's
+  rules (`Logistics.round`), a stop at a time, spilling on to the ones not tried. Off shift a plan
+  only hauls. A profession's part (`FarmerWork`, `MinerWork`, `WorkshopWork`) says what to do on
+  shift (`pickAt`), what a place's stand spots are, what work there does (`work`), and a few hooks:
+  how near a body comes (a farmer 1.9, else 2.5), out of sight (a miner down), claims kept up
+  (`keep`, a workshop's task), a hop costed as the crow flies (a farmer plot to plot), a pass's
+  presence (a farmer's tending), no breather after a haul (a workshop). `WorkPlan.Hauling` is a
+  villager with no job and a load: they carry it in.
+- **Which plan.** `WorkPlan.follow`: on shift, the workplace's profession; off it, the first of
+  their week's places that has one; no job and a load, `Hauling`; else none. A plan that's no
+  longer theirs is stopped and replaced. The professions with plans (and what their time on shift
+  adds to the workplace's day, `WorkPlan.worked`, from `Jobs.tick`) are `WorkPlan.TRADES`, keyed by
+  `sim/Professions`; the structure's profession is `Jobs.worked` (the kind's).
+- **With a body:** `entity/WorkGoal`, one goal for all three: walks (`Access.path`, stand spots,
+  accuracy 0), arrives, hides a miner, learns from hauling walks.
+- **Without:** `Unseen.tick` (from `Jobs.tick`) gives each villager not in person their pass:
+  100 ticks less the shift's walking share (`Walking.workShare`), or 100 off shift with a load.
+  `sim/Pass` spends it (walks carried over passes, time in 20-tick pieces, a step a tick, 64 steps
+  at most). A walk is `Walking.walk`: the path a body would take to the place's own stand spots
+  (accuracy 0), so what a body can't reach can't be reached unseen. Someone first taken up unseen
+  starts by their workplace only if that can be walked to from the Town Hall, else at the Hall.
 
 ## Professions and jobs
 

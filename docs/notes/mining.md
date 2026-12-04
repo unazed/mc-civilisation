@@ -31,9 +31,10 @@
   one novice's day, rounded up. A depleting chunk asks for more people for the same target.
 - Shares are a mix like a farm's (`ConcordData.cropMix`, steps of 10%; a mix with every share at
   nothing digs nothing). The target is `ConcordData.mineTarget`.
-- Miners (`Professions.MINER`, heavy, tiring 1.2, any hour) follow `settlement/MinerWork`: to the
-  mine, dig until 64 in hand, haul by the rules. A body walks it (`entity/MineWorkGoal`) and is
-  invisible while down; `Unseen.mine` runs it without one.
+- Miners (`Professions.MINER`, heavy, tiring 1.2, any hour) follow `settlement/MinerWork` (its
+  part of `WorkPlan`, villagers.md): to the mine (stand spots round the controller), dig until 64
+  in hand, haul by the rules. A body walks it (`entity/WorkGoal`) and is invisible while down;
+  `Unseen` runs it without one. A mine nobody can walk to is "unreachable" either way.
 - The first dig in an unsurveyed chunk surveys it. `client/MineScreen`.
 
 ## The prospector's pick and deciphering

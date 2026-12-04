@@ -6,6 +6,7 @@ import dev.concord.data.VillagerRecord;
 import dev.concord.room.Box;
 import dev.concord.settlement.Farms;
 import dev.concord.settlement.Labour;
+import dev.concord.settlement.Walking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -23,8 +24,8 @@ import static dev.concord.gametest.Yard.Step.hold;
 import static dev.concord.gametest.Yard.Step.until;
 
 /**
- * A farmer at work in a real world, with a body (FarmWorkGoal) and without one (Unseen.farm),
- * through the one plan (FarmerWork). Each case runs twice, the same setup and the same checks, so
+ * A farmer at work in a real world, with a body (WorkGoal) and without one (Unseen), through
+ * the one plan (FarmerWork). Each case runs twice, the same setup and the same checks, so
  * the two must come to the same thing. A 3 × 3 field of farmland east of the farm's controller,
  * the stockpile's barrels empty, the clock at 09:00 (the standard shift); crops are set ripe by hand,
  * as random ticks are off in a test world. No Logistics, so seed for sowing comes from the
@@ -186,16 +187,10 @@ public final class FarmTests {
 
     /**
      * Every plot sown and only the middle one ripe: the farmer walks into the field from outside,
-     * picks it, and hauls its wheat to the stockpile. With a body that's done straight away.
-     *
-     * <p>Without one it's left alone at first. Unseen measures a walk from outside the field with
-     * Walking.length, which counts arriving as standing on a standable cell round the plot; round
-     * a plot inside a field there's none (every cell beside it is over farmland, whose top isn't a
-     * full face), though the farm's own stand spots for it (Farms.destination: the crop's cell and
-     * those beside it) are fine and the reach check found it. So the walk "can't be made", the plot
-     * is left for FarmerWork.SKIP_TICKS (600), and it's picked once tending has taken the farmer
-     * into the field, where hops are costed as the crow flies. DOCUMENTS CURRENT BEHAVIOUR, a bug
-     * (bodies and no bodies differ): when it's fixed, drop the hold below.
+     * picks it, and hauls its wheat to the stockpile, straight away with a body or without. Without
+     * one the walk is measured to the plot's own stand spots (Farms.destination: the crop's cell and
+     * those beside it, over farmland), as a body walks it and the reach check looks for it; a cell
+     * standable round the plot (a full face underfoot) there is none of.
      */
     private static void middle(GameTestHelper helper, boolean bodies, String name) {
         Yard y = farm(helper, bodies, name, false, false);
@@ -203,17 +198,17 @@ public final class FarmTests {
         BlockPos mid = new BlockPos(X0 + SIDE / 2, -1, Z0 + SIDE / 2);
         for (BlockPos p : plots()) helper.setBlock(p.above(), ((CropBlock) Blocks.WHEAT).getStateForAge(p.equals(mid) ? 7 : 0));
         VillagerRecord v = y.worker();
-        BlockPos outside = dev.concord.settlement.Walking.standNear(y.level, y.abs(FARM));
-        y.log("a walk from %s to the middle plot measures %.1f blocks", outside == null ? "-" : outside.toShortString(),
-                dev.concord.settlement.Walking.length(y.level, outside, y.abs(mid)));
-        Yard.Step picked = until("the middle crop picked and stocked", 1500, () -> {
+        BlockPos outside = Walking.standNear(y.level, y.abs(FARM));
+        Walking.Walk walk = Walking.walk(y.level, outside, Farms.destination(y.level, y.abs(mid)));
+        y.log("a walk from %s to the middle plot measures %s", outside == null ? "-" : outside.toShortString(),
+                walk == null ? "nothing" : String.format(java.util.Locale.ROOT, "%.1f blocks", walk.blocks()));
+        y.run(until("the middle crop picked and stocked", 1500, () -> {
             String e = y.embodied(v);
             if (e != null) return e;
+            if (walk == null) return "no walk measured to the middle plot";
             boolean done = !Farms.ripe(y.level, y.abs(mid)) && y.stocked(Items.WHEAT) == 1 && y.hands(v).carriedCount() == 0;
             return done ? null : state(y, v);
-        }).then(() -> y.log("middle: %s", state(y, v)));
-        if (bodies) y.run(picked);
-        else y.run(hold("the middle crop left alone at first (the bug)", 500, () -> Farms.ripe(y.level, y.abs(mid)) ? null : state(y, v)), picked);
+        }).then(() -> y.log("middle: %s", state(y, v))));
     }
 
     @GameTest(template = Yard.TEMPLATE, batch = "farm_middle_body", timeoutTicks = 1700)
@@ -221,9 +216,8 @@ public final class FarmTests {
         middle(helper, true, "farm middle, body");
     }
 
-    /** Documents current behaviour, a bug: see {@link #middle}. */
-    @GameTest(template = Yard.TEMPLATE, batch = "farm_middle_unseen", timeoutTicks = 2300)
-    public static void aCropInTheMiddleOfAFieldIsPickedLateWithoutABody(GameTestHelper helper) {
+    @GameTest(template = Yard.TEMPLATE, batch = "farm_middle_unseen", timeoutTicks = 1700)
+    public static void aCropInTheMiddleOfAFieldIsPickedWithoutABody(GameTestHelper helper) {
         middle(helper, false, "farm middle, unseen");
     }
 }

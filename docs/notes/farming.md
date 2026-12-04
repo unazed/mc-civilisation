@@ -14,8 +14,11 @@ plots.
 - Which plots can be walked to (`Farms.findUnreachable`) is looked for 16 at a time and trusted for
   5 minutes; a block placed or broken by a player near the farm, a new marking and opening the Farm
   screen drop it sooner.
-- A farmer's order of work (`FarmerWork`): field work (harvest and resow, sow), tending, hauling
-  last (hands full or the shift over). With a body or without, the same steps (villagers.md).
+- A farmer's order of work (`FarmerWork`, its part of `WorkPlan`): field work (harvest and resow,
+  sow), tending, hauling last (hands full or the shift over). With a body or without, the same
+  steps (villagers.md). A plot is stood at from `Farms.destination`'s spots (over farmland too);
+  without a body the walk into the field is measured to those (`Walking.walk`), and hops from plot
+  to plot as the crow flies.
 - `Labour.plan` looks a farm's workers up at most once a second.
 
 ## Irrigation (the owner's calls throughout)

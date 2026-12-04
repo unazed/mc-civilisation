@@ -1,7 +1,6 @@
 package dev.concord.settlement;
 
 import dev.concord.ConcordConfig;
-import dev.concord.block.FarmControllerBlock;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.debug.DebugLog;
@@ -57,7 +56,7 @@ public final class Farms {
     }
 
     public static boolean isFarm(Level level, BlockPos pos) {
-        return level.getBlockState(pos).getBlock() instanceof FarmControllerBlock;
+        return dev.concord.structure.StructureKinds.ofController(level.getBlockState(pos).getBlock()) == dev.concord.structure.StructureKinds.FARM;
     }
 
     /** The range boundary: the box a farm's working boundary must stay inside. */

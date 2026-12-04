@@ -495,7 +495,7 @@ public final class Workshops {
     }
 
     public static boolean isWorkshop(net.minecraft.world.level.Level level, BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof dev.concord.block.WorkshopBlock;
+        return dev.concord.structure.StructureKinds.at(level, pos) == dev.concord.structure.StructureKinds.WORKSHOP;
     }
 
     /** The workshop a villager works at: the one they're on shift at, else any of their week's. */
@@ -661,46 +661,15 @@ public final class Workshops {
 
     // ---- statuses ----
 
-    private static final Map<java.util.UUID, String> STATUS = new java.util.HashMap<>();
-
-    public static void setStatus(java.util.UUID v, String status) {
-        if (status == null) STATUS.remove(v);
-        else STATUS.put(v, status);
-    }
-
+    /** A worker's status (set by WorkshopWork): working, fetching, carrying, hauling or waiting. */
     public static String status(java.util.UUID v) {
-        return STATUS.getOrDefault(v, "waiting");
+        String s = WorkPlan.status(v);
+        return s == null ? "waiting" : s;
     }
 
     /** Where a worker stands to use a machine (beside it, inside the workshop's working space), or null. */
     public static Access.Destination stand(ServerLevel level, BlockPos controller, BlockPos machine) {
         var working = working(level, controller);
         return working.isEmpty() ? null : Access.destination(level, machine, List.of(machine), working);
-    }
-
-    /**
-     * Each pass: workers at a workshop tire and feed hunger as workers (their hand work trains its own
-     * skill as it's done), and those without a body do this pass's work through the same steps as on foot.
-     */
-    public static void tick(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
-        java.util.Set<BlockPos> shops = new java.util.HashSet<>(workshopsOf(level, data, s));
-        if (shops.isEmpty()) return;
-        for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
-            BlockPos w = Shifts.workingAt(level, v);
-            boolean here = w != null && shops.contains(w);
-            if (here) {
-                Productivity.worked(level, data, v, dev.concord.sim.Professions.WORKSHOP, 100);
-                Economy.workshopWork(level.getServer(), s, v, w, 100);
-            }
-            if (Jobs.inPerson(level, v)) {
-                Unseen.forgetWorkshop(v.id());
-                continue;
-            }
-            if (!here && (of(level, data, v) == null || Unseen.hands(level, data, v).carriedCount() == 0)) {
-                Unseen.forgetWorkshop(v.id());
-                continue;
-            }
-            Unseen.workshop(level, data, s, v, here ? 100 * Walking.workShare(level, data, s, v, w) : 100);
-        }
     }
 }

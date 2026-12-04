@@ -47,7 +47,11 @@ public final class Walking {
     }
 
     private static final Map<Key, Known> LENGTHS = new HashMap<>();
-    private static final Map<UUID, Known> HALLS = new HashMap<>();
+    /** A Town Hall's stand spot (null: none) and when it was found. Kept as a BlockPos: a packed position doesn't fit a double. */
+    private record HallSpot(BlockPos spot, long at) {
+    }
+
+    private static final Map<UUID, HallSpot> HALLS = new HashMap<>();
     private static final Map<UUID, Plan> PLANS = new HashMap<>();
     /** Walking ticks owed but not yet whole, per villager. */
     private static final Map<UUID, Double> OWED = new HashMap<>();
@@ -96,11 +100,46 @@ public final class Walking {
 
     /** The whole path from a stand spot to the space around a block, or null. */
     private static Path plan(ServerLevel level, BlockPos from, BlockPos to) {
+        return plan(level, from, around(level, to));
+    }
+
+    /** The whole path from a stand spot to the nearest of some stand spots it can get to (accuracy 0), or null. */
+    private static Path plan(ServerLevel level, BlockPos from, Set<BlockPos> spots) {
         PathfinderMob probe = Access.probe(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
-        Set<BlockPos> spots = around(level, to);
         if (probe == null || spots.isEmpty()) return null;
         Path p = probe.getNavigation().createPath(spots, 0);
         return p != null && p.canReach() ? p : null;
+    }
+
+    /** A walk to a destination: its length in blocks and the stand spot it ends at. */
+    public record Walk(double blocks, BlockPos end) {
+    }
+
+    private record WalkKey(String dim, long from, long to, int spots) {
+    }
+
+    private record KnownWalk(Walk walk, long at) {
+    }
+
+    private static final Map<WalkKey, KnownWalk> WALKS = new HashMap<>();
+
+    /**
+     * The walk from a stand spot to a destination's own stand spots, as a body walks it (Access#path,
+     * accuracy 0) and the reach checks look for it (Farms#findUnreachable): to the nearest spot that
+     * can be got to. Null when none can. A place's spots are where it's used from, which a cell
+     * standable round its block needn't be: a plot inside a field is stood at over farmland, whose
+     * top isn't a full face. Kept for a day.
+     */
+    public static Walk walk(ServerLevel level, BlockPos from, Access.Destination to) {
+        if (from == null || to == null || to.spots().isEmpty()) return null;
+        WalkKey key = new WalkKey(SettlementService.dimensionId(level), from.asLong(), to.key().asLong(), to.spots().hashCode());
+        long now = level.getGameTime();
+        KnownWalk k = WALKS.get(key);
+        if (k != null && now >= k.at() && now - k.at() < FRESH) return k.walk();
+        Path p = plan(level, from, Set.copyOf(to.spots()));
+        Walk walk = p == null ? null : new Walk(length(p), p.getTarget().immutable());
+        WALKS.put(key, new KnownWalk(walk, now));
+        return walk;
     }
 
     /** One walk for showing in the world: planned now, the way its length was measured. Nothing is added when there's no path. */
@@ -172,11 +211,11 @@ public final class Walking {
     /** Where villagers stand in the Town Hall, or null. Kept a minute. */
     public static BlockPos hallSpot(ServerLevel level, ConcordData data, Settlement s) {
         long now = level.getGameTime();
-        Known k = HALLS.get(s.id());
-        if (k != null && now >= k.at() && now - k.at() < HALL_FRESH) return Double.isNaN(k.blocks()) ? null : BlockPos.of((long) k.blocks());
+        HallSpot k = HALLS.get(s.id());
+        if (k != null && now >= k.at() && now - k.at() < HALL_FRESH) return k.spot();
         Optional<Long> p = Villagers.hallSpot(level, data, s);
         BlockPos spot = p.map(x -> new BlockPos(RoomScanner.unpackX(x), RoomScanner.unpackY(x), RoomScanner.unpackZ(x))).orElse(null);
-        HALLS.put(s.id(), new Known(spot == null ? Double.NaN : spot.asLong(), now));
+        HALLS.put(s.id(), new HallSpot(spot, now));
         return spot;
     }
 
@@ -238,7 +277,7 @@ public final class Walking {
         double hallToWork = length(level, hall, work);
         double workToHall = length(level, atWork, s.townHall());
         double toStock = Double.NaN;
-        if (Farms.isFarm(level, work) || Workshops.isWorkshop(level, work) || Mines.isMine(level, work)) {
+        if (WorkPlan.plannedAt(level, work) != null) {
             BlockPos stock = stockpileFor(level, data, s, work);
             if (stock != null) toStock = length(level, atWork, stock);
         }
@@ -301,6 +340,7 @@ public final class Walking {
     /** Forgets cached lengths (a structure changed shape, say). */
     public static void forget() {
         LENGTHS.clear();
+        WALKS.clear();
         HALLS.clear();
     }
 }

@@ -130,7 +130,7 @@ public final class Mines {
     private static final int SHAFT = 1;
 
     public static boolean isMine(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof dev.concord.block.MineBlock;
+        return dev.concord.structure.StructureKinds.at(level, pos) == dev.concord.structure.StructureKinds.MINE;
     }
 
     /** A settlement's mines, in a set order. */
@@ -264,18 +264,11 @@ public final class Mines {
         return out;
     }
 
-    private static final Map<java.util.UUID, String> STATUS = new java.util.HashMap<>();
-
-    /** What a miner is doing right now (from MinerWork), as a lang key's last part, or null for nothing. */
-    public static void setStatus(java.util.UUID villager, String status) {
-        if (status == null) STATUS.remove(villager);
-        else STATUS.put(villager, status);
-    }
-
-    /** A miner's status as a lang key: going, digging, hauling, waiting, blocked, unreachable or off_duty (concord.miner.*). */
+    /** A miner's status as a lang key: going, digging, hauling, waiting, blocked, unreachable or off_duty (concord.miner.*; set by MinerWork). */
     public static String status(ServerLevel level, dev.concord.data.VillagerRecord v, net.minecraft.core.BlockPos mine) {
         if (!mine.equals(Shifts.workingAt(level, v))) return "concord.miner.off_duty";
-        return "concord.miner." + STATUS.getOrDefault(v.id(), "waiting");
+        String s = WorkPlan.status(v.id());
+        return "concord.miner." + (s == null ? "waiting" : s);
     }
 
     /** A miner as their mine's screen and the People page show them. */
@@ -291,35 +284,9 @@ public final class Mines {
                 status(level, v, mine), new dev.concord.network.FarmViewPayload.Hands(CARRY, held));
     }
 
-    /**
-     * Each pass: miners at work gain experience and their hours go into the mine's labour, and
-     * miners without a body in the world work through the same steps as a miner on foot (Unseen).
-     */
-    public static void tick(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
-        java.util.Set<net.minecraft.core.BlockPos> mines = new java.util.HashSet<>(minesOf(level, data, s));
-        for (dev.concord.data.VillagerRecord v : data.villagersOf(s)) {
-            net.minecraft.core.BlockPos w = Shifts.workingAt(level, v);
-            boolean here = w != null && mines.contains(w);
-            if (here) {
-                Productivity.worked(level, data, v, dev.concord.sim.Professions.MINER, 100);
-                Economy.mineWork(level.getServer(), s, v, w, 100);
-            }
-            if (Jobs.inPerson(level, v)) {
-                Unseen.forgetMining(v.id());
-                continue; // a miner in the world goes down in person (MineWorkGoal)
-            }
-            if (!here && (of(level, data, v) == null || Unseen.hands(level, data, v).carriedCount() == 0)) {
-                Unseen.forgetMining(v.id());
-                continue;
-            }
-            Unseen.mine(level, data, s, v, here ? 100 * Walking.workShare(level, data, s, v, w) : 100);
-        }
-    }
-
     /** They're gone: what they had dug towards the next unit is dropped. */
     public static void forget(java.util.UUID villager) {
         FRACTIONS.remove(villager);
-        STATUS.remove(villager);
     }
 
     // ---- the screen ----

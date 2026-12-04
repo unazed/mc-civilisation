@@ -22,8 +22,8 @@ import static dev.concord.gametest.Yard.Step.hold;
 import static dev.concord.gametest.Yard.Step.until;
 
 /**
- * A miner at work in a real world, with a body (MineWorkGoal) and without one (Unseen.mine),
- * through the one plan (MinerWork); each case twice, the same setup and checks. The mine is set in
+ * A miner at work in a real world, with a body (WorkGoal) and without one (Unseen), through
+ * the one plan (MinerWork); each case twice, the same setup and checks. The mine is set in
  * the ground at 13 -1 13, its 3 × 3 shaft open down to the bedrock, its mix all on one mineral (the
  * chunk's richest the mod has an item for), so whole units come up within the test. The clock is
  * at 09:00. A miner only comes up with full hands (64) or off shift, so once something's been dug
@@ -144,22 +144,16 @@ public final class MineTests {
      * while the shaft's last look holds, 5 s), and the mine, which wants nobody while it can't be
      * worked (Mines.wanted), loses its miner, pinned or not.
      *
-     * <p>Then, with a body, what was dug goes to the stockpile: carried by FarmWorkGoal, whose
-     * FarmerWork hauls whatever a villager with no farm, mine or workshop holds. Without one it
-     * doesn't: Jobs.farmUnseen and Mines.tick both skip a villager with no job, so the load stays in
-     * their kept hands for good. DOCUMENTS CURRENT BEHAVIOUR, a bug (bodies and no bodies differ):
-     * when it's fixed, the unseen case should end like the body's.
+     * <p>Then what was dug goes to the stockpile all the same: a villager with no job and a load
+     * carries it in (WorkPlan.Hauling), with a body or without.
      */
     private static void blocked(GameTestHelper helper, boolean bodies, String name) {
         Pit m = mine(helper, bodies, name, false);
         if (m == null) return;
         Yard y = m.y();
         int[] dug = {0};
-        Yard.Step after = bodies
-                ? until("what was dug is stocked", 1200, () -> y.hands(m.v()).carriedCount() == 0 && y.stocked(m.item()) >= dug[0]
-                        ? null : m.state())
-                : hold("what was dug stays in hand (the bug)", 1200, () -> y.holding(m.v(), m.item()) >= 1 && y.stocked(m.item()) == 0
-                        ? null : m.state());
+        Yard.Step after = until("what was dug is stocked", 1200, () -> y.hands(m.v()).carriedCount() == 0 && y.stocked(m.item()) >= dug[0]
+                ? null : m.state());
         y.run(until("dug underground", 3000, () -> {
             String e = y.embodied(m.v());
             if (e != null) return e;
@@ -179,7 +173,6 @@ public final class MineTests {
         blocked(helper, true, "mine blocked, body");
     }
 
-    /** Documents current behaviour, a bug: see {@link #blocked}. */
     @GameTest(template = Yard.TEMPLATE, batch = "mine_blocked_unseen", timeoutTicks = 5300)
     public static void aBlockedShaftStopsTheDiggingWithoutABody(GameTestHelper helper) {
         blocked(helper, false, "mine blocked, unseen");
@@ -188,35 +181,20 @@ public final class MineTests {
     // ---- out of reach ----
 
     /**
-     * The mine walled off with glass. With a body, nobody gets down it: nothing is dug, the chunk
-     * isn't surveyed, and the miner waits as "unreachable".
-     *
-     * <p>Without one, the miner digs it anyway. Unseen puts a villager it first takes up at the
-     * stand spot nearest their workplace (Walking.standNear), here inside the wall, never asking
-     * whether that can be walked to from anywhere; from there the mine is a step away. What comes
-     * up can't be carried out (no path to the stockpile), so nothing is stocked. DOCUMENTS CURRENT
-     * BEHAVIOUR, a bug (bodies and no bodies differ): when it's fixed, the unseen case should end
-     * like the body's.
+     * The mine walled off with glass: nobody gets down it, with a body or without. Nothing is dug,
+     * the chunk isn't surveyed, and the miner waits as "unreachable". (Unseen starts a villager by
+     * their workplace only if that can be walked to from the Town Hall.)
      */
     private static void walledOff(GameTestHelper helper, boolean bodies, String name) {
         Pit m = mine(helper, bodies, name, true);
         if (m == null) return;
         Yard y = m.y();
-        if (bodies) {
-            y.run(hold("nothing dug behind the wall", 1200, () -> {
-                String e = y.embodied(m.v());
-                if (e != null) return e;
-                if (!y.abs(MINE).equals(y.now(m.v()).workplace())) return m.v().name() + " lost the job";
-                return m.dug() == 0 && !m.surveyed() ? null : m.state();
-            }).then(() -> y.log("walled: %s", m.state())));
-            return;
-        }
-        y.run(until("dug behind the wall all the same (the bug)", 2400, () -> {
+        y.run(hold("nothing dug behind the wall", 1200, () -> {
             String e = y.embodied(m.v());
             if (e != null) return e;
-            return m.surveyed() && y.holding(m.v(), m.item()) >= 1 ? null : m.state();
-        }), hold("and none of it stocked", 600, () -> y.stocked(m.item()) == 0 ? null : m.state())
-                .then(() -> y.log("walled: %s", m.state())));
+            if (!y.abs(MINE).equals(y.now(m.v()).workplace())) return m.v().name() + " lost the job";
+            return m.dug() == 0 && !m.surveyed() ? null : m.state();
+        }).then(() -> y.log("walled: %s", m.state())));
     }
 
     @GameTest(template = Yard.TEMPLATE, batch = "mine_walled_body", timeoutTicks = 1400)
@@ -224,9 +202,8 @@ public final class MineTests {
         walledOff(helper, true, "mine walled, body");
     }
 
-    /** Documents current behaviour, a bug: see {@link #walledOff}. */
-    @GameTest(template = Yard.TEMPLATE, batch = "mine_walled_unseen", timeoutTicks = 3200)
-    public static void aWalledOffMineIsStillDugWithoutABody(GameTestHelper helper) {
+    @GameTest(template = Yard.TEMPLATE, batch = "mine_walled_unseen", timeoutTicks = 1400)
+    public static void aWalledOffMineIsLeftAloneWithoutABody(GameTestHelper helper) {
         walledOff(helper, false, "mine walled, unseen");
     }
 }

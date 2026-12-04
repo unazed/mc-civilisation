@@ -17,8 +17,8 @@ import static dev.concord.gametest.Yard.Step.hold;
 import static dev.concord.gametest.Yard.Step.until;
 
 /**
- * A workshop worker in a real world, with a body (WorkshopWorkGoal) and without one
- * (Unseen.workshop), through the one plan (WorkshopWork); each case twice, the same setup and
+ * A workshop worker in a real world, with a body (WorkGoal) and without one (Unseen), through
+ * the one plan (WorkshopWork); each case twice, the same setup and
  * checks. The workshop is a house of its own east of the stockpile's (controller at 12 0 1), with
  * a quern in it at 14 0 1: its recipe (wheat to flour, by hand) is worked out from what the
  * stockpiles hold. The clock is at 09:00 (workshops work any hour).

@@ -3,6 +3,7 @@ package dev.concord.settlement;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
+import dev.concord.sim.Pass;
 import dev.concord.sim.econ.Trace;
 import dev.concord.sim.econ.TravelModule;
 import net.minecraft.core.BlockPos;
@@ -19,164 +20,167 @@ import java.util.UUID;
 
 /**
  * Villagers working without a body in the world: past the settlement's cap of bodies, or with one
- * that's stranded. They go through the same steps as a villager on foot (FarmerWork, MinerWork, WorkshopWork),
- * at the same machines, plots and stockpiles with the same hands; only the walking between places isn't seen. Each
- * pass gives them its time, and a walk costs what it would take on foot: the path's length at the
- * walking speed, times the day's multiplier (Walking). A walk longer than a pass carries on into
- * the next.
+ * that's stranded. They follow the same plan as a villager on foot (WorkPlan: FarmerWork,
+ * MinerWork, WorkshopWork, or only carrying in a load), at the same machines, plots and stockpiles
+ * with the same hands; only the walking between places isn't seen. Each pass gives them its time
+ * (sim/Pass), and a walk costs what it would take on foot: the length of the path a body would walk
+ * to the place's own stand spots (Walking#walk), at the walking speed, times the day's multiplier.
+ * A walk that a body couldn't make can't be made unseen either.
  */
 public final class Unseen {
     private Unseen() {
     }
 
-    /** Most steps in one pass (a guard: every step uses time, or stops). */
-    private static final int STEPS = 64;
-    /** Time at a quern is given in pieces this long, so the stone turns as on foot. */
-    private static final double MILL_PIECE = 20;
-
-    private static final class FarmWalker {
-        final FarmerWork work = new FarmerWork();
-        /** Where they are: the plot or stand spot last reached. */
+    private static final class Walker {
+        WorkPlan plan;
+        final Pass pass = new Pass();
+        /** Where they are: the stand spot last reached. */
         BlockPos at;
-        /** Whether that's on the farm's ground: hops from plot to plot are costed as the crow flies. */
-        boolean inField;
-        double walkLeft = Double.NaN;
+        /** Whether that's at work rather than a haul's stop (hops at work can be costed as the crow flies). */
+        boolean atWork;
+        /** Where the walk under way ends. */
+        BlockPos to;
     }
 
-    private static final Map<UUID, FarmWalker> FARMERS = new HashMap<>();
-
-    private static final class MineWalker {
-        final MinerWork work = new MinerWork();
-        BlockPos at;
-        double walkLeft = Double.NaN;
-    }
-
-    private static final Map<UUID, MineWalker> MINERS = new HashMap<>();
-
-    private static final class ShopWalker {
-        final WorkshopWork work = new WorkshopWork();
-        BlockPos at;
-        double walkLeft = Double.NaN;
-    }
-
-    private static final Map<UUID, ShopWalker> SHOPS = new HashMap<>();
-    /** Time underground is given in pieces this long, so hands fill as on foot. */
-    private static final double DIG_PIECE = 20;
+    private static final Map<UUID, Walker> WALKERS = new HashMap<>();
 
     /** They're gone, or have a body again: whatever was under way is dropped. */
     public static void forget(UUID villager) {
-        FARMERS.remove(villager);
-        MINERS.remove(villager);
+        WALKERS.remove(villager);
         Mines.forget(villager);
-        forgetWorkshop(villager);
+        WorkPlan.forget(villager);
     }
 
-    /** No workshop work for them to do unseen: what was under way is dropped. */
-    public static void forgetWorkshop(UUID villager) {
-        ShopWalker w = SHOPS.remove(villager);
-        if (w != null) Workshops.setStatus(villager, null);
+    public static void clear() {
+        WALKERS.clear();
+    }
+
+    /** Nothing for them to do unseen: what was under way is dropped. */
+    private static void drop(VillagerRecord v) {
+        Walker w = WALKERS.remove(v.id());
+        if (w != null && w.plan != null) w.plan.stop(v);
     }
 
     /**
-     * A workshop worker's pass: ticks of time, spent walking and at the machines and stockpiles as a
-     * worker on foot would (WorkshopWork), walks costed from their paths.
+     * Each pass for a loaded settlement: villagers without a body in the world do this pass's work
+     * through their plan, less the share of their shift today's walking to the Hall takes; off
+     * shift, only as long as they've a load to carry in.
      */
-    public static void workshop(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, double ticks) {
-        ShopWalker w = SHOPS.computeIfAbsent(v.id(), k -> new ShopWalker());
-        Carrier hands = hands(level, data, v);
+    public static void tick(ServerLevel level, ConcordData data, Settlement s) {
+        for (VillagerRecord v : data.villagersOf(s)) {
+            if (Jobs.inPerson(level, v)) {
+                drop(v); // a villager in the world works with their own hands (entity.WorkGoal)
+                continue;
+            }
+            Carrier hands = hands(level, data, v);
+            Walker w = WALKERS.get(v.id());
+            WorkPlan plan = WorkPlan.follow(w == null ? null : w.plan, level, data, v, hands);
+            BlockPos here = plan == null ? null : plan.onShiftAt(level, v);
+            if (plan == null || here == null && hands.carriedCount() == 0) {
+                drop(v);
+                continue;
+            }
+            if (w == null) {
+                w = new Walker();
+                WALKERS.put(v.id(), w);
+            }
+            if (w.plan != plan) {
+                w.plan = plan;
+                w.pass.reset();
+            }
+            run(level, data, s, v, w, hands, here != null ? 100 * Walking.workShare(level, data, s, v, here) : 100);
+        }
+    }
+
+    /** A pass of work: ticks of time, spent walking and at the places their plan picks, as on foot. */
+    private static void run(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Walker w, Carrier hands, double ticks) {
+        WorkPlan plan = w.plan;
         if (w.at == null) {
-            BlockPos shop = Workshops.of(level, data, v);
-            BlockPos near = shop == null ? null : Walking.standNear(level, shop);
-            w.at = near != null ? near : Walking.hallSpot(level, data, s);
+            w.at = start(level, data, s, v, plan);
+            w.atWork = false;
         }
         if (w.at == null) return;
+        plan.pass(level, v);
         Trace.TravelDay day = Walking.today(level, data, s, v);
         double m = day == null ? TravelModule.Walking.DEFAULT.mean() : day.multiplier();
-        WorkshopWork work = w.work;
-        for (int i = 0; i < STEPS && ticks > 0; i++) {
-            if (work.target() == null) {
-                if (!work.choose(level, data, s, v, hands, w.at)) return;
-                w.walkLeft = Double.NaN;
+        w.pass.run(new Pass.Plan() {
+            @Override
+            public boolean going() {
+                return plan.target() != null;
             }
-            work.renew(level, v);
-            if (Double.isNaN(w.walkLeft) && Rooms.inPlace(level, Shifts.workingAt(level, v), work.target(), null)) {
-                w.walkLeft = 0;
-            } else if (Double.isNaN(w.walkLeft)) {
-                double blocks = Walking.length(level, w.at, work.target().key());
-                if (Double.isNaN(blocks)) {
-                    work.giveUp(level, data, s, v, hands, w.at);
-                    continue;
+
+            @Override
+            public boolean choose() {
+                return plan.choose(level, data, s, v, hands, w.at);
+            }
+
+            @Override
+            public void each() {
+                plan.keep(level, v);
+            }
+
+            @Override
+            public double walk() {
+                Access.Destination to = plan.target();
+                if (Rooms.inPlace(level, Shifts.workingAt(level, v), to, null)) { // across a room they share with their workplace
+                    w.to = nearest(to, w.at);
+                    return 0;
                 }
-                w.walkLeft = TravelModule.ticks(blocks, Walking.rules(), m);
-            }
-            if (w.walkLeft > 0) {
-                double step = Math.min(ticks, w.walkLeft);
-                w.walkLeft -= step;
-                ticks -= step;
-                if (w.walkLeft > 0) return;
-                w.at = spot(level, work.target());
-            }
-            double used = work.arrive(level, data, s, v, hands, w.at, Math.min(ticks, MILL_PIECE));
-            if (used > 0) {
-                ticks -= used;
-            } else {
-                ticks -= 1;
-                w.walkLeft = Double.NaN;
-            }
-        }
-    }
-
-    /** No mining for them to do unseen: what was under way is dropped. */
-    public static void forgetMining(UUID villager) {
-        if (MINERS.remove(villager) != null) Mines.setStatus(villager, null);
-    }
-
-    /** A miner's pass of work: ticks of time, spent walking, underground and at the stockpiles as a miner on foot would. */
-    public static void mine(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, double ticks) {
-        MineWalker w = MINERS.computeIfAbsent(v.id(), k -> new MineWalker());
-        Carrier hands = hands(level, data, v);
-        if (w.at == null) {
-            BlockPos mine = Mines.of(level, data, v);
-            BlockPos near = mine == null ? null : Walking.standNear(level, mine);
-            w.at = near != null ? near : Walking.hallSpot(level, data, s);
-        }
-        if (w.at == null) return;
-        Trace.TravelDay day = Walking.today(level, data, s, v);
-        double m = day == null ? TravelModule.Walking.DEFAULT.mean() : day.multiplier();
-        MinerWork work = w.work;
-        for (int i = 0; i < STEPS && ticks > 0; i++) {
-            if (work.target() == null) {
-                if (!work.choose(level, data, s, v, hands, w.at)) return; // nothing to do, or a breather: this pass is spent
-                w.walkLeft = Double.NaN;
-            }
-            if (Double.isNaN(w.walkLeft)) {
-                double blocks = Walking.length(level, w.at, work.target().key());
-                if (Double.isNaN(blocks)) {
-                    work.giveUp(level, data, s, v, hands, w.at);
-                    continue;
+                double hop = w.atWork ? plan.hop(w.at, to) : Double.NaN;
+                if (!Double.isNaN(hop)) {
+                    w.to = nearest(to, w.at);
+                    return TravelModule.ticks(hop, Walking.rules(), m);
                 }
-                w.walkLeft = TravelModule.ticks(blocks, Walking.rules(), m);
+                Walking.Walk walk = Walking.walk(level, w.at, to);
+                if (walk == null) return Double.NaN;
+                w.to = walk.end();
+                return TravelModule.ticks(walk.blocks(), Walking.rules(), m);
             }
-            if (w.walkLeft > 0) {
-                double step = Math.min(ticks, w.walkLeft);
-                w.walkLeft -= step;
-                ticks -= step;
-                if (w.walkLeft > 0) return; // still on the way
-                w.at = spot(level, work.target());
+
+            @Override
+            public void giveUp() {
+                plan.giveUp(level, data, s, v, hands, w.at);
             }
-            double used = work.arrive(level, data, s, v, hands, w.at, Math.min(ticks, DIG_PIECE));
-            if (used > 0) {
-                ticks -= used; // still underground
-            } else {
-                ticks -= 1; // a step at a place takes a tick, as on foot
-                w.walkLeft = Double.NaN;
+
+            @Override
+            public void reached() {
+                if (w.to != null) w.at = w.to;
+                w.to = null;
+                w.atWork = !plan.hauling();
             }
-        }
+
+            @Override
+            public double arrive(double ticks) {
+                return plan.arrive(level, data, s, v, hands, w.at, ticks);
+            }
+        }, ticks);
     }
 
-    /** No farming for them to do unseen: what was under way is dropped. */
-    public static void forgetFarming(UUID villager) {
-        if (FARMERS.remove(villager) != null) Labour.setStatus(villager, null);
+    /**
+     * Where someone first taken up unseen starts: at the stand spot by their workplace, if that can
+     * be walked to from the Town Hall (their walk to work is already in their day's walking), else
+     * in the Town Hall, as any villager without a body is judged from there.
+     */
+    private static BlockPos start(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, WorkPlan plan) {
+        BlockPos hall = Walking.hallSpot(level, data, s);
+        BlockPos work = plan.workplace(level, data, v);
+        BlockPos near = work == null ? null : Walking.standNear(level, work);
+        if (near == null || hall == null) return hall;
+        return Walking.walk(level, hall, new Access.Destination(near, List.of(near), List.of(near))) != null ? near : hall;
+    }
+
+    /** The destination's stand spot nearest a place. */
+    private static BlockPos nearest(Access.Destination d, BlockPos from) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos c : d.spots()) {
+            double dd = c.distSqr(from);
+            if (dd < bestD) {
+                bestD = dd;
+                best = c;
+            }
+        }
+        return best;
     }
 
     /** A villager's hands: their body's, if they have one at all (stranded, say), else kept in the settlement's data. */
@@ -219,69 +223,6 @@ public final class Unseen {
             }
             data.handsChanged();
             return out;
-        }
-    }
-
-    /** Where a place is stood at once reached. */
-    private static BlockPos spot(ServerLevel level, Access.Destination d) {
-        if (!d.spots().isEmpty()) return d.spots().get(0);
-        BlockPos near = Walking.standNear(level, d.key());
-        return near != null ? near : d.key();
-    }
-
-    /**
-     * A farmer's pass of work: ticks of time, spent walking and at the plots and stockpiles as a
-     * farmer on foot would (FarmerWork). A walk to or from the farm costs its path's length; from
-     * plot to plot inside it, the blocks between them (the fields are open ground, and a path
-     * planned for every plot would cost more than it tells). While on shift their patch is
-     * tended, as a body's presence would.
-     */
-    public static void farm(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, double ticks) {
-        FarmWalker w = FARMERS.computeIfAbsent(v.id(), k -> new FarmWalker());
-        Carrier hands = hands(level, data, v);
-        BlockPos farm = Shifts.farmOf(level, data, v);
-        if (w.at == null) {
-            BlockPos near = farm == null ? null : Walking.standNear(level, farm);
-            w.at = near != null ? near : Walking.hallSpot(level, data, s);
-            w.inField = false;
-        }
-        if (w.at == null) return;
-        if (FarmerWork.onShiftAt(level, v) != null && !Stranded.is(v.id())) {
-            for (int i = 0; i < 5; i++) Labour.tend(level, v); // a pass is five of a body's 20-tick turns
-        }
-        Trace.TravelDay day = Walking.today(level, data, s, v);
-        double m = day == null ? TravelModule.Walking.DEFAULT.mean() : day.multiplier();
-        FarmerWork work = w.work;
-        for (int i = 0; i < STEPS && ticks > 0; i++) {
-            if (work.target() == null) {
-                if (!work.choose(level, data, s, v, hands, w.at)) return; // nothing to do, or a breather: this pass is spent
-                w.walkLeft = Double.NaN;
-            }
-            boolean toField = work.phase() != FarmerWork.Phase.HAUL;
-            if (Double.isNaN(w.walkLeft)) {
-                BlockPos to = work.target().key();
-                double blocks = w.inField && toField ? Math.max(1, w.at.distManhattan(to)) : Walking.length(level, w.at, to);
-                if (Double.isNaN(blocks)) {
-                    work.giveUp(level, data, s, v, hands, w.at);
-                    continue;
-                }
-                w.walkLeft = TravelModule.ticks(blocks, Walking.rules(), m);
-            }
-            if (w.walkLeft > 0) {
-                double step = Math.min(ticks, w.walkLeft);
-                w.walkLeft -= step;
-                ticks -= step;
-                if (w.walkLeft > 0) return; // still on the way
-                w.at = toField ? work.target().key() : spot(level, work.target());
-                w.inField = toField;
-            }
-            double used = work.arrive(level, data, s, v, hands, w.at, Math.min(ticks, FarmerWork.TEND_TICKS));
-            if (used > 0) {
-                ticks -= used; // still tending the plot
-            } else {
-                ticks -= 1; // a step at a place takes a tick, as on foot
-                w.walkLeft = Double.NaN;
-            }
         }
     }
 }
