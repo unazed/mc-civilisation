@@ -80,6 +80,8 @@ public final class Construction {
             new Recipe("concord:intake", List.of(new Cost("minecraft:iron_bars", 2), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:pump", List.of(new Cost("minecraft:iron_ingot", 6), new Cost("minecraft:leather", 2), new Cost("minecraft:piston", 1))),
             new Recipe("concord:channel", List.of(new Cost("minecraft:brick", 2), new Cost("minecraft:clay_ball", 1))),
+            new Recipe("concord:soil_probe", List.of(new Cost("minecraft:iron_ingot", 1), new Cost("minecraft:copper_ingot", 1),
+                    new Cost("minecraft:glass_pane", 1))),
             new Recipe("concord:well", List.of(new Cost("minecraft:cobblestone", 8), new Cost("#minecraft:planks", 2))),
             new Recipe("concord:prospectors_pick", List.of(new Cost("minecraft:stick", 2), new Cost("minecraft:flint", 2),
                     new Cost("minecraft:cobblestone", 1))));

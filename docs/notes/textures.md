@@ -19,6 +19,9 @@ changed into `src/main/resources/assets/concord/textures`.
   (`north` in the model, turned by `facing` in the blockstate); their other faces are `*_side`, a
   shut plate with an orange or green band.
 - `tools/textures/wrench.py`: the wrench's icon, a plain iron spanner (a placeholder: drawn from a pixel map).
+- `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
+  dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
+  left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
 
 Still vanilla placeholders: kinetic parts, the firebox, flues, pipes, tanks, the well head, the
 mine, the stamp battery, the irrigation channel, table legs. Farmland's in-between looks are

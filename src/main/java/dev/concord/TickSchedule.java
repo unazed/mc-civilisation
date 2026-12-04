@@ -32,7 +32,7 @@ import java.util.function.IntSupplier;
  *
  * <p>Offsets over the 100-tick pass: each settlement's pass its own (from its id), Town Hall rooms
  * 25, research 50; the economy's prune 60 of 2400. Over a
- * second: liquids' half-second 3 and 13, power's check 4 and 14, heat 7, liquids' second 18. Power
+ * second: liquids' half-second 3 and 13, power's check 4 and 14, heat 7, the soil view 11, liquids' second 18. Power
  * syncs every other tick. Block entities' own once-a-second jobs run in their own tick, before
  * these (blower 3, pump 7, wheel and windmill 0).
  *
@@ -92,6 +92,8 @@ public final class TickSchedule {
     public static final Cadence POWER_SYNC = Cadence.of(2, 0);
     /** Power: what's overstrained breaks, and the stress view goes to players looking. */
     public static final Cadence POWER_CHECK = Cadence.of(10, 4);
+    /** The soil view goes to players holding the soil probe. */
+    public static final Cadence SOIL_VIEW = Cadence.of(20, 11);
 
     // ---- the steps, in order ----
 
@@ -107,7 +109,8 @@ public final class TickSchedule {
             new Step("settlements", EVERY_TICK, TickSchedule::settlements),
             new Step("heat", HEAT, dev.concord.heat.Heat::step),
             new Step("liquids", EVERY_TICK, dev.concord.liquid.Liquids::step),
-            new Step("power", EVERY_TICK, dev.concord.power.Power::tick));
+            new Step("power", EVERY_TICK, dev.concord.power.Power::tick),
+            new Step("soil view", SOIL_VIEW, dev.concord.settlement.Soils::view));
 
     public static void register(IEventBus bus) {
         bus.addListener(LevelTickEvent.Post.class, e -> {

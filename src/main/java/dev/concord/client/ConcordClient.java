@@ -151,6 +151,7 @@ public final class ConcordClient {
         }
         boolean inWorld = mc.player != null && mc.screen == null;
         if (inWorld) StressView.readout(mc);
+        if (inWorld) SoilView.readout(mc);
 
         while (OPEN_ADMIN.consumeClick()) {
             if (inWorld) PacketDistributor.sendToServer(new RequestAdminPayload(AdminScreen.lastPath()));

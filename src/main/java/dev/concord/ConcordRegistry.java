@@ -457,6 +457,7 @@ public final class ConcordRegistry {
                         out.accept(ASH);
                         out.accept(ConcordRegistry.THERMOMETER);
                         out.accept(ConcordRegistry.PRESSURE_GAUGE);
+                        out.accept(ConcordRegistry.SOIL_PROBE);
                         out.accept(ConcordRegistry.WRENCH);
                         MINERALS.values().forEach(out::accept);
                         CRUSHED.values().forEach(out::accept);
@@ -593,6 +594,9 @@ public final class ConcordRegistry {
     /** Reads a flue's pressure and flow, a firebox's draught, or the smoke in the air. Made at the Workbench once Baking is researched. */
     public static final DeferredItem<dev.concord.item.PressureGaugeItem> PRESSURE_GAUGE = ITEMS.register("pressure_gauge",
             () -> new dev.concord.item.PressureGaugeItem(new Item.Properties().stacksTo(1)));
+
+    /** Held, shows every settlement plot round by its soil's water, and the aimed one's numbers above the hotbar. Made at the Workbench once Plumbing is researched. */
+    public static final DeferredItem<Item> SOIL_PROBE = ITEMS.register("soil_probe", () -> new Item(new Item.Properties().stacksTo(1)));
 
     /** Turns a block to a side picked on the face it's used on, or sneaking, opens and closes that side's connection (block/Wrenchable). */
     public static final DeferredItem<dev.concord.item.WrenchItem> WRENCH = ITEMS.register("wrench",

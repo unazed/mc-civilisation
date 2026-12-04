@@ -75,6 +75,16 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
   its plots share that, needed or not. The pipe's valve and the pump's speed set how much.
 - Placeholder recipe (2 bricks, a clay ball) and vanilla terracotta.
 
+### The soil probe (`SoilView`, in Plumbing)
+
+- Held, every settlement plot within 12 blocks (4 up or down) is tinted by its level: tan dry (1 to
+  2), olive damp (3), green moist (4 to 5, full growth), teal wet (6), blue sodden (7). The aimed
+  plot's line above the hotbar: level and growth, the nearest wet channel and water, the level water
+  or the climate holds it at, what it loses a day. Aimed farmland that's no farm's says so.
+- `Soils.view` (`TickSchedule.SOIL_VIEW`, once a second, only for players holding it): one pass over
+  the box finds the plots, wet channels and water, then each plot takes its nearest as its tick
+  would (`SoilViewPayload`). The tint reads the level from the client's own block state.
+
 ### Humidity and flat worlds
 
 - Humidity is a survey view on the claim map (`Soils.map`).
@@ -85,4 +95,5 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
 
 ### Later
 
-Water in baking, field crates. (Drinking water at the Town Hall is built: economy.md.)
+Water in baking, field crates. Fertility (the owner's someday pile, not designed): nutrients a crop
+uses up, given back by fallow years, rotation or manure; the probe would show it. (Drinking water at the Town Hall is built: economy.md.)

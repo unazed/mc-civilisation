@@ -70,6 +70,7 @@ public final class WorldOverlay {
         } else {
             PlacementGhost.render(pose, buffers, mc);
             WrenchView.render(pose, buffers, mc);
+            SoilView.render(pose, buffers, mc);
         }
         if (!onTop && ClientState.bordersOn() && ClientState.borders().payload() != null
                 && ClientState.borders().payload().dimension().equals(dim)) {

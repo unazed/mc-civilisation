@@ -348,6 +348,9 @@ public final class ConcordNetwork {
         registrar.playToClient(FlueViewPayload.TYPE, FlueViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.setFlues(payload)));
 
+        registrar.playToClient(SoilViewPayload.TYPE, SoilViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.SoilView.set(payload)));
+
         registrar.playToClient(StressPayload.TYPE, StressPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.setStress(payload)));
 

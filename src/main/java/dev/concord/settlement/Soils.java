@@ -133,6 +133,68 @@ public final class Soils {
         return true;
     }
 
+    /** How far round a player holding the soil probe its plots are shown (blocks, across and up or down). */
+    private static final int VIEW_RANGE = 12, VIEW_HEIGHT = 4, VIEW_MOST = 2048;
+
+    /** Players holding the soil probe: every settlement plot round them, as it stands (the soil view). */
+    public static void view(ServerLevel level) {
+        for (ServerPlayer p : level.players()) {
+            if (!p.getMainHandItem().is(dev.concord.ConcordRegistry.SOIL_PROBE.get())
+                    && !p.getOffhandItem().is(dev.concord.ConcordRegistry.SOIL_PROBE.get())) continue;
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, survey(level, p.blockPosition()));
+        }
+    }
+
+    /**
+     * The settlement plots round a place, each with what waters it. One pass over the box (the plots'
+     * reach out to a channel's range beyond them) finds the plots, the wet channels and the water;
+     * each plot then takes its nearest, as its tick would. Unloaded columns are left out.
+     */
+    static dev.concord.network.SoilViewPayload survey(ServerLevel level, BlockPos at) {
+        int pad = Math.max(dev.concord.block.ChannelBlock.RANGE, Soil.reach(1)), r = VIEW_RANGE + pad;
+        java.util.List<BlockPos> plots = new java.util.ArrayList<>(), channels = new java.util.ArrayList<>(), waters = new java.util.ArrayList<>();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int x = at.getX() + dx, z = at.getZ() + dz;
+                if (!level.hasChunkAt(p.set(x, at.getY(), z))) continue;
+                boolean inner = Math.abs(dx) <= VIEW_RANGE && Math.abs(dz) <= VIEW_RANGE;
+                for (int dy = -VIEW_HEIGHT - 1; dy <= VIEW_HEIGHT + 1; dy++) {
+                    net.minecraft.world.level.block.state.BlockState s = level.getBlockState(p.set(x, at.getY() + dy, z));
+                    if (s.getBlock() instanceof dev.concord.block.ChannelBlock && s.getValue(dev.concord.block.ChannelBlock.WET)) channels.add(p.immutable());
+                    else if (s.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) waters.add(p.immutable());
+                    else if (inner && Math.abs(dy) <= VIEW_HEIGHT && s.getBlock() instanceof net.minecraft.world.level.block.FarmBlock
+                            && plots.size() < VIEW_MOST && ours(level, p)) plots.add(p.immutable());
+                }
+            }
+        }
+        int speed = level.getGameRules().getInt(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING);
+        java.util.List<dev.concord.network.SoilViewPayload.Plot> out = new java.util.ArrayList<>();
+        for (BlockPos plot : plots) {
+            Soil.Climate c = climate(level, plot);
+            // As Soils.water and Soils.channel look: water level with it or a block up, a channel a block up or down.
+            int water = nearest(waters, plot, 0, 1, c.reach()), channel = nearest(channels, plot, -1, 1, dev.concord.block.ChannelBlock.RANGE);
+            net.minecraft.world.level.block.state.BlockState above = level.getBlockState(plot.above());
+            boolean growing = above.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop && !crop.isMaxAge(above);
+            double loss = Soil.drink(thirst(above.getBlock()), growing) + c.evaporation();
+            out.add(new dev.concord.network.SoilViewPayload.Plot(plot, level.getBlockState(plot).getValue(net.minecraft.world.level.block.FarmBlock.MOISTURE),
+                    c.held(water), water, channel, (int) Math.round(Soil.litresADay(loss, speed))));
+        }
+        return new dev.concord.network.SoilViewPayload(out);
+    }
+
+    /** The nearest of these to a plot (blocks, the larger of the two ways across) so far up or down from it, within reach; 0 if none. */
+    private static int nearest(java.util.List<BlockPos> of, BlockPos plot, int below, int above, int reach) {
+        int best = 0;
+        for (BlockPos q : of) {
+            int dy = q.getY() - plot.getY();
+            if (dy < below || dy > above) continue;
+            int d = Math.max(Math.abs(q.getX() - plot.getX()), Math.abs(q.getZ() - plot.getZ()));
+            if (d >= 1 && d <= reach && (best == 0 || d < best)) best = d;
+        }
+        return best;
+    }
+
     /** A crop about to grow on a settlement's plot only does as often as its soil's water lets it. */
     public static void onGrow(net.neoforged.neoforge.event.level.block.CropGrowEvent.Pre event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
