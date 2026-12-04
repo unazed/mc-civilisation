@@ -128,7 +128,7 @@ public class MachineMenu extends AbstractContainerMenu {
             case OVEN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(ConcordRegistry.FLOUR.get())));
             case FIREBOX -> addSlot(new MachineSlot(slots, 0, 17, middle(kind) - 22, st -> dev.concord.settlement.Fuels.burn(st.getItem()) > 0));
         }
-        if (kind == Kind.FIREBOX) addSlot(new MachineSlot(slots, 1, 17, middle(kind) + 22, st -> false));
+        if (kind == Kind.FIREBOX) addSlot(new MachineSlot(slots, 1, 17, middle(kind) + 20, st -> false));
         else addSlot(new MachineSlot(slots, 1, 116, middle(kind), st -> false));
         machineSlots = this.slots.size();
         if (!locked) {
@@ -203,6 +203,19 @@ public class MachineMenu extends AbstractContainerMenu {
     /** A reading from the machine's data (an oven: 1 °C, 2 its least °C; a firebox: 1 °C, 2 g/h, 3 air in 0.1 g/s, 4 choke %, 5 the direction it heats, 6 lit, 7 what it heats in °C). */
     public int reading(int i) {
         return data.get(i);
+    }
+
+    /** A firebox's Rake button. */
+    public static final int RAKE = 0;
+
+    /** The screen's buttons: raking a firebox's grate into its ash slot (its own machine only: a workshop's is its workers' to rake). */
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id == RAKE && kind == Kind.FIREBOX && !locked && machine instanceof dev.concord.block.FireboxBlockEntity f) {
+            f.rake(Double.MAX_VALUE);
+            return true;
+        }
+        return super.clickMenuButton(player, id);
     }
 
     @Override

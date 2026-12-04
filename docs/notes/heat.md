@@ -51,13 +51,18 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   it is (`effective()`), its dry value worked back through 10% moisture. Air sets how fast a fuel
   burns, so burn time follows the draught; a grate needs 50% more air than the burning itself
   takes (`Fuel.EXCESS_AIR`), which goes up the flue with the rest and cools the gas.
-- The firebox (`FireboxBlock`, after Baking): fuel and ash slots; 6 g/s of air on its own, less what
+- The firebox (`FireboxBlock`, after Baking): fuel and ash slots; 9 g/s of air on its own (6 to burn with, 3 excess), less what
   ash chokes (2 kg chokes it, 90% at most); kindles from its own fire or what kindles easily; heats
-  what touches it. Ash (`concord:ash`) is raked out with a shovel or by a workshop worker.
+  what touches it. Ash (`concord:ash`) is raked out with a shovel, its screen's Rake button (its own machine only) or by a workshop worker.
   It's brick, hot inside and cooler outside: an inside body joined through the lining (40 W/K) to
   a shell that loses to the room by convection and radiation (`Heat.shellLoss`). Past 1000 °C it
   cracks, whole to broken in a minute; a brick mends a quarter. Its recipe `burning.json` is a
   BURN effort.
+- Where the numbers sit (planks or coal, outdoors at 15 °C; logs about 100 °C under, peat 200 °C):
+  a bare firebox 450 °C inside (shell 140 °C), 3 m of chimney the same, 5 m 500 °C, 10 m 600 °C;
+  an oven on it reaches 180 °C in 9 to 13 min and holds it while baking; a hand blower 850 °C;
+  past the brick's 1000 °C takes a shaft blower near 1000 Pa under 10 m. Set by `AIR`, the
+  grate's loss (`FlueGraph.GRATE_LOSS`), the lining and `Fuel.EXCESS_AIR`.
 - The oven has no fuel slot and sits on a firebox: bakes at 180 °C or more, 200 kJ a loaf, about
   28 s a loaf once hot.
 - `heat/Readings`: 150 points over 3 game hours, in memory, sent as `HeatReadingPayload` (kinds

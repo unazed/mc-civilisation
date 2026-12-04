@@ -30,7 +30,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         arrowY = middle;
         // An oven's flame sits under its flour; a firebox's between its fuel and ash.
         flameX = menu.kind() == MachineMenu.Kind.FIREBOX ? 18 : FLAME_X;
-        flameY = menu.kind() == MachineMenu.Kind.FIREBOX ? middle - 4 : middle + 20;
+        flameY = menu.kind() == MachineMenu.Kind.FIREBOX ? middle : middle + 20;
         imageHeight = menu.locked() ? MachineMenu.bottom(menu.kind()) + 8 : inv + 82;
         inventoryLabelY = inv - 11;
         inventoryLabelX = (imageWidth - 176) / 2 + 8;
@@ -46,13 +46,28 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
 
     /** The firebox's chart, in screen coordinates. */
     private dev.concord.client.ui.Rect chartRect() {
-        return new dev.concord.client.ui.Rect(leftPos + 8, topPos + MachineMenu.chartY() + 3, imageWidth - 16, MachineMenu.CHART_H - 6);
+        return new dev.concord.client.ui.Rect(leftPos + 8, topPos + MachineMenu.chartY() + 9, imageWidth - 16, MachineMenu.CHART_H - 13);
     }
+
+    /** A firebox's Rake button, on its grate's row (its own machine only). */
+    private dev.concord.client.ui.FlatButton rake;
+    private static final int RAKE_W = 34, ROW = 11;
 
     @Override
     protected void init() {
         super.init();
         if (charted()) ClientState.refresh("heat", menu.pos());
+        rake = null;
+        if (menu.kind() == MachineMenu.Kind.FIREBOX && !menu.locked()) {
+            rake = addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.firebox.rake"), b -> {
+                if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MachineMenu.RAKE);
+            }).bounds(leftPos + imageWidth - 8 - RAKE_W, topPos + 18, RAKE_W, 12).build());
+        }
+    }
+
+    /** How many reading rows a firebox shows now: fire, burning, air, grate, and its draught and what it heats when it has them. */
+    private int rows() {
+        return 4 + (menu.reading(8) != -1000 ? 1 : 0) + (menu.reading(5) >= 0 ? 1 : 0);
     }
 
     @Override
@@ -132,7 +147,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         if (charted()) g.fill(x + 7, y + MachineMenu.chartY(), x + imageWidth - 7, y + MachineMenu.chartY() + MachineMenu.CHART_H, 0xFF1B1B1B);
         Slot out = menu.output();
         for (Slot s : menu.slots) {
-            if (s == out) StockpileScreen.inset(g, x + s.x - 5, y + s.y - 5, 26, 26);
+            if (s == out && menu.kind() != MachineMenu.Kind.FIREBOX) StockpileScreen.inset(g, x + s.x - 5, y + s.y - 5, 26, 26);
             else StockpileScreen.inset(g, x + s.x - 1, y + s.y - 1, 18, 18);
         }
         if (menu.kind() != MachineMenu.Kind.FIREBOX) {
@@ -191,38 +206,55 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         }
     }
 
-    /** A firebox's readings beside its slots: its fire, what it burns, its air, what it heats, its grate in words. */
+    private static final int DIM_LABEL = 0x707070, VALUE = 0x202020, AMBER = 0x8A5A00;
+    private static final String[] LABELS = {"fire", "burning", "air", "draught", "heating", "grate"};
+
+    /** A firebox's readings beside its slots, a label and its value a row: fire, burning, air, its draught and what it heats when it has them, how far its grate is choked. */
     private void readings(GuiGraphics g) {
-        int x = 40, y = 18;
+        int x = READ_X, y = 18, vx = valueX();
         int state = menu.reading(6);
-        Component fire = state == 1 ? Component.translatable("concord.firebox.fire", menu.reading(1))
-                : Component.translatable(state == 2 ? "concord.firebox.too_cold" : "concord.firebox.out", menu.reading(1));
-        g.drawString(font, fire, x, y, state == 1 ? 0x202020 : LABEL, false);
-        y += 11;
-        g.drawString(font, Component.translatable("concord.firebox.burning", String.format(java.util.Locale.ROOT, "%.1f", menu.reading(2) / 1000.0)), x, y, LABEL, false);
-        y += 11;
-        g.drawString(font, Component.translatable("concord.firebox.air", String.format(java.util.Locale.ROOT, "%.1f", menu.reading(3) / 10.0)), x, y, LABEL, false);
-        y += 11;
-        if (menu.reading(8) != -1000) {
-            g.drawString(font, Component.translatable("concord.firebox.draught", menu.reading(8), menu.reading(9)), x, y, LABEL, false);
-            y += 11;
-        }
+        y = row(g, x, vx, y, "fire", Component.translatable(state == 1 ? "concord.firebox.fire" : state == 2 ? "concord.firebox.too_cold" : "concord.firebox.out", menu.reading(1)),
+                state == 1 ? VALUE : LABEL);
+        y = row(g, x, vx, y, "burning", Component.translatable("concord.firebox.burning", String.format(java.util.Locale.ROOT, "%.1f", menu.reading(2) / 1000.0)), VALUE);
+        y = row(g, x, vx, y, "air", Component.translatable("concord.firebox.air", String.format(java.util.Locale.ROOT, "%.1f", menu.reading(3) / 10.0)), VALUE);
+        if (menu.reading(8) != -1000) y = row(g, x, vx, y, "draught", Component.translatable("concord.firebox.draught", menu.reading(8), menu.reading(9)), VALUE);
         int dir = menu.reading(5);
         if (dir >= 0 && minecraft != null && minecraft.level != null) {
             var at = menu.pos().relative(net.minecraft.core.Direction.values()[dir]);
-            Component name = minecraft.level.getBlockState(at).getBlock().getName();
-            g.drawString(font, Component.translatable("concord.firebox.heating", name, menu.reading(7)), x, y, LABEL, false);
-        } else {
-            g.drawString(font, Component.translatable("concord.firebox.heating_nothing"), x, y, LABEL, false);
+            y = row(g, x, vx, y, "heating", Component.translatable("concord.firebox.heating", minecraft.level.getBlockState(at).getBlock().getName(), menu.reading(7)), VALUE);
         }
-        y += 11;
         int choke = menu.reading(4);
-        String key = choke < 5 ? "clear" : choke < 25 ? "ashy" : choke < 60 ? "choking" : "choked";
-        g.drawString(font, Component.translatable("concord.firebox.grate." + key), x, y, choke >= 25 ? 0x8A5A00 : LABEL, false);
+        row(g, x, vx, y, "grate", grate(), choke >= 25 ? AMBER : VALUE);
+    }
+
+    private static final int READ_X = 44;
+
+    /** Where the readings' values start: past the widest label. */
+    private int valueX() {
+        int vx = READ_X;
+        for (String l : LABELS) vx = Math.max(vx, READ_X + font.width(Component.translatable("concord.firebox.label." + l)) + 10);
+        return vx;
+    }
+
+    /** How far the grate's choked. */
+    private Component grate() {
+        return Component.translatable("concord.firebox.grate", menu.reading(4));
+    }
+
+    private int row(GuiGraphics g, int x, int vx, int y, String label, Component value, int colour) {
+        g.drawString(font, Component.translatable("concord.firebox.label." + label), x, y, DIM_LABEL, false);
+        g.drawString(font, value, vx, y, colour, false);
+        return y + ROW;
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (rake != null) {
+            // On the grate's row (the last), straight after its words; there's something to rake once an ash item's worth is on the grate.
+            rake.setX(leftPos + valueX() + font.width(grate()) + 6);
+            rake.setY(topPos + 18 + (rows() - 1) * ROW - 2);
+            rake.active = menu.reading(4) >= 25;
+        }
         super.render(g, mouseX, mouseY, partialTick);
         if (charted()) {
             mx = mouseX;

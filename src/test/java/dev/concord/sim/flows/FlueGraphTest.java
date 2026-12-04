@@ -36,7 +36,7 @@ class FlueGraphTest {
     void aChimneyDrawsAFewGramsASecond() {
         double a = air(5, 0.2, 1, 900, false);
         System.out.println("5 m of 0.2 m at 900 K: " + a * 1000 + " g/s");
-        assertTrue(a > 0.004 && a < 0.012, "" + a);
+        assertTrue(a > 0.008 && a < 0.016, "" + a);
     }
 
     @Test

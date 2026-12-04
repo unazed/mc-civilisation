@@ -223,6 +223,14 @@ public final class Chart {
             }
             double ys = niceStep(max - min, 3);
             double ymin = Math.floor(min / ys) * ys, ymax = Math.ceil(max / ys) * ys;
+            // Never finer than the labels can say: a step whose ends read the same ("445", "445") is
+            // widened to the next round one until they differ, so a grid line is always a whole label apart.
+            for (int i = 0; i < 12 && pane.axis().apply(ymin).equals(pane.axis().apply(ymin + ys)); i++) {
+                ys = niceStep(ys * 1.01, 1);
+                ymin = Math.floor(min / ys) * ys;
+                ymax = Math.ceil(max / ys) * ys;
+            }
+            if (ymax <= ymin) ymax = ymin + ys;
             if (pane.fromZero()) ymin = Math.max(0, ymin);
 
             g.fill(pr.x(), pr.y(), pr.right(), pr.bottom(), 0x40000000);

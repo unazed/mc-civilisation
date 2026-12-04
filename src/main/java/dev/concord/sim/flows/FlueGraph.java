@@ -20,22 +20,25 @@ import java.util.function.LongPredicate;
  * network and where everything is in it.
  */
 public final class FlueGraph {
-    /** A grate: a short wide opening with a loss that grows as ash chokes it (the game scales it). */
-    public static final double GRATE_BORE = 0.15, GRATE_LOSS = 650;
+    /**
+     * A grate: a short wide opening with a loss that grows as ash chokes it (the game scales it). Set so
+     * 5 m of chimney draws about 12 g/s: a third more than an open grate's 9, so a flue is worth building.
+     */
+    public static final double GRATE_BORE = 0.15, GRATE_LOSS = 200;
     /** The gaps round a firebox's door: under pressure it leaks smoke out, under suction a little air in. */
     public static final double MOUTH_BORE = 0.03, MOUTH_LOSS = 30;
     private static final int SPACING = 8;
 
     /**
      * A damper plate's loss coefficient at an opening (0 to 1): about 0.5 wide open, climbing steeply
-     * as it closes (½ open about 200, ¼ about 1800, so a fire on it gets roughly 87% and 50% of its
-     * air); infinite shut.
+     * as it closes (½ open about 60, ¼ about 540, so a fire on it gets roughly 87% and 50% of its
+     * air: it's set against the grate's loss, and goes with it); infinite shut.
      */
     public static double damper(double open) {
         if (open >= 1) return 0;
         if (open <= 0) return Double.POSITIVE_INFINITY;
         double r = (1 - open) / open;
-        return 0.5 + 200 * r * r;
+        return 0.5 + 60 * r * r;
     }
 
     /** A flue cell: its bore (m) and how far its damper is open (0 to 1). */
