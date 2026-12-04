@@ -53,8 +53,9 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   `FluePortBlock` (crosses a wall) and a firebox on any face but its mouth. Sneak with an empty hand
   steps its damper in quarters (dampers in a run add up). A pipe end vents through the face opposite
   its one neighbour, if open.
-- Networks are built from fireboxes with a flue beside them (on a flue change and every 30 s; an
-  unchanged one carries on) and stepped a second before Heat. The fire holds its node at the
+- Networks are built from fireboxes with a flue beside them (on placing or breaking a flue, port
+  or firebox, a damper stepped, a cell a flue opens into going open to shut or back
+  (`Flues.neighbour`), and every 30 s; an unchanged one carries on) and stepped a second before Heat. The fire holds its node at the
   firebox's temperature; the grate's flow is the fire's air; the exhaust's heat goes up the flue.
   Hot gas is light, so a chimney draws by itself, and a cold one smokes until it warms. Pipe walls
   cool the gas and warm their room.
@@ -77,4 +78,4 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
 Steam (boilers, safety valves, engines at 5 to 10%), the kiln, coke ovens and coal gas, firebrick
 and steel fireboxes, the rest of the ore chain. Heat as a market good and district heating: not for
 a long while. Lag plan: only things that matter are nodes, pipe runs collapse to one link, heat
-steps once a second, fluids every tick, unloaded chunks freeze.
+steps once a second, fluids every tick, unloaded chunks freeze (a flue network with any of its cells or fireboxes unloaded waits as it is).

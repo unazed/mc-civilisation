@@ -110,13 +110,13 @@ public class PumpBlock extends dev.concord.power.KineticBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
         super.onPlace(state, level, pos, old, moving);
-        dev.concord.liquid.Liquids.touched(level);
+        if (!old.is(this) || old.getValue(FACING) != state.getValue(FACING)) dev.concord.liquid.Liquids.touched(level);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moving) {
         super.onRemove(state, level, pos, now, moving);
-        dev.concord.liquid.Liquids.touched(level);
+        if (!now.is(this)) dev.concord.liquid.Liquids.touched(level);
     }
 
     @Override

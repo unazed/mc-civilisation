@@ -303,4 +303,29 @@ class FluidNetworkTest {
         for (int i = 0; i < 20 * 30; i++) f.step(0.05);
         assertTrue(f.flow(spill) > 0.5, "" + f.flow(spill));
     }
+
+    @Test
+    void aJunctionRebuiltSmallerKeepsItsPressureNotItsMass() {
+        // A pipe fed from a tank 3 m up, stepped until it settles, as the game runs it.
+        FluidNetwork a = new FluidNetwork(Fluid.WATER);
+        int tank = a.tank(1, 3, 5), j = a.junction(8 * 0.002, 0);
+        a.mass(tank, 2000);
+        a.pipe(tank, j, 4, 0.05);
+        for (int i = 0; i < 20 * 60; i++) a.step(0.05);
+        double held = a.pressure(j);
+        // A pipe broken nearby: the same cell is rebuilt as a junction of a shorter run.
+        FluidNetwork b = new FluidNetwork(Fluid.WATER);
+        int k = b.junction(5 * 0.002, 0);
+        b.pressure(k, held);
+        assertEquals(held, b.pressure(k), 1e-3);
+        assertTrue(b.gauge(k) < 1e5, "a rebuild mustn't burst it: " + b.gauge(k));
+    }
+
+    @Test
+    void anEmptyJunctionRebuiltStaysEmpty() {
+        FluidNetwork b = new FluidNetwork(Fluid.WATER);
+        int k = b.junction(0.01, 0);
+        b.pressure(k, -1e12);
+        assertEquals(0, b.mass(k), 1e-12);
+    }
 }

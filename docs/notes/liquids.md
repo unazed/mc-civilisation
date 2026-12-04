@@ -11,7 +11,14 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   `data/<ns>/concord/fluid/*.json`).
 - Stepped every tick (0.05 s). Rebuilt when something in it changes and every 30 s; a network whose
   signature is unchanged carries on as it was. Open ends are part of the signature.
-- Pipes are always full (no air pockets). A rebuild carries each key junction's mass over by cell.
+- What rebuilds: placing or breaking a pipe, port, tank, pump, intake, well head or channel (guarded
+  with `old.is(this)`, so property changes don't), a pump turned, a valve stepped, and a cell an end
+  could spill into going open to shut or back (`Liquids.neighbour`, from `PipeBlock.updateShape`:
+  crops, farmland and flowing water beside a pipe don't). An intake's depth is read again each
+  second and only moves its node's pressure; it rebuilds only when it goes dry or gets wet.
+- Pipes are always full (no air pockets). A rebuild carries each key junction's pressure over by cell
+  (`FluidNetwork.pressure(node, Pa)`), not its mass: a liquid junction's pressure goes with mass over
+  its own full mass, so the same kilograms in a smaller junction read gigapascals and burst pipes.
 - Tanks keep what they hold in their block entities, written back bottom up every second.
 - An end in the air spills, one way: it can't draw. So does a pump's outlet with nothing on it.
 - A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`).
@@ -78,5 +85,5 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 - A drained store takes real-world days to refill at these numbers.
 - A pipe's burst can pick no block when the over-pressure sits beside a pump, tank or port.
-- Rebuilds carry junction mass, not pressure: a junction whose volume changed can spike.
+- Rebuilds don't carry pipe flows yet, so every changed network restarts still.
 - Still to come: cisterns, the solar still, fluid slots in machines, the washing table, steam.

@@ -231,6 +231,18 @@ public final class FluidNetwork {
         nodes.get(node).mass = Math.max(0, kg);
     }
 
+    /**
+     * Sets a closed volume's pressure now (Pa absolute), by what it holds: what a junction read before a
+     * rebuild. Carry this, not the mass: a liquid junction's pressure goes with mass over its own full
+     * mass, so the same kilograms in a smaller volume would read gigapascals.
+     */
+    public void pressure(int node, double pascals) {
+        Node n = nodes.get(node);
+        if (n.kind != Kind.JUNCTION) return;
+        n.mass = Math.max(0, fluid.gas() ? pascals * n.volume / (fluid.gasConstant() * n.temperature)
+                : n.mass0 * (1 + (pascals - n.pRef) / fluid.bulkModulus()));
+    }
+
     // ---- reading ----
 
     public int nodes() {

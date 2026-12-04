@@ -35,7 +35,8 @@ must be easy to spot. All numbers are placeholders.
   of another takes its axis. A see-through ghost shows where one would go, red where it can't
   (`client/PlacementGhost`).
 - Couplings (`Coupling`): each belongs to its input side and joins the far axle only while locked;
-  `Power.couple` decides each tick before the step. `ClutchBlock`: right-click toggles; engages
+  `Power.couple` decides each tick before the step, summing slip torques by part before putting them
+  on (two clutches on one shaft both count). `ClutchBlock`: right-click toggles; engages
   slipping (700 N·m across) and locks when the speeds meet; locked, it slips again past capacity, so
   it's a torque limiter below the cogwheel's 800. `FreewheelBlock`: lets go when power would flow
   back into its input, locks when the input catches the output. Each change holds 10 ticks.
@@ -67,7 +68,8 @@ gaps, strays, anything solid inside), sneak-right-click to take it apart. Paddle
 `WheelBlockEntity`, their cells left empty for water.
 
 - Every second each ring cell is read: the water's speed along the wheel's tangent (flowing 2 m/s,
-  falling adds 4 m/s down, a river biome's still water 0.4 m/s). Each wet paddle pushes
+  falling adds 4 m/s down, a river biome's still water 0.4 m/s: one current for the whole wheel, along the longer way the
+  water reaches from the first wet paddle, its sense fixed by where the wheel stands). Each wet paddle pushes
   100 N·s/m × r × v and drags × r², so the wheel freewheels where its rim keeps pace. Water on both
   sides cancels.
 - Falling water is also caught and carried down: its weight, 40 kg × g × r, fading as the rim nears

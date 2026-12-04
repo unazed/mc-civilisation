@@ -122,13 +122,23 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
         return new FireboxBlockEntity(pos, state);
     }
 
+    /** Set down: the flues beside it may join it now. */
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        super.onPlace(state, level, pos, old, moved);
+        if (!old.is(this)) dev.concord.heat.Flues.touched(level);
+    }
+
     /** Broken: what it held falls out. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             net.minecraft.world.Containers.dropContents(level, pos, machine.contents());
         }
-        if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
+        if (!state.is(newState.getBlock())) {
+            dev.concord.settlement.Workshops.changed();
+            dev.concord.heat.Flues.touched(level);
+        }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

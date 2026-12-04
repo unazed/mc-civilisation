@@ -54,14 +54,25 @@ public final class Flues {
 
     private static final Map<ResourceKey<Level>, List<Net>> NETS = new HashMap<>();
     private static final Map<ResourceKey<Level>, Long> BUILT = new HashMap<>();
+    /** Every cell a flue's end was asked about at the last build, and whether it was open then. */
+    private static final Map<ResourceKey<Level>, Map<Long, Boolean>> WATCH = new HashMap<>();
 
     public static void touched(Level level) {
         if (!level.isClientSide) BUILT.remove(level.dimension());
     }
 
+    /** A block beside a flue changed: only a cell a flue's end opens into, going from open to shut or back, rebuilds. */
+    public static void neighbour(Level level, BlockPos at, BlockState now) {
+        if (level.isClientSide) return;
+        Map<Long, Boolean> m = WATCH.get(level.dimension());
+        Boolean was = m == null ? null : m.get(cell(at));
+        if (was != null && was == now.isCollisionShapeFullBlock(level, at)) touched(level);
+    }
+
     static void clear() {
         NETS.clear();
         BUILT.clear();
+        WATCH.clear();
     }
 
     public static void register(net.neoforged.bus.api.IEventBus bus) {
@@ -112,12 +123,14 @@ public final class Flues {
         }
         List<Net> out = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
+        Map<Long, Boolean> watch = new HashMap<>();
+        WATCH.put(level.dimension(), watch);
         for (BlockPos f : Heat.bodies(level)) {
             if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity)) continue;
             ArrayDeque<BlockPos> queue = new ArrayDeque<>();
             for (Direction d : Direction.values()) {
                 BlockPos q = f.relative(d);
-                if (joins(level, f, q) && flue(level.getBlockState(q)) && seen.add(cell(q))) queue.add(q);
+                if (level.isLoaded(q) && joins(level, f, q) && flue(level.getBlockState(q)) && seen.add(cell(q))) queue.add(q);
             }
             if (queue.isEmpty()) continue;
             Map<Long, FlueGraph.Cell> cells = new HashMap<>();
@@ -146,7 +159,10 @@ public final class Flues {
             n.fireboxes = fires;
             n.b = FlueGraph.build(cells, fronts, c -> {
                 BlockPos q = pos(c);
-                return level.isLoaded(q) && !level.getBlockState(q).isCollisionShapeFullBlock(level, q);
+                if (!level.isLoaded(q)) return false;
+                boolean open = !level.getBlockState(q).isCollisionShapeFullBlock(level, q);
+                watch.put(c, open);
+                return open;
             }, ambient);
             n.sig = signature(cells, fronts, n.b.vents.keySet());
             Net same = bySig.get(n.sig);
@@ -166,6 +182,12 @@ public final class Flues {
             out.add(n);
         }
         return out;
+    }
+
+    private static boolean loaded(ServerLevel level, Net n) {
+        for (BlockPos f : n.fireboxes.values()) if (!level.isLoaded(f)) return false;
+        for (long c : n.b.cellOf.values()) if (!level.isLoaded(pos(c))) return false;
+        return true;
     }
 
     private static String signature(Map<Long, FlueGraph.Cell> cells, Map<Long, Long> fronts, Set<Long> vents) {
@@ -197,6 +219,8 @@ public final class Flues {
         }
         for (Net n : nets) {
             var net = n.b.net;
+            // Any of it unloaded: it waits as it is (asking an unloaded chunk for a block loads it).
+            if (!loaded(level, n)) continue;
             boolean gone = false;
             for (var e : n.fireboxes.entrySet()) {
                 if (!(level.getBlockEntity(e.getValue()) instanceof FireboxBlockEntity fb)) {

@@ -59,11 +59,30 @@ public final class Liquids {
         /** Each run of irrigation channels by its key (its least cell), and the run each channel cell is in. */
         final Map<Long, List<Long>> channels = new HashMap<>();
         final Map<Long, Long> channelAt = new HashMap<>();
+        /** Every intake it reached, standing in water or not, by its cell. */
+        final Map<Long, BlockPos> intakes = new HashMap<>();
+    }
+
+    /**
+     * The water over each intake, read again: a deeper or shallower column only moves its node's
+     * pressure; one going dry, or a dry one getting wet, is another network.
+     */
+    private static boolean intakes(ServerLevel level, Net n) {
+        for (var e : n.intakes.entrySet()) {
+            if (!level.isLoaded(e.getValue())) continue;
+            double h = head(level, e.getValue());
+            Integer node = n.b.intake.get(e.getKey());
+            if ((node != null) != (h > 0)) return true;
+            if (node != null) n.b.net.gauge(node, h);
+        }
+        return false;
     }
 
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ANCHORS = new HashMap<>();
     private static final Map<ResourceKey<Level>, List<Net>> NETS = new HashMap<>();
     private static final Map<ResourceKey<Level>, Long> BUILT = new HashMap<>();
+    /** Every cell a pipe end was asked about at the last build, and whether it was open then. */
+    private static final Map<ResourceKey<Level>, Map<Long, Boolean>> WATCH = new HashMap<>();
     /** Each well head's readings (by dimension and cell: m down to the water, drawing L/s, refilling L/s), and what it drew last second (kg/s). */
     private static final Map<String, dev.concord.heat.Readings> WELL_READINGS = new HashMap<>();
     private static final Map<String, Double> DRAWING = new HashMap<>();
@@ -78,6 +97,7 @@ public final class Liquids {
             ANCHORS.clear();
             NETS.clear();
             BUILT.clear();
+            WATCH.clear();
             Wells.clear();
             WELL_READINGS.clear();
             DRAWING.clear();
@@ -99,6 +119,22 @@ public final class Liquids {
 
     public static void touched(Level level) {
         if (!level.isClientSide) BUILT.remove(level.dimension());
+    }
+
+    /**
+     * A block beside a pipe changed. Only a cell an end could spill into matters, and only when it
+     * goes from open to shut or back: crops growing, farmland drying and water flowing don't rebuild.
+     * (Pipes, tanks, pumps and the rest rebuild from their own placing and breaking.)
+     */
+    public static void neighbour(Level level, BlockPos at, BlockState now) {
+        if (level.isClientSide) return;
+        Map<Long, Boolean> m = WATCH.get(level.dimension());
+        Boolean was = m == null ? null : m.get(cell(at));
+        if (was != null && was != open(level, at, now)) touched(level);
+    }
+
+    private static boolean open(net.minecraft.world.level.BlockGetter level, BlockPos at, BlockState s) {
+        return !s.isCollisionShapeFullBlock(level, at) && !pipe(s);
     }
 
     private static long cell(BlockPos p) {
@@ -161,7 +197,7 @@ public final class Liquids {
 
     private static List<Net> build(ServerLevel level, List<Net> old) {
         // What the old networks held goes back to their tanks first, and their pipes' contents are kept by cell.
-        Map<Long, Double> pipeMass = new HashMap<>(), channelMass = new HashMap<>();
+        Map<Long, Double> pipePressure = new HashMap<>(), channelMass = new HashMap<>();
         Map<String, Net> bySig = new HashMap<>();
         if (old != null) for (Net n : old) {
             writeBack(level, n);
@@ -172,14 +208,16 @@ public final class Liquids {
                 if (node == null) continue;
                 for (long c : e.getValue()) channelMass.put(c, n.b.net.mass(node) / e.getValue().size());
             }
-            // A key cell reads as its own junction: keep what it holds.
+            // A key cell reads as its own junction: keep its pressure (its volume can change with the layout).
             for (var e : n.b.at.entrySet()) {
                 Long c = n.b.cellOf.get(e.getValue()[0]);
-                if (e.getKey().equals(c)) pipeMass.put(c, n.b.net.mass(e.getValue()[0]));
+                if (e.getKey().equals(c)) pipePressure.put(c, n.b.net.pressure(e.getValue()[0]));
             }
         }
         List<Net> out = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
+        Map<Long, Boolean> watch = new HashMap<>();
+        WATCH.put(level.dimension(), watch);
         for (BlockPos anchor : new ArrayList<>(ANCHORS.getOrDefault(level.dimension(), Set.of()))) {
             if (seen.contains(cell(anchor)) || !level.isLoaded(anchor)) continue;
             Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
@@ -283,6 +321,7 @@ public final class Liquids {
                 tanks.put(fc, new PipeGraph.Tank(floor.getY(), col.size(), mass, mass > 0 ? heat / mass : 288.15, sh));
             }
             Map<Long, PipeGraph.Intake> intakes = new HashMap<>();
+            n.intakes.putAll(intakeBlocks);
             for (var e : intakeBlocks.entrySet()) {
                 double h = head(level, e.getValue());
                 if (h > 0) intakes.put(e.getKey(), new PipeGraph.Intake(h, seaShares(level, e.getValue(), fluid), dev.concord.heat.Heat.ambient(level, e.getValue())));
@@ -344,8 +383,9 @@ public final class Liquids {
             n.b = PipeGraph.build(fluid, pipes, vessels, tankCells, intakes, pumps, wells, wetPipes, c -> {
                 BlockPos q = pos(c);
                 if (!level.isLoaded(q)) return false;
-                BlockState o = level.getBlockState(q);
-                return !o.isCollisionShapeFullBlock(level, q) && !pipe(o);
+                boolean open = open(level, q, level.getBlockState(q));
+                watch.put(c, open);
+                return open;
             }, dev.concord.heat.Heat.ambient(level, anchor));
             // Open ends too: one shut in by a block, or opened again, is another network.
             n.sig = signature(fid, pipes, tanks.keySet(), n.columns, intakes) + new java.util.TreeSet<>(pumps.keySet()) + new java.util.TreeMap<>(n.wet)
@@ -364,8 +404,8 @@ public final class Liquids {
                 continue;
             }
             for (var e : n.b.at.entrySet()) {
-                Double m = pipeMass.get(e.getKey());
-                if (m != null && n.b.cellOf.get(e.getValue()[0]) != null && n.b.cellOf.get(e.getValue()[0]).equals(e.getKey())) n.b.net.mass(e.getValue()[0], m);
+                Double p = pipePressure.get(e.getKey());
+                if (p != null && e.getKey().equals(n.b.cellOf.get(e.getValue()[0]))) n.b.net.pressure(e.getValue()[0], p);
             }
             out.add(n);
         }
@@ -377,7 +417,8 @@ public final class Liquids {
         StringBuilder b = new StringBuilder(fluid).append('|');
         new java.util.TreeMap<>(pipes).forEach((c, v) -> b.append(c).append(':').append(v.bore()).append('/').append(v.open()).append(';'));
         new java.util.TreeSet<>(tanks).forEach(t -> b.append('T').append(t).append('x').append(columns.get(t).size()).append(';'));
-        new java.util.TreeMap<>(intakes).forEach((c, v) -> b.append('I').append(c).append(':').append(v.pascals()).append(';'));
+        // Only whether an intake stands in water: how deep is read again each second (intakes(), below).
+        new java.util.TreeSet<>(intakes.keySet()).forEach(c -> b.append('I').append(c).append(';'));
         return b.toString();
     }
 
@@ -431,7 +472,7 @@ public final class Liquids {
                 writeBack(level, n);
                 channels(level, n);
                 record(level, n);
-                if (wells(level, n)) touched(level);
+                if (wells(level, n) | intakes(level, n)) touched(level);
             }
             if (now % 10 == 0) {
                 spills(level, n);

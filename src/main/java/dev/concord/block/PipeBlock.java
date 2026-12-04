@@ -102,20 +102,20 @@ public class PipeBlock extends Block implements net.minecraft.world.level.block.
         if (state.getValue(BlockStateProperties.WATERLOGGED)) {
             level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
         }
-        if (level instanceof Level l) dev.concord.liquid.Liquids.touched(l);
+        if (level instanceof Level l) dev.concord.liquid.Liquids.neighbour(l, otherPos, other);
         return state.setValue(SIDES.get(side), joins(level, pos, side));
     }
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
-        dev.concord.liquid.Liquids.touched(level);
+        if (!old.is(this)) dev.concord.liquid.Liquids.touched(level);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         super.onRemove(state, level, pos, newState, moved);
-        dev.concord.liquid.Liquids.touched(level);
+        if (!newState.is(this)) dev.concord.liquid.Liquids.touched(level);
     }
 
     /** Sneaking with an empty hand steps the valve: open, ¾, ½, ¼, shut, open again. Otherwise a pipe is built on like any block. */

@@ -53,6 +53,8 @@ public final class Power {
         /** Clutches and freewheels met in the last rebuilds, and what each is in the middle of. */
         final Set<Long> couplings = new LinkedHashSet<>();
         final Map<Long, Slip> slips = new HashMap<>();
+        /** Parts a slipping coupling pushed on last tick: let go of if none pushes on them this tick. */
+        Set<Long> pushed = new HashSet<>();
     }
 
     /** A coupling's state between ticks: ticks left before it may change again, the slip's first sign, and why it slips. */
@@ -242,6 +244,8 @@ public final class Power {
      * keeps the momentum (Network.join), so locking at equal speeds is seamless.
      */
     private static void couple(ServerLevel level, Grid g) {
+        // Torques are summed by part over every coupling first: one part can have two clutches on it.
+        Map<Long, Double> torques = new HashMap<>();
         for (java.util.Iterator<Long> it = g.couplings.iterator(); it.hasNext(); ) {
             long id = it.next();
             BlockPos c = BlockPos.of(id);
@@ -258,7 +262,6 @@ public final class Power {
             if (nc == null) continue;
             if (!cp.active(s)) {
                 g.slips.remove(id);
-                nc.external(id, 0);
                 continue;
             }
             Direction far = cp.input(s).getOpposite();
@@ -267,7 +270,6 @@ public final class Power {
             BlockState qs = qb == null ? null : level.getBlockState(q);
             if (qb == null || !qb.axle(qs, far.getOpposite())) {
                 // Nothing beyond: a clutch has nothing to slip against.
-                nc.external(id, 0);
                 if (!cp.joined(s) && !cp.oneWay() && st.hold == 0) set(level, c, s, cp, st, true);
                 continue;
             }
@@ -304,9 +306,18 @@ public final class Power {
                 continue;
             }
             double tau = slip == 0 ? 0 : -cp.capacity() * Math.signum(slip);
-            nc.external(id, tau);
-            nq.external(qid, -tau / r);
+            torques.merge(id, tau, Double::sum);
+            torques.merge(qid, -tau / r, Double::sum);
         }
+        for (long p : g.pushed) {
+            Network n = g.byPos.get(p);
+            if (n != null && !torques.containsKey(p)) n.external(p, 0);
+        }
+        torques.forEach((p, tau) -> {
+            Network n = g.byPos.get(p);
+            if (n != null) n.external(p, tau);
+        });
+        g.pushed = new HashSet<>(torques.keySet());
     }
 
     private static void set(ServerLevel level, BlockPos c, BlockState s, Coupling cp, Slip st, boolean on) {

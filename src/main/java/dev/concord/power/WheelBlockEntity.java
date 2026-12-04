@@ -185,6 +185,37 @@ public class WheelBlockEntity extends KineticBlockEntity {
         }
     }
 
+    /** The river's current here (m/s), found once: along its longer stretch of water. */
+    private Vec3 current;
+
+    /**
+     * One current for every paddle, as a river has: so a wheel dipped in it turns, while one sunk
+     * whole, lying flat or set with its axle along the stream feels it cancel. The game's rivers
+     * have no flow, so it runs along the longer way the water reaches from here, and which way
+     * along it is fixed by where the wheel stands.
+     */
+    private Vec3 current(ServerLevel level, BlockPos at) {
+        if (current == null) {
+            int x = reach(level, at, Direction.EAST) + reach(level, at, Direction.WEST);
+            int z = reach(level, at, Direction.SOUTH) + reach(level, at, Direction.NORTH);
+            BlockPos h = getBlockPos();
+            int sign = (((h.getX() >> 6) * 31 + (h.getZ() >> 6)) & 1) == 0 ? 1 : -1;
+            current = x >= z ? new Vec3(sign * RIVER, 0, 0) : new Vec3(0, 0, sign * RIVER);
+        }
+        return current;
+    }
+
+    private static int reach(ServerLevel level, BlockPos from, Direction d) {
+        int n = 0;
+        BlockPos.MutableBlockPos p = from.mutable();
+        while (n < 32) {
+            p.move(d);
+            if (!level.isLoaded(p) || !level.getFluidState(p).is(FluidTags.WATER)) break;
+            n++;
+        }
+        return n;
+    }
+
     private void sample(ServerLevel level) {
         Direction.Axis axis = axis();
         BlockPos hub = getBlockPos();
@@ -205,7 +236,8 @@ public class WheelBlockEntity extends KineticBlockEntity {
         }
         for (int[] d : Wheel.ring(radius)) {
             BlockPos p = Wheel.at(hub, axis, d[0], d[1]);
-            if (!level.isLoaded(p)) continue; // a paddle in an unloaded chunk counts as dry
+            // A paddle in an unloaded chunk counts as dry (its flow reads its neighbours too).
+            if (!level.hasChunksAt(p.offset(-1, 0, -1), p.offset(1, 0, 1))) continue;
             FluidState fs = level.getFluidState(p);
             if (!fs.is(FluidTags.WATER)) continue;
             Vec3 rel = Vec3.atLowerCornerOf(p.subtract(hub));
@@ -219,7 +251,7 @@ public class WheelBlockEntity extends KineticBlockEntity {
                 falling = fs.hasProperty(FlowingFluid.FALLING) && fs.getValue(FlowingFluid.FALLING);
                 if (falling) v = v.add(0, -FALL, 0);
             } else if (level.getBiome(p).is(BiomeTags.IS_RIVER)) {
-                v = t.scale(RIVER); // rivers are still water in the game: a weak current past the paddles
+                v = current(level, p); // rivers are still water in the game: a weak current past the paddles
             }
             double tq = K * r * v.dot(t);
             // Falling water is caught and carried down: its weight turns the wheel. That's most of an
