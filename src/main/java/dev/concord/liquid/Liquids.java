@@ -75,6 +75,7 @@ public final class Liquids {
     public static void register(net.neoforged.bus.api.IEventBus bus) {
         bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
             GRIDS.clear();
+            LooseChannels.clear();
             Wells.clear();
             WellDraws.clear();
         });
@@ -212,6 +213,7 @@ public final class Liquids {
             }
         }
         if (second) {
+            LooseChannels.wet(level);
             g.stale.addAll(WellDraws.risen(level, nets));
             dev.concord.heat.Flues.sendView(level);
             WellDraws.record(level, g.anchors);

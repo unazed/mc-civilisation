@@ -76,6 +76,14 @@ public final class LiquidReadouts {
                         String.format(Locale.ROOT, "%.0f", most), String.format(Locale.ROOT, "%.1f", net.level(trough) * 100));
             }
         }
+        // A run no network reaches: what it kept, and that nothing feeds it. Any channel at all reads, even dry.
+        double[] loose = LooseChannels.reading(level, pos);
+        boolean channel = level.getBlockState(pos).getBlock() instanceof dev.concord.block.ChannelBlock;
+        if (loose != null || channel) {
+            double kg = loose == null ? 0 : loose[0], cells = loose == null ? 1 : loose[1], full = cells * dev.concord.block.ChannelBlock.CAPACITY;
+            return Component.translatable("concord.channel.loose", name, String.format(Locale.ROOT, "%.0f", kg),
+                    String.format(Locale.ROOT, "%.0f", full), String.format(Locale.ROOT, "%.1f", kg / full * dev.concord.block.ChannelBlock.DEPTH * 100));
+        }
         return null;
     }
 

@@ -148,7 +148,7 @@ final class LiquidGraphs {
      * are kept by place. One built from the same as an old one is that one, carrying on.
      */
     static List<LiquidNet> build(ServerLevel level, List<BlockPos> anchors, Collection<BlockPos> allAnchors, Collection<LiquidNet> old) {
-        Map<Long, Double> pipeFilled = new HashMap<>(), channelMass = new HashMap<>();
+        Map<Long, Double> pipeFilled = new HashMap<>(), channelMass = new HashMap<>(), fromOld = new HashMap<>();
         Map<String, LiquidNet> bySig = new HashMap<>();
         Map<String, Double> flows = new HashMap<>();
         Set<Long> wasWet = new HashSet<>();
@@ -164,7 +164,7 @@ final class LiquidGraphs {
             for (var e : n.channels.entrySet()) {
                 Integer node = n.b.tank.get(e.getKey());
                 if (node == null) continue;
-                for (long c : e.getValue()) channelMass.put(c, n.b.net.mass(node) / e.getValue().size());
+                for (long c : e.getValue()) fromOld.put(c, n.b.net.mass(node) / e.getValue().size());
             }
             // A key cell reads as its own junction: keep how full it is, not its mass (its volume can change
             // with the layout, and its pressure goes with the one over the other).
@@ -173,6 +173,9 @@ final class LiquidGraphs {
                 if (e.getKey().equals(c)) pipeFilled.put(c, n.b.net.filled(e.getValue()[0]));
             }
         }
+        // Runs no network reached hold their water too (LooseChannels): one that reaches them now takes it in.
+        LooseChannels.shares(level, channelMass);
+        channelMass.putAll(fromOld);
         List<LiquidNet> out = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
         PipeFlood.World world = c -> standing(level, pos(c));
@@ -371,6 +374,10 @@ final class LiquidGraphs {
             carry(n, flows);
             out.add(n);
         }
+        // What the old networks' runs held that no new one reaches is kept loose, not lost.
+        Set<Long> taken = new HashSet<>();
+        for (LiquidNet n : out) taken.addAll(n.channelAt.keySet());
+        LooseChannels.settle(level, taken, fromOld);
         return out;
     }
 

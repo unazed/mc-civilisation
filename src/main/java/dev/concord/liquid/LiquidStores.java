@@ -54,7 +54,7 @@ public final class LiquidStores {
             n.b.net.mass(node, held - take);
             return take;
         }
-        return 0;
+        return LooseChannels.take(level, channel, share); // a run cut off from its supply still has what it held
     }
 
     /**
