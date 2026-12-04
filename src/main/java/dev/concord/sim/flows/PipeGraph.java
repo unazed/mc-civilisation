@@ -43,8 +43,10 @@ public final class PipeGraph {
 
     /**
      * A column of tank cells: its floor cell's height, how many cells tall, and what it holds now (kg, K,
-     * shares); and whether a pipe meets it at the pipe's own height (a tank's wall: one over the water
-     * pours in and draws nothing) or at its floor wherever it touches (a shallow trough).
+     * shares); and whether it's a tank (a pipe meets it at the foot of the cell it touches, or its top
+     * from above) or a shallow trough (a pipe beside it meets it at the pipe's middle, from above at the
+     * pipe's foot, from below at the floor). Either way a pipe that meets it over the water pours in
+     * and draws nothing: a free outfall (FluidNetwork.port).
      */
     public record Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area, boolean ports, boolean overflows) {
         public Tank(double floorY, double height, double mass, double kelvin, double[] shares, double area, boolean ports) {
@@ -68,14 +70,18 @@ public final class PipeGraph {
     }
 
     /**
-     * How far over its tank's floor a pipe (or a pump's stub) at `from` meets the tank cell `at` (m):
-     * the foot of the cell from the side or below (so a pipe on a tank's lowest block drains all of
-     * it, softened from the pipe's middle), its top from above. 0 for a trough.
+     * How far over its tank's floor a pipe (or a pump's stub) at `from` meets the tank cell `at` (m).
+     * A tank: the foot of the cell from the side or below (so a pipe on a tank's lowest block drains
+     * all of it, softened from the pipe's middle), its top from above. A trough (a channel run, its
+     * floor part way up its block): the pipe's middle from the side, so one spilling into a shallow
+     * channel pours over its water rather than hanging a column of water into it; the foot of the
+     * pipe from above; the floor from below.
      */
-    private static double port(Map<Long, Tank> tanks, Map<Long, Long> tankCells, long from, long at) {
+    static double port(Map<Long, Tank> tanks, Map<Long, Long> tankCells, long from, long at) {
         Tank t = tanks.get(tankCells.get(at));
-        if (t == null || !t.ports()) return 0;
-        double y = y(at) + (y(from) > y(at) ? 1 : 0);
+        if (t == null) return 0;
+        double y = t.ports() ? y(at) + (y(from) > y(at) ? 1 : 0)
+                : y(from) > y(at) ? y(at) + 1 : y(from) < y(at) ? t.floorY() : y(from) + 0.5;
         return Math.max(0, y - t.floorY());
     }
 

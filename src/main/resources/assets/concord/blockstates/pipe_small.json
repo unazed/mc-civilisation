@@ -89,6 +89,41 @@
       "apply": {
         "model": "concord:block/pipe_small_valve_0"
       }
+    },
+    {
+      "when": {
+        "spout": "north"
+      },
+      "apply": {
+        "model": "concord:block/pipe_small_spout"
+      }
+    },
+    {
+      "when": {
+        "spout": "east"
+      },
+      "apply": {
+        "model": "concord:block/pipe_small_spout",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "spout": "south"
+      },
+      "apply": {
+        "model": "concord:block/pipe_small_spout",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "spout": "west"
+      },
+      "apply": {
+        "model": "concord:block/pipe_small_spout",
+        "y": 270
+      }
     }
   ]
 }

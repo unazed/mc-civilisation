@@ -69,7 +69,10 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
 - A shallow lined ditch, low enough to walk over. Channels side by side are a run where they're open to
   each other (set down one opens toward the channel it was set against, or the one before it; the
   wrench opens and shuts the rest: liquids.md); a pipe against
-  any block feeds it; it holds 50 kg a block and spills past that; its blocks show water (`WET`).
+  any block feeds it, as a free outfall: beside the run it meets it at the pipe's middle (the trough's
+  floor is 0.4 up its block), so it pours over shallow water and hangs no column of water off the
+  pipe, and a pipe can only draw from a run once its water's over the mouth (`PipeGraph.port`, as a
+  tank's wall). Such a pipe ends in a spout over the channel's edge (`PipeBlock.SPOUT`); it holds 50 kg a block and spills past that; its blocks show water (`WET`).
 - It waters every settlement plot within 4 blocks. Each plot's tick takes 1/32 of the water in the
   nearest wet run (`LiquidStores.takeFromChannel`), so a run holds about a minute of what it's fed and
   its plots share that, needed or not. The pipe's valve and the pump's speed set how much.

@@ -99,9 +99,14 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
         boolean wet = level.getFluidState(pos).getType() == Fluids.WATER;
         BlockState s = defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, wet);
         Direction against = context.getClickedFace().getOpposite(), near = context.getNearestLookingDirection().getOpposite();
-        if (joinsAt(level, pos, against)) return s.setValue(SIDES.get(against), true);
-        if (joinsAt(level, pos, near)) return s.setValue(SIDES.get(near), true);
-        return s;
+        if (joinsAt(level, pos, against)) return shaped(s.setValue(SIDES.get(against), true), level, pos);
+        if (joinsAt(level, pos, near)) return shaped(s.setValue(SIDES.get(near), true), level, pos);
+        return shaped(s, level, pos);
+    }
+
+    /** What its look takes from what's round it, on top of its sides (a pipe's spout over a channel); as it is by default. */
+    protected BlockState shaped(BlockState state, BlockGetter level, BlockPos pos) {
+        return state;
     }
 
     @Override
@@ -116,14 +121,14 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
         BlockPos at = pos.relative(side);
         BlockState o = level.getBlockState(at);
         BooleanProperty back = SIDES.get(side.getOpposite());
-        if (o.getBlock().getClass() == getClass() && o.getValue(back) != open) level.setBlock(at, o.setValue(back, open), 3);
+        if (o.getBlock().getClass() == getClass() && o.getValue(back) != open) level.setBlock(at, shaped(o.setValue(back, open), level, at), 3);
     }
 
     /** The wrench: opens or shuts a side, and the one on it to match. */
     @Override
     public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, Player player) {
         boolean open = !state.getValue(SIDES.get(side));
-        level.setBlock(pos, state.setValue(SIDES.get(side), open), 3);
+        level.setBlock(pos, shaped(state.setValue(SIDES.get(side), open), level, pos), 3);
         meet(level, pos, side, open);
         touched(level, pos);
         return true;
@@ -155,7 +160,7 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
     protected BlockState updateShape(BlockState state, Direction side, BlockState other, LevelAccessor level, BlockPos pos, BlockPos otherPos) {
         if (state.getValue(BlockStateProperties.WATERLOGGED)) level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         if (level instanceof Level l) neighbour(l, otherPos, other);
-        return state; // its sides are the wrench's to set
+        return shaped(state, level, pos); // its sides are the wrench's to set
     }
 
     @Override

@@ -7,6 +7,8 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 /**
@@ -21,8 +23,43 @@ public class PipeBlock extends ConduitBlock {
     /** How far the valve is open, in quarters. */
     public static final IntegerProperty VALVE = IntegerProperty.create("valve", 0, 4);
 
+    /**
+     * Which way it pours into a channel, if it does: its first side (north, east, south, west) open onto
+     * a channel ends in a spout over the channel's edge, as a free outfall does in the solver
+     * (PipeGraph.port: a pipe beside a channel meets it at its middle, over the water).
+     */
+    public enum Spout implements net.minecraft.util.StringRepresentable {
+        NONE, NORTH, EAST, SOUTH, WEST;
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    public static final EnumProperty<Spout> SPOUT = EnumProperty.create("spout", Spout.class);
+
     public PipeBlock(Properties properties, double bore) {
         super(properties, bore);
+        registerDefaultState(defaultBlockState().setValue(SPOUT, Spout.NONE));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
+        builder.add(SPOUT);
+    }
+
+    @Override
+    protected BlockState shaped(BlockState state, BlockGetter level, BlockPos pos) {
+        Spout spout = Spout.NONE;
+        for (Direction d : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+            if (state.getValue(SIDES.get(d)) && level.getBlockState(pos.relative(d)).getBlock() instanceof ChannelBlock) {
+                spout = Spout.valueOf(d.name());
+                break;
+            }
+        }
+        return state.setValue(SPOUT, spout);
     }
 
     @Override

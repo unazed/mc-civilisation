@@ -93,6 +93,40 @@ class FeedTest {
         assertTrue(dry.net.flow(dry.feed.get(c(0, 64, 0))[1]) >= -1e-9);
     }
 
+    /** A feed at x 0, a 50 mm pipe at x 1, and a four-block channel run beside it (x 2 to 5: floor 0.4 up its blocks, 0.8 m²) holding so much (kg). */
+    private static PipeGraph.Built channel(Feed feed, double kg) {
+        long run = c(2, 64, 0);
+        Map<Long, Long> cells = new HashMap<>();
+        for (int x = 2; x <= 5; x++) cells.put(c(x, 64, 0), run);
+        return PipeGraph.build(Fluid.WATER, Map.of(c(1, 64, 0), new PipeGraph.Cell(0.05, 1)),
+                Map.of(run, ChannelRuns.trough(run, 4, kg, 1000, 50, 0.25, 0)), cells, Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(c(0, 64, 0), feed), p -> false, 288);
+    }
+
+    @Test
+    void aPipeIntoAShallowChannelPoursOverItsWaterAndHangsNothing() {
+        // The pipe's middle is 10 cm over the channel's floor, its water 1 cm deep: a free outfall, at the outside's pressure, not 9 cm of water hanging off it.
+        PipeGraph.Built b = channel(new Feed(true, 0.6, 2000, 288, null), 8);
+        run(b.net, 10);
+        assertEquals(0.6, b.net.flow(b.feed.get(c(0, 64, 0))[1]), 0.02);
+        assertTrue(b.net.gauge(b.at.get(c(1, 64, 0))[0]) > -100, "" + b.net.gauge(b.at.get(c(1, 64, 0))[0]));
+    }
+
+    @Test
+    void aSinkBesideAChannelDrawsOnlyOnceItsWaterIsOverThePipe() {
+        // 5 cm deep: under the pipe's mouth, nothing to draw. 19 cm: over it, and it drains down to the mouth.
+        PipeGraph.Built low = channel(new Feed(false, 1, 1e6, 288, null), 40);
+        run(low.net, 30);
+        assertEquals(40, low.net.mass(low.tank.get(c(2, 64, 0))), 1);
+        PipeGraph.Built high = channel(new Feed(false, 1, 1e6, 288, null), 150);
+        run(high.net, 30);
+        assertEquals(1, high.net.flow(high.feed.get(c(0, 64, 0))[1]), 0.05); // over the mouth: all it asks
+        run(high.net, 300);
+        assertTrue(high.net.flow(high.feed.get(c(0, 64, 0))[1]) < 0.5, "" + high.net.flow(high.feed.get(c(0, 64, 0))[1]));
+        double left = high.net.mass(high.tank.get(c(2, 64, 0)));
+        assertEquals(60, left, 3); // down to the mouth's lower edge, 7.5 cm (the pipe's middle less its radius), throttled like a weir
+    }
+
     /** A 200 mm flue rising from y 64 to y 68, open at the bottom to a feed at y 63, its top open to the air or shut. */
     private static FlueGraph.Built chimney(Map<Long, Feed> feeds, boolean topOpen) {
         Map<Long, FlueGraph.Cell> cells = new HashMap<>();
