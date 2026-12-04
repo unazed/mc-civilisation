@@ -78,5 +78,4 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
 
 ### Later
 
-Drinking water at the Town Hall as loyalty's first amenity (about 20 L a villager a day), water in
-baking, field crates.
+Water in baking, field crates. (Drinking water at the Town Hall is built: economy.md.)

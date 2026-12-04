@@ -165,10 +165,30 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
     }
 
     /** Loyalty factors (0..1, food and pay can pass 1), time served, recent meals (each 0..1) and their bed. */
-    public record Factors(double food, double housing, long tenureTicks, PayView pay, List<Double> meals, Home home) {
+    /** A villager's needs as loyalty counts them, each 0 to 1 (food up to its cap): fed, housed, watered. */
+    public record Needs(double food, double housing, double water) {
+        public static final StreamCodec<ByteBuf, Needs> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Needs::food,
+                ByteBufCodecs.DOUBLE, Needs::housing,
+                ByteBufCodecs.DOUBLE, Needs::water,
+                Needs::new);
+    }
+
+    public record Factors(Needs needs, long tenureTicks, PayView pay, List<Double> meals, Home home) {
+        public double food() {
+            return needs.food();
+        }
+
+        public double housing() {
+            return needs.housing();
+        }
+
+        public double water() {
+            return needs.water();
+        }
+
         public static final StreamCodec<ByteBuf, Factors> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.DOUBLE, Factors::food,
-                ByteBufCodecs.DOUBLE, Factors::housing,
+                Needs.STREAM_CODEC, Factors::needs,
                 ByteBufCodecs.VAR_LONG, Factors::tenureTicks,
                 PayView.STREAM_CODEC, Factors::pay,
                 ByteBufCodecs.DOUBLE.apply(ByteBufCodecs.list()), Factors::meals,
@@ -332,8 +352,12 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             return factors.pay().factor();
         }
 
+        public double water() {
+            return factors.water();
+        }
+
         public double loyalty() {
-            return Loyalty.score(food(), housing(), pay(), output.work());
+            return Loyalty.score(food(), housing(), pay(), output.work(), water());
         }
     }
 
@@ -393,12 +417,36 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
     }
 
     /** Beds, food in servings (stored food at its portions plus leftovers), working stockpiles, meals needed a day, wages, births. */
-    public record Stats(Beds beds, double food, int stockpiles, double need, WagesView wages, BirthsView births) {
+    /** What a settlement has to eat and drink: meals in store, stockpiles, meals needed a day, fresh water at the Hall (L; under nought: no tank there). */
+    public record Larder(double food, int stockpiles, double need, double water) {
+        public static final StreamCodec<ByteBuf, Larder> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Larder::food,
+                ByteBufCodecs.VAR_INT, Larder::stockpiles,
+                ByteBufCodecs.DOUBLE, Larder::need,
+                ByteBufCodecs.DOUBLE, Larder::water,
+                Larder::new);
+    }
+
+    public record Stats(Beds beds, Larder larder, WagesView wages, BirthsView births) {
+        public double food() {
+            return larder.food();
+        }
+
+        public int stockpiles() {
+            return larder.stockpiles();
+        }
+
+        public double need() {
+            return larder.need();
+        }
+
+        public double water() {
+            return larder.water();
+        }
+
         public static final StreamCodec<ByteBuf, Stats> STREAM_CODEC = StreamCodec.composite(
                 Beds.STREAM_CODEC, Stats::beds,
-                ByteBufCodecs.DOUBLE, Stats::food,
-                ByteBufCodecs.VAR_INT, Stats::stockpiles,
-                ByteBufCodecs.DOUBLE, Stats::need,
+                Larder.STREAM_CODEC, Stats::larder,
                 WagesView.STREAM_CODEC, Stats::wages,
                 BirthsView.STREAM_CODEC, Stats::births,
                 Stats::new);
@@ -809,6 +857,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             double need = loaded ? dev.concord.settlement.Economy.mealsPerDay(level, data, s) : 0;
             WagesView wages = loaded ? dev.concord.settlement.Wages.view(level, data, s) : WagesView.EMPTY;
             int stockpiles = loaded ? Meals.stockpiles(level, data, s).size() : 0;
+            double water = !loaded || dev.concord.settlement.Water.tanks(level, data, s).isEmpty() ? -1 : dev.concord.settlement.Water.onHand(level, data, s);
             List<WorkplaceView> jobs = loaded ? dev.concord.settlement.Jobs.view(level, data, s) : List.of();
             List<BuildingView> buildings = loaded ? dev.concord.settlement.Buildings.view(level, data, s, homes) : List.of();
             List<String> policies = new ArrayList<>();
@@ -855,14 +904,14 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 PayView pay = new PayView(dev.concord.settlement.Economy.payFactor(player.server, v), slip.going(), slip.meals(), slip.basket());
                 Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now),
                         dev.concord.settlement.Births.restIn(v, now), kin);
-                villagers.add(new VillagerView(v.id(), who, new Factors(Loyalty.foodFactor(v.meals()),
-                        homes == null ? 0 : homes.housing(v.id()), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),
+                villagers.add(new VillagerView(v.id(), who, new Factors(new Needs(Loyalty.foodFactor(v.meals()),
+                        homes == null ? 0 : homes.housing(v.id()), dev.concord.settlement.Water.factor(v)), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),
                         body(level, data, v, now), work, output));
             }
             BirthsView births = dev.concord.settlement.Births.view(player.server, s);
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
             List<LinkView> links = loaded ? dev.concord.settlement.Logistics.view(level, data, s) : List.of();
-            list.add(new SettlementView(summary, new Stats(beds, food, stockpiles, need, wages, births), policies, villagers, jobs,
+            list.add(new SettlementView(summary, new Stats(beds, new Larder(food, stockpiles, need, water), wages, births), policies, villagers, jobs,
                     new Structures(buildings, links, dev.concord.settlement.Logistics.unlocked(data, s),
                             loaded ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of(),
                             loaded ? dev.concord.settlement.Logistics.nodes(level, data, s) : List.of(),

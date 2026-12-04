@@ -31,7 +31,7 @@ public final class Births {
         for (VillagerRecord v : villagers) {
             if (v.expecting()) continue;
             double loyalty = Loyalty.score(Loyalty.foodFactor(v.meals()), homes.housing(v.id()), Economy.payFactor(level.getServer(), v),
-                    Productivity.work(data, v));
+                    Productivity.work(data, v), Water.factor(v));
             eligible.add(new Adult(data, v, loyalty));
         }
         BirthModule.Streak streak = new BirthModule.Streak() {

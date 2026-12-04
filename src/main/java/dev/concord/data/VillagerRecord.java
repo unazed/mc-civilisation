@@ -16,6 +16,9 @@ public final class VillagerRecord {
     private String name;
     private long arrivedGameTime;
     private double[] meals = new double[0];
+    /** How well they were watered at their last sittings (0 to 1 each, Thirst), and when they last drank (game time; -1: never). */
+    private double[] water = new double[0];
+    private long drank = -1;
     /** Where this villager works (a farm controller, in its settlement's dimension), or null if unemployed. */
     private net.minecraft.core.BlockPos workplace;
     /** Kept at their workplace by hand: job allocation never moves them. */
@@ -194,6 +197,19 @@ public final class VillagerRecord {
         return meals.clone();
     }
 
+    public double[] water() {
+        return water.clone();
+    }
+
+    public long drank() {
+        return drank;
+    }
+
+    void setWater(double[] water, long drank) {
+        this.water = water.clone();
+        this.drank = drank;
+    }
+
     void setMeals(double[] meals) {
         this.meals = meals.clone();
     }
@@ -334,6 +350,8 @@ public final class VillagerRecord {
             m.add(e);
         }
         t.put("meals", m);
+        if (water.length > 0) t.putLongArray("water", java.util.Arrays.stream(water).mapToLong(Double::doubleToLongBits).toArray());
+        if (drank >= 0) t.putLong("drank", drank);
         if (entity != null) t.putUUID("entity", entity);
         if (workplace != null) t.putLong("workplace", workplace.asLong());
         if (pinned) t.putBoolean("pinned", true);
@@ -380,6 +398,8 @@ public final class VillagerRecord {
         double[] meals = new double[m.size()];
         for (int i = 0; i < meals.length; i++) meals[i] = m.getCompound(i).getDouble("v");
         v.meals = meals;
+        v.water = java.util.Arrays.stream(t.getLongArray("water")).mapToDouble(Double::longBitsToDouble).toArray();
+        v.drank = t.contains("drank") ? t.getLong("drank") : -1;
         if (t.hasUUID("entity")) v.entity = t.getUUID("entity");
         if (t.contains("workplace")) v.workplace = net.minecraft.core.BlockPos.of(t.getLong("workplace"));
         v.pinned = t.getBoolean("pinned");

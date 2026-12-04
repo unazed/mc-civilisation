@@ -197,6 +197,17 @@ class PumpTest {
         shut.net.displacement(sp, 1, Pumping.STIFFNESS);
         run(shut.net, 5);
         assertTrue(shut.net.head(sp) > 3e6, "" + shut.net.head(sp));
+        // With its relief valve it holds that pressure and no more, and so does the pipe past it.
+        PipeGraph.Built safe = PipeGraph.build(Fluid.WATER, pipes, Map.of(), Map.of(), Map.of(), pumps, wells, Map.of(c(0, 61, 0), head), q -> false, 288);
+        int rp = safe.pump.get(c(0, 64, 0));
+        for (int i = 0; i < 20 * 30; i++) {
+            safe.net.displacement(rp, 1, Pumping.STIFFNESS, Pumping.RELIEF);
+            safe.net.step(0.05);
+            assertTrue(safe.net.gauge(safe.net.to(rp)) < Pumping.RELIEF * 1.05, "tick " + i + ": " + safe.net.gauge(safe.net.to(rp)));
+        }
+        assertEquals(Pumping.RELIEF, safe.net.head(rp), 1);
+        assertEquals(0, safe.net.flow(rp), 0.01);
+        assertTrue(Pumping.torque(safe.net.head(rp)) < 40);
     }
 
     @Test

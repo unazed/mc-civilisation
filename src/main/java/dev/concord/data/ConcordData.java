@@ -727,6 +727,11 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    public void setVillagerWater(VillagerRecord v, double[] water, long drank) {
+        v.setWater(water, drank);
+        setDirty();
+    }
+
     public void setVillagerMeals(VillagerRecord v, double[] meals) {
         v.setMeals(meals);
         setDirty();

@@ -89,7 +89,7 @@ public final class Productivity {
         Loyalty.Effects effects = ConcordConfig.loyaltyEffects();
         for (VillagerRecord v : data.villagersOf(s)) {
             data.rollWorkDay(v, day, p);
-            double score = Loyalty.score(Loyalty.foodFactor(v.meals()), homes.housing(v.id()), Economy.payFactor(level.getServer(), v), work(data, v));
+            double score = Loyalty.score(Loyalty.foodFactor(v.meals()), homes.housing(v.id()), Economy.payFactor(level.getServer(), v), work(data, v), Water.factor(v));
             OF.put(v.id(), new Factors(Loyalty.productivity(score, effects), Fatigue.efficiency(v.fatigue(), p)));
         }
     }

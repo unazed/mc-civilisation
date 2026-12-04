@@ -409,6 +409,59 @@ class FluidNetworkTest {
     }
 
     @Test
+    void aFullTankWithAFloatValveSendsTheWaterOnUpToTheTower() {
+        // A header 20 m up feeds a tee: down into a cistern at the ground, and up to a tower 8 m up. As the game ticks it.
+        FluidNetwork w = new FluidNetwork(Fluid.WATER);
+        int header = w.tank(100, 20, 4), cistern = w.tank(1, 0, 1), tower = w.tank(1, 8, 1), tee = w.junction(0.002, 4);
+        w.floatValve(cistern);
+        w.floatValve(tower);
+        w.mass(header, 300_000);
+        w.pipe(header, tee, 20, 0.05);
+        int down = w.pipe(tee, cistern, 4, 0.05), up = w.pipe(tee, tower, 4, 0.05);
+        w.port(down, cistern, 1); // in at its top
+        double all = w.mass(header) + w.mass(tee);
+        for (int i = 0; i < 20 * 1200; i++) w.step(0.05);
+        // Both full (to within the valve's last closing), nothing run over, and nothing still going in.
+        assertTrue(w.mass(cistern) > 0.97 * 1000, "" + w.mass(cistern));
+        assertTrue(w.mass(tower) > 0.97 * 1000, "" + w.mass(tower));
+        assertEquals(0, w.spilled(cistern), 1e-9);
+        assertEquals(0, w.spilled(tower), 1e-9);
+        assertEquals(0, w.flow(down), 0.01);
+        assertEquals(0, w.flow(up), 0.01);
+        assertEquals(all, w.mass(header) + w.mass(tee) + w.mass(cistern) + w.mass(tower), 1e-3);
+        // Drawn on, the cistern's valve opens and it fills again.
+        w.mass(cistern, 500);
+        for (int i = 0; i < 20 * 600; i++) w.step(0.05);
+        assertTrue(w.mass(cistern) > 0.97 * 1000, "" + w.mass(cistern));
+        assertEquals(0, w.spilled(cistern), 1e-9);
+    }
+
+    @Test
+    void withoutAFloatValveTheLowTankRunsOver() {
+        FluidNetwork w = new FluidNetwork(Fluid.WATER);
+        int header = w.tank(100, 20, 4), cistern = w.tank(1, 0, 1), tower = w.tank(1, 8, 1), tee = w.junction(0.002, 4);
+        w.mass(header, 300_000);
+        w.pipe(header, tee, 20, 0.05);
+        int down = w.pipe(tee, cistern, 4, 0.05);
+        w.pipe(tee, tower, 4, 0.05);
+        w.port(down, cistern, 1);
+        for (int i = 0; i < 20 * 1200; i++) w.step(0.05);
+        assertTrue(w.spilled(cistern) > 100, "" + w.spilled(cistern)); // and goes on doing so
+    }
+
+    @Test
+    void aFullTankStillGivesThroughItsFloatValve() {
+        // Full to the brim, a pipe from its floor to a tank below: the valve stops what comes in, not what goes out.
+        FluidNetwork w = new FluidNetwork(Fluid.WATER);
+        int high = w.tank(1, 10, 1), low = w.tank(100, 0, 4);
+        w.floatValve(high);
+        w.mass(high, 1000);
+        w.pipe(high, low, 11, 0.05);
+        for (int i = 0; i < 20 * 600; i++) w.step(0.05);
+        assertEquals(0, w.level(high), 0.01);
+    }
+
+    @Test
     void fillingThroughATopPortTakesTheHeadToReachIt() {
         // A feed tank whose surface stands 1.5 m up, piped to a port 3 m up an almost empty tank beside it.
         FluidNetwork w = new FluidNetwork(Fluid.WATER);

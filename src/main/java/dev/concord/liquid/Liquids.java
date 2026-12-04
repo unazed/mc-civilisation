@@ -558,7 +558,7 @@ public final class Liquids {
             if (at == null || !(level.getBlockEntity(at) instanceof dev.concord.block.PumpBlockEntity pe)) continue;
             int pipe = e.getValue();
             double set = dev.concord.sim.flows.Pumping.set(pe.turning(), rho) * dev.concord.sim.flows.Pumping.suction(pe.feel(net.gauge(net.from(pipe)), DT), rho);
-            net.displacement(pipe, set, dev.concord.sim.flows.Pumping.STIFFNESS);
+            net.displacement(pipe, set, dev.concord.sim.flows.Pumping.STIFFNESS, dev.concord.sim.flows.Pumping.RELIEF);
         }
     }
 
@@ -686,6 +686,51 @@ public final class Liquids {
             return take;
         }
         return 0;
+    }
+
+    /**
+     * Fresh water in the tank columns these blocks are part of (kg): water with no more salt than
+     * `fresh` (a mass share). A column is counted once however many of its blocks are named.
+     */
+    public static double freshIn(ServerLevel level, java.util.Collection<BlockPos> tanks, double fresh) {
+        double kg = 0;
+        for (int[] at : freshNodes(level, tanks, fresh)) kg += NETS.get(level.dimension()).get(at[0]).b.net.mass(at[1]);
+        return kg;
+    }
+
+    /** Takes so much fresh water from those columns, from each by what it holds; what came (kg). */
+    public static double drawFresh(ServerLevel level, java.util.Collection<BlockPos> tanks, double fresh, double kg) {
+        List<int[]> nodes = freshNodes(level, tanks, fresh);
+        double held = 0;
+        for (int[] at : nodes) held += NETS.get(level.dimension()).get(at[0]).b.net.mass(at[1]);
+        double share = held <= 0 ? 0 : Math.min(1, Math.max(0, kg) / held);
+        if (share <= 0) return 0;
+        for (int[] at : nodes) {
+            var net = NETS.get(level.dimension()).get(at[0]).b.net;
+            net.mass(at[1], net.mass(at[1]) * (1 - share));
+        }
+        return held * share;
+    }
+
+    /** The fresh-water tank columns among some blocks, each once: its network's place in the list and its node. */
+    private static List<int[]> freshNodes(ServerLevel level, java.util.Collection<BlockPos> tanks, double fresh) {
+        List<int[]> out = new ArrayList<>();
+        List<Net> nets = NETS.getOrDefault(level.dimension(), List.of());
+        Set<Long> seen = new HashSet<>();
+        for (BlockPos p : tanks) {
+            for (int i = 0; i < nets.size(); i++) {
+                Net n = nets.get(i);
+                Integer node = tankNode(n, p);
+                if (node == null) continue;
+                if (seen.add((long) i << 32 | node) && n.fluid.equals("water")) {
+                    Fluid f = Fluids.get(n.fluid);
+                    int salt = f == null ? -1 : f.share("salt");
+                    if (salt < 0 || n.b.net.share(node, salt) <= fresh) out.add(new int[]{i, node});
+                }
+                break;
+            }
+        }
+        return out;
     }
 
     /** A real tank's node at a block (not a channel run's, which the network keeps as one too), or null. */

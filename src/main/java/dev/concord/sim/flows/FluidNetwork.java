@@ -36,6 +36,8 @@ public final class FluidNetwork {
     private static final class Node {
         Kind kind;
         double z, volume, area, height, mass, mass0, pRef, gauge, temperature, heat, held = Double.NaN, spilled;
+        /** A tank whose inlets shut as it fills (a float valve). */
+        boolean floats;
         double source, sourceT;
         /** What it carries, as shares of its mass; a fixed node's are what it lets in; and its source's. */
         double[] shares, sourceShares;
@@ -47,7 +49,7 @@ public final class FluidNetwork {
         /** A resistance that goes with the flow itself (Pa a kg/s), on top of its friction: water seeping through ground. */
         double linear;
         /** A positive-displacement pump's: the flow it's set to (kg/s) and how little it gives way to pressure (Pa a kg/s). */
-        double pumpSet, pumpStiff;
+        double pumpSet, pumpStiff, relief = Double.POSITIVE_INFINITY;
         /** Lets flow only from a to b (a check valve, or an open end that spills but can't draw). */
         boolean oneWay;
         /** Where it meets the tank at one of its ends (portAtA: at a, else at b): so far over the tank's floor (m). 0: at the floor. */
@@ -171,15 +173,25 @@ public final class FluidNetwork {
      * something gives. Stiffness 0 takes it out.
      */
     public void displacement(int pipe, double kgPerSecond, double stiffness) {
+        displacement(pipe, kgPerSecond, stiffness, Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * The same with a relief valve: once its push would pass so much (Pa) the valve lifts and lets
+     * the rest of what it moves back round to its inlet, so it holds that pressure and no more,
+     * whatever is shut ahead of it.
+     */
+    public void displacement(int pipe, double kgPerSecond, double stiffness, double relief) {
         Pipe p = pipes.get(pipe);
         p.pumpSet = kgPerSecond;
         p.pumpStiff = stiffness;
+        p.relief = relief > 0 ? relief : Double.POSITIVE_INFINITY;
     }
 
     /** The pressure a pump puts across its pipe now (Pa): its boost, and a displacement pump's push at its last flow. */
     public double head(int pipe) {
         Pipe p = pipes.get(pipe);
-        return p.boost + p.pumpStiff * (p.pumpSet - p.flow);
+        return p.boost + Math.min(p.relief, p.pumpStiff * (p.pumpSet - p.flow));
     }
 
     /** Sets a fixed node's pressure over the outside's at its height (Pa): a well's water rising and falling. */
@@ -211,6 +223,27 @@ public final class FluidNetwork {
     public void shares(int node, double[] shares) {
         Node n = nodes.get(node);
         for (int i = 0; i < n.shares.length; i++) n.shares[i] = i < shares.length ? Math.max(0, Math.min(1, shares[i])) : 0;
+    }
+
+    /** The last of a tank's depth over which its float valve closes, as a share of it. */
+    public static final double FLOAT = 0.02;
+
+    /**
+     * Gives a tank a float valve (a cistern's ball-cock) on every pipe into it: as the water nears
+     * its top the valve closes, over the last {@link #FLOAT} of its depth, and full it takes nothing
+     * more, so what's behind it backs up and goes elsewhere (up to a tank higher still) and nothing
+     * runs over. Water still leaves by the same pipes. Without one a full tank spills what it's fed.
+     */
+    public void floatValve(int tank) {
+        if (nodes.get(tank).kind != Kind.TANK) throw new IllegalArgumentException("not a tank");
+        nodes.get(tank).floats = true;
+    }
+
+    /** How far a tank's float valve is open (1: wide, or it has none; 0: shut). */
+    private double floatOpen(Node n) {
+        if (n.kind != Kind.TANK || !n.floats) return 1;
+        double max = fluid.density() * n.area * n.height;
+        return max <= 0 ? 0 : Math.max(0, Math.min(1, (max - n.mass) / (FLOAT * max)));
     }
 
     /**
@@ -497,6 +530,21 @@ public final class FluidNetwork {
             lift[j] = fluid.density() * Fluid.G * Math.max(0, q.port - depth);
             if (cover[j] <= 0 && only[j] == 0) only[j] = -leaves[j]; // in the air: it only pours in
         }
+        // Float valves: how far the one at each end is open to what comes in; shut, the pipe only lets
+        // out of that tank, and with nothing it may then do (shut both ways) it's closed for the step.
+        double[] openA = new double[m], openB = new double[m];
+        boolean[] closed = new boolean[m];
+        for (int j = 0; j < m; j++) {
+            Pipe q = pipes.get(j);
+            openA[j] = floatOpen(nodes.get(q.a));
+            openB[j] = floatOpen(nodes.get(q.b));
+            for (int end = 0; end < 2; end++) {
+                if ((end == 0 ? openA[j] : openB[j]) > 0) continue;
+                int out = end == 0 ? 1 : -1; // the way flow leaves that tank
+                if (only[j] == 0) only[j] = out;
+                else if (only[j] != out) closed[j] = true;
+            }
+        }
         boolean changed = false, last = false;
         for (int round = 0; ; round++) {
             changed = false;
@@ -507,8 +555,9 @@ public final class FluidNetwork {
             }
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
-                if (q.open <= 0) {
+                if (q.open <= 0 || closed[j]) {
                     alpha[j] = beta[j] = resist[j] = openAlpha[j] = openBeta[j] = 0;
+                    if (closed[j]) est[j] = 0;
                     continue;
                 }
                 double dens = Math.abs(est[j]) < 1e-12 ? (rho[q.a] + rho[q.b]) / 2 : rho[est[j] >= 0 ? q.a : q.b];
@@ -517,6 +566,9 @@ public final class FluidNetwork {
                 double k = q.minor + (q.open < 1 ? 1 / (q.open * q.open) - 1 : 0);
                 // A port the water only part covers lets less out, as a valve part open would.
                 if (cover[j] > 0 && cover[j] < 1 && est[j] * leaves[j] > 0) k += 1 / (cover[j] * cover[j]) - 1;
+                // A float valve part shut throttles what comes in through it.
+                double valve = est[j] > 0 ? openB[j] : est[j] < 0 ? openA[j] : 1;
+                if (valve > 0 && valve < 1) k += 1 / (valve * valve) - 1;
                 double r = (fm * q.length / q.diameter + k * Math.abs(est[j])) / (2 * dens * q.area * q.area) + q.linear;
                 // What's in it weighs by its temperature alone (a gas): against the outside's pressure, which
                 // falls with height as air of one density, a gas weighed by its own pressure too came out
@@ -525,12 +577,18 @@ public final class FluidNetwork {
                         : Math.abs(est[j]) < 1e-12 ? (weighs(nodes.get(q.a)) + weighs(nodes.get(q.b))) / 2 : weighs(nodes.get(est[j] >= 0 ? q.a : q.b));
                 double weight = heavy * Fluid.G * (nodes.get(q.b).z - nodes.get(q.a).z);
                 // A displacement pump's push, k(set − Q), is linear in the flow: its k goes in with the resistance.
-                openBeta[j] = 1 / (inert / dt + r + q.pumpStiff);
+                // Past its relief valve's pressure it pushes with that and no more, however little flows.
+                double stiff = q.pumpStiff, push = q.pumpStiff * q.pumpSet;
+                if (stiff > 0 && stiff * (q.pumpSet - est[j]) > q.relief) {
+                    stiff = 0;
+                    push = q.relief;
+                }
+                openBeta[j] = 1 / (inert / dt + r + stiff);
                 // Water rushing in to close a gap is stopped by it: its momentum is spent in the gap's collapse,
                 // not kept for a hammer blow of a megapascal on the pipe being filled again (softened on purpose).
                 int into = q.flow >= 0 ? q.b : q.a;
                 double moving = breaks[into] && !held[into] && shortOf[into] > 0 ? 0 : q.flow;
-                openAlpha[j] = openBeta[j] * (inert / dt * moving + p[q.a] - p[q.b] + leaves[j] * lift[j] - weight + q.boost + q.pumpStiff * q.pumpSet);
+                openAlpha[j] = openBeta[j] * (inert / dt * moving + p[q.a] - p[q.b] + leaves[j] * lift[j] - weight + q.boost + push);
                 beta[j] = shut[j] ? 0 : openBeta[j];
                 alpha[j] = shut[j] ? 0 : openAlpha[j];
                 resist[j] = r;

@@ -205,6 +205,7 @@ public final class PipeGraph {
         for (var e : tanks.entrySet()) {
             Tank t = e.getValue();
             int n = net.tank(t.area(), t.floorY(), t.height());
+            if (t.ports()) net.floatValve(n); // a real tank (not a channel run, which runs over)
             net.mass(n, t.mass());
             net.temperature(n, t.kelvin());
             if (t.shares() != null) net.shares(n, t.shares());

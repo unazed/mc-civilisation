@@ -41,6 +41,11 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   pressure there (so a pump has to lift the water that high), and nothing is drawn out. Across the
   port's own width it's throttled like a weir, so an overflow pipe settles the tank at itself.
   Channels are troughs: pipes meet them at their floor.
+- A tank has a float valve on every pipe into it (`FluidNetwork.floatValve`, set by `PipeGraph` on
+  real tanks, not channel runs): it closes over the last 2% of the tank's depth, and full the tank
+  takes nothing more, so the water backs up and goes on to a tank higher up and nothing runs over.
+  Water still leaves by the same pipes. Before it a full tank spilt what it was fed without a sign,
+  and a tower over a full cistern never filled.
 - An end in the air spills, one way: it can't draw. So does a pump's outlet with nothing on it.
 - A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`).
 
@@ -65,8 +70,9 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   against. In the solver it's `FluidNetwork.displacement`: a push k(set − Q) with k 6 MPa a kg/s,
   so a little slips back with pressure.
 - Torque follows pressure, not speed: Δp × displacement ÷ 2π ÷ 0.85, about 0.92 N·m a metre of
-  lift. A shut valve loads the shaft; whichever is weaker gives, the pipe (its rating) or the shaft
-  (150 N·m, about 1.6 MPa).
+  lift. It has a relief valve at 400 kPa (`Pumping.RELIEF`, 40 m of lift, about 37 N·m): against
+  something shut (its tanks full, a valve closed) it holds that and turns on. Without one a shut
+  valve took it to megapascals in a second and burst the pipe (the owner found it filling tanks).
 - Suction: full flow up to 6 m of lift, none past 8. It goes by the inlet's pressure averaged over
   a second (`Pumping.felt`, kept by `PumpBlockEntity.feel`): fed back raw, a tick's kick from its
   own change of flow switched it off and on every tick. To lift further, put the pump lower.

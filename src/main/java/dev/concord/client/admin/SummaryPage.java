@@ -72,6 +72,12 @@ public final class SummaryPage implements Page {
         }
         int perDay = data.get().mealsPerDay();
         y = row(g, ui, left, vx, y, "food", food(s, perDay), WHITE);
+        // Fresh water at the Hall's tanks, and how long it lasts at 20 L a villager a day.
+        double water = s.stats().water();
+        Component watered = water < 0 ? Component.translatable("concord.screen.admin.water.none")
+                : n == 0 ? Component.translatable("concord.screen.admin.water.litres", Math.round(water))
+                : Component.translatable("concord.screen.admin.water.days", Math.round(water), fmt(dev.concord.sim.Thirst.days(water, n)));
+        y = row(g, ui, left, vx, y, "water", watered, water < 0 || n > 0 && dev.concord.sim.Thirst.days(water, n) < 0.5 ? AMBER : WHITE);
         y = births(g, ui, left, vx, y, s, days(s, perDay));
         y += 6;
         int beds = s.beds().total();

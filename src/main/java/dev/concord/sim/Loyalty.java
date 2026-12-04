@@ -2,13 +2,16 @@ package dev.concord.sim;
 
 /**
  * Loyalty from its factors. Weights follow the design doc: food 30, housing 25, pay 25,
- * work 10, amenities 10, capped at 110. Amenities don't exist yet and count as fully met, so a
- * fed, housed, paid, employed villager sits at 100. Plain Java, unit tested.
+ * work 10, amenities 10, capped at 110. The first amenity is drinking water (Thirst), 4 of the
+ * 10; the rest don't exist yet and count as fully met, so a fed, housed, paid, employed, watered
+ * villager sits at 100 and one with no water at all at 96. Plain Java, unit tested.
  */
 public final class Loyalty {
     public static final double FOOD = 30, HOUSING = 25, PAY = 25, WORK = 10, AMENITIES = 10, CAP = 110;
-    /** Factors not built yet, counted as met. */
-    public static final double PENDING = AMENITIES;
+    /** Drinking water's part of the amenities. */
+    public static final double WATER = 4;
+    /** Amenities not built yet, counted as met. */
+    public static final double PENDING = AMENITIES - WATER;
 
     public enum Band { THRIVING, CONTENT, UNSETTLED, RESTLESS }
 
@@ -20,9 +23,14 @@ public final class Loyalty {
         return score(food, housing, 1, work);
     }
 
-    /** pay: against the going wage (up to 1.25 when overpaid). */
+    /** pay: against the going wage (up to 1.25 when overpaid). Water counted as met (where there's none to drink: forecasts, old traces). */
     public static double score(double food, double housing, double pay, double work) {
-        return Math.min(CAP, FOOD * food + HOUSING * housing + PAY * pay + WORK * work + PENDING);
+        return score(food, housing, pay, work, 1);
+    }
+
+    /** water: how well they've been watered at their sittings, 0 to 1 (Thirst.factor). */
+    public static double score(double food, double housing, double pay, double work, double water) {
+        return Math.min(CAP, FOOD * food + HOUSING * housing + PAY * pay + WORK * work + WATER * Math.max(0, Math.min(1, water)) + PENDING);
     }
 
     /** Output multipliers by band: content and up, each point over 100, restless. Unsettled is 1. */

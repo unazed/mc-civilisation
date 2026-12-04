@@ -569,6 +569,8 @@ public final class Economy {
         Trace.Sitting t = Sittings.sit(new MealsOf(data, eco, s, se),
                 new Sittings.Rules(level.getGameTime(), ConcordConfig.hunger(), mealPoints(), ConcordConfig.MEAL_HISTORY.get()),
                 due, new Records(data, eco), pantry, Traces.probe(), s.id().toString());
+        // And they drink, from the Hall's tanks (loyalty's first amenity; the sitting's own sums don't know of it).
+        Water.drink(level, data, s, due, ConcordConfig.MEAL_HISTORY.get());
         eco.setDirty();
         double total = Sittings.wanted(t);
         // On the market history's clock (game time less the settlement's offset), so the lines meet its samples.

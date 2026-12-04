@@ -14,6 +14,12 @@ public final class Pumping {
     public static final double DISPLACEMENT = 0.5e-3, EFFICIENCY = 0.85;
     /** How little it gives way (Pa a kg/s of slip: 600 kPa slips 0.1 kg/s). */
     public static final double STIFFNESS = 6e6;
+    /**
+     * Its relief valve lifts at this (Pa): 40 m of water, under what the weakest pipe takes (600 kPa).
+     * Pumping against something shut (tanks full, a valve closed) it holds this and turns on, the
+     * water going round inside it, where without one the pressure climbed until a pipe burst.
+     */
+    public static final double RELIEF = 4e5;
     /** Suction: full flow up to LIFT_FULL m of lift, none past LIFT_NONE (m of water). */
     public static final double LIFT_FULL = 6, LIFT_NONE = 8;
 

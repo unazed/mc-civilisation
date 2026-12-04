@@ -206,6 +206,7 @@ public final class PeoplePage implements Page {
         if (strain.night() > 0) workTip.add(Component.translatable("concord.screen.admin.tip.night_work",
                 Math.round(strain.night() * 100)).withColor(AMBER));
         ui.tooltipIf(new Rect(x, workY - 1, 160, 10), workTip);
+        y = factor(g, ui, x, y, "water", v.water(), Loyalty.WATER);
         y += 4;
         y = productivity(g, ui, x, y, v);
         g.drawString(font, Component.translatable("concord.screen.admin.meals"), x, y, WHITE);

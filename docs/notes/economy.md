@@ -11,7 +11,16 @@
 - Value = colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of
   cover, on stock averaged over about 24 h).
 - Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
-- Loyalty = 30·food + 25·housing + 25·pay + 10·work + 10 (pending amenities).
+- Loyalty = 30·food + 25·housing + 25·pay + 10·work + 4·water + 6 (pending amenities).
+- Drinking water (`sim/Thirst`, `settlement/Water`), loyalty's first amenity: at every sitting each
+  villager due wants 20 L a day's worth since they last drank (a day's at most), drawn from fresh
+  water (salt 0.5% at most) in the tanks standing in the Town Hall's working space or against it
+  (`Liquids.drawFresh`; found by a room scan, trusted 10 s). Short water is shared evenly; how well
+  each was watered is remembered a sitting at a time on their record (`water`, `drank`), as meals
+  are, and its average is the water factor. No water at all costs 4 points: a nudge, never a
+  band on its own. It rides on `Economy.sitting`, outside `Sittings` and its traces; forecasts and
+  goldens count water as met (the 4-argument `Loyalty.score`). Shown in People (a factor row) and
+  Summary (litres and days at the Hall).
 - Day closes are staggered by id (colonies in the first 100 ticks, settlements the next 200).
 - Economy reads stock through a 10 s cache (`Economy.stock`): never scan stockpiles on a hot path.
 - Market history is fetched on demand (`MarketRequestPayload`), never pushed in the snapshot.
