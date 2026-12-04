@@ -41,3 +41,9 @@ repo/
 
 ### Balance sweep reports (regenerate with gradlew sweep) ###
 balance/*-report/
+
+# profile_report.py: its local venv, spark's protos and the code made from them (tools/profile)
+tools/profile/.venv/
+tools/profile/proto/
+tools/profile/sparkgen/
+tools/profile/*.html
