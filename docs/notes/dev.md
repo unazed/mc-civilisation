@@ -35,9 +35,11 @@ no window, runs every test (ticks sprinted, a few seconds) and stops: exit 0 is 
 ends "All N required tests passed". In the game, `/test runall`.
 
 - A test is a static method in a `@GameTestHolder(Concord.MODID)` class, with
-  `@GameTest(template = Build.ROOM)`. Every test is built in one empty room
-  (`data/concord/structure/empty.nbt`, 7 × 9 × 7, written by `tools/gametest/empty.py`) and sets
-  its own blocks in code through `gametest/Build`, so what it tests is all in the test.
+  `@GameTest(template = Build.ROOM)`. Every test is built in an empty room
+  (`data/concord/structure/empty.nbt`, 7 × 9 × 7, or the work tests' `yard.nbt`, 17 × 5 × 17, both
+  written by `tools/gametest/empty.py`) and sets its own blocks in code through `gametest/Build` or
+  `gametest/Yard`, so what it tests is all in the test. The ground's top is y -1 (stone; bedrock at
+  y -4), feet at y 0. Random ticks are off: set crops ripe by hand.
 - Places are counted from the room's corner. Wait with `helper.runAfterDelay`, check with
   `Build.between`, end with `helper.succeed()`. Tanks write what they hold back once a second, so
   read one at least 40 ticks after it should have changed.
@@ -51,7 +53,34 @@ ends "All N required tests passed". In the game, `/test runall`.
   `ColonyTests` is a smoke test: a Town Hall in a plank house founded through a mock player,
   32 villagers, five days with nothing else built. It checks nothing throws and the settlement is
   still there, and logs each day's head count and ms a tick (`colony test ...`; 0.29 ms a tick on
-  2026-12-04). The whole run is about a minute.
+  2026-12-04).
+- Work tests (`FarmTests`, `MineTests`, `WorkshopTests`): the safety net for merging the three
+  work plans. Each builds a small settlement in the yard (`yard.nbt`, 17 × 5 × 17; `gametest/Yard`:
+  a Town Hall house founded through a mock player, a stockpile house with three barrels, controllers
+  placed through their own `setPlacedBy`, one villager given the job by `Jobs.act` "assign" and the
+  workplace capped at one, the clock at 09:00), runs the real tick and checks what came of it. Every
+  case runs twice, with a body and without one (the body cap set to 0 for that test), the same
+  setup and checks, so the two must agree. Steps (`Yard.Step`): "until" a check passes within so
+  many ticks, or "hold" one at every look; each logs how long it took (`work test ...`).
+  - Farm: nine ripe plots harvested, hauled (9 wheat) and sown again from the seed stocked; bare
+    plots and no seed, nothing sown for 600 ticks, then nine seeds stocked and all sown; a field
+    walled off three high, nothing picked; one ripe crop mid-field picked and stocked.
+  - Mine: digs (the body out of sight, the chunk surveyed), comes up off shift (clock to 19:00) and
+    stocks it; a shaft blocked mid-shift, nothing more dug and the miner let go; a mine walled
+    off, nothing dug. "Nothing left" can't happen (traces never run out).
+  - Workshop: eight wheat fetched, milled at a quern and eight flour stocked; no wheat, waits,
+    then four wheat stocked and four flour back; the door walled off, nothing milled and no wheat lost.
+  - Three document current behaviour where bodies and none differ (bugs, not fixed; the tests say
+    what to change when they are): an unseen miner digs a walled-off mine (Unseen starts a villager
+    at the stand spot by their workplace, reachable or not); a jobless unseen villager keeps their
+    load for good (a body's FarmWorkGoal hauls it; `Jobs.farmUnseen` and `Mines.tick` skip them); an
+    unseen farmer can't measure a walk from outside to a plot inside a field (`Walking.length`
+    wants a standable cell round it; a plot ringed by farmland has none), so leaves it 600 ticks.
+  - Each work test is a batch of its own: claims of tests side by side would overlap, and the body
+    cap is global. The mock player goes before the tick runs (its connection takes no mod payloads:
+    a survey's lore would crash the server). A stockpile container holds one good, so a stockpile
+    with one container throws away a harvest's seed once the wheat has it.
+- The whole run is about a minute (27 tests, 48 s of game-test time on 2026-12-04).
 - The tests' world is kept between runs (`run/world`), so a test that founds anything disbands it
   at its end, and clears what an earlier run left before it starts.
 - Not for anything seen (overlays, screens) or real terrain (the room is in a flat world).

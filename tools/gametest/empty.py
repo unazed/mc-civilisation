@@ -3,7 +3,8 @@
 python tools/gametest/empty.py <x> <y> <z> <out.nbt>
 
 Writes a gzipped structure NBT of that size. Tests set their own blocks in code (gametest/Build),
-so one empty room is all they need: src/main/resources/data/concord/structure/empty.nbt is 7 9 7.
+so an empty room is all they need: src/main/resources/data/concord/structure/empty.nbt is 7 9 7,
+and yard.nbt (the work tests' settlement, gametest/Yard) is 17 5 17.
 """
 import gzip
 import struct
