@@ -258,6 +258,33 @@ class KineticsTest {
     }
 
     @Test
+    void atRestALinkNeedCarryOnlyWhatASidesOwnFrictionCant() {
+        // An engine pushing 100 N·m with 50 of friction of its own, against a load 1000 N·m of friction holds.
+        Network n = one(List.of(new Kinetics.Part(1, 1, Double.POSITIVE_INFINITY, 100, 0, 50), load(2, 1000)), List.of(along(1, 2)));
+        n.step(TICK);
+        assertEquals(0, n.speed(1), 0);
+        // Shared in proportion the link reads 95 N·m, but 50 is all it must carry: a 60 N·m clutch holds.
+        assertEquals(100.0 * 1000 / 1050, Math.abs(n.across(1, 2)), 1e-9);
+        assertEquals(50, n.least(1, 2), 1e-9);
+        assertEquals(50, n.least(2, 1), 1e-9);
+        // An engine its own friction holds asks nothing of the link.
+        Network own = one(List.of(new Kinetics.Part(1, 1, Double.POSITIVE_INFINITY, 40, 0, 50), load(2, 1000)), List.of(along(1, 2)));
+        assertEquals(0, own.least(1, 2), 0);
+        // Across a gear it's at each part's own speed, as across is.
+        Network geared = one(List.of(new Kinetics.Part(1, 1, Double.POSITIVE_INFINITY, 100, 0, 50), load(2, 1000)), List.of(new Kinetics.Link(1, 2, 2)));
+        assertEquals(50, geared.least(1, 2), 1e-9);
+        assertEquals(25, geared.least(2, 1), 1e-9);
+    }
+
+    @Test
+    void turningOrAboutToALinksLeastIsntSaid() {
+        Network n = one(List.of(new Kinetics.Part(1, 1, Double.POSITIVE_INFINITY, 100, 0, 0), load(2, 30)), List.of(along(1, 2)));
+        assertTrue(Double.isNaN(n.least(1, 2)), "about to turn: its drive beats its friction");
+        n.step(TICK);
+        assertTrue(Double.isNaN(n.least(1, 2)));
+    }
+
+    @Test
     void theTorqueAcrossALinkIsWhatTheFarSideTakes() {
         // An engine (part 1, 100 N·m) spinning up a load with 30 N·m of friction, both 1 kg·m²: α = 35.
         Network n = one(List.of(new Kinetics.Part(1, 1, Double.POSITIVE_INFINITY, 100, 0, 0), load(2, 30)), List.of(along(1, 2)));

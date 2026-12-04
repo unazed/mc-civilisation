@@ -108,6 +108,10 @@ block entity reads each paddle's water and hands it over.
   comes out of the bottom as an upright shaft. The sails then turn round the block in front of the
   hub, which must be clear.
 
+- A locked clutch at rest is asked for the least torque that keeps both sides still
+  (`Network.least`), not friction's proportional share (`across`): static friction can hold a load
+  many ways, and the share once had a stalled clutch let go and lock again every 30 ticks.
+
 ## Reading it
 
 - The tachometer, held: `client/StressView` tints every link of the networks around by its load

@@ -401,6 +401,11 @@ public final class FluidNetwork {
         return fluid.density(pressure(n), n.temperature);
     }
 
+    /** A gas's density for its weight in a pipe: at the outside's ground pressure and its own temperature, as the outside air's is taken. */
+    private double weighs(Node n) {
+        return fluid.density(Fluid.ATMOSPHERE, n.kind == Kind.FIXED ? ambient : n.temperature);
+    }
+
     /** Mass taken in a Pa more pressure (kg/Pa); 0 for a fixed node. */
     private double compliance(Node n) {
         return switch (n.kind) {
@@ -513,7 +518,12 @@ public final class FluidNetwork {
                 // A port the water only part covers lets less out, as a valve part open would.
                 if (cover[j] > 0 && cover[j] < 1 && est[j] * leaves[j] > 0) k += 1 / (cover[j] * cover[j]) - 1;
                 double r = (fm * q.length / q.diameter + k * Math.abs(est[j])) / (2 * dens * q.area * q.area) + q.linear;
-                double weight = dens * Fluid.G * (nodes.get(q.b).z - nodes.get(q.a).z);
+                // What's in it weighs by its temperature alone (a gas): against the outside's pressure, which
+                // falls with height as air of one density, a gas weighed by its own pressure too came out
+                // 1% light 70 m up, and a cold chimney drew a gram a second by that alone.
+                double heavy = !fluid.gas() ? dens
+                        : Math.abs(est[j]) < 1e-12 ? (weighs(nodes.get(q.a)) + weighs(nodes.get(q.b))) / 2 : weighs(nodes.get(est[j] >= 0 ? q.a : q.b));
+                double weight = heavy * Fluid.G * (nodes.get(q.b).z - nodes.get(q.a).z);
                 // A displacement pump's push, k(set − Q), is linear in the flow: its k goes in with the resistance.
                 openBeta[j] = 1 / (inert / dt + r + q.pumpStiff);
                 // Water rushing in to close a gap is stopped by it: its momentum is spent in the gap's collapse,

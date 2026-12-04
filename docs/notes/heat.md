@@ -23,9 +23,10 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
 - `Fluid`: water, air, flue gas, more from data; a fluid lists what it carries. SI units, a block
   is 1 m.
 - `FlueGraph` and `PipeGraph` turn block cells into a network: runs collapse into one pipe between
-  key cells. A flue network's gas is `Fluid.FLUE` (R 290, 1100 J/(kg·K)), weighed against the outside
-  air (R 287); specific heats come from the network's fluid, never a number in `Flues`. So a cold
-  flue is about 1% lighter than the air and draws a trickle by itself.
+  key cells. A flue network's gas is `Fluid.FLUE` (air's R, 1100 J/(kg·K)): it weighs as the outside
+  air does at a temperature, and a gas in a pipe is weighed by its temperature alone (at the ground's
+  pressure, as the outside air is), so a cold flue draws nothing and only heat makes a draught. Specific heats come from the network's fluid, never a
+  number in `Flues`.
 - `FlueGraph.Built` also holds the pure half of a flue's second, which `Flues` and the tests both
   run: `fire` (hold the node, add the burnt fuel), `walls` (the pipe walls' loss), `step`, and
   `given`: the heat the fire gave its gas, which is everything that came into its node colder than

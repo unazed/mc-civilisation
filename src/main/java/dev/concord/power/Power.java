@@ -284,7 +284,7 @@ public final class Power {
                 if (Double.isNaN(t)) continue;
                 if (cp.oneWay()) {
                     if (t * wc > BACKDRIVE) set(level, c, s, cp, st, false);
-                } else if (Math.abs(t) > cp.capacity()) {
+                } else if (Math.abs(held(nc, id, qid, t)) > cp.capacity()) {
                     set(level, c, s, cp, st, false);
                     st.overload = true;
                 }
@@ -321,6 +321,16 @@ public final class Power {
             if (n != null) n.external(p, tau);
         });
         g.pushed = new HashSet<>(torques.keySet());
+    }
+
+    /**
+     * What a locked clutch must carry: across it as the network turns; at rest, the least that keeps
+     * both sides still (friction's share at rest is only one way of holding, and taking it for the
+     * load had a stalled clutch let go and lock again every 30 ticks).
+     */
+    private static double held(Network n, long id, long other, double across) {
+        double least = n.least(id, other);
+        return Double.isNaN(least) ? across : least;
     }
 
     private static void set(ServerLevel level, BlockPos c, BlockState s, Coupling cp, Slip st, boolean on) {

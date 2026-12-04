@@ -37,8 +37,12 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
 
     public static final Fluid WATER = liquid("water", 1000, 1.0e-3, 4186, 2.2e9, List.of("salt"), 373.15, 273.15);
     public static final Fluid AIR = gas("air", AIR_R, 1.8e-5, 1005, List.of("smoke"));
-    /** Flue gas: hot air with smoke and the products of burning in it. */
-    public static final Fluid FLUE = gas("flue", 290, 2.5e-5, 1100, List.of("smoke"));
+    /**
+     * Flue gas: hot air with smoke and the products of burning in it. It's mostly air (about 15 parts
+     * to one of fuel) and weighs as air does at a temperature, so a cold flue, which is full of air,
+     * draws nothing: only heat makes a draught. Its heat is its own (1100 J/(kg·K)).
+     */
+    public static final Fluid FLUE = gas("flue", AIR_R, 2.5e-5, 1100, List.of("smoke"));
 
     /** Density at a pressure and temperature (a liquid's doesn't change). */
     public double density(double pressure, double temperature) {

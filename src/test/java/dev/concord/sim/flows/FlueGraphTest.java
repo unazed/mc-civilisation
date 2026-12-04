@@ -120,6 +120,15 @@ class FlueGraphTest {
     }
 
     @Test
+    void aColdChimneyDrawsNothing() {
+        // No fire: the flue is full of air as cold as the air outside, and nothing moves in it.
+        FlueGraph.Built b = chimney(10, 0.2);
+        for (int i = 0; i < 4 * 300; i++) b.step(0.25);
+        assertEquals(0, b.net.flow(b.grate.get(FIRE)), 1e-6);
+        assertEquals(0, b.net.gauge(b.firebox.get(FIRE)), 1e-3);
+    }
+
+    @Test
     void aColdChimneyWarmsUpAndItsDraughtBuilds() {
         // Nothing held but the fire: the flue's gas starts at the outside's temperature and is warmed
         // only by what the fire sends up, less what its walls lose.

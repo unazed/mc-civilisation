@@ -188,6 +188,26 @@ public final class Network {
         return x / k[ip];
     }
 
+    /**
+     * At rest and held there by friction: the least torque the link between two parts must carry for
+     * both sides to stay still (N·m at part's own speed, never negative): what either side's drives
+     * come to over what its own friction holds. Friction at rest can share a load any way that holds,
+     * so this is what a clutch must be good for; {@link #across} shares it in proportion, which is one
+     * way of many and can ask more of the link than it need carry. NaN when turning, about to turn,
+     * jammed, or the link isn't on the tree.
+     */
+    public double least(long part, long other) {
+        Integer ip = index.get(part), io = index.get(other);
+        if (ip == null || io == null || jammed() || w != 0 || Math.abs(a) > c) return Double.NaN;
+        refresh();
+        int i;
+        if (parent[io] == ip) i = io;
+        else if (parent[ip] == io) i = ip;
+        else return Double.NaN;
+        double beyond = Math.abs(sa[i]) - sc[i], rest = Math.abs(a - sa[i]) - (c - sc[i]);
+        return Math.max(0, Math.max(beyond, rest)) / Math.abs(k[ip]);
+    }
+
     /** A subtree's net push on its parent (root units): its torques less what turning it at the network's acceleration takes. */
     private double beyond(int i) {
         double f = w != 0 ? Math.signum(w) : c > 0 ? Math.max(-1, Math.min(1, a / c)) : 0;
