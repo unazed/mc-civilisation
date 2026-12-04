@@ -1,6 +1,7 @@
 package dev.concord.power;
 
 import dev.concord.ConcordRegistry;
+import dev.concord.sim.kinetics.WaterWheel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -30,16 +31,15 @@ import java.util.Optional;
  * Anything solid in the wheel's disc stops it.
  */
 public class WheelBlockEntity extends KineticBlockEntity {
-    /** N·s/m: a wet paddle's push for each m/s the water outruns it. Paddle mass (kg), placeholder. */
-    public static final double K = 100, FLOW = 2, FALL = 4, RIVER = 0.4;
+    /** The water's numbers are {@link WaterWheel}'s: a paddle's push, and how fast water flows, falls and drifts in a river. */
+    public static final double K = WaterWheel.K, FLOW = WaterWheel.FLOW, FALL = WaterWheel.FALL, RIVER = WaterWheel.RIVER;
     /**
      * kg of a paddle with its share of rim and spoke, and of the bare hub; the bearings' friction
      * (μ) and the journal's radius (m): turning the wheel costs μ·m·g·r whatever its speed, so a
      * big wheel costs more to keep turning. Placeholders.
      */
     public static final double PADDLE_MASS = 25, HUB_MASS = 20, BEARING = 0.05, JOURNAL = 0.15;
-    /** kg of falling water a paddle catches and carries down (an overshot wheel's buckets), and g. */
-    public static final double CAUGHT = 40, G = 9.81;
+    public static final double CAUGHT = WaterWheel.CAUGHT, G = WaterWheel.G;
     private static final int SAMPLE = 20;
 
     private int radius;
@@ -185,22 +185,13 @@ public class WheelBlockEntity extends KineticBlockEntity {
         }
     }
 
-    /** The river's current here (m/s), found once: along its longer stretch of water. */
-    private Vec3 current;
+    /** The river's current here (m/s, x and z), found once ({@link WaterWheel#current}). */
+    private double[] current;
 
-    /**
-     * One current for every paddle, as a river has: so a wheel dipped in it turns, while one sunk
-     * whole, lying flat or set with its axle along the stream feels it cancel. The game's rivers
-     * have no flow, so it runs along the longer way the water reaches from here, and which way
-     * along it is fixed by where the wheel stands.
-     */
-    private Vec3 current(ServerLevel level, BlockPos at) {
+    private double[] current(ServerLevel level, BlockPos at) {
         if (current == null) {
-            int x = reach(level, at, Direction.EAST) + reach(level, at, Direction.WEST);
-            int z = reach(level, at, Direction.SOUTH) + reach(level, at, Direction.NORTH);
-            BlockPos h = getBlockPos();
-            int sign = (((h.getX() >> 6) * 31 + (h.getZ() >> 6)) & 1) == 0 ? 1 : -1;
-            current = x >= z ? new Vec3(sign * RIVER, 0, 0) : new Vec3(0, 0, sign * RIVER);
+            current = WaterWheel.current(reach(level, at, Direction.EAST) + reach(level, at, Direction.WEST),
+                    reach(level, at, Direction.SOUTH) + reach(level, at, Direction.NORTH), getBlockPos().getX(), getBlockPos().getZ());
         }
         return current;
     }
@@ -220,8 +211,7 @@ public class WheelBlockEntity extends KineticBlockEntity {
         Direction.Axis axis = axis();
         BlockPos hub = getBlockPos();
         Vec3 e = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
-        double push = 0, hold = 0, ahead = 0, back = 0;
-        int n = 0;
+        // Anything solid in the wheel's disc stops it.
         BlockPos block = null;
         for (int a = -radius; a <= radius && block == null; a++) {
             for (int c = -radius; c <= radius; c++) {
@@ -234,49 +224,34 @@ public class WheelBlockEntity extends KineticBlockEntity {
                 }
             }
         }
+        // Each wet paddle and the water moving past it; what that does to the wheel is WaterWheel's to say.
+        java.util.List<WaterWheel.Paddle> paddles = new java.util.ArrayList<>();
         for (int[] d : Wheel.ring(radius)) {
             BlockPos p = Wheel.at(hub, axis, d[0], d[1]);
             // A paddle in an unloaded chunk counts as dry (its flow reads its neighbours too).
             if (!level.hasChunksAt(p.offset(-1, 0, -1), p.offset(1, 0, 1))) continue;
             FluidState fs = level.getFluidState(p);
             if (!fs.is(FluidTags.WATER)) continue;
-            Vec3 rel = Vec3.atLowerCornerOf(p.subtract(hub));
-            double r = rel.length();
-            Vec3 t = e.cross(rel).normalize(); // the way a paddle here moves when the wheel turns positively
-            Vec3 v = Vec3.ZERO;
+            double[] v = {0, 0, 0};
             boolean falling = false;
             if (!fs.isSource()) {
                 Vec3 flow = fs.getFlow(level, p);
-                v = new Vec3(flow.x, 0, flow.z).scale(FLOW);
                 falling = fs.hasProperty(FlowingFluid.FALLING) && fs.getValue(FlowingFluid.FALLING);
-                if (falling) v = v.add(0, -FALL, 0);
+                v = WaterWheel.flowing(flow.x, flow.z, falling);
             } else if (level.getBiome(p).is(BiomeTags.IS_RIVER)) {
-                v = current(level, p); // rivers are still water in the game: a weak current past the paddles
+                double[] c = current(level, p); // rivers are still water in the game: a weak current past the paddles
+                v = new double[]{c[0], 0, c[1]};
             }
-            double tq = K * r * v.dot(t);
-            // Falling water is caught and carried down: its weight turns the wheel. That's most of an
-            // overshot wheel's power (water in a pool floats, so only falling water counts). Buckets fill
-            // less the faster the rim passes the falling water, none at its speed, so the weight's push
-            // fades with speed: it adds drag as well, and the wheel can't run away past its water.
-            double weightDrag = 0;
-            if (falling) {
-                double s = -t.y;
-                tq += CAUGHT * G * r * s;
-                weightDrag = CAUGHT * G * r * Math.abs(s) * r / FALL;
-            }
-            push += tq;
-            if (tq > 0) ahead += tq;
-            else back -= tq;
-            hold += K * r * r + weightDrag;
-            n++;
+            paddles.add(new WaterWheel.Paddle(p.getX() - hub.getX(), p.getY() - hub.getY(), p.getZ() - hub.getZ(), v[0], v[1], v[2], falling));
         }
-        drive = push;
-        drag = hold;
+        WaterWheel.Push got = WaterWheel.push(e.x, e.y, e.z, paddles);
+        drive = got.drive();
+        drag = got.drag();
         obstructed = block != null;
         blocker = block;
-        wet = n;
-        forward = ahead;
-        backward = back;
+        wet = got.wet();
+        forward = got.ahead();
+        backward = got.back();
     }
 
     /** The tachometer's lines about the water (adding to the part's own readout). */

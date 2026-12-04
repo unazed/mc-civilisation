@@ -5,6 +5,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 ## Networks (`liquid/Liquids`)
 
+- What joins what is `sim/flows/PipeFlood` (pure, tested): `Liquids` only says what stands at each
+  cell (`standing`) and reads the blocks it took. Change a joining rule there, with a test.
 - Every tank, intake, pump and well head anchors a network: the pipes, ports, tanks, intakes,
   pumps, well heads and channels joined to it, of one fluid (the first a tank holds, else water).
   A tank of another fluid doesn't join and nothing joins through it: the flood stops at it, a pipe

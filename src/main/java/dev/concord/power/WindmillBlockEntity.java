@@ -1,6 +1,7 @@
 package dev.concord.power;
 
 import dev.concord.ConcordRegistry;
+import dev.concord.sim.wind.Sails;
 import dev.concord.sim.wind.Wind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,11 +28,11 @@ import java.util.Optional;
  */
 public class WindmillBlockEntity extends KineticBlockEntity {
     /** Air (kg/m³), the sails' tip-speed ratio at freewheeling, a sail's mass (kg), arm lengths. */
-    public static final double RHO = 1.225, TIP_RATIO = 3, SAIL_MASS = 15, HUB_MASS = 20;
+    public static final double RHO = Sails.RHO, TIP_RATIO = Sails.TIP_RATIO, SAIL_MASS = 15, HUB_MASS = 20;
     public static final int MIN = 2, MAX = 16;
     /** How far upwind blocks shelter it (m), and how much one right by it takes off the wind. */
-    public static final int SHELTER = 24;
-    public static final double SHELTERED = 0.4;
+    public static final int SHELTER = Sails.SHELTER;
+    public static final double SHELTERED = Sails.SHELTERED;
     private static final int SAMPLE = 20;
     /** With a fantail: how fast it turns the cap (rad/s at most, the wind side-on at 5 m/s or more). */
     public static final double YAW = 0.1;
@@ -77,7 +78,7 @@ public class WindmillBlockEntity extends KineticBlockEntity {
 
     /** Σ r over every sail (m): four arms of 1..L. */
     public static double leverSum(int length) {
-        return 4 * length * (length + 1) / 2.0;
+        return Sails.leverSum(length);
     }
 
     public double inertia() {
@@ -263,18 +264,15 @@ public class WindmillBlockEntity extends KineticBlockEntity {
             fx = Math.sin(yaw);
             fz = -Math.cos(yaw);
         }
-        // Only what blows straight at the front turns the sails.
-        double[] t = Wind.toward(from);
-        double facing = -(t[0] * fx + t[1] * fz);
-        // Sails spill what a storm adds over the strongest fair wind here: weather doesn't shear a working mill.
-        double head = Wind.taken(v * Math.max(0, facing), y - level.getSeaLevel());
-        double sum = leverSum(arms), tip = arms + 0.5;
-        double stall = 0.5 * RHO * head * head * sum;
+        // Only what blows straight at the front turns the sails, and they spill what a storm adds over the
+        // strongest fair wind here (weather doesn't shear a working mill): Sails' to say.
+        double head = Sails.head(v, from, fx, fz, y - level.getSeaLevel());
+        double stall = Sails.stall(head, arms);
         // Clockwise seen from the front: about the front's own direction, backwards.
         // With a fantail the drive goes down the upright shaft (turning positively about up).
         double sense = fantail() ? 1 : -f.getAxisDirection().getStep();
         drive = sense * stall;
-        drag = head > 0 ? stall / (TIP_RATIO * head / tip) : 0;
+        drag = Sails.drag(head, arms);
     }
 
     /**
@@ -289,16 +287,16 @@ public class WindmillBlockEntity extends KineticBlockEntity {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int[] s : starts) {
             BlockPos o = cell(hub, axis, s[0], s[1]);
-            double ray = 1;
+            int nearest = 0;
             for (int d = 1; d <= SHELTER; d++) {
                 p.set(Math.floor(o.getX() + 0.5 + ux * d), o.getY(), Math.floor(o.getZ() + 0.5 + uz * d));
                 if (p.equals(hub) || !level.isLoaded(p)) continue;
                 if (Wheel.solid(level, p)) {
-                    ray = 1 - SHELTERED * (1 - (d - 1) / (double) SHELTER);
+                    nearest = d;
                     break;
                 }
             }
-            sum += ray;
+            sum += Sails.ray(nearest);
         }
         return sum / starts.length;
     }

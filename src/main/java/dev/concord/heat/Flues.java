@@ -4,6 +4,7 @@ import dev.concord.block.FireboxBlockEntity;
 import dev.concord.block.FlueBlock;
 import dev.concord.block.FluePortBlock;
 import dev.concord.network.HeatReadingPayload;
+import dev.concord.sim.flows.FlueFlood;
 import dev.concord.sim.flows.FlueGraph;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -126,40 +127,22 @@ public final class Flues {
         Set<Long> seen = new HashSet<>();
         Map<Long, Boolean> watch = new HashMap<>();
         WATCH.put(level.dimension(), watch);
+        FlueFlood.World world = c -> {
+            BlockPos p = pos(c);
+            if (!level.isLoaded(p)) return null;
+            if (level.getBlockEntity(p) instanceof FireboxBlockEntity) return FlueFlood.At.firebox(cell(front(level, p)));
+            return flue(level.getBlockState(p)) ? FlueFlood.At.FLUE : null;
+        };
         for (BlockPos f : Heat.bodies(level)) {
             if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity)) continue;
-            ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-            for (Direction d : Direction.values()) {
-                BlockPos q = f.relative(d);
-                if (level.isLoaded(q) && joins(level, f, q) && flue(level.getBlockState(q)) && seen.add(cell(q))) queue.add(q);
-            }
-            if (queue.isEmpty()) continue;
+            // What it takes in is FlueFlood's to say (one firebox, one network); the blocks are read here.
+            FlueFlood.Found found = FlueFlood.from(cell(f), world, seen, MAX_CELLS);
+            if (found.flues().isEmpty()) continue;
             Map<Long, FlueGraph.Cell> cells = new HashMap<>();
+            for (long c : found.flues()) cells.put(c, cellAt(level, pos(c), level.getBlockState(pos(c))));
             Map<Long, BlockPos> fires = new HashMap<>();
-            Map<Long, Long> fronts = new HashMap<>();
-            while (!queue.isEmpty() && cells.size() < MAX_CELLS) {
-                BlockPos p = queue.poll();
-                BlockState s = level.getBlockState(p);
-                cells.put(cell(p), cellAt(level, p, s));
-                for (Direction d : Direction.values()) {
-                    BlockPos q = p.relative(d);
-                    if (!level.isLoaded(q)) continue;
-                    BlockState o = level.getBlockState(q);
-                    if (level.getBlockEntity(q) instanceof FireboxBlockEntity) {
-                        if (joins(level, q, p) && fires.put(cell(q), q.immutable()) == null) {
-                            fronts.put(cell(q), cell(front(level, q)));
-                            // On through its other faces: a flue only this firebox touches is the same
-                            // network (left for the firebox's own turn, it became a second one with the firebox in both).
-                            for (Direction e : Direction.values()) {
-                                BlockPos r = q.relative(e);
-                                if (level.isLoaded(r) && joins(level, q, r) && flue(level.getBlockState(r)) && seen.add(cell(r))) queue.add(r);
-                            }
-                        }
-                    } else if (flue(o) && seen.add(cell(q))) {
-                        queue.add(q.immutable());
-                    }
-                }
-            }
+            for (long c : found.fires().keySet()) fires.put(c, pos(c));
+            Map<Long, Long> fronts = new HashMap<>(found.fires());
             double ambient = Heat.ambient(level, f);
             Net n = new Net();
             n.fireboxes = fires;

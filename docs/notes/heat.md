@@ -67,6 +67,8 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
 
 ## Gas: flues (`heat/Flues`)
 
+- Which flues and fireboxes make one network is `sim/flows/FlueFlood` (pure, tested): one firebox,
+  one network, going on through a joined firebox's other faces. `Flues` says what stands at each cell.
 - `FlueBlock` in three bores (`flue_small` 0.1 m, `flue_medium` 0.2, `flue_large` 0.4) joins flues,
   `FluePortBlock` (crosses a wall) and a firebox on any face but its mouth. Sneak with an empty hand
   steps its damper in quarters (dampers in a run add up). A pipe end vents through the face opposite

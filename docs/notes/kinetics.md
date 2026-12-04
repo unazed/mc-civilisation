@@ -73,7 +73,9 @@ must be easy to spot. All numbers are placeholders.
 `WaterWheelBlock` (hub, an axle out of both ends) and `PaddleBlock`. Build a ring of paddles round
 the hub, radius 1 to 16; right-click the hub with an empty hand to assemble (the ring is checked:
 gaps, strays, anything solid inside), sneak-right-click to take it apart. Paddles are kept in
-`WheelBlockEntity`, their cells left empty for water.
+`WheelBlockEntity`, their cells left empty for water. What the water does to the paddles is
+`sim/kinetics/WaterWheel` (pure, tested: the push, the caught weight, a river's one current); the
+block entity reads each paddle's water and hands it over.
 
 - Every second each ring cell is read: the water's speed along the wheel's tangent (flowing 2 m/s,
   falling adds 4 m/s down, a river biome's still water 0.4 m/s: one current for the whole wheel, along the longer way the
@@ -98,6 +100,7 @@ gaps, strays, anything solid inside), sneak-right-click to take it apart. Paddle
   straight at the front turns it: stall ½ρ·head²·Σr, freewheeling at a tip-speed ratio of 3.
   Facing is the player's to find out: the tachometer says the wind it feels, never the angle.
   Shelter: the nearest solid block within 24 m upwind takes up to 40% off. Hub rated 2500 N·m.
+  The sums are `sim/wind/Sails` (pure, tested: the wind taken, stall, drag, a shelter ray).
   Sails spill what a storm adds over the strongest fair wind at their height (`Wind.taken`: 6 m/s
   × 1.06 × 1.04 × height): weather gives more on a calm day but never shears a mill that stands its
   best fair day. The tachometer still shows the wind that blows.

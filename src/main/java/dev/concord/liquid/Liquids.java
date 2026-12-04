@@ -6,6 +6,7 @@ import dev.concord.block.PipePortBlock;
 import dev.concord.block.TankBlockEntity;
 import dev.concord.sim.flows.FlueGraph;
 import dev.concord.sim.flows.Fluid;
+import dev.concord.sim.flows.PipeFlood;
 import dev.concord.sim.flows.PipeGraph;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -162,12 +163,6 @@ public final class Liquids {
         return s.getBlock() instanceof PipeBlock || s.getBlock() instanceof PipePortBlock;
     }
 
-    /** Whether a pump at q has its inlet or outlet on the face toward p. */
-    private static boolean pumpFace(BlockState q, BlockPos qPos, BlockPos p) {
-        if (!(q.getBlock() instanceof dev.concord.block.PumpBlock)) return false;
-        return qPos.relative(dev.concord.block.PumpBlock.inlet(q)).equals(p) || qPos.relative(dev.concord.block.PumpBlock.outlet(q)).equals(p);
-    }
-
     private static int[] vec(Direction d) {
         return new int[]{d.getStepX(), d.getStepY(), d.getStepZ()};
     }
@@ -221,6 +216,22 @@ public final class Liquids {
             Double q = flows.get("W" + c);
             if (q != null) net.flow(pipe, q);
         });
+    }
+
+    /** What stands at a place, as PipeFlood asks it (null: nothing a liquid goes through, or not loaded). */
+    private static PipeFlood.At standing(ServerLevel level, BlockPos p) {
+        if (!level.isLoaded(p)) return null;
+        BlockState s = level.getBlockState(p);
+        var be = level.getBlockEntity(p);
+        if (be instanceof TankBlockEntity t) return PipeFlood.At.tank(t.fluid());
+        if (be instanceof IntakeBlockEntity) return PipeFlood.At.INTAKE;
+        if (pipe(s)) return PipeFlood.At.PIPE;
+        if (s.getBlock() instanceof dev.concord.block.ChannelBlock) return PipeFlood.At.CHANNEL;
+        if (s.getBlock() instanceof dev.concord.block.PumpBlock) {
+            return PipeFlood.At.pump(vec(dev.concord.block.PumpBlock.inlet(s)), vec(dev.concord.block.PumpBlock.outlet(s)));
+        }
+        if (be instanceof dev.concord.block.WellBlockEntity) return PipeFlood.At.WELL;
+        return null;
     }
 
     private static long column(BlockPos p) {
@@ -281,78 +292,27 @@ public final class Liquids {
         // In a fixed order: where two networks could each take a cell, the same one always does.
         List<BlockPos> anchors = new ArrayList<>(ANCHORS.getOrDefault(level.dimension(), Set.of()));
         anchors.sort(null);
+        PipeFlood.World world = c -> standing(level, pos(c));
         for (BlockPos anchor : anchors) {
             if (seen.contains(cell(anchor)) || !level.isLoaded(anchor)) continue;
+            // What it takes in is PipeFlood's to say (what joins what, one fluid a network); the blocks are read here.
+            PipeFlood.Found found = PipeFlood.from(cell(anchor), world, seen, MAX_CELLS);
             Map<Long, PipeGraph.Cell> pipes = new HashMap<>();
             Map<Long, TankBlockEntity> tankBlocks = new HashMap<>();
             Map<Long, BlockPos> intakeBlocks = new HashMap<>(), pumpBlocks = new HashMap<>();
-            Set<Long> channelCells = new HashSet<>();
-            ArrayDeque<BlockPos> queue = new ArrayDeque<>(List.of(anchor));
-            seen.add(cell(anchor));
-            // One fluid: the first a tank holds, else water. A tank of another isn't walked into or through:
-            // it's left unseen, for a network of its own.
-            String held = null;
-            while (!queue.isEmpty() && pipes.size() + tankBlocks.size() < MAX_CELLS) {
-                BlockPos p = queue.poll();
+            Set<Long> channelCells = found.channels();
+            for (long c : found.pipes()) {
+                BlockPos p = pos(c);
                 BlockState s = level.getBlockState(p);
-                boolean isTank = level.getBlockEntity(p) instanceof TankBlockEntity;
-                if (isTank) {
-                    TankBlockEntity t = (TankBlockEntity) level.getBlockEntity(p);
-                    if (!t.fluid().isEmpty()) {
-                        if (held == null) held = t.fluid();
-                        else if (!t.fluid().equals(held)) {
-                            seen.remove(cell(p));
-                            continue;
-                        }
-                    }
-                    tankBlocks.put(cell(p), t);
-                } else if (level.getBlockEntity(p) instanceof IntakeBlockEntity) {
-                    intakeBlocks.put(cell(p), p);
-                } else if (s.getBlock() instanceof PipeBlock pb) {
-                    pipes.put(cell(p), new PipeGraph.Cell(pb.bore(), s.getValue(PipeBlock.VALVE) / 4.0));
-                } else if (s.getBlock() instanceof PipePortBlock) {
-                    pipes.put(cell(p), new PipeGraph.Cell(PipePortBlock.bore(level, p), 1));
-                } else if (s.getBlock() instanceof dev.concord.block.ChannelBlock) {
-                    channelCells.add(cell(p));
-                } else if (s.getBlock() instanceof dev.concord.block.PumpBlock) {
-                    pumpBlocks.put(cell(p), p.immutable());
-                } else if (level.getBlockEntity(p) instanceof dev.concord.block.WellBlockEntity) {
-                    // A well head's riser: the pipe up its shaft passes through it, to whatever's on top.
-                    pipes.put(cell(p), new PipeGraph.Cell(0.05, 1, true));
-                } else continue;
-                boolean isPump = pumpBlocks.containsKey(cell(p)), isWell = level.getBlockEntity(p) instanceof dev.concord.block.WellBlockEntity;
-                for (Direction d : Direction.values()) {
-                    BlockPos q = p.relative(d);
-                    if (!level.isLoaded(q) || seen.contains(cell(q))) continue;
-                    BlockState o = level.getBlockState(q);
-                    boolean vertical = d.getAxis() == Direction.Axis.Y, qWell = o.getBlock() instanceof dev.concord.block.WellBlock;
-                    // A pump joins on its inlet and outlet only (a pipe, a well head under or over it, or a tank
-                    // or an intake set straight against it); a well head above and below only.
-                    if (isPump) {
-                        boolean ok = (d == dev.concord.block.PumpBlock.inlet(s) || d == dev.concord.block.PumpBlock.outlet(s))
-                                && (pipe(o) || qWell && vertical || level.getBlockEntity(q) instanceof TankBlockEntity || level.getBlockEntity(q) instanceof IntakeBlockEntity
-                                || o.getBlock() instanceof dev.concord.block.ChannelBlock);
-                        if (ok && seen.add(cell(q))) queue.add(q.immutable());
-                        continue;
-                    }
-                    if (isWell) {
-                        if (vertical && (pipe(o) || pumpFace(o, q, p)) && seen.add(cell(q))) queue.add(q.immutable());
-                        continue;
-                    }
-                    if (pumpFace(o, q, p) || pipes.containsKey(cell(p)) && qWell && vertical) {
-                        if (seen.add(cell(q))) queue.add(q.immutable());
-                        continue;
-                    }
-                    boolean qTank = level.getBlockEntity(q) instanceof TankBlockEntity, qIntake = level.getBlockEntity(q) instanceof IntakeBlockEntity;
-                    // Tanks join the tank above and below them (one column), and pipes on any face; intakes only pipes.
-                    boolean fromPipe = pipes.containsKey(cell(p));
-                    // Channels join the channels beside them (one run) and pipes on any face.
-                    boolean qChannel = o.getBlock() instanceof dev.concord.block.ChannelBlock;
-                    boolean join = channelCells.contains(cell(p)) ? pipe(o) || qChannel && !vertical
-                            : pipe(o) || qTank && (fromPipe || isTank && d.getAxis() == Direction.Axis.Y) || qIntake && fromPipe || qChannel && fromPipe;
-                    if (join && seen.add(cell(q))) queue.add(q.immutable());
-                }
+                pipes.put(c, s.getBlock() instanceof PipeBlock pb ? new PipeGraph.Cell(pb.bore(), s.getValue(PipeBlock.VALVE) / 4.0)
+                        : new PipeGraph.Cell(PipePortBlock.bore(level, p), 1));
             }
+            // A well head's riser: the pipe up its shaft passes through it, to whatever's on top.
+            for (long c : found.wells()) pipes.put(c, new PipeGraph.Cell(0.05, 1, true));
+            for (long c : found.tanks()) if (level.getBlockEntity(pos(c)) instanceof TankBlockEntity t) tankBlocks.put(c, t);
+            for (long c : found.intakes()) intakeBlocks.put(c, pos(c));
+            for (long c : found.pumps()) pumpBlocks.put(c, pos(c));
+            String held = found.fluid();
             final String fid = held == null ? "water" : held;
             Fluid fluid = Fluids.get(fid);
             if (fluid == null || fluid.gas()) continue;
