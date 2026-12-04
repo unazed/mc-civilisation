@@ -24,6 +24,35 @@ Found and not done: spreading the farm reach check over ticks; staggering the 10
 settlement; a per-settlement villager index; clearing the static caches on server stop
 (`Travel.LAST_TRIP`, `Walking.LENGTHS`); `Stranded.tick` path-checks every body on one tick.
 
+## Game tests (`gametest/`)
+
+Tests that run in a real server world: the blocks, the networks and the tick, which the pure tests
+under `src/test` can't reach. `.\gradlew.bat runGameTestServer --offline -q` starts a server with
+no window, runs every test (ticks sprinted, a few seconds) and stops: exit 0 is clean, and the log
+ends "All N required tests passed". In the game, `/test runall`.
+
+- A test is a static method in a `@GameTestHolder(Concord.MODID)` class, with
+  `@GameTest(template = Build.ROOM)`. Every test is built in one empty room
+  (`data/concord/structure/empty.nbt`, 7 × 9 × 7, written by `tools/gametest/empty.py`) and sets
+  its own blocks in code through `gametest/Build`, so what it tests is all in the test.
+- Places are counted from the room's corner. Wait with `helper.runAfterDelay`, check with
+  `Build.between`, end with `helper.succeed()`. Tanks write what they hold back once a second, so
+  read one at least 40 ticks after it should have changed.
+- They're in the main source set (the game has to load them) but only registered when game tests
+  are switched on, which the dev runs do and a released mod doesn't.
+- So far: `LiquidTests` (a capped pipe holds, an open end spills, a high tank fills a low one) and
+  `HeatTests` (a firebox on planks bare, under 5 m of chimney, and with the chimney capped, each
+  watched for 45 game minutes and held to a band round heat.md's numbers). The heat ones log what
+  they measured (`heat test ...` in the run's log): after a retune, read the new numbers off a
+  run and move the bands and heat.md together.
+  `ColonyTests` is a smoke test: a Town Hall in a plank house founded through a mock player,
+  32 villagers, five days with nothing else built. It checks nothing throws and the settlement is
+  still there, and logs each day's head count and ms a tick (`colony test ...`; 0.29 ms a tick on
+  2026-12-04). The whole run is about a minute.
+- The tests' world is kept between runs (`run/world`), so a test that founds anything disbands it
+  at its end, and clears what an earlier run left before it starts.
+- Not for anything seen (overlays, screens) or real terrain (the room is in a flat world).
+
 ## Commands for testing (operators)
 
 - `/concord market clear [item]`: the Market page's history; the live economy is untouched.

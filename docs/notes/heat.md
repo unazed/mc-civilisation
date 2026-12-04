@@ -59,7 +59,9 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   a shell that loses to the room by convection and radiation (`Heat.shellLoss`). Past 1000 °C it
   cracks, whole to broken in a minute; a brick mends a quarter. Its recipe `burning.json` is a
   BURN effort.
-- Where the numbers sit (planks or coal, outdoors at 15 °C; logs about 100 °C under, peat 200 °C):
+- Where the numbers sit (planks or coal, outdoors at 15 °C; logs about 100 °C under, peat 200 °C;
+  measured by `gametest/HeatTests` on 2026-12-04 at 437 °C bare and 493 °C under 5 m after 45
+  minutes, 300 °C at 8 minutes: it warms slowly, and a capped chimney holds it to about 170 °C):
   a bare firebox 450 °C inside (shell 140 °C), 3 m of chimney the same, 5 m 500 °C, 10 m 600 °C;
   an oven on it reaches 180 °C in 9 to 13 min and holds it while baking; a hand blower 850 °C;
   past the brick's 1000 °C takes a shaft blower near 1000 Pa under 10 m. Set by `AIR`, the
