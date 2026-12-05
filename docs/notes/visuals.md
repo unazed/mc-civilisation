@@ -23,7 +23,8 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   into the terrain, so Sodium leaves it alone. The shader (`shaders/core/plume.*`) marches rays
   through the box, through a column of noise drifting up that widens and thins as it rises:
   smoke share sets how thick and dark, flow sets how tall, wide and fast, the gas's heat a warm
-  glow at the mouth. The light where it stands dims it at night.
+  glow at the mouth, only past 525 °C (the Draper point: from 80 °C, an ordinary 300 °C flue's
+  smoke glowed orange all the way up at night). The light where it stands dims it at night.
 - The numbers that turn a vent into a look are `Plumes.Look` (placeholders: tuned by eye). Each
   frame what's shown eases toward the latest reading (1.5 s), and the smoke's rise is added up per
   vent on the client: scrolling the noise by time × speed jumped the whole column every time a

@@ -72,6 +72,9 @@ final class Plumes {
      */
     record Look(float width, float path, float rise, float mouth, float thick, float speed, float glow,
                 float driftX, float driftZ, float dilute) {
+        /** Where a vent's gas starts to glow (°C). */
+        static final float GLOW_FROM = 525;
+
         static Look of(PlumesPayload.Plume p) {
             float flow = Math.max(0, p.flow()); // g/s
             // Flue gas is mostly air: a few percent of smoke already reads as thick.
@@ -89,8 +92,12 @@ final class Plumes {
             float rise = (float) Math.max(2, path / norm), reach = (float) (path * lean / norm);
             double[] toward = Wind.toward(p.from());
             float speed = (float) Math.sqrt(Math.pow(0.35 + flow / 25, 2) + Math.pow(p.wind() * 0.5, 2));
+            // Hot gas only shows its own light from about 525 °C, the Draper point (dull red): a glow from
+            // 80 °C up gave a 300 °C flue half its glow, which by night, with nothing else lit, turned
+            // the whole column orange.
+            float glow = Mth.clamp((p.celsius() - GLOW_FROM) / 400f, 0f, 1f);
             return new Look(Mth.clamp(1.4f + flow / 8f, 1.4f, 4.5f) * (1 + (float) lean * 0.15f), path, rise,
-                    Math.max(0.12f, p.bore() * 0.6f), thick, speed, Mth.clamp((p.celsius() - 80f) / 450f, 0f, 1f),
+                    Math.max(0.12f, p.bore() * 0.6f), thick, speed, glow,
                     (float) toward[0] * reach, (float) toward[1] * reach, 1f / (1 + p.wind() / 10f));
         }
     }
