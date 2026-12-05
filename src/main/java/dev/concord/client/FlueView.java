@@ -19,7 +19,8 @@ import java.util.Locale;
  * small box where a pipe vents (green breathing out, amber drawing in), and each pipe's reading
  * written over its middle. A liquid network's pressure is written at its joints instead (and at each
  * face of a pump: its suction and what it delivers), since a pipe's two ends can be far apart; the
- * line's colour is still its worse end against its rating. Drawn through everything, like the stress view.
+ * line's colour is still its worse end against its rating. Drawn through everything, like the stress view,
+ * and like it, the network under the crosshair whole and the rest only within 16 m.
  */
 public final class FlueView {
     private FlueView() {
@@ -94,15 +95,40 @@ public final class FlueView {
         };
     }
 
+    /** The blocks of the network under the crosshair (joined by steps), or null when it's on none. */
+    private static java.util.Set<Long> focus(Minecraft mc, List<FlueViewPayload.Step> steps) {
+        if (!(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        long start = hit.getBlockPos().asLong();
+        java.util.Map<Long, List<Long>> adj = new java.util.HashMap<>();
+        for (FlueViewPayload.Step s : steps) {
+            if (s.vent()) continue;
+            adj.computeIfAbsent(s.a().asLong(), k -> new java.util.ArrayList<>()).add(s.b().asLong());
+            adj.computeIfAbsent(s.b().asLong(), k -> new java.util.ArrayList<>()).add(s.a().asLong());
+        }
+        if (!adj.containsKey(start)) return null;
+        java.util.Set<Long> seen = new java.util.HashSet<>(List.of(start));
+        java.util.ArrayDeque<Long> q = new java.util.ArrayDeque<>(List.of(start));
+        while (!q.isEmpty()) for (long n : adj.getOrDefault(q.poll(), List.of())) if (seen.add(n)) q.add(n);
+        return seen;
+    }
+
     private static Vec3 mid(net.minecraft.core.BlockPos p) {
         return new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
     }
 
     static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc) {
         if (!holding(mc) && !ClientState.fluesPinned()) return;
-        List<FlueViewPayload.Step> steps = ClientState.flues();
-        if (steps.isEmpty()) return;
-        if (PHASE.size() > 4 * steps.size() + 64) PHASE.clear();
+        List<FlueViewPayload.Step> all = ClientState.flues();
+        if (all.isEmpty()) return;
+        if (PHASE.size() > 4 * all.size() + 64) PHASE.clear();
+        // The network under the crosshair is drawn whole; the rest only near (16 m), as the stress view.
+        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        java.util.Set<Long> focus = focus(mc, all);
+        List<FlueViewPayload.Step> steps = new java.util.ArrayList<>();
+        for (FlueViewPayload.Step s : all) {
+            if (focus != null && focus.contains(s.a().asLong()) || eye.distanceToSqr(mid(s.a()).add(mid(s.b())).scale(0.5)) <= LABEL_RANGE * LABEL_RANGE) steps.add(s);
+        }
         PoseStack.Pose p = pose.last();
         VertexConsumer wide = buffers.getBuffer(ConcordRenderTypes.XRAY_WIDE);
         for (FlueViewPayload.Step s : steps) {
@@ -112,7 +138,6 @@ public final class FlueView {
         }
         buffers.endBatch(ConcordRenderTypes.XRAY_WIDE);
         // Chevrons the way the gas goes, a block apart, crawling faster the more goes; vents' boxes.
-        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         long nowMs = System.currentTimeMillis();
         double dt = lastFrame == 0 ? 0 : Math.min(0.25, (nowMs - lastFrame) / 1000.0);
         lastFrame = nowMs;
