@@ -86,7 +86,8 @@ public class TankScreen extends KitScreen {
         g.fill(bar.x(), bar.bottom() - filled, bar.right(), bar.bottom(), FILL);
         g.renderOutline(bar.x() - 1, bar.y() - 1, bar.w() + 2, bar.h() + 2, 0xFF707070);
         int tx = bar.right() + 8, ty = y + 14;
-        g.drawString(font, Component.translatable("concord.tank.held", String.format(Locale.ROOT, "%.2f", held), String.format(Locale.ROOT, "%.0f", volume)), tx, ty, WHITE);
+        g.drawString(font, Component.translatable("concord.tank.held", String.format(Locale.ROOT, "%,.0f", held * 1000),
+                String.format(Locale.ROOT, "%,.0f", volume * 1000), String.format(Locale.ROOT, "%.2f", held), String.format(Locale.ROOT, "%.0f", volume)), tx, ty, WHITE);
         ty += 12;
         g.drawString(font, Component.translatable("concord.tank.depth", String.format(Locale.ROOT, "%.2f", r.num(2)), String.format(Locale.ROOT, "%.1f", r.num(3))), tx, ty, GREY);
         ty += 12;

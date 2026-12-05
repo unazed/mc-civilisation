@@ -34,8 +34,8 @@ public final class LiquidReadouts {
             Fluid fluid = Fluids.get(n.fluid);
             long floor = n.b.cellOf.get(node);
             double volume = n.columns.get(floor).size() * TankBlockEntity.VOLUME, held = net.mass(node) / (fluid == null ? 1000 : fluid.density());
-            return Component.translatable("concord.tank.holds", what(n.fluid, fluid, net, node), String.format(Locale.ROOT, "%.2f", held),
-                    String.format(Locale.ROOT, "%.2f", volume), String.format(Locale.ROOT, "%.1f", net.level(node) * Fluid.G * (fluid == null ? 1000 : fluid.density()) / 1000));
+            return Component.translatable("concord.tank.holds", what(n.fluid, fluid, net, node), String.format(Locale.ROOT, "%,.0f", held * 1000),
+                    String.format(Locale.ROOT, "%,.0f", volume * 1000), String.format(Locale.ROOT, "%.2f", held), String.format(Locale.ROOT, "%.2f", volume), String.format(Locale.ROOT, "%.1f", net.level(node) * Fluid.G * (fluid == null ? 1000 : fluid.density()) / 1000));
         }
         return Component.translatable("concord.tank.empty");
     }
