@@ -13,8 +13,11 @@ import net.minecraft.world.level.block.state.BlockState;
  * temperature) by BoilerPorts, so the boiler's pressure changing rebuilds nothing.
  */
 public class BoilerPortBlockEntity extends BlockEntity {
-    /** The most a valve passes (kg/s): never what limits a boiler. */
-    public static final double MOST = 2;
+    /**
+     * No cap of its own (kg/s, past anything a pipe carries): a valve passes what the pressure across
+     * its opening and the pipes on it let through (the owner's call: filling took minutes at 2 kg/s).
+     */
+    public static final double MOST = 1000;
 
     public BoilerPortBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.BOILER_PORT_ENTITY.get(), pos, state);

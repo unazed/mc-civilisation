@@ -66,7 +66,7 @@ optional protection. Numbers are placeholders.
   `liquid/BoilerPorts`): a reservoir standing for the drum, held each tick at the pressure at the
   valve (the drum's and the water over it), so no rebuild as the pressure changes. A feed valve is
   a check valve into it, its float shut at 75% of the shell's height; a steam valve is a source of
-  steam at the drum's temperature, open while there's pressure. Valves pass up to 2 kg/s.
+  steam at the drum's temperature, open while there's pressure. Valves have no cap of their own: they pass what the pressure across them and the pipes on them let through (the owner's call; it was 2 kg/s, and filling took minutes).
 - Coal kindles easily, so a firebox cooled by a boiler keeps burning; anthracite can go out.
 - Screen (`client/BoilerScreen`, `BoilerView`, `HeatReadingPayload.BOILER`): pressure and
   temperature, safety valve, heat in, steam out, feed, shell and plug, the worst problem (hover:

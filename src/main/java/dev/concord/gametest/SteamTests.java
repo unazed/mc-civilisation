@@ -84,7 +84,7 @@ public final class SteamTests {
             if (!b.formed()) helper.fail("not formed: " + (b.shape() == null ? "no shape" : b.shape().problems()));
             if (was[1] < 300e3) helper.fail("the drum wasn't under pressure: " + was[1] + " Pa");
             double gone = was[0] - b.drum().mass;
-            Build.between(helper, "steam blown out in 10 s (kg)", gone, 1, 20.1);
+            Build.between(helper, "steam blown out in 10 s (kg; 14 on 2026-12-05)", gone, 5, 40);
             if (b.drum().gauge() >= was[1]) helper.fail("its pressure didn't fall as it blew: " + b.drum().gauge() + " Pa");
             helper.succeed();
         });
