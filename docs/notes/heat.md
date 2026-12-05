@@ -70,6 +70,11 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   the grate's smoke (`flueFuel`) through its share of the grate's area (`flueGrate`; the loss goes as
   1/area²), and every block takes an equal share of the air drawn. Found by flooding when asked,
   kept per level until a firebox comes or goes.
+  Drawn as one box: the block keeps a joined flag per side (`FireboxBlock.NORTH`…, set by
+  `updateShape`, caught up each second by the block entity), and its multipart model
+  (`tools/models/firebox_models.py`) leaves joined sides out and takes each face's edge strips from
+  the edged or plain texture. An L-shaped grate's inside corner shows a speck of cap where the ring
+  should turn (no diagonal flag).
 - Where the numbers sit (planks or coal, outdoors at 15 °C; logs about 100 °C under, peat 200 °C;
   measured by `gametest/HeatTests` on 2026-12-04 at 437 °C bare and 493 °C under 5 m after 45
   minutes, 300 °C at 8 minutes: it warms slowly, and a capped chimney holds it to about 170 °C):

@@ -1,34 +1,467 @@
 {
-  "variants": {
-    "facing=north,lit=false": {
-      "model": "concord:block/firebox"
+  "multipart": [
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_bottom"
+      }
     },
-    "facing=north,lit=true": {
-      "model": "concord:block/firebox_on"
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top"
+      }
     },
-    "facing=east,lit=false": {
-      "model": "concord:block/firebox",
-      "y": 90
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_side"
+      },
+      "when": {
+        "north": "false",
+        "facing": "east|south|west"
+      }
     },
-    "facing=east,lit=true": {
-      "model": "concord:block/firebox_on",
-      "y": 90
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_door"
+      },
+      "when": {
+        "north": "false",
+        "facing": "north",
+        "lit": "false"
+      }
     },
-    "facing=south,lit=false": {
-      "model": "concord:block/firebox",
-      "y": 180
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_door_on"
+      },
+      "when": {
+        "north": "false",
+        "facing": "north",
+        "lit": "true"
+      }
     },
-    "facing=south,lit=true": {
-      "model": "concord:block/firebox_on",
-      "y": 180
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_east_edge"
+      },
+      "when": {
+        "north": "false",
+        "east": "false"
+      }
     },
-    "facing=west,lit=false": {
-      "model": "concord:block/firebox",
-      "y": 270
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_east_joined"
+      },
+      "when": {
+        "north": "false",
+        "east": "true"
+      }
     },
-    "facing=west,lit=true": {
-      "model": "concord:block/firebox_on",
-      "y": 270
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_west_edge"
+      },
+      "when": {
+        "north": "false",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_west_joined"
+      },
+      "when": {
+        "north": "false",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_north_edge"
+      },
+      "when": {
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_north_joined"
+      },
+      "when": {
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_corner_edge"
+      },
+      "when": {
+        "OR": [
+          {
+            "north": "false"
+          },
+          {
+            "east": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_corner_joined"
+      },
+      "when": {
+        "north": "true",
+        "east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_side",
+        "y": 90
+      },
+      "when": {
+        "east": "false",
+        "facing": "north|south|west"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_door",
+        "y": 90
+      },
+      "when": {
+        "east": "false",
+        "facing": "east",
+        "lit": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_door_on",
+        "y": 90
+      },
+      "when": {
+        "east": "false",
+        "facing": "east",
+        "lit": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_east_edge",
+        "y": 90
+      },
+      "when": {
+        "east": "false",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_east_joined",
+        "y": 90
+      },
+      "when": {
+        "east": "false",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_west_edge",
+        "y": 90
+      },
+      "when": {
+        "east": "false",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_west_joined",
+        "y": 90
+      },
+      "when": {
+        "east": "false",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_north_edge",
+        "y": 90
+      },
+      "when": {
+        "east": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_north_joined",
+        "y": 90
+      },
+      "when": {
+        "east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_corner_edge",
+        "y": 90
+      },
+      "when": {
+        "OR": [
+          {
+            "east": "false"
+          },
+          {
+            "south": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_corner_joined",
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_side",
+        "y": 180
+      },
+      "when": {
+        "south": "false",
+        "facing": "north|east|west"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_door",
+        "y": 180
+      },
+      "when": {
+        "south": "false",
+        "facing": "south",
+        "lit": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_door_on",
+        "y": 180
+      },
+      "when": {
+        "south": "false",
+        "facing": "south",
+        "lit": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_east_edge",
+        "y": 180
+      },
+      "when": {
+        "south": "false",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_east_joined",
+        "y": 180
+      },
+      "when": {
+        "south": "false",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_west_edge",
+        "y": 180
+      },
+      "when": {
+        "south": "false",
+        "east": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_west_joined",
+        "y": 180
+      },
+      "when": {
+        "south": "false",
+        "east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_north_edge",
+        "y": 180
+      },
+      "when": {
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_north_joined",
+        "y": 180
+      },
+      "when": {
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_corner_edge",
+        "y": 180
+      },
+      "when": {
+        "OR": [
+          {
+            "south": "false"
+          },
+          {
+            "west": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_corner_joined",
+        "y": 180
+      },
+      "when": {
+        "south": "true",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_side",
+        "y": 270
+      },
+      "when": {
+        "west": "false",
+        "facing": "north|east|south"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_door",
+        "y": 270
+      },
+      "when": {
+        "west": "false",
+        "facing": "west",
+        "lit": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_door_on",
+        "y": 270
+      },
+      "when": {
+        "west": "false",
+        "facing": "west",
+        "lit": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_east_edge",
+        "y": 270
+      },
+      "when": {
+        "west": "false",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_east_joined",
+        "y": 270
+      },
+      "when": {
+        "west": "false",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_west_edge",
+        "y": 270
+      },
+      "when": {
+        "west": "false",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_west_joined",
+        "y": 270
+      },
+      "when": {
+        "west": "false",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_north_edge",
+        "y": 270
+      },
+      "when": {
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_north_joined",
+        "y": 270
+      },
+      "when": {
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_corner_edge",
+        "y": 270
+      },
+      "when": {
+        "OR": [
+          {
+            "west": "false"
+          },
+          {
+            "north": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "concord:block/firebox_part_top_corner_joined",
+        "y": 270
+      },
+      "when": {
+        "west": "true",
+        "north": "true"
+      }
     }
-  }
+  ]
 }

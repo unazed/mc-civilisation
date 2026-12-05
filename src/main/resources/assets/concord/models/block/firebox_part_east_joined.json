@@ -1,0 +1,33 @@
+{
+  "ambientocclusion": true,
+  "textures": {
+    "particle": "concord:block/firebox_side",
+    "t": "concord:block/firebox_side_mid"
+  },
+  "elements": [
+    {
+      "from": [
+        14,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#t",
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "cullface": "north"
+        }
+      }
+    }
+  ]
+}

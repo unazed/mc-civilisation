@@ -499,12 +499,13 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         }
     }
 
+    /** Shows it lit or not, and its sides joined as the fireboxes beside it are (a world from before joining catches up here). */
     private void showLit(boolean on) {
         if (level == null || level.isClientSide) return;
         BlockState state = getBlockState();
-        if (state.hasProperty(FireboxBlock.LIT) && state.getValue(FireboxBlock.LIT) != on) {
-            level.setBlock(worldPosition, state.setValue(FireboxBlock.LIT, on), 3);
-        }
+        if (!state.hasProperty(FireboxBlock.LIT)) return;
+        BlockState now = FireboxBlock.joined(level, worldPosition, state.setValue(FireboxBlock.LIT, on));
+        if (now != state) level.setBlock(worldPosition, now, 3);
     }
 
     /** What it heats: the direction of the first heated body touching it (0–5), or −1. */

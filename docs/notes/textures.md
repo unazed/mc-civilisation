@@ -67,6 +67,16 @@ changed into `src/main/resources/assets/concord/textures`.
   a red handwheel; `safety_valve` a lever valve side on (pivot post, lever, brass valve, hanging weight).
   The item `fusible_plug` is a brass plug standing up, the tin core in its hex head, threads under. The
   sheet shows the shell tiled, a mock boiler wall and cubes.
+- `tools/textures/firebox.py`: the firebox, a fire brick box (the oven's brick and mortar) in an iron angle
+  frame. `firebox_side` has a 2 px band on all four edges, `firebox_side_mid` only top and bottom (tiles along
+  x); `firebox_front` and `_on` put a cast iron door (hinged left, a brass-knobbed latch, an air register of
+  two slots) in columns 3-12, its gaps and slots glowing when lit; `firebox_top` is a 2 px ring round a brick
+  cap, `firebox_top_mid` the cap alone; `firebox_bottom` plain brick. The block model cuts each face into
+  strips (2 px edges, the middle 12) and takes each from the lone or the joined texture, so a merged grate is
+  one box with one outline: the bands are always 2 px, the middles of side, side_mid and front are the same
+  outside the door, and the top's ring is one tone and the whole of top_mid the same turned by any quarter
+  (the model turns its top strips; so the cap has no light from one side). `check()` asserts all of it. The
+  sheet cuts a row of three, a lone one and an L shaped grate as the blockstate does.
 - `tools/textures/test_gear.py`: the creative test blocks' one texture for all faces (liquid and gas
   sources and sinks, the heat source, the test engine and test load). One iron frame with a sunk
   well; sources have orange arrows out of every edge, sinks green arrows in and a grate; the heater
@@ -79,6 +89,6 @@ changed into `src/main/resources/assets/concord/textures`.
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
 
-Still vanilla placeholders: the plain kinetic parts (shaft, cogwheels, gearbox), the firebox, flues, pipes, tanks, the well head, the
+Still vanilla placeholders: the plain kinetic parts (shaft, cogwheels, gearbox), flues, pipes, tanks, the well head, the
 mine, the stamp battery, the irrigation channel, table legs. Farmland's in-between looks are
 vanilla's own texture tinted (farming.md).

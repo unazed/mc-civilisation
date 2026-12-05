@@ -33,30 +33,64 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     /** Burning: the fire shows in its mouth and it gives off light. */
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
+    /** A firebox beside it on that side: one grate (Grates), drawn as one box with no seam there. */
+    public static final BooleanProperty NORTH = BlockStateProperties.NORTH, EAST = BlockStateProperties.EAST,
+            SOUTH = BlockStateProperties.SOUTH, WEST = BlockStateProperties.WEST;
 
     public FireboxBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(LIT, false));
+        registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(LIT, false)
+                .setValue(NORTH, false).setValue(EAST, false).setValue(SOUTH, false).setValue(WEST, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, LIT);
+        builder.add(FACING, LIT, NORTH, EAST, SOUTH, WEST);
+    }
+
+    /** The property for a side (null for up and down). */
+    public static BooleanProperty side(net.minecraft.core.Direction d) {
+        return switch (d) {
+            case NORTH -> NORTH;
+            case EAST -> EAST;
+            case SOUTH -> SOUTH;
+            case WEST -> WEST;
+            default -> null;
+        };
+    }
+
+    /** A state with its sides joined as the fireboxes round it are. */
+    public static BlockState joined(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            state = state.setValue(side(d), level.getBlockState(pos.relative(d)).getBlock() instanceof FireboxBlock);
+        }
+        return state;
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        return joined(context.getLevel(), context.getClickedPos(), defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()));
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, net.minecraft.core.Direction d, BlockState beside, net.minecraft.world.level.LevelAccessor level,
+                                     BlockPos pos, BlockPos besidePos) {
+        BooleanProperty p = side(d);
+        return p == null ? state : state.setValue(p, beside.getBlock() instanceof FireboxBlock);
     }
 
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        BlockState out = state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) out = out.setValue(side(rotation.rotate(d)), state.getValue(side(d)));
+        return out;
     }
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        BlockState out = state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) out = out.setValue(side(mirror.mirror(d)), state.getValue(side(d)));
+        return out;
     }
 
     /** What it's made of and the most it takes. */

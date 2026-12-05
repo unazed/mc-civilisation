@@ -1,8 +1,9 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "minecraft:block/orientable_with_bottom",
   "textures": {
-    "top": "minecraft:block/blast_furnace_top",
-    "front": "minecraft:block/blast_furnace_front",
-    "side": "minecraft:block/blast_furnace_side"
+    "top": "concord:block/firebox_top",
+    "bottom": "concord:block/firebox_bottom",
+    "side": "concord:block/firebox_side",
+    "front": "concord:block/firebox_front"
   }
 }
