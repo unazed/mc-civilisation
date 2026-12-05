@@ -70,12 +70,59 @@ public final class SteamEngine {
     }
 
     /**
-     * The governor's throttle at a speed (rad/s) against its setting: wide open at rest, shut at
-     * the setting, between in proportion. So a governed engine's torque falls to nothing at its
-     * speed (a source's τ₀(1 − ω/ω_free), the setting its free speed). No governor: always open.
+     * Wire-drawing: at speed the ports can't fill the cylinder in the time a stroke gives them, so
+     * what's let in a turn falls as 1/(1 + n/PORT) of the pipe's pressure (rpm). Steam a second rises
+     * with speed and levels off at what the ports pass, and the push a turn falls, never to nothing
+     * by itself (the owner's call, 2026-12-05: an ungoverned engine's steam fell with speed, which no
+     * engine's did).
      */
+    public static final double PORT_RPM = 400;
+    /**
+     * What a cylinder loses with speed (N·m per rad/s, a small one; a large one by its swept volume):
+     * its piston, slides and the air on its flywheel. About a tenth of its push at 120 rpm; an
+     * ungoverned engine with nothing on it runs up to some 400 to 500 rpm and no further (softened: a
+     * real one ran away until something burst).
+     */
+    public static final double VISCOUS = 3;
+    /** How far under its setting the governor starts to shut (a share of it): wide open below, shut at the setting. */
+    public static final double BAND = 0.25;
+
+    /** A cylinder's loss with speed (N·m per rad/s). */
+    public static double viscous(Size size) {
+        return VISCOUS * size.swept() / Size.SMALL.swept();
+    }
+
+    /** The governor's throttle at a speed (rad/s) against its setting (rad/s; 0: none, always open). */
     public static double throttle(double speed, double set) {
         if (!(set > 0)) return 1;
-        return Math.max(0, Math.min(1, 1 - Math.abs(speed) / set));
+        return Math.max(0, Math.min(1, (set - Math.abs(speed)) / (BAND * set)));
+    }
+
+    /**
+     * What's let into a cylinder at a speed (Pa, absolute): the pipe's p (absolute) through the
+     * governor's throttle (it drops the pressure toward the air's), then the ports' wire-drawing.
+     */
+    public static double admitted(double pipe, double air, double speed, double set) {
+        double through = air + Math.max(0, pipe - air) * throttle(speed, set);
+        double rpm = Math.abs(speed) * 60 / (2 * Math.PI);
+        return through / (1 + rpm / PORT_RPM);
+    }
+
+    /** A cylinder's mean torque at a speed (N·m), from the pipe's pressure and its exhaust's (absolute). */
+    public static double meanTorque(Size size, double pipe, double back, double cutoff, double speed, double set) {
+        return meanTorque(size, admitted(pipe, back, speed, set), back, cutoff);
+    }
+
+    /** How its mean torque changes with speed (N·m per rad/s, ≤ 0), worked out across a small step. */
+    public static double slope(Size size, double pipe, double back, double cutoff, double speed, double set) {
+        double w = Math.max(0, Math.abs(speed)), h = 0.01;
+        double lo = Math.max(0, w - h);
+        return (meanTorque(size, pipe, back, cutoff, w + h, set) - meanTorque(size, pipe, back, cutoff, lo, set)) / (w + h - lo);
+    }
+
+    /** Steam a cylinder takes a second at a speed (kg/s). */
+    public static double perSecond(Size size, double pipe, double back, double kelvin, double cutoff, double speed, double set) {
+        if (meanTorque(size, pipe, back, cutoff, speed, set) <= 0) return 0;
+        return perTurn(size, admitted(pipe, back, speed, set), kelvin, cutoff) * Math.abs(speed) / (2 * Math.PI);
     }
 }

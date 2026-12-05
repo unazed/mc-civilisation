@@ -107,10 +107,19 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   later gives more torque.
 - The crank: each cylinder's torque goes with |sin θ| (nothing at the dead centres), cylinders set
   π/n apart. The engine keeps its crank angle, so one cylinder with no flywheel surges and can stop
-  dead; two or more start by themselves. Each tick the lead's part is drive = Σ push at the angle,
-  drag = drive / ω_free: a source's τ₀(1 − ω/ω_free), ω_free the governor's speed (60 to 240 rpm,
-  sneak-wrench), or 300 rpm without one (what the ports let through). Steam taken is the cutoff's
-  share of the swept volume at the inlet's density, two strokes a turn, times the same throttle.
+  dead; two or more start by themselves.
+- At speed (the owner's yes, 2026-12-05): what's let in is the pipe's pressure through the governor's
+  throttle (wide open below the last quarter of its setting, 60 to 240 rpm, sneak-wrench; it drops
+  the pressure toward the air's), then wire-drawn by the ports, 1/(1 + n/400 rpm). Steam a second
+  rises with speed and levels off (twice 300 rpm takes 1.4 times the steam); the push a turn falls.
+  Each cylinder also loses 3 N·m per rad/s (a large one by its swept volume): about a tenth of its
+  push at 120 rpm, and what stops an ungoverned engine with nothing on it at some 450 rpm (a real one
+  ran away). Governed, it holds a few percent under its setting and droops a little under load.
+  Throttling wastes steam (kg/kWh rises), as it did. The first version took steam that fell with
+  speed past half an ungoverned engine's free speed, which no engine's did.
+- Each tick the lead's part is the push at the crank's angle put in as a line touching its curve at
+  the speed now (drive = push − slope·ω, drag = −slope + the losses), so the network steps it
+  implicitly. Steam taken is the cutoff's share of the swept volume at what's let in, two strokes a turn.
 - The valve chest (the owner's yes): steam in on one face across the bore (`inlet`, the wrench turns
   it; picked again, inlet and exhaust swap), out of the opposite face. In the pipes a cylinder is
   built as a pump is (`LiquidGraphs.ports`): two small volumes, a one-way displacement link between

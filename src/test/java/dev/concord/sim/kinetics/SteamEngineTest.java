@@ -59,10 +59,61 @@ class SteamEngineTest {
     }
 
     @Test
-    void theGovernorShutsAtItsSpeed() {
+    void theGovernorShutsOverTheLastQuarterOfItsSpeed() {
         assertEquals(1, SteamEngine.throttle(0, 12), 1e-12);
-        assertEquals(0.5, SteamEngine.throttle(6, 12), 1e-12);
+        assertEquals(1, SteamEngine.throttle(9, 12), 1e-12);
+        assertEquals(0.5, SteamEngine.throttle(10.5, 12), 1e-12);
         assertEquals(0, SteamEngine.throttle(13, 12), 1e-12);
         assertEquals(1, SteamEngine.throttle(50, 0), 1e-12); // none fitted
+    }
+
+    private static double rad(double rpm) {
+        return rpm * 2 * Math.PI / 60;
+    }
+
+    /** Where push meets what it loses with speed and its bed's friction (rpm): an engine with nothing on it. */
+    private static double unloaded(double set) {
+        double w = 0;
+        for (double rpm = 1; rpm < 2000; rpm += 1) {
+            double t = SteamEngine.meanTorque(SteamEngine.Size.SMALL, P600, ATM, 1 / 3.0, rad(rpm), set);
+            if (t < SteamEngine.viscous(SteamEngine.Size.SMALL) * rad(rpm) + 15) return rpm;
+        }
+        return w;
+    }
+
+    @Test
+    void withoutAGovernorSteamRisesWithSpeedAndLevelsOff() {
+        double last = 0;
+        for (double rpm = 30; rpm <= 600; rpm += 30) {
+            double s = SteamEngine.perSecond(SteamEngine.Size.SMALL, P600, ATM, HOT, 1 / 3.0, rad(rpm), 0);
+            assertTrue(s > last, "steam fell at " + rpm + " rpm");
+            last = s;
+        }
+        double at300 = SteamEngine.perSecond(SteamEngine.Size.SMALL, P600, ATM, HOT, 1 / 3.0, rad(300), 0);
+        assertTrue(last / at300 < 1.45, "still climbing steeply: " + last / at300); // twice the speed, 1.4 times the steam
+        // The push a turn falls with speed.
+        assertTrue(SteamEngine.meanTorque(SteamEngine.Size.SMALL, P600, ATM, 1 / 3.0, rad(300), 0)
+                < SteamEngine.meanTorque(SteamEngine.Size.SMALL, P600, ATM, 1 / 3.0, rad(60), 0));
+    }
+
+    @Test
+    void anUngovernedEngineWithNothingOnItTopsOutAt400To500Rpm() {
+        double rpm = unloaded(0);
+        assertTrue(rpm > 380 && rpm < 520, rpm + " rpm");
+    }
+
+    @Test
+    void aGovernedEngineHoldsJustUnderItsSetting() {
+        double rpm = unloaded(rad(120));
+        assertTrue(rpm > 105 && rpm <= 120, rpm + " rpm");
+    }
+
+    @Test
+    void theSlopeIsTheCurvesOwn() {
+        double w = rad(100), h = 1e-4;
+        double numeric = (SteamEngine.meanTorque(SteamEngine.Size.SMALL, P600, ATM, 1 / 3.0, w + h, 0)
+                - SteamEngine.meanTorque(SteamEngine.Size.SMALL, P600, ATM, 1 / 3.0, w - h, 0)) / (2 * h);
+        assertEquals(numeric, SteamEngine.slope(SteamEngine.Size.SMALL, P600, ATM, 1 / 3.0, w, 0), Math.abs(numeric) * 0.02);
+        assertTrue(numeric < 0);
     }
 }

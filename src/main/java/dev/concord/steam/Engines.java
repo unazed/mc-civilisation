@@ -25,10 +25,12 @@ import java.util.Set;
 /**
  * The steam engines of each level (steam slice 5, sim/kinetics/SteamEngine and EngineShape): which
  * beds make which engine, and each engine's tick, after the liquids' and before the power's
- * (TickSchedule). Each cylinder's push at its crank's angle, from the steam at its inlet, is the lead
- * bed's drive; its governor (or, without one, what its ports let through at speed) is the drag that
- * brings that to nothing at its free speed, a source's τ₀(1 − ω/ω_free). Each cylinder asks its pipe
- * for the steam its strokes take (EnginePorts), and puffs it out at each stroke's end.
+ * (TickSchedule). Each cylinder's push at its crank's angle, from the steam at its inlet through its
+ * governor's throttle and its ports (SteamEngine.meanTorque at speed), is the lead bed's drive. The
+ * network steps it implicitly: each tick the push is put in as a line touching its curve at the
+ * speed now (drive, and drag as how fast it falls with speed), with what the cylinders lose with
+ * speed on the drag too. Each cylinder asks its pipe for the steam its strokes take (EnginePorts),
+ * and puffs it out at each stroke's end.
  */
 public final class Engines {
     private Engines() {
@@ -36,8 +38,6 @@ public final class Engines {
 
     /** What a bed weighs in the network (kg·m²: its crank, rod and piston), holds (N·m), and rubs (N·m: a cylinder's packing and slides). */
     public static final double BED_INERTIA = 4, BED_RATING = 8000, BED_FRICTION = 15;
-    /** Without a governor, what an engine's ports let through runs out by this speed (rpm). */
-    public static final double FREE_RPM = 300;
     private static final double DT = 0.05;
 
     /** One engine: its shape, its crank's angle, and what it did. */
@@ -194,10 +194,9 @@ public final class Engines {
         double w = net == null ? 0 : net.speed(e.lead.asLong());
         e.angle = (e.angle + w * DT) % (2 * Math.PI);
         if (e.angle < 0) e.angle += 2 * Math.PI;
-        double governed = e.governed(level);
-        double free = (governed > 0 ? governed : FREE_RPM) * 2 * Math.PI / 60;
-        double throttle = SteamEngine.throttle(w, free);
-        double push = 0, mean = 0, steam = 0, gauge = 0;
+        double set = e.governed(level) * 2 * Math.PI / 60;
+        double ahead = Math.max(0, w); // it only pushes one way: run backward, it pushes as from rest
+        double push = 0, slope = 0, losses = 0, mean = 0, steam = 0, gauge = 0;
         boolean formed = e.shape.formed();
         for (int i = 0; i < n; i++) {
             EngineShape.Cylinder c = cyls.get(i);
@@ -205,18 +204,20 @@ public final class Engines {
             if (!(level.getBlockEntity(at) instanceof CylinderBlockEntity cy)) continue;
             double cutoff = CylinderBlock.cutoff(level.getBlockState(at));
             boolean fed = formed && cy.fed(now);
-            double admitted = fed ? Math.max(0, cy.gauge()) + Fluid.ATMOSPHERE : Fluid.ATMOSPHERE;
+            double pipe = fed ? Math.max(0, cy.gauge()) + Fluid.ATMOSPHERE : Fluid.ATMOSPHERE;
             double back = fed ? Math.max(0, cy.back()) + Fluid.ATMOSPHERE : Fluid.ATMOSPHERE;
-            double m = SteamEngine.meanTorque(c.size(), admitted, back, cutoff);
+            double m = SteamEngine.meanTorque(c.size(), pipe, back, cutoff, ahead, set);
             double phase = e.angle + SteamEngine.phase(i, n);
-            push += SteamEngine.at(m, phase);
-            mean += m * throttle;
-            double wants = m > 0 ? SteamEngine.perTurn(c.size(), admitted, cy.kelvin(), cutoff) * Math.abs(w) / (2 * Math.PI) * throttle : 0;
-            cy.demand(wants);
+            double share = SteamEngine.at(1, phase); // the crank's share of the mean at this angle
+            push += share * m;
+            slope += share * SteamEngine.slope(c.size(), pipe, back, cutoff, ahead, set);
+            losses += SteamEngine.viscous(c.size());
+            mean += m;
+            cy.demand(fed ? SteamEngine.perSecond(c.size(), pipe, back, cy.kelvin(), cutoff, ahead, set) : 0);
             double taken = fed ? cy.taken() : 0;
             steam += taken;
             gauge += fed ? cy.gauge() : 0;
-            e.sumCT[i] += m * throttle;
+            e.sumCT[i] += m;
             e.sumCS[i] += taken;
             // A puff at each stroke's end, out of an exhaust open to the air (a piped one's goes on down its pipe).
             int stroke = (int) Math.floor(phase / Math.PI);
@@ -228,7 +229,8 @@ public final class Engines {
             }
             e.stroke[i] = stroke;
         }
-        double drive = formed ? push : 0, drag = formed ? push / free : 0;
+        // The push as a line touching its curve here (slope ≤ 0), and the losses with speed on the drag.
+        double drive = formed ? push - slope * ahead : 0, drag = formed ? -slope + losses : 0;
         if (drive != e.drive || drag != e.drag) {
             e.drive = drive;
             e.drag = drag;
@@ -236,7 +238,7 @@ public final class Engines {
         }
         e.sumW += Math.abs(w);
         e.sumE += Math.max(0, (drive - drag * Math.abs(w)) * Math.abs(w)) * DT;
-        e.sumT += mean;
+        e.sumT += formed ? Math.max(0, mean - losses * ahead) : 0; // what reaches the shaft
         e.sumS += steam;
         e.sumG += n == 0 ? 0 : gauge / n;
         if (++e.ticks >= 20) {
