@@ -112,7 +112,7 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof FireboxBlockEntity machine) {
-            dev.concord.menu.MachineMenu.open(sp, machine, dev.concord.menu.MachineMenu.Kind.FIREBOX);
+            dev.concord.menu.MachineMenu.open(sp, machine.lead(), dev.concord.menu.MachineMenu.Kind.FIREBOX); // its grate's
         }
         return InteractionResult.CONSUME;
     }

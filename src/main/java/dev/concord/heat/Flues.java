@@ -459,8 +459,9 @@ public final class Flues {
                     gone = true;
                     continue;
                 }
-                n.b.fire(e.getKey(), fb.temperature(), fb.burning() * (1 - fb.spill()));
-                double open = Math.max(0.1, 1 - fb.choke());
+                // Its share of its grate's smoke, through its share of the grate (a loss coefficient goes as the opening's area squared).
+                n.b.fire(e.getKey(), fb.temperature(), fb.flueFuel());
+                double open = Math.max(0.1, 1 - fb.choke()) * fb.flueGrate();
                 net.minorLoss(n.b.grate.get(e.getKey()), FlueGraph.GRATE_LOSS / (open * open));
                 net.boost(n.b.grate.get(e.getKey()), fb.blown());
             }

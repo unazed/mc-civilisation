@@ -74,7 +74,11 @@ public final class Workshops {
         for (long c : look) {
             p.set(RoomScanner.unpackX(c), RoomScanner.unpackY(c), RoomScanner.unpackZ(c));
             if (!level.isLoaded(p)) continue;
-            if (isMachine(level.getBlockState(p).getBlock())) out.add(p.immutable());
+            if (!isMachine(level.getBlockState(p).getBlock())) continue;
+            BlockPos at = p.immutable();
+            // A grate of fireboxes is one machine: its lead's.
+            if (level.getBlockEntity(at) instanceof dev.concord.block.FireboxBlockEntity f) at = f.lead().getBlockPos();
+            if (!out.contains(at)) out.add(at);
         }
         out.sort(java.util.Comparator.comparingLong(BlockPos::asLong));
         return out;

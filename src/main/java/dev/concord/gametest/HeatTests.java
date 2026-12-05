@@ -71,4 +71,24 @@ public final class HeatTests {
     // Bands round heat.md's "where the numbers sit" (450 °C bare, 500 under 5 m). Measured 2026-12-04, after
     // 45 minutes and still creeping up: 437 bare, 493 under 5 m at 38 Pa, 172 capped. A retune moves these.
     private static final double LOW_BARE = 380, HIGH_BARE = 520, LOW_CHIMNEY = 440, HIGH_CHIMNEY = 580, LOW_CAPPED = 50, HIGH_CAPPED = 300;
+
+    /** Four fireboxes side by side are one grate: fuel put in one burns across all four, on one store. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 1400)
+    public static void fireboxesSideBySideAreOneGrate(GameTestHelper helper) {
+        BlockPos[] at = {new BlockPos(2, 1, 2), new BlockPos(3, 1, 2), new BlockPos(2, 1, 3), new BlockPos(3, 1, 3)};
+        var first = Build.firebox(helper, at[0], Items.OAK_PLANKS, 16);
+        for (int i = 1; i < at.length; i++) Build.firebox(helper, at[i], Items.OAK_PLANKS, 0);
+        helper.runAfterDelay(1200, () -> {
+            if (first.blocks() != 4) helper.fail("a grate of " + first.blocks());
+            int stocked = 0;
+            for (BlockPos p : at) {
+                dev.concord.block.FireboxBlockEntity b = helper.getBlockEntity(p);
+                if (b.lead() != first.lead()) helper.fail("two grates");
+                if (!b.lit() || b.burning() <= 0) helper.fail("not burning at " + p);
+                if (!b.stack(dev.concord.block.FireboxBlockEntity.FUEL).isEmpty()) stocked++;
+            }
+            if (stocked != 1) helper.fail("fuel kept in " + stocked + " places");
+            helper.succeed();
+        });
+    }
 }

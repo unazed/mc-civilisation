@@ -20,6 +20,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * exhaust goes into the room until there are flues. Ash builds up on the grate and chokes the air
  * until it's raked (a shovel, or a workshop's worker) into the ash slot. Volatile fuels kindle from
  * cold; the rest need the fire hot (start anthracite on wood). Numbers are placeholders.
+ * <p>
+ * Fireboxes side by side in a layer are one grate (Grates): its lead keeps the bed of fuel, the ash,
+ * the fuel and ash slots and whether it's lit, and each block burns its share of the bed with the
+ * air it gets, heating what it touches; a flue off any of them draws for the whole grate.
  */
 public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, dev.concord.structure.Machine {
     public static final int FUEL = 0, ASH = 1;
@@ -70,13 +74,16 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
             return switch (i) {
                 case 0 -> (int) Math.round(1000 * Math.min(1, Math.max(0, (temperature() - 373.15) / 1000)));
                 case 1 -> (int) Math.round(temperature() - 273.15);
-                case 2 -> (int) Math.min(Short.MAX_VALUE, Math.round(burning * 3.6e6)); // g/h
-                case 3 -> (int) Math.round(air() * 1e4); // 0.1 g/s
+                case 2 -> (int) Math.min(Integer.MAX_VALUE, Math.round(grateBurning() * 3.6e6)); // g/h
+                case 3 -> (int) Math.round(grateAir() * 1e4); // 0.1 g/s
                 case 4 -> (int) Math.round(choke() * 100);
                 case 5 -> heated();
-                case 6 -> lit ? 1 : onGrate > 0 || !stack(FUEL).isEmpty() ? 2 : 0; // burning, too cold to light, or out
-                case 8 -> flued() ? (int) Math.round(draught) : -1000;
-                case 9 -> flued() ? (int) Math.round(flueT - 273.15) : -1000;
+                case 6 -> { // burning, too cold to light, or out
+                    FireboxBlockEntity l = lead();
+                    yield l.lit ? 1 : l.onGrate > 0 || !l.stack(FUEL).isEmpty() ? 2 : 0;
+                }
+                case 8 -> flued() ? (int) Math.round(draught()) : -1000;
+                case 9 -> flued() ? (int) Math.round(flueT() - 273.15) : -1000;
                 case 10 -> (int) Math.round(integrity * 100);
                 case 11 -> (int) MAX_C;
                 case 7 -> {
@@ -111,6 +118,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     public void onLoad() {
         super.onLoad();
         if (level != null) {
+            Grates.changed(level);
             Heat.add(level, worldPosition);
             dev.concord.heat.Flues.changed(level, worldPosition); // its flue is found again, not left to the half-minute rebuild
         }
@@ -119,7 +127,70 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     @Override
     public void setRemoved() {
         super.setRemoved();
-        if (level != null) Heat.remove(level, worldPosition);
+        if (level != null) {
+            Heat.remove(level, worldPosition);
+            Grates.changed(level);
+        }
+    }
+
+    // ---- its grate ----
+
+    /** Its grate: itself and the fireboxes beside it in its layer, lead first. */
+    public java.util.List<FireboxBlockEntity> grate() {
+        return Grates.of(this);
+    }
+
+    /** The firebox that keeps what its grate holds. */
+    public FireboxBlockEntity lead() {
+        return grate().get(0);
+    }
+
+    /** How many fireboxes its grate is (m² of grate). */
+    public int blocks() {
+        return grate().size();
+    }
+
+    /** What its whole grate burns (kg/s). */
+    public double grateBurning() {
+        double sum = 0;
+        for (FireboxBlockEntity m : grate()) sum += m.burning;
+        return sum;
+    }
+
+    /** The air through its whole grate (kg/s). */
+    public double grateAir() {
+        double sum = 0;
+        for (FireboxBlockEntity m : grate()) sum += m.air();
+        return sum;
+    }
+
+    /** What a joined firebox kept of its own goes to the lead: its slots, its bed and its ash. */
+    private void handOver(FireboxBlockEntity lead) {
+        boolean moved = false;
+        for (int slot : new int[]{FUEL, ASH}) {
+            ItemStack s = stack(slot);
+            if (s.isEmpty()) continue;
+            int went = lead.put(slot, s);
+            if (went > 0) {
+                take(slot, went);
+                moved = true;
+            }
+        }
+        if (onGrate > 0 && (lead.onGrate <= 0 || lead.fuel.equals(fuel))) {
+            if (lead.onGrate <= 0) lead.fuel = fuel;
+            lead.onGrate += onGrate;
+            onGrate = 0;
+            moved = true;
+        }
+        if (grateAsh > 0) {
+            lead.grateAsh += grateAsh;
+            grateAsh = 0;
+            moved = true;
+        }
+        if (moved) {
+            lead.setChanged();
+            setChanged();
+        }
     }
 
     // ---- heat ----
@@ -140,10 +211,10 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return CAPACITY;
     }
 
-    /** Its exhaust goes into the room, but for what its flue takes (its walls lose through its shell). */
+    /** Its exhaust goes into the room, but for what its grate's flue takes (its walls lose through its shell). */
     @Override
     public double loss() {
-        return (air() - (flued() ? flueAir : 0)) * CP_AIR;
+        return (air() - (flued() ? flueShare() : 0)) * CP_AIR;
     }
 
     private double shellT = Double.NaN;
@@ -199,7 +270,10 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
      */
     @Override
     public double exhaust() {
-        return flued() ? flueLoss : 0;
+        if (!flued()) return 0;
+        double sum = 0;
+        for (FireboxBlockEntity m : grate()) if (m.ownFlue()) sum += m.flueLoss;
+        return sum / blocks();
     }
 
     /** What an open grate draws by itself (kg/s), choked as it is, and with a blower blowing more. */
@@ -218,14 +292,16 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
 
     /** Steam from a melted fusible plug puts it out, and its grate is too wet to light for a while. */
     public void douse() {
-        lit = false;
-        doused = 300;
-        showLit(false);
-        setChanged();
+        FireboxBlockEntity l = lead();
+        l.lit = false;
+        l.doused = 300;
+        l.setChanged();
+        for (FireboxBlockEntity m : grate()) m.showLit(false);
     }
 
+    /** Its grate's alight. */
     public boolean lit() {
-        return lit;
+        return lead().lit;
     }
 
     public double integrity() {
@@ -255,11 +331,56 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     public double spill() {
         if (!flued()) return 1;
         double a = air();
-        return a <= 0 ? 0 : Math.max(0, a - flueAir) / a;
+        return a <= 0 ? 0 : Math.max(0, a - flueShare()) / a;
     }
 
-    public boolean flued() {
+    /** A flue joins it itself. */
+    public boolean ownFlue() {
         return !Double.isNaN(flueAir);
+    }
+
+    /** A flue joins its grate: this firebox or another. */
+    public boolean flued() {
+        for (FireboxBlockEntity m : grate()) if (m.ownFlue()) return true;
+        return false;
+    }
+
+    /** Its share of the air its grate's flues draw (kg/s): spread over the grate, as one fire's. */
+    private double flueShare() {
+        double sum = 0;
+        for (FireboxBlockEntity m : grate()) if (m.ownFlue()) sum += m.flueAir;
+        return sum / blocks();
+    }
+
+    /** The first of its grate's fireboxes a flue joins (itself first), or null. */
+    private FireboxBlockEntity fluedOne() {
+        if (ownFlue()) return this;
+        for (FireboxBlockEntity m : grate()) if (m.ownFlue()) return m;
+        return null;
+    }
+
+    /** For a flue joining it: the smoke of the whole grate its flues take, its share of it (kg of fuel a second). */
+    public double flueFuel() {
+        int flued = 0;
+        double sum = 0;
+        for (FireboxBlockEntity m : grate()) {
+            if (m.ownFlue()) flued++;
+            sum += m.burning * (1 - m.spill());
+        }
+        return sum / Math.max(1, flued);
+    }
+
+    /** For a flue joining it: the grate it draws through (m², its share of the grate's). */
+    public double flueGrate() {
+        int flued = 0;
+        for (FireboxBlockEntity m : grate()) if (m.ownFlue()) flued++;
+        return (double) blocks() / Math.max(1, flued);
+    }
+
+    /** The flue gas over its grate (K). */
+    public double flueT() {
+        FireboxBlockEntity f = fluedOne();
+        return f == null ? Double.NaN : f.flueT;
     }
 
     /**
@@ -278,7 +399,8 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     }
 
     public double draught() {
-        return flued() ? draught : Double.NaN;
+        FireboxBlockEntity f = fluedOne();
+        return f == null ? Double.NaN : f.draught;
     }
 
     /** Fuel burnt over the last second (kg/s). */
@@ -292,12 +414,12 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     }
 
     public double choke() {
-        return Math.min(0.9, grateAsh / GRATE);
+        return Math.min(0.9, lead().grateAsh / (GRATE * blocks()));
     }
 
-    /** Air reaching the fire (kg/s): what its flue draws (the grate's choke is in that), else what an open grate draws by itself. */
+    /** Air reaching its fire (kg/s): its share of what its grate's flue draws (the grate's choke is in that), else what an open grate draws by itself. */
     public double air() {
-        return flued() ? Math.max(flueAir, START * natural()) : natural();
+        return flued() ? Math.max(flueShare(), START * natural()) : natural();
     }
 
     private Fuel spec() {
@@ -306,25 +428,36 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
 
     @Override
     public double heatIn() {
-        load();
-        Fuel f = spec();
-        if (f == null || onGrate <= 0) {
-            lit = false;
-        } else if (doused > 0) {
-            doused--;
-            lit = false;
-        } else {
-            double t = temperature() - 273.15;
-            if (f.kindles() || t >= f.ignitionC()) lit = true;
-            else if (t < f.ignitionC() - 100) lit = false;
+        java.util.List<FireboxBlockEntity> grate = grate();
+        FireboxBlockEntity lead = grate.get(0);
+        if (lead != this) handOver(lead);
+        lead.load();
+        Fuel f = lead.spec();
+        if (lead == this) {
+            // The grate lights when any of it's hot enough, and goes out when all of it's cooled well below.
+            if (f == null || onGrate <= 0) {
+                lit = false;
+            } else if (doused > 0) {
+                doused--;
+                lit = false;
+            } else {
+                boolean hot = f.kindles(), cold = true;
+                for (FireboxBlockEntity m : grate) {
+                    double t = m.temperature() - 273.15;
+                    if (t >= f.ignitionC()) hot = true;
+                    if (t >= f.ignitionC() - 100) cold = false;
+                }
+                if (hot) lit = true;
+                else if (cold) lit = false;
+            }
         }
-        pending = lit && f != null ? f.burn(onGrate, air(), 1) : Fuel.Burn.NONE;
+        pending = lead.lit && f != null ? f.burn(lead.onGrate / grate.size(), air(), 1) : Fuel.Burn.NONE;
         return pending.heat();
     }
 
     /** Puts the next item on the grate when what's there has nearly burnt. */
     private void load() {
-        if (onGrate >= LOAD_BELOW || stack(FUEL).isEmpty()) return;
+        if (onGrate >= LOAD_BELOW * blocks() || stack(FUEL).isEmpty()) return;
         ItemStack next = take(FUEL, 1);
         Fuel f = Fuels.spec(next.getItem());
         if (f == null) return;
@@ -335,10 +468,12 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
 
     @Override
     public void heated(double seconds) {
-        onGrate = Math.max(0, onGrate - pending.burnt());
-        grateAsh += pending.ash();
+        FireboxBlockEntity lead = lead();
+        lead.onGrate = Math.max(0, lead.onGrate - pending.burnt());
+        lead.grateAsh += pending.ash();
         burning = pending.burnt() / seconds;
-        if (onGrate <= 0 && stack(FUEL).isEmpty()) lit = false;
+        if (lead.onGrate <= 0 && lead.stack(FUEL).isEmpty()) lead.lit = false;
+        if (lead != this) lead.setChanged();
         // Past what it's made for, it cracks; at nothing left it falls apart, dropping what it held.
         if (temperature() - 273.15 > MAX_C && level != null && !level.isClientSide) {
             boolean was = integrity >= 0.999;
@@ -350,8 +485,8 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
                 return;
             }
         }
-        showLit(lit);
-        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, burning * 3600, flued() ? draught : 0);
+        showLit(lead.lit);
+        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, grateBurning() * 3600, flued() ? draught() : 0);
         sync();
         setChanged();
     }
@@ -423,6 +558,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
 
     /** Rakes so much ash (kg) off the grate into the ash slot, as far as it has room; how much went. */
     public double rake(double kg) {
+        if (lead() != this) return lead().rake(kg);
         int items = (int) Math.min(Math.floor(Math.min(kg, grateAsh) / ASH_ITEM), room(ASH, new ItemStack(ConcordRegistry.ASH.get())));
         if (items <= 0) return 0;
         put(ASH, new ItemStack(ConcordRegistry.ASH.get(), items));
@@ -433,13 +569,14 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     }
 
     public double grateAsh() {
-        return grateAsh;
+        return lead().grateAsh;
     }
 
-    // ---- as a workshop machine ----
+    // ---- as a workshop machine: the grate, through its lead ----
 
     @Override
     public java.util.Map<String, Integer> holds() {
+        if (lead() != this) return lead().holds();
         java.util.Map<String, Integer> out = new java.util.HashMap<>();
         if (!stack(FUEL).isEmpty()) out.put(Planting.id(stack(FUEL).getItem()), count(FUEL));
         if (!stack(ASH).isEmpty()) out.put("concord:ash", count(ASH));
@@ -448,18 +585,21 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
 
     @Override
     public int room(String item) {
+        if (lead() != this) return lead().room(item);
         var it = Planting.item(item);
         if (Fuels.spec(it) == null) return 0;
-        return Math.min(room(FUEL, new ItemStack(it)), Math.max(0, STOCK - count(FUEL)));
+        return Math.min(room(FUEL, new ItemStack(it)), Math.max(0, Math.min(HOLDS, STOCK * blocks()) - count(FUEL)));
     }
 
     @Override
     public int put(ItemStack stack) {
+        if (lead() != this) return lead().put(stack);
         return Fuels.spec(stack.getItem()) == null ? 0 : put(FUEL, stack);
     }
 
     @Override
     public ItemStack take(String item, int n) {
+        if (lead() != this) return lead().take(item, n);
         return item.equals("concord:ash") ? take(ASH, n) : ItemStack.EMPTY;
     }
 
@@ -476,6 +616,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
 
     @Override
     public boolean ready() {
+        if (lead() != this) return lead().ready();
         return hand() && room(ASH, new ItemStack(ConcordRegistry.ASH.get())) > 0;
     }
 
@@ -485,11 +626,12 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         rake(ticks / 40);
     }
 
-    /** What it burns a second (kg/s): now, or as its grate would draw if it were lit. */
+    /** What its grate burns a second (kg/s): now, or as it would draw if it were lit. */
     @Override
     public double drive() {
-        Fuel f = spec();
-        return lit ? burning : air() / ((f != null ? f.airPerKg() : 10) * (1 + Fuel.EXCESS_AIR));
+        FireboxBlockEntity l = lead();
+        Fuel f = l.spec();
+        return l.lit ? grateBurning() : grateAir() / ((f != null ? f.airPerKg() : 10) * (1 + Fuel.EXCESS_AIR));
     }
 
     @Override

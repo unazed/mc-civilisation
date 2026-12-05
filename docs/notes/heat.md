@@ -59,6 +59,17 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   a shell that loses to the room by convection and radiation (`Heat.shellLoss`). Past 1000 °C it
   cracks, whole to broken in a minute; a brick mends a quarter. Its recipe `burning.json` is a
   BURN effort.
+- Grates (`block/Grates`, the owner's call 2026-12-05): fireboxes face to face in a layer are one
+  grate. Its lead (the lowest position) keeps the bed, the ash, the fuel and ash slots and whether
+  it's lit; any of them opens the lead's screen, raking any rakes the lead, and a workshop counts the
+  grate as one machine (`Workshops.machines`). Each block burns its share of the bed with its own
+  air and heats what it touches, so a 3 × 3 grate burns about 9× one firebox. A grate lights when any
+  block is hot enough and goes out when all are well below. Ash chokes by area (2 kg a block), the
+  stock workers keep is 16 a block (64 at most), and a joined firebox hands its own fuel and ash to
+  the lead. A flue off any block draws for all of it: `Flues` gives that block's node its share of
+  the grate's smoke (`flueFuel`) through its share of the grate's area (`flueGrate`; the loss goes as
+  1/area²), and every block takes an equal share of the air drawn. Found by flooding when asked,
+  kept per level until a firebox comes or goes.
 - Where the numbers sit (planks or coal, outdoors at 15 °C; logs about 100 °C under, peat 200 °C;
   measured by `gametest/HeatTests` on 2026-12-04 at 437 °C bare and 493 °C under 5 m after 45
   minutes, 300 °C at 8 minutes: it warms slowly, and a capped chimney holds it to about 170 °C):
