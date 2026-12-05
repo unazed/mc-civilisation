@@ -68,18 +68,6 @@
       }
     },
     {
-      "__comment": "valve chest",
-      "from": [13, 5, 4], "to": [16, 13, 12],
-      "faces": {
-        "north": {"uv": [16, 3, 13, 11], "texture": "#cylinder_small_side"},
-        "south": {"uv": [13, 3, 16, 11], "texture": "#cylinder_small_side"},
-        "east": {"uv": [12, 3, 4, 11], "texture": "#cylinder_small_side"},
-        "west": {"uv": [4, 3, 12, 11], "texture": "#cylinder_small_side"},
-        "up": {"uv": [13, 4, 16, 12], "texture": "#cylinder_small_end"},
-        "down": {"uv": [13, 12, 16, 4], "texture": "#cylinder_small_end"}
-      }
-    },
-    {
       "__comment": "cover boss",
       "from": [4, 15, 4], "to": [12, 16, 12],
       "faces": {

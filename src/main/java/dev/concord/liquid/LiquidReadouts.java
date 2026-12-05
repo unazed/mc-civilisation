@@ -222,10 +222,10 @@ public final class LiquidReadouts {
         for (var e : n.b.pump.entrySet()) {
             BlockPos p = n.pumps.get(e.getKey());
             if (p == null || out.size() >= max || !p.closerThan(near, range)) continue;
-            BlockState s = level.getBlockState(p);
-            if (!(s.getBlock() instanceof dev.concord.block.PumpBlock)) continue;
-            out.add(joint(p, dev.concord.block.PumpBlock.inlet(s), net.gauge(net.from(e.getValue())), 0));
-            out.add(joint(p, dev.concord.block.PumpBlock.outlet(s), net.gauge(net.to(e.getValue())), 0));
+            Direction[] faces = LiquidGraphs.ports(level.getBlockState(p));
+            if (faces == null) continue;
+            out.add(joint(p, faces[0], net.gauge(net.from(e.getValue())), 0));
+            out.add(joint(p, faces[1], net.gauge(net.to(e.getValue())), 0));
         }
         for (var e : n.b.tank.entrySet()) {
             BlockPos p = BlockPos.of(e.getKey());

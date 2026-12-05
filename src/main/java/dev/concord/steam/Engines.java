@@ -206,7 +206,8 @@ public final class Engines {
             double cutoff = CylinderBlock.cutoff(level.getBlockState(at));
             boolean fed = formed && cy.fed(now);
             double admitted = fed ? Math.max(0, cy.gauge()) + Fluid.ATMOSPHERE : Fluid.ATMOSPHERE;
-            double m = SteamEngine.meanTorque(c.size(), admitted, Fluid.ATMOSPHERE, cutoff);
+            double back = fed ? Math.max(0, cy.back()) + Fluid.ATMOSPHERE : Fluid.ATMOSPHERE;
+            double m = SteamEngine.meanTorque(c.size(), admitted, back, cutoff);
             double phase = e.angle + SteamEngine.phase(i, n);
             push += SteamEngine.at(m, phase);
             mean += m * throttle;
@@ -217,11 +218,13 @@ public final class Engines {
             gauge += fed ? cy.gauge() : 0;
             e.sumCT[i] += m * throttle;
             e.sumCS[i] += taken;
-            // A puff of exhaust at each stroke's end.
+            // A puff at each stroke's end, out of an exhaust open to the air (a piped one's goes on down its pipe).
             int stroke = (int) Math.floor(phase / Math.PI);
-            if (stroke != e.stroke[i] && taken > 0) {
-                BlockPos up = at.above();
-                level.sendParticles(ParticleTypes.CLOUD, up.getX() + 0.5, up.getY() + 0.1, up.getZ() + 0.5, 2, 0.1, 0.05, 0.1, 0.02);
+            Direction out = CylinderBlock.exhaust(level.getBlockState(at));
+            BlockPos mouth = at.relative(out);
+            if (stroke != e.stroke[i] && taken > 0 && level.getBlockState(mouth).isAir()) {
+                level.sendParticles(ParticleTypes.CLOUD, at.getX() + 0.5 + out.getStepX() * 0.6, at.getY() + 0.5 + out.getStepY() * 0.6,
+                        at.getZ() + 0.5 + out.getStepZ() * 0.6, 2, 0.08, 0.08, 0.08, 0.02);
             }
             e.stroke[i] = stroke;
         }

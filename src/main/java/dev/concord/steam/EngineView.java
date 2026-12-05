@@ -28,11 +28,16 @@ public final class EngineView {
             at = e.lead;
             EngineShape.Found f = e.shape;
             problems.addAll(f.problems());
-            boolean fed = false;
+            boolean fed = false, choked = false;
             for (EngineShape.Cylinder c : f.cylinders()) {
-                if (level.getBlockEntity(Engines.pos(c.cell())) instanceof CylinderBlockEntity cy && cy.fed(level.getGameTime())) fed = true;
+                if (level.getBlockEntity(Engines.pos(c.cell())) instanceof CylinderBlockEntity cy && cy.fed(level.getGameTime())) {
+                    fed = true;
+                    // Its exhaust held at half what comes in, or more: shut in, or piped somewhere that won't take it.
+                    if (cy.gauge() > 50e3 && cy.back() > 0.5 * cy.gauge()) choked = true;
+                }
             }
             if (f.formed() && !fed) problems.add(0, "no_steam");
+            if (choked) problems.add(0, "exhaust_choked");
             double cutoff = -1;
             for (EngineShape.Cylinder c : f.cylinders()) {
                 double here = CylinderBlock.cutoff(level.getBlockState(Engines.pos(c.cell())));

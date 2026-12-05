@@ -1,0 +1,21 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "cylinder_exhaust": "concord:block/cylinder_exhaust",
+    "engine_iron": "concord:block/engine_iron",
+    "particle": "concord:block/cylinder_exhaust"
+  },
+  "elements": [
+    {
+      "__comment": "exhaust flange",
+      "from": [4, 4, 15], "to": [12, 12, 16.5],
+      "faces": {
+        "south": {"uv": [8, 0, 16, 8], "texture": "#cylinder_exhaust"},
+        "east": {"uv": [0, 0, 1.5, 8], "texture": "#engine_iron"},
+        "west": {"uv": [0, 0, 1.5, 8], "texture": "#engine_iron"},
+        "up": {"uv": [0, 0, 8, 1.5], "texture": "#engine_iron"},
+        "down": {"uv": [0, 0, 8, 1.5], "texture": "#engine_iron"}
+      }
+    }
+  ]
+}

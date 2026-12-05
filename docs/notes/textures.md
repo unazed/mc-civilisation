@@ -86,14 +86,23 @@ changed into `src/main/resources/assets/concord/textures`.
   `engine_iron` and `engine_paint`. The bed (shaft along x, y 90 for z): a plinth, a standard each end with the
   main bearing round a steel shaft stub, top rails, an open crank pit with the crank throw up. The small cylinder
   stands on corner feet (they land on the bed's standards either way round) with its rod 2 px down into the bed
-  to the crank pin; `small_cylinder_lying` is turned by x 90 (rod south or west, valve chest on top, pads to the
-  floor). The large one fills the block and is one model turned for every axis, its chest on the east. The guide
+  to the crank pin; `small_cylinder_lying` is turned by x 90 (rod south or west, pads to the floor). The large one
+  fills the block and is one model turned for every axis. The cylinders' blockstates are multipart: the body by
+  `axis`, then by `inlet` the valve chest (`*_cylinder_chest`, drawn on the north face) and the exhaust
+  (`*_cylinder_exhaust`, drawn on the south), both turned so north goes to the inlet, so the exhaust is always
+  opposite. Both sit centred on the face, where a pipe meets them. The chest is a maroon box with bolts and a
+  brass boss with a dark bore (`cylinder_small_chest`, `cylinder_large_chest`; on the large one the chest stands
+  1 px out of the block and the boss 2 px); the exhaust a smaller plain iron flange with a dark bore
+  (`cylinder_exhaust`), grey so inlet and exhaust tell apart at a glance. The items are the body standing with
+  the chest north and the exhaust south, one model each. `check()` asserts every valid axis and inlet puts the
+  chest on the inlet face and the exhaust opposite. The guide
   runs along z: base, four posts, two slide bars, a brass-slippered crosshead and a 2.5 px rod the cylinder's
   rod pokes into. The governor: base plate, gear box, a frame across z, spindle, two brass balls on arms
   out in x. `flywheel_rotor` (about Y, 46 px across) has a 16-sided rim with a turned iron face, eight arms
   (models turn only by 22.5 degrees, so not six) and a hub, no light from one side; `flywheel` is its hub
   and shaft alone, the still part. The icon is the wheel face on. The sheet `_engine.png` ray traces each
-  block both ways and a two-bed engine (joinery.py's tracer).
+  block both ways, each cylinder through its blockstate (axis y with inlet north and east, z with up and east,
+  x with north) from both sides, and a two-bed engine (joinery.py's tracer).
 - `tools/textures/test_gear.py`: the creative test blocks' one texture for all faces (liquid and gas
   sources and sinks, the heat source, the test engine and test load). One iron frame with a sunk
   well; sources have orange arrows out of every edge, sinks green arrows in and a grate; the heater

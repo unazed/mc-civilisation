@@ -87,14 +87,23 @@ final class LiquidGraphs {
         if (be instanceof IntakeBlockEntity) return PipeFlood.At.INTAKE;
         if (be instanceof dev.concord.block.FeedBlockEntity f && f.kind().liquid) return PipeFlood.At.source(f.kind().source ? f.fluid() : "");
         if (be instanceof dev.concord.steam.BoilerPortBlockEntity bp) return PipeFlood.At.feed(bp.fluid());
-        if (be instanceof dev.concord.steam.CylinderBlockEntity) return PipeFlood.At.feed("");
         if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(s));
         if (pipe(s)) return PipeFlood.At.PIPE;
         if (s.getBlock() instanceof ChannelBlock) return PipeFlood.At.channel(ChannelBlock.sides(s));
-        if (s.getBlock() instanceof dev.concord.block.PumpBlock) {
-            return PipeFlood.At.pump(vec(dev.concord.block.PumpBlock.inlet(s)), vec(dev.concord.block.PumpBlock.outlet(s)));
-        }
+        Direction[] faces = ports(s);
+        if (faces != null) return PipeFlood.At.pump(vec(faces[0]), vec(faces[1]));
         if (be instanceof dev.concord.block.WellBlockEntity) return PipeFlood.At.WELL;
+        return null;
+    }
+
+    /**
+     * What joins the networks as a pump does, by its inlet and its outlet: a pump, or a steam
+     * engine's cylinder (its valve chest's inlet, its exhaust opposite; the engine meters what goes
+     * through, EnginePorts). Null: neither.
+     */
+    static Direction[] ports(BlockState s) {
+        if (s.getBlock() instanceof dev.concord.block.PumpBlock) return new Direction[]{dev.concord.block.PumpBlock.inlet(s), dev.concord.block.PumpBlock.outlet(s)};
+        if (s.getBlock() instanceof dev.concord.steam.CylinderBlock) return new Direction[]{dev.concord.steam.CylinderBlock.inlet(s), dev.concord.steam.CylinderBlock.exhaust(s)};
         return null;
     }
 
@@ -219,7 +228,6 @@ final class LiquidGraphs {
             for (long c : found.intakes()) {
                 if (level.getBlockEntity(pos(c)) instanceof dev.concord.block.FeedBlockEntity f) feeds.put(c, f.feed());
                 else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.BoilerPortBlockEntity bp) feeds.put(c, bp.feed());
-                else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.CylinderBlockEntity cy) feeds.put(c, cy.feed());
                 else intakeBlocks.put(c, pos(c));
             }
             for (long c : found.pumps()) pumpBlocks.put(c, pos(c));
@@ -272,8 +280,9 @@ final class LiquidGraphs {
             }
             Map<Long, PipeGraph.Pump> pumps = new HashMap<>();
             for (var e : pumpBlocks.entrySet()) {
-                BlockState ps = level.getBlockState(e.getValue());
-                pumps.put(e.getKey(), new PipeGraph.Pump(vec(dev.concord.block.PumpBlock.inlet(ps)), vec(dev.concord.block.PumpBlock.outlet(ps)), 0.05));
+                Direction[] faces = ports(level.getBlockState(e.getValue()));
+                if (faces == null) continue;
+                pumps.put(e.getKey(), new PipeGraph.Pump(vec(faces[0]), vec(faces[1]), 0.05));
                 n.pumps.put(e.getKey(), e.getValue());
             }
             // Wells: a pipe in a well's shaft standing in its water draws from it (fresh water only). Its own

@@ -1,28 +1,23 @@
 package dev.concord.steam;
 
 import dev.concord.ConcordRegistry;
-import dev.concord.sim.flows.Feed;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A cylinder's inlet in the liquid networks: a feed that takes steam (the pipes see it as a sink
- * joined one way, out to the air). Each tick its engine says how much its strokes want (demand) and
- * EnginePorts lets that much through before the step; after it, it notes the steam's pressure and
- * temperature at the inlet and what went in. Nothing's kept: an engine starts from what's there.
+ * A cylinder in the liquid networks: joined as a pump is, by its valve chest's inlet and its exhaust
+ * (LiquidGraphs.ports). Each tick its engine says how much its strokes want (demand) and EnginePorts
+ * lets that much through before the step; after it, it notes the steam's pressure and temperature at
+ * the inlet, the pressure at the exhaust, and what went through. Nothing's kept: an engine starts
+ * from what's there.
  */
 public class CylinderBlockEntity extends BlockEntity {
-    private double demand, gauge, kelvin = dev.concord.sim.flows.Fluid.AMBIENT, taken;
+    private double demand, gauge, kelvin = dev.concord.sim.flows.Fluid.AMBIENT, back, taken;
     private long seen = Long.MIN_VALUE;
 
     public CylinderBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.CYLINDER_ENTITY.get(), pos, state);
-    }
-
-    /** As the network's built: no flow of its own until its engine asks. */
-    public Feed feed() {
-        return new Feed(false, 0, 0, Boilers.STEAM_FALLBACK, null);
     }
 
     /** What its strokes want (kg/s). */
@@ -34,10 +29,11 @@ public class CylinderBlockEntity extends BlockEntity {
         demand = Math.max(0, kgPerSecond);
     }
 
-    /** After a steam network's step: the inlet's gauge pressure (Pa) and temperature (K), and what went in (kg/s). */
-    public void read(double gauge, double kelvin, double taken, long now) {
+    /** After a steam network's step: the inlet's gauge pressure (Pa) and temperature (K), the exhaust's gauge pressure (Pa), and what went through (kg/s). */
+    public void read(double gauge, double kelvin, double back, double taken, long now) {
         this.gauge = gauge;
         this.kelvin = kelvin;
+        this.back = back;
         this.taken = Math.max(0, taken);
         this.seen = now;
     }
@@ -53,6 +49,11 @@ public class CylinderBlockEntity extends BlockEntity {
 
     double kelvin() {
         return kelvin;
+    }
+
+    /** The exhaust's gauge pressure (Pa): what the steam's pushed out against. */
+    double back() {
+        return back;
     }
 
     double taken() {

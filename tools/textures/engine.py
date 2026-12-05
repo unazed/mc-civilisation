@@ -4,7 +4,8 @@ python tools/textures/engine.py <dir>   writes
   engine_steel.png, engine_brass.png, engine_iron.png, engine_paint.png     (block: shared small atlases)
   engine_bed_side.png, engine_bed_end.png, engine_bed_top.png               (block: the bed)
   cylinder_lagging.png, cylinder_small_side.png, cylinder_small_end.png,
-  cylinder_large_side.png, cylinder_large_end.png                           (block: the cylinders)
+  cylinder_large_side.png, cylinder_large_end.png,
+  cylinder_small_chest.png, cylinder_large_chest.png, cylinder_exhaust.png  (block: the cylinders and their ports)
   crosshead_guide_side.png, crosshead_guide_end.png, crosshead_guide_top.png (block: the guide)
   governor_base.png, flywheel.png                                           (block)
   flywheel_item.png                                                         (item icon: copy as item/flywheel.png)
@@ -26,8 +27,11 @@ Shapes, as the models are built:
   bearing, top rails along both sides, the crank pit between with the crank throw up.
 - small_cylinder: standing (axis=y), piston rod down 2 px into the bed below to meet the crank pin.
   small_cylinder_lying is the same lying down: the blockstate's x 90 turns the rod to the south (axis=z)
-  or west (axis=x), the valve chest to the top and the feet to the floor.
-- large_cylinder: fills the block; one model turned for every axis (chest on the east side).
+  or west (axis=x) and the feet to the floor.
+- large_cylinder: fills the block; one model turned for every axis.
+- *_cylinder_chest and *_cylinder_exhaust: the steam inlet's valve chest on the north face and the exhaust
+  flange on the south, centred on the face. The multipart blockstate turns both by `inlet` (never along the
+  axis), north to the inlet, so the exhaust is always opposite. check() asserts it for every valid state.
 - crosshead_guide: runs along z (axis=x turns it y 90). Base, four posts, two slide bars, the crosshead
   and a rod 2.5 px across the whole length (the cylinder's 2 px rod pokes into it).
 - governor: a base plate, a gear box, a frame across z, the spindle, two balls on arms out in x.
@@ -448,10 +452,22 @@ def bed_top():
 
 # ---- the cylinders ----
 
-# Small: a 12 px body (x and z 2 to 14) between flanges 14 across, a 3 px chest on the east (or the top,
-# lying), corner feet down to the bed, the gland and the rod under it.
+# Small: a 12 px body (x and z 2 to 14) between flanges 14 across, corner feet down to the bed, the gland
+# and the rod under it. Large: fills the block. The valve chest and the exhaust are parts of their own.
 SMALL = {'body': (2, 14), 'flange': (1, 15), 'bottom': (3, 5), 'lag': (5, 13), 'top': (13, 15), 'bands': (6.5, 10.5)}
 LARGE = {'body': (1, 15), 'flange': (0, 16), 'bottom': (0, 2), 'lag': (2, 14), 'top': (14, 16), 'bands': (4.5, 10.5)}
+
+# The ports, drawn on the north face (the chest) and the south face (the exhaust), centred on the face so
+# a pipe meets them square. lo and hi are across the face (x and y), then the depth in z.
+PORTS = {
+    False: {'chest': (4, 12, 0, 3), 'boss': (6, 10, -1, 0), 'neck': (6, 10, 14, 15), 'exhaust': (5, 11, 15, 16)},
+    True: {'chest': (3, 13, -1, 1), 'boss': (5, 11, -2, -1), 'neck': None, 'exhaust': (4, 12, 15, 16.5)},
+}
+# Where each part of the cylinders' atlases sits: the chest's cover, its side strip standing (for east and
+# west) and lying (up and down), the boss's face and its side strip; then cylinder_exhaust's faces.
+CHEST_AT = {False: {'cover': (0, 0), 'vstrip': (8, 0), 'hstrip': (0, 8), 'boss': (12, 0), 'bstrip': (12, 4)},
+            True: {'cover': (0, 0), 'vstrip': (10, 0), 'hstrip': (0, 10), 'boss': (10, 10), 'bstrip': (0, 12)}}
+EXHAUST_AT = {False: (0, 0), True: (8, 0)}
 
 
 def cylinder_model(big, lying=False):
@@ -469,13 +485,6 @@ def cylinder_model(big, lying=False):
         m.box('band', lo, hi, {'*': ('engine_brass', BAND_SIDE), 'up': ('engine_brass', BAND_TOP),
                                'down': ('engine_brass', BAND_UNDER)})
     m.box('top flange', (f0, g['top'][0], f0), (f1, g['top'][1], f1), paint_faces)
-    if big:
-        chest_lo, chest_hi = (14, 4, 3), (16, 12, 13)
-    elif lying:
-        chest_lo, chest_hi = (4, 5, 13), (12, 13, 16)  # on +z, which the x 90 turn puts on top
-    else:
-        chest_lo, chest_hi = (13, 5, 4), (16, 13, 12)
-    m.box('valve chest', chest_lo, chest_hi, paint_faces)
     if big:
         m.box('gland', (6, -1, 6), (10, 0, 10), {'*': ('engine_brass', GLAND_SIDE), 'down': ('engine_brass', GLAND_END)},
               skip=('up',))
@@ -496,6 +505,54 @@ def cylinder_model(big, lying=False):
             for x in (2, 12):
                 for z in (2, 12):
                     m.box('foot', (x, 0, z), (x + 2, 3, z + 2), paint_faces, skip=('up',))
+    return m
+
+
+def strips(t, at, w, d):
+    """A box's four sides reading a side strip of its atlas: vs (d wide, w tall) for east and west, hs (w wide,
+    d tall) for up and down, the strip's first column or row always at the box's front (low z)."""
+    (vu, vv), (hu, hv) = at
+    return {'west': (t, region(vu, vv, vu + d, vv + w)), 'east': (t, region(vu + d, vv, vu, vv + w)),
+            'up': (t, region(hu, hv, hu + w, hv + d)), 'down': (t, region(hu, hv + d, hu + w, hv))}
+
+
+def chest_model(big):
+    """The valve chest on the north face: a box from the body out, the brass boss a pipe meets in its middle.
+    The blockstate turns it to the inlet face."""
+    k = 'large' if big else 'small'
+    t = f'cylinder_{k}_chest'
+    m = Model(tex(t), f'concord:block/{t}')
+    p, at = PORTS[big], CHEST_AT[big]
+    a, b, z0, z1 = p['chest']
+    w, d = b - a, z1 - z0
+    faces = {'north': (t, region(at['cover'][0], at['cover'][1], at['cover'][0] + w, at['cover'][1] + w))}
+    faces.update(strips(t, (at['vstrip'], at['hstrip']), w, d))
+    m.box('valve chest', (a, a, z0), (b, b, z1), faces, skip=('south',))
+    a, b, z0, z1 = p['boss']
+    w = b - a
+    bu, bv = at['bstrip']
+    side = (t, region(bu, bv, bu + w, bv + 1))
+    turned = (t, region(bu, bv, bu + w, bv + 1), 90)
+    m.box('steam boss', (a, a, z0), (b, b, z1),
+          {'north': (t, region(at['boss'][0], at['boss'][1], at['boss'][0] + w, at['boss'][1] + w)),
+           'up': side, 'down': side, 'east': turned, 'west': turned}, skip=('south',))
+    return m
+
+
+def exhaust_model(big):
+    """The exhaust on the south face: a plain iron flange with the port's dark bore (and on the small one a
+    neck back to the body). The blockstate turns it with the chest, so it's always opposite the inlet."""
+    m = Model(tex('cylinder_exhaust', 'engine_iron'), 'concord:block/cylinder_exhaust')
+    p = PORTS[big]
+    iron_side = ('engine_iron', crop(0, 0))
+    if p['neck']:
+        a, b, z0, z1 = p['neck']
+        m.box('exhaust neck', (a, a, z0), (b, b, z1), iron_side, skip=('north', 'south'))
+    a, b, z0, z1 = p['exhaust']
+    u, v = EXHAUST_AT[big]
+    w = b - a
+    m.box('exhaust flange', (a, a, z0), (b, b, z1),
+          {'*': iron_side, 'south': ('cylinder_exhaust', region(u, v, u + w, v + w))}, skip=('north',))
     return m
 
 
@@ -522,36 +579,103 @@ def lagging():
     return px
 
 
-def chest_face(px, x0, y0, x1, y1, rnd):
-    """The valve chest's cover: a lined panel, a bolt at each corner, the steam flange in the middle."""
-    painted(px, cells(x0, y0, x1, y1), rnd)
-    outline(px, x0 + 1, y0 + 1, x1 - 2, y1 - 2, LINE)
-    for x, y in ((x0 + 1, y0 + 1), (x1 - 2, y0 + 1), (x0 + 1, y1 - 2), (x1 - 2, y1 - 2)):
-        put(px, x, y, STEEL[3])
-    cx, cy = (x0 + x1 - 1) / 2, (y0 + y1 - 1) / 2
-    ring(px, cx, cy, 0, 2.3, IRON)
-    ring(px, cx, cy, 0, 1.2, [PIT[0], PIT[1], PIT[1], IRON[1]])
+def round_boss(px, x0, y0, w):
+    """A brass pipe boss face on, w x w: a ring lit from the top left round a dark bore, its corners in
+    shadow so it reads round."""
+    c = x0 + (w - 1) / 2, y0 + (w - 1) / 2
+    bore = 0.8 if w <= 4 else 1.3
+    for y in range(y0, y0 + w):
+        for x in range(x0, x0 + w):
+            dx, dy = x - c[0], y - c[1]
+            d = math.hypot(dx, dy)
+            v = -(dx + dy) / (max(d, 0.01) * math.sqrt(2))
+            if d <= bore:
+                col = PIT[0] if dx + dy > 0 else PIT[1]
+            elif d > w / 2:
+                col = BRASS[1]
+            elif d <= bore + 0.8:
+                col = BRASS[1] if v > 0 else BRASS[2]  # the bore's lip, lit on its far side
+            else:
+                col = BRASS[4] if v > 0.5 else BRASS[3] if v > -0.3 else BRASS[2]
+            put(px, x, y, col)
+
+
+def chest_tex(big):
+    """The valve chest's atlas (see CHEST_AT): the cover, a bolt in each corner and the boss's shadow under it
+    to the bottom right (no gold line: so close round the boss it ran into the brass); the chest's sides, a lit lip at the front and dark where they
+    meet the body (no light from one side, as the chest turns to every face); the boss's face and side."""
+    rnd = random.Random(45 + big)
+    at = CHEST_AT[big]
+    px = grid(PAINT[1])
+    a, b, z0, z1 = PORTS[big]['chest']
+    w, d = b - a, z1 - z0
+    cu, cv = at['cover']
+    painted(px, cells(cu, cv, cu + w, cv + w), rnd)
+    for x, y in ((1, 1), (w - 2, 1), (1, w - 2), (w - 2, w - 2)):
+        put(px, cu + x, cv + y, STEEL[3])
+    ba, bb = PORTS[big]['boss'][:2]
+    s0, s1 = b - bb, b - ba  # the boss's columns on the cover (north faces run from x high to low)
+    for i in range(s0 + 1, s1 + 1):
+        put(px, cu + i, cv + s1, PAINT[0])
+        put(px, cu + s1, cv + i, PAINT[0])
+    (vu, vv), (hu, hv) = at['vstrip'], at['hstrip']
+    for i in range(w):
+        for j in range(d):
+            n = rnd.random()
+            c = PAINT[2] if n < 0.85 else PAINT[1]
+            if j == 0:
+                c = PAINT[3]
+            elif j == d - 1:
+                c = PAINT[1] if n < 0.7 else PAINT[0]
+            put(px, vu + j, vv + i, c)
+            put(px, hu + i, hv + j, c)
+    round_boss(px, at['boss'][0], at['boss'][1], bb - ba)
+    bu, bv = at['bstrip']
+    for i in range(bb - ba):
+        put(px, bu + i, bv, BRASS[3] if 0 < i < bb - ba - 1 else BRASS[2])
+    return px
+
+
+def exhaust_tex():
+    """The exhaust flanges face on (see EXHAUST_AT): plain cast iron, lit top left, a bolt in each corner
+    and the port's round bore in the middle. No paint and no brass, so it never reads as the inlet."""
+    rnd = random.Random(47)
+    px = grid(IRON[2])
+    for big, (u, v) in EXHAUST_AT.items():
+        a, b = PORTS[big]['exhaust'][:2]
+        w = b - a
+        painted(px, cells(u, v, u + w, v + w), rnd, ramp=IRON)
+        c = u + (w - 1) / 2, v + (w - 1) / 2
+        r = 1.0 if w <= 6 else 1.6
+        for y in range(v, v + w):
+            for x in range(u, u + w):
+                dx, dy = x - c[0], y - c[1]
+                d = math.hypot(dx, dy)
+                if d <= r:
+                    put(px, x, y, PIT[0] if dx + dy > -0.5 else PIT[1])
+                elif d <= r + 0.9 and dx + dy > 0:
+                    put(px, x, y, IRON[3])  # the bore's far lip catching the light
+                elif d <= r + 0.9:
+                    put(px, x, y, IRON[1])
+        e = 1 if w > 6 else 0  # the bolts in from the edge on the wider flange
+        for x, y in ((e, e), (w - 1 - e, e), (e, w - 1 - e), (w - 1 - e, w - 1 - e)):
+            put(px, u + x, v + y, STEEL[2])
+    return px
 
 
 def cyl_side(big):
-    """The painted parts from any side (u = x or z): the flanges' edges, the feet, the valve chest's cover
-    (its front, whichever way the chest faces, is columns 4-11 or 3-12) and the chest's sides."""
+    """The painted parts from any side (u = x or z): the flanges' edges and the feet. The chest and the
+    exhaust are parts of their own."""
     rnd = random.Random(41 + big)
     px = grid(PAINT[1])
     if big:
         painted(px, cells(0, 0, 16, 2), rnd)
         painted(px, cells(0, 14, 16, 16), rnd)
-        chest_face(px, 3, 4, 13, 12, rnd)
-        painted(px, cells(14, 4, 16, 12), rnd)
     else:
         painted(px, cells(0, 1, 16, 3), rnd)
         painted(px, cells(0, 11, 16, 13), rnd)
         for x0 in (2, 12):  # the feet
             painted(px, cells(x0, 13, x0 + 2, 16), rnd)
-        chest_face(px, 4, 3, 12, 11, rnd)
-        painted(px, cells(13, 3, 16, 11), rnd)
-        put(px, 15, 4, STEEL[3])  # the chest's own bolts, seen on its side
-        put(px, 15, 9, STEEL[3])
     return px
 
 
@@ -826,6 +950,50 @@ def flywheel_icon():
 
 # ---- blockstates and item models ----
 
+# The blockstate's turn taking a part from the north face to each inlet face (x first, then y).
+INLET_TURN = {'north': {}, 'east': {'y': 90}, 'south': {'y': 180}, 'west': {'y': 270}, 'up': {'x': 270}, 'down': {'x': 90}}
+FACE_DIR = {'north': (0, 0, -1), 'south': (0, 0, 1), 'east': (1, 0, 0), 'west': (-1, 0, 0), 'up': (0, 1, 0), 'down': (0, -1, 0)}
+OPPOSITE = {'north': 'south', 'south': 'north', 'east': 'west', 'west': 'east', 'up': 'down', 'down': 'up'}
+INLETS = {'y': ('north', 'south', 'east', 'west'), 'x': ('north', 'south', 'up', 'down'), 'z': ('east', 'west', 'up', 'down')}
+
+
+def turn(apply):
+    """A blockstate entry's x and y as a 3 x 3 turn (model to world, about the block's middle), as the game
+    applies them: x first, then y."""
+    import joinery as jn
+    return jn.roty(-math.radians(apply.get('y', 0))) @ jn.rotx(-math.radians(apply.get('x', 0)))
+
+
+def parts_for(state, props):
+    """The (model name, turn) pairs a multipart blockstate draws for some properties."""
+    out = []
+    for p in state['multipart']:
+        if all(props.get(k) in str(v).split('|') for k, v in p['when'].items()):
+            out.append((p['apply']['model'].split('/')[-1], turn(p['apply'])))
+    return out
+
+
+def check(states, ms):
+    """Every valid axis and inlet shows one body, the chest on the inlet face and the exhaust opposite."""
+    import numpy as np
+    for k in ('small', 'large'):
+        for axis, inlets in INLETS.items():
+            for inlet in inlets:
+                got = parts_for(states[f'{k}_cylinder'], {'axis': axis, 'inlet': inlet, 'cutoff': '0'})
+                names = sorted(n for n, _ in got)
+                ports = [n for n in names if n.endswith(('_chest', '_exhaust'))]
+                assert len(got) == 3 and ports == [f'{k}_cylinder_chest', f'{k}_cylinder_exhaust'], (k, axis, inlet, names)
+                for name, M in got:
+                    if name.endswith(('_chest', '_exhaust')):
+                        es = ms[name]['elements']
+                        mid = sum((np.array(e['from']) + np.array(e['to'])) / 2 for e in es) / len(es) - 8
+                        d = M @ mid
+                        i = int(np.argmax(np.abs(d)))
+                        out = tuple(int(np.sign(d[j])) if j == i else 0 for j in range(3))
+                        want = inlet if name.endswith('_chest') else OPPOSITE[inlet]
+                        assert out == FACE_DIR[want], (k, axis, inlet, name, out)
+
+
 def blockstates():
     out = {}
     out['engine_bed'] = {'variants': {'axis=x': {'model': 'concord:block/engine_bed'},
@@ -833,13 +1001,16 @@ def blockstates():
     out['crosshead_guide'] = {'variants': {'axis=z': {'model': 'concord:block/crosshead_guide'},
                                            'axis=x': {'model': 'concord:block/crosshead_guide', 'y': 90}}}
     for k in ('small', 'large'):
-        v = {}
+        # The body by axis; the chest (drawn on the north face) and the exhaust (on the south) both turned so
+        # north goes to the inlet face, which puts the exhaust on the face opposite.
         lying = f'concord:block/{k}_cylinder' + ('_lying' if k == 'small' else '')
-        for cut in range(5):
-            v[f'axis=y,cutoff={cut}'] = {'model': f'concord:block/{k}_cylinder'}
-            v[f'axis=z,cutoff={cut}'] = {'model': lying, 'x': 90}
-            v[f'axis=x,cutoff={cut}'] = {'model': lying, 'x': 90, 'y': 90}
-        out[f'{k}_cylinder'] = {'variants': v}
+        parts = [{'when': {'axis': 'y'}, 'apply': {'model': f'concord:block/{k}_cylinder'}},
+                 {'when': {'axis': 'z'}, 'apply': {'model': lying, 'x': 90}},
+                 {'when': {'axis': 'x'}, 'apply': {'model': lying, 'x': 90, 'y': 90}}]
+        for part in ('chest', 'exhaust'):
+            for face, turn in INLET_TURN.items():
+                parts.append({'when': {'inlet': face}, 'apply': {'model': f'concord:block/{k}_cylinder_{part}', **turn}})
+        out[f'{k}_cylinder'] = {'multipart': parts}
     out['governor'] = {'variants': {f'speed={s}': {'model': 'concord:block/governor'} for s in range(6)}}
     out['flywheel'] = {'variants': {'axis=y': {'model': 'concord:block/flywheel'},
                                     'axis=z': {'model': 'concord:block/flywheel', 'x': 90},
@@ -847,10 +1018,23 @@ def blockstates():
     return out
 
 
-def items():
-    out = {k: {'parent': 'concord:block/' + k} for k in ('engine_bed', 'small_cylinder', 'large_cylinder',
-                                                         'crosshead_guide', 'governor')}
+def items(ms):
+    out = {k: {'parent': 'concord:block/' + k} for k in ('engine_bed', 'crosshead_guide', 'governor')}
     out['flywheel'] = {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'concord:item/flywheel'}}
+    return out
+
+
+def cylinder_items(ms):
+    """The cylinders' icons: standing, the chest on the north (seen in the inventory) and the exhaust south."""
+    out = {}
+    for k in ('small', 'large'):
+        parts = [ms[f'{k}_cylinder'], ms[f'{k}_cylinder_chest'], ms[f'{k}_cylinder_exhaust']]
+        textures = {}
+        for m in parts:
+            textures.update(m['textures'])
+        textures['particle'] = parts[0]['textures']['particle']
+        out[f'{k}_cylinder'] = {'parent': 'minecraft:block/block', 'textures': textures,
+                                'elements': [e for m in parts for e in m['elements']]}
     return out
 
 
@@ -862,6 +1046,7 @@ def textures():
         'engine_bed_side': bed_side(), 'engine_bed_end': bed_end(), 'engine_bed_top': bed_top(),
         'cylinder_lagging': lagging(), 'cylinder_small_side': cyl_side(False), 'cylinder_small_end': cyl_end(False),
         'cylinder_large_side': cyl_side(True), 'cylinder_large_end': cyl_end(True),
+        'cylinder_small_chest': chest_tex(False), 'cylinder_large_chest': chest_tex(True), 'cylinder_exhaust': exhaust_tex(),
         'crosshead_guide_side': guide_side(), 'crosshead_guide_end': guide_end(), 'crosshead_guide_top': guide_top(),
         'governor_base': governor_base(), 'flywheel': flywheel_tex(),
     }
@@ -875,6 +1060,10 @@ def models():
         'small_cylinder': cylinder_model(False).json(),
         'small_cylinder_lying': cylinder_model(False, lying=True).json(),
         'large_cylinder': cylinder_model(True).json(),
+        'small_cylinder_chest': chest_model(False).json(),
+        'small_cylinder_exhaust': exhaust_model(False).json(),
+        'large_cylinder_chest': chest_model(True).json(),
+        'large_cylinder_exhaust': exhaust_model(True).json(),
         'crosshead_guide': guide_model().json(),
         'governor': governor_model().json(),
         'flywheel_rotor': rotor.json(),
@@ -898,34 +1087,46 @@ def main(out):
     ms = models()
     for k, m in ms.items():
         write_json(os.path.join(out, 'models', 'block', k + '.json'), m)
-    for k, m in items().items():
+    for k, m in items(ms).items():
         write_json(os.path.join(out, 'models', 'item', k + '.json'), m, pretty=True)
-    for k, m in blockstates().items():
+    for k, m in cylinder_items(ms).items():
+        write_json(os.path.join(out, 'models', 'item', k + '.json'), m)
+    states = blockstates()
+    for k, m in states.items():
         write_json(os.path.join(out, 'blockstates', k + '.json'), m, pretty=True)
-    sheet(out, tx, icon, ms)
+    check(states, ms)
+    sheet(out, tx, icon, ms, states)
 
 
-def sheet(out, tx, icon, ms):
+def sheet(out, tx, icon, ms, states):
     import numpy as np
     import joinery as jn
     T = jn.resolver(tx)
     I = np.eye(3)
     k = 8
     flat = [im.resize((N * k, N * k), Image.NEAREST) for im in list(tx.values()) + [icon]]
-    rows = [jn.labelled(flat[:9]), jn.labelled(flat[9:])]
-    X90 = jn.rotx(-math.pi / 2)
-    Y90 = jn.roty(-math.pi / 2)
+    rows = [jn.labelled(flat[:10]), jn.labelled(flat[10:])]
+
+    def block(name, at=(0, 0, 0), **props):
+        """A cylinder as its blockstate draws it, for the scene."""
+        return [(ms[n], T, at, M) for n, M in parts_for(states[name], props)]
+
     single = [
         [(ms['engine_bed'], T, (0, 0, 0), I)],
-        [(ms['small_cylinder'], T, (0, 0, 0), I)],
-        [(ms['small_cylinder_lying'], T, (0, 0, 0), X90)],
-        [(ms['large_cylinder'], T, (0, 0, 0), I)],
-        [(ms['large_cylinder'], T, (0, 0, 0), X90)],
         [(ms['crosshead_guide'], T, (0, 0, 0), I)],
         [(ms['governor'], T, (0, 0, 0), I)],
+        [(cylinder_items(ms)['small_cylinder'], T, (0, 0, 0), I)],
+        [(cylinder_items(ms)['large_cylinder'], T, (0, 0, 0), I)],
     ]
     rows.append(jn.labelled([jn.trace(s, k=9) for s in single]))
     rows.append(jn.labelled([jn.trace(s, view=(-1.2, 0.7, 1), k=9) for s in single]))
+    # Each cylinder by its blockstate: axis=y inlet north and east, axis=z inlet up and east, axis=x inlet
+    # north; from the north east (top row) and the south west (under it).
+    cases = (('y', 'north'), ('y', 'east'), ('z', 'up'), ('z', 'east'), ('x', 'north'))
+    for k2 in ('small', 'large'):
+        for view in ((1, 1.1, -1), (-1.2, 0.7, 1)):
+            rows.append(jn.labelled([jn.trace(block(f'{k2}_cylinder', axis=a, inlet=i, cutoff='0'), view=view, k=9)
+                                     for a, i in cases]))
     fw = ms['flywheel_rotor']
     rows.append(jn.labelled([jn.trace([(fw, T, (0, 0, 0), I)], view=(0.4, 1.6, -0.6), k=5),
                              jn.trace([(fw, T, (0, 0, 0), jn.rotz(-math.pi / 2))], view=(1, 0.5, -0.8), k=5),
@@ -937,10 +1138,10 @@ def sheet(out, tx, icon, ms):
     scene = [
         (ms['engine_bed'], T, (0, 0, 0), I),
         (ms['engine_bed'], T, (16, 0, 0), I),
-        (ms['small_cylinder'], T, (0, 16, 0), I),
+        *block('small_cylinder', (0, 16, 0), axis='y', inlet='north', cutoff='0'),
         (ms['governor'], T, (0, 32, 0), I),
         (ms['crosshead_guide'], T, (16, 0, -16), I),
-        (ms['large_cylinder'], T, (16, 0, -32), X90),
+        *block('large_cylinder', (16, 0, -32), axis='z', inlet='up', cutoff='0'),
         (fw, T, (-16, 0, 0), RZ),
     ]
     rows.append(jn.labelled([jn.trace(scene, view=(1, 0.9, 1.3), k=5), jn.trace(scene, view=(-1, 0.8, -1.2), k=5)]))

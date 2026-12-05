@@ -1,64 +1,137 @@
 {
-  "variants": {
-    "axis=y,cutoff=0": {
-      "model": "concord:block/large_cylinder"
+  "multipart": [
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder"
+      }
     },
-    "axis=z,cutoff=0": {
-      "model": "concord:block/large_cylinder",
-      "x": 90
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder",
+        "x": 90
+      }
     },
-    "axis=x,cutoff=0": {
-      "model": "concord:block/large_cylinder",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder",
+        "x": 90,
+        "y": 90
+      }
     },
-    "axis=y,cutoff=1": {
-      "model": "concord:block/large_cylinder"
+    {
+      "when": {
+        "inlet": "north"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_chest"
+      }
     },
-    "axis=z,cutoff=1": {
-      "model": "concord:block/large_cylinder",
-      "x": 90
+    {
+      "when": {
+        "inlet": "east"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_chest",
+        "y": 90
+      }
     },
-    "axis=x,cutoff=1": {
-      "model": "concord:block/large_cylinder",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "inlet": "south"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_chest",
+        "y": 180
+      }
     },
-    "axis=y,cutoff=2": {
-      "model": "concord:block/large_cylinder"
+    {
+      "when": {
+        "inlet": "west"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_chest",
+        "y": 270
+      }
     },
-    "axis=z,cutoff=2": {
-      "model": "concord:block/large_cylinder",
-      "x": 90
+    {
+      "when": {
+        "inlet": "up"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_chest",
+        "x": 270
+      }
     },
-    "axis=x,cutoff=2": {
-      "model": "concord:block/large_cylinder",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "inlet": "down"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_chest",
+        "x": 90
+      }
     },
-    "axis=y,cutoff=3": {
-      "model": "concord:block/large_cylinder"
+    {
+      "when": {
+        "inlet": "north"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_exhaust"
+      }
     },
-    "axis=z,cutoff=3": {
-      "model": "concord:block/large_cylinder",
-      "x": 90
+    {
+      "when": {
+        "inlet": "east"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_exhaust",
+        "y": 90
+      }
     },
-    "axis=x,cutoff=3": {
-      "model": "concord:block/large_cylinder",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "inlet": "south"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_exhaust",
+        "y": 180
+      }
     },
-    "axis=y,cutoff=4": {
-      "model": "concord:block/large_cylinder"
+    {
+      "when": {
+        "inlet": "west"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_exhaust",
+        "y": 270
+      }
     },
-    "axis=z,cutoff=4": {
-      "model": "concord:block/large_cylinder",
-      "x": 90
+    {
+      "when": {
+        "inlet": "up"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_exhaust",
+        "x": 270
+      }
     },
-    "axis=x,cutoff=4": {
-      "model": "concord:block/large_cylinder",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "inlet": "down"
+      },
+      "apply": {
+        "model": "concord:block/large_cylinder_exhaust",
+        "x": 90
+      }
     }
-  }
+  ]
 }

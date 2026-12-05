@@ -1,0 +1,31 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "cylinder_small_chest": "concord:block/cylinder_small_chest",
+    "particle": "concord:block/cylinder_small_chest"
+  },
+  "elements": [
+    {
+      "__comment": "valve chest",
+      "from": [4, 4, 0], "to": [12, 12, 3],
+      "faces": {
+        "north": {"uv": [0, 0, 8, 8], "texture": "#cylinder_small_chest"},
+        "east": {"uv": [11, 0, 8, 8], "texture": "#cylinder_small_chest"},
+        "west": {"uv": [8, 0, 11, 8], "texture": "#cylinder_small_chest"},
+        "up": {"uv": [0, 8, 8, 11], "texture": "#cylinder_small_chest"},
+        "down": {"uv": [0, 11, 8, 8], "texture": "#cylinder_small_chest"}
+      }
+    },
+    {
+      "__comment": "steam boss",
+      "from": [6, 6, -1], "to": [10, 10, 0],
+      "faces": {
+        "north": {"uv": [12, 0, 16, 4], "texture": "#cylinder_small_chest"},
+        "east": {"uv": [12, 4, 16, 5], "texture": "#cylinder_small_chest", "rotation": 90},
+        "west": {"uv": [12, 4, 16, 5], "texture": "#cylinder_small_chest", "rotation": 90},
+        "up": {"uv": [12, 4, 16, 5], "texture": "#cylinder_small_chest"},
+        "down": {"uv": [12, 4, 16, 5], "texture": "#cylinder_small_chest"}
+      }
+    }
+  ]
+}

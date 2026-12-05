@@ -102,7 +102,7 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   isn't an engine. The first bed along the axis is the lead: it carries the drive and opens the screen.
 - Cylinders: double-acting, small 150 × 300 mm, large 200 × 400 mm. Mean effective pressure from
   the indicator diagram, `p₁·c·(1 + ln 1/c) − p_back` times 0.8 (Rankine's diagram factor), against
-  the air (exhaust puffs out of the top at each stroke's end). At 600 kPa and ⅓ cutoff: about 490 N·m
+  the pressure at its exhaust. At 600 kPa and ⅓ cutoff: about 490 N·m
   small, 1150 large, some 15 kg of steam a kWh. Cutoff (sneak-wrench) ¼ to ¾: earlier saves steam,
   later gives more torque.
 - The crank: each cylinder's torque goes with |sin θ| (nothing at the dead centres), cylinders set
@@ -111,10 +111,15 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   drag = drive / ω_free: a source's τ₀(1 − ω/ω_free), ω_free the governor's speed (60 to 240 rpm,
   sneak-wrench), or 300 rpm without one (what the ports let through). Steam taken is the cutoff's
   share of the swept volume at the inlet's density, two strokes a turn, times the same throttle.
-- In the pipes, a cylinder is a feed that takes (any face, as a boiler valve), a displacement link
-  out to the air set each tick to what its strokes want. Its stiffness is a pump's × 1000: at a
-  pump's, 600 kPa slipped 0.1 kg/s past it, four times what the engine wanted. Starved, it takes
-  what comes and the pressure at its inlet falls, and so does its push.
+- The valve chest (the owner's yes): steam in on one face across the bore (`inlet`, the wrench turns
+  it; picked again, inlet and exhaust swap), out of the opposite face. In the pipes a cylinder is
+  built as a pump is (`LiquidGraphs.ports`): two small volumes, a one-way displacement link between
+  them set each tick to what its strokes want. An exhaust with nothing on it pours into the air
+  (puffs at each stroke's end); a pipe open toward it takes the exhaust on, and its pressure is the
+  engine's back pressure. Shut in, the exhaust fills to the inlet's pressure and the push goes
+  ("exhaust choked" on the screen). The link's stiffness is a pump's × 1000: at a pump's, 600 kPa
+  slipped 0.1 kg/s past it, four times what the engine wanted. Starved, it takes what comes and
+  the pressure at its inlet falls, and so does its push.
 - Beds: 4 kg·m², 8000 N·m, 15 N·m friction each (packing, slides). The flywheel
   (`power/FlywheelBlock`): 800 kg·m², 8000 N·m, fills the 3 × 3 in its plane (`KineticBlock.wide`)
   but meshes with nothing.
