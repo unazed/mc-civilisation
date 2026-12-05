@@ -87,7 +87,7 @@ optional protection. Numbers are placeholders.
   of each pipe's outside at its ends; once a second the heat warms the rooms the pipes are in.
 - An open end blows steam (cloud particles) and a burst steam pipe roars. Readings: kPa, kg/h and
   °C (the gauge's line and popup).
-- What uses it: engines' cylinders, open ends, and the creative liquid sink (which takes any fluid).
+- What uses it: engines' cylinders, open ends, and the creative pipe sink (which takes any fluid). The pipe source (`liquid_source`) gives steam up to 400 °C.
 
 ## Engines (slice 5)
 
