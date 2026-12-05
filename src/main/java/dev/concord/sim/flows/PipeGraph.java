@@ -96,7 +96,7 @@ public final class PipeGraph {
      * channel pours over its water rather than hanging a column of water into it; the foot of the
      * pipe from above; the floor from below.
      */
-    static double port(Map<Long, Tank> tanks, Map<Long, Long> tankCells, long from, long at) {
+    public static double port(Map<Long, Tank> tanks, Map<Long, Long> tankCells, long from, long at) {
         Tank t = tanks.get(tankCells.get(at));
         if (t == null) return 0;
         double y = t.ports() ? y(at) + (y(from) > y(at) ? 1 : 0)

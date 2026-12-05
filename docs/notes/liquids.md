@@ -125,7 +125,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   carries, a row in its form for each of `Fluid.carries` (water: salt, 3.5 % is sea water; gases:
   smoke), back to the fluid's own on changing fluid. Each is a reservoir that never runs
   dry or fills, joined one way to a small volume the pipes open toward it join (any face, as an
-  intake). A flow (kg/s) and a pressure (Pa) are both set, as limits, like a bench supply's current
+  intake), and a tank, intake or boiler valve set straight against it (`PipeFlood.At.source`,
+  `LiquidGraphs.creativeJoins`: a 50 mm stub; a boiler's own valves never join each other). A flow (kg/s) and a pressure (Pa) are both set, as limits, like a bench supply's current
   and voltage: the link pushes its flow as the pump does (`Pumping.STIFFNESS`) with its relief valve
   at the pressure, so it moves its flow until that takes more push than its pressure, then holds the
   pressure and the flow drops; and never more than its flow, pushed or not (a sink at 0 Pa takes what

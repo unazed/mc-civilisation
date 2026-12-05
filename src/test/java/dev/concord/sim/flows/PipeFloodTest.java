@@ -195,4 +195,16 @@ class PipeFloodTest {
         world.put(c(1, 0, 0), PipeFlood.At.channel(32));
         assertEquals(Set.of(c(1, 0, 0), c(2, 0, 0)), flood(c(0, 1, 0)).channels());
     }
+
+    @Test
+    void aCreativeSourceJoinsATankOrAValveAgainstItButValvesDontJoinEachOther() {
+        world.put(c(0, 0, 0), PipeFlood.At.source("water"));
+        world.put(c(1, 0, 0), PipeFlood.At.tank(""));
+        world.put(c(0, 1, 0), PipeFlood.At.feed("")); // a boiler's feed valve on top of it
+        world.put(c(0, 2, 0), PipeFlood.At.feed("steam")); // its steam valve over that
+        PipeFlood.Found f = flood(c(0, 0, 0));
+        assertEquals(Set.of(c(1, 0, 0)), f.tanks());
+        assertEquals(Set.of(c(0, 0, 0), c(0, 1, 0)), f.intakes());
+        assertEquals("water", f.fluid());
+    }
 }

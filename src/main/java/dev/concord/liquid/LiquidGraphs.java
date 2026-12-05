@@ -85,7 +85,7 @@ final class LiquidGraphs {
         var be = level.getBlockEntity(p);
         if (be instanceof TankBlockEntity t) return PipeFlood.At.tank(t.fluid());
         if (be instanceof IntakeBlockEntity) return PipeFlood.At.INTAKE;
-        if (be instanceof dev.concord.block.FeedBlockEntity f && f.kind().liquid) return PipeFlood.At.feed(f.kind().source ? f.fluid() : "");
+        if (be instanceof dev.concord.block.FeedBlockEntity f && f.kind().liquid) return PipeFlood.At.source(f.kind().source ? f.fluid() : "");
         if (be instanceof dev.concord.steam.BoilerPortBlockEntity bp) return PipeFlood.At.feed(bp.fluid());
         if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(s));
         if (pipe(s)) return PipeFlood.At.PIPE;
@@ -390,6 +390,7 @@ final class LiquidGraphs {
             n.b = PipeGraph.build(fluid, pipes, vessels, tankCells, intakes, pumps, wells, wetPipes, feeds, c -> opens.getOrDefault(c, false),
                     dev.concord.heat.Heat.ambient(level, anchor));
             for (long[] e : channelEnds) PipeGraph.openEnd(n.b, e[0], e[1], e[2]);
+            creativeJoins(n, feeds, vessels, tankCells, level);
             // The gauges' charts, by place.
             for (int[] a : n.b.at.values()) {
                 var r = charts.get(Carry.probe(n.b.cellOf, n.b.path, a[0], a[1]));
@@ -412,6 +413,39 @@ final class LiquidGraphs {
         for (LiquidNet n : out) taken.addAll(n.channelAt.keySet());
         LooseChannels.settle(level, taken, fromOld);
         return out;
+    }
+
+    /**
+     * A creative source or sink straight against a tank, an intake or another feed (a boiler's valve):
+     * joined by a short stub of 50 mm, as a pump's face is (PipeFlood takes them in together).
+     */
+    private static void creativeJoins(LiquidNet n, Map<Long, dev.concord.sim.flows.Feed> feeds, Map<Long, PipeGraph.Tank> vessels,
+                                      Map<Long, Long> tankCells, ServerLevel level) {
+        var net = n.b.net;
+        for (long c : feeds.keySet()) {
+            if (!(level.getBlockEntity(pos(c)) instanceof dev.concord.block.FeedBlockEntity)) continue;
+            int mine = n.b.feed.get(c)[0];
+            for (Direction d : Direction.values()) {
+                long q = pos(c).relative(d).asLong();
+                Integer other = null;
+                boolean tank = false;
+                if (n.b.tankAt.containsKey(q) && !n.channelAt.containsKey(q)) {
+                    other = n.b.tankAt.get(q);
+                    tank = true;
+                } else if (n.b.intake.containsKey(q)) {
+                    other = n.b.intake.get(q);
+                } else if (n.b.feed.containsKey(q)) {
+                    // Two creative ones side by side: joined once, from the lesser cell.
+                    if (level.getBlockEntity(pos(q)) instanceof dev.concord.block.FeedBlockEntity && q < c) continue;
+                    other = n.b.feed.get(q)[0];
+                }
+                if (other == null) continue;
+                int p = net.pipe(mine, other, 0.5, 0.05);
+                if (tank) net.port(p, other, PipeGraph.port(vessels, tankCells, c, q));
+                n.b.bore.put(p, 0.05);
+                n.b.path.put(p, List.of(c, q));
+            }
+        }
     }
 
     private static String signature(String fluid, Map<Long, PipeGraph.Cell> pipes, Set<Long> tanks, Map<Long, List<BlockPos>> columns,

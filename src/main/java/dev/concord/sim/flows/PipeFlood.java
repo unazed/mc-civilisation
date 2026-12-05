@@ -18,7 +18,9 @@ import java.util.Set;
  * <li>a channel joins pipes on any face and the channels beside it it's open to, and they to it (one run);</li>
  * <li>a pump joins on its inlet and outlet only: a pipe, a tank, an intake or a channel set against
  * it, or a well head over or under it;</li>
- * <li>a well head joins above and below only: a pipe, or a pump facing it.</li>
+ * <li>a well head joins above and below only: a pipe, or a pump facing it;</li>
+ * <li>a creative source or sink also joins a tank, an intake or a boiler's valve against any of its
+ * faces (a boiler's valves don't join each other: a feed valve beside a steam valve is two networks).</li>
  * </ul>
  * One fluid a network: the first a tank met holds (none: the game says water). A tank holding
  * another isn't taken, nor walked through: it's left unseen, to anchor a network of its own, and
@@ -35,10 +37,19 @@ public final class PipeFlood {
      * What stands at a cell: its kind; a tank's fluid ("" for an empty one); a pump's steps to the
      * cells on its inlet and outlet faces.
      */
-    public record At(Kind kind, String fluid, int[] in, int[] out, int sides) {
-        /** A creative source of a fluid, or a sink (""): joined as an intake is. */
+    public record At(Kind kind, String fluid, int[] in, int[] out, int sides, boolean direct) {
+        public At(Kind kind, String fluid, int[] in, int[] out, int sides) {
+            this(kind, fluid, in, out, sides, false);
+        }
+
+        /** A feed of a fluid, or one taking any (""): joined as an intake is (a boiler's valves). */
         public static At feed(String fluid) {
             return new At(Kind.INTAKE, fluid == null ? "" : fluid, null, null, Cells.ALL);
+        }
+
+        /** A creative source of a fluid, or a sink (""): a feed that also joins a tank, an intake or a feed against it. */
+        public static At source(String fluid) {
+            return new At(Kind.INTAKE, fluid == null ? "" : fluid, null, null, Cells.ALL, true);
         }
 
         public static final At PIPE = new At(Kind.PIPE, "", null, null, Cells.ALL), INTAKE = new At(Kind.INTAKE, "", null, null, Cells.ALL),
@@ -198,6 +209,8 @@ public final class PipeFlood {
             return n == Kind.PIPE || n == Kind.WELL && vertical || n == Kind.TANK || n == Kind.INTAKE || n == Kind.CHANNEL;
         }
         if (k == Kind.WELL) return vertical && (n == Kind.PIPE || faces(o, q, p));
+        // A creative source or sink takes a tank, an intake or a feed against it, and they it.
+        if (at.direct && (n == Kind.TANK || n == Kind.INTAKE) || o.direct && (k == Kind.TANK || k == Kind.INTAKE)) return true;
         if (faces(o, q, p)) return true;
         if (n == Kind.PUMP) return false;
         if (k == Kind.PIPE && n == Kind.WELL) return vertical;
