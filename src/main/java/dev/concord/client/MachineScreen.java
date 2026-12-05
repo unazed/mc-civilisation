@@ -154,6 +154,14 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             arrow(g, x + ARROW_X, y + arrowY, ARROW_W, EMPTY);
             arrow(g, x + ARROW_X, y + arrowY, Mth.ceil(menu.progress() * ARROW_W), DONE);
         }
+        if (menu.kind() == MachineMenu.Kind.TROUGH) {
+            // The water it holds, a gauge beside its flour: blue from the bottom; its outline red once short of a batch.
+            int gx = x + GAUGE_X, gy = y + arrowY - 1;
+            g.fill(gx - 1, gy - 1, gx + GAUGE_W + 1, gy + GAUGE_H + 1, dry() ? DRY : 0xFF373737);
+            g.fill(gx, gy, gx + GAUGE_W, gy + GAUGE_H, EMPTY);
+            int full = Mth.ceil(Math.clamp(menu.reading(1) / (float) WATER_ML, 0f, 1f) * GAUGE_H);
+            if (full > 0) g.fill(gx, gy + GAUGE_H - full, gx + GAUGE_W, gy + GAUGE_H, WATER);
+        }
         if (menu.kind() == MachineMenu.Kind.OVEN || menu.kind() == MachineMenu.Kind.FIREBOX) {
             flame(g, x + flameX, y + flameY, FLAME_H, EMPTY);
             int lit = Mth.ceil(menu.flame() * FLAME_H);
@@ -161,6 +169,14 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             int core = Math.min(lit, 6);
             if (core > 0) g.fill(x + flameX + 5, y + flameY + FLAME_H - core, x + flameX + 9, y + flameY + FLAME_H, GLOW);
         }
+    }
+
+    /** The trough's water gauge: left of its flour slot, as tall as it; what a full trough holds (mL). */
+    private static final int GAUGE_X = 47, GAUGE_W = 4, GAUGE_H = 18, WATER_ML = 4000, WATER = 0xFF3F76E4, DRY = 0xFFB02020;
+
+    /** Short of a batch's water (the trough). */
+    private boolean dry() {
+        return menu.reading(2) > 0 && menu.reading(1) < menu.reading(2);
     }
 
     /** An arrow pointing right, 22 by 16, drawn as far as so many columns. */
@@ -269,6 +285,12 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             if (tip != null && menu.getCarried().isEmpty()) g.renderComponentTooltip(font, tip, mouseX, mouseY);
         }
         renderTooltip(g, mouseX, mouseY);
+        if (menu.kind() == MachineMenu.Kind.TROUGH && menu.getCarried().isEmpty()
+                && isHovering(GAUGE_X - 1, arrowY - 2, GAUGE_W + 2, GAUGE_H + 2, mouseX, mouseY)) {
+            int ml = menu.reading(1), per = menu.reading(2);
+            g.renderTooltip(font, Component.translatable("concord.trough.water", String.format(java.util.Locale.ROOT, "%.1f", ml / 1000.0),
+                    WATER_ML / 1000, per <= 0 ? 0 : ml / per), mouseX, mouseY);
+        }
         if (menu.kind() == MachineMenu.Kind.OVEN && menu.getCarried().isEmpty()
                 && isHovering(flameX, flameY, 12, FLAME_H, mouseX, mouseY)) {
             g.renderTooltip(font, Component.translatable("concord.oven.heat", menu.reading(1), menu.reading(2)), mouseX, mouseY);

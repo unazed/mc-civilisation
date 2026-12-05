@@ -42,7 +42,12 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int index) {
-            return (int) Math.round(1000 * progress / spec().time());
+            // 0 progress (‰), 1 the water it holds (mL), 2 a batch's (mL).
+            return switch (index) {
+                case 1 -> (int) Math.round(water * 1000);
+                case 2 -> (int) Math.round(perBatch() * 1000);
+                default -> (int) Math.round(1000 * progress / spec().time());
+            };
         }
 
         @Override
@@ -51,7 +56,7 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
 
         @Override
         public int getCount() {
-            return 1;
+            return 3;
         }
     };
 

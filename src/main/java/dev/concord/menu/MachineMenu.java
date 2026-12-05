@@ -109,7 +109,7 @@ public class MachineMenu extends AbstractContainerMenu {
     /** The client's side: opened from what {@link #open} wrote. */
     public MachineMenu(Kind kind, int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
         this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(2),
-                new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.OVEN ? 3 : 1), null,
+                new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.OVEN || kind == Kind.TROUGH ? 3 : 1), null,
                 kind == Kind.STAMPS ? extra.readCollection(java.util.ArrayList::new, b -> b.readUtf()) : List.of());
     }
 
@@ -202,7 +202,7 @@ public class MachineMenu extends AbstractContainerMenu {
         return 0f;
     }
 
-    /** A reading from the machine's data (an oven: 1 °C, 2 its least °C; a firebox: 1 °C, 2 g/h, 3 air in 0.1 g/s, 4 choke %, 5 the direction it heats, 6 lit, 7 what it heats in °C). */
+    /** A reading from the machine's data (a trough: 1 its water in mL, 2 a batch's; an oven: 1 °C, 2 its least °C; a firebox: 1 °C, 2 g/h, 3 air in 0.1 g/s, 4 choke %, 5 the direction it heats, 6 lit, 7 what it heats in °C). */
     public int reading(int i) {
         return data.get(i);
     }

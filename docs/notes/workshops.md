@@ -33,7 +33,8 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   0.03 h (`kneading.json`). It holds up to 4 L, filled when it's short of a batch's (at most once a
   second) from fresh water (`Thirst.FRESH`) in tanks against it or in its workshop's working space or
   against that (`Workshops.tanks`, looked for every 10 s); short of a batch's water it doesn't start
-  one. The workshop screen's problems say so ("dry").
+  one. The workshop screen's problems say so ("dry"). Its own screen has a water gauge beside the
+  flour (data 1 and 2: held and a batch's, mL), outlined red when short of a batch.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
   things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.

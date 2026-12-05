@@ -918,6 +918,7 @@
   "concord.firebox.rake": "Rake",
   "concord.firebox.raked": "Raked %s kg of ash",
   "concord.firebox.nothing_to_rake": "Nothing to rake (or no room for the ash)",
+  "concord.trough.water": "Water: %s of %s L (%s batches)",
   "concord.oven.heat": "%s °C (bakes at %s °C or more)",
   "item.concord.flour": "Flour",
   "item.concord.dough": "Dough",
