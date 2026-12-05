@@ -38,11 +38,14 @@ public class WrenchItem extends Item {
         BlockPos pos = context.getClickedPos();
         BlockState state = level.getBlockState(pos);
         Player player = context.getPlayer();
-        if (player == null || !(state.getBlock() instanceof Wrenchable block)) return InteractionResult.PASS;
+        Wrenchable block = state.getBlock() instanceof Wrenchable w ? w : null;
+        if (player == null || block == null && !dev.concord.block.Turning.turnable(state)) return InteractionResult.PASS;
         // The client can't tell what the server will do: it swings, and the server decides.
         if (level.isClientSide) return InteractionResult.SUCCESS;
         Direction side = WrenchGrid.side(pos, context.getClickedFace(), context.getClickLocation());
-        boolean done = player.isShiftKeyDown() ? block.step(level, pos, state, 1, player) : block.turn(level, pos, state, side, player);
+        // A block with nothing of its own to set for that side is turned to face it, if it faces a way.
+        boolean done = player.isShiftKeyDown() ? block != null && block.step(level, pos, state, 1, player)
+                : block != null && block.turn(level, pos, state, side, player) || dev.concord.block.Turning.face(level, pos, state, side, player);
         if (!done) return InteractionResult.PASS;
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.6f);
         return InteractionResult.sidedSuccess(false);

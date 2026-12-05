@@ -101,7 +101,11 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   (`sim/Grid3`: the middle is that face, the strips the sides round it, the corners the far side;
   `client/WrenchView` draws it, with an X on the side a thing faces and a mark on each open side).
   Use opens or shuts that side of a pipe, flue or channel, turns a pump's outlet or a firebox's
-  mouth to it, or sets a tank to run over or not. Sneaking, use opens a pipe's valve or a flue's
+  mouth to it, or sets a tank to run over or not. Any other of the mod's blocks that faces a way or
+  turns on an axis (shafts, cogwheels, clutches, the wheel and windmill, take-up, blower, oven,
+  trough, stamp battery) is turned to face that side (`block/Turning`: sideways-only blocks ignore
+  up and down; kinetic parts keep their cog rules and rebuild). The rope pulley is the exception:
+  its use strings a rope. Sneaking, use opens a pipe's valve or a flue's
   damper a quarter and a hit shuts it one (`Wrenchable.step`; it stops at each end). A valve or
   damper not fully open shows as a band on the block: yellow ¾, orange ½, red ¼, black shut.
   With it in hand pipes and flues are picked as whole blocks, so every square can be reached.

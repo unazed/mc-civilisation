@@ -66,6 +66,16 @@ public class WindmillBlock extends KineticBlock {
         return state.getValue(FANTAIL) ? face == Direction.DOWN : face == state.getValue(FACING).getOpposite();
     }
 
+    /** Turned by the wrench: a fantail counts only if it's behind the hub as it now faces. */
+    public static void turned(Level level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (!(s.getBlock() instanceof WindmillBlock)) return;
+        BlockPos behind = pos.relative(s.getValue(FACING).getOpposite());
+        boolean tail = level.getBlockState(behind).getBlock() instanceof FantailBlock;
+        if (s.getValue(FANTAIL) != tail) level.setBlock(pos, s.setValue(FANTAIL, tail), Block.UPDATE_ALL);
+        if (level.getBlockEntity(pos) instanceof WindmillBlockEntity m) m.faceBlock();
+    }
+
     /** A fantail was put behind the hub at pos, or taken away. */
     public static void fantail(Level level, BlockPos pos, boolean on) {
         BlockState s = level.getBlockState(pos);

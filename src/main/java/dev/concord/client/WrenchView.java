@@ -41,7 +41,8 @@ public final class WrenchView {
                 || hit.getType() != HitResult.Type.BLOCK) return;
         BlockPos pos = hit.getBlockPos();
         BlockState state = mc.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof Wrenchable block)) return;
+        Wrenchable block = state.getBlock() instanceof Wrenchable w ? w : null;
+        if (block == null && !dev.concord.block.Turning.turnable(state)) return;
         Direction dir = hit.getDirection();
         int face = dir.get3DDataValue();
         Vec3 at = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
@@ -49,7 +50,7 @@ public final class WrenchView {
         // The plane that was hit, which on a block smaller than its space isn't the space's own face.
         float out = dir.getAxisDirection().getStep();
         float plane = (float) dir.getAxis().choose(at.x, at.y, at.z);
-        Direction marked = block.marked(state);
+        Direction marked = block != null && block.marked(state) != null ? block.marked(state) : dev.concord.block.Turning.marked(state);
 
         pose.pushPose();
         pose.translate(pos.getX(), pos.getY(), pos.getZ());
@@ -60,7 +61,7 @@ public final class WrenchView {
             float c0 = (float) Grid3.edge(cell % 3), c1 = (float) Grid3.edge(cell % 3 + 1);
             float r0 = (float) Grid3.edge(cell / 3), r1 = (float) Grid3.edge(cell / 3 + 1);
             if (cell == under) quad(pose, fill, face, c0, r0, c1, r1, depth, 1f, 1f, 1f, 0.25f);
-            if (Boolean.TRUE.equals(block.open(state, WrenchGrid.side(dir, cell)))) {
+            if (block != null && Boolean.TRUE.equals(block.open(state, WrenchGrid.side(dir, cell)))) {
                 float c = (c0 + c1) / 2, r = (r0 + r1) / 2;
                 // Over the lit cell, not in its plane: two fills at one depth fight.
                 quad(pose, fill, face, c - DOT, r - DOT, c + DOT, r + DOT, plane + out * DOT_LIFT, 0.3f, 0.9f, 0.35f, 0.9f);
