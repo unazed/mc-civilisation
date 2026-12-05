@@ -301,6 +301,24 @@ public final class ConcordRegistry {
     public static final DeferredBlock<dev.concord.steam.SafetyValveBlock> SAFETY_VALVE = BLOCKS.register("safety_valve",
             () -> new dev.concord.steam.SafetyValveBlock(plate()));
 
+    // Steam engines: beds, cylinders, guides, the governor and the flywheel (steam/, power/FlywheelBlock).
+    private static BlockBehaviour.Properties castIron() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_RED).strength(4.0f, 8.0f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion();
+    }
+
+    public static final DeferredBlock<dev.concord.steam.EngineBedBlock> ENGINE_BED = BLOCKS.register("engine_bed",
+            () -> new dev.concord.steam.EngineBedBlock(castIron()));
+    public static final DeferredBlock<dev.concord.steam.CylinderBlock> SMALL_CYLINDER = BLOCKS.register("small_cylinder",
+            () -> new dev.concord.steam.CylinderBlock(castIron(), dev.concord.sim.kinetics.SteamEngine.Size.SMALL));
+    public static final DeferredBlock<dev.concord.steam.CylinderBlock> LARGE_CYLINDER = BLOCKS.register("large_cylinder",
+            () -> new dev.concord.steam.CylinderBlock(castIron(), dev.concord.sim.kinetics.SteamEngine.Size.LARGE));
+    public static final DeferredBlock<dev.concord.steam.CrossheadGuideBlock> CROSSHEAD_GUIDE = BLOCKS.register("crosshead_guide",
+            () -> new dev.concord.steam.CrossheadGuideBlock(castIron()));
+    public static final DeferredBlock<dev.concord.steam.GovernorBlock> GOVERNOR = BLOCKS.register("governor",
+            () -> new dev.concord.steam.GovernorBlock(castIron()));
+    public static final DeferredBlock<dev.concord.power.FlywheelBlock> FLYWHEEL = BLOCKS.register("flywheel",
+            () -> new dev.concord.power.FlywheelBlock(castIron()));
+
     public static final DeferredBlock<dev.concord.block.PumpBlock> PUMP = BLOCKS.register("pump",
             () -> new dev.concord.block.PumpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).sound(SoundType.METAL)));
     public static final DeferredBlock<dev.concord.block.WellBlock> WELL = BLOCKS.register("well",
@@ -401,6 +419,12 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> BOILER_FEED_ITEM = ITEMS.registerSimpleBlockItem("boiler_feed", BOILER_FEED);
     public static final DeferredItem<BlockItem> STEAM_VALVE_ITEM = ITEMS.registerSimpleBlockItem("steam_valve", STEAM_VALVE);
     public static final DeferredItem<BlockItem> SAFETY_VALVE_ITEM = ITEMS.registerSimpleBlockItem("safety_valve", SAFETY_VALVE);
+    public static final DeferredItem<BlockItem> ENGINE_BED_ITEM = ITEMS.registerSimpleBlockItem("engine_bed", ENGINE_BED);
+    public static final DeferredItem<BlockItem> SMALL_CYLINDER_ITEM = ITEMS.registerSimpleBlockItem("small_cylinder", SMALL_CYLINDER);
+    public static final DeferredItem<BlockItem> LARGE_CYLINDER_ITEM = ITEMS.registerSimpleBlockItem("large_cylinder", LARGE_CYLINDER);
+    public static final DeferredItem<BlockItem> CROSSHEAD_GUIDE_ITEM = ITEMS.registerSimpleBlockItem("crosshead_guide", CROSSHEAD_GUIDE);
+    public static final DeferredItem<BlockItem> GOVERNOR_ITEM = ITEMS.registerSimpleBlockItem("governor", GOVERNOR);
+    public static final DeferredItem<BlockItem> FLYWHEEL_ITEM = ITEMS.registerSimpleBlockItem("flywheel", FLYWHEEL);
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
@@ -506,6 +530,12 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.BOILER_FEED_ITEM);
                         out.accept(ConcordRegistry.STEAM_VALVE_ITEM);
                         out.accept(ConcordRegistry.SAFETY_VALVE_ITEM);
+                        out.accept(ConcordRegistry.ENGINE_BED_ITEM);
+                        out.accept(ConcordRegistry.SMALL_CYLINDER_ITEM);
+                        out.accept(ConcordRegistry.LARGE_CYLINDER_ITEM);
+                        out.accept(ConcordRegistry.CROSSHEAD_GUIDE_ITEM);
+                        out.accept(ConcordRegistry.GOVERNOR_ITEM);
+                        out.accept(ConcordRegistry.FLYWHEEL_ITEM);
                         out.accept(ConcordRegistry.FUSIBLE_PLUG);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
@@ -603,6 +633,16 @@ public final class ConcordRegistry {
                     .of(dev.concord.steam.BoilerPortBlockEntity::new, BOILER_FEED.get(), STEAM_VALVE.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.EngineBedBlockEntity>> ENGINE_BED_ENTITY =
+            BLOCK_ENTITIES.register("engine_bed", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.EngineBedBlockEntity::new, ENGINE_BED.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.CylinderBlockEntity>> CYLINDER_ENTITY =
+            BLOCK_ENTITIES.register("cylinder", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.CylinderBlockEntity::new, SMALL_CYLINDER.get(), LARGE_CYLINDER.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.TankBlockEntity>> TANK_ENTITY =
             BLOCK_ENTITIES.register("tank", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.TankBlockEntity::new, TANK.get()).build(null));
@@ -657,7 +697,7 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.KineticBlockEntity>> KINETIC_ENTITY =
             BLOCK_ENTITIES.register("kinetic", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(), CLUTCH.get(), FREEWHEEL.get(), WALL_BEARING.get(), TAKE_UP.get(),
-                            JOINERY_SHAFT.get(), JOINERY_COGWHEEL.get(), JOINERY_LARGE_COGWHEEL.get(), JOINERY_GEARBOX.get()).build(null));
+                            JOINERY_SHAFT.get(), JOINERY_COGWHEEL.get(), JOINERY_LARGE_COGWHEEL.get(), JOINERY_GEARBOX.get(), FLYWHEEL.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.PulleyBlockEntity>> PULLEY_ENTITY =

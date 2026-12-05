@@ -41,13 +41,13 @@ public final class Cogs {
     public static boolean blocked(BlockGetter level, BlockPos pos, KineticBlock block, BlockState state) {
         Direction.Axis axis = block.axis(state);
         KineticBlock.Gear gear = block.gear();
-        if (gear == KineticBlock.Gear.LARGE) {
+        if (block.wide()) {
             for (int a = -1; a <= 1; a++) {
                 for (int c = -1; c <= 1; c++) {
                     if (a == 0 && c == 0) continue;
                     BlockState s = level.getBlockState(offset(pos, axis, a, c));
                     if (!(s.getBlock() instanceof KineticBlock k)) continue;
-                    boolean meshes = k.gear() == KineticBlock.Gear.SMALL && k.axis(s) == axis && a != 0 && c != 0;
+                    boolean meshes = gear == KineticBlock.Gear.LARGE && k.gear() == KineticBlock.Gear.SMALL && k.axis(s) == axis && a != 0 && c != 0;
                     if (!meshes) return true;
                 }
             }
@@ -55,7 +55,7 @@ public final class Cogs {
         for (BlockPos q : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
             if (q.equals(pos)) continue;
             BlockState s = level.getBlockState(q);
-            if (!(s.getBlock() instanceof KineticBlock k) || k.gear() != KineticBlock.Gear.LARGE) continue;
+            if (!(s.getBlock() instanceof KineticBlock k) || !k.wide()) continue;
             Direction.Axis la = k.axis(s);
             int along = switch (la) {
                 case X -> pos.getX() - q.getX();
@@ -64,7 +64,7 @@ public final class Cogs {
             };
             if (along != 0) continue; // not in its plane
             int off = Math.abs(pos.getX() - q.getX()) + Math.abs(pos.getY() - q.getY()) + Math.abs(pos.getZ() - q.getZ());
-            boolean meshes = gear == KineticBlock.Gear.SMALL && axis == la && off == 2;
+            boolean meshes = gear == KineticBlock.Gear.SMALL && k.gear() == KineticBlock.Gear.LARGE && axis == la && off == 2;
             if (!meshes) return true;
         }
         return false;

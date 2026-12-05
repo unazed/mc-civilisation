@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "concord:block/flywheel"
+    },
+    "axis=z": {
+      "model": "concord:block/flywheel",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "concord:block/flywheel",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

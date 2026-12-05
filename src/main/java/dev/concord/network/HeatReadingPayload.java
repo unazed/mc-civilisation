@@ -39,6 +39,12 @@ public record HeatReadingPayload(BlockPos pos, String name, int kind, List<Float
      * fed, kg/h vented, shell blocks, 1 if a fusible plug's fitted, 1 if it's whole.
      */
     public static final int BOILER = 5;
+    /**
+     * An engine's screen (name: its problems, '|' between): rpm, its governor's rpm (0: none), kW,
+     * mean torque N·m, kPa at its inlets, kg/h of steam, cutoff (−2: mixed), kg/kWh, cylinders, 1 if
+     * it has a flywheel, 1 if it's whole; then per cylinder: 1 if large, N·m, kg/h, cutoff.
+     */
+    public static final int ENGINE = 6;
 
     public float num(int i) {
         return i < nums.size() ? nums.get(i) : Float.NaN;

@@ -89,4 +89,45 @@ public final class SteamTests {
             helper.succeed();
         });
     }
+    /**
+     * A steam engine: two beds along x with a small cylinder standing on each, a governor at 120 rpm
+     * on the first, a flywheel at the end and a shaft beyond it; steam at 600 kPa and 170 °C from a
+     * creative source, straight into one cylinder and by a pipe into the other. It spins up toward its
+     * governor's speed and no further, taking steam as it turns, and drives the shaft.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 500)
+    public static void anEngineOnSteamSpinsUpToItsGovernor(GameTestHelper helper) {
+        BlockPos bed = new BlockPos(2, 2, 3), source = new BlockPos(2, 3, 2), fly = new BlockPos(4, 2, 3), shaft = new BlockPos(5, 2, 3);
+        for (int x = 2; x <= 3; x++) {
+            helper.setBlock(new BlockPos(x, 2, 3), ConcordRegistry.ENGINE_BED.get().defaultBlockState()
+                    .setValue(dev.concord.steam.EngineBedBlock.AXIS, Direction.Axis.X));
+            helper.setBlock(new BlockPos(x, 3, 3), ConcordRegistry.SMALL_CYLINDER.get().defaultBlockState());
+        }
+        helper.setBlock(new BlockPos(2, 4, 3), ConcordRegistry.GOVERNOR.get().defaultBlockState());
+        helper.setBlock(fly, ConcordRegistry.FLYWHEEL.get().defaultBlockState().setValue(dev.concord.power.FlywheelBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(shaft, ConcordRegistry.SHAFT.get().defaultBlockState().setValue(dev.concord.power.ShaftBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(source, ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
+        Build.pipe(helper, new BlockPos(3, 3, 2), Direction.WEST, Direction.SOUTH);
+        dev.concord.block.FeedBlockEntity f = helper.getBlockEntity(source);
+        f.set("steam", 1, 600e3, 170);
+        var level = helper.getLevel();
+        BlockPos lead = helper.absolutePos(bed);
+        double[] most = new double[1];
+        helper.onEachTick(() -> {
+            var n = dev.concord.power.Power.networkAt(level, lead);
+            if (n != null) most[0] = Math.max(most[0], Math.abs(n.speed(lead.asLong())) * 60 / (2 * Math.PI));
+        });
+        helper.runAfterDelay(460, () -> {
+            var e = dev.concord.steam.Engines.at(level, lead);
+            if (e == null || !e.shape.formed()) helper.fail("not formed: " + (e == null ? "no engine" : e.shape.problems()));
+            var n = dev.concord.power.Power.networkAt(level, lead);
+            if (n == null) helper.fail("the beds are in no shaft network");
+            double rpm = Math.abs(n.speed(lead.asLong())) * 60 / (2 * Math.PI);
+            Build.between(helper, "engine speed after 23 s (rpm)", rpm, 60, 121);
+            Build.between(helper, "fastest it went (rpm)", most[0], 60, 126);
+            if (n != dev.concord.power.Power.networkAt(level, helper.absolutePos(shaft))) helper.fail("the shaft beyond the flywheel isn't driven");
+            Build.between(helper, "steam it takes (kg/h)", e.steam * 3600, 20, 400);
+            helper.succeed();
+        });
+    }
 }

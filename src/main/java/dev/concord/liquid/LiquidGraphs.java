@@ -87,6 +87,7 @@ final class LiquidGraphs {
         if (be instanceof IntakeBlockEntity) return PipeFlood.At.INTAKE;
         if (be instanceof dev.concord.block.FeedBlockEntity f && f.kind().liquid) return PipeFlood.At.source(f.kind().source ? f.fluid() : "");
         if (be instanceof dev.concord.steam.BoilerPortBlockEntity bp) return PipeFlood.At.feed(bp.fluid());
+        if (be instanceof dev.concord.steam.CylinderBlockEntity) return PipeFlood.At.feed("");
         if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(s));
         if (pipe(s)) return PipeFlood.At.PIPE;
         if (s.getBlock() instanceof ChannelBlock) return PipeFlood.At.channel(ChannelBlock.sides(s));
@@ -218,6 +219,7 @@ final class LiquidGraphs {
             for (long c : found.intakes()) {
                 if (level.getBlockEntity(pos(c)) instanceof dev.concord.block.FeedBlockEntity f) feeds.put(c, f.feed());
                 else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.BoilerPortBlockEntity bp) feeds.put(c, bp.feed());
+                else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.CylinderBlockEntity cy) feeds.put(c, cy.feed());
                 else intakeBlocks.put(c, pos(c));
             }
             for (long c : found.pumps()) pumpBlocks.put(c, pos(c));

@@ -109,6 +109,7 @@ public final class TickSchedule {
             new Step("settlements", EVERY_TICK, TickSchedule::settlements),
             new Step("heat", HEAT, dev.concord.heat.Heat::step),
             new Step("liquids", EVERY_TICK, dev.concord.liquid.Liquids::step),
+            new Step("engines", EVERY_TICK, dev.concord.steam.Engines::step),
             new Step("power", EVERY_TICK, dev.concord.power.Power::tick),
             new Step("soil view", SOIL_VIEW, dev.concord.settlement.Soils::view));
 

@@ -1,4 +1,4 @@
-# Steam: boilers (and engines to come)
+# Steam: boilers and engines
 
 Package `steam` (game) over `sim/flows/Boiler` and `sim/flows/BoilerShape` (pure, tested). Tech:
 Steam (after Pumps and Fire). The owner's design, 2026-12-05: multiblocks with a small controller
@@ -87,9 +87,43 @@ optional protection. Numbers are placeholders.
   of each pipe's outside at its ends; once a second the heat warms the rooms the pipes are in.
 - An open end blows steam (cloud particles) and a burst steam pipe roars. Readings: kPa, kg/h and
   °C (the gauge's line and popup).
-- What uses it: nothing yet but open ends and the creative liquid sink (which takes any fluid).
+- What uses it: engines' cylinders, open ends, and the creative liquid sink (which takes any fluid).
+
+## Engines (slice 5)
+
+Tech: Steam Engines (after Steam and Gearing). Pure: `sim/kinetics/SteamEngine` (the cylinder's
+sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game: `steam/Engines`
+(per level, its own `TickSchedule` step after the liquids and before the power), `liquid/EnginePorts`.
+
+- The shape (the owner's yes, 2026-12-05): one to four engine beds in a row along the shaft (beds of
+  one axis), each with one cylinder, standing on it, or lying beyond a crosshead guide across the
+  shaft (bed, guide, cylinder: the mill engine). Sizes mix. A flywheel at either end of the row and a
+  governor on any cylinder are optional (a warning each); a bed with no cylinder, or five in a row,
+  isn't an engine. The first bed along the axis is the lead: it carries the drive and opens the screen.
+- Cylinders: double-acting, small 150 × 300 mm, large 200 × 400 mm. Mean effective pressure from
+  the indicator diagram, `p₁·c·(1 + ln 1/c) − p_back` times 0.8 (Rankine's diagram factor), against
+  the air (exhaust puffs out of the top at each stroke's end). At 600 kPa and ⅓ cutoff: about 490 N·m
+  small, 1150 large, some 15 kg of steam a kWh. Cutoff (sneak-wrench) ¼ to ¾: earlier saves steam,
+  later gives more torque.
+- The crank: each cylinder's torque goes with |sin θ| (nothing at the dead centres), cylinders set
+  π/n apart. The engine keeps its crank angle, so one cylinder with no flywheel surges and can stop
+  dead; two or more start by themselves. Each tick the lead's part is drive = Σ push at the angle,
+  drag = drive / ω_free: a source's τ₀(1 − ω/ω_free), ω_free the governor's speed (60 to 240 rpm,
+  sneak-wrench), or 300 rpm without one (what the ports let through). Steam taken is the cutoff's
+  share of the swept volume at the inlet's density, two strokes a turn, times the same throttle.
+- In the pipes, a cylinder is a feed that takes (any face, as a boiler valve), a displacement link
+  out to the air set each tick to what its strokes want. Its stiffness is a pump's × 1000: at a
+  pump's, 600 kPa slipped 0.1 kg/s past it, four times what the engine wanted. Starved, it takes
+  what comes and the pressure at its inlet falls, and so does its push.
+- Beds: 4 kg·m², 8000 N·m, 15 N·m friction each (packing, slides). The flywheel
+  (`power/FlywheelBlock`): 800 kg·m², 8000 N·m, fills the 3 × 3 in its plane (`KineticBlock.wide`)
+  but meshes with nothing.
+- The screen (`client/EngineScreen`, `EngineView`, the approved mock-up): speed against the governor,
+  power and torque (hover: each cylinder's), steam in and kg/h, cutoff and kg/kWh, flywheel; the
+  worst problem (hover: all); a chart of speed and power.
+- Game test: `SteamTests.anEngineOnSteamSpinsUpToItsGovernor`.
 
 ## Still to come
 
 - Steam traps and condensate as water, lagging for pipes.
-- The steam engine, a multiblock too (cylinders up to 4, a flywheel; the owner's yes).
+- Exhaust into a pipe (a condenser, compounding a small cylinder into a large one); reversing gear.

@@ -111,6 +111,11 @@ public final class Techs {
             List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
                     "concord:fusible_plug"));
 
+    /** Steam engines: the bed, small and large cylinders, the crosshead guide, the governor and the flywheel. */
+    public static final Tech STEAM_ENGINES = new Tech("steam_engines", List.of("steam", "gearing"), 300,
+            List.of(new Sample("minecraft:iron_ingot", 12), new Sample("minecraft:copper_ingot", 4)),
+            List.of("concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel"));
+
     /**
      * Mining: the Mine, the prospector's pick, and reading what's in the ground (minerals are
      * deciphered once the colony has come across them). Beside farming, not after it.
@@ -133,7 +138,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, STEAM, MINING, STAMPING, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, STEAM, STEAM_ENGINES, MINING, STAMPING, TIMEKEEPING);
 
     private Techs() {
     }

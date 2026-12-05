@@ -113,6 +113,7 @@ public final class ConcordNetwork {
                         case "tank" -> dev.concord.liquid.LiquidReadouts.sendTank(player, level, payload.pos(), false);
                         case "well" -> dev.concord.liquid.WellDraws.sendWell(player, level, payload.pos(), false);
                         case "boiler" -> dev.concord.steam.BoilerView.send(player, level, payload.pos(), false);
+                        case "engine" -> dev.concord.steam.EngineView.send(player, level, payload.pos(), false);
                         case "gauge" -> dev.concord.heat.Flues.sendReading(player, level, payload.pos(), false);
                         default -> {
                         }

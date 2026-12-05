@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "speed=0": {
+      "model": "concord:block/governor"
+    },
+    "speed=1": {
+      "model": "concord:block/governor"
+    },
+    "speed=2": {
+      "model": "concord:block/governor"
+    },
+    "speed=3": {
+      "model": "concord:block/governor"
+    },
+    "speed=4": {
+      "model": "concord:block/governor"
+    },
+    "speed=5": {
+      "model": "concord:block/governor"
+    }
+  }
+}

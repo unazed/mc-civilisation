@@ -77,6 +77,23 @@ changed into `src/main/resources/assets/concord/textures`.
   outside the door, and the top's ring is one tone and the whole of top_mid the same turned by any quarter
   (the model turns its top strips; so the cap has no light from one side). `check()` asserts all of it. The
   sheet cuts a row of three, a lone one and an L shaped grate as the blockstate does.
+- `tools/textures/engine.py`: the steam engine, and all its models, blockstates and item models (written by the
+  script, so copy them too). A Victorian mill engine: cast iron painted maroon (not green, which means inlet), a
+  gold line on the big panels, bright steel rods and bars, brass bands, glands and balls, the cylinders lagged in
+  oak strips. Most faces read their texture by where they sit (x or z across and 16 - y down, or x and z from
+  above), so `engine_bed_*`, `cylinder_*_side`/`_end` and `crosshead_guide_*` are views of the block and must agree
+  with the boxes in the script; small parts read regions of the shared atlases `engine_steel`, `engine_brass`,
+  `engine_iron` and `engine_paint`. The bed (shaft along x, y 90 for z): a plinth, a standard each end with the
+  main bearing round a steel shaft stub, top rails, an open crank pit with the crank throw up. The small cylinder
+  stands on corner feet (they land on the bed's standards either way round) with its rod 2 px down into the bed
+  to the crank pin; `small_cylinder_lying` is turned by x 90 (rod south or west, valve chest on top, pads to the
+  floor). The large one fills the block and is one model turned for every axis, its chest on the east. The guide
+  runs along z: base, four posts, two slide bars, a brass-slippered crosshead and a 2.5 px rod the cylinder's
+  rod pokes into. The governor: base plate, gear box, a frame across z, spindle, two brass balls on arms
+  out in x. `flywheel_rotor` (about Y, 46 px across) has a 16-sided rim with a turned iron face, eight arms
+  (models turn only by 22.5 degrees, so not six) and a hub, no light from one side; `flywheel` is its hub
+  and shaft alone, the still part. The icon is the wheel face on. The sheet `_engine.png` ray traces each
+  block both ways and a two-bed engine (joinery.py's tracer).
 - `tools/textures/test_gear.py`: the creative test blocks' one texture for all faces (liquid and gas
   sources and sinks, the heat source, the test engine and test load). One iron frame with a sunk
   well; sources have orange arrows out of every edge, sinks green arrows in and a grate; the heater

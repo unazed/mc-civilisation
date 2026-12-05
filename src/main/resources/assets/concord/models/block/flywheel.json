@@ -1,0 +1,47 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "flywheel": "concord:block/flywheel",
+    "engine_steel": "concord:block/engine_steel",
+    "particle": "concord:block/flywheel"
+  },
+  "elements": [
+    {
+      "__comment": "shaft",
+      "from": [6, 0, 6], "to": [10, 16, 10],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 4], "texture": "#engine_steel", "rotation": 90},
+        "south": {"uv": [0, 0, 16, 4], "texture": "#engine_steel", "rotation": 90},
+        "east": {"uv": [0, 0, 16, 4], "texture": "#engine_steel", "rotation": 90},
+        "west": {"uv": [0, 0, 16, 4], "texture": "#engine_steel", "rotation": 90},
+        "up": {"uv": [0, 8, 4, 12], "texture": "#engine_steel"},
+        "down": {"uv": [0, 8, 4, 12], "texture": "#engine_steel"}
+      }
+    },
+    {
+      "__comment": "hub",
+      "from": [4.5, 4, 4.5], "to": [11.5, 12, 11.5],
+      "faces": {
+        "north": {"uv": [9, 2, 15, 6], "texture": "#flywheel"},
+        "south": {"uv": [9, 2, 15, 6], "texture": "#flywheel"},
+        "east": {"uv": [9, 2, 15, 6], "texture": "#flywheel"},
+        "west": {"uv": [9, 2, 15, 6], "texture": "#flywheel"},
+        "up": {"uv": [9, 6, 16, 13], "texture": "#flywheel"},
+        "down": {"uv": [9, 6, 16, 13], "texture": "#flywheel"}
+      }
+    },
+    {
+      "__comment": "hub",
+      "from": [4.5, 4.1, 4.5], "to": [11.5, 11.9, 11.5],
+      "faces": {
+        "north": {"uv": [9, 2, 15, 6], "texture": "#flywheel"},
+        "south": {"uv": [9, 2, 15, 6], "texture": "#flywheel"},
+        "east": {"uv": [9, 2, 15, 6], "texture": "#flywheel"},
+        "west": {"uv": [9, 2, 15, 6], "texture": "#flywheel"},
+        "up": {"uv": [9, 6, 16, 13], "texture": "#flywheel"},
+        "down": {"uv": [9, 6, 16, 13], "texture": "#flywheel"}
+      },
+      "rotation": {"angle": 45, "axis": "y", "origin": [8, 8, 8]}
+    }
+  ]
+}

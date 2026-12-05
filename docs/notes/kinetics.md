@@ -42,7 +42,8 @@ must be easy to spot. All numbers are placeholders.
   gearing (2500+) is for later.
 - Links: axle to axle on facing faces. Cogwheels on one axis: small-small side by side −1,
   large-small corner to corner −2, large-large two apart −1.
-- Placement (`power/Cogs`): a large cogwheel fills the 3 × 3 in its plane, where nothing kinetic
+- The flywheel (`FlywheelBlock`, steam engines, steam.md): 800 kg·m², 8000 N·m, no teeth.
+- Placement (`power/Cogs`): a large cogwheel or a flywheel (`KineticBlock.wide`) fills the 3 × 3 in its plane, where nothing kinetic
   may stand but small cogwheels on its axis at the corners. A shaft or cogwheel set against the side
   of another takes its axis. A see-through ghost shows where one would go, red where it can't
   (`client/PlacementGhost`).

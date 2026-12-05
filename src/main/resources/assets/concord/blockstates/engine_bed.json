@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "concord:block/engine_bed"
+    },
+    "axis=z": {
+      "model": "concord:block/engine_bed",
+      "y": 90
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "concord:block/crosshead_guide"
+    },
+    "axis=x": {
+      "model": "concord:block/crosshead_guide",
+      "y": 90
+    }
+  }
+}

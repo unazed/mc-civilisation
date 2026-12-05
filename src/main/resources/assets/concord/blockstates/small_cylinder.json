@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "axis=y,cutoff=0": {
+      "model": "concord:block/small_cylinder"
+    },
+    "axis=z,cutoff=0": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90
+    },
+    "axis=x,cutoff=0": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,cutoff=1": {
+      "model": "concord:block/small_cylinder"
+    },
+    "axis=z,cutoff=1": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90
+    },
+    "axis=x,cutoff=1": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,cutoff=2": {
+      "model": "concord:block/small_cylinder"
+    },
+    "axis=z,cutoff=2": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90
+    },
+    "axis=x,cutoff=2": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,cutoff=3": {
+      "model": "concord:block/small_cylinder"
+    },
+    "axis=z,cutoff=3": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90
+    },
+    "axis=x,cutoff=3": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,cutoff=4": {
+      "model": "concord:block/small_cylinder"
+    },
+    "axis=z,cutoff=4": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90
+    },
+    "axis=x,cutoff=4": {
+      "model": "concord:block/small_cylinder_lying",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

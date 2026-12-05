@@ -81,6 +81,11 @@ public abstract class KineticBlock extends Block implements EntityBlock {
         return Gear.NONE;
     }
 
+    /** Whether it fills the 3 × 3 in its plane (a large cogwheel, a flywheel), so nothing kinetic may stand there but what meshes. */
+    public boolean wide() {
+        return gear() == Gear.LARGE;
+    }
+
     /** Whether it counts as wall for a room (a wall bearing, a machine's body); bare shafts and cogs don't. */
     public boolean seals() {
         return false;

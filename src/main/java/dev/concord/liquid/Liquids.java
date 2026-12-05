@@ -196,11 +196,13 @@ public final class Liquids {
         if (second) WellDraws.second(level);
         for (LiquidNet n : nets) {
             BoilerPorts.before(level, n);
+            EnginePorts.before(level, n);
             SteamWalls.before(level, n);
             LiquidSteps.pump(level, n);
             n.b.net.step(LiquidSteps.DT);
             LiquidSteps.pushed(level, n);
             BoilerPorts.after(level, n);
+            EnginePorts.after(level, n);
             // What seeps into each well, less what runs back: water rocking in its pipe isn't drawn.
             // (Every well has a seep: the ground always resists, Aquifer.seep is never 0.)
             for (var e : n.b.seep.entrySet()) n.drawn.merge(e.getKey(), n.b.net.flow(e.getValue()) * LiquidSteps.DT, Double::sum);

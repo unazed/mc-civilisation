@@ -69,6 +69,7 @@ public final class ConcordClient {
             e.register(KineticRenderer.JOINERY_COGWHEEL);
             e.register(KineticRenderer.JOINERY_LARGE_COGWHEEL);
             e.register(KineticRenderer.JOINERY_ROPE_PULLEY);
+            e.register(KineticRenderer.FLYWHEEL);
             e.register(WheelRenderer.HUB);
             e.register(WheelRenderer.PADDLE);
             e.register(WheelRenderer.SPOKE);
