@@ -22,6 +22,8 @@ public class PulleyBlockEntity extends KineticBlockEntity {
     private float torque;
     private float strung = (float) Rope.STRUNG;
     private double wear;
+    /** What the rope's strung at with no take-up bearing on it (N; the owning end's, set with the wrench). */
+    private float setting = (float) Rope.STRUNG;
 
     public PulleyBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.PULLEY_ENTITY.get(), pos, state);
@@ -47,6 +49,17 @@ public class PulleyBlockEntity extends KineticBlockEntity {
         return strung;
     }
 
+    /** What the rope's strung at with no take-up on it (N; on the owning end). */
+    public float setting() {
+        return setting;
+    }
+
+    /** Server: sets that. */
+    public void setting(double n) {
+        setting = (float) n;
+        setChanged();
+    }
+
     /** How worn the rope is: 1 is worn through (kept on the owning end). */
     public double wear() {
         return wear;
@@ -66,6 +79,7 @@ public class PulleyBlockEntity extends KineticBlockEntity {
         this.items = to == null ? 0 : items;
         torque = 0;
         wear = 0;
+        setting = (float) Rope.STRUNG;
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
@@ -103,6 +117,7 @@ public class PulleyBlockEntity extends KineticBlockEntity {
         tag.putFloat("torque", torque);
         tag.putFloat("strung", strung);
         tag.putDouble("wear", wear);
+        tag.putFloat("setting", setting);
     }
 
     @Override
@@ -113,6 +128,7 @@ public class PulleyBlockEntity extends KineticBlockEntity {
         torque = tag.getFloat("torque");
         if (tag.contains("strung")) strung = tag.getFloat("strung");
         wear = tag.getDouble("wear");
+        if (tag.contains("setting")) setting = tag.getFloat("setting");
     }
 
     @Override

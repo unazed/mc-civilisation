@@ -49,11 +49,11 @@ must be easy to spot. All numbers are placeholders.
   back into its input, locks when the input catches the output. Each change holds 10 ticks. A coupling in a chunk that
   unloads is forgotten, and met again by the rebuild when it loads.
 - Rope drives (`PulleyBlock`, `PulleyBlockEntity`, `Ropes`; the sums `sim/kinetics/Rope`, tested):
-  a grooved pulley on a shaft (the rope 6.5/16 m out, in the groove; 1200 N·m). The wrench on one pulley, then another, strings
+  a grooved pulley on a shaft (the rope 6.5/16 m out, in the groove; 1200 N·m). Drive rope (`item/DriveRopeItem`) used on one pulley, then another, strings
   a rope from the first (it owns the rope; the other is its far end): both on one axis and not offset
   along it, 2 to 32 m apart, each strand clear of anything solid as it hangs at rest. It takes a
-  drive rope item per started 8 m (both strands and a turn on each pulley); sneak-wrench gives them
-  back, a pulley broken drops them, and a block put in a strand's way knocks it off (checked at
+  drive rope item per started 8 m (both strands and a turn on each pulley); sneak-use with the rope
+  gives them back, a pulley broken drops them, and a block put in a strand's way knocks it off (checked at
   `POWER_CHECK`). The owning end is a `Coupling`: while it grips it's a 1:1 link (`Power.links`), and
   past `Rope.capacity` it slips like a clutch (the rest of `Power.couple` as is). Grip is the capstan
   equation: strung at 800 N with the strands sharing 1600 N, it slips when the tight side pulls
@@ -66,7 +66,9 @@ must be easy to spot. All numbers are placeholders.
 - Tension (`TakeUpBlock`, a take-up bearing: mechanically a shaft, its housing a still model and only
   the shaft drawn turning): set next to either pulley on its shaft, its screw (sneak-wrench: use
   tightens, hit slackens) strings the rope at 400 to 3200 N in 400 N steps (`Ropes.strung`; the
-  tighter if both ends have one; 800 N with none). Grip scales with it (`Rope.capacity`, no longer
+  tighter if both ends have one). Sneak-wrench on either pulley does the same (`Ropes.tension`),
+  screwing any take-up on the rope to match; with none, the setting is kept on the owning end
+  (`PulleyBlockEntity.setting`, 800 N for a new rope). Wrench use turns a pulley with no rope on it. Grip scales with it (`Rope.capacity`, no longer
   capped). Each strung pulley's bearing takes `Rope.bearing` more friction (μ 0.05 on a 20 mm
   journal, both strands' pull: 1.6 N·m at 800 N, 6.4 at 3200; a rebuild picks a new setting up).
   Past `Rope.SAFE` (4 kN) on its tight side the rope wears (`Rope.wear`: 10% over wears it through in

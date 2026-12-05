@@ -368,7 +368,8 @@ public final class ConcordRegistry {
     public static final DeferredItem<net.minecraft.world.item.Item> ASH = ITEMS.registerSimpleItem("ash");
 
     /** A drive rope: 8 m of manila, strung between rope pulleys with the wrench. */
-    public static final DeferredItem<net.minecraft.world.item.Item> DRIVE_ROPE = ITEMS.registerSimpleItem("drive_rope");
+    public static final DeferredItem<dev.concord.item.DriveRopeItem> DRIVE_ROPE = ITEMS.register("drive_rope",
+            () -> new dev.concord.item.DriveRopeItem(new Item.Properties()));
 
     /**
      * What a stamp battery makes of minerals (the chains page's crushing steps), each with the

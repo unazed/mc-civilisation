@@ -43,8 +43,8 @@ public final class Ropes {
         PENDING.clear();
     }
 
-    /** The wrench used on a pulley: start a rope here, or finish one started elsewhere. */
-    static boolean use(ServerLevel level, BlockPos pos, Player player) {
+    /** Drive rope used on a pulley: start a rope here, or finish one started elsewhere. */
+    public static boolean use(ServerLevel level, BlockPos pos, Player player) {
         From from = PENDING.get(player.getUUID());
         if (from == null || !from.dim().equals(level.dimension()) || from.pos().equals(pos)
                 || !(level.getBlockState(from.pos()).getBlock() instanceof PulleyBlock)) {
@@ -80,8 +80,8 @@ public final class Ropes {
         return true;
     }
 
-    /** Sneak-use: takes the rope down, its items to the player. */
-    static boolean unstring(ServerLevel level, BlockPos pos, Player player) {
+    /** Drive rope used sneaking: takes the rope down, its items to the player. */
+    public static boolean unstring(ServerLevel level, BlockPos pos, Player player) {
         if (partner(level, pos) == null) return false;
         cut(level, pos, player);
         level.playSound(null, pos, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.8f);
@@ -137,25 +137,59 @@ public final class Ropes {
 
     /**
      * What the rope at a pulley is strung at (N): set by a take-up bearing on either pulley's shaft
-     * (next to it, along its axis; the tighter, if both have one), else as strung by hand.
+     * (next to it, along its axis; the tighter, if both have one), else as set on the rope with the
+     * wrench (kept on its owning end).
      */
     public static double strung(Level level, BlockPos pos) {
-        double t = takeUp(level, pos);
-        BlockPos q = partner(level, pos);
-        if (q != null && level.isLoaded(q)) t = Math.max(t, takeUp(level, q));
-        return t > 0 ? t : Rope.STRUNG;
+        double t = 0;
+        for (BlockPos b : takeUps(level, pos)) t = Math.max(t, TakeUpBlock.tension(level.getBlockState(b)));
+        if (t > 0) return t;
+        BlockPos owner = owner(level, pos);
+        return owner != null && level.getBlockEntity(owner) instanceof PulleyBlockEntity p ? p.setting() : Rope.STRUNG;
     }
 
-    private static double takeUp(Level level, BlockPos pos) {
+    /**
+     * The wrench, sneaking, on a strung pulley: its rope a step tighter (by +1) or slacker (−1). Any
+     * take-up bearing on it is screwed to match, so the two never disagree.
+     */
+    static boolean tension(ServerLevel level, BlockPos pos, int by, Player player) {
+        BlockPos owner = owner(level, pos);
+        if (owner == null || !(level.getBlockEntity(owner) instanceof PulleyBlockEntity p)) return false;
+        double now = Math.max(Rope.TAKE_UP_LEAST, Math.min(Rope.TAKE_UP_MOST, strung(level, pos) + by * Rope.TAKE_UP_STEP));
+        p.setting(now);
+        int screw = (int) Math.round(now / Rope.TAKE_UP_STEP);
+        for (BlockPos b : takeUps(level, pos)) level.setBlock(b, level.getBlockState(b).setValue(TakeUpBlock.SCREW, screw), 3);
+        Power.changed(level, owner);
+        player.displayClientMessage(Component.translatable("concord.rope.take_up", Math.round(now),
+                Math.round(Rope.capacity(PulleyBlock.RADIUS, now))), true);
+        return true;
+    }
+
+    /** The rope's owning end, from either end, or null: no rope. */
+    private static BlockPos owner(Level level, BlockPos pos) {
+        BlockPos q = partner(level, pos);
+        if (q == null) return null;
+        return PulleyBlock.owning(level.getBlockState(pos)) ? pos : q;
+    }
+
+    /** The take-up bearings on the shafts of the rope's pulleys (from either end). */
+    private static java.util.List<BlockPos> takeUps(Level level, BlockPos pos) {
+        java.util.List<BlockPos> out = new java.util.ArrayList<>();
+        takeUps(level, pos, out);
+        BlockPos q = partner(level, pos);
+        if (q != null && level.isLoaded(q)) takeUps(level, q, out);
+        return out;
+    }
+
+    private static void takeUps(Level level, BlockPos pos, java.util.List<BlockPos> out) {
         BlockState s = level.getBlockState(pos);
-        if (!(s.getBlock() instanceof PulleyBlock)) return 0;
+        if (!(s.getBlock() instanceof PulleyBlock)) return;
         Direction.Axis axis = s.getValue(PulleyBlock.AXIS);
-        double t = 0;
         for (Direction.AxisDirection d : Direction.AxisDirection.values()) {
-            BlockState n = level.getBlockState(pos.relative(Direction.fromAxisAndDirection(axis, d)));
-            if (n.getBlock() instanceof TakeUpBlock && n.getValue(TakeUpBlock.AXIS) == axis) t = Math.max(t, TakeUpBlock.tension(n));
+            BlockPos b = pos.relative(Direction.fromAxisAndDirection(axis, d));
+            BlockState n = level.getBlockState(b);
+            if (n.getBlock() instanceof TakeUpBlock && n.getValue(TakeUpBlock.AXIS) == axis) out.add(b);
         }
-        return t;
     }
 
     /** The pulley a rope from pos runs to, or null. */

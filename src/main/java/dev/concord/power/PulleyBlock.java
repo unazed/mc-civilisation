@@ -5,6 +5,7 @@ import dev.concord.sim.kinetics.Kinetics;
 import dev.concord.sim.kinetics.Rope;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.player.Player;
@@ -22,9 +23,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * A rope pulley: a grooved wooden wheel on a shaft, with an axle out of both ends. The wrench
- * strings a rope from one to another (use on one, then the other; sneak-use takes it down), so power
- * crosses a gap with nothing in between: see {@link Ropes}. The end the rope was strung from owns
+ * A rope pulley: a grooved wooden wheel on a shaft, with an axle out of both ends. Drive rope strings
+ * a rope from one to another (use on one, then the other; sneak-use takes it down), so power crosses
+ * a gap with nothing in between: see {@link Ropes}. The wrench turns it (not while it has a rope)
+ * and, sneaking, tightens or slackens its rope. The end the rope was strung from owns
  * it, and is a {@link Coupling}: the rope joins the two pulleys 1:1 while it grips, and slips past
  * what it can carry ({@link Rope#capacity}), rubbing at that torque until the two run together again.
  */
@@ -120,14 +122,18 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
 
     // ---- the wrench ----
 
+    /** The wrench turns it as any block ({@link dev.concord.block.Turning}), but not with a rope on it. */
     @Override
     public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, Player player) {
-        return level instanceof ServerLevel sl && Ropes.use(sl, pos, player);
+        if (state.getValue(ROPE) == End.NONE) return false;
+        player.displayClientMessage(Component.translatable("concord.rope.turn_strung").withStyle(net.minecraft.ChatFormatting.RED), true);
+        return true;
     }
 
+    /** The wrench, sneaking: use tightens its rope a step, a hit slackens it. */
     @Override
     public boolean step(Level level, BlockPos pos, BlockState state, int by, Player player) {
-        return by > 0 && level instanceof ServerLevel sl && Ropes.unstring(sl, pos, player);
+        return level instanceof ServerLevel sl && Ropes.tension(sl, pos, by, player);
     }
 
     @Override
