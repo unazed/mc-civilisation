@@ -8,6 +8,7 @@ import dev.concord.power.Ropes;
 import dev.concord.power.TestBenchBlockEntity;
 import dev.concord.power.TestEngineBlock;
 import dev.concord.power.TestLoadBlock;
+import dev.concord.sim.kinetics.Rope;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -55,6 +56,27 @@ public final class PowerTests {
                 helper.succeed();
             });
         });
+    }
+
+    /** Sneak-use with the wrench on a strung pulley, as a player does it, tightens its rope a step. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 100)
+    public static void theWrenchTightensARopeFromEitherPulley(GameTestHelper helper) {
+        helper.setBlock(DRIVER, ConcordRegistry.ROPE_PULLEY.get().defaultBlockState().setValue(PulleyBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(DRIVEN, ConcordRegistry.ROPE_PULLEY.get().defaultBlockState().setValue(PulleyBlock.AXIS, Direction.Axis.X));
+        String why = Ropes.tie(helper.getLevel(), helper.absolutePos(DRIVER), helper.absolutePos(DRIVEN));
+        if (why != null) helper.fail("the rope wouldn't string: " + why);
+        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        net.minecraft.world.item.ItemStack wrench = new net.minecraft.world.item.ItemStack(ConcordRegistry.WRENCH.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wrench);
+        player.setShiftKeyDown(true);
+        for (BlockPos at : new BlockPos[]{DRIVER, DRIVEN}) {
+            BlockPos abs = helper.absolutePos(at);
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs).add(-0.2, 0, 0), Direction.WEST, abs, false);
+            player.gameMode.useItemOn(player, helper.getLevel(), wrench, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        }
+        double strung = Ropes.strung(helper.getLevel(), helper.absolutePos(DRIVER));
+        if (Math.abs(strung - (Rope.STRUNG + 2 * Rope.TAKE_UP_STEP)) > 1) helper.fail("strung at " + strung + " N after two steps");
+        helper.succeed();
     }
 
     private static void load(GameTestHelper helper, double friction) {

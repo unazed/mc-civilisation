@@ -154,7 +154,10 @@ public final class Ropes {
      */
     static boolean tension(ServerLevel level, BlockPos pos, int by, Player player) {
         BlockPos owner = owner(level, pos);
-        if (owner == null || !(level.getBlockEntity(owner) instanceof PulleyBlockEntity p)) return false;
+        if (owner == null || !(level.getBlockEntity(owner) instanceof PulleyBlockEntity p)) {
+            tell(player, Component.translatable("concord.rope.unstrung"), ChatFormatting.RED);
+            return true;
+        }
         double now = Math.max(Rope.TAKE_UP_LEAST, Math.min(Rope.TAKE_UP_MOST, strung(level, pos) + by * Rope.TAKE_UP_STEP));
         p.setting(now);
         int screw = (int) Math.round(now / Rope.TAKE_UP_STEP);

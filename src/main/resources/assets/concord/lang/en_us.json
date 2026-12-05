@@ -485,6 +485,7 @@
   "concord.power.tip.take_up": "Next to a rope pulley on its shaft, strings its rope at %s to %s N: tighter grips more, but past %s N on its tight side the rope wears and snaps",
   "concord.power.tip.take_up_use": "Wrench, sneaking: use to tighten, hit to slacken",
   "concord.rope.from": "Rope from here: use it on another pulley lined up with this one",
+  "concord.rope.unstrung": "No rope on this pulley: string one with drive rope first",
   "concord.rope.turn_strung": "Take its rope down before turning it",
   "concord.rope.item_tip": "Use on a rope pulley, then on another lined up with it, to string a rope · sneaking, takes one down",
   "concord.rope.cancelled": "Rope let go",
