@@ -14,6 +14,15 @@ import net.minecraft.world.level.block.state.BlockState;
  * the source of water. In the sea (an ocean or beach biome) the water is salty, 3.5%.
  */
 public class IntakeBlock extends Block implements EntityBlock, net.minecraft.world.level.block.SimpleWaterloggedBlock {
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
+        out.add(ConduitBlock.tip("intake"));
+        out.add(ConduitBlock.tip("intake_salt"));
+        for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
     public static final MapCodec<IntakeBlock> CODEC = simpleCodec(IntakeBlock::new);
 
     public IntakeBlock(Properties properties) {

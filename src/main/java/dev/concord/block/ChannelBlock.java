@@ -26,6 +26,16 @@ import java.util.Map;
  * block) and spills what's past that. Low enough to walk over.
  */
 public class ChannelBlock extends Block implements Wrenchable {
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
+        out.add(ConduitBlock.tip("channel", CAPACITY, DEPTH * 100));
+        out.add(ConduitBlock.tip("channel_reach", RANGE));
+        out.add(ConduitBlock.tip("channel_end"));
+        for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
     public static final MapCodec<ChannelBlock> CODEC = simpleCodec(ChannelBlock::new);
     /** Whether there's water in it. */
     public static final BooleanProperty WET = BooleanProperty.create("wet");

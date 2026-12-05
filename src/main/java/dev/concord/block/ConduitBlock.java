@@ -73,6 +73,25 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
         return bore;
     }
 
+    /** A tooltip line, `concord.liquid.tip.<key>`, numbers as the kinetic blocks write them. */
+    public static Component tip(String key, Object... args) {
+        Object[] a = args.clone();
+        for (int i = 0; i < a.length; i++) if (a[i] instanceof Number n) a[i] = dev.concord.power.KineticBlock.num(n.doubleValue());
+        return Component.translatable("concord.liquid.tip." + key, a);
+    }
+
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        java.util.List<Component> out = new java.util.ArrayList<>();
+        tips(out);
+        for (Component c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
+    /** Its tooltip lines. */
+    protected void tips(java.util.List<Component> out) {
+    }
+
     /** How far its valve or damper is open, 0 to 1. */
     public double opening(BlockState state) {
         return state.getValue(stepper()) / 4.0;

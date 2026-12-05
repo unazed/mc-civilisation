@@ -17,6 +17,14 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  * (open, ¾, ½, ¼, shut). Heat's Flues works the gas.
  */
 public class FlueBlock extends ConduitBlock {
+    /** Bore, what draws it, its damper. */
+    @Override
+    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
+        out.add(tip("flue_bore", bore() * 1000));
+        out.add(tip("draught"));
+        out.add(tip("damper"));
+    }
+
     public static final MapCodec<FlueBlock> CODEC = simpleCodec(p -> new FlueBlock(p, 0.2));
     /** How far the damper is open, in quarters. */
     public static final IntegerProperty DAMPER = IntegerProperty.create("damper", 0, 4);

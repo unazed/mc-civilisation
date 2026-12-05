@@ -19,6 +19,15 @@ import net.minecraft.world.phys.BlockHitResult;
  * Breaking one loses what it held.
  */
 public class TankBlock extends Block implements EntityBlock, Wrenchable {
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
+        out.add(ConduitBlock.tip("tank", TankBlockEntity.VOLUME * 1000));
+        out.add(ConduitBlock.tip("tank_column"));
+        for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
     public static final MapCodec<TankBlock> CODEC = simpleCodec(TankBlock::new);
 
     public TankBlock(Properties properties) {

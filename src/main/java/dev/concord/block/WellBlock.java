@@ -20,6 +20,14 @@ import net.minecraft.world.phys.BlockHitResult;
  * as it's drawn and refills by itself. Right-click for its screen.
  */
 public class WellBlock extends Block implements EntityBlock {
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
+        out.add(ConduitBlock.tip("well"));
+        for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
     public static final MapCodec<WellBlock> CODEC = simpleCodec(WellBlock::new);
 
     public WellBlock(Properties properties) {

@@ -44,6 +44,16 @@ public class PipeBlock extends ConduitBlock {
         registerDefaultState(defaultBlockState().setValue(SPOUT, Spout.NONE));
     }
 
+    /** Bore, where it bursts, what it carries at a brisk 2 m/s, its valve. */
+    @Override
+    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
+        double area = Math.PI * bore() * bore() / 4;
+        out.add(tip("pipe_bore", bore() * 1000));
+        out.add(tip("bursts", dev.concord.liquid.Liquids.rating(bore()) / 1000));
+        out.add(tip("carries", Math.round(area * 2 * 1000 * 10) / 10.0));
+        out.add(tip("valve"));
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
