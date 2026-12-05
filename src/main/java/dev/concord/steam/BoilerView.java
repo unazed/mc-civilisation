@@ -20,7 +20,21 @@ public final class BoilerView {
         Boiler.Drum d = b.drum();
         List<String> problems = new ArrayList<>();
         if (b.shape() != null) problems.addAll(b.shape().problems());
-        if (b.formed() && b.heatTaken() <= 0) problems.add("no_fire");
+        if (b.formed() && b.heatTaken() <= 0) {
+            // None against its shell, or there are and none is lit (a lit one still colder than the water is only warming up).
+            int fires = 0, lit = 0;
+            for (long c : b.shape().shell()) {
+                BlockPos p = BlockPos.of(c);
+                for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                    if (level.getBlockEntity(p.relative(side)) instanceof dev.concord.block.FireboxBlockEntity f) {
+                        fires++;
+                        if (f.lit()) lit++;
+                    }
+                }
+            }
+            if (fires == 0) problems.add("no_fire");
+            else if (lit == 0) problems.add("fires_out");
+        }
         if (b.formed() && !b.plugged()) problems.add("no_plug");
         if (b.formed() && d.water() < b.crownWater() && b.crown() > 0) problems.add("low_water");
         double setting = 0;

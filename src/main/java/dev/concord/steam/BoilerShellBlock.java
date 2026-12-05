@@ -24,6 +24,36 @@ public class BoilerShellBlock extends Block {
         return CODEC;
     }
 
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        switch (part()) {
+            case FEED -> {
+                tooltip.add(tip("feed", Math.round(BoilerBlockEntity.WORKING * 100)));
+                tooltip.add(tip("feed_pressure"));
+            }
+            case STEAM -> {
+                tooltip.add(tip("steam_valve"));
+                tooltip.add(tip("steam_valve_soon"));
+            }
+            case SAFETY -> {
+                tooltip.add(tip("safety", Math.round(dev.concord.sim.flows.Boiler.VALVE_LEAST / 1000), Math.round(dev.concord.sim.flows.Boiler.VALVE_MOST / 1000),
+                        Math.round(dev.concord.sim.flows.Boiler.VALVE_SET / 1000)));
+                tooltip.add(tip("safety_use"));
+            }
+            default -> {
+                tooltip.add(tip("shell", dev.concord.sim.flows.Boiler.ROOM));
+                tooltip.add(tip("shell_join"));
+            }
+        }
+    }
+
+
+    /** A steam part's tooltip line, grey. */
+    public static net.minecraft.network.chat.Component tip(String key, Object... args) {
+        return net.minecraft.network.chat.Component.translatable("concord.steam.tip." + key, args).withStyle(net.minecraft.ChatFormatting.GRAY);
+    }
+
     /** What it is in a boiler's shell. */
     public BoilerShape.Part part() {
         return BoilerShape.Part.SHELL;

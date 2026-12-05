@@ -411,7 +411,8 @@ public final class ConcordRegistry {
     public static final DeferredItem<net.minecraft.world.item.Item> DOUGH = ITEMS.registerSimpleItem("dough");
 
     /** A boiler's fusible plug: a brass plug with a tin core, fitted in its crown; it melts if the water drops below it. */
-    public static final DeferredItem<net.minecraft.world.item.Item> FUSIBLE_PLUG = ITEMS.registerSimpleItem("fusible_plug");
+    public static final DeferredItem<dev.concord.steam.FusiblePlugItem> FUSIBLE_PLUG = ITEMS.register("fusible_plug",
+            () -> new dev.concord.steam.FusiblePlugItem(new Item.Properties()));
 
     /** What a firebox's grate is raked of: half a kilo of it an item. */
     public static final DeferredItem<net.minecraft.world.item.Item> ASH = ITEMS.registerSimpleItem("ash");

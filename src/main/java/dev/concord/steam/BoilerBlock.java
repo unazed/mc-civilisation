@@ -64,6 +64,14 @@ public class BoilerBlock extends Block implements EntityBlock {
     }
 
     @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        tooltip.add(BoilerShellBlock.tip("boiler", dev.concord.sim.flows.BoilerShape.MOST));
+        tooltip.add(BoilerShellBlock.tip("boiler_heat"));
+        tooltip.add(BoilerShellBlock.tip("boiler_use"));
+    }
+
+    @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new BoilerBlockEntity(pos, state);
     }
