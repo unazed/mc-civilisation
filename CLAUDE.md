@@ -21,6 +21,8 @@ for a system before working on it**, and keep it up to date as you change that s
     a typed number in a table cell)
   - `Chart` (time chart: stacked panes by unit, wheel zoom, drag pan, hover tooltip)
   - `Graph` (boxes on a grid joined by routed lines: drag to pan, click to select)
+  - `FluidTray` (a slim panel hung beside a screen's own, as tall as it, so the screen stays centred:
+    a gauge a fluid, its amount, an optional threshold mark, a tooltip)
   - `FlatButton` for every button in the mod, never vanilla's `Button.builder`
 - **Keep GUIs lean.** No obvious or explanatory filler. Tooltips for breakdowns are welcome.
 - **Job-specific information lives in its controller's screen**, not in the admin menu. A
