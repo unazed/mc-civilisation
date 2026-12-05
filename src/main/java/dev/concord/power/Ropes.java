@@ -76,7 +76,7 @@ public final class Ropes {
         string(level, from.pos(), pos, need);
         level.playSound(null, pos, SoundEvents.LEASH_KNOT_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
         tell(player, Component.translatable("concord.rope.strung", KineticBlock.num(a.distanceTo(b)), need,
-                Math.round(Rope.capacity(PulleyBlock.RADIUS, Rope.STRUNG))), ChatFormatting.GRAY);
+                Math.round(Rope.capacity(PulleyBlock.RADIUS, strung(level, pos)))), ChatFormatting.GRAY);
         return true;
     }
 
@@ -135,6 +135,29 @@ public final class Ropes {
         return new Vec3[][]{{pa.add(n), pb.add(n)}, {pa.subtract(n), pb.subtract(n)}};
     }
 
+    /**
+     * What the rope at a pulley is strung at (N): set by a take-up bearing on either pulley's shaft
+     * (next to it, along its axis; the tighter, if both have one), else as strung by hand.
+     */
+    public static double strung(Level level, BlockPos pos) {
+        double t = takeUp(level, pos);
+        BlockPos q = partner(level, pos);
+        if (q != null && level.isLoaded(q)) t = Math.max(t, takeUp(level, q));
+        return t > 0 ? t : Rope.STRUNG;
+    }
+
+    private static double takeUp(Level level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (!(s.getBlock() instanceof PulleyBlock)) return 0;
+        Direction.Axis axis = s.getValue(PulleyBlock.AXIS);
+        double t = 0;
+        for (Direction.AxisDirection d : Direction.AxisDirection.values()) {
+            BlockState n = level.getBlockState(pos.relative(Direction.fromAxisAndDirection(axis, d)));
+            if (n.getBlock() instanceof TakeUpBlock && n.getValue(TakeUpBlock.AXIS) == axis) t = Math.max(t, TakeUpBlock.tension(n));
+        }
+        return t;
+    }
+
     /** The pulley a rope from pos runs to, or null. */
     public static BlockPos partner(Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof PulleyBlockEntity p ? p.partner() : null;
@@ -177,9 +200,14 @@ public final class Ropes {
      * (a pulley broken, the rope knocked off).
      */
     static void cut(ServerLevel level, BlockPos pos, Player player) {
+        cut(level, pos, player, 0);
+    }
+
+    /** Takes the rope down, less some items (a snapped length, lost). */
+    private static void cut(ServerLevel level, BlockPos pos, Player player, int lost) {
         BlockPos q = partner(level, pos);
         if (q == null) return;
-        int items = 0;
+        int items = -lost;
         if (level.getBlockEntity(pos) instanceof PulleyBlockEntity p) items += p.items();
         if (level.isLoaded(q) && level.getBlockEntity(q) instanceof PulleyBlockEntity p && pos.equals(p.partner())) {
             items += p.items();
@@ -197,14 +225,31 @@ public final class Ropes {
         }
     }
 
-    /** Every so often (Power's check): a rope with something put in its way comes off, its rope falling. */
-    static void check(ServerLevel level, BlockPos owner) {
+    /**
+     * Every so often (Power's check, every so many seconds): a rope with something put in its way
+     * comes off, its rope falling; one worked past its limit wears, and snaps when worn through,
+     * a length of it lost.
+     */
+    static void check(ServerLevel level, BlockPos owner, double seconds) {
         BlockPos q = partner(level, owner);
-        if (q == null || !level.isLoaded(q) || clear(level, owner, q)) return;
-        cut(level, owner, null);
-        level.playSound(null, owner, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.6f);
-        Component msg = Component.translatable("concord.rope.off");
-        for (ServerPlayer p : level.players()) if (p.blockPosition().closerThan(owner, 48)) p.sendSystemMessage(msg);
+        if (q == null || !level.isLoaded(q)) return;
+        if (!clear(level, owner, q)) {
+            cut(level, owner, null);
+            level.playSound(null, owner, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.6f);
+            announce(level, owner, Component.translatable("concord.rope.off"));
+            return;
+        }
+        if (!(level.getBlockEntity(owner) instanceof PulleyBlockEntity pe)) return;
+        double[] pull = Rope.tensions(pe.strung(), pe.torque(), PulleyBlock.RADIUS);
+        if (!pe.wear(Rope.wear(Math.max(pull[0], pull[1]), seconds))) return;
+        cut(level, owner, null, 1);
+        level.playSound(null, owner, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1.5f, 0.5f);
+        level.playSound(null, q, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1.5f, 0.5f);
+        announce(level, owner, Component.translatable("concord.rope.snapped"));
+    }
+
+    private static void announce(ServerLevel level, BlockPos at, Component msg) {
+        for (ServerPlayer p : level.players()) if (p.blockPosition().closerThan(at, 48)) p.sendSystemMessage(msg);
     }
 
     /** Takes n rope items from the player; false (and none taken) if they haven't that many. */

@@ -181,7 +181,8 @@ public final class Power {
         if (dev.concord.TickSchedule.POWER_CHECK.due(now)) {
             for (long id : new ArrayList<>(g.couplings)) {
                 BlockPos c = BlockPos.of(id);
-                if (level.isLoaded(c) && PulleyBlock.owning(level.getBlockState(c))) Ropes.check(level, c);
+                if (level.isLoaded(c) && PulleyBlock.owning(level.getBlockState(c)))
+                    Ropes.check(level, c, dev.concord.TickSchedule.POWER_CHECK.every().getAsInt() / 20.0);
             }
         }
         for (Network n : g.nets) n.step(DT);
@@ -306,10 +307,12 @@ public final class Power {
             long qid = q.asLong();
             Network nq = g.byPos.get(qid);
             if (nq == null) continue;
+            // A rope grips as tight as it's strung (a take-up bearing's say).
+            double strung = rope ? Ropes.strung(level, c) : 0, cap = rope ? dev.concord.sim.kinetics.Rope.capacity(PulleyBlock.RADIUS, strung) : cp.capacity();
             if (rope && sync && level.getBlockEntity(c) instanceof PulleyBlockEntity pe) {
                 // What the rope puts on the far pulley, for its strands' sag: across it while it grips, the rub while it slips.
-                double onFar = cp.joined(s) ? nc.across(qid, id) : -Kinetics.slip(nc, id, nq, qid, r, cp.capacity(), DT) / r;
-                pe.torque(Double.isNaN(onFar) ? 0f : (float) onFar);
+                double onFar = cp.joined(s) ? nc.across(qid, id) : -Kinetics.slip(nc, id, nq, qid, r, cap, DT) / r;
+                pe.torque(Double.isNaN(onFar) ? 0f : (float) onFar, (float) strung);
             }
             double wc = nc.speed(id), wq = nq.speed(qid);
             if (cp.joined(s)) {
@@ -318,7 +321,7 @@ public final class Power {
                 if (Double.isNaN(t)) continue;
                 if (cp.oneWay()) {
                     if (t * wc > BACKDRIVE) set(level, c, s, cp, st, false);
-                } else if (Math.abs(held(nc, id, qid, t)) > cp.capacity()) {
+                } else if (Math.abs(held(nc, id, qid, t)) > cap) {
                     set(level, c, s, cp, st, false);
                     st.overload = true;
                 }
@@ -334,8 +337,8 @@ public final class Power {
             if (st.first == 0 && Math.abs(slip) > TOGETHER) st.first = Math.signum(slip);
             // No more than brings the two sides together this tick: the full capacity would throw a
             // light side past the other. Short of capacity, it could hold if locked.
-            double tau = Kinetics.slip(nc, id, nq, qid, r, cp.capacity(), DT);
-            boolean holds = Math.abs(tau) < cp.capacity();
+            double tau = Kinetics.slip(nc, id, nq, qid, r, cap, DT);
+            boolean holds = Math.abs(tau) < cap;
             boolean lock = !st.overload && Math.abs(slip) < TOGETHER
                     || st.first != 0 && (slip * st.first <= 0 || holds)
                     || st.overload && st.first == 0 && ++st.still > RETRY;

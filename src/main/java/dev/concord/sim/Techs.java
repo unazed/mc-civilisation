@@ -67,7 +67,7 @@ public final class Techs {
     /** Rope drives: pulleys and the rope strung between them, so power crosses a gap. */
     public static final Tech ROPE_DRIVES = new Tech("rope_drives", List.of("millwrighting"), 200,
             List.of(new Sample("minecraft:string", 24), new Sample("minecraft:lead", 2)),
-            List.of("concord:rope_pulley", "concord:drive_rope"));
+            List.of("concord:rope_pulley", "concord:drive_rope", "concord:take_up"));
 
     /** Fire: the firebox, flues and their port, the thermometer. */
     public static final Tech FIRE = new Tech("fire", List.of("workbench"), 150,

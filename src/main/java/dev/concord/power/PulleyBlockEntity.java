@@ -12,13 +12,16 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * A rope pulley's turning (as any kinetic part's) and its rope: the pulley at its other end, how
  * many rope items it took (given back when it's taken down), and on the end that owns the rope, the
- * torque it puts on the far pulley (N·m there; its sign says which strand pulls), which clients draw
- * the strands' sag from.
+ * torque it puts on the far pulley (N·m there; its sign says which strand pulls) and what it's strung
+ * at (N, from a take-up bearing), which clients draw the strands' sag from, and how worn it is (1:
+ * worn through).
  */
 public class PulleyBlockEntity extends KineticBlockEntity {
     private BlockPos partner;
     private int items;
     private float torque;
+    private float strung = (float) Rope.STRUNG;
+    private double wear;
 
     public PulleyBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.PULLEY_ENTITY.get(), pos, state);
@@ -39,36 +42,57 @@ public class PulleyBlockEntity extends KineticBlockEntity {
         return torque;
     }
 
+    /** What the rope is strung at (N), as last sent. */
+    public float strung() {
+        return strung;
+    }
+
+    /** How worn the rope is: 1 is worn through (kept on the owning end). */
+    public double wear() {
+        return wear;
+    }
+
+    /** Server: the rope wears; true once it's worn through. */
+    public boolean wear(double by) {
+        if (by <= 0) return false;
+        wear += by;
+        setChanged();
+        return wear >= 1;
+    }
+
     /** Server: strung to another pulley (items: what it took, on the owning end), or unstrung (null). */
     public void rope(BlockPos to, int items) {
         partner = to;
         this.items = to == null ? 0 : items;
         torque = 0;
+        wear = 0;
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
 
-    /** Server: the rope's torque now, sent on when it moves enough to change the sag. */
-    public void torque(float now) {
-        if (Math.abs(now - torque) < Math.max(5, 0.05 * Math.abs(torque))) return;
+    /** Server: the rope's torque and tension now, sent on when they move enough to change the sag. */
+    public void torque(float now, float strung) {
+        if (strung == this.strung && Math.abs(now - torque) < Math.max(5, 0.05 * Math.abs(torque))) return;
         torque = now;
+        this.strung = strung;
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
 
-    /** The tachometer's lines: the span, each strand's pull, and where it slips. */
+    /** The tachometer's lines: the span, each strand's pull, where it slips, and its wear. */
     public void reading(Readout out) {
         BlockPos owner = PulleyBlock.owning(getBlockState()) ? worldPosition : partner;
         if (partner == null || level == null) {
             out.line("concord.power.label.rope", Readout.value(Component.translatable("concord.rope.none")));
             return;
         }
-        float t = level.getBlockEntity(owner) instanceof PulleyBlockEntity o ? o.torque() : 0;
-        double[] pull = Rope.tensions(Rope.STRUNG, t, PulleyBlock.RADIUS);
+        PulleyBlockEntity o = level.getBlockEntity(owner) instanceof PulleyBlockEntity p ? p : this;
+        double[] pull = Rope.tensions(o.strung(), o.torque(), PulleyBlock.RADIUS);
         double span = Math.sqrt(worldPosition.distSqr(partner));
         out.line("concord.power.label.rope", Readout.value(Component.translatable("concord.rope.reading",
-                KineticBlock.num(span), Math.round(Math.max(pull[0], pull[1])), Math.round(Math.min(pull[0], pull[1])),
-                Math.round(Rope.capacity(PulleyBlock.RADIUS, Rope.STRUNG)))));
+                KineticBlock.num(span), Math.round(o.strung()), Math.round(Math.max(pull[0], pull[1])), Math.round(Math.min(pull[0], pull[1])),
+                Math.round(Rope.capacity(PulleyBlock.RADIUS, o.strung())))));
+        if (o.wear() > 0) out.line("concord.power.label.rope_wear", Readout.value(Component.literal(Math.round(100 * o.wear()) + "%")));
     }
 
     @Override
@@ -77,6 +101,8 @@ public class PulleyBlockEntity extends KineticBlockEntity {
         if (partner != null) tag.put("partner", NbtUtils.writeBlockPos(partner));
         tag.putInt("items", items);
         tag.putFloat("torque", torque);
+        tag.putFloat("strung", strung);
+        tag.putDouble("wear", wear);
     }
 
     @Override
@@ -85,6 +111,8 @@ public class PulleyBlockEntity extends KineticBlockEntity {
         partner = NbtUtils.readBlockPos(tag, "partner").orElse(null);
         items = tag.getInt("items");
         torque = tag.getFloat("torque");
+        if (tag.contains("strung")) strung = tag.getFloat("strung");
+        wear = tag.getDouble("wear");
     }
 
     @Override
@@ -92,6 +120,8 @@ public class PulleyBlockEntity extends KineticBlockEntity {
         CompoundTag tag = super.getUpdateTag(registries);
         if (partner != null) tag.put("partner", NbtUtils.writeBlockPos(partner));
         tag.putFloat("torque", torque);
+        tag.putFloat("strung", strung);
+        tag.putDouble("wear", wear);
         return tag;
     }
 }

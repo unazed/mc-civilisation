@@ -63,6 +63,17 @@ must be easy to spot. All numbers are placeholders.
   pulley, sent at `POWER_SYNC`): the + strand (n = axis × span, `Ropes.strands`) pulls when that
   torque is positive. `client/RopeRenderer` draws both from the owning end, the rope's lay running
   at the rim speed; the slack side visibly droops as the load nears slipping.
+- Tension (`TakeUpBlock`, a take-up bearing: mechanically a shaft, its housing a still model and only
+  the shaft drawn turning): set next to either pulley on its shaft, its screw (sneak-wrench: use
+  tightens, hit slackens) strings the rope at 400 to 3200 N in 400 N steps (`Ropes.strung`; the
+  tighter if both ends have one; 800 N with none). Grip scales with it (`Rope.capacity`, no longer
+  capped). Each strung pulley's bearing takes `Rope.bearing` more friction (μ 0.05 on a 20 mm
+  journal, both strands' pull: 1.6 N·m at 800 N, 6.4 at 3200; a rebuild picks a new setting up).
+  Past `Rope.SAFE` (4 kN) on its tight side the rope wears (`Rope.wear`: 10% over wears it through in
+  5 minutes, twice the limit in 30 s), checked on the owner at `POWER_CHECK`; worn through it snaps,
+  dropping its items less one. A new rope starts unworn. The tachometer shows strung, both sides,
+  the slip limit and wear. So strung for the load it carries is the sweet spot: up to 2000 N the
+  tight side can't pass 4 kN however it's loaded (it slips first, at 1.8 × strung).
 - `WallBearingBlock`: the only way power crosses a room's wall (see rooms.md).
   `WallBearingBlock.intoRoom` gives the power going in.
 - Creative `TestEngineBlock` and `TestLoadBlock`: settings in `TestBenchBlockEntity`, typed in

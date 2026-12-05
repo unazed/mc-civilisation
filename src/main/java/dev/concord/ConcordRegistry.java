@@ -88,6 +88,10 @@ public final class ConcordRegistry {
             () -> new dev.concord.power.PulleyBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 3.0f)
                     .sound(SoundType.WOOD).noOcclusion()));
 
+    public static final DeferredBlock<dev.concord.power.TakeUpBlock> TAKE_UP = BLOCKS.register("take_up",
+            () -> new dev.concord.power.TakeUpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.5f, 6.0f)
+                    .sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops()));
+
     public static final DeferredBlock<dev.concord.power.GearboxBlock> GEARBOX = BLOCKS.register("gearbox",
             () -> new dev.concord.power.GearboxBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
                     .sound(SoundType.WOOD)));
@@ -300,6 +304,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> COGWHEEL_ITEM = ITEMS.registerSimpleBlockItem("cogwheel", COGWHEEL);
     public static final DeferredItem<BlockItem> LARGE_COGWHEEL_ITEM = ITEMS.registerSimpleBlockItem("large_cogwheel", LARGE_COGWHEEL);
     public static final DeferredItem<BlockItem> ROPE_PULLEY_ITEM = ITEMS.registerSimpleBlockItem("rope_pulley", ROPE_PULLEY);
+    public static final DeferredItem<BlockItem> TAKE_UP_ITEM = ITEMS.registerSimpleBlockItem("take_up", TAKE_UP);
     public static final DeferredItem<BlockItem> GEARBOX_ITEM = ITEMS.registerSimpleBlockItem("gearbox", GEARBOX);
     public static final DeferredItem<BlockItem> CLUTCH_ITEM = ITEMS.registerSimpleBlockItem("clutch", CLUTCH);
     public static final DeferredItem<BlockItem> WALL_BEARING_ITEM = ITEMS.registerSimpleBlockItem("wall_bearing", WALL_BEARING);
@@ -452,6 +457,7 @@ public final class ConcordRegistry {
                         out.accept(LARGE_COGWHEEL_ITEM);
                         out.accept(ROPE_PULLEY_ITEM);
                         out.accept(DRIVE_ROPE);
+                        out.accept(TAKE_UP_ITEM);
                         out.accept(GEARBOX_ITEM);
                         out.accept(CLUTCH_ITEM);
                         out.accept(FREEWHEEL_ITEM);
@@ -578,7 +584,7 @@ public final class ConcordRegistry {
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.KineticBlockEntity>> KINETIC_ENTITY =
             BLOCK_ENTITIES.register("kinetic", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
-                    .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(), CLUTCH.get(), FREEWHEEL.get(), WALL_BEARING.get()).build(null));
+                    .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(), CLUTCH.get(), FREEWHEEL.get(), WALL_BEARING.get(), TAKE_UP.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.PulleyBlockEntity>> PULLEY_ENTITY =

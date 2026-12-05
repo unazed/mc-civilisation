@@ -822,17 +822,19 @@ def kneading_trough():
 SHADE = {'up': 1.0, 'down': 0.5, 'north': 0.8, 'south': 0.8, 'east': 0.6, 'west': 0.6}
 
 
-def render_model(model, textures, view=(1, 1.1, -1), k=8):
+def render_model(model, textures, view=(1, 1.1, -1), k=8, up=(0, 1, 0), shade=None):
     """Draws a block model's elements (no rotations) as the game shades them, seen along -view.
-    textures: name in the model's texture map -> 16 x 16 image."""
+    textures: name in the model's texture map -> 16 x 16 image. For a model turned by its blockstate,
+    give the view and the world's up in the model's frame, and shade by face name as they end up."""
     import numpy as np
 
     def norm(v):
         v = np.array(v, dtype=float)
         return v / np.linalg.norm(v)
 
+    shade = shade or SHADE
     f = -norm(view)
-    r = norm(np.cross(f, (0, 1, 0)))
+    r = norm(np.cross(f, up))
     u = np.cross(r, f)
     centre = np.array((8.0, 8.0, 8.0))
     corners = np.array([(x, y, z) for x in (0, 16) for y in (0, 16) for z in (0, 16)], dtype=float) - centre
@@ -875,14 +877,14 @@ def render_model(model, textures, view=(1, 1.1, -1), k=8):
             u1, v1, u2, v2 = face['uv']
             tu = np.floor(u1 + s * (u2 - u1)).astype(int)
             tv = np.floor(v1 + w * (v2 - v1)).astype(int)
-            tu = np.clip(tu, min(u1, u2), max(u1, u2) - 1)
-            tv = np.clip(tv, min(v1, v2), max(v1, v2) - 1)
+            tu = np.clip(tu, math.floor(min(u1, u2)), math.ceil(max(u1, u2)) - 1)
+            tv = np.clip(tv, math.floor(min(v1, v2)), math.ceil(max(v1, v2)) - 1)
             ref = face['texture'].lstrip('#')
             while refs.get(ref, '').startswith('#'):
                 ref = refs[ref].lstrip('#')
             img = np.array(textures[ref].convert('RGBA'))
             col = img[tv, tu].astype(float)
-            col[..., :3] *= SHADE[name]
+            col[..., :3] *= shade[name]
             out[hit] = col[hit].astype(np.uint8)
             best[hit] = t[hit]
     return Image.fromarray(out, 'RGBA')

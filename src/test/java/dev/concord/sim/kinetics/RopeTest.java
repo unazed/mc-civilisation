@@ -46,6 +46,19 @@ class RopeTest {
     }
 
     @Test
+    void strungTighterItGripsMoreButWearsUnderLoadAndDragsItsBearings() {
+        assertEquals(2, Rope.capacity(R, 1600) / Rope.capacity(R, 800), 1e-9);
+        // Within its working limit it doesn't wear; past it, the further past the faster.
+        assertEquals(0, Rope.wear(Rope.SAFE, 60), 0);
+        assertEquals(1, Rope.wear(Rope.SAFE * 1.1, 300), 1e-9);
+        assertEquals(1, Rope.wear(Rope.SAFE * 2, 30), 1e-9);
+        assertTrue(Rope.bearing(3200) > Rope.bearing(800));
+        // Strung at 2400 N it still carries a shaft's worth (1200 N·m) without wearing.
+        double[] t = Rope.tensions(2400, 1200, R);
+        assertTrue(t[0] < Rope.SAFE, "" + t[0]);
+    }
+
+    @Test
     void aSpanTakesRopeForBothStrands() {
         assertTrue(Rope.length(20, 0, 800, Rope.WEIGHT) > 20);
         assertEquals(Math.hypot(20, 5), Rope.length(20, 5, 1e9, Rope.WEIGHT), 1e-3);

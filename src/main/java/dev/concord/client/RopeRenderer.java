@@ -45,7 +45,7 @@ public class RopeRenderer implements BlockEntityRenderer<PulleyBlockEntity> {
         BlockPos at = be.getBlockPos(), to = be.partner();
         if (to == null || !PulleyBlock.owning(state) || be.getLevel() == null) return;
         Vec3[][] strands = Ropes.strands(at, to, state.getValue(PulleyBlock.AXIS));
-        double[] pull = Rope.tensions(Rope.STRUNG, be.torque(), PulleyBlock.RADIUS);
+        double[] pull = Rope.tensions(be.strung(), be.torque(), PulleyBlock.RADIUS);
         // How far the rope has run: the + strand runs from the far pulley to this one while it turns forwards.
         double run = be.angle(partialTick) * PulleyBlock.RADIUS;
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(ROPE));
@@ -118,7 +118,7 @@ public class RopeRenderer implements BlockEntityRenderer<PulleyBlockEntity> {
         BlockPos to = be.partner();
         if (to == null) return box;
         double span = Math.sqrt(be.getBlockPos().distSqr(to));
-        double droop = Rope.sag(span, Rope.tensions(Rope.STRUNG, Rope.capacity(PulleyBlock.RADIUS, Rope.STRUNG), PulleyBlock.RADIUS)[1], Rope.WEIGHT);
+        double droop = Rope.sag(span, Rope.tensions(be.strung(), Rope.capacity(PulleyBlock.RADIUS, be.strung()), PulleyBlock.RADIUS)[1], Rope.WEIGHT);
         return box.minmax(new AABB(to).inflate(1)).expandTowards(0, -droop - 1, 0);
     }
 }

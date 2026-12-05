@@ -1,0 +1,100 @@
+{
+  "variants": {
+    "axis=y,screw=1": {
+      "model": "concord:block/take_up"
+    },
+    "axis=y,screw=2": {
+      "model": "concord:block/take_up"
+    },
+    "axis=y,screw=3": {
+      "model": "concord:block/take_up"
+    },
+    "axis=y,screw=4": {
+      "model": "concord:block/take_up"
+    },
+    "axis=y,screw=5": {
+      "model": "concord:block/take_up"
+    },
+    "axis=y,screw=6": {
+      "model": "concord:block/take_up"
+    },
+    "axis=y,screw=7": {
+      "model": "concord:block/take_up"
+    },
+    "axis=y,screw=8": {
+      "model": "concord:block/take_up"
+    },
+    "axis=z,screw=1": {
+      "model": "concord:block/take_up",
+      "x": 90
+    },
+    "axis=z,screw=2": {
+      "model": "concord:block/take_up",
+      "x": 90
+    },
+    "axis=z,screw=3": {
+      "model": "concord:block/take_up",
+      "x": 90
+    },
+    "axis=z,screw=4": {
+      "model": "concord:block/take_up",
+      "x": 90
+    },
+    "axis=z,screw=5": {
+      "model": "concord:block/take_up",
+      "x": 90
+    },
+    "axis=z,screw=6": {
+      "model": "concord:block/take_up",
+      "x": 90
+    },
+    "axis=z,screw=7": {
+      "model": "concord:block/take_up",
+      "x": 90
+    },
+    "axis=z,screw=8": {
+      "model": "concord:block/take_up",
+      "x": 90
+    },
+    "axis=x,screw=1": {
+      "model": "concord:block/take_up",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,screw=2": {
+      "model": "concord:block/take_up",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,screw=3": {
+      "model": "concord:block/take_up",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,screw=4": {
+      "model": "concord:block/take_up",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,screw=5": {
+      "model": "concord:block/take_up",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,screw=6": {
+      "model": "concord:block/take_up",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,screw=7": {
+      "model": "concord:block/take_up",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,screw=8": {
+      "model": "concord:block/take_up",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

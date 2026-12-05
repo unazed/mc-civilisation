@@ -80,7 +80,9 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
 
     @Override
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        return new Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, FRICTION);
+        // A strung rope pulls both strands on its bearing.
+        double bearing = state.getValue(ROPE) == End.NONE ? 0 : Rope.bearing(Ropes.strung(level, pos));
+        return new Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, FRICTION + bearing);
     }
 
     /** The end that owns its rope: it decides whether the rope grips. */
@@ -110,6 +112,7 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
         return state.setValue(JOINED, on);
     }
 
+    /** As strung by hand; Power asks {@link Ropes#strung} for the rope's own. */
     @Override
     public double capacity() {
         return Rope.capacity(RADIUS, Rope.STRUNG);

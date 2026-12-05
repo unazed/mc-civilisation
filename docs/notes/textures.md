@@ -27,6 +27,16 @@ changed into `src/main/resources/assets/concord/textures`.
   drive rope: three strands laid right-handed, four identical 4 px columns (one per face of the rope's
   square tube, the lay running on round the corners), repeating every 4 rows so it scrolls along v. Item
   icons: the pulley face on, and a coil of the same rope. The sheet ray traces the model (numpy).
+- `tools/textures/take_up.py`: the rope drive's take-up, and its model (`models/block/take_up.json`, written
+  by the script, so copy it too). A cast iron plummer block on a slide: a bed with two rails, the housing
+  (foot, body, an ear each side at the parting line with a steel nut, the cap and crown, a brass oil cup on
+  top), a brass bushing 1 px proud of each end, and a square adjusting screw from the body through a bracket
+  to a hex head at the bed's edge. The model is along Y with the base on its north (-z) side, which the
+  blockstate's x=90 turns down; the script lays it out as it stands for axis=z and turns it back. The middle
+  4 × 4 is clear for the shaft (`KineticRenderer` draws it); the bore is lined 0.1 px outside it so they never
+  share a plane. The iron faces read `take_up_top`, `_end`, `_side` (stored turned) and `_bottom` by where they
+  sit in that world view; brass and steel are small atlases. The icon is the take-up end on, a pixel map. The
+  sheet ray traces the model turned for axis=z, with a stand-in shaft (`render_model` takes `up` and `shade`).
 - `tools/textures/pump.py`: the pump's faces (green in, orange out, an arrow along the sides).
 - `tools/textures/test_gear.py`: the creative test blocks' one texture for all faces (liquid and gas
   sources and sinks, the heat source, the test engine and test load). One iron frame with a sunk
