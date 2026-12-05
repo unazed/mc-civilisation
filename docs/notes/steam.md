@@ -27,13 +27,13 @@ optional protection. Numbers are placeholders.
 ## The drum (`sim/flows/Boiler`)
 
 - One lump of water and steam at one temperature, kept as mass (kg) and heat (J over 0 °C water,
-  the shell's iron with it: 70 kJ/K a block), so nothing is lost or made crossing 100 °C.
+  the shell's iron with it: 40 kJ/K a block), so nothing is lost or made crossing 100 °C.
   Temperature, steam and pressure are worked out from those (`Drum.settle`).
 - Under 100 °C it only warms (the steam room is air at the outside's pressure, gauge 0). At 100 °C
   heat drives the air out with steam; past it the water boils on the saturation curve (Antoine with
   NIST's constants: 476 kPa at 150 °C against IAPWS-IF97's 476.2), so its temperature says its
   pressure. Latent heat by Watson's rule from 2257 kJ/kg.
-- Each block of hollow is 1 m³ of room, each block of plate 70 kJ/K of iron; water fills the
+- Each block of hollow is 1 m³ of room, each block of plate 40 kJ/K of iron (11 mm wrought iron, 85 kg a m²); water fills the
   hollow's layers bottom up (`Boiler.level`).
 - Steam drawn leaves with its heat (so holding a draw steady takes its latent heat back, not more).
   Feed water brings its own heat and is mixed in.
