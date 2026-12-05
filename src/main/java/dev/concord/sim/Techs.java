@@ -64,6 +64,11 @@ public final class Techs {
             List.of(new Sample("minecraft:iron_ingot", 4), new Sample("minecraft:lever", 2)),
             List.of("concord:gearbox", "concord:clutch", "concord:freewheel"));
 
+    /** Rope drives: pulleys and the rope strung between them, so power crosses a gap. */
+    public static final Tech ROPE_DRIVES = new Tech("rope_drives", List.of("millwrighting"), 200,
+            List.of(new Sample("minecraft:string", 24), new Sample("minecraft:lead", 2)),
+            List.of("concord:rope_pulley", "concord:drive_rope"));
+
     /** Fire: the firebox, flues and their port, the thermometer. */
     public static final Tech FIRE = new Tech("fire", List.of("workbench"), 150,
             List.of(new Sample("minecraft:coal", 8), new Sample("minecraft:bricks", 4)),
@@ -112,7 +117,7 @@ public final class Techs {
      * and each other one it needs comes earlier here, so its column is known. Costs and samples are
      * placeholders.
      */
-    public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, FIRE, FORCED_DRAUGHT,
+    public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
             AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, MINING, STAMPING, TIMEKEEPING);
 
     private Techs() {

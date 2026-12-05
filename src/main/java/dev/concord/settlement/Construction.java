@@ -106,6 +106,8 @@ public final class Construction {
             new Recipe("concord:fantail", List.of(new Cost("minecraft:stick", 4), new Cost("#minecraft:wool", 4),
                     new Cost("#minecraft:planks", 4), new Cost("#minecraft:logs", 2))),
             new Recipe("concord:baffle", 4, List.of(new Cost("#minecraft:planks", 8), new Cost("minecraft:clay_ball", 1))),
+            new Recipe("concord:rope_pulley", List.of(new Cost("#minecraft:planks", 6), new Cost("#minecraft:logs", 1))),
+            new Recipe("concord:drive_rope", List.of(new Cost("minecraft:string", 12))),
             new Recipe("concord:gearbox", List.of(new Cost("#minecraft:planks", 12), new Cost("#minecraft:logs", 2))),
             new Recipe("concord:clutch", List.of(new Cost("#minecraft:planks", 10), new Cost("#minecraft:logs", 2),
                     new Cost("minecraft:lever", 1))),

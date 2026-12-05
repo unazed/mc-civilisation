@@ -48,6 +48,7 @@ public final class ConcordClient {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, e -> {
             e.registerEntityRenderer(ConcordRegistry.VILLAGER.get(), ConcordVillagerRenderer::new);
             e.registerBlockEntityRenderer(ConcordRegistry.KINETIC_ENTITY.get(), KineticRenderer::new);
+            e.registerBlockEntityRenderer(ConcordRegistry.PULLEY_ENTITY.get(), RopeRenderer::new);
             e.registerBlockEntityRenderer(ConcordRegistry.WHEEL_ENTITY.get(), WheelRenderer::new);
             e.registerBlockEntityRenderer(ConcordRegistry.WINDMILL_ENTITY.get(), WindmillRenderer::new);
         });
@@ -63,6 +64,7 @@ public final class ConcordClient {
             e.register(KineticRenderer.SHAFT);
             e.register(KineticRenderer.COGWHEEL);
             e.register(KineticRenderer.LARGE_COGWHEEL);
+            e.register(KineticRenderer.ROPE_PULLEY);
             e.register(WheelRenderer.HUB);
             e.register(WheelRenderer.PADDLE);
             e.register(WheelRenderer.SPOKE);

@@ -48,6 +48,21 @@ must be easy to spot. All numbers are placeholders.
   limiter below the cogwheel's 800. `FreewheelBlock`: lets go when power would flow
   back into its input, locks when the input catches the output. Each change holds 10 ticks. A coupling in a chunk that
   unloads is forgotten, and met again by the rebuild when it loads.
+- Rope drives (`PulleyBlock`, `PulleyBlockEntity`, `Ropes`; the sums `sim/kinetics/Rope`, tested):
+  a grooved pulley on a shaft (the rope 6.5/16 m out, in the groove; 1200 N·m). The wrench on one pulley, then another, strings
+  a rope from the first (it owns the rope; the other is its far end): both on one axis and not offset
+  along it, 2 to 32 m apart, each strand clear of anything solid as it hangs at rest. It takes a
+  drive rope item per started 8 m (both strands and a turn on each pulley); sneak-wrench gives them
+  back, a pulley broken drops them, and a block put in a strand's way knocks it off (checked at
+  `POWER_CHECK`). The owning end is a `Coupling`: while it grips it's a 1:1 link (`Power.links`), and
+  past `Rope.capacity` it slips like a clutch (the rest of `Power.couple` as is). Grip is the capstan
+  equation: strung at 800 N with the strands sharing 1600 N, it slips when the tight side pulls
+  e^(μθ) = 9 times the slack (μ 0.7 in a V groove, half a turn of wrap): 520 N·m. A rebuild takes in
+  any network a rope reaches (it's past the 2-block area round a change).
+- The strands hang as catenaries at their own tensions (`Rope.tensions` from the torque on the far
+  pulley, sent at `POWER_SYNC`): the + strand (n = axis × span, `Ropes.strands`) pulls when that
+  torque is positive. `client/RopeRenderer` draws both from the owning end, the rope's lay running
+  at the rim speed; the slack side visibly droops as the load nears slipping.
 - `WallBearingBlock`: the only way power crosses a room's wall (see rooms.md).
   `WallBearingBlock.intoRoom` gives the power going in.
 - Creative `TestEngineBlock` and `TestLoadBlock`: settings in `TestBenchBlockEntity`, typed in

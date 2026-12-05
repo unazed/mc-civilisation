@@ -17,9 +17,9 @@ class TechsTest {
         assertEquals(List.of(Techs.MILLWRIGHTING, Techs.FIRE, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.PLUMBING, Techs.MINING),
                 Techs.available(Set.of("workbench", "agriculture")));
         // Baking needs fire as well as farming; pumps need a shaft as well as pipes.
-        assertEquals(List.of(Techs.WINDMILLS, Techs.GEARING, Techs.FIRE, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.PLUMBING, Techs.MINING),
+        assertEquals(List.of(Techs.WINDMILLS, Techs.GEARING, Techs.ROPE_DRIVES, Techs.FIRE, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.PLUMBING, Techs.MINING),
                 Techs.available(Set.of("workbench", "agriculture", "millwrighting")));
-        assertEquals(List.of(Techs.WINDMILLS, Techs.GEARING, Techs.FORCED_DRAUGHT, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.BAKING,
+        assertEquals(List.of(Techs.WINDMILLS, Techs.GEARING, Techs.ROPE_DRIVES, Techs.FORCED_DRAUGHT, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.BAKING,
                 Techs.PUMPS, Techs.MINING), Techs.available(Set.of("workbench", "agriculture", "millwrighting", "fire", "plumbing")));
         Set<String> all = new java.util.HashSet<>();
         for (Techs.Tech t : Techs.ALL) all.add(t.id());
@@ -61,21 +61,22 @@ class TechsTest {
     @Test
     void theWebGrowsToTheRightOneBranchEndToARow() {
         Map<String, Techs.Spot> web = Techs.web(Techs.ALL);
-        assertEquals(new Techs.Spot(0, 4), web.get("workbench"));
-        assertEquals(new Techs.Spot(1, 0), web.get("millwrighting"));
+        assertEquals(new Techs.Spot(0, 5), web.get("workbench"));
+        assertEquals(new Techs.Spot(1, 1), web.get("millwrighting"));
         assertEquals(new Techs.Spot(2, 0), web.get("windmills"));
         assertEquals(new Techs.Spot(2, 1), web.get("gearing"));
-        assertEquals(new Techs.Spot(1, 2), web.get("fire"));
+        assertEquals(new Techs.Spot(2, 2), web.get("rope_drives"));
+        assertEquals(new Techs.Spot(1, 3), web.get("fire"));
         // A tech needing two hangs from the first it lists, a column past the deeper of them.
-        assertEquals(new Techs.Spot(2, 2), web.get("forced_draught"));
-        assertEquals(new Techs.Spot(1, 4), web.get("agriculture"));
-        assertEquals(new Techs.Spot(2, 3), web.get("granary"));
-        assertEquals(new Techs.Spot(2, 6), web.get("baking"));
-        assertEquals(new Techs.Spot(1, 7), web.get("plumbing"));
-        assertEquals(new Techs.Spot(2, 7), web.get("pumps"));
-        assertEquals(new Techs.Spot(2, 8), web.get("stamping"));
+        assertEquals(new Techs.Spot(2, 3), web.get("forced_draught"));
+        assertEquals(new Techs.Spot(1, 5), web.get("agriculture"));
+        assertEquals(new Techs.Spot(2, 4), web.get("granary"));
+        assertEquals(new Techs.Spot(2, 7), web.get("baking"));
+        assertEquals(new Techs.Spot(1, 8), web.get("plumbing"));
+        assertEquals(new Techs.Spot(2, 8), web.get("pumps"));
+        assertEquals(new Techs.Spot(2, 9), web.get("stamping"));
         // A tech that needs nothing starts its own tree under the rest.
-        assertEquals(new Techs.Spot(0, 9), web.get("timekeeping"));
+        assertEquals(new Techs.Spot(0, 10), web.get("timekeeping"));
         // No two techs share a spot.
         assertEquals(web.size(), Set.copyOf(web.values()).size());
     }

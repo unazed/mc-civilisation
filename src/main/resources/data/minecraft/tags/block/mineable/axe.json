@@ -13,6 +13,7 @@
     "concord:stamp_battery",
     "concord:blower",
     "concord:tank",
-    "concord:kneading_trough"
+    "concord:kneading_trough",
+    "concord:rope_pulley"
   ]
 }

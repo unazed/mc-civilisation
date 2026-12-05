@@ -11,7 +11,8 @@ One branch a system, each an early step and a refinement; a machine joining two 
 ```
 Workbench
 ├─ Millwrighting ─┬─ Windmills
-│                 └─ Gearing
+│                 ├─ Gearing
+│                 └─ Rope Drives
 ├─ Fire ── + Millwrighting → Forced Draught
 ├─ Agriculture ─┬─ Granary, Logistics, Irrigation
 │               └─ + Fire → Baking
@@ -23,6 +24,7 @@ Workbench
 - Windmills: windmill, sail, fantail, baffle. Gearing: gearbox, clutch, freewheel.
 - Fire: firebox, flues, flue port, thermometer. Forced Draught: the blower.
 - Irrigation: the channel and the soil probe (ditches before pipes, historically by millennia).
+- Rope Drives (after Millwrighting): the rope pulley and drive rope.
 - Baking: the Quern (by hand, so no shaft needed), the Kneading Trough, the Oven.
 - Plumbing: pipes, pipe port, tank, intake, well head, pressure gauge. Pumps: the pump.
 - Mining: the Mine, the prospector's pick. Stamping: the Stamp Battery.

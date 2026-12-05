@@ -24,7 +24,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
  */
 public class KineticRenderer implements BlockEntityRenderer<KineticBlockEntity> {
     public static final ModelResourceLocation SHAFT = rotor("shaft_rotor"), COGWHEEL = rotor("cogwheel_rotor"),
-            LARGE_COGWHEEL = rotor("large_cogwheel_rotor");
+            LARGE_COGWHEEL = rotor("large_cogwheel_rotor"), ROPE_PULLEY = rotor("rope_pulley_rotor");
 
     private static ModelResourceLocation rotor(String name) {
         return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "block/" + name));
@@ -39,7 +39,7 @@ public class KineticRenderer implements BlockEntityRenderer<KineticBlockEntity> 
         if (!(state.getBlock() instanceof KineticBlock k) || !k.turns()) return;
         Direction.Axis axis = k.axis(state);
         if (axis == null) return;
-        ModelResourceLocation at = switch (k.gear()) {
+        ModelResourceLocation at = k instanceof dev.concord.power.PulleyBlock ? ROPE_PULLEY : switch (k.gear()) {
             case SMALL -> COGWHEEL;
             case LARGE -> LARGE_COGWHEEL;
             default -> SHAFT;

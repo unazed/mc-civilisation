@@ -1,0 +1,230 @@
+package dev.concord.power;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.sim.kinetics.Rope;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Stringing rope between pulleys, and taking it down. The wrench on one pulley, then on another,
+ * strings a rope from the first (which owns it) to the second, if they line up and the way is clear:
+ * both turn on one axis, with nothing between them along it (the rope runs in the plane the wheels
+ * turn in), at most {@link Rope#MAX_SPAN} apart, and each strand's line clear of anything solid as it
+ * hangs at rest. It takes rope items by its length. Sneak-use takes it down and gives them back; a
+ * pulley broken, or a block put in a strand's way, drops them.
+ */
+public final class Ropes {
+    private Ropes() {
+    }
+
+    /** The pulley each player has started a rope from. */
+    private record From(ResourceKey<Level> dim, BlockPos pos) {
+    }
+
+    private static final Map<UUID, From> PENDING = new HashMap<>();
+
+    public static void clear() {
+        PENDING.clear();
+    }
+
+    /** The wrench used on a pulley: start a rope here, or finish one started elsewhere. */
+    static boolean use(ServerLevel level, BlockPos pos, Player player) {
+        From from = PENDING.get(player.getUUID());
+        if (from == null || !from.dim().equals(level.dimension()) || from.pos().equals(pos)
+                || !(level.getBlockState(from.pos()).getBlock() instanceof PulleyBlock)) {
+            if (from != null && from.pos().equals(pos)) {
+                PENDING.remove(player.getUUID());
+                tell(player, Component.translatable("concord.rope.cancelled"), ChatFormatting.GRAY);
+                return true;
+            }
+            if (partner(level, pos) != null) {
+                tell(player, Component.translatable("concord.rope.taken"), ChatFormatting.RED);
+                return true;
+            }
+            PENDING.put(player.getUUID(), new From(level.dimension(), pos.immutable()));
+            tell(player, Component.translatable("concord.rope.from"), ChatFormatting.GRAY);
+            return true;
+        }
+        String why = why(level, from.pos(), pos);
+        if (why != null) {
+            tell(player, Component.translatable("concord.rope.cant." + why), ChatFormatting.RED);
+            return true;
+        }
+        Vec3 a = Vec3.atCenterOf(from.pos()), b = Vec3.atCenterOf(pos);
+        int need = Rope.items(Math.hypot(b.x - a.x, b.z - a.z), b.y - a.y, PulleyBlock.RADIUS);
+        if (!player.getAbilities().instabuild && !take(player, need)) {
+            tell(player, Component.translatable("concord.rope.short", need), ChatFormatting.RED);
+            return true;
+        }
+        PENDING.remove(player.getUUID());
+        string(level, from.pos(), pos, need);
+        level.playSound(null, pos, SoundEvents.LEASH_KNOT_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
+        tell(player, Component.translatable("concord.rope.strung", KineticBlock.num(a.distanceTo(b)), need,
+                Math.round(Rope.capacity(PulleyBlock.RADIUS, Rope.STRUNG))), ChatFormatting.GRAY);
+        return true;
+    }
+
+    /** Sneak-use: takes the rope down, its items to the player. */
+    static boolean unstring(ServerLevel level, BlockPos pos, Player player) {
+        if (partner(level, pos) == null) return false;
+        cut(level, pos, player);
+        level.playSound(null, pos, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.8f);
+        return true;
+    }
+
+    /** Why two pulleys can't be strung, as a lang key's last part, or null: they can. */
+    static String why(ServerLevel level, BlockPos a, BlockPos b) {
+        BlockState sa = level.getBlockState(a), sb = level.getBlockState(b);
+        if (!(sa.getBlock() instanceof PulleyBlock) || !(sb.getBlock() instanceof PulleyBlock)) return "gone";
+        if (partner(level, a) != null || partner(level, b) != null) return "taken";
+        Direction.Axis axis = sa.getValue(PulleyBlock.AXIS);
+        if (sb.getValue(PulleyBlock.AXIS) != axis) return "axis";
+        if (axis.choose(a.getX(), a.getY(), a.getZ()) != axis.choose(b.getX(), b.getY(), b.getZ())) return "plane";
+        double span = Math.sqrt(a.distSqr(b));
+        if (span < 2) return "close";
+        if (span > Rope.MAX_SPAN) return "far";
+        return clear(level, a, b) ? null : "blocked";
+    }
+
+    /** Whether both strands, hanging at rest, pass through nothing solid (the pulleys aside). */
+    static boolean clear(ServerLevel level, BlockPos a, BlockPos b) {
+        for (Vec3[] strand : strands(a, b, level.getBlockState(a).getValue(PulleyBlock.AXIS))) {
+            Vec3 p = strand[0], q = strand[1];
+            double span = Math.hypot(q.x - p.x, q.z - p.z), rise = q.y - p.y, len = p.distanceTo(q);
+            int n = Math.max(2, (int) Math.ceil(len * 4));
+            for (int i = 1; i < n; i++) {
+                double t = i / (double) n;
+                Vec3 at = p.lerp(q, t);
+                double y = p.y + Rope.height(t * span, span, rise, Rope.STRUNG, Rope.WEIGHT);
+                BlockPos c = BlockPos.containing(at.x, y, at.z);
+                if (c.equals(a) || c.equals(b)) continue;
+                if (!level.isLoaded(c)) return false;
+                BlockState s = level.getBlockState(c);
+                if (!s.getCollisionShape(level, c).isEmpty() && s.getCollisionShape(level, c).bounds().move(c)
+                        .inflate(0.02).contains(at.x, y, at.z)) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The two strands between pulleys at a and b turning about an axis: each from one rim to the
+     * other, ±r along n = axis × (b − a), the + strand first (see {@link Rope#tensions}: it pulls
+     * when the far pulley's torque is positive).
+     */
+    public static Vec3[][] strands(BlockPos a, BlockPos b, Direction.Axis axis) {
+        Vec3 pa = Vec3.atCenterOf(a), pb = Vec3.atCenterOf(b);
+        Vec3 e = Vec3.atLowerCornerOf(Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE).getNormal());
+        Vec3 n = e.cross(pb.subtract(pa)).normalize().scale(PulleyBlock.RADIUS);
+        return new Vec3[][]{{pa.add(n), pb.add(n)}, {pa.subtract(n), pb.subtract(n)}};
+    }
+
+    /** The pulley a rope from pos runs to, or null. */
+    public static BlockPos partner(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof PulleyBlockEntity p ? p.partner() : null;
+    }
+
+    /** The pulley the rope joins pos to while it grips (the owning end's say), or null. */
+    static BlockPos joinedTo(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(PulleyBlock.ROPE) == PulleyBlock.End.NONE) return null;
+        BlockPos q = partner(level, pos);
+        if (q == null || !level.isLoaded(q)) return null;
+        BlockState qs = level.getBlockState(q);
+        if (!(qs.getBlock() instanceof PulleyBlock) || !pos.equals(partner(level, q))) return null;
+        BlockState owner = PulleyBlock.owning(state) ? state : qs;
+        return PulleyBlock.owning(owner) && owner.getValue(PulleyBlock.JOINED) ? q : null;
+    }
+
+    /** Strings a rope from a to b as the wrench would, rope aside (for tests); why it can't, or null. */
+    public static String tie(ServerLevel level, BlockPos a, BlockPos b) {
+        String why = why(level, a, b);
+        if (why == null) string(level, a, b, 0);
+        return why;
+    }
+
+    private static void string(ServerLevel level, BlockPos a, BlockPos b, int items) {
+        set(level, a, PulleyBlock.End.OWNER, b, items);
+        set(level, b, PulleyBlock.End.FAR, a, 0);
+    }
+
+    private static void set(ServerLevel level, BlockPos pos, PulleyBlock.End end, BlockPos to, int items) {
+        BlockState s = level.getBlockState(pos);
+        if (s.getBlock() instanceof PulleyBlock) {
+            level.setBlock(pos, s.setValue(PulleyBlock.ROPE, end).setValue(PulleyBlock.JOINED, end == PulleyBlock.End.OWNER), 3);
+        }
+        if (level.getBlockEntity(pos) instanceof PulleyBlockEntity p) p.rope(to, items);
+        Power.changed(level, pos);
+    }
+
+    /**
+     * Takes the rope at pos down: both ends let go, and its items go to the player, or fall at pos
+     * (a pulley broken, the rope knocked off).
+     */
+    static void cut(ServerLevel level, BlockPos pos, Player player) {
+        BlockPos q = partner(level, pos);
+        if (q == null) return;
+        int items = 0;
+        if (level.getBlockEntity(pos) instanceof PulleyBlockEntity p) items += p.items();
+        if (level.isLoaded(q) && level.getBlockEntity(q) instanceof PulleyBlockEntity p && pos.equals(p.partner())) {
+            items += p.items();
+            set(level, q, PulleyBlock.End.NONE, null, 0);
+        }
+        if (level.getBlockState(pos).getBlock() instanceof PulleyBlock) set(level, pos, PulleyBlock.End.NONE, null, 0);
+        else if (level.getBlockEntity(pos) instanceof PulleyBlockEntity p) p.rope(null, 0);
+        Power.changed(level, pos);
+        if (items <= 0) return;
+        ItemStack rope = new ItemStack(ConcordRegistry.DRIVE_ROPE.get(), items);
+        if (player != null && !player.getAbilities().instabuild) {
+            if (!player.getInventory().add(rope)) player.drop(rope, false);
+        } else if (player == null) {
+            net.minecraft.world.Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, rope);
+        }
+    }
+
+    /** Every so often (Power's check): a rope with something put in its way comes off, its rope falling. */
+    static void check(ServerLevel level, BlockPos owner) {
+        BlockPos q = partner(level, owner);
+        if (q == null || !level.isLoaded(q) || clear(level, owner, q)) return;
+        cut(level, owner, null);
+        level.playSound(null, owner, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.6f);
+        Component msg = Component.translatable("concord.rope.off");
+        for (ServerPlayer p : level.players()) if (p.blockPosition().closerThan(owner, 48)) p.sendSystemMessage(msg);
+    }
+
+    /** Takes n rope items from the player; false (and none taken) if they haven't that many. */
+    private static boolean take(Player player, int n) {
+        var inv = player.getInventory();
+        int have = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(ConcordRegistry.DRIVE_ROPE.get())) have += inv.getItem(i).getCount();
+        if (have < n) return false;
+        for (int i = 0; i < inv.getContainerSize() && n > 0; i++) {
+            ItemStack s = inv.getItem(i);
+            if (!s.is(ConcordRegistry.DRIVE_ROPE.get())) continue;
+            int t = Math.min(n, s.getCount());
+            s.shrink(t);
+            n -= t;
+        }
+        inv.setChanged();
+        return true;
+    }
+
+    private static void tell(Player player, Component c, ChatFormatting colour) {
+        player.displayClientMessage(c.copy().withStyle(colour), true);
+    }
+}

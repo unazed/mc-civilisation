@@ -86,6 +86,7 @@ public final class Power {
     public static void register(IEventBus bus) {
         bus.addListener(ServerStoppedEvent.class, e -> {
             GRIDS.clear();
+            Ropes.clear();
             PINNED.clear();
         });
     }
@@ -140,6 +141,10 @@ public final class Power {
             if (!nb.axle(ns, f.getOpposite())) continue;
             out.add(new Kinetics.Link(id, np.asLong(), axleFactor(b, s, f) / axleFactor(nb, ns, f.getOpposite())));
         }
+        if (b instanceof PulleyBlock) {
+            BlockPos q = Ropes.joinedTo(level, pos, s);
+            if (q != null) out.add(new Kinetics.Link(id, q.asLong(), 1)); // pulleys of one size, turning one way about one axis
+        }
         Direction.Axis axis = b.axis(s);
         if (b.gear() == KineticBlock.Gear.NONE || axis == null) return out;
         for (int[] d : PLANE) {
@@ -171,8 +176,14 @@ public final class Power {
         Grid g = GRIDS.get(level.dimension());
         if (g == null) return;
         rebuild(level, g);
-        couple(level, g);
         long now = level.getGameTime();
+        couple(level, g, dev.concord.TickSchedule.POWER_SYNC.due(now));
+        if (dev.concord.TickSchedule.POWER_CHECK.due(now)) {
+            for (long id : new ArrayList<>(g.couplings)) {
+                BlockPos c = BlockPos.of(id);
+                if (level.isLoaded(c) && PulleyBlock.owning(level.getBlockState(c))) Ropes.check(level, c);
+            }
+        }
         for (Network n : g.nets) n.step(DT);
         if (dev.concord.TickSchedule.POWER_SYNC.due(now)) sync(level, g);
         if (dev.concord.TickSchedule.POWER_CHECK.due(now)) {
@@ -220,6 +231,15 @@ public final class Power {
                     String key = Math.min(l.a(), l.b()) + ":" + Math.max(l.a(), l.b());
                     links.putIfAbsent(key, l);
                     if (!parts.containsKey(l.b())) queue.add(l.b());
+                    // A rope reaches past the area looked at: a network it meets is taken apart too.
+                    Network other = g.byPos.get(l.b());
+                    if (other != null && touched.add(other)) {
+                        for (long oid : other.ids()) {
+                            was.put(oid, other.speed(oid));
+                            g.byPos.remove(oid);
+                        }
+                        g.nets.remove(other);
+                    }
                 }
             }
         }
@@ -242,7 +262,7 @@ public final class Power {
      * gear would go). Locking or letting go changes the block's state and rebuilds round it; joining
      * keeps the momentum (Network.join), so locking at equal speeds is seamless.
      */
-    private static void couple(ServerLevel level, Grid g) {
+    private static void couple(ServerLevel level, Grid g, boolean sync) {
         // Torques are summed by part over every coupling first: one part can have two clutches on it.
         Map<Long, Double> torques = new HashMap<>();
         for (java.util.Iterator<Long> it = g.couplings.iterator(); it.hasNext(); ) {
@@ -263,19 +283,34 @@ public final class Power {
                 g.slips.remove(id);
                 continue;
             }
-            Direction far = cp.input(s).getOpposite();
-            BlockPos q = c.relative(far);
-            KineticBlock qb = kinetic(level, q);
-            BlockState qs = qb == null ? null : level.getBlockState(q);
-            if (qb == null || !qb.axle(qs, far.getOpposite())) {
-                // Nothing beyond: a clutch has nothing to slip against.
-                if (!cp.joined(s) && !cp.oneWay() && st.hold == 0) set(level, c, s, cp, st, true);
-                continue;
+            BlockPos q;
+            double r;
+            boolean rope = cb instanceof PulleyBlock;
+            if (rope) {
+                // A rope: the pulley at its far end, 1:1.
+                q = Ropes.partner(level, c);
+                if (q == null || !level.isLoaded(q) || !(kinetic(level, q) instanceof PulleyBlock)) continue;
+                r = 1;
+            } else {
+                Direction far = cp.input(s).getOpposite();
+                q = c.relative(far);
+                KineticBlock qb = kinetic(level, q);
+                BlockState qs = qb == null ? null : level.getBlockState(q);
+                if (qb == null || !qb.axle(qs, far.getOpposite())) {
+                    // Nothing beyond: a clutch has nothing to slip against.
+                    if (!cp.joined(s) && !cp.oneWay() && st.hold == 0) set(level, c, s, cp, st, true);
+                    continue;
+                }
+                r = axleFactor(cb, s, far) / axleFactor(qb, qs, far.getOpposite());
             }
             long qid = q.asLong();
             Network nq = g.byPos.get(qid);
             if (nq == null) continue;
-            double r = axleFactor(cb, s, far) / axleFactor(qb, qs, far.getOpposite());
+            if (rope && sync && level.getBlockEntity(c) instanceof PulleyBlockEntity pe) {
+                // What the rope puts on the far pulley, for its strands' sag: across it while it grips, the rub while it slips.
+                double onFar = cp.joined(s) ? nc.across(qid, id) : -Kinetics.slip(nc, id, nq, qid, r, cp.capacity(), DT) / r;
+                pe.torque(Double.isNaN(onFar) ? 0f : (float) onFar);
+            }
             double wc = nc.speed(id), wq = nq.speed(qid);
             if (cp.joined(s)) {
                 if (st.hold > 0) continue;

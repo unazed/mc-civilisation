@@ -1,0 +1,158 @@
+package dev.concord.power;
+
+import com.mojang.serialization.MapCodec;
+import dev.concord.sim.kinetics.Kinetics;
+import dev.concord.sim.kinetics.Rope;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * A rope pulley: a grooved wooden wheel on a shaft, with an axle out of both ends. The wrench
+ * strings a rope from one to another (use on one, then the other; sneak-use takes it down), so power
+ * crosses a gap with nothing in between: see {@link Ropes}. The end the rope was strung from owns
+ * it, and is a {@link Coupling}: the rope joins the two pulleys 1:1 while it grips, and slips past
+ * what it can carry ({@link Rope#capacity}), rubbing at that torque until the two run together again.
+ */
+public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.block.Wrenchable {
+    public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
+    /** Which end of a rope it is, if any. */
+    public static final EnumProperty<End> ROPE = EnumProperty.create("rope", End.class);
+    /** The rope grips (rather than slipping); only the owning end's counts. */
+    public static final BooleanProperty JOINED = BooleanProperty.create("joined");
+    public static final MapCodec<PulleyBlock> CODEC = simpleCodec(PulleyBlock::new);
+    /** Where the rope runs (m: in the groove, 6.5 px out), the wheel (kg·m²: 25 kg of oak), its rating, its friction (N·m). */
+    public static final double RADIUS = 6.5 / 16, INERTIA = 2.5, RATING = 1200, FRICTION = 1.5;
+
+    public enum End implements StringRepresentable {
+        NONE, OWNER, FAR;
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    public PulleyBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.X).setValue(ROPE, End.NONE).setValue(JOINED, false));
+    }
+
+    @Override
+    protected MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(AXIS, ROPE, JOINED);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState s = defaultBlockState().setValue(AXIS, Cogs.axisFor(context));
+        return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
+    }
+
+    @Override
+    public Direction.Axis axis(BlockState state) {
+        return state.getValue(AXIS);
+    }
+
+    @Override
+    public boolean axle(BlockState state, Direction face) {
+        return face.getAxis() == state.getValue(AXIS);
+    }
+
+    @Override
+    public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
+        return new Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, FRICTION);
+    }
+
+    /** The end that owns its rope: it decides whether the rope grips. */
+    public static boolean owning(BlockState state) {
+        return state.getBlock() instanceof PulleyBlock && state.getValue(ROPE) == End.OWNER;
+    }
+
+    // ---- as a coupling (the owning end) ----
+
+    @Override
+    public Direction input(BlockState state) {
+        return Direction.fromAxisAndDirection(state.getValue(AXIS), Direction.AxisDirection.NEGATIVE);
+    }
+
+    @Override
+    public boolean active(BlockState state) {
+        return state.getValue(ROPE) == End.OWNER;
+    }
+
+    @Override
+    public boolean joined(BlockState state) {
+        return state.getValue(JOINED);
+    }
+
+    @Override
+    public BlockState join(BlockState state, boolean on) {
+        return state.setValue(JOINED, on);
+    }
+
+    @Override
+    public double capacity() {
+        return Rope.capacity(RADIUS, Rope.STRUNG);
+    }
+
+    // ---- the wrench ----
+
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, Player player) {
+        return level instanceof ServerLevel sl && Ropes.use(sl, pos, player);
+    }
+
+    @Override
+    public boolean step(Level level, BlockPos pos, BlockState state, int by, Player player) {
+        return by > 0 && level instanceof ServerLevel sl && Ropes.unstring(sl, pos, player);
+    }
+
+    @Override
+    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
+        out.add(tip("shears", RATING));
+        out.add(tip("pulley", Math.round(Rope.capacity(RADIUS, Rope.STRUNG)), Rope.MAX_SPAN));
+        out.add(tip("pulley_use"));
+        out.add(tip("body", INERTIA, FRICTION));
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new PulleyBlockEntity(pos, state);
+    }
+
+    /** Broken: its rope comes down with it, the rope items dropped where it stood. */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moving) {
+        if (!now.is(state.getBlock()) && level instanceof ServerLevel sl) Ropes.cut(sl, pos, null);
+        super.onRemove(state, level, pos, now, moving);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(AXIS)) {
+            case X -> box(5, 1, 1, 11, 15, 15);
+            case Y -> box(1, 5, 1, 15, 11, 15);
+            case Z -> box(1, 1, 5, 15, 15, 11);
+        };
+    }
+}

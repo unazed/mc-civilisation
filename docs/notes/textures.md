@@ -16,7 +16,17 @@ changed into `src/main/resources/assets/concord/textures`.
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.
 - `tools/textures/crushed.py`: the stamp battery's products.
-- `tools/textures/gears.py`: the shaft's and cogwheels' flat item icons.
+- `tools/textures/gears.py`: the shaft's and cogwheels' flat item icons (their spruce ramp is shared by `rope_drive.py`).
+- `tools/textures/rope_drive.py`: the rope drive. The pulley's rotor (`models/block/rope_pulley_rotor.json`,
+  written by the script from the same pixel circles as its textures, so copy the model too): a 14 px wooden
+  disc, 4 px thick, with a V groove (the middle 2 px set in 1 px, dark), a round hub with an iron band 1 px
+  proud of each face, and the vanilla stripped oak shaft through it. Its faces read their textures in block
+  space: `rope_pulley_face` is the pulley from above (rim, four spokes, hub), `rope_pulley_side`'s rows are
+  heights (5 and 10 the hub, 6 and 9 the flanges, 7 and 8 the groove), `rope_pulley_groove` the groove's
+  walls. No light from one side on it, so nothing spins with the wheel. `textures/entity/rope.png` is the
+  drive rope: three strands laid right-handed, four identical 4 px columns (one per face of the rope's
+  square tube, the lay running on round the corners), repeating every 4 rows so it scrolls along v. Item
+  icons: the pulley face on, and a coil of the same rope. The sheet ray traces the model (numpy).
 - `tools/textures/pump.py`: the pump's faces (green in, orange out, an arrow along the sides).
 - `tools/textures/test_gear.py`: the creative test blocks' one texture for all faces (liquid and gas
   sources and sinks, the heat source, the test engine and test load). One iron frame with a sunk
