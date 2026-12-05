@@ -44,6 +44,21 @@ public final class Flues {
 
     /** W/m²K through a pipe's wall (lagged iron in still air; bare would be about 8 and kill the draught in a few metres). */
     private static final double WALL_U = 2;
+    /**
+     * W/m²K from flue gas through boiler plate to its water: the gas side's film is what limits it
+     * (about 25 for hot gas in a flue; the water side boils and takes whatever comes).
+     */
+    private static final double BOILER_U = 25;
+
+    /** The boiler whose shell a flue cell is against, or null. */
+    private static dev.concord.steam.BoilerBlockEntity againstBoiler(ServerLevel level, long cell) {
+        BlockPos p = pos(cell);
+        for (Direction d : Direction.values()) {
+            var b = dev.concord.steam.Boilers.owner(level, p.relative(d));
+            if (b != null && b.formed()) return b;
+        }
+        return null;
+    }
     private static final int MAX_CELLS = 1024, SUBSTEPS = 4;
     private static final long REBUILD = 600;
     /** A stretch of joined cells bigger than this is left to a level-wide rebuild. */
@@ -257,10 +272,13 @@ public final class Flues {
                 }
             });
             n.opens.putAll(opens);
+            // Flue cells against a boiler's shell: nodes of their own, whose walls warm its water.
+            java.util.Set<Long> kept = new java.util.TreeSet<>();
+            for (long c : cells.keySet()) if (againstBoiler(level, c) != null) kept.add(c);
             // The same as before (cells, fireboxes, what's open round its ends): it carries on untouched, unbuilt.
             StringBuilder feedSig = new StringBuilder();
             feeds.forEach((c, fe) -> feedSig.append('Q').append(c).append(fe.signature()).append(';'));
-            n.sig = signature(cells, fronts, opens) + feedSig;
+            n.sig = signature(cells, fronts, opens) + feedSig + "B" + kept;
             Net same = bySig.get(n.sig);
             if (same != null) {
                 same.fireboxes = n.fireboxes;
@@ -272,7 +290,7 @@ public final class Flues {
                 out.add(same);
                 continue;
             }
-            n.b = FlueGraph.build(cells, fronts, feeds, c -> opens.getOrDefault(c, false), ambient);
+            n.b = FlueGraph.build(cells, fronts, feeds, c -> opens.getOrDefault(c, false), ambient, kept);
             // Something changed: carry over each node's temperature, each pipe's flow (so it doesn't start
             // from still), and each gauge's chart, all by place.
             n.b.cellOf.forEach((node, c) -> {
@@ -448,10 +466,20 @@ public final class Flues {
             }
             for (BlockPos f : n.feeds.values()) if (!gasFeed(level, f)) gone = true;
             if (gone) g.stale.add(n);
-            // Pipe walls lose heat to the room they're in, or the outside.
-            Map<Integer, Double> lost = n.b.walls(WALL_U, node -> Heat.roomTemperature(level, pos(n.b.cellOf.get(node))));
+            // Pipe walls lose heat to the room they're in, or the outside; against a boiler, to its water.
+            Map<Integer, dev.concord.steam.BoilerBlockEntity> boilers = new HashMap<>();
+            for (var e : n.b.cellOf.entrySet()) {
+                var b = againstBoiler(level, e.getValue());
+                if (b != null) boilers.put(e.getKey(), b);
+            }
+            Map<Integer, Double> lost = n.b.walls(node -> boilers.containsKey(node) ? BOILER_U : WALL_U,
+                    node -> boilers.containsKey(node) ? boilers.get(node).drum().kelvin() : Heat.roomTemperature(level, pos(n.b.cellOf.get(node))));
             for (int i = 0; i < SUBSTEPS; i++) n.b.step(1.0 / SUBSTEPS);
-            lost.forEach((node, w) -> Heat.vent(level, pos(n.b.cellOf.get(node)), 0, w));
+            lost.forEach((node, w) -> {
+                var b = boilers.get(node);
+                if (b != null) b.flue(w);
+                else Heat.vent(level, pos(n.b.cellOf.get(node)), 0, w);
+            });
             for (var e : n.fireboxes.entrySet()) {
                 if (!(level.getBlockEntity(e.getValue()) instanceof FireboxBlockEntity fb)) continue;
                 int node = n.b.firebox.get(e.getKey());

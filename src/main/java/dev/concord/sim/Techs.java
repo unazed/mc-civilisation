@@ -105,6 +105,12 @@ public final class Techs {
             List.of(new Sample("minecraft:piston", 1), new Sample("minecraft:leather", 2)),
             List.of("concord:pump"));
 
+    /** Steam: the boiler (its front, plate, feed, steam and safety valves) and the fusible plug. */
+    public static final Tech STEAM = new Tech("steam", List.of("pumps", "fire"), 300,
+            List.of(new Sample("minecraft:iron_ingot", 8), new Sample("minecraft:copper_ingot", 4)),
+            List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
+                    "concord:fusible_plug"));
+
     /**
      * Mining: the Mine, the prospector's pick, and reading what's in the ground (minerals are
      * deciphered once the colony has come across them). Beside farming, not after it.
@@ -127,7 +133,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, MINING, STAMPING, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, STEAM, MINING, STAMPING, TIMEKEEPING);
 
     private Techs() {
     }

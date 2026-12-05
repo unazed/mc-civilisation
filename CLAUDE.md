@@ -22,7 +22,7 @@ for a system before working on it**, and keep it up to date as you change that s
   - `Chart` (time chart: stacked panes by unit, wheel zoom, drag pan, hover tooltip)
   - `Graph` (boxes on a grid joined by routed lines: drag to pan, click to select)
   - `FluidTray` (a slim panel hung beside a screen's own, as tall as it, so the screen stays centred:
-    a gauge a fluid, its amount, an optional threshold mark, a tooltip)
+    a gauge a fluid, its amount (litres, or its own unit), an optional threshold mark, a tooltip)
   - `FlatButton` for every button in the mod, never vanilla's `Button.builder`
 - **Keep GUIs lean.** No obvious or explanatory filler. Tooltips for breakdowns are welcome.
 - **Job-specific information lives in its controller's screen**, not in the admin menu. A
@@ -89,6 +89,7 @@ for a system before working on it**, and keep it up to date as you change that s
 | `kinetics.md` | shafts and gears, couplings, the water wheel, wind and windmills, the tachometer |
 | `heat.md` | the fluid and thermal solvers, fuels, fireboxes, flues, the blower, instruments |
 | `liquids.md` | pipes, tanks, intakes, the pump, wells and aquifers, the liquid view |
+| `steam.md` | boilers: the shape, the drum, safety valve and fusible plug, bursting; engines to come |
 | `claim-map.md` | the claim map and its survey views |
 | `textures.md` | the texture scripts and what's still a placeholder |
 | `dev.md` | profiling with spark, operator commands for testing |
@@ -127,6 +128,7 @@ for a system before working on it**, and keep it up to date as you change that s
 | `power` | Kinetics in the world: networks, parts, wheel, windmill, readouts |
 | `heat` | Heat bodies and rooms, flues, readings |
 | `liquid` | Liquid networks, wells, fluids |
+| `steam` | Boilers: the front and its shell, valves, the per-level registry, the screen's data |
 | `world`, `room` | Ore deposit field; room and enclosure checks (pure) |
 | `entity` | `ConcordVillager` and its goals (each walks a plan from `settlement`) |
 | `data` | `ConcordData` (saved: colonies, settlements, villagers, marks, links, rules, aquifers and more), `VillagerRecord`, `EconomyData` |

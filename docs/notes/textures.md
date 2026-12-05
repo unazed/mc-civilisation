@@ -57,6 +57,16 @@ changed into `src/main/resources/assets/concord/textures`.
   sit in that world view; brass and steel are small atlases. The icon is the take-up end on, a pixel map. The
   sheet ray traces the model turned for axis=z, with a stand-in shaft (`render_model` takes `up` and `shade`).
 - `tools/textures/pump.py`: the pump's faces (green in, orange out, an arrow along the sides).
+- `tools/textures/boiler.py`: the steam boiler. `boiler_shell` is wrought plate (the iron ramp shifted
+  blue and a step darker, so the cast iron and brass fittings stand off it), faintly streaked as rolled,
+  its edges lap seams (lit lip top and left, shadow bottom and right) with a rivet row inside each, so a
+  wall of them reads as riveted plates. The fittings sit on that plate: `boiler_front` (the controller's
+  face, the rest of it shell; `orientable`, the blockstate uvlocked so its top matches the shell beside it)
+  a brass-bezelled pressure gauge with a red line on a pipe with a gauge cock, and a gauge glass half full
+  of water; `boiler_feed` a cast flange with a brass check valve's hex cap; `steam_valve` the flange under
+  a red handwheel; `safety_valve` a lever valve side on (pivot post, lever, brass valve, hanging weight).
+  The item `fusible_plug` is a brass plug standing up, the tin core in its hex head, threads under. The
+  sheet shows the shell tiled, a mock boiler wall and cubes.
 - `tools/textures/test_gear.py`: the creative test blocks' one texture for all faces (liquid and gas
   sources and sinks, the heat source, the test engine and test load). One iron frame with a sunk
   well; sources have orange arrows out of every edge, sinks green arrows in and a grate; the heater

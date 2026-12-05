@@ -1,0 +1,44 @@
+package dev.concord.steam;
+
+import dev.concord.heat.Heat;
+import dev.concord.network.HeatReadingPayload;
+import dev.concord.sim.flows.Boiler;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** A boiler's screen, sent as a reading (HeatReadingPayload.BOILER) and refreshed every second. */
+public final class BoilerView {
+    private BoilerView() {
+    }
+
+    public static void send(ServerPlayer player, ServerLevel level, BlockPos pos, boolean open) {
+        if (!(level.getBlockEntity(pos) instanceof BoilerBlockEntity b)) return;
+        Boiler.Drum d = b.drum();
+        List<String> problems = new ArrayList<>();
+        if (b.shape() != null) problems.addAll(b.shape().problems());
+        if (b.formed() && b.heatTaken() <= 0) problems.add("no_fire");
+        if (b.formed() && !b.plugged()) problems.add("no_plug");
+        if (b.formed() && d.water() < b.crownWater() && b.crown() > 0) problems.add("low_water");
+        double setting = 0;
+        if (b.shape() != null) {
+            for (long c : b.shape().safety()) {
+                var s = level.getBlockState(BlockPos.of(c));
+                if (s.getBlock() instanceof SafetyValveBlock) setting = setting == 0 ? SafetyValveBlock.setting(s) : Math.min(setting, SafetyValveBlock.setting(s));
+            }
+        }
+        List<Float> nums = List.of((float) d.water(), (float) b.crownWater(), (float) (d.room * Boiler.WATER_DENSITY),
+                (float) (d.gauge() / 1000), (float) (d.kelvin() - Boiler.ZERO), (float) (setting / 1000), (float) (b.heatTaken() / 1000),
+                (float) (b.steamOut() * 3600), (float) (b.fedRate() * 3600), (float) (b.vented() * 3600),
+                (float) (b.shape() == null ? 1 : b.shape().shell().size()), b.plugged() ? 1f : 0f, b.formed() ? 1f : 0f);
+        float[][] h = b.history();
+        List<HeatReadingPayload.Series> series = new ArrayList<>();
+        series.add(Heat.line("boiler_pressure", 0xFFE8742A, "kPa", h[0], h[2]));
+        series.add(Heat.line("boiler_steam", 0xFFDDDDDD, "kg/h", h[0], h[3]));
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new HeatReadingPayload(pos, String.join("|", problems), HeatReadingPayload.BOILER, nums, series, open));
+    }
+}

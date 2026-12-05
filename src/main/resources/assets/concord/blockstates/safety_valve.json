@@ -1,0 +1,37 @@
+{
+  "variants": {
+    "setting=0": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=1": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=2": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=3": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=4": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=5": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=6": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=7": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=8": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=9": {
+      "model": "concord:block/safety_valve"
+    },
+    "setting=10": {
+      "model": "concord:block/safety_valve"
+    }
+  }
+}

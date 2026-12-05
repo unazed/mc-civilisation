@@ -19,10 +19,15 @@ public final class FluidTray {
     }
 
     /**
-     * One fluid: its name and colour, what's held and the most it holds (L), a threshold to mark (L;
-     * 0 for none), and lines to add to its tooltip.
+     * One fluid: its name and colour, what's held and the most it holds (L, or any unit given an
+     * amount), a threshold to mark (0 for none), lines to add to its tooltip, and what to write under
+     * the gauge instead of litres (null: litres; a steam drum's gauge reads kPa against its valve).
      */
-    public record Entry(Component name, int colour, double held, double capacity, double tick, List<Component> tip) {
+    public record Entry(Component name, int colour, double held, double capacity, double tick, List<Component> tip, String amount) {
+        public Entry(Component name, int colour, double held, double capacity, double tick, List<Component> tip) {
+            this(name, colour, held, capacity, tick, tip, null);
+        }
+
         public boolean short_() {
             return tick > 0 && held < tick - 1e-9;
         }
@@ -37,6 +42,7 @@ public final class FluidTray {
         return switch (fluid) {
             case "water" -> 0xFF3F76E4;
             case "brine" -> 0xFF8FA9B8;
+            case "steam" -> 0xFFD8D8D8;
             default -> 0xFFA0A0A0;
         };
     }
@@ -75,12 +81,12 @@ public final class FluidTray {
                 int ty = gy + gh - (int) Math.round(Math.min(1, e.tick() / e.capacity()) * gh);
                 g.fill(gx - 3, ty, gx + GAUGE_W + 3, ty + 1, TICK);
             }
-            String amount = litres(e.held());
+            String amount = e.amount() != null ? e.amount() : litres(e.held());
             g.drawString(font, amount, cx + (COLUMN - font.width(amount)) / 2, r.bottom() - FOOT + 6, LABEL, false);
             if (mx >= cx && mx < cx + COLUMN && my >= r.y() && my < r.bottom()) {
                 tip = new ArrayList<>();
                 tip.add(e.name());
-                tip.add(Component.translatable("concord.tray.held", litres(e.held()), litres(e.capacity())));
+                if (e.amount() == null) tip.add(Component.translatable("concord.tray.held", litres(e.held()), litres(e.capacity())));
                 tip.addAll(e.tip());
             }
         }

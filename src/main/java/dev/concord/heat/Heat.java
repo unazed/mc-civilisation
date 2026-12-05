@@ -168,7 +168,7 @@ public final class Heat {
         return new dev.concord.network.HeatReadingPayload(pos, level.getBlockState(pos).getBlock().getDescriptionId(), 0, nums, series, open);
     }
 
-    static dev.concord.network.HeatReadingPayload.Series line(String key, int colour, String unit, float[] times, float[] values) {
+    public static dev.concord.network.HeatReadingPayload.Series line(String key, int colour, String unit, float[] times, float[] values) {
         java.util.List<Float> t = new java.util.ArrayList<>(times.length), v = new java.util.ArrayList<>(values.length);
         for (int i = 0; i < times.length; i++) {
             t.add(times[i]);
@@ -267,7 +267,15 @@ public final class Heat {
                 continue;
             }
             bodies.put(p, b);
-            node.put(p, net.body(b.capacity(), b.temperature()));
+            // A held body (a boiling drum) stays at its temperature; what comes in is told to it after.
+            node.put(p, b.held() ? net.fixed(b.temperature()) : net.body(b.capacity(), b.temperature()));
+        }
+        // Each block a body fills, by the body (a boiler fills its whole shell; the rest only their own block).
+        Map<BlockPos, BlockPos> owner = new HashMap<>();
+        for (var e : bodies.entrySet()) {
+            java.util.Collection<BlockPos> cs = e.getValue().cells();
+            if (cs == null) owner.putIfAbsent(e.getKey(), e.getKey());
+            else for (BlockPos c : cs) owner.putIfAbsent(c.immutable(), e.getKey());
         }
         Map<Long, Integer> rooms = new HashMap<>();
         Map<Long, Integer> outside = new HashMap<>();
@@ -298,10 +306,18 @@ public final class Heat {
             }
             if (b.exhaust() > 0) net.link(n, outside.computeIfAbsent(Math.round(r.ambient * 10), k -> net.fixed(r.ambient)), b.exhaust());
             if (b instanceof dev.concord.block.FireboxBlockEntity f && f.burning() > 0 && f.spill() > 0) vent(level, p, f.burning() * f.spill(), 0);
-            // Bodies touching exchange heat, whatever they are (each pair once: the three faces looked at from here).
+        }
+        // Bodies touching exchange heat, whatever they are, a link for each face they share (each pair
+        // of blocks once: the three faces looked at from each block); the blocks are kept for held bodies.
+        java.util.List<BlockPos[]> touching = new java.util.ArrayList<>();
+        for (var e : owner.entrySet()) {
             for (Direction d : new Direction[]{Direction.UP, Direction.SOUTH, Direction.EAST}) {
-                BlockPos q = p.relative(d);
-                if (bodies.containsKey(q)) contacts.add(new int[]{n, node.get(q), net.link(n, node.get(q), CONTACT)});
+                BlockPos q = e.getKey().relative(d);
+                BlockPos other = owner.get(q);
+                if (other == null || other.equals(e.getValue())) continue;
+                int a = node.get(e.getValue()), c = node.get(other);
+                contacts.add(new int[]{a, c, net.link(a, c, CONTACT)});
+                touching.add(new BlockPos[]{e.getKey(), q});
             }
         }
         // Heat let into rooms (flue pipes' walls, vents): rooms with no body in them get a node too.
@@ -364,6 +380,21 @@ public final class Heat {
             flows.put(e.getKey().asLong(), new double[]{in, net.flow(lossLink.get(e.getKey())) + (sh == null ? 0 : net.flow(sh[2]))});
         }
         FLOWS.put(level.dimension(), flows);
+        // Held bodies: what came into each of their blocks, and what they lost to their rooms.
+        Map<BlockPos, Map<BlockPos, Double>> byCell = new HashMap<>();
+        for (int i = 0; i < contacts.size(); i++) {
+            double f = net.flow(contacts.get(i)[2]); // positive: from the first block to the second
+            BlockPos[] t = touching.get(i);
+            BlockPos first = owner.get(t[0]), second = owner.get(t[1]);
+            if (bodies.get(second).held()) byCell.computeIfAbsent(second, k -> new HashMap<>()).merge(t[1], f, Double::sum);
+            if (bodies.get(first).held()) byCell.computeIfAbsent(first, k -> new HashMap<>()).merge(t[0], -f, Double::sum);
+        }
+        for (var e : bodies.entrySet()) {
+            if (!e.getValue().held()) continue;
+            int[] sh = shells.get(e.getKey());
+            double lost = net.flow(lossLink.get(e.getKey())) + (sh == null ? 0 : net.flow(sh[2]));
+            e.getValue().took(byCell.getOrDefault(e.getKey(), Map.of()), lost);
+        }
         for (HeatBody b : bodies.values()) b.heated(1);
         smoke(level);
     }

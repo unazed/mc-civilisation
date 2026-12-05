@@ -62,6 +62,26 @@ public interface HeatBody {
     /** Its recent readings, oldest first: times (game hours), then °C, then anything else it charts. */
     float[][] history();
 
+    /**
+     * The blocks it fills, if more than its own (a boiler's whole shell): bodies touching any of them
+     * exchange heat with it. Null: its own block.
+     */
+    default java.util.Collection<net.minecraft.core.BlockPos> cells() {
+        return null;
+    }
+
+    /**
+     * Held at its temperature for the second (a boiling drum: what comes in boils water rather than
+     * warming it), instead of warmed by what comes in; what did is told to took().
+     */
+    default boolean held() {
+        return false;
+    }
+
+    /** A held body's second: what came into each of its cells by contact (W; negative went out), and what it lost to its room (W). */
+    default void took(java.util.Map<net.minecraft.core.BlockPos, Double> byCell, double lost) {
+    }
+
     /** The least °C its work needs (NaN: none). */
     default double minimum() {
         return Double.NaN;

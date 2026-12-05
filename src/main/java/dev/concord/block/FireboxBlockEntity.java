@@ -52,6 +52,8 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     private double temperature = Double.NaN, onGrate, grateAsh, burning;
     private String fuel = "";
     private boolean lit;
+    /** Seconds its grate stays too wet to light (a boiler's fusible plug let its steam onto it). */
+    private int doused;
     private Fuel.Burn pending = Fuel.Burn.NONE;
     private final Readings readings = new Readings(3);
     /**
@@ -214,6 +216,14 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return level.getBlockEntity(at) instanceof BlowerBlockEntity b && b.firebox() == this ? b.pascals() : 0;
     }
 
+    /** Steam from a melted fusible plug puts it out, and its grate is too wet to light for a while. */
+    public void douse() {
+        lit = false;
+        doused = 300;
+        showLit(false);
+        setChanged();
+    }
+
     public boolean lit() {
         return lit;
     }
@@ -299,6 +309,9 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         load();
         Fuel f = spec();
         if (f == null || onGrate <= 0) {
+            lit = false;
+        } else if (doused > 0) {
+            doused--;
             lit = false;
         } else {
             double t = temperature() - 273.15;

@@ -85,6 +85,14 @@ public final class Construction {
             new Recipe("concord:tank", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:intake", List.of(new Cost("minecraft:iron_bars", 2), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:pump", List.of(new Cost("minecraft:iron_ingot", 6), new Cost("minecraft:leather", 2), new Cost("minecraft:piston", 1))),
+            // Steam: wrought-iron plate, brass fittings (copper stands in for brass).
+            new Recipe("concord:boiler", List.of(new Cost("minecraft:iron_ingot", 6), new Cost("minecraft:copper_ingot", 2),
+                    new Cost("minecraft:glass_pane", 1))),
+            new Recipe("concord:boiler_shell", List.of(new Cost("minecraft:iron_ingot", 4))),
+            new Recipe("concord:boiler_feed", List.of(new Cost("minecraft:iron_ingot", 4), new Cost("minecraft:copper_ingot", 1))),
+            new Recipe("concord:steam_valve", List.of(new Cost("minecraft:iron_ingot", 4), new Cost("minecraft:copper_ingot", 1))),
+            new Recipe("concord:safety_valve", List.of(new Cost("minecraft:iron_ingot", 5), new Cost("minecraft:copper_ingot", 1))),
+            new Recipe("concord:fusible_plug", List.of(new Cost("minecraft:copper_ingot", 1))),
             new Recipe("concord:channel", List.of(new Cost("minecraft:brick", 2), new Cost("minecraft:clay_ball", 1))),
             new Recipe("concord:soil_probe", List.of(new Cost("minecraft:iron_ingot", 1), new Cost("minecraft:copper_ingot", 1),
                     new Cost("minecraft:glass_pane", 1))),
@@ -126,7 +134,7 @@ public final class Construction {
                     new Cost("minecraft:iron_ingot", 1))));
 
     /** The Workbench's groups, in the order it lists them: by the system a thing belongs to, instruments with theirs. */
-    public static final List<String> GROUPS = List.of("buildings", "machines", "power", "heat", "water", "tools");
+    public static final List<String> GROUPS = List.of("buildings", "machines", "power", "heat", "water", "steam", "tools");
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
             "buildings", List.of("concord:house", "concord:farm", "concord:granary", "concord:workshop", "concord:mine"),
@@ -135,6 +143,8 @@ public final class Construction {
                     "concord:blower", "concord:thermometer"),
             "water", List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank",
                     "concord:intake", "concord:pump", "concord:well", "concord:channel", "concord:pressure_gauge"),
+            "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
+                    "concord:fusible_plug"),
             "tools", List.of("concord:prospectors_pick", "concord:soil_probe"));
 
     /** The group a recipe is listed under: kinetic parts, and anything not named, under power. */

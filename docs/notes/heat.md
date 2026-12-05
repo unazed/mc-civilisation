@@ -123,7 +123,7 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
 
 ## Still to come
 
-Steam (boilers, safety valves, engines at 5 to 10%), the kiln, coke ovens and coal gas, firebrick
+Boilers are in (steam.md: a held body over many blocks, flues giving heat to its water). Steam pipes and engines at 5 to 10%, the kiln, coke ovens and coal gas, firebrick
 and steel fireboxes, the rest of the ore chain. Heat as a market good and district heating: not for
 a long while. Lag plan: only things that matter are nodes, pipe runs collapse to one link, heat
 steps once a second, fluids every tick, unloaded chunks freeze (a flue network with any of its cells or fireboxes unloaded waits as it is).

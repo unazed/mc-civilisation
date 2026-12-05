@@ -196,7 +196,9 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 - A drained store takes real-world days to refill at these numbers.
 - A pipe's burst can pick no block when the over-pressure sits beside a pump, tank or port.
-- Still to come: cisterns, the solar still, fluid slots in machines, the washing table, steam.
+- A boiler's feed and steam valves are feeds whose reservoir is held at the drum's pressure each tick
+  (`BoilerPorts`; steam.md).
+- Still to come: cisterns, the solar still, fluid slots in machines, the washing table, steam pipes.
 
 ## Discussed but not built
 

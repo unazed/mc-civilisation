@@ -130,6 +130,11 @@ public final class FlueGraph {
          * out exactly, so it's stable however short the stretch); still gas only by what it holds.
          */
         public Map<Integer, Double> walls(double u, java.util.function.IntToDoubleFunction around) {
+            return walls(node -> u, around);
+        }
+
+        /** As above, each node's wall with its own u (W/m²K): a flue against a boiler gives its heat through plate to water. */
+        public Map<Integer, Double> walls(java.util.function.IntToDoubleFunction uOf, java.util.function.IntToDoubleFunction around) {
             double cp = net.fluid().specificHeat();
             Map<Integer, Double> through = new HashMap<>();
             for (int i = 0; i < net.pipes(); i++) {
@@ -140,7 +145,7 @@ public final class FlueGraph {
             Map<Integer, Double> lost = new HashMap<>();
             wall.forEach((node, area) -> {
                 double excess = net.temperature(node) - around.applyAsDouble(node), flow = through.getOrDefault(node, 0.0) * cp;
-                double ua = u * area, held = net.mass(node) * cp;
+                double ua = uOf.applyAsDouble(node) * area, held = net.mass(node) * cp;
                 // Gas going through, and what the stretch holds: either way never more than it has above its surroundings.
                 double w = excess * Math.max(flow > 0 ? flow * (1 - Math.exp(-ua / flow)) : 0, held > 0 ? held * (1 - Math.exp(-ua / held)) : 0);
                 net.heat(node, -w);
@@ -189,6 +194,15 @@ public final class FlueGraph {
 
     /** As above, with feeds (creative gas sources and sinks, by cell): a flue open toward one joins it, on any face. */
     public static Built build(Map<Long, Cell> cells, Map<Long, Long> fronts, Map<Long, Feed> feeds, LongPredicate open, double ambient) {
+        return build(cells, fronts, feeds, open, ambient, Set.of());
+    }
+
+    /**
+     * As above, keeping some flue cells as nodes of their own whatever runs through them (kept: a flue
+     * against a boiler's shell, whose wall gives its heat to the boiler's water rather than the room).
+     */
+    public static Built build(Map<Long, Cell> cells, Map<Long, Long> fronts, Map<Long, Feed> feeds, LongPredicate open, double ambient,
+                              Set<Long> kept) {
         Set<Long> fireboxes = fronts.keySet();
         Map<Long, List<Long>> links = new HashMap<>();
         // Vents: a cell's open sides with nothing on them, where the cell beyond is open (its own damper goes there).
@@ -217,7 +231,9 @@ public final class FlueGraph {
         Map<Long, Double> bores = new HashMap<>();
         cells.forEach((c, cell) -> bores.put(c, cell.bore()));
         // A venting cell's damper belongs to its vents.
-        Runs.Collapsed collapsed = Runs.collapse(bores, links, vent.keySet(), vent.keySet(), c -> damper(cells.get(c).open()));
+        Set<Long> forced = new java.util.HashSet<>(vent.keySet());
+        for (long k : kept) if (cells.containsKey(k)) forced.add(k);
+        Runs.Collapsed collapsed = Runs.collapse(bores, links, forced, vent.keySet(), c -> damper(cells.get(c).open()));
         Set<Long> keys = collapsed.keys();
         List<Runs.Run> runs = new ArrayList<>();
         // A run into a firebox is built from the firebox: its outlet.

@@ -285,6 +285,22 @@ public final class ConcordRegistry {
     public static final DeferredBlock<dev.concord.block.ChannelBlock> CHANNEL = BLOCKS.register("channel",
             () -> new dev.concord.block.ChannelBlock(BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_ORANGE).strength(1.5f, 4.0f).sound(SoundType.STONE).noOcclusion()));
 
+    // Steam: a boiler's front and its shell of riveted plate (steam/).
+    private static BlockBehaviour.Properties plate() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(4.0f, 8.0f).sound(SoundType.METAL).requiresCorrectToolForDrops();
+    }
+
+    public static final DeferredBlock<dev.concord.steam.BoilerBlock> BOILER = BLOCKS.register("boiler",
+            () -> new dev.concord.steam.BoilerBlock(plate()));
+    public static final DeferredBlock<dev.concord.steam.BoilerShellBlock> BOILER_SHELL = BLOCKS.register("boiler_shell",
+            () -> new dev.concord.steam.BoilerShellBlock(plate()));
+    public static final DeferredBlock<dev.concord.steam.BoilerPortBlock> BOILER_FEED = BLOCKS.register("boiler_feed",
+            () -> new dev.concord.steam.BoilerPortBlock(plate(), true));
+    public static final DeferredBlock<dev.concord.steam.BoilerPortBlock> STEAM_VALVE = BLOCKS.register("steam_valve",
+            () -> new dev.concord.steam.BoilerPortBlock(plate(), false));
+    public static final DeferredBlock<dev.concord.steam.SafetyValveBlock> SAFETY_VALVE = BLOCKS.register("safety_valve",
+            () -> new dev.concord.steam.SafetyValveBlock(plate()));
+
     public static final DeferredBlock<dev.concord.block.PumpBlock> PUMP = BLOCKS.register("pump",
             () -> new dev.concord.block.PumpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).sound(SoundType.METAL)));
     public static final DeferredBlock<dev.concord.block.WellBlock> WELL = BLOCKS.register("well",
@@ -380,6 +396,11 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> BLOWER_ITEM = ITEMS.registerSimpleBlockItem("blower", BLOWER);
     public static final DeferredItem<BlockItem> PUMP_ITEM = ITEMS.registerSimpleBlockItem("pump", PUMP);
     public static final DeferredItem<BlockItem> WELL_ITEM = ITEMS.registerSimpleBlockItem("well", WELL);
+    public static final DeferredItem<BlockItem> BOILER_ITEM = ITEMS.registerSimpleBlockItem("boiler", BOILER);
+    public static final DeferredItem<BlockItem> BOILER_SHELL_ITEM = ITEMS.registerSimpleBlockItem("boiler_shell", BOILER_SHELL);
+    public static final DeferredItem<BlockItem> BOILER_FEED_ITEM = ITEMS.registerSimpleBlockItem("boiler_feed", BOILER_FEED);
+    public static final DeferredItem<BlockItem> STEAM_VALVE_ITEM = ITEMS.registerSimpleBlockItem("steam_valve", STEAM_VALVE);
+    public static final DeferredItem<BlockItem> SAFETY_VALVE_ITEM = ITEMS.registerSimpleBlockItem("safety_valve", SAFETY_VALVE);
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
@@ -388,6 +409,9 @@ public final class ConcordRegistry {
 
     /** Flour and water kneaded: what an Oven bakes. */
     public static final DeferredItem<net.minecraft.world.item.Item> DOUGH = ITEMS.registerSimpleItem("dough");
+
+    /** A boiler's fusible plug: a brass plug with a tin core, fitted in its crown; it melts if the water drops below it. */
+    public static final DeferredItem<net.minecraft.world.item.Item> FUSIBLE_PLUG = ITEMS.registerSimpleItem("fusible_plug");
 
     /** What a firebox's grate is raked of: half a kilo of it an item. */
     public static final DeferredItem<net.minecraft.world.item.Item> ASH = ITEMS.registerSimpleItem("ash");
@@ -476,6 +500,12 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.CHANNEL_ITEM);
                         out.accept(ConcordRegistry.PUMP_ITEM);
                         out.accept(ConcordRegistry.WELL_ITEM);
+                        out.accept(ConcordRegistry.BOILER_ITEM);
+                        out.accept(ConcordRegistry.BOILER_SHELL_ITEM);
+                        out.accept(ConcordRegistry.BOILER_FEED_ITEM);
+                        out.accept(ConcordRegistry.STEAM_VALVE_ITEM);
+                        out.accept(ConcordRegistry.SAFETY_VALVE_ITEM);
+                        out.accept(ConcordRegistry.FUSIBLE_PLUG);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
                         out.accept(SHAFT_ITEM);
@@ -560,6 +590,16 @@ public final class ConcordRegistry {
 
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Concord.MODID);
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.BoilerBlockEntity>> BOILER_ENTITY =
+            BLOCK_ENTITIES.register("boiler", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.BoilerBlockEntity::new, BOILER.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.BoilerPortBlockEntity>> BOILER_PORT_ENTITY =
+            BLOCK_ENTITIES.register("boiler_port", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.BoilerPortBlockEntity::new, BOILER_FEED.get(), STEAM_VALVE.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.TankBlockEntity>> TANK_ENTITY =

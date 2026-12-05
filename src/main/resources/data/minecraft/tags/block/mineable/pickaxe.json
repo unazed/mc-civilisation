@@ -17,6 +17,11 @@
     "concord:channel",
     "concord:pump",
     "concord:well",
-    "concord:take_up"
+    "concord:take_up",
+    "concord:boiler",
+    "concord:boiler_shell",
+    "concord:boiler_feed",
+    "concord:steam_valve",
+    "concord:safety_valve"
   ]
 }

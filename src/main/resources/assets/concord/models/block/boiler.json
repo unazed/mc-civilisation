@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "particle": "concord:block/boiler_shell",
+    "front": "concord:block/boiler_front",
+    "side": "concord:block/boiler_shell",
+    "top": "concord:block/boiler_shell"
+  }
+}

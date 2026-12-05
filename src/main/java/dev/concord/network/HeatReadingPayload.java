@@ -33,6 +33,12 @@ public record HeatReadingPayload(BlockPos pos, String name, int kind, List<Float
     public static final int HEAT = 0, GAS = 1, LIQUID = 2, TANK = 3;
     /** A well head's screen: m down to the water, m drawn down, refilling L/s now, refilling L/s at most, drawing L/s, m down its shaft is open, 1 if the shaft stops short of the water. */
     public static final int WELL = 4;
+    /**
+     * A boiler's screen (name: its problems, '|' between): kg of water, kg it keeps over its crown, kg
+     * it'd hold full, kPa, °C, its safety valve's setting kPa (0: none), kW in, kg/h of steam out, kg/h
+     * fed, kg/h vented, shell blocks, 1 if a fusible plug's fitted, 1 if it's whole.
+     */
+    public static final int BOILER = 5;
 
     public float num(int i) {
         return i < nums.size() ? nums.get(i) : Float.NaN;

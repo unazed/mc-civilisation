@@ -1,0 +1,57 @@
+package dev.concord.liquid;
+
+import dev.concord.steam.BoilerBlockEntity;
+import dev.concord.steam.BoilerPortBlockEntity;
+import dev.concord.steam.Boilers;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+
+/**
+ * A boiler's feed and steam valves in a liquid network's tick (steam slice 2). Each is built as a
+ * feed (BoilerPortBlockEntity) whose reservoir stands for the drum: before the step it's held at the
+ * pressure at the valve (the drum's, and the water over it), a feed valve's check valve shut by its
+ * float at the working level, a steam valve's steam at the drum's temperature; after it, what went
+ * through is the boiler's. A valve on no whole boiler is shut.
+ */
+final class BoilerPorts {
+    private BoilerPorts() {
+    }
+
+    static void before(ServerLevel level, LiquidNet n) {
+        if (n.b.feed.isEmpty()) return;
+        var net = n.b.net;
+        for (var e : n.b.feed.entrySet()) {
+            BlockPos at = BlockPos.of(e.getKey());
+            if (!(level.getBlockEntity(at) instanceof BoilerPortBlockEntity port)) continue;
+            int link = e.getValue()[1];
+            BoilerBlockEntity b = Boilers.owner(level, at);
+            if (b == null || !b.formed()) {
+                net.valve(link, 0);
+                continue;
+            }
+            boolean feed = port.feedValve();
+            int reservoir = feed ? net.to(link) : net.from(link);
+            net.gauge(reservoir, b.pressureAt(at));
+            if (feed) {
+                net.valve(link, b.feeding() ? 1 : 0);
+            } else {
+                net.holdTemperature(reservoir, b.drum().kelvin());
+                net.valve(link, b.drum().gauge() > 0 ? 1 : 0);
+            }
+        }
+    }
+
+    static void after(ServerLevel level, LiquidNet n) {
+        if (n.b.feed.isEmpty()) return;
+        var net = n.b.net;
+        for (var e : n.b.feed.entrySet()) {
+            BlockPos at = BlockPos.of(e.getKey());
+            if (!(level.getBlockEntity(at) instanceof BoilerPortBlockEntity port)) continue;
+            BoilerBlockEntity b = Boilers.owner(level, at);
+            if (b == null) continue;
+            double kg = Math.max(0, net.flow(e.getValue()[1])) * LiquidSteps.DT;
+            if (port.feedValve()) b.fed(kg, net.temperature(e.getValue()[0]));
+            else b.drew(kg);
+        }
+    }
+}

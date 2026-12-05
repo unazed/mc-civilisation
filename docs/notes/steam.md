@@ -1,0 +1,69 @@
+# Steam: boilers (and engines to come)
+
+Package `steam` (game) over `sim/flows/Boiler` and `sim/flows/BoilerShape` (pure, tested). Tech:
+Steam (after Pumps and Fire). The owner's design, 2026-12-05: multiblocks with a small controller
+and the player's own shape; explosions are in, and the safety valve and fusible plug are both
+optional protection. Numbers are placeholders.
+
+## The boiler's shape (`BoilerShape`)
+
+- The front (`BoilerBlock`, the controller) and every block of boiler plate joined to it face to
+  face, within 8 of it on each axis: plain plate (`boiler_shell`), feed valves (`boiler_feed`),
+  steam valves (`steam_valve`), safety valves (`safety_valve`). Up to 32 blocks, the front among them.
+- Fatal (not a boiler): over 32 ("too_big"), or the shell touching another front ("shared").
+  Warnings: no feed, no steam valve, no safety valve; the screen adds no fire, no plug, low water.
+- Found again when a shell block or a front within reach is set down or broken
+  (`Boilers.changed`), and every 10 s whatever happened. `Boilers` keeps which front each shell
+  block belongs to (`owner`), for the valves and flues to find it.
+
+## The drum (`sim/flows/Boiler`)
+
+- One lump of water and steam at one temperature, kept as mass (kg) and heat (J over 0 °C water,
+  the shell's iron with it: 70 kJ/K a block), so nothing is lost or made crossing 100 °C.
+  Temperature, steam and pressure are worked out from those (`Drum.settle`).
+- Under 100 °C it only warms (the steam room is air at the outside's pressure, gauge 0). At 100 °C
+  heat drives the air out with steam; past it the water boils on the saturation curve (Antoine with
+  NIST's constants: 476 kPa at 150 °C against IAPWS-IF97's 476.2), so its temperature says its
+  pressure. Latent heat by Watson's rule from 2257 kJ/kg.
+- Each shell block is 0.9 m³ of room; water fills the shell's layers bottom up (`Boiler.level`).
+- Steam drawn leaves with its heat (so holding a draw steady takes its latent heat back, not more).
+  Feed water brings its own heat and is mixed in.
+- Safety valve: 100 to 600 kPa in 50 kPa steps (starts at 300; the wrench, sneaking: use up, hit
+  down). It lets go what puts the drum over its setting (the plume and hiss); with several, the
+  lowest counts. The feed pump relieves at 400 kPa, so a valve set past that starves its own feed.
+- The crown: the top of the highest shell block a fire or flue heats. Heat onto plate above the
+  water goes into the crown plate (20 kJ/K, losing 100 W/K to the steam) instead of the water.
+  A fusible plug (an item used on the front; tin, 232 °C) melts when the crown passes that: the
+  drum vents to the outside's pressure and every firebox against the shell is doused (out, and
+  its grate too wet to light for 5 minutes). Fit a new plug.
+- Bursting: past 700 kPa cold plate, less as the crown heats (all of it to 250 °C, a fifth by
+  500 °C): so no safety valve, or a dry crown with no plug under a hard fire. It explodes from the
+  drum's middle with power 4 + 2·log₁₀(stored J / 10 MJ), 2 to 8 (TNT is 4), stored being the heat
+  past boiling at the outside's pressure.
+
+## In the world
+
+- Heat: the front is one `HeatBody` over its whole shell (`cells()`), held at the drum's
+  temperature (`held()`: a fixed node in Heat's network). Bodies touching any shell block exchange
+  heat with it, a link for each face shared, so a firebox under two plates gives through both.
+  What came in each block and what it lost is told to `took()`; then `heated()` steps the drum.
+  The shell is lagged: 0.5 W/K for each face open to the air.
+- Flues against the shell: kept as nodes of their own (`FlueGraph.build(…, kept)`), their walls
+  giving heat to the drum's water at 25 W/m²K instead of to the room (Lancashire boilers ran their
+  flues round the shell). A boiler's shape changing rebuilds the flues beside it.
+- Feed valves and steam valves are feeds in the liquid networks (`BoilerPortBlockEntity`,
+  `liquid/BoilerPorts`): a reservoir standing for the drum, held each tick at the pressure at the
+  valve (the drum's and the water over it), so no rebuild as the pressure changes. A feed valve is
+  a check valve into it, its float shut at 75% of the shell's height; a steam valve is a source of
+  steam at the drum's temperature, open while there's pressure. Valves pass up to 2 kg/s.
+- Coal kindles easily, so a firebox cooled by a boiler keeps burning; anthracite can go out.
+- Screen (`client/BoilerScreen`, `BoilerView`, `HeatReadingPayload.BOILER`): pressure and
+  temperature, safety valve, heat in, steam out, feed, shell and plug, the worst problem (hover:
+  all), a chart of pressure and steam, and a `FluidTray`: water marked at the crown, steam in kPa
+  against the safety valve's setting.
+
+## Still to come
+
+- Steam pipes: liquid networks skip gas fluids (`LiquidGraphs`), so a steam valve does nothing
+  yet. Next: a steam fluid, gas junctions in `PipeGraph`, walls condensing steam.
+- The steam engine, a multiblock too (cylinders up to 4, a flywheel; the owner's yes).
