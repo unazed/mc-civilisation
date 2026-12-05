@@ -27,8 +27,10 @@ import java.util.Map;
  * A workshop: its processes as a graph, imports on the left, its machines grouped by what they
  * make, exports on the right, each line an item at its rate a game hour in theory (amber where it's
  * short, green where it's over, red where an import has nothing to be had). Click a box for its
- * details. The header has its machines and the power coming in through its wall bearings (hover:
- * each), and the worst problem (hover: all of them). Refreshes every second.
+ * details: a group's recipe can be picked there, and its lines in and out taken away (×). Pull a
+ * line from one box onto another to link them (a popup asks which good when several fit). The
+ * header has its machines and the power coming in through its wall bearings (hover: each), and the
+ * worst problem (hover: all of them). Refreshes every second.
  */
 public class WorkshopScreen extends KitScreen {
     private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060,
@@ -40,7 +42,7 @@ public class WorkshopScreen extends KitScreen {
     private final TitleEdit planEdit = new TitleEdit(60);
     /** Where the picked import's plan was drawn (click to type it), or null. */
     private Rect planAt;
-    private final Graph graph = new Graph("workshop").spacing(80);
+    private final Graph graph = new Graph("workshop").spacing(80).links(this::canLink, this::link);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
     /**
@@ -104,7 +106,75 @@ public class WorkshopScreen extends KitScreen {
 
     public WorkshopScreen(WorkshopViewPayload view) {
         super(Component.translatable("block.concord.workshop"));
+        graph.linking(true);
         update(view);
+    }
+
+    private void flow(String action, String a, String b, String c) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.FlowPayload(view.pos(), action, a, b, c));
+    }
+
+    /** What a box sends along its lines: an import its item, a group what it makes. */
+    private List<String> makes(String id) {
+        Node n = byId.get(id);
+        if (n == null) return List.of();
+        if (n.kind().equals("in")) return List.of(n.label());
+        var c = n.kind().equals("group") ? view.lines().of(id) : null;
+        return c == null ? List.of() : c.makes();
+    }
+
+    /** The goods a line from one box to another could carry that none does yet. */
+    private List<String> goods(String from, String to) {
+        Node t = byId.get(to);
+        var c = t != null && t.kind().equals("group") ? view.lines().of(to) : null;
+        if (c == null) return List.of();
+        List<String> out = new ArrayList<>();
+        for (String item : makes(from)) {
+            if (!c.takes().contains(item)) continue;
+            boolean there = false;
+            for (Link l : view.links()) if (l.from().equals(from) && l.to().equals(to) && l.item().equals(item)) there = true;
+            if (!there) out.add(item);
+        }
+        return out;
+    }
+
+    private boolean canLink(String from, String to) {
+        return !goods(from, to).isEmpty();
+    }
+
+    private void link(String from, String to) {
+        List<String> goods = goods(from, to);
+        if (goods.size() == 1) {
+            flow("link", from, to, goods.get(0));
+            return;
+        }
+        List<Component> names = new ArrayList<>();
+        for (String item : goods) names.add(itemName(item));
+        popup(new dev.concord.client.ui.Popup(mouseX(), mouseY(), names, -1, i -> flow("link", from, to, goods.get(i))));
+    }
+
+    /** A recipe option ("id|in,in|out,out") as "Wheat → Flour". */
+    private static Component recipeName(String option) {
+        String[] p = option.split("\\|", -1);
+        var out = Component.empty();
+        String[] ins = p.length > 1 && !p[1].isEmpty() ? p[1].split(",") : new String[0];
+        String[] outs = p.length > 2 && !p[2].isEmpty() ? p[2].split(",") : new String[0];
+        for (int i = 0; i < ins.length; i++) out.append(i > 0 ? ", " : "").append(itemName(ins[i]));
+        out.append(" → ");
+        for (int i = 0; i < outs.length; i++) out.append(i > 0 ? ", " : "").append(itemName(outs[i]));
+        return out;
+    }
+
+    private static String optionId(String option) {
+        int cut = option.indexOf('|');
+        return cut < 0 ? option : option.substring(0, cut);
+    }
+
+    /** A box's name in a list of lines: its machines, or its item. */
+    private Component boxName(String id) {
+        Node n = byId.get(id);
+        if (n == null) return Component.literal(id);
+        return n.kind().equals("group") ? Component.literal(Math.round(n.num(0)) + " × " + blockName(n.label())) : itemName(n.label());
     }
 
     public BlockPos pos() {
@@ -324,6 +394,7 @@ public class WorkshopScreen extends KitScreen {
             }
             case "idle" -> Component.translatable("concord.screen.workshop.problem.idle", blockName(p[1] + ":" + p[2]));
             case "dry" -> Component.translatable("concord.screen.workshop.problem.dry", blockName(p[1] + ":" + p[2]));
+            case "unlinked" -> Component.translatable("concord.screen.workshop.problem.unlinked", itemName(p[1] + ":" + p[2]));
             case "reach" -> {
                 int cut = p[2].indexOf('@');
                 yield Component.translatable("concord.screen.workshop.problem.reach", blockName(p[1] + ":" + p[2].substring(0, cut)), p[2].substring(cut + 1));
@@ -358,6 +429,34 @@ public class WorkshopScreen extends KitScreen {
                 y = row(g, x, y, "capacity", rate(n.num(1)), GREY);
                 y = row(g, x, y, "running", rates(n.num(2), n.num(7)), n.num(2) < n.num(1) - 1e-3 ? AMBER : GREEN);
                 if (n.num(5) > 0) y = row(g, x, y, "power", Math.round(n.num(3)) + " W", GREY);
+                var c = view.lines().of(n.id());
+                if (c != null) y = recipe(g, n, c, x, y + 4, r.right());
+                if (c != null) {
+                    y += 4;
+                    for (String item : c.takes()) {
+                        boolean any = false;
+                        for (Link l : view.links()) {
+                            if (!l.to().equals(n.id()) || !l.item().equals(item) || l.from().startsWith("fluid:")) continue;
+                            y = line(g, x, y, r.right(), Component.empty().append("← ").append(boxName(l.from()))
+                                    .append(item.equals(l.from().substring(Math.min(3, l.from().length()))) ? "" : " (" + itemName(item).getString() + ")"), l);
+                            any = true;
+                        }
+                        if (!any) {
+                            g.drawString(font, Component.translatable("concord.screen.workshop.nothing_brings", itemName(item)), x, y, AMBER);
+                            y += 11;
+                        }
+                    }
+                    for (Link l : view.links()) {
+                        if (!l.from().equals(n.id())) continue;
+                        if (l.to().startsWith("out:")) {
+                            g.drawString(font, Component.empty().append("→ ").append(Component.translatable("concord.screen.workshop.leaves", itemName(l.item()))), x, y, GREY);
+                            y += 11;
+                        } else {
+                            y = line(g, x, y, r.right(), Component.empty().append("→ ").append(boxName(l.to())).append(" (" + itemName(l.item()).getString() + ")"), l);
+                        }
+                    }
+                }
+                auto(g, x, y + 4);
             }
             case "in" -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);
@@ -371,8 +470,20 @@ public class WorkshopScreen extends KitScreen {
                 if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.plan_tip")));
                 if (n.num(3) >= 0) y = row(g, x, y, "measured", rate(n.num(3)), GREY);
                 y = row(g, x, y, "to_be_had", Component.translatable(n.num(1) > 0 ? "gui.yes" : "gui.no").getString(), n.num(1) > 0 ? GREEN : RED);
+                y += 4;
+                boolean any = false;
+                for (Link l : view.links()) {
+                    if (!l.from().equals(n.id())) continue;
+                    y = line(g, x, y, r.right(), Component.empty().append("→ ").append(boxName(l.to())), l);
+                    any = true;
+                }
+                if (!any) {
+                    g.drawString(font, Component.translatable("concord.screen.workshop.goes_nowhere"), x, y, AMBER);
+                    y += 11;
+                }
                 var grp = groupOf(n.label());
-                if (grp != null) members(g, grp, x, y + 6, r.right());
+                if (grp != null) y = members(g, grp, x, y + 6, r.right());
+                auto(g, x, y + 4);
             }
             case "piped" -> {
                 g.drawString(font, Component.translatable("concord.fluid." + n.label()), x, y, GOLD);
@@ -392,7 +503,7 @@ public class WorkshopScreen extends KitScreen {
      * A grouped import's members: allowed ones first in priority order (a tick, the name, the stock,
      * arrows to move it), then the rest unticked. Workers fetch the first allowed one in stock.
      */
-    private void members(GuiGraphics g, dev.concord.network.StaffView.Group grp, int x, int y, int right) {
+    private int members(GuiGraphics g, dev.concord.network.StaffView.Group grp, int x, int y, int right) {
         g.drawString(font, Component.translatable("concord.screen.workshop.members"), x, y, GREY);
         y += 12;
         List<dev.concord.network.StaffView.Member> allowed = grp.members().stream().filter(dev.concord.network.StaffView.Member::allowed).toList();
@@ -417,6 +528,51 @@ public class WorkshopScreen extends KitScreen {
             }
             y += 11;
         }
+        return y;
+    }
+
+    /** The group's recipe: picked, or "auto" and the one it works out; click for the others. */
+    private int recipe(GuiGraphics g, Node n, WorkshopViewPayload.Choice c, int x, int y, int right) {
+        Component now = Component.empty();
+        for (String o : c.options()) if (optionId(o).equals(n.recipe())) now = recipeName(o);
+        Component shown = c.pinned().isEmpty() ? Component.translatable("concord.screen.workshop.auto_recipe", now) : now;
+        Rect at = new Rect(x + 62, y - 1, Math.max(20, Math.min(right - x - 62, font.width(shown) + 10)), 10);
+        boolean over = at.contains(mouseX(), mouseY()) && c.options().size() > 0;
+        if (over) g.fill(at.x(), at.y(), at.right(), at.bottom(), 0x30FFFFFF);
+        g.drawString(font, Component.translatable("concord.screen.workshop.label.recipe"), x, y, GREY);
+        dev.concord.client.ui.Page.text(g, font, Component.empty().append(shown).append(" ▾"), at.x(), y, at.w(), c.pinned().isEmpty() ? GREY : WHITE);
+        hits.add(new Hit(at, () -> {
+            List<Component> names = new ArrayList<>();
+            names.add(Component.translatable("concord.screen.workshop.auto"));
+            int current = 0;
+            for (int i = 0; i < c.options().size(); i++) {
+                names.add(recipeName(c.options().get(i)));
+                if (optionId(c.options().get(i)).equals(c.pinned())) current = i + 1;
+            }
+            popup(new dev.concord.client.ui.Popup(at.x(), at.bottom() + 1, names, current,
+                    i -> flow("recipe", c.id(), i == 0 ? "" : optionId(c.options().get(i - 1)), "")));
+        }));
+        return y + 12;
+    }
+
+    /** A line in the side panel, with an × that takes it away. */
+    private int line(GuiGraphics g, int x, int y, int right, Component text, Link l) {
+        Rect cross = new Rect(right - 9, y - 1, 9, 10);
+        boolean over = cross.contains(mouseX(), mouseY());
+        dev.concord.client.ui.Page.text(g, font, text, x, y, right - x - 12, l.state() == 1 ? AMBER : l.state() == 3 ? RED : WHITE);
+        g.drawString(font, "×", cross.x() + 1, y, over ? RED : GREY);
+        if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.unlink")));
+        hits.add(0, new Hit(cross, () -> flow("unlink", l.from(), l.to(), l.item())));
+        return y + 11;
+    }
+
+    /** Once the lines are the chief's: a way back to every maker feeding every taker. */
+    private void auto(GuiGraphics g, int x, int y) {
+        if (!view.lines().custom()) return;
+        Component text = Component.translatable("concord.screen.workshop.lines_auto");
+        Rect at = new Rect(x - 1, y - 1, font.width(text) + 2, 10);
+        g.drawString(font, text, x, y, at.contains(mouseX(), mouseY()) ? WHITE : DIM);
+        hits.add(new Hit(at, () -> flow("auto", "", "", "")));
     }
 
     private void arrow(GuiGraphics g, String glyph, int x, int y, Runnable act) {

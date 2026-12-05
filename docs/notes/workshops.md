@@ -50,10 +50,19 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
 One generic machine-room controller (`WorkshopBlock`, unlocked at the Workbench; that unlock is
 unconfirmed). Machines placed in its working space define it. Machines always need human tending.
 
-- The flow (`sim/process/Flow`, `FlowTest`): each machine's recipe is inferred from what's to be
-  had (in stock or made inside); machines are grouped by type and recipe; rates in batches a game
-  hour; each group is cut to its scarcest input. An output one machine makes and another takes is
-  an internal edge; inputs nobody inside makes are imports, outputs nobody inside uses are exports.
+- The flow (`sim/process/Flow`, `FlowTest`): each machine runs the recipe the chief picked for it
+  (`ConcordData.recipes`, by machine; a tagged group's pick follows whichever member it takes), or
+  one inferred from what's to be had (in stock or made inside); machines are grouped by type and
+  recipe; rates in batches a game hour; each group is cut to its scarcest input.
+- Lines (the owner's ask, 2026-12-05: interactive like the Logistics page, but only inside the
+  workshop; between structures stays on that page): left to itself every maker of an item feeds
+  every group that takes it, and an item nothing inside makes is an import. The chief's first
+  edit turns that into their own list (`ConcordData.flowLines`, `Flow.Line`: a group or "in:item"
+  to a group, an item), and then only those lines carry: an input with none is "nothing brings
+  it in" (the group stands), an import with none isn't fetched, and what a maker's lines don't
+  take leaves as an export. A source shares over its lines by what each taker wants, never more
+  than it wants. "Lines back to auto" drops the list. Lines that no longer fit (a group gone, its
+  recipe changed) are left out; a group's lines follow it when its recipe is picked.
   Edges are OK, STARVED, OVER or MISSING; problems come worst first.
   A machine with no standable cell beside it inside the working space (`Workshops.stand`) is a
   problem of its own ("reach"): nobody can load or empty it, so the task board leaves it out (it
@@ -77,7 +86,10 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   hour flowing; at least one.
 - It's a Logistics node: imports from its flow, goods its flow's exports. It's never a destination
   of its own, so its lists have no "itself".
-- `client/WorkshopScreen`: tabs Flow (the graph with tinted edges, a side panel), Workers, and
+- `client/WorkshopScreen`: tabs Flow (the graph with tinted edges, a side panel; pull a line from
+  a box onto another to link them, a popup asking which good when several fit; a group's panel
+  has its recipe (a popup: Auto or one of its machines'), its lines in and out with × each; an
+  import's its lines out; `FlowPayload` → `Workshops.edit`), Workers, and
   Distribution once Logistics is researched. Header: machines, kW in (from its wall bearings),
   workers against wanted, the worst problem.
 

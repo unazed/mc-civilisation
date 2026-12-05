@@ -64,6 +64,10 @@ public final class ConcordData extends SavedData {
         Double mineTarget;
         /** A workshop's planned import rates (items a game hour), by item. */
         Map<String, Double> plans;
+        /** A workshop's machines' picked recipes, by machine (BlockPos.asLong). */
+        Map<Long, String> recipes;
+        /** A workshop's lines as the chief drew them (null: left to itself). */
+        List<dev.concord.sim.process.Flow.Line> flowLines;
 
         boolean hasMarks() {
             return marks != null && !marks.isEmpty();
@@ -72,7 +76,8 @@ public final class ConcordData extends SavedData {
         boolean isEmpty() {
             return !hasMarks() && name.isEmpty() && workplace == null && mix == null && links == null
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
-                    && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty());
+                    && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
+                    && (recipes == null || recipes.isEmpty()) && flowLines == null;
         }
     }
 
@@ -561,6 +566,34 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A workshop's machines' picked recipes, by machine (BlockPos.asLong); one not in it infers its own. */
+    public Map<Long, String> recipes(String dimension, BlockPos workshop) {
+        Kept k = kept(dimension, workshop);
+        return k == null || k.recipes == null ? Map.of() : k.recipes;
+    }
+
+    /** Picks a machine's recipe (null: inferred again). */
+    public void setRecipe(String dimension, BlockPos workshop, BlockPos machine, String recipe) {
+        Kept k = keep(dimension, workshop);
+        if (k.recipes == null) k.recipes = new HashMap<>();
+        if (recipe == null) k.recipes.remove(machine.asLong());
+        else k.recipes.put(machine.asLong(), recipe);
+        setDirty();
+    }
+
+    /** A workshop's lines as the chief drew them, or null: left to itself (every maker to every taker). */
+    public List<dev.concord.sim.process.Flow.Line> flowLines(String dimension, BlockPos workshop) {
+        Kept k = kept(dimension, workshop);
+        return k == null ? null : k.flowLines;
+    }
+
+    /** Sets its lines (null: back to leaving them to itself). */
+    public void setFlowLines(String dimension, BlockPos workshop, List<dev.concord.sim.process.Flow.Line> lines) {
+        Kept k = keep(dimension, workshop);
+        k.flowLines = lines == null ? null : new ArrayList<>(lines);
+        setDirty();
+    }
+
     /** A mine's target in units a day, or empty: the chief hasn't set one (one novice's day, Mines.target). */
     public Optional<Double> mineTarget(String dimension, BlockPos mine) {
         Kept k = kept(dimension, mine);
@@ -965,7 +998,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), pl = new ListTag(),
+                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1062,6 +1095,29 @@ public final class ConcordData extends SavedData {
                 m.putDouble("target", k.mineTarget);
                 mt.add(m);
             }
+            if (k.recipes != null) k.recipes.forEach((machine, recipe) -> {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("workshop", pos);
+                m.putLong("machine", machine);
+                m.putString("recipe", recipe);
+                rc.add(m);
+            });
+            if (k.flowLines != null) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("workshop", pos);
+                ListTag ls = new ListTag();
+                for (var l : k.flowLines) {
+                    CompoundTag t = new CompoundTag();
+                    t.putString("from", l.from());
+                    t.putString("to", l.to());
+                    t.putString("item", l.item());
+                    ls.add(t);
+                }
+                m.put("lines", ls);
+                flows.add(m);
+            }
             if (k.plans != null) k.plans.forEach((item, rate) -> {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1100,6 +1156,8 @@ public final class ConcordData extends SavedData {
         tag.put("allowed", lists);
         tag.put("mineTargets", mt);
         tag.put("plans", pl);
+        tag.put("workshopRecipes", rc);
+        tag.put("workshopLines", flows);
         tag.put("workplaces", wl);
         ListTag vl = new ListTag();
         for (VillagerRecord v : villagers.values()) vl.add(v.save());
@@ -1249,6 +1307,21 @@ public final class ConcordData extends SavedData {
             Kept k = data.keep(m.getString("dimension"), m.getLong("workshop"));
             if (k.plans == null) k.plans = new HashMap<>();
             k.plans.put(m.getString("item"), m.getDouble("rate"));
+        }
+        for (Tag t : tag.getList("workshopRecipes", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            Kept k = data.keep(m.getString("dimension"), m.getLong("workshop"));
+            if (k.recipes == null) k.recipes = new HashMap<>();
+            k.recipes.put(m.getLong("machine"), m.getString("recipe"));
+        }
+        for (Tag t : tag.getList("workshopLines", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            List<dev.concord.sim.process.Flow.Line> ls = new ArrayList<>();
+            for (Tag x : m.getList("lines", Tag.TAG_COMPOUND)) {
+                CompoundTag l = (CompoundTag) x;
+                ls.add(new dev.concord.sim.process.Flow.Line(l.getString("from"), l.getString("to"), l.getString("item")));
+            }
+            data.keep(m.getString("dimension"), m.getLong("workshop")).flowLines = ls;
         }
         for (Tag t : tag.getList("mineTargets", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

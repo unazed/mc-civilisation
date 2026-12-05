@@ -16,7 +16,34 @@ import java.util.List;
  * state (Flow.State's ordinal).
  */
 public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links,
-                                  Staff staff) implements CustomPacketPayload {
+                                  Staff staff, Lines lines) implements CustomPacketPayload {
+
+    /**
+     * A group as the chief changes it: the items it takes and makes, the recipes its machines could
+     * run ("id|in,in|out,out"), and the one picked for all of them ("" for none: inferred).
+     */
+    public record Choice(String id, List<String> takes, List<String> makes, List<String> options, String pinned) {
+        public static final StreamCodec<ByteBuf, Choice> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Choice::id,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::takes,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::makes,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::options,
+                ByteBufCodecs.STRING_UTF8, Choice::pinned,
+                Choice::new);
+    }
+
+    /** custom: the lines are the chief's (false: every maker feeds every taker). */
+    public record Lines(boolean custom, List<Choice> groups) {
+        public static final StreamCodec<ByteBuf, Lines> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Lines::custom,
+                Choice.STREAM_CODEC.apply(ByteBufCodecs.list()), Lines::groups,
+                Lines::new);
+
+        public Choice of(String group) {
+            for (Choice c : groups) if (c.id().equals(group)) return c;
+            return null;
+        }
+    }
 
     /** Its workers, how many it wants, its grouped imports and their members, and its goods' rules. */
     public record Staff(int wanted, List<StaffView.Worker> workers, List<StaffView.Group> groups,
@@ -88,7 +115,8 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
             Node.STREAM_CODEC.apply(ByteBufCodecs.list()), WorkshopViewPayload::nodes,
             Link.STREAM_CODEC.apply(ByteBufCodecs.list()), WorkshopViewPayload::links,
             Staff.STREAM_CODEC, WorkshopViewPayload::staff,
-            (w, h, n, l, st) -> new WorkshopViewPayload(w.pos(), w.name(), w.settlement(), h, n, l, st));
+            Lines.STREAM_CODEC, WorkshopViewPayload::lines,
+            (w, h, n, l, st, ls) -> new WorkshopViewPayload(w.pos(), w.name(), w.settlement(), h, n, l, st, ls));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

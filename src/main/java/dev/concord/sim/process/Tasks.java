@@ -60,9 +60,10 @@ public final class Tasks {
                     out.add(new Task(Kind.FETCH, null, t.id(), item, n, emptier(t, item)));
                 }
             } else if (e.to().startsWith("out:")) {
+                // What its own lines inside still have room for stays to be carried there.
                 int roomInside = 0;
                 for (Flow.Edge x : edges) {
-                    if (!x.item().equals(item) || x.to().startsWith("out:") || x.from().startsWith("in:")) continue;
+                    if (!x.item().equals(item) || !x.from().equals(e.from()) || x.to().startsWith("out:")) continue;
                     for (Machine t : of(machines, x.to())) roomInside += t.roomFor(item);
                 }
                 for (Machine m : of(machines, e.from())) {
