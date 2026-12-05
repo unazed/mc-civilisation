@@ -463,7 +463,7 @@ public final class Flues {
                 n.b.fire(e.getKey(), fb.temperature(), fb.flueFuel());
                 double open = Math.max(0.1, 1 - fb.choke()) * fb.flueGrate();
                 net.minorLoss(n.b.grate.get(e.getKey()), FlueGraph.GRATE_LOSS / (open * open));
-                net.boost(n.b.grate.get(e.getKey()), fb.blown());
+                net.boost(n.b.grate.get(e.getKey()), fb.grateBlown());
             }
             for (BlockPos f : n.feeds.values()) if (!gasFeed(level, f)) gone = true;
             if (gone) g.stale.add(n);

@@ -68,7 +68,8 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   stock workers keep is 16 a block (64 at most), and a joined firebox hands its own fuel and ash to
   the lead. A flue off any block draws for all of it: `Flues` gives that block's node its share of
   the grate's smoke (`flueFuel`) through its share of the grate's area (`flueGrate`; the loss goes as
-  1/area²), and every block takes an equal share of the air drawn. Found by flooding when asked,
+  1/area²), and every block takes an equal share of the air drawn. Blowers on any of its doors push the flue's
+  grate together, their push averaged over the grate's area (`grateBlown`). Found by flooding when asked,
   kept per level until a firebox comes or goes.
   Drawn as one box: the block keeps a joined flag per side (`FireboxBlock.NORTH`…, set by
   `updateShape`, caught up each second by the block entity), and its multipart model

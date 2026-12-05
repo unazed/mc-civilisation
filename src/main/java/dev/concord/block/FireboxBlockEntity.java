@@ -377,6 +377,16 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return (double) blocks() / Math.max(1, flued);
     }
 
+    /**
+     * For a flue joining it: the push of the blowers at its grate's mouths (Pa), spread over the grate
+     * (a mouth with none is open to the room at nothing): blowers on any of its doors help.
+     */
+    public double grateBlown() {
+        double sum = 0;
+        for (FireboxBlockEntity m : grate()) sum += m.blown();
+        return sum / blocks();
+    }
+
     /** The flue gas over its grate (K). */
     public double flueT() {
         FireboxBlockEntity f = fluedOne();
