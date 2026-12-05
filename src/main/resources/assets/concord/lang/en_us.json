@@ -967,6 +967,7 @@
   "concord.screen.workshop.problem.missing": "No %s to be had",
   "concord.screen.workshop.problem.short": "%s short by %s",
   "concord.screen.workshop.problem.idle": "%s: nothing it can make",
+  "concord.screen.workshop.problem.reach": "%s at %s: nowhere to stand beside it inside the workshop, so nobody can load or empty it",
   "concord.screen.workshop.problem.dry": "%s: no water (wants a tank of fresh water in or against the workshop)",
   "concord.screen.bakehouse.heat": "heat for %s loaves",
   "concord.screen.bakehouse.col.fuel": "Fuel",

@@ -315,6 +315,11 @@ public final class Workshops {
                 break;
             }
         }
+        // A machine with nowhere to stand beside it inside the workshop: nobody can load or empty it.
+        for (BlockPos p : at) {
+            if (stand(level, controller, p) != null) continue;
+            problems.add("reach:" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()) + "@" + p.getX() + ", " + p.getY() + ", " + p.getZ());
+        }
         var header = new dev.concord.network.WorkshopViewPayload.Header(at.size(), (float) in, bearings, problems);
         return new dev.concord.network.WorkshopViewPayload(controller, data.structureName(dim, controller), s.map(x -> x.name()).orElse(""),
                 header, nodes, links, staff(level, data, s.orElse(null), controller));
