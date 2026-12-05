@@ -192,3 +192,12 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - A drained store takes real-world days to refill at these numbers.
 - A pipe's burst can pick no block when the over-pressure sits beside a pump, tank or port.
 - Still to come: cisterns, the solar still, fluid slots in machines, the washing table, steam.
+
+## Discussed but not built
+
+- Pipes of any bore and wall, set at a draw bench or pipe mill rather than three fixed sizes. The
+  solver already takes any bore; the burst rating and the iron would follow from bore and wall
+  thickness (iron ∝ circumference × wall; wider bursts sooner at the same wall), so a bigger pipe is
+  a trade-off, not just better. A free bore can't be a block state (pipes are already ~3200 states),
+  so each pipe would keep its bore and wall in a block entity, with a model that reads its width from
+  it (NeoForge `ModelData`); different pipes no longer stack.
