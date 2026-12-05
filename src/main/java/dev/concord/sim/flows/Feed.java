@@ -19,6 +19,8 @@ package dev.concord.sim.flows;
 public record Feed(boolean source, double kgPerSecond, double pascals, double kelvin, double[] shares) {
     /** The small volume the network's pipes join (m³), as a pump's. */
     private static final double VOLUME = 1e-3;
+    /** How little its flow gives way (Pa a kg/s past it). */
+    public static final double STIFFNESS = Pumping.STIFFNESS * 1000;
 
     /**
      * Puts it in a network at height z (m): the reservoir, the volume pipes join, and the one-way link
@@ -34,8 +36,9 @@ public record Feed(boolean source, double kgPerSecond, double pascals, double ke
         int volume = net.junction(VOLUME, z);
         int link = source ? net.pipe(reservoir, volume, 0.5, bore) : net.pipe(volume, reservoir, 0.5, bore);
         net.oneWay(link, true);
-        // A relief of 0 is none to the solver: a millipascal is no push to speak of.
-        net.displacement(link, Math.max(0, kgPerSecond), Pumping.STIFFNESS, Math.max(1e-3, pascals));
+        // A relief of 0 is none to the solver: a millipascal is no push to speak of. Stiff as a cylinder's
+        // admission: at a pump's stiffness a source into a condenser's vacuum let half as much again through.
+        net.displacement(link, Math.max(0, kgPerSecond), STIFFNESS, Math.max(1e-3, pascals));
         return new int[]{volume, link};
     }
 

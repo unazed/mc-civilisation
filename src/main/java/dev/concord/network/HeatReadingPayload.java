@@ -45,6 +45,12 @@ public record HeatReadingPayload(BlockPos pos, String name, int kind, List<Float
      * it has a flywheel, 1 if it's whole; then per cylinder: 1 if large, N·m, kg/h, cutoff.
      */
     public static final int ENGINE = 6;
+    /**
+     * A condenser's screen (name: its problems, '|' between): vacuum kPa, kg/h of steam in, kg/h
+     * condensed, kg/h vented, the hotwell's °C, the cooling water's °C in and out, its kg/s, the water
+     * held (kg) and what it holds before its tubes drown (kg), shells, 1 if it's whole.
+     */
+    public static final int CONDENSER = 7;
 
     public float num(int i) {
         return i < nums.size() ? nums.get(i) : Float.NaN;

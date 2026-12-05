@@ -1,0 +1,127 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box"
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "inlet": "north"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_inlet"
+      }
+    },
+    {
+      "when": {
+        "inlet": "east"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_inlet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "inlet": "south"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_inlet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "inlet": "west"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_inlet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "inlet": "up"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_inlet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "inlet": "down"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_inlet",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "inlet": "north"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_outlet"
+      }
+    },
+    {
+      "when": {
+        "inlet": "east"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_outlet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "inlet": "south"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_outlet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "inlet": "west"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_outlet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "inlet": "up"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_outlet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "inlet": "down"
+      },
+      "apply": {
+        "model": "concord:block/condenser_water_box_outlet",
+        "x": 90
+      }
+    }
+  ]
+}

@@ -124,6 +124,8 @@ public final class ClientHooks {
             if (!(mc.screen instanceof WellScreen open && open.pos().equals(payload.pos()))) mc.setScreen(new WellScreen(payload.pos()));
         } else if (kind == dev.concord.network.HeatReadingPayload.ENGINE) {
             if (!(mc.screen instanceof EngineScreen open && open.pos().equals(payload.pos()))) mc.setScreen(new EngineScreen(payload.pos()));
+        } else if (kind == dev.concord.network.HeatReadingPayload.CONDENSER) {
+            if (!(mc.screen instanceof CondenserScreen open && open.pos().equals(payload.pos()))) mc.setScreen(new CondenserScreen(payload.pos()));
         } else if (kind == dev.concord.network.HeatReadingPayload.BOILER) {
             if (!(mc.screen instanceof BoilerScreen open && open.pos().equals(payload.pos()))) mc.setScreen(new BoilerScreen(payload.pos()));
         } else if (kind == dev.concord.network.HeatReadingPayload.TANK) {

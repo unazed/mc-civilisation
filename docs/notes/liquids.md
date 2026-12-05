@@ -123,7 +123,11 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   through it.
 - Creative test gear (no recipes; `FeedBlock`, `FeedBlockEntity`, `sim/flows/Feed`): the pipe
   source and pipe sink (ids `liquid_source`, `liquid_sink`; any liquid, or steam up to 400 °C), and
-  their gas twins on flues (heat.md). A source also sets what its fluid
+  their gas twins on flues (heat.md). Their flow is held as stiffly as a cylinder's admission
+  (`Feed.STIFFNESS`), so a source into a vacuum gives what it's set to. Known: a sink set to no
+  pressure and to more flow than reaches it, fed by a source, can jam both at the source's whole
+  stiffness (the solver's relief choice flips between rounds; deciding it on last step's flow broke
+  the cylinders). Sinks start at 100 kPa, which doesn't. A source also sets what its fluid
   carries, a row in its form for each of `Fluid.carries` (water: salt, 3.5 % is sea water; gases:
   smoke), back to the fluid's own on changing fluid. Each is a reservoir that never runs
   dry or fills, joined one way to a small volume the pipes open toward it join (any face, as an
@@ -150,9 +154,13 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   lift. It has a relief valve at 400 kPa (`Pumping.RELIEF`, 40 m of lift, about 37 N·m): against
   something shut (its tanks full, a valve closed) it holds that and turns on. Without one a shut
   valve took it to megapascals in a second and burst the pipe (the owner found it filling tanks).
-- Suction: full flow up to 6 m of lift, none past 8. It goes by the inlet's pressure averaged over
-  a second (`Pumping.felt`, kept by `PumpBlockEntity.feel`): fed back raw, a tick's kick from its
-  own change of flow switched it off and on every tick. To lift further, put the pump lower.
+- Suction: full flow up to 6 m of lift, none past 8, on cold water. It goes by NPSH (how far the
+  inlet's absolute pressure stands over the water's vapour pressure at its temperature,
+  `Pumping.suction` with a vapour pressure), reckoned so cold water lifts as before; water near
+  boiling or under a condenser's vacuum needs the pump set below it (other liquids count as cold
+  water). It goes by the inlet's pressure averaged over a second (`Pumping.felt`, kept by
+  `PumpBlockEntity.feel`): fed back raw, a tick's kick from its own change of flow switched it off
+  and on every tick. To lift further, put the pump lower.
 - The shaft is loaded by the pressure averaged over a second, told after each step
   (`LiquidSteps.pushed`, `PumpBlockEntity.charge`).
 - Test pumps through `PumpTest.drive`, which runs the game's loop; setting `displacement` alone

@@ -42,9 +42,22 @@ public final class Pumping {
         return DISPLACEMENT * Math.abs(radPerSecond) / (2 * Math.PI) * density;
     }
 
-    /** How much of its flow it still gets with its inlet so far under the outside's pressure (Pa gauge, negative under). */
+    /** What cold water's vapour pressure is (Pa, 15 °C): where LIFT_FULL and LIFT_NONE were reckoned. */
+    public static final double COLD_VAPOUR = 1698;
+
+    /** How much of its flow it still gets with its inlet so far under the outside's pressure (Pa gauge, negative under), on cold water. */
     public static double suction(double inletGauge, double density) {
-        double lift = -inletGauge / (density * Fluid.G);
+        return suction(inletGauge, density, COLD_VAPOUR);
+    }
+
+    /**
+     * As above, on a liquid whose vapour pressure is this (Pa): what a pump's suction comes to is how
+     * far its inlet's pressure stands over the liquid's boiling (NPSH); under that it boils in the
+     * pump and nothing's moved. Reckoned so cold water lifts as LIFT_FULL and LIFT_NONE say; water
+     * near boiling, or under a condenser's vacuum, needs the pump set below it.
+     */
+    public static double suction(double inletGauge, double density, double vapour) {
+        double lift = -(inletGauge + COLD_VAPOUR - vapour) / (density * Fluid.G);
         if (lift <= LIFT_FULL) return 1;
         if (lift >= LIFT_NONE) return 0;
         return (LIFT_NONE - lift) / (LIFT_NONE - LIFT_FULL);

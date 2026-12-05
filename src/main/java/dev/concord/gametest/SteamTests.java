@@ -130,4 +130,36 @@ public final class SteamTests {
             helper.succeed();
         });
     }
+    /**
+     * A condenser: one shell along x, a hotwell under it and a water box on its end, half a kilo a
+     * second of water at 15 °C through the box from a creative source, pouring out of the box's outlet; 50 kg/h of steam
+     * piped into the shell from above. It pulls a vacuum, condenses what comes in, and warms the water.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 400)
+    public static void aCondenserPullsAVacuumAndCondensesTheSteam(GameTestHelper helper) {
+        BlockPos shell = new BlockPos(3, 3, 3), box = new BlockPos(4, 3, 3), steam = new BlockPos(3, 5, 3);
+        BlockPos water = new BlockPos(4, 3, 2);
+        helper.setBlock(shell, ConcordRegistry.CONDENSER.get().defaultBlockState().setValue(dev.concord.steam.CondenserBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(new BlockPos(3, 2, 3), ConcordRegistry.HOTWELL.get().defaultBlockState());
+        helper.setBlock(box, ConcordRegistry.WATER_BOX.get().defaultBlockState().setValue(dev.concord.steam.WaterBoxBlock.AXIS, Direction.Axis.X)
+                .setValue(dev.concord.steam.WaterBoxBlock.INLET, Direction.NORTH));
+        helper.setBlock(water, ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
+        helper.setBlock(steam, ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
+        Build.pipe(helper, new BlockPos(3, 4, 3), Direction.DOWN, Direction.UP);
+        dev.concord.block.FeedBlockEntity w = helper.getBlockEntity(water);
+        w.set("water", 0.5, 100e3, 15);
+        dev.concord.block.FeedBlockEntity s = helper.getBlockEntity(steam);
+        s.set("steam", 50 / 3600.0, 600e3, 170);
+        var level = helper.getLevel();
+        helper.runAfterDelay(360, () -> {
+            var u = dev.concord.steam.Condensers.at(level, helper.absolutePos(shell));
+            if (u == null || !u.shape.formed()) helper.fail("not formed: " + (u == null ? "no condenser" : u.shape.problems()));
+            Build.between(helper, "vacuum (kPa)", (dev.concord.sim.flows.Fluid.ATMOSPHERE - u.state.pascals) / 1000, 60, 97);
+            Build.between(helper, "steam in (kg/h)", u.steam * 3600, 45, 55);
+            Build.between(helper, "steam condensed (kg/h)", u.condensed * 3600, 45, 55);
+            Build.between(helper, "cooling water through (kg/s)", u.water, 0.3, 0.6);
+            Build.between(helper, "cooling water warmed (K)", u.waterOut - u.waterIn, 5, 40);
+            helper.succeed();
+        });
+    }
 }

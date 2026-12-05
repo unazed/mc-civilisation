@@ -102,6 +102,11 @@ public final class Construction {
             new Recipe("concord:crosshead_guide", List.of(new Cost("minecraft:iron_ingot", 4))),
             new Recipe("concord:governor", List.of(new Cost("minecraft:iron_ingot", 2), new Cost("minecraft:copper_ingot", 3))),
             new Recipe("concord:flywheel", List.of(new Cost("minecraft:iron_ingot", 16))),
+            // Condensing: an iron shell round brass tubes (copper stands in), a cast cover, a tank, a small trap.
+            new Recipe("concord:condenser", List.of(new Cost("minecraft:iron_ingot", 6), new Cost("minecraft:copper_ingot", 6))),
+            new Recipe("concord:condenser_water_box", List.of(new Cost("minecraft:iron_ingot", 4))),
+            new Recipe("concord:hotwell", List.of(new Cost("minecraft:iron_ingot", 5))),
+            new Recipe("concord:steam_trap", List.of(new Cost("minecraft:iron_ingot", 2), new Cost("minecraft:copper_ingot", 1))),
             new Recipe("concord:channel", List.of(new Cost("minecraft:brick", 2), new Cost("minecraft:clay_ball", 1))),
             new Recipe("concord:soil_probe", List.of(new Cost("minecraft:iron_ingot", 1), new Cost("minecraft:copper_ingot", 1),
                     new Cost("minecraft:glass_pane", 1))),
@@ -153,7 +158,8 @@ public final class Construction {
             "water", List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank",
                     "concord:intake", "concord:pump", "concord:well", "concord:channel", "concord:pressure_gauge"),
             "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
-                    "concord:fusible_plug", "concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel"),
+                    "concord:fusible_plug", "concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel",
+                    "concord:condenser", "concord:condenser_water_box", "concord:hotwell", "concord:steam_trap"),
             "tools", List.of("concord:prospectors_pick", "concord:soil_probe"));
 
     /** The group a recipe is listed under: kinetic parts, and anything not named, under power. */

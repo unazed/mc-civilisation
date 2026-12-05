@@ -142,7 +142,42 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   worst problem (hover: all); a chart of speed and power.
 - Game test: `SteamTests.anEngineOnSteamSpinsUpToItsGovernor`.
 
+## Condensers and steam traps (slice 6, the owner's design, 2026-12-05)
+
+- A surface condenser: one to four `condenser` shells in a row along their axis, a
+  `condenser_water_box` on an end (or both), `hotwell`s under any shell (`sim/flows/CondenserShape`,
+  tested; `steam/Condensers` finds them, keeps each one's state in its lead shell's block entity, and
+  steps it every tick after the engines, `TickSchedule` "condensers"). Tech: Condensing (after steam
+  engines and pumps). Exhaust steam piped to a shell condenses on its tubes; cooling water runs in one
+  face of the water box and out of the opposite one (the wrench turns them, across the shell's
+  axis; placed, in underneath and out on top); the condensate falls to the hotwell.
+- The model (`sim/flows/Condenser`, tested): each shell block 4 m² of tubes at U 1500 W/m²K; the
+  water takes Q = ε·ṁc·(T_steam − T_in), ε = 1 − e^(−UA/ṁc), the steam that over its latent heat.
+  The shell's pressure is stepped implicitly on its steam (0.6 m³ a shell): what comes in, less what
+  condenses and what its relief valve lets go past 5 kPa over the outside (venting: puffs off the
+  top). 5 kPa of air is always in it, so the best vacuum is the water's boiling pressure and that
+  (about 95 kPa on 15 °C water). On 0.5 kg/s at 15 °C a small engine's 50 kg/h holds about 90 kPa of
+  vacuum and warms the water some 15 K; a tenth the water, a poor vacuum.
+- What the engine gets: `Engines` takes the exhaust's pressure as it is, down to 2 kPa absolute (it
+  was floored at the air's). At 600 kPa and ⅓ cutoff that's about 30% more torque for the steam.
+- The hotwell holds 200 kg before the water rises over the tubes; past that they drown (a shell's
+  500 kg drowns it all), so a hotwell nothing empties slowly loses the vacuum. Its water comes out
+  only as a pump draws it, against the shell's vacuum and near boiling: pump suction now goes by
+  NPSH (liquids.md), so the pump wants to be about 2 m under the hotwell to draw at all.
+- In the pipes (`liquid/CondenserPorts`): a shell is a sink of steam held each tick at the shell's
+  pressure; a hotwell a source of water held at the pressure at its foot and its water's temperature,
+  given no more than it holds; a water box is built as a pump is (`LiquidGraphs.ports`, a one-way
+  100 mm link for its tubes), and the steam's heat goes into its outlet node.
+- Steam traps (`steam_trap`): set against a steam main (the wrench turns that side), they give the
+  water its walls condense (`SteamWalls`, `LiquidNet.condensing`) as water at 99 °C into the pipes
+  on their other faces, shared by every trap on the main. Without one it's lost, as before. A feed
+  joined on some faces only is `PipeFlood.At.feed(fluid, sides)`.
+- The screen (`client/CondenserScreen`, `CondenserView`, `HeatReadingPayload.CONDENSER`, the
+  approved mock-up): vacuum and steam in, hotwell °C (hover: the water it holds) and condensed,
+  cooling water in and out and its flow; the worst problem (hover: all); a chart of vacuum and
+  condensed.
+- Game test: `SteamTests.aCondenserPullsAVacuumAndCondensesTheSteam`.
+
 ## Still to come
 
-- Steam traps and condensate as water, lagging for pipes.
-- Exhaust into a pipe (a condenser, compounding a small cylinder into a large one); reversing gear.
+- Lagging for pipes; compounding a small cylinder into a large one; reversing gear.

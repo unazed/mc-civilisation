@@ -53,8 +53,9 @@ final class LiquidNet {
         return steam() ? kgPerSecond * 3600 : kgPerSecond / density() * 1000;
     }
 
-    /** Its steam pipes' walls (SteamWalls), worked out once a build. */
+    /** Its steam pipes' walls (SteamWalls), worked out once a build; and what they condensed this tick (kg/s), for its traps. */
     SteamWalls.Walls walls;
+    double condensing;
 
     /** A real tank's node at a block (not a channel run's, which the network keeps as one too), or null. */
     Integer tankNode(BlockPos pos) {

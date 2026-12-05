@@ -116,6 +116,11 @@ public final class Techs {
             List.of(new Sample("minecraft:iron_ingot", 12), new Sample("minecraft:copper_ingot", 4)),
             List.of("concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel"));
 
+    /** Condensing: the condenser (shell, water box, hotwell) and the steam trap. */
+    public static final Tech CONDENSING = new Tech("condensing", List.of("steam_engines", "pumps"), 250,
+            List.of(new Sample("minecraft:iron_ingot", 8), new Sample("minecraft:copper_ingot", 6)),
+            List.of("concord:condenser", "concord:condenser_water_box", "concord:hotwell", "concord:steam_trap"));
+
     /**
      * Mining: the Mine, the prospector's pick, and reading what's in the ground (minerals are
      * deciphered once the colony has come across them). Beside farming, not after it.
@@ -138,7 +143,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, STEAM, STEAM_ENGINES, MINING, STAMPING, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, TIMEKEEPING);
 
     private Techs() {
     }

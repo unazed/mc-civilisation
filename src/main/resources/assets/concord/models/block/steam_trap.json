@@ -1,0 +1,48 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "steam_trap_cap": "concord:block/steam_trap_cap",
+    "steam_trap_side": "concord:block/steam_trap_side",
+    "steam_trap_top": "concord:block/steam_trap_top",
+    "steam_trap_end": "concord:block/steam_trap_end",
+    "engine_iron": "concord:block/engine_iron",
+    "cylinder_exhaust": "concord:block/cylinder_exhaust",
+    "particle": "concord:block/steam_trap_side"
+  },
+  "elements": [
+    {
+      "__comment": "pot",
+      "from": [3, 3, 3], "to": [13, 13, 13],
+      "faces": {
+        "north": {"uv": [13, 3, 3, 13], "texture": "#steam_trap_cap"},
+        "south": {"uv": [3, 3, 13, 13], "texture": "#steam_trap_end"},
+        "east": {"uv": [13, 3, 3, 13], "texture": "#steam_trap_side"},
+        "west": {"uv": [3, 3, 13, 13], "texture": "#steam_trap_side"},
+        "up": {"uv": [3, 3, 13, 13], "texture": "#steam_trap_top"},
+        "down": {"uv": [3, 13, 13, 3], "texture": "#steam_trap_top"}
+      }
+    },
+    {
+      "__comment": "stub",
+      "from": [6, 6, 1], "to": [10, 10, 3],
+      "faces": {
+        "east": {"uv": [0, 0, 2, 4], "texture": "#engine_iron"},
+        "west": {"uv": [0, 0, 2, 4], "texture": "#engine_iron"},
+        "up": {"uv": [0, 0, 4, 2], "texture": "#engine_iron"},
+        "down": {"uv": [0, 0, 4, 2], "texture": "#engine_iron"}
+      }
+    },
+    {
+      "__comment": "stub flange",
+      "from": [5, 5, 0], "to": [11, 11, 1],
+      "faces": {
+        "north": {"uv": [0, 0, 6, 6], "texture": "#cylinder_exhaust", "cullface": "north"},
+        "south": {"uv": [0, 0, 6, 6], "texture": "#engine_iron"},
+        "east": {"uv": [0, 0, 1, 6], "texture": "#engine_iron"},
+        "west": {"uv": [0, 0, 1, 6], "texture": "#engine_iron"},
+        "up": {"uv": [0, 0, 6, 1], "texture": "#engine_iron"},
+        "down": {"uv": [0, 0, 6, 1], "texture": "#engine_iron"}
+      }
+    }
+  ]
+}

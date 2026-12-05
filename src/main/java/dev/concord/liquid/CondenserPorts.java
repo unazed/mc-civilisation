@@ -1,0 +1,102 @@
+package dev.concord.liquid;
+
+import dev.concord.sim.flows.Cells;
+import dev.concord.sim.flows.Condenser;
+import dev.concord.sim.flows.Fluid;
+import dev.concord.sim.flows.Pumping;
+import dev.concord.steam.CondenserBlockEntity;
+import dev.concord.steam.Condensers;
+import dev.concord.steam.HotwellBlockEntity;
+import dev.concord.steam.SteamTrapBlock;
+import dev.concord.steam.SteamTrapBlockEntity;
+import dev.concord.steam.WaterBoxBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+
+/**
+ * A condenser's parts and steam traps in a liquid network's tick (steam slice 6, steam/Condensers).
+ * Before the step: a shell's reservoir is held at the shell's pressure (a vacuum the exhaust runs
+ * into), a hotwell's at the pressure at its foot and its water's temperature, and given no more than
+ * the water it holds; a water box's outlet gets the heat the steam gave up; a trap gives its share of
+ * its main's condensate. After it, each notes what went through.
+ */
+final class CondenserPorts {
+    private CondenserPorts() {
+    }
+
+    /** Condensate leaves a trap just off the boil, whatever the main's pressure (K). */
+    private static final double TRAP_KELVIN = 372;
+
+    static void before(ServerLevel level, LiquidNet n) {
+        var net = n.b.net;
+        boolean water = "water".equals(n.fluid);
+        for (var e : n.b.feed.entrySet()) {
+            BlockPos at = BlockPos.of(e.getKey());
+            var be = level.getBlockEntity(at);
+            int link = e.getValue()[1];
+            if (be instanceof CondenserBlockEntity) {
+                Condensers.Unit u = Condensers.at(level, at);
+                net.valve(link, u != null && n.steam() ? 1 : 0);
+                if (u != null) net.gauge(net.to(link), u.state.pascals - Fluid.ATMOSPHERE);
+            } else if (be instanceof HotwellBlockEntity) {
+                Condensers.Unit u = Condensers.at(level, at);
+                boolean has = u != null && water && u.state.water > 0.01;
+                net.valve(link, has ? 1 : 0);
+                if (!has) continue;
+                int reservoir = net.from(link);
+                net.gauge(reservoir, Condenser.hotwellGauge(u.hotwells(), u.state));
+                net.holdTemperature(reservoir, u.state.kelvin);
+                // Never more a tick than it holds, shared over its hotwells.
+                double most = u.state.water / Math.max(1, u.hotwells()) / LiquidSteps.DT;
+                net.displacement(link, Math.min(dev.concord.steam.BoilerPortBlockEntity.MOST, most), EnginePorts.STIFFNESS, 1e-3);
+            } else if (be instanceof SteamTrapBlockEntity) {
+                double rate = water ? share(level, at) : 0;
+                net.valve(link, rate > 0 ? 1 : 0);
+                net.holdTemperature(net.from(link), TRAP_KELVIN);
+                // Pushed out by the steam behind it.
+                net.displacement(link, rate, Pumping.STIFFNESS, Pumping.RELIEF);
+            }
+        }
+        for (var e : n.b.pump.entrySet()) {
+            BlockPos at = n.pumps.get(e.getKey());
+            if (at == null || !(level.getBlockEntity(at) instanceof WaterBoxBlockEntity box)) continue;
+            // The steam's heat into the water leaving: its tubes are one way, in to out.
+            net.heat(net.to(e.getValue()), water ? box.watts() : 0);
+        }
+    }
+
+    static void after(ServerLevel level, LiquidNet n) {
+        var net = n.b.net;
+        long now = level.getGameTime();
+        for (var e : n.b.feed.entrySet()) {
+            var be = level.getBlockEntity(BlockPos.of(e.getKey()));
+            double flow = Math.max(0, net.flow(e.getValue()[1]));
+            if (be instanceof CondenserBlockEntity c && n.steam()) c.took(flow, now);
+            else if (be instanceof HotwellBlockEntity h) h.drew(flow, now);
+        }
+        for (var e : n.b.pump.entrySet()) {
+            BlockPos at = n.pumps.get(e.getKey());
+            if (at == null || !(level.getBlockEntity(at) instanceof WaterBoxBlockEntity box)) continue;
+            int link = e.getValue();
+            box.read("water".equals(n.fluid) ? net.flow(link) : 0, net.temperature(net.from(link)), now);
+        }
+    }
+
+    /** A trap's share of what its main's walls condense (kg/s): shared with every trap on that main. */
+    private static double share(ServerLevel level, BlockPos trap) {
+        LiquidNet main = main(level, trap);
+        if (main == null || main.condensing <= 0) return 0;
+        int traps = 0;
+        for (BlockPos t : Condensers.traps(level)) if (level.isLoaded(t) && main(level, t) == main) traps++;
+        return main.condensing / Math.max(1, traps);
+    }
+
+    /** The steam network a trap drains (the one beside it on its steam side), or null. */
+    private static LiquidNet main(ServerLevel level, BlockPos trap) {
+        var s = level.getBlockState(trap);
+        if (!(s.getBlock() instanceof SteamTrapBlock)) return null;
+        BlockPos q = trap.relative(SteamTrapBlock.steam(s));
+        LiquidNet n = Liquids.netAt(level, Cells.pack(q.getX(), q.getY(), q.getZ()));
+        return n != null && n.steam() ? n : null;
+    }
+}

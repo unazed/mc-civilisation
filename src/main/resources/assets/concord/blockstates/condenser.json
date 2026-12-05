@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "concord:block/condenser"
+    },
+    "axis=z": {
+      "model": "concord:block/condenser",
+      "y": 90
+    }
+  }
+}

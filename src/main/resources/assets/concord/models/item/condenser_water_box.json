@@ -1,0 +1,68 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "condenser_water_box_side": "concord:block/condenser_water_box_side",
+    "condenser_water_box_cover": "concord:block/condenser_water_box_cover",
+    "particle": "concord:block/condenser_water_box_side",
+    "condenser_inlet": "concord:block/condenser_inlet",
+    "condenser_outlet": "concord:block/condenser_outlet"
+  },
+  "elements": [
+    {
+      "__comment": "water box",
+      "from": [0, 0, 0], "to": [16, 16, 16],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#condenser_water_box_side", "cullface": "north"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#condenser_water_box_side", "cullface": "south"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#condenser_water_box_cover", "cullface": "east"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#condenser_water_box_cover", "cullface": "west"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#condenser_water_box_side", "cullface": "up"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#condenser_water_box_side", "cullface": "down"}
+      }
+    },
+    {
+      "__comment": "branch flange",
+      "from": [2, -1, 2], "to": [14, 0, 14],
+      "faces": {
+        "north": {"uv": [0, 12, 12, 13], "texture": "#condenser_inlet"},
+        "south": {"uv": [0, 12, 12, 13], "texture": "#condenser_inlet"},
+        "east": {"uv": [0, 12, 12, 13], "texture": "#condenser_inlet"},
+        "west": {"uv": [0, 12, 12, 13], "texture": "#condenser_inlet"},
+        "down": {"uv": [0, 0, 12, 12], "texture": "#condenser_inlet"}
+      }
+    },
+    {
+      "__comment": "branch neck",
+      "from": [4, -3, 4], "to": [12, -1, 12],
+      "faces": {
+        "north": {"uv": [0, 13, 8, 15], "texture": "#condenser_inlet"},
+        "south": {"uv": [0, 13, 8, 15], "texture": "#condenser_inlet"},
+        "east": {"uv": [0, 13, 8, 15], "texture": "#condenser_inlet"},
+        "west": {"uv": [0, 13, 8, 15], "texture": "#condenser_inlet"},
+        "down": {"uv": [2, 2, 10, 10], "texture": "#condenser_inlet"}
+      }
+    },
+    {
+      "__comment": "branch flange",
+      "from": [2, 16, 2], "to": [14, 17, 14],
+      "faces": {
+        "north": {"uv": [0, 12, 12, 13], "texture": "#condenser_outlet"},
+        "south": {"uv": [0, 12, 12, 13], "texture": "#condenser_outlet"},
+        "east": {"uv": [0, 12, 12, 13], "texture": "#condenser_outlet"},
+        "west": {"uv": [0, 12, 12, 13], "texture": "#condenser_outlet"},
+        "up": {"uv": [0, 0, 12, 12], "texture": "#condenser_outlet"}
+      }
+    },
+    {
+      "__comment": "branch neck",
+      "from": [4, 17, 4], "to": [12, 19, 12],
+      "faces": {
+        "north": {"uv": [0, 13, 8, 15], "texture": "#condenser_outlet"},
+        "south": {"uv": [0, 13, 8, 15], "texture": "#condenser_outlet"},
+        "east": {"uv": [0, 13, 8, 15], "texture": "#condenser_outlet"},
+        "west": {"uv": [0, 13, 8, 15], "texture": "#condenser_outlet"},
+        "up": {"uv": [2, 2, 10, 10], "texture": "#condenser_outlet"}
+      }
+    }
+  ]
+}

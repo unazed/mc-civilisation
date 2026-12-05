@@ -44,7 +44,12 @@ public final class PipeFlood {
 
         /** A feed of a fluid, or one taking any (""): joined as an intake is (a boiler's valves). */
         public static At feed(String fluid) {
-            return new At(Kind.INTAKE, fluid == null ? "" : fluid, null, null, Cells.ALL);
+            return feed(fluid, Cells.ALL);
+        }
+
+        /** As above, joined on these sides only (a steam trap: never on the side it drains). */
+        public static At feed(String fluid, int sides) {
+            return new At(Kind.INTAKE, fluid == null ? "" : fluid, null, null, sides);
         }
 
         /** A creative source of a fluid, or a sink (""): a feed that also joins a tank, an intake or a feed against it. */
@@ -192,6 +197,7 @@ public final class PipeFlood {
         if (at == null || o == null) return false;
         // A pipe's shut side joins nothing; a channel's, no channel.
         if (at.kind == Kind.PIPE && !at.open(i) || o.kind == Kind.PIPE && !o.open(i ^ 1)) return false;
+        if (at.kind == Kind.INTAKE && !at.open(i) || o.kind == Kind.INTAKE && !o.open(i ^ 1)) return false;
         if (at.kind == Kind.CHANNEL && o.kind == Kind.CHANNEL && !(at.open(i) && o.open(i ^ 1))) return false;
         return joins(at, p, o, q, DIRS[i][1] != 0);
     }

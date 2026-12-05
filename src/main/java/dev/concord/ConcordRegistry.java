@@ -318,6 +318,14 @@ public final class ConcordRegistry {
             () -> new dev.concord.steam.GovernorBlock(castIron()));
     public static final DeferredBlock<dev.concord.power.FlywheelBlock> FLYWHEEL = BLOCKS.register("flywheel",
             () -> new dev.concord.power.FlywheelBlock(castIron()));
+    public static final DeferredBlock<dev.concord.steam.CondenserBlock> CONDENSER = BLOCKS.register("condenser",
+            () -> new dev.concord.steam.CondenserBlock(castIron()));
+    public static final DeferredBlock<dev.concord.steam.WaterBoxBlock> WATER_BOX = BLOCKS.register("condenser_water_box",
+            () -> new dev.concord.steam.WaterBoxBlock(castIron()));
+    public static final DeferredBlock<dev.concord.steam.HotwellBlock> HOTWELL = BLOCKS.register("hotwell",
+            () -> new dev.concord.steam.HotwellBlock(castIron()));
+    public static final DeferredBlock<dev.concord.steam.SteamTrapBlock> STEAM_TRAP = BLOCKS.register("steam_trap",
+            () -> new dev.concord.steam.SteamTrapBlock(castIron()));
 
     public static final DeferredBlock<dev.concord.block.PumpBlock> PUMP = BLOCKS.register("pump",
             () -> new dev.concord.block.PumpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).sound(SoundType.METAL)));
@@ -425,6 +433,10 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> CROSSHEAD_GUIDE_ITEM = ITEMS.registerSimpleBlockItem("crosshead_guide", CROSSHEAD_GUIDE);
     public static final DeferredItem<BlockItem> GOVERNOR_ITEM = ITEMS.registerSimpleBlockItem("governor", GOVERNOR);
     public static final DeferredItem<BlockItem> FLYWHEEL_ITEM = ITEMS.registerSimpleBlockItem("flywheel", FLYWHEEL);
+    public static final DeferredItem<BlockItem> CONDENSER_ITEM = ITEMS.registerSimpleBlockItem("condenser", CONDENSER);
+    public static final DeferredItem<BlockItem> WATER_BOX_ITEM = ITEMS.registerSimpleBlockItem("condenser_water_box", WATER_BOX);
+    public static final DeferredItem<BlockItem> HOTWELL_ITEM = ITEMS.registerSimpleBlockItem("hotwell", HOTWELL);
+    public static final DeferredItem<BlockItem> STEAM_TRAP_ITEM = ITEMS.registerSimpleBlockItem("steam_trap", STEAM_TRAP);
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
@@ -536,6 +548,10 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.CROSSHEAD_GUIDE_ITEM);
                         out.accept(ConcordRegistry.GOVERNOR_ITEM);
                         out.accept(ConcordRegistry.FLYWHEEL_ITEM);
+                        out.accept(ConcordRegistry.CONDENSER_ITEM);
+                        out.accept(ConcordRegistry.WATER_BOX_ITEM);
+                        out.accept(ConcordRegistry.HOTWELL_ITEM);
+                        out.accept(ConcordRegistry.STEAM_TRAP_ITEM);
                         out.accept(ConcordRegistry.FUSIBLE_PLUG);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
@@ -641,6 +657,23 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.CylinderBlockEntity>> CYLINDER_ENTITY =
             BLOCK_ENTITIES.register("cylinder", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.steam.CylinderBlockEntity::new, SMALL_CYLINDER.get(), LARGE_CYLINDER.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.CondenserBlockEntity>> CONDENSER_ENTITY =
+            BLOCK_ENTITIES.register("condenser", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.CondenserBlockEntity::new, CONDENSER.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.WaterBoxBlockEntity>> WATER_BOX_ENTITY =
+            BLOCK_ENTITIES.register("condenser_water_box", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.WaterBoxBlockEntity::new, WATER_BOX.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.HotwellBlockEntity>> HOTWELL_ENTITY =
+            BLOCK_ENTITIES.register("hotwell", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.HotwellBlockEntity::new, HOTWELL.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.SteamTrapBlockEntity>> STEAM_TRAP_ENTITY =
+            BLOCK_ENTITIES.register("steam_trap", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.SteamTrapBlockEntity::new, STEAM_TRAP.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.TankBlockEntity>> TANK_ENTITY =

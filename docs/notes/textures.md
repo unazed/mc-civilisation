@@ -103,6 +103,15 @@ changed into `src/main/resources/assets/concord/textures`.
   and shaft alone, the still part. The icon is the wheel face on. The sheet `_engine.png` ray traces each
   block both ways, each cylinder through its blockstate (axis y with inlet north and east, z with up and east,
   x with north) from both sides, and a two-bed engine (joinery.py's tracer).
+- `tools/textures/condenser.py`: the condenser and steam trap, their models, blockstates and item models,
+  in engine.py's maroon, steel bolts and gold lines (it imports them). The shell is a drum lying along
+  its axis (long faces `condenser_shell`, gold lines along it, a low bolted flange at each end, so a row
+  reads as one drum in rings; ends `condenser_tube_plate`, brass tube ends in a bolted ring). The water
+  box is a domed bolted cover with flanged branches on its inlet face (a blue-grey neck) and the
+  opposite (dull red), turned by `inlet` as the cylinder's chest is; the branches stand 3 px past the
+  block. The hotwell has a gauge glass a third full and an outlet flange low down. The trap is plain
+  grey cast iron (it sits on the mains): a pot [3,3,3]–[13,13,13] with a flanged stub toward `steam`.
+  Run from the repo root; its `check()` asserts every branch and stub lands on the right face.
 - `tools/textures/test_gear.py`: the creative test blocks' one texture for all faces (liquid and gas
   sources and sinks, the heat source, the test engine and test load). One iron frame with a sunk
   well; sources have orange arrows out of every edge, sinks green arrows in and a grate; the heater

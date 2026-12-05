@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "condenser_shell": "concord:block/condenser_shell",
+    "condenser_tube_plate": "concord:block/condenser_tube_plate",
+    "particle": "concord:block/condenser_shell"
+  },
+  "elements": [
+    {
+      "__comment": "shell",
+      "from": [0, 0, 0], "to": [16, 16, 16],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#condenser_shell", "cullface": "north"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#condenser_shell", "cullface": "south"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#condenser_tube_plate", "cullface": "east"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#condenser_tube_plate", "cullface": "west"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#condenser_shell", "cullface": "up"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#condenser_shell", "cullface": "down"}
+      }
+    }
+  ]
+}

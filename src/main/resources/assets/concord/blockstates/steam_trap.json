@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "steam=north": {
+      "model": "concord:block/steam_trap"
+    },
+    "steam=east": {
+      "model": "concord:block/steam_trap",
+      "y": 90
+    },
+    "steam=south": {
+      "model": "concord:block/steam_trap",
+      "y": 180
+    },
+    "steam=west": {
+      "model": "concord:block/steam_trap",
+      "y": 270
+    },
+    "steam=up": {
+      "model": "concord:block/steam_trap",
+      "x": 270
+    },
+    "steam=down": {
+      "model": "concord:block/steam_trap",
+      "x": 90
+    }
+  }
+}

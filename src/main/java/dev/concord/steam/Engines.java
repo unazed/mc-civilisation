@@ -39,6 +39,8 @@ public final class Engines {
     /** What a bed weighs in the network (kg·m²: its crank, rod and piston), holds (N·m), and rubs (N·m: a cylinder's packing and slides). */
     public static final double BED_INERTIA = 4, BED_RATING = 8000, BED_FRICTION = 15;
     private static final double DT = 0.05;
+    /** The least an exhaust is taken to stand at (Pa, absolute): no condenser gets below this. */
+    private static final double MIN_BACK = 2000;
 
     /** One engine: its shape, its crank's angle, and what it did. */
     public static final class Engine {
@@ -212,7 +214,8 @@ public final class Engines {
             double cutoff = CylinderBlock.cutoff(level.getBlockState(at));
             boolean fed = formed && cy.fed(now);
             double pipe = fed ? Math.max(0, cy.gauge()) + Fluid.ATMOSPHERE : Fluid.ATMOSPHERE;
-            double back = fed ? Math.max(0, cy.back()) + Fluid.ATMOSPHERE : Fluid.ATMOSPHERE;
+            // Into a condenser the exhaust can be well under the air's pressure: that's its point.
+            double back = fed ? Math.max(MIN_BACK - Fluid.ATMOSPHERE, cy.back()) + Fluid.ATMOSPHERE : Fluid.ATMOSPHERE;
             double m = SteamEngine.meanTorque(c.size(), pipe, back, cutoff, ahead, set);
             double phase = e.angle + SteamEngine.phase(i, n);
             double share = SteamEngine.at(1, phase); // the crank's share of the mean at this angle

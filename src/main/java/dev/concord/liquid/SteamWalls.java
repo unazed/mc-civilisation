@@ -53,10 +53,12 @@ final class SteamWalls {
         Walls w = walls(level, n);
         var net = n.b.net;
         double[] none = new double[1];
+        n.condensing = 0;
         w.area.forEach((node, area) -> {
             double t = net.temperature(node);
             double[] l = SteamWall.loss(t, net.gauge(node) + Fluid.ATMOSPHERE, w.air.get(node), area);
             if (l[1] > 0) {
+                n.condensing += l[1];
                 net.heat(node, 0);
                 net.source(node, -l[1], t, none);
             } else {

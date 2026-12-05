@@ -1,0 +1,31 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "condenser_outlet": "concord:block/condenser_outlet",
+    "particle": "concord:block/condenser_outlet"
+  },
+  "elements": [
+    {
+      "__comment": "branch flange",
+      "from": [2, 2, 16], "to": [14, 14, 17],
+      "faces": {
+        "south": {"uv": [0, 0, 12, 12], "texture": "#condenser_outlet"},
+        "east": {"uv": [12, 0, 13, 12], "texture": "#condenser_outlet"},
+        "west": {"uv": [12, 0, 13, 12], "texture": "#condenser_outlet"},
+        "up": {"uv": [0, 12, 12, 13], "texture": "#condenser_outlet"},
+        "down": {"uv": [0, 12, 12, 13], "texture": "#condenser_outlet"}
+      }
+    },
+    {
+      "__comment": "branch neck",
+      "from": [4, 4, 17], "to": [12, 12, 19],
+      "faces": {
+        "south": {"uv": [2, 2, 10, 10], "texture": "#condenser_outlet"},
+        "east": {"uv": [13, 0, 15, 8], "texture": "#condenser_outlet"},
+        "west": {"uv": [13, 0, 15, 8], "texture": "#condenser_outlet"},
+        "up": {"uv": [0, 13, 8, 15], "texture": "#condenser_outlet"},
+        "down": {"uv": [0, 13, 8, 15], "texture": "#condenser_outlet"}
+      }
+    }
+  ]
+}
