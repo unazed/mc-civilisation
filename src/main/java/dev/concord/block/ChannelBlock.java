@@ -139,8 +139,10 @@ public class ChannelBlock extends Block implements Wrenchable {
         BooleanProperty p = SIDES.get(side);
         if (p == null || !state.getValue(p)) return state;
         if (spout(other, side)) state = state.setValue(p, false);
-        // (A channel beside it changing is only its water showing: it changes nothing here.)
-        if (!(other.getBlock() instanceof ChannelBlock) && level instanceof Level l && !l.isClientSide) dev.concord.liquid.Liquids.changed(l, pos);
+        // (A channel beside it changing is only its water showing: it changes nothing here.) Anything else
+        // there matters only when it opens or shuts the end, as the network last saw it.
+        if (spout(other, side) && level instanceof Level l && !l.isClientSide) dev.concord.liquid.Liquids.changed(l, pos);
+        else if (!(other.getBlock() instanceof ChannelBlock) && level instanceof Level l && !l.isClientSide) dev.concord.liquid.Liquids.neighbour(l, otherPos, other);
         return state;
     }
 

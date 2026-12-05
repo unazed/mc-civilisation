@@ -42,6 +42,7 @@ public class WrenchItem extends Item {
         if (player == null || block == null && !dev.concord.block.Turning.turnable(state)) return InteractionResult.PASS;
         // The client can't tell what the server will do: it swings, and the server decides.
         if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (dev.concord.settlement.ClaimProtection.denied(player, level, pos)) return InteractionResult.FAIL;
         Direction side = WrenchGrid.side(pos, context.getClickedFace(), context.getClickLocation());
         // A block with nothing of its own to set for that side is turned to face it, if it faces a way.
         boolean done = player.isShiftKeyDown() ? block != null && block.step(level, pos, state, 1, player)
@@ -65,6 +66,7 @@ public class WrenchItem extends Item {
         event.setCanceled(true);
         if (level.isClientSide || event.getAction() != net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.Action.START
                 || player.getCooldowns().isOnCooldown(stack.getItem())) return;
+        if (dev.concord.settlement.ClaimProtection.denied(player, level, event.getPos())) return;
         if (block.step(level, event.getPos(), state, -1, player)) {
             player.getCooldowns().addCooldown(stack.getItem(), 6);
             level.playSound(null, event.getPos(), SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.3f);

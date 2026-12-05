@@ -111,7 +111,8 @@ public final class Ropes {
             for (int i = 1; i < n; i++) {
                 double t = i / (double) n;
                 Vec3 at = p.lerp(q, t);
-                double y = p.y + Rope.height(t * span, span, rise, Rope.STRUNG, Rope.WEIGHT);
+                // Straight up or down (pulleys stacked), it hangs straight: no catenary to sample.
+                double y = span < 0.05 ? at.y : p.y + Rope.height(t * span, span, rise, Rope.STRUNG, Rope.WEIGHT);
                 BlockPos c = BlockPos.containing(at.x, y, at.z);
                 if (c.equals(a) || c.equals(b)) continue;
                 if (!level.isLoaded(c)) return false;
@@ -145,7 +146,7 @@ public final class Ropes {
         for (BlockPos b : takeUps(level, pos)) t = Math.max(t, TakeUpBlock.tension(level.getBlockState(b)));
         if (t > 0) return t;
         BlockPos owner = owner(level, pos);
-        return owner != null && level.getBlockEntity(owner) instanceof PulleyBlockEntity p ? p.setting() : Rope.STRUNG;
+        return owner != null && level.isLoaded(owner) && level.getBlockEntity(owner) instanceof PulleyBlockEntity p ? p.setting() : Rope.STRUNG;
     }
 
     /**
@@ -270,6 +271,11 @@ public final class Ropes {
     static void check(ServerLevel level, BlockPos owner, double seconds) {
         BlockPos q = partner(level, owner);
         if (q == null || !level.isLoaded(q)) return;
+        if (!owner.equals(partner(level, q))) {
+            // Its far end went while this end was unloaded: the rope's lying here.
+            cut(level, owner, null);
+            return;
+        }
         if (!clear(level, owner, q)) {
             cut(level, owner, null);
             level.playSound(null, owner, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1f, 0.6f);

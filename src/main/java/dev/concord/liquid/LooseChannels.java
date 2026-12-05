@@ -33,6 +33,8 @@ final class LooseChannels {
         final Map<Long, Long> runAt = new HashMap<>();
         /** How many open ends each run has with nothing beside them: its water runs out there. */
         final Map<Long, Integer> ends = new HashMap<>();
+        /** Each loose cell's open sides as last seen loaded: an unloaded one isn't read (that would load its chunk). */
+        final Map<Long, Integer> sides = new HashMap<>();
     }
 
     private static final Map<ResourceKey<Level>, Loose> LEVELS = new HashMap<>();
@@ -78,9 +80,14 @@ final class LooseChannels {
         l.runAt.clear();
         l.ends.clear();
         if (cells.isEmpty()) return;
+        l.sides.keySet().retainAll(cells.keySet());
         Map<Long, List<Long>> runs = ChannelRuns.runs(cells.keySet(), c -> {
-            BlockState s = level.getBlockState(BlockPos.of(c));
-            return s.getBlock() instanceof ChannelBlock ? ChannelBlock.sides(s) : 0;
+            BlockPos p = BlockPos.of(c);
+            if (!level.isLoaded(p)) return l.sides.getOrDefault(c, 0);
+            BlockState s = level.getBlockState(p);
+            int open = s.getBlock() instanceof ChannelBlock ? ChannelBlock.sides(s) : 0;
+            l.sides.put(c, open);
+            return open;
         });
         for (var e : runs.entrySet()) {
             double kg = 0;

@@ -44,6 +44,8 @@ public class RopeRenderer implements BlockEntityRenderer<PulleyBlockEntity> {
         BlockState state = be.getBlockState();
         BlockPos at = be.getBlockPos(), to = be.partner();
         if (to == null || !PulleyBlock.owning(state) || be.getLevel() == null) return;
+        // The far end known and not pointing back (it went while this end was away): no rope to draw.
+        if (be.getLevel().isLoaded(to) && !(be.getLevel().getBlockEntity(to) instanceof PulleyBlockEntity far && at.equals(far.partner()))) return;
         Vec3[][] strands = Ropes.strands(at, to, state.getValue(PulleyBlock.AXIS));
         double[] pull = Rope.tensions(be.strung(), be.torque(), PulleyBlock.RADIUS);
         // How far the rope has run: the + strand runs from the far pulley to this one while it turns forwards.

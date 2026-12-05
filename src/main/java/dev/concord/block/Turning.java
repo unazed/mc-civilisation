@@ -42,6 +42,12 @@ public final class Turning {
         if (!turnable(state)) return false;
         BlockState turned = turned(state, side);
         if (turned == null || turned == state) return true; // nothing to do, and a screen stays shut
+        // A built wheel or mill: its rim or sails were checked in their plane; taken down first, it turns.
+        if (level.getBlockEntity(pos) instanceof dev.concord.power.WheelBlockEntity w && w.assembled()
+                || level.getBlockEntity(pos) instanceof dev.concord.power.WindmillBlockEntity m && m.assembled()) {
+            player.displayClientMessage(Component.translatable("concord.wrench.turn_built").withStyle(ChatFormatting.RED), true);
+            return true;
+        }
         if (state.getBlock() instanceof KineticBlock k && Cogs.blocked(level, pos, k, turned)) {
             player.displayClientMessage(Component.translatable("concord.wrench.turn_blocked").withStyle(ChatFormatting.RED), true);
             return true;

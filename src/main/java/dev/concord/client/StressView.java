@@ -80,6 +80,11 @@ public final class StressView {
     }
 
     /** A wide line through the middles of every two parts joined, its colour running from one's load to the other's. */
+    /** Whether it has anything to draw this frame. */
+    static boolean showing(Minecraft mc) {
+        return (holding(mc) || ClientState.stressPinned()) && !ClientState.stress().isEmpty();
+    }
+
     static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc) {
         if (!holding(mc) && !ClientState.stressPinned()) return;
         var parts = ClientState.stress();

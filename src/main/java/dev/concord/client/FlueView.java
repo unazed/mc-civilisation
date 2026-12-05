@@ -117,6 +117,11 @@ public final class FlueView {
         return new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
     }
 
+    /** Whether it has anything to draw this frame. */
+    static boolean showing(Minecraft mc) {
+        return (holding(mc) || ClientState.fluesPinned()) && !ClientState.flues().isEmpty();
+    }
+
     static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc) {
         if (!holding(mc) && !ClientState.fluesPinned()) return;
         List<FlueViewPayload.Step> all = ClientState.flues();

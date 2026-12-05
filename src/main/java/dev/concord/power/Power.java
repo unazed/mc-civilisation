@@ -290,7 +290,7 @@ public final class Power {
             if (rope) {
                 // A rope: the pulley at its far end, 1:1.
                 q = Ropes.partner(level, c);
-                if (q == null || !level.isLoaded(q) || !(kinetic(level, q) instanceof PulleyBlock)) continue;
+                if (q == null || !level.isLoaded(q) || !(kinetic(level, q) instanceof PulleyBlock) || !c.equals(Ropes.partner(level, q))) continue;
                 r = 1;
             } else {
                 Direction far = cp.input(s).getOpposite();

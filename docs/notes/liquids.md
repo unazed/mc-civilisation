@@ -52,7 +52,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - What rebuilds: placing or breaking a pipe, port, tank, pump, intake, well head or channel (guarded
   with `old.is(this)`, so property changes don't), an anchor loading or unloading, a pump turned, a
   valve stepped, a side opened or shut, a tank set to run over, and a cell an end could spill into
-  going open to shut or back (`Liquids.neighbour`, from `PipeBlock.updateShape`, asks the networks
+  going open to shut or back (`Liquids.neighbour`, from `PipeBlock.updateShape` and
+  `ChannelBlock.updateShape` for what's beside a channel's open side, asks the networks
   beside the cell, each of which keeps what it found there: crops, farmland and flowing water beside
   a pipe don't). An intake's depth is read again each second and only moves its node's pressure; it
   rebuilds only when it goes dry or gets wet. Anything new that changes a network calls

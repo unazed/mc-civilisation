@@ -60,9 +60,13 @@ public final class WorldOverlay {
 
         if (onTop) {
             // Everything from here is drawn over the world: with the depth cleared, no shader setup
-            // (Sodium, Iris) can sort it behind a block. The hand clears depth again for itself.
-            com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            // (Sodium, Iris) can sort it behind a block. The hand clears depth again for itself. Only
+            // when there's something to draw: whatever else draws after the level keeps the depth.
             ItemStack tool = heldTool(mc);
+            if (!tool.isEmpty() || !ClientState.highlighted().isEmpty() || !ClientState.traced().isEmpty()
+                    || StressView.showing(mc) || FlueView.showing(mc)) {
+                com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            }
             if (!tool.isEmpty()) {
                 drawMarks(pose, buffers, tool, dim, mc);
             }

@@ -84,8 +84,13 @@ neoForge {
             // Print Concord's events (founding, meals, villagers...) to operators' chat. Off with -PdebugChat=false.
             systemProperty 'concord.debugChat', (project.findProperty('debugChat') ?: 'true').toString()
             // A debug port on this machine only, for `gradlew hotswap` (tools/hotswap). Off with -PhotSwap=false.
+            // Left off when the port's taken (another client running, a debugger): the game still starts.
+            def debugPort = (project.findProperty('debugPort') ?: '5005').toString() as int
+            boolean portFree = true
+            try { new ServerSocket(debugPort, 0, InetAddress.getLoopbackAddress()).close() } catch (IOException ignored) { portFree = false }
             if ((project.findProperty('hotSwap') ?: 'true').toString() != 'false') {
-                jvmArgument "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${project.findProperty('debugPort') ?: '5005'}"
+                if (portFree) jvmArgument "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${debugPort}"
+                else logger.warn("Port ${debugPort} is taken: this client starts without hot swap")
             }
         }
 

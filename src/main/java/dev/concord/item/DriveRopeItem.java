@@ -30,6 +30,7 @@ public class DriveRopeItem extends Item {
             return InteractionResult.PASS;
         }
         if (!(context.getLevel() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
+        if (dev.concord.settlement.ClaimProtection.denied(player, level, context.getClickedPos())) return InteractionResult.FAIL;
         boolean done = player.isShiftKeyDown() ? Ropes.unstring(level, context.getClickedPos(), player)
                 : Ropes.use(level, context.getClickedPos(), player);
         return done ? InteractionResult.sidedSuccess(false) : InteractionResult.PASS;

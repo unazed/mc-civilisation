@@ -79,7 +79,9 @@ must be easy to spot. All numbers are placeholders.
   journal, both strands' pull: 1.6 N·m at 800 N, 6.4 at 3200; a rebuild picks a new setting up).
   Past `Rope.SAFE` (4 kN) on its tight side the rope wears (`Rope.wear`: 10% over wears it through in
   5 minutes, twice the limit in 30 s), checked on the owner at `POWER_CHECK`; worn through it snaps,
-  dropping its items less one. A new rope starts unworn. The tachometer shows strung, both sides,
+  dropping its items less one; a rope whose far pulley went while the owner was unloaded is found
+  then too, and comes down. Stacked pulleys hang their rope straight, so it's checked for floors
+  between them. A new rope starts unworn. The tachometer shows strung, both sides,
   the slip limit and wear. So strung for the load it carries is the sweet spot: up to 2000 N the
   tight side can't pass 4 kN however it's loaded (it slips first, at 1.8 × strung).
 - `WallBearingBlock`: the only way power crosses a room's wall (see rooms.md).

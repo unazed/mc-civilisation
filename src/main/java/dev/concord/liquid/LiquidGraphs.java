@@ -339,6 +339,13 @@ final class LiquidGraphs {
                 for (int i = 0; i < 6; i++) if (Cells.open(cell.sides(), i)) ask.accept(Cells.side(c, i));
             });
             pumps.forEach((c, pm) -> ask.accept(Cells.step(c, pm.out())));
+            // And what's beside a channel's open sides (its ends spill there while it's open): so a crop
+            // growing or farmland drying there is no rebuild, only a block shutting it or taken away.
+            for (long c : channelCells) {
+                BlockState cs = level.getBlockState(pos(c));
+                if (!(cs.getBlock() instanceof ChannelBlock)) continue;
+                for (Direction d : Direction.Plane.HORIZONTAL) if (ChannelBlock.opens(cs, d)) ask.accept(pos(c).relative(d).asLong());
+            }
             n.opens.putAll(opens);
             StringBuilder over = new StringBuilder();
             new TreeMap<>(tanks).forEach((c, t) -> over.append(t.overflows() ? 'O' : 'F'));

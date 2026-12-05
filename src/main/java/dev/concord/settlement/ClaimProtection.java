@@ -39,6 +39,11 @@ public final class ClaimProtection {
         }
     }
 
+    /** Whether a player may not change this block (a claim of a settlement they can't build in); tells them so. Server side. */
+    public static boolean denied(net.minecraft.world.entity.player.Player who, Level level, BlockPos pos) {
+        return who instanceof ServerPlayer player && denied(player, level, pos);
+    }
+
     private static boolean denied(ServerPlayer player, Level level, BlockPos pos) {
         if (level.getServer() == null) {
             return false;

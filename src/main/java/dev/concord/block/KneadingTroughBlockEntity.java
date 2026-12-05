@@ -170,8 +170,8 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
         Batches.Spec spec = spec();
         var was = new Batches.State(new int[]{count(FLOUR)}, new int[]{count(DOUGH)}, 0, 0, progress);
         // No further than the water lets it: a batch at a time past what it holds.
-        int most = perBatch() <= 0 ? Integer.MAX_VALUE : (int) Math.floor(water / perBatch() + 1e-9);
-        var now = Batches.run(was, spec, Math.min(HOLDS, count(DOUGH) + most), ticks, 0);
+        int room = perBatch() <= 0 ? HOLDS : Math.min(HOLDS, count(DOUGH) + (int) Math.floor(water / perBatch() + 1e-9));
+        var now = Batches.run(was, spec, room, ticks, 0);
         int made = now.out()[0] - was.out()[0];
         if (made == 0 && now.progress() == was.progress() && now.in()[0] == was.in()[0]) return;
         water = Math.max(0, water - made * perBatch());

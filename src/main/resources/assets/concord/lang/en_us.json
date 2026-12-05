@@ -1305,6 +1305,7 @@
   "concord.pipe.valve": "Valve %s%% open",
   "item.concord.wrench": "Wrench",
   "concord.wrench.tip": "Use: open or shut the side picked on the grid, or turn to face it · sneaking, use and hit: step a valve, damper or rope's tension up and down",
+  "concord.wrench.turn_built": "Take its paddles or sails down before turning it",
   "concord.wrench.turn_blocked": "Something's in the way of turning it there",
   "concord.tank.overflow.on": "Runs over when full",
   "concord.tank.overflow.off": "Shuts when full",
