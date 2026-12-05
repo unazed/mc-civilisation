@@ -243,7 +243,11 @@ public final class Boiler {
         if (in.valve() > 0) vented += vent(d, in.valve());
         // The crown: at the water's temperature while it's covered; once dry, the fire heats it.
         if (in.exposed()) {
-            d.crown += (in.dry() - CROWN_LOSS * (d.crown - d.kelvin())) * dt / CROWN_HEAT;
+            // What the hot crown gives the steam and iron round it is the drum's (it was lost before).
+            double given = CROWN_LOSS * (d.crown - d.kelvin()) * dt;
+            d.crown += (in.dry() * dt - given) / CROWN_HEAT;
+            d.heat += given;
+            d.settle();
             d.crown = Math.max(d.crown, d.kelvin());
         } else {
             d.crown = d.kelvin();

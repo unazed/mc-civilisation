@@ -168,4 +168,14 @@ class BoilerTest {
         d.settle();
         assertEquals(Boiler.saturation(d.kelvin()) - Fluid.ATMOSPHERE, d.gauge(), 2000);
     }
+
+    @Test
+    void heatOnADryCrownEndsUpInTheDrum() {
+        Boiler.Drum d = Boiler.Drum.of(1, 26, 0, Boiler.ZERO + 15);
+        double before = d.heat + d.crown * Boiler.CROWN_HEAT, dry = 50e3, seconds = 600;
+        for (int i = 0; i < seconds; i++) Boiler.step(d, new Boiler.Inputs(0, dry, 0, 0, 0, 0, false, true), 1);
+        // Every joule the fire put on the crown is in the crown or the drum.
+        assertEquals(before + dry * seconds, d.heat + d.crown * Boiler.CROWN_HEAT, 1);
+        assertTrue(d.kelvin() > Boiler.ZERO + 15 + 1, "the drum never warmed: " + (d.kelvin() - Boiler.ZERO));
+    }
 }
