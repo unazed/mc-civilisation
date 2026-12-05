@@ -44,6 +44,8 @@ optional protection. Numbers are placeholders.
   hollow's floor; a wall plate: over its top). A plate under the hollow is wet with any water on
   it, one in a wall by the water up its side, one in the roof only when it's full. Heat onto plate above the
   water goes into the crown plate (20 kJ/K, losing 100 W/K to the steam) instead of the water.
+  The heat network weighs it against the water's temperature, so it takes only (fire − crown) /
+  (fire − water) of that, the rest going along the plate into the water: it never passes the fire.
   A fusible plug (an item used on the front; tin, 232 °C) melts when the crown passes that: the
   drum vents to the outside's pressure and every firebox against the shell is doused (out, and
   its grate too wet to light for 5 minutes). Fit a new plug.
@@ -65,8 +67,11 @@ optional protection. Numbers are placeholders.
 - Feed valves and steam valves are feeds in the liquid networks (`BoilerPortBlockEntity`,
   `liquid/BoilerPorts`): a reservoir standing for the drum, held each tick at the pressure at the
   valve (the drum's and the water over it), so no rebuild as the pressure changes. A feed valve is
-  a check valve into it, its float shut at 75% of the shell's height; a steam valve is a source of
-  steam at the drum's temperature, open while there's pressure. Valves have no cap of their own: they pass what the pressure across them and the pipes on them let through (the owner's call; it was 2 kg/s, and filling took minutes).
+  a check valve into it, its float shut at 75% of the shell's height (counting the water fed since the
+  drum's last step); a steam valve is a source of steam at the drum's temperature, open while there's
+  pressure. Valves have no cap of their own: they pass what the pressure across them and the pipes on
+  them let through (the owner's call; it was 2 kg/s, and filling took minutes), but a steam valve
+  never more a tick than the drum still holds (`drawable`), as the drum steps once a second.
 - Coal kindles easily, so a firebox cooled by a boiler keeps burning; anthracite can go out.
 - Screen (`client/BoilerScreen`, `BoilerView`, `HeatReadingPayload.BOILER`): pressure and
   temperature, safety valve, heat in, steam out, feed, shell and plug, the worst problem (hover:

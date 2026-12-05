@@ -91,7 +91,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - Valves in series add up: a run's loss is each part-open valve's 1/open² − 1 added together, each
   counted once (`PipeGraph`, through `sim/flows/Runs`, as flues' dampers). Before, a run took only
   its tightest valve, so two half-open valves in a row passed as much as one.
-- A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`).
+- A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`). Named
+  for what they'd be: the 25 and 50 mm drawn wrought-iron tube, the 100 mm a cast-iron main (weaker).
 - A network carried on unchanged now takes the intakes its flood found afresh: an intake set down
   dry beside one used to be missed for good (dry intakes aren't in the signature), and never joined
   when the water came.

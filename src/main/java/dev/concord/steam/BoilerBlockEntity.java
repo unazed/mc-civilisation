@@ -119,9 +119,13 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         return height() * WORKING;
     }
 
-    /** Whether its feed valves are open: a float, shut at the working level. */
+    /**
+     * Whether its feed valves are open: a float, shut at the working level. It counts the water fed
+     * since the drum's last step (once a second): a strong pump overfilled it before the drum caught up.
+     */
     public boolean feeding() {
-        return formed() && level() < working();
+        return formed() && shape != null
+                && Boiler.level((drum.water() + fedKg) / Boiler.WATER_DENSITY, shape.layers()) < working();
     }
 
     /** The pressure at one of its valves (Pa over the outside's): the drum's, and the water over it if it's under the water. */
@@ -280,6 +284,17 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         this.lost = lost;
     }
 
+    /** The hottest thing heating a plate from beside it (K): what Heat links it to, a firebox's inside. */
+    private double hottest(BlockPos plate) {
+        double most = 0;
+        for (Direction d : Direction.values()) {
+            if (level.getBlockEntity(plate.relative(d)) instanceof dev.concord.heat.HeatBody b && b != this) {
+                most = Math.max(most, b.temperature());
+            }
+        }
+        return most;
+    }
+
     @Override
     public void heated(double seconds) {
         if (!(level instanceof ServerLevel sl)) return;
@@ -298,7 +313,14 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
             double covered = covered(e.getKey(), water);
             if (covered < 1) exposed = true;
             wet += w * covered;
-            dry += w * (1 - covered);
+            // The heat network gave this as if the plate stood at the water's temperature; a dry crown
+            // hotter than that takes less, (fire − crown)/(fire − water) of it, and nothing once it's as
+            // hot as what heats it (it climbed past the fire's own temperature). The rest goes along the
+            // plate into the water.
+            double fire = hottest(e.getKey()), toCrown = 1;
+            if (fire > drum.kelvin()) toCrown = Math.max(0, Math.min(1, (fire - drum.crown) / (fire - drum.kelvin())));
+            dry += w * (1 - covered) * toCrown;
+            wet += w * (1 - covered) * (1 - toCrown);
         }
         heatIn = gross;
         flueHeat = 0;

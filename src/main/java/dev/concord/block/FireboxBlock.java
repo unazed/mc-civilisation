@@ -36,16 +36,24 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     /** A firebox beside it on that side: one grate (Grates), drawn as one box with no seam there. */
     public static final BooleanProperty NORTH = BlockStateProperties.NORTH, EAST = BlockStateProperties.EAST,
             SOUTH = BlockStateProperties.SOUTH, WEST = BlockStateProperties.WEST;
+    /**
+     * A firebox on the diagonal between a side and the next clockwise (north-east and on round): with
+     * both sides joined, the top's corner there is plain only if this is too; else it's the inside
+     * corner of an L, where the ring turns.
+     */
+    public static final BooleanProperty NE = BooleanProperty.create("ne"), SE = BooleanProperty.create("se"),
+            SW = BooleanProperty.create("sw"), NW = BooleanProperty.create("nw");
 
     public FireboxBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(LIT, false)
-                .setValue(NORTH, false).setValue(EAST, false).setValue(SOUTH, false).setValue(WEST, false));
+                .setValue(NORTH, false).setValue(EAST, false).setValue(SOUTH, false).setValue(WEST, false)
+                .setValue(NE, false).setValue(SE, false).setValue(SW, false).setValue(NW, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, LIT, NORTH, EAST, SOUTH, WEST);
+        builder.add(FACING, LIT, NORTH, EAST, SOUTH, WEST, NE, SE, SW, NW);
     }
 
     /** The property for a side (null for up and down). */
@@ -59,12 +67,40 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
         };
     }
 
-    /** A state with its sides joined as the fireboxes round it are. */
+    /** The corner between a side and the next clockwise from it (north: north-east). */
+    public static BooleanProperty corner(net.minecraft.core.Direction d) {
+        return switch (d) {
+            case NORTH -> NE;
+            case EAST -> SE;
+            case SOUTH -> SW;
+            case WEST -> NW;
+            default -> null;
+        };
+    }
+
+    /** The corner between two sides that meet, whichever way round they're given. */
+    private static BooleanProperty corner(net.minecraft.core.Direction a, net.minecraft.core.Direction b) {
+        return corner(a.getClockWise() == b ? a : b);
+    }
+
+    /** A state with its sides and corners joined as the fireboxes round it are. */
     public static BlockState joined(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             state = state.setValue(side(d), level.getBlockState(pos.relative(d)).getBlock() instanceof FireboxBlock);
+            state = state.setValue(corner(d), level.getBlockState(pos.relative(d).relative(d.getClockWise())).getBlock() instanceof FireboxBlock);
         }
         return state;
+    }
+
+    /** The fireboxes on its diagonals look again: updateShape only tells those beside it. */
+    private static void corners(Level level, BlockPos pos) {
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos q = pos.relative(d).relative(d.getClockWise());
+            BlockState s = level.getBlockState(q);
+            if (!(s.getBlock() instanceof FireboxBlock)) continue;
+            BlockState now = joined(level, q, s);
+            if (now != s) level.setBlock(q, now, 3);
+        }
     }
 
     @Override
@@ -82,14 +118,20 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         BlockState out = state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
-        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) out = out.setValue(side(rotation.rotate(d)), state.getValue(side(d)));
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            out = out.setValue(side(rotation.rotate(d)), state.getValue(side(d)))
+                    .setValue(corner(rotation.rotate(d), rotation.rotate(d.getClockWise())), state.getValue(corner(d)));
+        }
         return out;
     }
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         BlockState out = state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
-        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) out = out.setValue(side(mirror.mirror(d)), state.getValue(side(d)));
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            out = out.setValue(side(mirror.mirror(d)), state.getValue(side(d)))
+                    .setValue(corner(mirror.mirror(d), mirror.mirror(d.getClockWise())), state.getValue(corner(d)));
+        }
         return out;
     }
 
@@ -175,7 +217,10 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
-        if (!old.is(this)) dev.concord.heat.Flues.changed(level, pos);
+        if (!old.is(this)) {
+            dev.concord.heat.Flues.changed(level, pos);
+            corners(level, pos);
+        }
     }
 
     /** Broken: what it held falls out. */
@@ -189,5 +234,6 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
             dev.concord.heat.Flues.changed(level, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!state.is(newState.getBlock())) corners(level, pos);
     }
 }

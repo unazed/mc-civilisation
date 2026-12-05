@@ -17,6 +17,7 @@ import os
 ROOT = "src/main/resources/assets/concord"
 MODELS = os.path.join(ROOT, "models/block")
 DIRS = ["north", "east", "south", "west"]  # y = 90 turns each into the next
+CORNERS = ["ne", "se", "sw", "nw"]  # the corner between each side and the next
 
 
 def turn(d, k):
@@ -75,8 +76,10 @@ def blockstate():
         # The top's edge on this side, and its corner between this side and the next.
         parts.append(part("firebox_part_top_north_edge", {side: "false"}, k))
         parts.append(part("firebox_part_top_north_joined", {side: "true"}, k))
-        parts.append(part("firebox_part_top_corner_edge", {"OR": [{side: "false"}, {east: "false"}]}, k))
-        parts.append(part("firebox_part_top_corner_joined", {side: "true", east: "true"}, k))
+        # Plain only with fireboxes on both sides and the diagonal; else the ring (an L's inside corner turns it).
+        corner = CORNERS[k]
+        parts.append(part("firebox_part_top_corner_edge", {"OR": [{side: "false"}, {east: "false"}, {corner: "false"}]}, k))
+        parts.append(part("firebox_part_top_corner_joined", {side: "true", east: "true", corner: "true"}, k))
     write(os.path.join(ROOT, "blockstates/firebox.json"), {"multipart": parts})
 
 
