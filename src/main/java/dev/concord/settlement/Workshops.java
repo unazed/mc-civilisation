@@ -713,6 +713,12 @@ public final class Workshops {
     /** Where a worker stands to use a machine (beside it, inside the workshop's working space), or null. */
     public static Access.Destination stand(ServerLevel level, BlockPos controller, BlockPos machine) {
         var working = working(level, controller);
-        return working.isEmpty() ? null : Access.destination(level, machine, List.of(machine), working);
+        if (working.isEmpty()) return null;
+        // A grate is one machine at its lead's place, stoked from beside any of its fireboxes.
+        List<BlockPos> blocks = List.of(machine);
+        if (level.getBlockEntity(machine) instanceof dev.concord.block.FireboxBlockEntity f && f.grate().size() > 1) {
+            blocks = f.grate().stream().map(m -> m.getBlockPos()).toList();
+        }
+        return Access.destination(level, machine, blocks, working);
     }
 }

@@ -147,8 +147,15 @@ public class MachineMenu extends AbstractContainerMenu {
      * anyone; on its own, inside a settlement, only for those who may build there.
      */
     public static void open(ServerPlayer player, MachineBlockEntity machine, Kind kind) {
+        open(player, machine, kind, machine.getBlockPos());
+    }
+
+    /**
+     * Opened at a place (the block used: the claim's asked there, and the player must stay near it)
+     * on a machine whose slots may be another block's: a firebox in a grate opens its lead's.
+     */
+    public static void open(ServerPlayer player, MachineBlockEntity machine, Kind kind, BlockPos pos) {
         boolean locked = machine.attached();
-        BlockPos pos = machine.getBlockPos();
         if (!locked) {
             ConcordData data = ConcordData.get(player.server);
             Optional<Settlement> owner = data.claimOwner(SettlementService.dimensionId(player.serverLevel()), ChunkPos.asLong(pos));

@@ -25,10 +25,16 @@ public record FlueViewPayload(List<Step> steps, List<Joint> joints, boolean pinn
      * liquid), °C, its first carried share (%: smoke, salt), and for a liquid pipe its rating (Pa; 0
      * for a flue), which the view colours its pressure against.
      */
-    public record Values(float pascals, float flow, float celsius, float smoke, float rating) {
+    public record Values(float pascals, float flow, float celsius, float smoke, float rating, boolean steam) {
         public static final StreamCodec<ByteBuf, Values> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.FLOAT, Values::pascals, ByteBufCodecs.FLOAT, Values::flow,
-                ByteBufCodecs.FLOAT, Values::celsius, ByteBufCodecs.FLOAT, Values::smoke, ByteBufCodecs.FLOAT, Values::rating, Values::new);
+                ByteBufCodecs.FLOAT, Values::celsius, ByteBufCodecs.FLOAT, Values::smoke, ByteBufCodecs.FLOAT, Values::rating,
+                ByteBufCodecs.BOOL, Values::steam, Values::new);
+
+        /** Not steam (a flue's gas, a liquid). */
+        public Values(float pascals, float flow, float celsius, float smoke, float rating) {
+            this(pascals, flow, celsius, smoke, rating, false);
+        }
 
         public boolean liquid() {
             return rating > 0;

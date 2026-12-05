@@ -37,6 +37,11 @@ final class BoilerPorts {
             } else {
                 net.holdTemperature(reservoir, b.drum().kelvin());
                 net.valve(link, b.drum().gauge() > 0 ? 1 : 0);
+                // No more a tick than the drum still holds: its step is once a second, and the pipes
+                // drawing freely at its pressure all that second made steam it never had. Shut as
+                // tight as a cylinder's admission (EnginePorts), so the pressure can't push past it.
+                double most = Math.min(BoilerPortBlockEntity.MOST, b.drawable() / LiquidSteps.DT);
+                net.displacement(link, most, EnginePorts.STIFFNESS, 1e-3);
             }
         }
     }

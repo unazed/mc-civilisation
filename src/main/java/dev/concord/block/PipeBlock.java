@@ -94,6 +94,7 @@ public class PipeBlock extends ConduitBlock {
     public static boolean joins(BlockGetter level, BlockPos pos, Direction side) {
         BlockState o = level.getBlockState(pos.relative(side));
         if (o.getBlock() instanceof PumpBlock) return PumpBlock.inlet(o) == side.getOpposite() || PumpBlock.outlet(o) == side.getOpposite();
+        if (o.getBlock() instanceof dev.concord.steam.CylinderBlock) return dev.concord.steam.CylinderBlock.inlet(o).getAxis() == side.getAxis();
         if (o.getBlock() instanceof WellBlock) return side.getAxis() == Direction.Axis.Y;
         return o.getBlock() instanceof PipeBlock || o.getBlock() instanceof PipePortBlock || o.getBlock() instanceof TankBlock
                 || o.getBlock() instanceof IntakeBlock || o.getBlock() instanceof ChannelBlock;

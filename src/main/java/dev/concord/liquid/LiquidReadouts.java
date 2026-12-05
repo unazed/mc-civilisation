@@ -251,7 +251,6 @@ public final class LiquidReadouts {
             if (!close) continue;
             joints(level, n, near, range, max, joints);
             var net = n.b.net;
-            double rho = n.density();
             for (var e : n.b.path.entrySet()) {
                 int pipe = e.getKey();
                 List<Long> path = e.getValue();
@@ -260,8 +259,9 @@ public final class LiquidReadouts {
                 int up = flow >= 0 ? a : b;
                 boolean spill = n.b.spills.containsValue(pipe);
                 double pa = spill ? net.gauge(a) : Math.max(net.gauge(a), net.gauge(b)); // the worse end, against its rating
-                var v = new FlueViewPayload.Values((float) pa, (float) (flow / rho * 1000), (float) (net.temperature(up) - 273.15),
-                        (float) (net.share(up, 0) * 100), (float) Liquids.rating(n.b.bore.getOrDefault(pipe, 0.05)));
+                // L/s of a liquid, kg/h of steam (its density is no constant: dividing by it gave Infinity).
+                var v = new FlueViewPayload.Values((float) pa, (float) n.shown(flow), (float) (net.temperature(up) - 273.15),
+                        (float) (net.share(up, 0) * 100), (float) Liquids.rating(n.b.bore.getOrDefault(pipe, 0.05)), n.steam());
                 for (int i = 0; i + 1 < path.size() && out.size() < max; i++) {
                     out.add(new FlueViewPayload.Step(BlockPos.of(path.get(i)), BlockPos.of(path.get(i + 1)), v, i == (path.size() - 2) / 2, spill));
                 }

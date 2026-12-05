@@ -235,7 +235,7 @@ final class LiquidGraphs {
             final String fid = held == null ? "water" : held;
             Fluid fluid = Fluids.get(fid);
             // Liquids, and steam (a boiler's steam valve's); other gases go in flues.
-            if (fluid == null || fluid.gas() && fluid != Fluid.STEAM) continue;
+            if (fluid == null || fluid.gas() && !Fluid.STEAM.name().equals(fid)) continue; // by name: a data file can replace it
             if (!fid.equals("water")) intakeBlocks.clear(); // intakes give water
             if (fluid.gas()) tankBlocks.clear(); // an empty tank joins anything, but holds no steam
             // Tank columns: stacked tank cells, by their floor.

@@ -141,6 +141,7 @@ public final class Engines {
     private static void find(ServerLevel level, Grid g) {
         g.dirty = false;
         Map<BlockPos, Engine> was = new HashMap<>(g.engines);
+        Map<BlockPos, BlockPos> leadWas = new HashMap<>(g.leadOf);
         g.engines.clear();
         g.leadOf.clear();
         for (BlockPos bed : new ArrayList<>(g.beds)) {
@@ -156,8 +157,14 @@ public final class Engines {
             g.engines.put(lead, e);
             for (long b : f.beds()) g.leadOf.put(pos(b), lead);
         }
-        // Every bed's part is asked again: a lead may have changed.
-        for (BlockPos bed : g.beds) dev.concord.power.Power.changed(level, bed);
+        // A bed's part is asked again only where its lead, or whether its engine's whole, changed.
+        for (BlockPos bed : g.beds) {
+            BlockPos lead = g.leadOf.get(bed), before = leadWas.get(bed);
+            Engine now = lead == null ? null : g.engines.get(lead), then = before == null ? null : was.get(before);
+            boolean same = java.util.Objects.equals(lead, before) && (now == null) == (then == null)
+                    && (now == null || now.shape.formed() == then.shape.formed());
+            if (!same) dev.concord.power.Power.changed(level, bed);
+        }
     }
 
     /** A bed's part: the lead of a whole engine carries its drive. */

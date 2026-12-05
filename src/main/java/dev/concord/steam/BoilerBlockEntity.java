@@ -137,6 +137,11 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         fedKgK += kg * kelvin;
     }
 
+    /** The steam its valves may still draw before its next step (kg): what's in the drum, less what's gone this second. */
+    public double drawable() {
+        return Math.max(0, drum.steam() - drawnKg);
+    }
+
     public void drew(double kg) {
         if (kg > 0) drawnKg += kg;
     }

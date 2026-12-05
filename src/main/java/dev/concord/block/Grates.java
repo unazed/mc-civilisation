@@ -37,7 +37,7 @@ public final class Grates {
         Map<Long, List<FireboxBlockEntity>> found = FOUND.computeIfAbsent(level, l -> new HashMap<>());
         List<FireboxBlockEntity> g = found.get(f.getBlockPos().asLong());
         if (g != null) return g;
-        g = flood(level, f);
+        g = flood(level, f, found);
         for (FireboxBlockEntity m : g) found.put(m.getBlockPos().asLong(), g);
         return g;
     }
@@ -49,7 +49,15 @@ public final class Grates {
         if (found != null) found.clear();
     }
 
-    private static List<FireboxBlockEntity> flood(Level level, FireboxBlockEntity start) {
+    /**
+     * The grate from a start: face-joined fireboxes in its layer, up to MOST, none already in another
+     * grate (past MOST a layer is more than one, the same whoever asks first), and only those whose
+     * chunk has the start's claim (or both none): a firebox set against a settlement's from outside
+     * its claim isn't joined, so it can't become the lead and take the grate's fuel.
+     */
+    private static List<FireboxBlockEntity> flood(Level level, FireboxBlockEntity start, Map<Long, List<FireboxBlockEntity>> taken) {
+        java.util.function.LongFunction<Object> owner = claims(level);
+        Object mine = owner.apply(net.minecraft.world.level.ChunkPos.asLong(start.getBlockPos()));
         List<FireboxBlockEntity> out = new ArrayList<>();
         Set<BlockPos> seen = new HashSet<>();
         ArrayDeque<BlockPos> todo = new ArrayDeque<>();
@@ -60,7 +68,8 @@ public final class Grates {
             BlockPos p = todo.poll();
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos q = p.relative(d);
-                if (!seen.add(q) || !level.isLoaded(q)) continue;
+                if (!seen.add(q) || !level.isLoaded(q) || taken.containsKey(q.asLong())) continue;
+                if (!java.util.Objects.equals(owner.apply(net.minecraft.world.level.ChunkPos.asLong(q)), mine)) continue;
                 if (level.getBlockEntity(q) instanceof FireboxBlockEntity m && !m.isRemoved()) {
                     out.add(m);
                     todo.add(q);
@@ -70,5 +79,14 @@ public final class Grates {
         }
         out.sort(Comparator.comparingLong(m -> m.getBlockPos().asLong()));
         return List.copyOf(out);
+    }
+
+    /** Each chunk's claiming settlement's id (null: none), asked once a chunk. */
+    private static java.util.function.LongFunction<Object> claims(Level level) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel sl)) return c -> null;
+        var data = dev.concord.data.ConcordData.get(sl.getServer());
+        String dim = dev.concord.settlement.SettlementService.dimensionId(sl);
+        Map<Long, Object> seen = new HashMap<>();
+        return c -> seen.computeIfAbsent(c, k -> data.claimOwner(dim, k).map(s -> (Object) s.id()).orElse(""));
     }
 }

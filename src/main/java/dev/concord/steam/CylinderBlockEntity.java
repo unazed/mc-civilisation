@@ -14,19 +14,20 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class CylinderBlockEntity extends BlockEntity {
     private double demand, gauge, kelvin = dev.concord.sim.flows.Fluid.AMBIENT, back, taken;
-    private long seen = Long.MIN_VALUE;
+    private long seen = Long.MIN_VALUE, asked = Long.MIN_VALUE;
 
     public CylinderBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.CYLINDER_ENTITY.get(), pos, state);
     }
 
-    /** What its strokes want (kg/s). */
+    /** What its strokes want (kg/s): nothing unless an engine asked this tick or the last (one it's left lets nothing through). */
     public double demand() {
-        return demand;
+        return level != null && level.getGameTime() - asked <= 1 ? demand : 0;
     }
 
     void demand(double kgPerSecond) {
         demand = Math.max(0, kgPerSecond);
+        if (level != null) asked = level.getGameTime();
     }
 
     /** After a steam network's step: the inlet's gauge pressure (Pa) and temperature (K), the exhaust's gauge pressure (Pa), and what went through (kg/s). */
