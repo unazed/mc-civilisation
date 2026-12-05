@@ -142,3 +142,14 @@ ends "All N required tests passed". In the game, `/test runall`.
 - `/concord trace`, `/concord forecast export|run`.
 
 See the README's list for the rest.
+
+## Hot swap
+
+`runClient` opens a debug port on 127.0.0.1:5005 (`-PhotSwap=false` leaves it shut, `-PdebugPort`
+moves it) and copies its classes to `build/hotswap/running` as it starts. `gradlew hotswap` compiles,
+compares against that copy, redefines the changed classes the game has loaded and copies them in
+(`tools/hotswap/HotSwap.java`, JDI). Only method bodies swap: a class that gained or lost a field or
+method (a new lambda is a new method), or changed its supertypes, is listed as needing a restart, as
+do registries, statics, payloads and mixins. Running code finishes the old body; the next call runs
+the new one. From a worktree: `gradlew hotswap -PhotswapGame=D:/Projects/mc-civilisation` (the
+checkout the game was launched from). Assets: `processResources` then F3+T; data (recipes): `/reload`.

@@ -83,6 +83,10 @@ neoForge {
             systemProperty 'concord.freshWorld', (project.hasProperty('freshWorld') && project.findProperty('freshWorld') != 'false').toString()
             // Print Concord's events (founding, meals, villagers...) to operators' chat. Off with -PdebugChat=false.
             systemProperty 'concord.debugChat', (project.findProperty('debugChat') ?: 'true').toString()
+            // A debug port on this machine only, for `gradlew hotswap` (tools/hotswap). Off with -PhotSwap=false.
+            if ((project.findProperty('hotSwap') ?: 'true').toString() != 'false') {
+                jvmArgument "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${project.findProperty('debugPort') ?: '5005'}"
+            }
         }
 
         server {
@@ -311,5 +315,36 @@ idea {
     module {
         downloadSources = true
         downloadJavadoc = true
+    }
+}
+
+// Hot swap: `gradlew hotswap` compiles and pushes changed method bodies into the running client
+// (launched with runClient, which opens a debug port on 127.0.0.1). A class whose shape changed (a
+// field, a method, its supertypes) still needs a restart, as do registries, statics and mixins. From
+// a worktree, point it at the game's checkout: -PhotswapGame=D:/Projects/mc-civilisation.
+def hotswapRunning = layout.buildDirectory.dir('hotswap/running')
+tasks.matching { it.name == 'runClient' }.configureEach {
+    doFirst {
+        // What the game runs, as it starts: hotswap compares against this.
+        project.sync {
+            from sourceSets.main.output.classesDirs
+            into hotswapRunning
+        }
+    }
+}
+tasks.register('hotswap', Exec) {
+    group = 'concord'
+    description = 'Pushes changed method bodies into the running client (-PhotswapGame=<its checkout>, -PdebugPort)'
+    dependsOn 'compileJava'
+    def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    def game = file((project.findProperty('hotswapGame') ?: projectDir).toString())
+    workingDir = projectDir
+    ignoreExitValue = true
+    doFirst {
+        executable = launcher.get().executablePath.asFile.absolutePath
+        args 'tools/hotswap/HotSwap.java', (project.findProperty('debugPort') ?: '5005').toString(),
+                layout.buildDirectory.dir('classes/java/main').get().asFile.absolutePath,
+                new File(game, 'build/hotswap/running').absolutePath,
+                new File(game, 'build/classes/java/main').absolutePath
     }
 }
