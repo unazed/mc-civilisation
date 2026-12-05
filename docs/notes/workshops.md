@@ -16,7 +16,8 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
 - Recipes are JSON, `data/<ns>/concord/recipe/*.json` (the same shape as `chains.json`), loaded by
   `settlement/Processes`: machine, inputs, outputs (fractional counts allowed), and an effort:
   WORKER (hours of standard work), HEAT (joules at a temperature), BURN (kg of fuel), ROTATION
-  (joules).
+  (joules). Also "fluids": litres of a fluid a batch (`Recipe.Liquid`, `litres`), apart from the
+  items: they come from tanks, never stockpiles, so Flow and the chains don't see them.
 - One batch engine for every machine, `sim/process/Batches`; `Recipe.spec()` turns a recipe into
   its batch.
 - Machines hold their own stock as block entities (`block/MachineBlockEntity`): the Quern
@@ -27,7 +28,10 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
 - The quern: by hand, or by a shaft from below (never both). Powered, it puts 300 N·m of friction
   on the network while it has milling to do and nobody turns it (`milling_powered.json`, 1200 J a
   wheat). Its flour is then credited no labour.
-- The oven: bakes on a firebox's heat (heat.md).
+- The oven: bakes on a firebox's heat (heat.md). Dough takes 0.5 L of water a loaf (`baking.json`):
+  it holds up to 4 L, topped up each second from fresh water (`Thirst.FRESH`) in tanks against it or
+  in its workshop's working space or against that (`Workshops.tanks`, looked for every 10 s), and
+  short of a loaf's water it doesn't bake. The workshop screen's problems say so ("dry").
 - The stamp battery (`StampBatteryBlock`, after Mining): a horizontal camshaft, 750 N·m while
   crushing, shaft only. Six crushing recipes (`crushing_*.json`) and their products
   (`ConcordRegistry.CRUSHED`); its input is the tagged group `#concord:crushables`.

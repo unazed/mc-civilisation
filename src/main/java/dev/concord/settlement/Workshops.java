@@ -52,6 +52,18 @@ public final class Workshops {
         return cells;
     }
 
+    /** The tanks a workshop's machines draw water from: in its working space or against it. */
+    public static List<BlockPos> tanks(ServerLevel level, BlockPos controller) {
+        java.util.Set<BlockPos> found = new java.util.LinkedHashSet<>();
+        for (long c : working(level, controller)) {
+            BlockPos p = new BlockPos(RoomScanner.unpackX(c), RoomScanner.unpackY(c), RoomScanner.unpackZ(c));
+            for (BlockPos q : new BlockPos[]{p, p.north(), p.south(), p.east(), p.west(), p.above(), p.below()}) {
+                if (level.isLoaded(q) && level.getBlockEntity(q) instanceof dev.concord.block.TankBlockEntity) found.add(q);
+            }
+        }
+        return List.copyOf(found);
+    }
+
     /** The machines of the workshop at pos: in its working space or lining it. */
     public static List<BlockPos> machines(ServerLevel level, BlockPos controller) {
         var space = working(level, controller);
@@ -273,7 +285,14 @@ public final class Workshops {
                 bearings.add(p.getX() + " " + p.getY() + " " + p.getZ() + "|" + Math.round(w));
             }
         }
-        var header = new dev.concord.network.WorkshopViewPayload.Header(at.size(), (float) in, bearings, flow.problems());
+        List<String> problems = new ArrayList<>(flow.problems());
+        for (BlockPos p : at) {
+            if (level.getBlockEntity(p) instanceof dev.concord.block.OvenBlockEntity o && o.dry()) {
+                problems.add("dry:concord:oven");
+                break;
+            }
+        }
+        var header = new dev.concord.network.WorkshopViewPayload.Header(at.size(), (float) in, bearings, problems);
         return new dev.concord.network.WorkshopViewPayload(controller, data.structureName(dim, controller), s.map(x -> x.name()).orElse(""),
                 header, nodes, links, staff(level, data, s.orElse(null), controller));
     }

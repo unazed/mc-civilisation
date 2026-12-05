@@ -18,7 +18,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * An oven's stock and work (slice 2 of heat): flour in, bread out, baked on heat from a firebox it
  * touches. It has a temperature (Heat); at or above its recipe's (180 °C) and with flour and room it
  * bakes, the loaves taking heat as they go (more the hotter it is), a loaf done when it's had its
- * recipe's heat. On its own or as a workshop's machine alike. Numbers are placeholders.
+ * recipe's heat. The dough takes water too (the recipe's litres a loaf): it keeps a few litres,
+ * topped up each second from fresh water in tanks against it or in its workshop's space or against
+ * that, and without a loaf's worth it doesn't bake. On its own or as a workshop's machine alike.
+ * Numbers are placeholders.
  */
 public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev.concord.structure.Machine {
     public static final int FLOUR = 0, BREAD = 1;
@@ -29,6 +32,12 @@ public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev
     private static final double MIN_C = 180;
 
     private double temperature = Double.NaN, progress, draw;
+    /** The water it holds for dough (L), and the most it holds. */
+    private double water;
+    private static final double WATER_HOLDS = 4;
+    /** The tanks it draws from, looked for again every ten seconds. */
+    private java.util.List<BlockPos> tanks = java.util.List.of();
+    private long tanksAt = -1;
     private final Readings readings = new Readings(1);
 
     private final ContainerData data = new ContainerData() {
@@ -114,9 +123,45 @@ public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev
         return LOSS;
     }
 
+    /** A loaf's water (L) by its recipe; 0 if it takes none. */
+    private static double perLoaf() {
+        return dev.concord.settlement.Processes.litres("concord:oven", Recipe.Kind.HEAT, "water");
+    }
+
+    /** Short of a loaf's water: it can't bake. */
+    public boolean dry() {
+        double need = perLoaf();
+        return need > 0 && water < need - 1e-9;
+    }
+
+    /** The water it holds for dough (L). */
+    public double water() {
+        return water;
+    }
+
+    /** Fills up from the tanks it draws from (fresh water only). */
+    private void topUp() {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel sl) || perLoaf() <= 0 || water >= WATER_HOLDS - 0.01) return;
+        long now = sl.getGameTime();
+        if (tanksAt < 0 || now < tanksAt || now - tanksAt >= 200) {
+            tanksAt = now;
+            java.util.Set<BlockPos> found = new java.util.LinkedHashSet<>();
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos q = worldPosition.relative(d);
+                if (sl.isLoaded(q) && sl.getBlockEntity(q) instanceof TankBlockEntity) found.add(q);
+            }
+            BlockPos shop = workshop();
+            if (shop != null) found.addAll(dev.concord.settlement.Workshops.tanks(sl, shop));
+            tanks = java.util.List.copyOf(found);
+        }
+        if (tanks.isEmpty()) return;
+        // Fresh water's a kilogram a litre near enough.
+        water += dev.concord.liquid.LiquidStores.drawFresh(sl, tanks, dev.concord.sim.Thirst.FRESH, WATER_HOLDS - water);
+    }
+
     private boolean baking() {
         Batches.Spec s = spec();
-        return temperature() - 273.15 >= minimum() && Batches.ready(
+        return !dry() && temperature() - 273.15 >= minimum() && Batches.ready(
                 new Batches.State(new int[]{count(FLOUR)}, new int[]{count(BREAD)}, 0, 0, progress), s, HOLDS);
     }
 
@@ -134,11 +179,13 @@ public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev
 
     @Override
     public void heated(double seconds) {
+        topUp();
         boolean on = draw > 0;
         if (on) {
             var was = new Batches.State(new int[]{count(FLOUR)}, new int[]{count(BREAD)}, 0, 0, progress);
             var now = Batches.run(was, spec(), HOLDS, draw * seconds, 0);
             int made = now.out()[0] - was.out()[0];
+            water = Math.max(0, water - made * perLoaf());
             if (level != null) {
                 dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:flour", true, was.in()[0] - now.in()[0]);
                 dev.concord.settlement.Workshops.counted(level, worldPosition, "minecraft:bread", false, made);
@@ -245,6 +292,7 @@ public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev
         super.saveAdditional(tag, registries);
         if (!Double.isNaN(temperature)) tag.putDouble("temperature", temperature);
         tag.putDouble("progress", progress);
+        tag.putDouble("water", water);
     }
 
     @Override
@@ -252,5 +300,6 @@ public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev
         super.loadAdditional(tag, registries);
         if (tag.contains("temperature")) temperature = tag.getDouble("temperature");
         progress = tag.getDouble("progress");
+        water = tag.getDouble("water");
     }
 }

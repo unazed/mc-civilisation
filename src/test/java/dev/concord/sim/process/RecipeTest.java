@@ -34,6 +34,17 @@ class RecipeTest {
     }
 
     @Test
+    void aRecipeReadsTheLiquidsItTakesApartFromItsItems() throws Exception {
+        Recipe bread = file("baking");
+        assertEquals(0.5, bread.litres("water"), 0);
+        assertEquals(0, bread.litres("brine"), 0);
+        assertEquals(1, bread.inputs().size()); // the flour: water's no item
+        assertEquals(0, file("milling").litres("water"), 0);
+        assertThrows(IllegalArgumentException.class, () -> Recipe.parse("x:d", """
+                {"machine": "m", "fluids": [{"fluid": "water", "litres": 0}], "effort": {"kind": "heat", "amount": 1}}"""));
+    }
+
+    @Test
     void aBrokenRecipeSaysWhy() {
         assertThrows(IllegalArgumentException.class, () -> Recipe.parse("x:a", "{\"machine\": \"m\", \"effort\": {\"kind\": \"worker\", \"amount\": 0}}"));
         assertThrows(IllegalArgumentException.class, () -> Recipe.parse("x:b", "{\"machine\": \"m\", \"effort\": {\"kind\": \"magic\", \"amount\": 1}}"));

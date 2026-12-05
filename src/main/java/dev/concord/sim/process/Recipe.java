@@ -14,10 +14,20 @@ import java.util.Map;
  * a batch takes. Effort is in its kind's own unit: WORKER hours of standard work (a better worker
  * gets through it faster), HEAT joules of heat taken in at or above a temperature (°C, the effort's
  * "temperature"), ROTATION joules taken off the shaft (torque × angle), BURN kg of fuel burnt (a
- * firebox: the fuel is its import, from Fuel's group).
+ * firebox: the fuel is its import, from Fuel's group). Liquids a batch takes ("fluids": litres of a
+ * fluid, by its id in Fluids) are apart from the items: they come from tanks, never stockpiles, so
+ * nothing that plans items (Flow, the chains) sees them.
  */
-public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> outputs, Effort effort) {
+public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> outputs, Effort effort, List<Liquid> fluids) {
+    public Recipe(String id, String machine, List<Stack> inputs, List<Stack> outputs, Effort effort) {
+        this(id, machine, inputs, outputs, effort, List.of());
+    }
+
     public record Stack(String item, double count) {
+    }
+
+    /** So many litres of a fluid a batch. */
+    public record Liquid(String fluid, double litres) {
     }
 
     public enum Kind { WORKER, HEAT, ROTATION, BURN }
@@ -44,7 +54,21 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
         double amount = number(em.get("amount"), id + ": effort amount");
         if (!(amount > 0)) throw new IllegalArgumentException(id + ": effort must be more than 0");
         double temperature = em.containsKey("temperature") ? number(em.get("temperature"), id + ": effort temperature") : Double.NaN;
-        return new Recipe(id, machine, stacks(m.get("inputs"), id), stacks(m.get("outputs"), id), new Effort(kind, amount, temperature));
+        return new Recipe(id, machine, stacks(m.get("inputs"), id), stacks(m.get("outputs"), id), new Effort(kind, amount, temperature),
+                liquids(m.get("fluids"), id));
+    }
+
+    private static List<Liquid> liquids(Object v, String id) {
+        List<Liquid> out = new ArrayList<>();
+        if (v == null) return out;
+        if (!(v instanceof List<?> l)) throw new IllegalArgumentException(id + ": fluids must be a list");
+        for (Object o : l) {
+            if (!(o instanceof Map<?, ?> s)) throw new IllegalArgumentException(id + ": a fluid must be an object");
+            double litres = number(s.get("litres"), id + ": litres");
+            if (!(litres > 0)) throw new IllegalArgumentException(id + ": litres must be more than 0");
+            out.add(new Liquid(string(s, "fluid", id), litres));
+        }
+        return List.copyOf(out);
     }
 
     private static String string(Map<?, ?> m, String key, String id) {
@@ -80,6 +104,12 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
     public static Recipe of(Collection<Recipe> all, String machine, Kind kind) {
         for (Recipe r : all) if (r.machine().equals(machine) && r.effort().kind() == kind) return r;
         return null;
+    }
+
+    /** How many litres of a fluid a batch takes, 0 if none. */
+    public double litres(String fluid) {
+        for (Liquid l : fluids) if (l.fluid().equals(fluid)) return l.litres();
+        return 0;
     }
 
     /** How much of an item a recipe takes, 0 if none. */

@@ -311,6 +311,7 @@ public class WorkshopScreen extends KitScreen {
                         rate(Double.parseDouble(p[2].substring(cut + 1))));
             }
             case "idle" -> Component.translatable("concord.screen.workshop.problem.idle", blockName(p[1] + ":" + p[2]));
+            case "dry" -> Component.translatable("concord.screen.workshop.problem.dry", blockName(p[1] + ":" + p[2]));
             default -> Component.literal(code);
         };
     }

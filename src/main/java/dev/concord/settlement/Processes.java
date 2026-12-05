@@ -64,6 +64,12 @@ public final class Processes {
         return fallback;
     }
 
+    /** The litres of a fluid a machine's batch takes for an effort kind (0: none, or no recipe). */
+    public static double litres(String machine, Recipe.Kind kind, String fluid) {
+        for (Recipe r : recipes) if (r.machine().equals(machine) && r.effort().kind() == kind) return r.litres(fluid);
+        return 0;
+    }
+
     /** The bakehouse's numbers, from its quern's and oven's recipes. */
     public static Baking.Rules baking() {
         return baking;

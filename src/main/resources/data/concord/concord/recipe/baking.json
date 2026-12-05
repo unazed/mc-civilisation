@@ -6,6 +6,12 @@
       "count": 3
     }
   ],
+  "fluids": [
+    {
+      "fluid": "water",
+      "litres": 0.5
+    }
+  ],
   "outputs": [
     {
       "item": "minecraft:bread",

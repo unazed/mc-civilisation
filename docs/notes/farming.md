@@ -103,5 +103,6 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
 
 ### Later
 
-Water in baking, field crates. Fertility (the owner's someday pile, not designed): nutrients a crop
-uses up, given back by fallow years, rotation or manure; the probe would show it. (Drinking water at the Town Hall is built: economy.md.)
+Fertility (the owner's someday pile, not designed): nutrients a crop
+uses up, given back by fallow years, rotation or manure; the probe would show it. (Drinking water at the Town Hall
+and water in baking are built: economy.md, workshops.md.) Declined: field crates (stockpiles do that).
