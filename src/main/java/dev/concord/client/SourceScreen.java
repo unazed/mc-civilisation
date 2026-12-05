@@ -131,6 +131,12 @@ public class SourceScreen extends KitScreen {
         out.add(new Row(t("flow"), number(flowShown(view.rate()), view.liquid() ? 0.1 : 1, flowUnit(), "rate", view.liquid() ? 1 : 0.001)));
         out.add(new Row(t("pressure"), number(paShown(view.pascals()), 10, paUnit(), "pressure", view.liquid() ? 1000 : 1)));
         if (view.source()) out.add(new Row(t("temperature"), number(view.celsius(), 5, "°C", "celsius", 1)));
+        // What its fluid can carry, a row each (none for one that carries nothing).
+        for (SourceViewPayload.Carried c : view.carried()) {
+            String name = Component.translatable("concord.carried." + c.name()).getString();
+            name = name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+            out.add(new Row(name, number(c.share() * 100, 0.5, "%", "carry", 0.01, c.name())));
+        }
         return out;
     }
 
@@ -158,6 +164,11 @@ public class SourceScreen extends KitScreen {
      * box to type one. shown and step are in the unit shown; scale turns that into what's sent.
      */
     private Cell number(double shown, double step, String unit, String field, double scale) {
+        return number(shown, step, unit, field, scale, "");
+    }
+
+    /** The same, sending a name with it (which carried thing it sets). */
+    private Cell number(double shown, double step, String unit, String field, double scale, String what) {
         String text = num(shown) + " " + unit;
         return new Cell() {
             public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
@@ -180,12 +191,12 @@ public class SourceScreen extends KitScreen {
             public void click(UiContext ui, Rect r, double mx, int button) {
                 if (mx < r.x() + END || mx > r.right() - END) {
                     int dir = mx < r.x() + END ? -1 : 1;
-                    send(field, (shown + dir * step * (Screen.hasShiftDown() ? 10 : 1)) * scale, "");
+                    send(field, (shown + dir * step * (Screen.hasShiftDown() ? 10 : 1)) * scale, what);
                     return;
                 }
                 edit.open(font, new Rect(r.x() + END, r.y(), r.w() - 2 * END, r.h()), num(shown), 12, typed -> {
                     try {
-                        send(field, Double.parseDouble(typed.trim().replace(',', '.')) * scale, "");
+                        send(field, Double.parseDouble(typed.trim().replace(',', '.')) * scale, what);
                     } catch (NumberFormatException ignored) {
                         // not a number: left as it was
                     }

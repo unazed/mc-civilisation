@@ -116,7 +116,9 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - `WellBlock`: a well head, a riser. Pipes join it only above and below, so a pump on top draws up
   through it.
 - Creative test gear (no recipes; `FeedBlock`, `FeedBlockEntity`, `sim/flows/Feed`): the liquid
-  source and liquid sink, and their gas twins on flues (heat.md). Each is a reservoir that never runs
+  source and liquid sink, and their gas twins on flues (heat.md). A source also sets what its fluid
+  carries, a row in its form for each of `Fluid.carries` (water: salt, 3.5 % is sea water; gases:
+  smoke), back to the fluid's own on changing fluid. Each is a reservoir that never runs
   dry or fills, joined one way to a small volume the pipes open toward it join (any face, as an
   intake). A flow (kg/s) and a pressure (Pa) are both set, as limits, like a bench supply's current
   and voltage: the link pushes its flow as the pump does (`Pumping.STIFFNESS`) with its relief valve

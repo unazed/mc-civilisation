@@ -24,19 +24,24 @@ public final class TestSources {
         if (be instanceof FeedBlockEntity f) {
             FeedBlock.Kind k = f.kind();
             double[] now = k.liquid ? dev.concord.liquid.Liquids.feedReading(level, pos) : dev.concord.heat.Flues.feedReading(level, pos);
+            List<SourceViewPayload.Carried> carried = new java.util.ArrayList<>();
+            if (k.source) for (String c : f.carries()) carried.add(new SourceViewPayload.Carried(c, (float) f.carried(c)));
             PacketDistributor.sendToPlayer(player, new SourceViewPayload(pos, k.ordinal(), f.fluid(),
                     k.liquid ? dev.concord.liquid.Fluids.liquids() : GASES, false, f.rate(), f.pascals(), f.celsius(),
-                    now == null ? 0 : (float) now[0], now == null ? 0 : (float) now[1]));
+                    now == null ? 0 : (float) now[0], now == null ? 0 : (float) now[1], carried));
         } else if (be instanceof HeatSourceBlockEntity h) {
             PacketDistributor.sendToPlayer(player, new SourceViewPayload(pos, SourceViewPayload.HEAT, "", List.of(), h.thermostat(),
-                    h.watts(), 0, h.celsius(), (float) h.giving(), (float) (h.temperature() - 273.15)));
+                    h.watts(), 0, h.celsius(), (float) h.giving(), (float) (h.temperature() - 273.15), List.of()));
         }
     }
 
     public static void act(ServerPlayer player, SourcePayload p) {
         if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.pos().getCenter()) > 16 * 16) return;
         var be = level.getBlockEntity(p.pos());
-        if (be instanceof FeedBlockEntity f) {
+        if (be instanceof FeedBlockEntity f && p.field().equals("carry")) {
+            if (!f.kind().source || !f.carries().contains(p.text())) return;
+            f.carry(p.text(), Double.isFinite(p.value()) ? p.value() : 0);
+        } else if (be instanceof FeedBlockEntity f) {
             boolean liquid = f.kind().liquid;
             String fluid = f.fluid();
             double rate = f.rate(), pa = f.pascals(), c = f.celsius();
