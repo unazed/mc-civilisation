@@ -17,7 +17,7 @@ public final class Fluids {
 
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static final String DIR = "concord/fluid";
-    private static final Map<String, Fluid> BUILT_IN = Map.of("water", Fluid.WATER, "air", Fluid.AIR, "flue", Fluid.FLUE);
+    private static final Map<String, Fluid> BUILT_IN = Map.of("water", Fluid.WATER, "air", Fluid.AIR, "flue", Fluid.FLUE, "steam", Fluid.STEAM);
     private static Map<String, Fluid> byId = BUILT_IN;
 
     public static void register(net.neoforged.bus.api.IEventBus bus) {

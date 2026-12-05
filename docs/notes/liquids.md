@@ -198,7 +198,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - A pipe's burst can pick no block when the over-pressure sits beside a pump, tank or port.
 - A boiler's feed and steam valves are feeds whose reservoir is held at the drum's pressure each tick
   (`BoilerPorts`; steam.md).
-- Still to come: cisterns, the solar still, fluid slots in machines, the washing table, steam pipes.
+- Steam networks share these pipes (steam.md: gas junctions, walls condensing).
+- Still to come: cisterns, the solar still, fluid slots in machines, the washing table.
 
 ## Discussed but not built
 

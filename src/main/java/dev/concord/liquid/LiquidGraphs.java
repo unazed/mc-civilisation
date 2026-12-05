@@ -224,8 +224,10 @@ final class LiquidGraphs {
             String held = found.fluid();
             final String fid = held == null ? "water" : held;
             Fluid fluid = Fluids.get(fid);
-            if (fluid == null || fluid.gas()) continue;
+            // Liquids, and steam (a boiler's steam valve's); other gases go in flues.
+            if (fluid == null || fluid.gas() && fluid != Fluid.STEAM) continue;
             if (!fid.equals("water")) intakeBlocks.clear(); // intakes give water
+            if (fluid.gas()) tankBlocks.clear(); // an empty tank joins anything, but holds no steam
             // Tank columns: stacked tank cells, by their floor.
             LiquidNet n = new LiquidNet();
             n.fluid = fid;

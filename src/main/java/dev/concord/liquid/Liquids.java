@@ -192,10 +192,11 @@ public final class Liquids {
         if (g.nets == null || now - g.built > REBUILD) rebuildAll(level, g);
         else if (!g.dirty.isEmpty() || !g.stale.isEmpty()) rebuildChanged(level, g);
         List<LiquidNet> nets = g.nets;
-        List<BlockPos> burst = new ArrayList<>();
+        Map<BlockPos, Boolean> burst = new java.util.LinkedHashMap<>(); // where a pipe bursts, and whether it held steam
         if (second) WellDraws.second(level);
         for (LiquidNet n : nets) {
             BoilerPorts.before(level, n);
+            SteamWalls.before(level, n);
             LiquidSteps.pump(level, n);
             n.b.net.step(LiquidSteps.DT);
             LiquidSteps.pushed(level, n);
@@ -207,11 +208,12 @@ public final class Liquids {
                 LiquidStores.writeBack(level, n);
                 LiquidSteps.channels(level, n);
                 LiquidReadouts.record(level, n);
+                SteamWalls.second(level, n);
                 if (WellDraws.wells(level, n) | LiquidSteps.intakes(level, n)) g.stale.add(n);
             }
             if (half) {
                 LiquidSteps.spills(level, n);
-                burst.addAll(LiquidSteps.bursts(n));
+                for (BlockPos p : LiquidSteps.bursts(n)) burst.put(p, n.steam());
             }
         }
         if (second) {
@@ -220,10 +222,15 @@ public final class Liquids {
             dev.concord.heat.Flues.sendView(level);
             WellDraws.record(level, g.anchors);
         }
-        for (BlockPos p : burst) {
+        for (BlockPos p : burst.keySet()) {
             if (!(level.getBlockState(p).getBlock() instanceof PipeBlock)) continue;
             level.playSound(null, p, net.minecraft.sounds.SoundEvents.ITEM_BREAK, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.5f);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 30, 0.3, 0.3, 0.3, 0.2);
+            if (burst.get(p)) { // steam: a cloud and its roar
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 40, 0.4, 0.4, 0.4, 0.15);
+                level.playSound(null, p, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, net.minecraft.sounds.SoundSource.BLOCKS, 1.5f, 0.6f);
+            } else {
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 30, 0.3, 0.3, 0.3, 0.2);
+            }
             level.destroyBlock(p, false);
             for (var pl : level.players()) if (pl.blockPosition().closerThan(p, 32)) pl.displayClientMessage(Component.translatable("concord.pipe.burst"), true);
         }

@@ -62,6 +62,9 @@ public final class LiquidReadouts {
             if (a != null) {
                 double litres = a[1] < 0 ? 0 : Math.abs(net.flow(a[1])) / rho * 1000;
                 double bore = a[1] < 0 ? 0.05 : n.b.bore.getOrDefault(a[1], 0.05);
+                if (n.steam()) return Component.translatable("concord.gauge.steam_pipe", name, String.format(Locale.ROOT, "%.1f", net.gauge(a[0]) / 1000),
+                        String.format(Locale.ROOT, "%.1f", a[1] < 0 ? 0 : n.shown(Math.abs(net.flow(a[1])))),
+                        String.format(Locale.ROOT, "%.0f", net.temperature(a[0]) - 273.15), Math.round(100 * Math.max(0, net.gauge(a[0])) / Liquids.rating(bore)));
                 return Component.translatable("concord.gauge.pipe", name, String.format(Locale.ROOT, "%.1f", net.gauge(a[0]) / 1000),
                         String.format(Locale.ROOT, "%.2f", litres), Math.round(100 * Math.max(0, net.gauge(a[0])) / Liquids.rating(bore)));
             }
@@ -111,7 +114,7 @@ public final class LiquidReadouts {
         for (long k : probes) {
             int node = (int) (k >> 32), pipe = (int) k;
             n.probes.computeIfAbsent(k, x -> new Readings(2)).add(hours, net.gauge(node) / 1000,
-                    pipe < 0 ? 0 : Math.abs(net.flow(pipe)) / rho * 1000);
+                    pipe < 0 ? 0 : n.shown(Math.abs(net.flow(pipe))));
         }
         for (var e : n.b.tank.entrySet()) {
             double[] io = inOut(n, e.getValue());
@@ -147,14 +150,15 @@ public final class LiquidReadouts {
             }
             var net = n.b.net;
             double bore = a[1] < 0 ? 0.05 : n.b.bore.getOrDefault(a[1], 0.05);
-            List<Float> nums = List.of((float) (net.gauge(a[0]) / 1000), (float) (a[1] < 0 ? 0 : Math.abs(net.flow(a[1])) / n.density() * 1000),
-                    (float) (100 * Math.max(0, net.gauge(a[0])) / Liquids.rating(bore)));
+            // A steam pipe adds a flag and its temperature (°C): its flow's kg/h, not L/s.
+            List<Float> nums = List.of((float) (net.gauge(a[0]) / 1000), (float) (a[1] < 0 ? 0 : n.shown(Math.abs(net.flow(a[1])))),
+                    (float) (100 * Math.max(0, net.gauge(a[0])) / Liquids.rating(bore)), n.steam() ? 1f : 0f, (float) (net.temperature(a[0]) - 273.15));
             List<HeatReadingPayload.Series> series = new ArrayList<>();
             var r = n.probes.get(LiquidNet.key(a[0], a[1]));
             if (r != null) {
                 float[][] h = r.snapshot();
                 series.add(line("pressure", 0xFF7FB4FF, "kPa", h[0], h[1]));
-                series.add(line("flow", 0xFFB0E0B0, "L/s", h[0], h[2]));
+                series.add(line("flow", 0xFFB0E0B0, n.steam() ? "kg/h" : "L/s", h[0], h[2]));
             }
             return new HeatReadingPayload(pos, level.getBlockState(pos).getBlock().getDescriptionId(), HeatReadingPayload.LIQUID, nums, series, open);
         }

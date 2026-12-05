@@ -43,6 +43,8 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
      * draws nothing: only heat makes a draught. Its heat is its own (1100 J/(kg·K)).
      */
     public static final Fluid FLUE = gas("flue", AIR_R, 2.5e-5, 1100, List.of("smoke"));
+    /** Steam (steam slice 3): water vapour, an ideal gas in the pipes (R = 461.5 J/(kg·K), about 2 kJ/(kg·K) at a boiler's temperatures). */
+    public static final Fluid STEAM = gas("steam", 461.5, 1.4e-5, 2010);
 
     /** Density at a pressure and temperature (a liquid's doesn't change). */
     public double density(double pressure, double temperature) {

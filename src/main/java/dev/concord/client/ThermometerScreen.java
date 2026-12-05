@@ -80,7 +80,11 @@ public class ThermometerScreen extends KitScreen {
         String now = String.format(Locale.ROOT, gas ? "%.0f Pa" : liquid ? "%.1f kPa" : "%.0f °C", r.num(0));
         g.drawString(font, now, b.right() - 6 - font.width(now), y, WHITE);
         y += 12;
-        Component line = liquid
+        boolean steam = liquid && r.nums().size() > 4 && r.num(3) > 0.5;
+        Component line = steam
+                ? Component.translatable("concord.gauge.steam_line", String.format(Locale.ROOT, "%.1f", r.num(1)), String.format(Locale.ROOT, "%.0f", r.num(4)),
+                String.format(Locale.ROOT, "%.0f", r.num(2)))
+                : liquid
                 ? Component.translatable("concord.gauge.liquid_line", String.format(Locale.ROOT, "%.2f", r.num(1)), String.format(Locale.ROOT, "%.0f", r.num(2)))
                 : gas
                 ? Component.translatable("concord.gauge.line", String.format(Locale.ROOT, "%.1f", r.num(1)), String.format(Locale.ROOT, "%.0f", r.num(2)),

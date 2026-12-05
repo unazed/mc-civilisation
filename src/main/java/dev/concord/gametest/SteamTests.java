@@ -54,4 +54,39 @@ public final class SteamTests {
             helper.succeed();
         });
     }
+
+    /**
+     * Steam in pipes: a hollow boiler with 300 kg of water at 150 °C, a steam valve in its roof and a
+     * pipe up from it open to the air. The drum blows steam out through it, and cools as it does.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 400)
+    public static void aBoilerBlowsSteamThroughAnOpenPipe(GameTestHelper helper) {
+        BlockPos front = new BlockPos(2, 3, 3), valve = new BlockPos(3, 4, 3), pipe = new BlockPos(3, 5, 3);
+        for (int x = 2; x <= 4; x++) for (int y = 2; y <= 4; y++) for (int z = 2; z <= 4; z++) {
+            if (x == 3 && y == 3 && z == 3) continue;
+            helper.setBlock(new BlockPos(x, y, z), ConcordRegistry.BOILER_SHELL.get().defaultBlockState());
+        }
+        helper.setBlock(front, ConcordRegistry.BOILER.get().defaultBlockState());
+        helper.setBlock(valve, ConcordRegistry.STEAM_VALVE.get().defaultBlockState());
+        Build.pipe(helper, pipe, Direction.DOWN, Direction.UP);
+        BoilerBlockEntity b = helper.getBlockEntity(front);
+        double[] was = new double[2];
+        helper.runAfterDelay(40, () -> {
+            // Heated already (the fire's part is the test above): 300 kg brought to 150 °C.
+            var d = b.drum();
+            d.fill(300, 273.15 + 100);
+            d.heat += (300 * dev.concord.sim.flows.Boiler.WATER_HEAT + d.metal) * 50;
+            d.settle();
+            was[0] = d.mass;
+            was[1] = d.gauge();
+        });
+        helper.runAfterDelay(240, () -> {
+            if (!b.formed()) helper.fail("not formed: " + (b.shape() == null ? "no shape" : b.shape().problems()));
+            if (was[1] < 300e3) helper.fail("the drum wasn't under pressure: " + was[1] + " Pa");
+            double gone = was[0] - b.drum().mass;
+            Build.between(helper, "steam blown out in 10 s (kg)", gone, 1, 20.1);
+            if (b.drum().gauge() >= was[1]) helper.fail("its pressure didn't fall as it blew: " + b.drum().gauge() + " Pa");
+            helper.succeed();
+        });
+    }
 }

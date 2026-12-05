@@ -84,6 +84,11 @@ final class LiquidSteps {
             double f = flows.flow(e.getValue());
             if (f < 0.01) continue;
             BlockPos p = BlockPos.of(e.getKey());
+            if (n.steam()) { // an open end blows steam
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5,
+                        (int) Math.min(12, 2 + f * 20), 0.1, 0.1, 0.1, 0.05);
+                continue;
+            }
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.FALLING_WATER, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5,
                     (int) Math.min(12, 2 + f * 4), 0.15, 0.15, 0.15, 0);
         }

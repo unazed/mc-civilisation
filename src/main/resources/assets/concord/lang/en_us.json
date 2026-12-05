@@ -1391,5 +1391,7 @@
   "concord.steam.tip.plug_melts": "Melts at %s °C if the water falls below the crown: the steam puts the fire out instead of the boiler bursting",
   "concord.boiler.problem.not_sealed": "Not sealed: its plate has to enclose a hollow, with no hole anywhere",
   "concord.boiler.problem.filled": "Something solid is inside it: its hollow has to be empty",
-  "concord.boiler.problem.too_much_plate": "Too much plate joined to it to look over"
+  "concord.boiler.problem.too_much_plate": "Too much plate joined to it to look over",
+  "concord.gauge.steam_pipe": "%s: steam %s kPa, %s kg/h, %s °C (%s%% of its rating)",
+  "concord.gauge.steam_line": "Flow %s kg/h · %s °C · %s%% of its rating"
 }

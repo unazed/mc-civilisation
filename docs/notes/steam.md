@@ -73,8 +73,23 @@ optional protection. Numbers are placeholders.
   all), a chart of pressure and steam, and a `FluidTray`: water marked at the crown, steam in kPa
   against the safety valve's setting.
 
+## Steam in pipes (slice 3)
+
+- Steam is a built-in fluid (`Fluid.STEAM`: an ideal gas, R 461.5, about 2 kJ/(kg·K)) carried by
+  the ordinary pipes: a network a steam valve anchors is a steam network (`LiquidGraphs` builds
+  liquids and steam; other gases go in flues). No tanks join one (an empty tank would join
+  anything), nor intakes, wells or channels. Its junctions are gas (`FluidNetwork`'s ideal gas),
+  so its pressure follows the steam in it; pipes still burst at their rating.
+- Walls (`sim/flows/SteamWall`, tested; `liquid/SteamWalls` each tick before the step): a bare iron
+  pipe loses 12 W/m²K to still air (about 300 W a metre of 50 mm at 165 °C, as the old tables for
+  bare mains). Superheated steam only cools; at its boiling point what the wall takes condenses it
+  away (the traps drain the water: it's lost), about half a kg an hour a metre. Each node gets half
+  of each pipe's outside at its ends; once a second the heat warms the rooms the pipes are in.
+- An open end blows steam (cloud particles) and a burst steam pipe roars. Readings: kPa, kg/h and
+  °C (the gauge's line and popup).
+- What uses it: nothing yet but open ends and the creative liquid sink (which takes any fluid).
+
 ## Still to come
 
-- Steam pipes: liquid networks skip gas fluids (`LiquidGraphs`), so a steam valve does nothing
-  yet. Next: a steam fluid, gas junctions in `PipeGraph`, walls condensing steam.
+- Steam traps and condensate as water, lagging for pipes.
 - The steam engine, a multiblock too (cylinders up to 4, a flywheel; the owner's yes).

@@ -43,6 +43,19 @@ final class LiquidNet {
         return f == null ? 1000 : f.density();
     }
 
+    /** A steam network (its pipes' walls condense it; flows read in kg/h). */
+    boolean steam() {
+        return Fluid.STEAM.name().equals(fluid);
+    }
+
+    /** A flow as its readings show it: L/s of a liquid, kg/h of steam. */
+    double shown(double kgPerSecond) {
+        return steam() ? kgPerSecond * 3600 : kgPerSecond / density() * 1000;
+    }
+
+    /** Its steam pipes' walls (SteamWalls), worked out once a build. */
+    SteamWalls.Walls walls;
+
     /** A real tank's node at a block (not a channel run's, which the network keeps as one too), or null. */
     Integer tankNode(BlockPos pos) {
         Integer node = b.tankAt.get(pos.asLong());
