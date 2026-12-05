@@ -55,8 +55,9 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   an internal edge; inputs nobody inside makes are imports, outputs nobody inside uses are exports.
   Edges are OK, STARVED, OVER or MISSING; problems come worst first.
   A machine with no standable cell beside it inside the working space (`Workshops.stand`) is a
-  problem of its own ("reach"): nobody can load or empty it, though fetches for it still empty the
-  stores (a sunk firebox with its stoking pit outside the marks did that).
+  problem of its own ("reach"): nobody can load or empty it, so the task board leaves it out (it
+  once had workers fetch for it and give up at its side: a sunk firebox whose stoking pit was
+  outside the marks).
 - An import's rate can be typed (`PlanPayload` → `Workshops.plan`, `ConcordData.plans`): the flow
   takes it as that import's supply whatever the stock. Machines count what they take and make
   (`Workshops.counted`), so lines show "theory · measured".

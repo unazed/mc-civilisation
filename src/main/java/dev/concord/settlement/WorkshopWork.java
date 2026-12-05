@@ -134,6 +134,8 @@ public final class WorkshopWork extends WorkPlan {
         for (int i = 0; i < plan.machines().size(); i++) {
             BlockPos p = plan.machines().get(i);
             if (skipped.contains(p) || !(level.getBlockEntity(p) instanceof Machine m)) continue;
+            // Nowhere to stand by it: nothing can be brought to it or taken (the workshop screen says so).
+            if (Workshops.stand(level, house, p) == null) continue;
             String mid = String.valueOf(p.asLong());
             Map<String, Integer> room = new HashMap<>();
             for (var e : plan.flow().edges()) {
