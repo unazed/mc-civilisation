@@ -11,7 +11,7 @@ One branch a system, each an early step and a refinement; a machine joining two 
 ```
 Workbench
 ├─ Millwrighting ─┬─ Windmills
-│                 ├─ Gearing
+│                 ├─ Gearing ── Joinery
 │                 └─ Rope Drives
 ├─ Fire ── + Millwrighting → Forced Draught
 ├─ Agriculture ─┬─ Granary, Logistics, Irrigation
@@ -22,6 +22,7 @@ Workbench
 
 - Millwrighting: shaft, cogwheels, water wheel, paddle, wall bearing, tachometer.
 - Windmills: windmill, sail, fantail, baffle. Gearing: gearbox, clutch, freewheel.
+- Joinery (after Gearing): the iron-bound shaft, clasp-arm cogwheels and the joinery gearbox.
 - Fire: firebox, flues, flue port, thermometer. Forced Draught: the blower.
 - Irrigation: the channel and the soil probe (ditches before pipes, historically by millennia).
 - Rope Drives (after Millwrighting): the rope pulley, drive rope and take-up bearing.

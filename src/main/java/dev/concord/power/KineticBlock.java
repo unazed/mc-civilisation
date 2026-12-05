@@ -24,6 +24,14 @@ import net.minecraft.world.level.block.state.BlockState;
 public abstract class KineticBlock extends Block implements EntityBlock {
     public enum Gear { NONE, SMALL, LARGE }
 
+    /** How well a part's made: plain, or joinery (chosen timber, iron-bound: stronger, smoother). */
+    public enum Tier { PLAIN, JOINERY }
+
+    /** Its tier (shafts, cogwheels and gearboxes come in more than one). */
+    public Tier tier() {
+        return Tier.PLAIN;
+    }
+
     protected KineticBlock(Properties properties) {
         super(properties);
     }

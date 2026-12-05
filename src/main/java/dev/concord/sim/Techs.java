@@ -64,6 +64,14 @@ public final class Techs {
             List.of(new Sample("minecraft:iron_ingot", 4), new Sample("minecraft:lever", 2)),
             List.of("concord:gearbox", "concord:clutch", "concord:freewheel"));
 
+    /**
+     * Joinery: the shaft, cogwheels and gearbox better made, before iron gearing (dark oak bound with
+     * iron hoops, clasp-arm wheels, cherry teeth): half as strong again.
+     */
+    public static final Tech JOINERY = new Tech("joinery", List.of("gearing"), 250,
+            List.of(new Sample("minecraft:cherry_planks", 8), new Sample("minecraft:dark_oak_log", 4)),
+            List.of("concord:joinery_shaft", "concord:joinery_cogwheel", "concord:joinery_large_cogwheel", "concord:joinery_gearbox"));
+
     /** Rope drives: pulleys and the rope strung between them, so power crosses a gap. */
     public static final Tech ROPE_DRIVES = new Tech("rope_drives", List.of("millwrighting"), 200,
             List.of(new Sample("minecraft:string", 24), new Sample("minecraft:lead", 2)),
@@ -117,7 +125,7 @@ public final class Techs {
      * and each other one it needs comes earlier here, so its column is known. Costs and samples are
      * placeholders.
      */
-    public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
+    public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
             AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, MINING, STAMPING, TIMEKEEPING);
 
     private Techs() {

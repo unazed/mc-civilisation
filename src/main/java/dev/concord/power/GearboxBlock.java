@@ -8,14 +8,32 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** A gearbox: an axle out of every face, turning a corner; straight through, it turns the other way. */
+/**
+ * A gearbox: an axle out of every face, turning a corner; straight through, it turns the other way.
+ * The joinery tier's (dark oak, cherry teeth, iron-strapped) is half as strong again and runs smoother.
+ */
 public class GearboxBlock extends KineticBlock {
     public static final MapCodec<GearboxBlock> CODEC = simpleCodec(GearboxBlock::new);
 
-    public static final double INERTIA = 2, RATING = 1000, FRICTION = 4;
+    private final Tier tier;
+    private final double inertia, rating, friction;
 
     public GearboxBlock(Properties properties) {
+        this(properties, Tier.PLAIN);
+    }
+
+    public GearboxBlock(Properties properties, Tier tier) {
         super(properties);
+        this.tier = tier;
+        boolean j = tier == Tier.JOINERY;
+        inertia = j ? 2.4 : 2;
+        rating = j ? 1600 : 1000;
+        friction = j ? 3 : 4;
+    }
+
+    @Override
+    public Tier tier() {
+        return tier;
     }
 
     @Override
@@ -41,9 +59,9 @@ public class GearboxBlock extends KineticBlock {
 
     @Override
     protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("shears", RATING));
+        out.add(tip("shears", rating));
         out.add(tip("gearbox"));
-        out.add(tip("body", INERTIA, FRICTION));
+        out.add(tip("body", inertia, friction));
     }
 
     @Override
@@ -53,6 +71,6 @@ public class GearboxBlock extends KineticBlock {
 
     @Override
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        return new Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, FRICTION);
+        return new Kinetics.Part(pos.asLong(), inertia, rating, 0, 0, friction);
     }
 }

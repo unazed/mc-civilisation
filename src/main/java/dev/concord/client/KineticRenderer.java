@@ -24,7 +24,9 @@ import net.neoforged.neoforge.client.model.data.ModelData;
  */
 public class KineticRenderer implements BlockEntityRenderer<KineticBlockEntity> {
     public static final ModelResourceLocation SHAFT = rotor("shaft_rotor"), COGWHEEL = rotor("cogwheel_rotor"),
-            LARGE_COGWHEEL = rotor("large_cogwheel_rotor"), ROPE_PULLEY = rotor("rope_pulley_rotor");
+            LARGE_COGWHEEL = rotor("large_cogwheel_rotor"), ROPE_PULLEY = rotor("rope_pulley_rotor"),
+            JOINERY_SHAFT = rotor("joinery_shaft_rotor"), JOINERY_COGWHEEL = rotor("joinery_cogwheel_rotor"),
+            JOINERY_LARGE_COGWHEEL = rotor("joinery_large_cogwheel_rotor");
 
     private static ModelResourceLocation rotor(String name) {
         return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(Concord.MODID, "block/" + name));
@@ -39,10 +41,11 @@ public class KineticRenderer implements BlockEntityRenderer<KineticBlockEntity> 
         if (!(state.getBlock() instanceof KineticBlock k) || !k.turns()) return;
         Direction.Axis axis = k.axis(state);
         if (axis == null) return;
+        boolean j = k.tier() == KineticBlock.Tier.JOINERY;
         ModelResourceLocation at = k instanceof dev.concord.power.PulleyBlock ? ROPE_PULLEY : switch (k.gear()) {
-            case SMALL -> COGWHEEL;
-            case LARGE -> LARGE_COGWHEEL;
-            default -> SHAFT;
+            case SMALL -> j ? JOINERY_COGWHEEL : COGWHEEL;
+            case LARGE -> j ? JOINERY_LARGE_COGWHEEL : LARGE_COGWHEEL;
+            default -> j ? JOINERY_SHAFT : SHAFT;
         };
         BakedModel model = Minecraft.getInstance().getModelManager().getModel(at);
         double angle = be.angle(partialTick);

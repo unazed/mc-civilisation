@@ -17,6 +17,20 @@ changed into `src/main/resources/assets/concord/textures`.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.
 - `tools/textures/crushed.py`: the stamp battery's products.
 - `tools/textures/gears.py`: the shaft's and cogwheels' flat item icons (their spruce ramp is shared by `rope_drive.py`).
+- `tools/textures/joinery.py`: the joinery tier of the kinetic parts, and its models (rotors, block and item
+  models, all written by the script, so copy them too). The rotors copy the plain rotors' tooth bars box for
+  box from their models (so they mesh with plain cogs and the half-tooth offset holds), textured as cherry
+  (`joinery_cog_teeth`, an atlas: top, sides, end grain). The body stays inside the plain disc (y 6 to 10) but
+  is round, of stepped boxes, so every tooth shows; four clasp arms stand 0.5 px proud of each face, crossing
+  in a square round the shaft, with dark windows between them and a rim of felloes. Its faces read
+  `joinery_cog_face` (16 x 16, the block from above) or `joinery_large_cog_face` (32 x 32, x and z from -8 to
+  24) by where they sit; `joinery_cog_side`'s rows are heights (6 to 9 the edge, 5 and 10 the arms). The shaft
+  is vanilla stripped dark oak with two wrought iron hoops (`joinery_hoop`) 0.5 px proud at y 3.5 and 11.5, so
+  they stay 8 px apart down a line; the cogs carry the same shaft. The gearbox is a `cube_column`: a dark oak
+  frame round a sunk board panel, iron straps over the corners and a thin cherry bush round a bore the shaft's
+  size. Icons as gears.py's, in dark oak with cherry teeth. The sheet ray traces the plain and joinery parts
+  side by side, cogs meshing from above and a line of shafts into a gearbox (vanilla textures from the
+  resources jar in `build/moddev/artifacts` when it's there).
 - `tools/textures/rope_drive.py`: the rope drive. The pulley's rotor (`models/block/rope_pulley_rotor.json`,
   written by the script from the same pixel circles as its textures, so copy the model too): a 14 px wooden
   disc, 4 px thick, with a V groove (the middle 2 px set in 1 px, dark), a round hub with an iron band 1 px
@@ -50,6 +64,6 @@ changed into `src/main/resources/assets/concord/textures`.
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
 
-Still vanilla placeholders: kinetic parts, the firebox, flues, pipes, tanks, the well head, the
+Still vanilla placeholders: the plain kinetic parts (shaft, cogwheels, gearbox), the firebox, flues, pipes, tanks, the well head, the
 mine, the stamp battery, the irrigation channel, table legs. Farmland's in-between looks are
 vanilla's own texture tinted (farming.md).

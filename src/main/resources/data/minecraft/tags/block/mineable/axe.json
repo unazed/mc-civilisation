@@ -14,6 +14,10 @@
     "concord:blower",
     "concord:tank",
     "concord:kneading_trough",
-    "concord:rope_pulley"
+    "concord:rope_pulley",
+    "concord:joinery_shaft",
+    "concord:joinery_cogwheel",
+    "concord:joinery_large_cogwheel",
+    "concord:joinery_gearbox"
   ]
 }

@@ -18,31 +18,40 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * A wooden shaft, or a cogwheel on one: turns about its axis, with an axle out of both ends. Its
  * numbers (placeholders, SI): inertia, rating, friction; a cogwheel also meshes with its neighbours.
+ * The joinery tier is the same part better made (a dark oak shaft bound with iron hoops, clasp-arm
+ * wheels with cherry teeth): half as strong again, a little heavier, its teeth smoother.
  */
 public class ShaftBlock extends KineticBlock {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     public static final MapCodec<ShaftBlock> CODEC = simpleCodec(p -> new ShaftBlock(p, Gear.NONE));
 
     private final Gear gear;
+    private final Tier tier;
     private final double inertia, rating, friction;
 
     public ShaftBlock(Properties properties, Gear gear) {
+        this(properties, gear, Tier.PLAIN);
+    }
+
+    public ShaftBlock(Properties properties, Gear gear, Tier tier) {
         super(properties);
         this.gear = gear;
+        this.tier = tier;
+        boolean j = tier == Tier.JOINERY;
         switch (gear) {
             case SMALL -> {
-                inertia = 1;
-                rating = 800;
-                friction = 2;
+                inertia = j ? 1.2 : 1;
+                rating = j ? 1200 : 800;
+                friction = j ? 1.5 : 2;
             }
             case LARGE -> {
-                inertia = 6;
-                rating = 1600;
-                friction = 3;
+                inertia = j ? 7.2 : 6;
+                rating = j ? 2400 : 1600;
+                friction = j ? 2.5 : 3;
             }
             default -> {
-                inertia = 0.5;
-                rating = 1200;
+                inertia = j ? 0.6 : 0.5;
+                rating = j ? 1800 : 1200;
                 friction = 1;
             }
         }
@@ -86,6 +95,11 @@ public class ShaftBlock extends KineticBlock {
     @Override
     public Gear gear() {
         return gear;
+    }
+
+    @Override
+    public Tier tier() {
+        return tier;
     }
 
     @Override

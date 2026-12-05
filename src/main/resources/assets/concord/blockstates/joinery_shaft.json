@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "concord:block/joinery_shaft"
+    },
+    "axis=y": {
+      "model": "concord:block/joinery_shaft"
+    },
+    "axis=z": {
+      "model": "concord:block/joinery_shaft"
+    }
+  }
+}

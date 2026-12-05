@@ -1,0 +1,43 @@
+{
+  "textures": {
+    "axle": "minecraft:block/stripped_dark_oak_log",
+    "end": "minecraft:block/stripped_dark_oak_log_top",
+    "hoop": "concord:block/joinery_hoop",
+    "particle": "minecraft:block/stripped_dark_oak_log"
+  },
+  "elements": [
+    {
+      "from": [6, 0, 6], "to": [10, 16, 10],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#axle"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#axle"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#axle"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#axle"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#end"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#end"}
+      }
+    },
+    {
+      "from": [5.5, 3.5, 5.5], "to": [10.5, 4.5, 10.5],
+      "faces": {
+        "north": {"uv": [0, 0, 5, 1], "texture": "#hoop"},
+        "south": {"uv": [5, 0, 10, 1], "texture": "#hoop"},
+        "east": {"uv": [10, 0, 15, 1], "texture": "#hoop"},
+        "west": {"uv": [0, 0, 5, 1], "texture": "#hoop"},
+        "up": {"uv": [0, 2, 5, 7], "texture": "#hoop"},
+        "down": {"uv": [0, 2, 5, 7], "texture": "#hoop"}
+      }
+    },
+    {
+      "from": [5.5, 11.5, 5.5], "to": [10.5, 12.5, 10.5],
+      "faces": {
+        "north": {"uv": [5, 0, 10, 1], "texture": "#hoop"},
+        "south": {"uv": [10, 0, 15, 1], "texture": "#hoop"},
+        "east": {"uv": [0, 0, 5, 1], "texture": "#hoop"},
+        "west": {"uv": [5, 0, 10, 1], "texture": "#hoop"},
+        "up": {"uv": [0, 2, 5, 7], "texture": "#hoop"},
+        "down": {"uv": [0, 2, 5, 7], "texture": "#hoop"}
+      }
+    }
+  ]
+}

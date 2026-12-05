@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "concord:block/joinery_gearbox_side",
+    "end": "concord:block/joinery_gearbox_end"
+  }
+}

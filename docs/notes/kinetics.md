@@ -34,6 +34,12 @@ must be easy to spot. All numbers are placeholders.
   which kinetic blocks still count as wall for a room (the wall bearing, a quern's body, a pump).
 - `ShaftBlock` by `Gear`: shaft (oak, 1200 N·m), cogwheel (800), large cogwheel (1600).
   `GearboxBlock` (1000; axles on every face, straight through reverses).
+- The joinery tier (`KineticBlock.Tier`, the Joinery tech after Gearing): the same four parts better
+  made, from chosen timber (dark oak shaft bound with iron hoops, clasp-arm wheels with cherry
+  teeth, dark oak gearbox with iron straps): half as strong again (shaft 1800, cogwheel 1200, large
+  2400, gearbox 1600), 20% heavier, cogs and gearbox a little smoother. Same geometry, so tiers mesh
+  and join freely. The plain tier is any planks; joinery's recipes ask for the right woods. Iron
+  gearing (2500+) is for later.
 - Links: axle to axle on facing faces. Cogwheels on one axis: small-small side by side −1,
   large-small corner to corner −2, large-large two apart −1.
 - Placement (`power/Cogs`): a large cogwheel fills the 3 × 3 in its plane, where nothing kinetic
