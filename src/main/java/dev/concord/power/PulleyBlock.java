@@ -37,8 +37,11 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
     /** The rope grips (rather than slipping); only the owning end's counts. */
     public static final BooleanProperty JOINED = BooleanProperty.create("joined");
     public static final MapCodec<PulleyBlock> CODEC = simpleCodec(PulleyBlock::new);
-    /** Where the rope runs (m: in the groove, 6.5 px out), the wheel (kg·m²: 25 kg of oak), its rating, its friction (N·m). */
-    public static final double RADIUS = 6.5 / 16, INERTIA = 2.5, RATING = 1200, FRICTION = 1.5;
+    /** Where the rope runs (m: in the groove, 6.5 px out), for either tier. */
+    public static final double RADIUS = 6.5 / 16;
+    /** The wheel (kg·m²: 25 kg of oak; joinery's dark oak, a fifth more), its rating (N·m: its arms and hub), its friction (N·m). */
+    private final double inertia, rating, friction;
+    private final Tier tier;
 
     public enum End implements StringRepresentable {
         NONE, OWNER, FAR;
@@ -50,7 +53,17 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
     }
 
     public PulleyBlock(Properties properties) {
+        this(properties, Tier.PLAIN);
+    }
+
+    /** The joinery tier's: clasp arms and an iron-banded hub on the iron-bound shaft, half as strong again. */
+    public PulleyBlock(Properties properties, Tier tier) {
         super(properties);
+        this.tier = tier;
+        boolean j = tier == Tier.JOINERY;
+        inertia = j ? 3 : 2.5;
+        rating = j ? 1800 : 1200;
+        friction = 1.5;
         registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.X).setValue(ROPE, End.NONE).setValue(JOINED, false));
     }
 
@@ -84,7 +97,7 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
         // A strung rope pulls both strands on its bearing.
         double bearing = state.getValue(ROPE) == End.NONE ? 0 : Rope.bearing(Ropes.strung(level, pos));
-        return new Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, FRICTION + bearing);
+        return new Kinetics.Part(pos.asLong(), inertia, rating, 0, 0, friction + bearing);
     }
 
     /** The end that owns its rope: it decides whether the rope grips. */
@@ -138,10 +151,15 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
 
     @Override
     protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("shears", RATING));
+        out.add(tip("shears", rating));
         out.add(tip("pulley", Math.round(Rope.capacity(RADIUS, Rope.STRUNG)), Rope.MAX_SPAN));
         out.add(tip("pulley_use"));
-        out.add(tip("body", INERTIA, FRICTION));
+        out.add(tip("body", inertia, friction));
+    }
+
+    @Override
+    public Tier tier() {
+        return tier;
     }
 
     @Override

@@ -1,18 +1,20 @@
 """The joinery tier of the kinetic parts: an iron-bound dark oak shaft, clasp-arm cogwheels with cherry
-teeth, and a framed dark oak gearbox.
+teeth, a clasp-arm rope pulley and a framed dark oak gearbox.
 
 python tools/textures/joinery.py <dir>   writes
   joinery_cog_face.png, joinery_large_cog_face.png, joinery_cog_side.png,
   joinery_cog_teeth.png, joinery_hoop.png                                    (block: the rotors)
   joinery_gearbox_side.png, joinery_gearbox_end.png                          (block: the gearbox)
+  joinery_rope_pulley_face.png, joinery_rope_pulley_side.png,
+  joinery_rope_pulley_groove.png                                             (block: the rope pulley)
   joinery_shaft_rotor.json, joinery_cogwheel_rotor.json,
-  joinery_large_cogwheel_rotor.json                                          (the rotors' models)
+  joinery_large_cogwheel_rotor.json, joinery_rope_pulley_rotor.json          (the rotors' models)
   joinery_shaft.json, joinery_cogwheel.json, joinery_large_cogwheel.json,
-  joinery_gearbox.json                                                       (block models)
+  joinery_rope_pulley.json, joinery_gearbox.json                             (block models)
   item/joinery_*.json                                                        (item models)
   joinery_shaft_item.png, joinery_cogwheel_item.png,
-  joinery_large_cogwheel_item.png                                            (icons: copy without _item)
-  _joinery.png                                                               (8x sheet, needs numpy)
+  joinery_large_cogwheel_item.png, joinery_rope_pulley_item.png              (icons: copy without _item)
+  _joinery.png, _joinery_rope_pulley.png                                     (8x sheets, need numpy)
 Copy the block PNGs to textures/block, the icons to textures/item, the models to models/block and
 models/item.
 
@@ -27,8 +29,15 @@ The body's faces read their texture by where they sit, seen from above (the smal
 the block, the large one's 32 x 32 covers x and z from -8 to 24). The side texture's rows are heights:
 6 to 9 the body's edge, 5 and 10 the arms' sides. Teeth read a small atlas: their top along the top
 two rows, their sides the next three, the tip's end grain below. No light from one side on anything
-that turns. The sheet ray traces the models (with vanilla's textures when the Minecraft resources jar
-is in build/moddev/artifacts, flat stand-ins otherwise), the plain parts beside the joinery ones.
+that turns.
+
+The rope pulley is the plain pulley's disc, groove and hub (rope_drive.py's circles, so the rope sits
+the same) in dark oak, the hub banded in iron, with 1 px clasp arms 0.5 px proud of each face making a
+# round the hub, and the joinery shaft through it. Its textures are laid out as the plain pulley's.
+
+The sheets ray trace the models (with vanilla's textures when the Minecraft resources jar is in
+build/moddev/artifacts, flat stand-ins otherwise), the plain parts beside the joinery ones; the
+pulley's sheet also turns both pulleys along x with a stand-in rope at its radius.
 """
 import glob
 import io
@@ -44,6 +53,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gears import EDGE  # noqa: E402  the kinetic icons' outline
 from blocks import DARKWOOD, IRON, SHADE, hexc  # noqa: E402  the shared dark oak and iron
+import rope_drive as rd  # noqa: E402  the plain pulley's circles
 
 N = 16
 C = 8.0
@@ -468,6 +478,202 @@ def shaft_icon():
     return img
 
 
+# ---- the rope pulley ----
+# Its disc, groove and hub are the plain pulley's circles (rope_drive.py), so the rope sits the same.
+
+PULLEY_ARM = (2, 3)  # the clasp arms, 1 px wide, either side of the shaft
+
+
+def pulley_part(x, z, arm=PULLEY_ARM):
+    """What the pulley's face shows at pixel (x, z), seen from above."""
+    if not rd.inside(rd.RIM, x, z):
+        return None
+    if not rd.inside(rd.GROOVE, x, z):
+        return 'lip'  # the flange's lip
+    if not rd.inside(rd.FELLOE, x, z):
+        return 'rim'
+    dx, dz = x + 0.5 - C, z + 0.5 - C
+    ax, az = abs(dx), abs(dz)
+    if ax < 2 and az < 2:
+        return 'shaft'
+    if rd.inside(rd.HUB, x, z):
+        return 'hub'
+    a0, a1 = arm
+    if a0 <= az < a1 or a0 <= ax < a1:
+        return 'arm'
+    return 'open'  # between the arms, or between them and the rim
+
+
+def pulley_face(seed=71):
+    """The pulley from above: a lip and a rim of four felloes, the clasp arms in a # round an iron-banded
+    hub, dark between."""
+    img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    rnd = random.Random(seed)
+    grid = {(x, z): pulley_part(x, z) for z in range(N) for x in range(N)}
+    for (x, z), w in grid.items():
+        if w is None:
+            continue
+        dx, dz = x + 0.5 - C, z + 0.5 - C
+        if w == 'lip':
+            c = DARKWOOD[4] if rnd.random() < 0.55 else DARKWOOD[3]
+        elif w == 'rim':
+            ang = math.atan2(dz, dx) / (2 * math.pi) * 4 + 0.5  # joints on the diagonals, off the arms
+            joint = abs(ang - round(ang)) * 2 * math.pi * math.hypot(dx, dz) / 4 < 0.55
+            c = DARKWOOD[1] if joint else DARKWOOD[2] if rnd.random() < 0.7 else DARKWOOD[3]  # darker than the arms
+        elif w == 'shaft':
+            c = DARKWOOD[2]  # hidden under the shaft
+        elif w == 'hub':
+            c = IRON[3] if (dx == 0.5 or dz == 0.5) and abs(dx) + abs(dz) > 2.5 else IRON[2]  # rivets on the axes
+        elif w == 'arm':
+            c = DARKWOOD[4]
+        else:
+            c = DARKWOOD[0]  # open between the arms and the rim
+        px_set(img, x, z, c)
+    return img
+
+
+def pulley_side():
+    """The sides by height: rows 6 and 9 the flanges' rims, 7 and 8 the groove, 5 and 10 the hub's band."""
+    img = Image.new('RGBA', (N, N))
+    rnd = random.Random(72)
+    for v in range(N):
+        for u in range(N):
+            if v in (6, 9):
+                c = DARKWOOD[4] if rnd.random() < 0.6 else DARKWOOD[3]
+                if u % 8 == 5:
+                    c = DARKWOOD[2]  # a joint between felloes
+            elif v == 7:
+                c = DARKWOOD[0] if rnd.random() < 0.8 else DARKWOOD[1]  # in the flange's shadow, deep in the V
+            elif v == 8:
+                c = DARKWOOD[1] if rnd.random() < 0.75 else DARKWOOD[2]
+            elif v in (5, 10):
+                c = IRON[3] if u % 5 == 2 else IRON[2]  # the band, its rivets as the hoops'
+            else:
+                c = DARKWOOD[2]  # nothing shows here
+            px_set(img, u, v, c)
+    return img
+
+
+def pulley_groove():
+    """The groove's walls (the flanges' inner faces), worn smooth by the rope."""
+    img = Image.new('RGBA', (N, N))
+    rnd = random.Random(73)
+    for v in range(N):
+        for u in range(N):
+            px_set(img, u, v, DARKWOOD[1] if rnd.random() < 0.7 else DARKWOOD[2])
+    return img
+
+
+def pulley_model():
+    """The plain pulley's disc, groove and hub boxes, the joinery shaft through it, and the clasp arms
+    0.5 px proud of each face, stopping at the hub so no face lies on another."""
+    elements = shaft_elements()
+
+    def box(lo, hi, faces):
+        elements.append(el(lo, hi, {f: {'uv': box_uv(f, lo, hi), 'texture': '#' + t} for f, t in faces.items()}))
+    sides = {s: 'side' for s in SIDES}
+    for y0, y1, outer, inner in ((6, 7, 'down', 'up'), (9, 10, 'up', 'down')):  # the two flanges
+        for x1, z1, x2, z2 in rd.boxes(rd.RIM):
+            box((x1, y0, z1), (x2, y1, z2), {**sides, outer: 'face', inner: 'groove'})
+    for x1, z1, x2, z2 in rd.boxes(rd.GROOVE):  # the groove's bottom
+        box((x1, 7, z1), (x2, 9, z2), sides)
+    for x1, z1, x2, z2 in rd.boxes(rd.HUB):  # the hub, 1 px proud of each face
+        box((x1, 5, z1), (x2, 11, z2), {**sides, 'up': 'face', 'down': 'face'})
+    a0, a1 = PULLEY_ARM
+    for i in range(a0, a1):  # one row of each arm at a time, out from the hub to the rim
+        reach = rd.FELLOE[i]
+        hub = rd.HUB[i] if i < len(rd.HUB) else 0
+        spans = [(C - reach, C - hub), (C + hub, C + reach)] if hub else [(C - reach, C + reach)]
+        for s0, s1 in spans:
+            for t0 in (C - i - 1, C + i):
+                lo, hi = (s0, 5.5, t0), (s1, 10.5, t0 + 1)
+                box(lo, hi, {'up': 'face', 'down': 'face', **{s: 'arm' for s in SIDES}})  # along x
+                lo, hi = (t0, 5.5, s0), (t0 + 1, 10.5, s1)
+                box(lo, hi, {'up': 'face', 'down': 'face', **{s: 'arm' for s in SIDES}})  # along z
+    return {
+        'textures': {
+            'axle': 'minecraft:block/stripped_dark_oak_log', 'end': 'minecraft:block/stripped_dark_oak_log_top',
+            'hoop': 'concord:block/joinery_hoop', 'face': 'concord:block/joinery_rope_pulley_face',
+            'side': 'concord:block/joinery_rope_pulley_side', 'groove': 'concord:block/joinery_rope_pulley_groove',
+            'arm': 'concord:block/joinery_cog_side', 'particle': 'minecraft:block/dark_oak_planks',
+        },
+        'elements': elements,
+    }
+
+
+def pulley_icon():
+    """The pulley face on, lit from the top left: an outlined rim, the clasp arms, the hub's iron band
+    and the shaft's square end."""
+    img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    for y in range(N):
+        for x in range(N):
+            w = pulley_part(x, y)
+            if w is None:
+                continue
+            dx, dy = x + 0.5 - C, y + 0.5 - C
+            r = math.hypot(dx, dy)
+            lit = -(dx + dy) / (r * math.sqrt(2))
+            if w == 'lip':
+                col = EDGE
+            elif w == 'rim':
+                col = DARKWOOD[2 + (lit > 0.3) - (lit < -0.4)]  # darker than the arms
+            elif w == 'shaft':
+                col = DARKWOOD[4] if x == 6 or y == 6 else DARKWOOD[2] if x == 9 or y == 9 else DARKWOOD[3]
+            elif w == 'hub':
+                col = IRON[3] if lit > 0.3 else IRON[2] if lit > -0.4 else IRON[1]
+            elif w == 'arm':
+                col = DARKWOOD[4] if lit > -0.2 else DARKWOOD[3]
+            else:
+                col = EDGE if lit > 0 else DARKWOOD[0]  # open, in the rim's shadow at the top left
+            img.putpixel((x, y), col + (255,))
+    return img
+
+
+def pulley_sheet(out, tex, icon, model):
+    """The plain pulley beside the joinery one: their textures, icons and models, and both turned along
+    x with a stand-in rope at its radius (6.5 px out, 1.6 px thick) to see it sit in the groove."""
+    k = 8
+    plain_tex = [Image.open(os.path.join(ASSETS, 'textures', 'block', f'rope_pulley_{n}.png')).convert('RGBA')
+                 for n in ('face', 'side', 'groove')]
+    plain_icon = Image.open(os.path.join(ASSETS, 'textures', 'item', 'rope_pulley.png')).convert('RGBA')
+    flat = []
+    for p, j in zip(plain_tex + [plain_icon], list(tex.values()) + [icon]):
+        flat += [p.resize((N * k, N * k), Image.NEAREST), j.resize((N * k, N * k), Image.NEAREST)]
+    rows = [labelled(flat)]
+    try:
+        import numpy as np  # noqa: F401
+    except ImportError:
+        np = None
+    if np is not None:
+        T = resolver(tex)
+        I = np.eye(3)
+        plain = plain_rotor('rope_pulley_rotor')
+
+        def shot(*a, **kw):
+            im = trace(*a, **kw)
+            return im.crop(im.getbbox())
+        views = []
+        for v in ((1, 1.1, -1), (0.3, 3.0, -0.4), (1, 0.05, 0.02)):
+            views += [shot([(plain, T, (0, 0, 0), I)], view=v, k=20), shot([(model, T, (0, 0, 0), I)], view=v, k=20)]
+        rows.append(labelled(views, gap=16))
+        rope = {'textures': {'r': 'concord:entity/rope'}, 'elements': [el((C + 5.7, 7.2, -4), (C + 7.3, 8.8, 20),
+                {f: {'uv': [0, 0, 16, 16], 'texture': '#r'} for f in ('up', 'east', 'west', 'north', 'south')})]}
+        ax = rotz(-math.pi / 2)
+        both = []
+        for m in (plain, model):
+            both.append(shot([(m, T, (0, 0, 0), ax), (rope, T, (0, 0, 0), ax)], view=(0.8, 0.7, -1), k=20))
+            both.append(shot([(m, T, (0, 0, 0), ax), (rope, T, (0, 0, 0), ax)], view=(1, 0.02, 0.01), k=20))
+        rows.append(labelled(both, gap=16))
+    W = max(r.width for r in rows) + 16
+    H = sum(r.height for r in rows) + 8 * (len(rows) + 1)
+    im = Image.new('RGBA', (W, H), (0x8b, 0x8b, 0x8b, 255))
+    y = 8
+    for r in rows:
+        im.alpha_composite(r, (8, y))
+        y += r.height + 8
+    im.save(os.path.join(out, '_joinery_rope_pulley.png'))
+
+
 # ---- the preview: a small ray tracer for models with turned elements, several in a scene ----
 
 def roty(a):
@@ -636,12 +842,19 @@ def main(out):
         'joinery_gearbox_side': gearbox(False),
         'joinery_gearbox_end': gearbox(True),
     }
+    pulley = {
+        'joinery_rope_pulley_face': pulley_face(),
+        'joinery_rope_pulley_side': pulley_side(),
+        'joinery_rope_pulley_groove': pulley_groove(),
+    }
+    tex.update(pulley)
     for k, img in tex.items():
         img.save(os.path.join(out, k + '.png'))
     icons = {
         'joinery_shaft': shaft_icon(),
         'joinery_cogwheel': cog_icon(teeth=8, body=5.0, tip=7.0, width=1.0, arm=(1, 2), rim=3.6),
         'joinery_large_cogwheel': cog_icon(teeth=12, body=6.3, tip=8.0, width=0.9, arm=(1, 2), rim=4.6),
+        'joinery_rope_pulley': pulley_icon(),
     }
     for k, img in icons.items():
         img.save(os.path.join(out, k + '_item.png'))
@@ -651,6 +864,7 @@ def main(out):
         'joinery_shaft_rotor': shaft_model(),
         'joinery_cogwheel_rotor': cog_model(SMALL, plain['cogwheel_rotor'], 'joinery_cog_face'),
         'joinery_large_cogwheel_rotor': cog_model(LARGE, plain['large_cogwheel_rotor'], 'joinery_large_cog_face'),
+        'joinery_rope_pulley_rotor': pulley_model(),
     }
     for k, m in models.items():
         with open(os.path.join(out, k + '.json'), 'w', newline='\n') as fh:
@@ -659,6 +873,7 @@ def main(out):
         'joinery_shaft': {'parent': 'concord:block/joinery_shaft_rotor'},
         'joinery_cogwheel': {'parent': 'concord:block/joinery_cogwheel_rotor'},
         'joinery_large_cogwheel': {'parent': 'concord:block/joinery_large_cogwheel_rotor'},
+        'joinery_rope_pulley': {'parent': 'concord:block/joinery_rope_pulley_rotor'},
         'joinery_gearbox': {'parent': 'minecraft:block/cube_column', 'textures': {
             'side': 'concord:block/joinery_gearbox_side', 'end': 'concord:block/joinery_gearbox_end'}},
     }
@@ -671,7 +886,8 @@ def main(out):
         with open(os.path.join(out, 'item', k + '.json'), 'w', newline='\n') as fh:
             fh.write(json.dumps(m, indent=2) + '\n')
 
-    sheet(out, tex, icons, plain, models)
+    sheet(out, {k: v for k, v in tex.items() if k not in pulley}, icons, plain, models)
+    pulley_sheet(out, pulley, icons['joinery_rope_pulley'], models['joinery_rope_pulley_rotor'])
 
 
 def sheet(out, tex, icons, plain, models):

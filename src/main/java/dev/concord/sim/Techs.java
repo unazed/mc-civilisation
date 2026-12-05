@@ -70,7 +70,8 @@ public final class Techs {
      */
     public static final Tech JOINERY = new Tech("joinery", List.of("gearing"), 250,
             List.of(new Sample("minecraft:cherry_planks", 8), new Sample("minecraft:dark_oak_log", 4)),
-            List.of("concord:joinery_shaft", "concord:joinery_cogwheel", "concord:joinery_large_cogwheel", "concord:joinery_gearbox"));
+            List.of("concord:joinery_shaft", "concord:joinery_cogwheel", "concord:joinery_large_cogwheel", "concord:joinery_gearbox",
+                    "concord:joinery_rope_pulley"));
 
     /** Rope drives: pulleys and the rope strung between them, so power crosses a gap. */
     public static final Tech ROPE_DRIVES = new Tech("rope_drives", List.of("millwrighting"), 200,

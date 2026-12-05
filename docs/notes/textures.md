@@ -28,9 +28,14 @@ changed into `src/main/resources/assets/concord/textures`.
   is vanilla stripped dark oak with two wrought iron hoops (`joinery_hoop`) 0.5 px proud at y 3.5 and 11.5, so
   they stay 8 px apart down a line; the cogs carry the same shaft. The gearbox is a `cube_column`: a dark oak
   frame round a sunk board panel, iron straps over the corners and a thin cherry bush round a bore the shaft's
-  size. Icons as gears.py's, in dark oak with cherry teeth. The sheet ray traces the plain and joinery parts
-  side by side, cogs meshing from above and a line of shafts into a gearbox (vanilla textures from the
-  resources jar in `build/moddev/artifacts` when it's there).
+  size. Icons as gears.py's, in dark oak with cherry teeth. The rope pulley (`joinery_rope_pulley_rotor`) takes
+  rope_drive.py's circles, so its disc, groove and hub are box for box the plain pulley's and the rope sits the
+  same; in dark oak, the hub's sides an iron band with rivets, the joinery shaft through it, and 1 px clasp arms
+  0.5 px proud of each face in a # round the hub (their sides read `joinery_cog_side`). `joinery_rope_pulley_face`,
+  `_side` and `_groove` are laid out as the plain pulley's; the felloe ring is darker than the arms so the #
+  reads. The sheet ray traces the plain and joinery parts side by side, cogs meshing from above and a line of
+  shafts into a gearbox (vanilla textures from the resources jar in `build/moddev/artifacts` when it's there);
+  `_joinery_rope_pulley.png` puts the two pulleys side by side, turned along x with a stand-in rope.
 - `tools/textures/rope_drive.py`: the rope drive. The pulley's rotor (`models/block/rope_pulley_rotor.json`,
   written by the script from the same pixel circles as its textures, so copy the model too): a 14 px wooden
   disc, 4 px thick, with a V groove (the middle 2 px set in 1 px, dark), a round hub with an iron band 1 px

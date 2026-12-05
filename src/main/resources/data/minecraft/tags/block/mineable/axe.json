@@ -18,6 +18,7 @@
     "concord:joinery_shaft",
     "concord:joinery_cogwheel",
     "concord:joinery_large_cogwheel",
-    "concord:joinery_gearbox"
+    "concord:joinery_gearbox",
+    "concord:joinery_rope_pulley"
   ]
 }

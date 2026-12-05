@@ -118,6 +118,8 @@ public final class Construction {
                     new Cost("minecraft:iron_nugget", 4))),
             new Recipe("concord:joinery_gearbox", List.of(new Cost("minecraft:dark_oak_planks", 10), new Cost("minecraft:cherry_planks", 4),
                     new Cost("minecraft:dark_oak_log", 2), new Cost("minecraft:iron_nugget", 4))),
+            new Recipe("concord:joinery_rope_pulley", List.of(new Cost("minecraft:dark_oak_planks", 6), new Cost("minecraft:dark_oak_log", 1),
+                    new Cost("minecraft:iron_nugget", 4))),
             new Recipe("concord:clutch", List.of(new Cost("#minecraft:planks", 10), new Cost("#minecraft:logs", 2),
                     new Cost("minecraft:lever", 1))),
             new Recipe("concord:freewheel", List.of(new Cost("#minecraft:planks", 10), new Cost("#minecraft:logs", 2),

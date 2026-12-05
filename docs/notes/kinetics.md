@@ -37,7 +37,7 @@ must be easy to spot. All numbers are placeholders.
 - The joinery tier (`KineticBlock.Tier`, the Joinery tech after Gearing): the same four parts better
   made, from chosen timber (dark oak shaft bound with iron hoops, clasp-arm wheels with cherry
   teeth, dark oak gearbox with iron straps): half as strong again (shaft 1800, cogwheel 1200, large
-  2400, gearbox 1600), 20% heavier, cogs and gearbox a little smoother. Same geometry, so tiers mesh
+  2400, gearbox 1600, rope pulley 1800), 20% heavier, cogs and gearbox a little smoother. Same geometry, so tiers mesh
   and join freely. The plain tier is any planks; joinery's recipes ask for the right woods. Iron
   gearing (2500+) is for later.
 - Links: axle to axle on facing faces. Cogwheels on one axis: small-small side by side −1,
