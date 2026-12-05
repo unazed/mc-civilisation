@@ -90,9 +90,13 @@ public final class StressView {
         for (BlockPos j : ClientState.jams()) jam.add(j.asLong());
         boolean on = (System.currentTimeMillis() / 300) % 2 == 0;
         java.util.Set<Long> focus = focus(mc, parts);
+        net.minecraft.world.phys.Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         for (StressPayload.Link l : ClientState.stressLinks()) {
             StressPayload.Entry a = parts.get(l.a().asLong()), b = parts.get(l.b().asLong());
             if (a == null || b == null) continue;
+            // The network aimed at is drawn whole; the rest only near (16 m).
+            if ((focus == null || !focus.contains(l.a().asLong())) && eye.distanceToSqr((l.a().getX() + l.b().getX()) / 2.0 + 0.5,
+                    (l.a().getY() + l.b().getY()) / 2.0 + 0.5, (l.a().getZ() + l.b().getZ()) / 2.0 + 0.5) > 16 * 16) continue;
             float[] ca = colour(a.load()), cb = colour(b.load());
             if (jam.contains(l.a().asLong()) && jam.contains(l.b().asLong())) {
                 ca = cb = on ? new float[]{1f, 1f, 1f} : new float[]{1f, 0.15f, 0.15f};
@@ -133,6 +137,8 @@ public final class StressView {
             double x = (l.a().getX() + l.b().getX()) / 2.0 + 0.5, y = (l.a().getY() + l.b().getY()) / 2.0 + 0.5,
                     z = (l.a().getZ() + l.b().getZ()) / 2.0 + 0.5;
             if (eye.distanceToSqr(x, y, z) > LABEL_RANGE * LABEL_RANGE) continue;
+            // A long link (a rope) is written above its upper strand, not in among it.
+            if (l.a().distManhattan(l.b()) > 2) y += 0.6;
             float[] c = colour(load);
             int argb = 0xFF000000 | Math.round(c[0] * 255) << 16 | Math.round(c[1] * 255) << 8 | Math.round(c[2] * 255);
             String text = label(a, b, load);
