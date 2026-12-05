@@ -136,7 +136,11 @@ public final class Boiler {
 
         /** Its pressure over the outside's (Pa): nothing until it's boiling. */
         public double gauge() {
-            return kelvin > BOILS ? Math.max(0, saturation(kelvin) - Fluid.ATMOSPHERE) : 0;
+            if (kelvin <= BOILS) return 0;
+            // Water left: the steam over it is saturated. All boiled away: only the steam there is,
+            // heated past its boiling point, pushes (an empty drum, heated, holds no pressure).
+            double held = steam * STEAM_R * kelvin / steamRoom();
+            return Math.max(0, Math.min(saturation(kelvin), held) - Fluid.ATMOSPHERE);
         }
 
         /** What's room for steam over its water (m³), never quite none. */

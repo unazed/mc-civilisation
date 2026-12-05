@@ -151,4 +151,21 @@ class BoilerTest {
         assertEquals(2.5, Boiler.level(4 * Boiler.ROOM * 2 + Boiler.ROOM, layers), 1e-9);
         assertEquals(3, Boiler.level(100, layers), 1e-9);
     }
+
+    @Test
+    void anEmptyDrumHeatedHoldsNoPressure() {
+        Boiler.Drum d = Boiler.Drum.of(1, 26, 0, Boiler.ZERO + 15);
+        d.heat += 26 * Boiler.METAL * 300; // 300 K hotter: past where water would burst it
+        d.settle();
+        assertTrue(d.kelvin() > Boiler.ZERO + 250, "" + d.kelvin());
+        assertEquals(0, d.gauge(), 1);
+    }
+
+    @Test
+    void steamWithWaterUnderItIsSaturated() {
+        Boiler.Drum d = Boiler.Drum.of(1, 26, 500, Boiler.ZERO + 15);
+        d.heat += (500 * Boiler.WATER_HEAT + 26 * Boiler.METAL) * 140;
+        d.settle();
+        assertEquals(Boiler.saturation(d.kelvin()) - Fluid.ATMOSPHERE, d.gauge(), 2000);
+    }
 }
