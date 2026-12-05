@@ -13,10 +13,14 @@ import java.util.List;
 public final class TestSources {
     /** What the screen can set: a liquid's flow (kg/s), a gas's, a liquid's pressure (Pa), a gas's, °C, the heat source's power (W). */
     public static final double MAX_LIQUID_FLOW = 100, MAX_GAS_FLOW = 1, MAX_LIQUID_PA = 1_000_000, MAX_GAS_PA = 5000,
-            MIN_C = -50, MAX_LIQUID_C = 99, MAX_GAS_C = 1500;
+            MIN_C = -50, MAX_LIQUID_C = 99, MAX_GAS_C = 1500, MAX_STEAM_C = 400, STEAM_C = 170;
     private static final List<String> GASES = List.of("flue", "air");
 
     private TestSources() {
+    }
+
+    private static boolean steam(String fluid) {
+        return dev.concord.sim.flows.Fluid.STEAM.name().equals(fluid);
     }
 
     public static void sendView(ServerPlayer player, ServerLevel level, BlockPos pos) {
@@ -27,7 +31,7 @@ public final class TestSources {
             List<SourceViewPayload.Carried> carried = new java.util.ArrayList<>();
             if (k.source) for (String c : f.carries()) carried.add(new SourceViewPayload.Carried(c, (float) f.carried(c)));
             PacketDistributor.sendToPlayer(player, new SourceViewPayload(pos, k.ordinal(), f.fluid(),
-                    k.liquid ? dev.concord.liquid.Fluids.liquids() : GASES, false, f.rate(), f.pascals(), f.celsius(),
+                    k.liquid ? dev.concord.liquid.Fluids.piped() : GASES, false, f.rate(), f.pascals(), f.celsius(),
                     now == null ? 0 : (float) now[0], now == null ? 0 : (float) now[1], carried));
         } else if (be instanceof HeatSourceBlockEntity h) {
             PacketDistributor.sendToPlayer(player, new SourceViewPayload(pos, SourceViewPayload.HEAT, "", List.of(), h.thermostat(),
@@ -47,12 +51,15 @@ public final class TestSources {
             double rate = f.rate(), pa = f.pascals(), c = f.celsius();
             switch (p.field()) {
                 case "fluid" -> {
-                    if (!(liquid ? dev.concord.liquid.Fluids.liquids() : GASES).contains(p.text())) return;
+                    if (!(liquid ? dev.concord.liquid.Fluids.piped() : GASES).contains(p.text())) return;
                     fluid = p.text();
+                    // Steam set colder than it boils would only condense in the pipes: start it hot.
+                    if (steam(fluid) && c < 100) c = STEAM_C;
+                    if (liquid && !steam(fluid)) c = Math.min(c, MAX_LIQUID_C);
                 }
                 case "rate" -> rate = clamp(p.value(), 0, liquid ? MAX_LIQUID_FLOW : MAX_GAS_FLOW);
                 case "pressure" -> pa = clamp(p.value(), 0, liquid ? MAX_LIQUID_PA : MAX_GAS_PA);
-                case "celsius" -> c = clamp(p.value(), MIN_C, liquid ? MAX_LIQUID_C : MAX_GAS_C);
+                case "celsius" -> c = clamp(p.value(), MIN_C, !liquid ? MAX_GAS_C : steam(fluid) ? MAX_STEAM_C : MAX_LIQUID_C);
                 default -> {
                     return;
                 }

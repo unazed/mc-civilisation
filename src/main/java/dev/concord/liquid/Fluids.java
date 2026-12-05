@@ -66,6 +66,13 @@ public final class Fluids {
         return out;
     }
 
+    /** What pipes carry (water first, the other liquids by name, then steam): what a liquid source can give. */
+    public static List<String> piped() {
+        List<String> out = liquids();
+        if (byId.containsKey(Fluid.STEAM.name())) out.add(Fluid.STEAM.name());
+        return out;
+    }
+
     /** A fluid by id, or null. */
     public static Fluid get(String id) {
         return id == null || id.isEmpty() ? null : byId.get(id);
