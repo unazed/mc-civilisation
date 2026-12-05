@@ -152,6 +152,11 @@ public class WorkshopScreen extends KitScreen {
         return t.substring(0, t.length() - 2) + " · " + rate(actual);
     }
 
+    /** "12 L/h", "0.5 L/h". */
+    static String litres(double v) {
+        return (v >= 10 || Math.abs(v - Math.rint(v)) < 1e-6 ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v)) + " L/h";
+    }
+
     static String rate(double v) {
         String n = v >= 10 || Math.abs(v - Math.rint(v)) < 1e-6 ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v);
         return n + "/h";
@@ -171,7 +176,7 @@ public class WorkshopScreen extends KitScreen {
         byId = new LinkedHashMap<>();
         for (Node n : view.nodes()) byId.put(n.id(), n);
         Map<String, Integer> col = new HashMap<>();
-        for (Node n : view.nodes()) if (n.kind().equals("in")) col.put(n.id(), 0);
+        for (Node n : view.nodes()) if (n.kind().equals("in") || n.kind().equals("piped")) col.put(n.id(), 0);
         for (Node n : view.nodes()) if (n.kind().equals("group")) col.put(n.id(), 1);
         for (int round = 0; round < view.nodes().size(); round++) {
             boolean moved = false;
@@ -212,6 +217,12 @@ public class WorkshopScreen extends KitScreen {
                     if (grp != null) sub += " · " + Component.translatable("concord.screen.workshop.of", grp.allowedCount(), grp.members().size()).getString();
                     if (n.num(1) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
                 }
+                case "piped" -> {
+                    titleText = Component.translatable("concord.fluid." + n.label());
+                    title = titleText.getString();
+                    sub = Component.translatable("concord.screen.workshop.from_tanks").getString();
+                    if (n.num(1) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
+                }
                 default -> {
                     titleText = itemName(n.label());
                     title = titleText.getString();
@@ -231,7 +242,8 @@ public class WorkshopScreen extends KitScreen {
         List<Graph.Edge> edges = new ArrayList<>();
         for (int i = 0; i < kept.size(); i++) {
             Link l = kept.get(i);
-            edges.add(new Graph.Edge(l.from(), l.to(), false, false, rates(l.rate(), l.actual()), routes.get(i), tint(l.state())));
+            String label = l.from().startsWith("fluid:") ? litres(l.rate()) : rates(l.rate(), l.actual());
+            edges.add(new Graph.Edge(l.from(), l.to(), false, false, label, routes.get(i), tint(l.state())));
         }
         graph.set(nodes, edges);
     }
@@ -357,6 +369,12 @@ public class WorkshopScreen extends KitScreen {
                 y = row(g, x, y, "to_be_had", Component.translatable(n.num(1) > 0 ? "gui.yes" : "gui.no").getString(), n.num(1) > 0 ? GREEN : RED);
                 var grp = groupOf(n.label());
                 if (grp != null) members(g, grp, x, y + 6, r.right());
+            }
+            case "piped" -> {
+                g.drawString(font, Component.translatable("concord.fluid." + n.label()), x, y, GOLD);
+                y += 14;
+                y = row(g, x, y, "wanted", litres(n.num(0)), GREY);
+                y = row(g, x, y, "in_tanks", Math.round(n.num(2)) + " L", n.num(1) > 0 ? GREEN : RED);
             }
             default -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);

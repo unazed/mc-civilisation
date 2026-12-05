@@ -258,6 +258,29 @@ public final class Workshops {
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node("in:" + e.item(), "in", e.item(), "", e.item(),
                     List.of((float) e.rate(), e.available() ? 1f : 0f, plans.containsKey(e.item()) ? plans.get(e.item()).floatValue() : -1f, (float) got)));
         }
+        // Liquids its recipes take come from tanks, not stockpiles: a node each beside the imports (on the map only;
+        // logistics never fetches them). Litres a game hour as things run, and what the workshop's tanks hold.
+        Map<String, Double> wanted = new java.util.LinkedHashMap<>();
+        for (var g : flow.groups()) {
+            if (g.recipe() == null) continue;
+            for (var l : g.recipe().fluids()) wanted.merge(l.fluid(), g.running() * l.litres(), Double::sum);
+        }
+        if (!wanted.isEmpty()) {
+            List<BlockPos> tanks = tanks(level, controller);
+            for (var w : wanted.entrySet()) {
+                double held = w.getKey().equals("water")
+                        ? dev.concord.liquid.LiquidStores.freshIn(level, tanks, dev.concord.sim.Thirst.FRESH) : 0;
+                String id = "fluid:" + w.getKey();
+                nodes.add(new dev.concord.network.WorkshopViewPayload.Node(id, "piped", w.getKey(), "", "",
+                        List.of(w.getValue().floatValue(), held > 0 ? 1f : 0f, (float) held)));
+                for (var g : flow.groups()) {
+                    double litres = g.recipe() == null ? 0 : g.recipe().litres(w.getKey());
+                    if (litres <= 0) continue;
+                    var state = held > 0 ? dev.concord.sim.process.Flow.State.OK : dev.concord.sim.process.Flow.State.MISSING;
+                    links.add(new dev.concord.network.WorkshopViewPayload.Link(id, g.id(), id, (float) (g.running() * litres), state.ordinal(), -1f));
+                }
+            }
+        }
         for (var e : flow.exports()) {
             double got = -1;
             for (var l : links) if (l.to().equals("out:" + e.item()) && l.actual() >= 0) got = Math.max(0, got) + l.actual();

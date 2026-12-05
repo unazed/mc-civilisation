@@ -31,7 +31,9 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
 - The oven: bakes on a firebox's heat (heat.md). Dough takes 0.5 L of water a loaf (`baking.json`):
   it holds up to 4 L, topped up each second from fresh water (`Thirst.FRESH`) in tanks against it or
   in its workshop's working space or against that (`Workshops.tanks`, looked for every 10 s), and
-  short of a loaf's water it doesn't bake. The workshop screen's problems say so ("dry").
+  short of a loaf's water it doesn't bake. The workshop screen's problems say so ("dry"). On its map each
+  liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
+  things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.
 - The stamp battery (`StampBatteryBlock`, after Mining): a horizontal camshaft, 750 N·m while
   crushing, shaft only. Six crushing recipes (`crushing_*.json`) and their products
   (`ConcordRegistry.CRUSHED`); its input is the tagged group `#concord:crushables`.

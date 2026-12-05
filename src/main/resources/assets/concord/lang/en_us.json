@@ -897,6 +897,8 @@
   "concord.screen.workshop.machines": "%s machines",
   "concord.screen.workshop.power_in": "%s kW in",
   "concord.screen.workshop.import": "import",
+  "concord.screen.workshop.from_tanks": "from tanks",
+  "concord.screen.workshop.label.in_tanks": "In tanks",
   "concord.screen.workshop.tab.flow": "Flow",
   "concord.screen.workshop.tab.workers": "Workers",
   "concord.screen.workshop.tab.distribution": "Distribution",
