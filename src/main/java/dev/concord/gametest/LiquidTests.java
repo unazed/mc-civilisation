@@ -113,4 +113,22 @@ public final class LiquidTests {
             helper.succeed();
         });
     }
+
+    /** A kneading trough beside a tank draws its water from it: the tank goes down by what the dough took. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 1200)
+    public static void aKneadingTroughDrawsItsWaterFromATank(GameTestHelper helper) {
+        BlockPos tank = new BlockPos(2, 1, 3), trough = new BlockPos(3, 1, 3);
+        Build.tank(helper, tank, 1000);
+        helper.setBlock(trough, dev.concord.ConcordRegistry.KNEADING_TROUGH.get().defaultBlockState());
+        dev.concord.block.KneadingTroughBlockEntity t = helper.getBlockEntity(trough);
+        t.put(new net.minecraft.world.item.ItemStack(dev.concord.ConcordRegistry.FLOUR.get(), 48));
+        helper.runAfterDelay(1100, () -> {
+            int dough = t.holds().getOrDefault("concord:dough", 0);
+            double left = Build.water(helper, tank);
+            if (dough < 4) helper.fail("only " + dough + " dough kneaded");
+            // Half a litre a batch, and what the trough keeps in hand (up to 4 L).
+            Build.between(helper, "water drawn (L) for " + dough + " dough", 1000 - left, dough * 0.5 - 0.1, dough * 0.5 + 4.1);
+            helper.succeed();
+        });
+    }
 }
