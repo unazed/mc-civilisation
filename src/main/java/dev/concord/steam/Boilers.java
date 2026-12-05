@@ -105,7 +105,8 @@ public final class Boilers {
         BlockState s = level.getBlockState(p);
         if (s.getBlock() instanceof BoilerBlock) return BoilerShape.Part.FRONT;
         if (s.getBlock() instanceof BoilerShellBlock b) return b.part();
-        return BoilerShape.Part.NONE;
+        // Air, or anything with nothing to bump into (a fluid, a torch), is room for water; the rest fills it.
+        return s.getCollisionShape(level, p).isEmpty() ? BoilerShape.Part.NONE : BoilerShape.Part.OTHER;
     }
 
     /** Its safety valves let go so much steam (kg/s): a plume over each. */

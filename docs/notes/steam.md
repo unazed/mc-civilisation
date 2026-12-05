@@ -7,14 +7,22 @@ optional protection. Numbers are placeholders.
 
 ## The boiler's shape (`BoilerShape`)
 
-- The front (`BoilerBlock`, the controller) and every block of boiler plate joined to it face to
-  face, within 8 of it on each axis: plain plate (`boiler_shell`), feed valves (`boiler_feed`),
-  steam valves (`steam_valve`), safety valves (`safety_valve`). Up to 32 blocks, the front among them.
-- Fatal (not a boiler): over 32 ("too_big"), or the shell touching another front ("shared").
-  Warnings: no feed, no steam valve, no safety valve; the screen adds no fire, no plug, low water.
+- A sealed vessel of any shape (the owner's call, 2026-12-05: whole like a GTNH multiblock, but no
+  fixed blueprint). The shell is the front (`BoilerBlock`, the controller) and every block of
+  boiler plate joined to it face to face, within 8 of it on each axis: plain plate
+  (`boiler_shell`), feed valves (`boiler_feed`), steam valves (`steam_valve`), safety valves
+  (`safety_valve`).
+- The drum is the hollow the shell seals: each space beside the shell is flooded through anything
+  but plate, and a flood that reaches the shell's bounds has got out. Up to 32 m³ (blocks) of
+  hollow; more than one sealed pocket counts together.
+- Fatal (not a boiler): no sealed hollow ("not_sealed": a hole anywhere, or solid plate), anything
+  solid inside ("filled": air and things with no collision are room), over 32 m³ ("too_big"),
+  the shell touching another front ("shared"), more than 200 plate to look over. Warnings: no feed,
+  no steam valve, no safety valve; the screen adds no fire, fires out, no plug, low water.
 - Found again when a shell block or a front within reach is set down or broken
-  (`Boilers.changed`), and every 10 s whatever happened. `Boilers` keeps which front each shell
-  block belongs to (`owner`), for the valves and flues to find it.
+  (`Boilers.changed`), and every 10 s whatever happened (so something put inside shows within
+  10 s). `Boilers` keeps which front each shell block belongs to (`owner`), for valves and flues.
+  An unformed boiler keeps what its drum holds.
 
 ## The drum (`sim/flows/Boiler`)
 
@@ -25,13 +33,16 @@ optional protection. Numbers are placeholders.
   heat drives the air out with steam; past it the water boils on the saturation curve (Antoine with
   NIST's constants: 476 kPa at 150 °C against IAPWS-IF97's 476.2), so its temperature says its
   pressure. Latent heat by Watson's rule from 2257 kJ/kg.
-- Each shell block is 0.9 m³ of room; water fills the shell's layers bottom up (`Boiler.level`).
+- Each block of hollow is 1 m³ of room, each block of plate 70 kJ/K of iron; water fills the
+  hollow's layers bottom up (`Boiler.level`).
 - Steam drawn leaves with its heat (so holding a draw steady takes its latent heat back, not more).
   Feed water brings its own heat and is mixed in.
 - Safety valve: 100 to 600 kPa in 50 kPa steps (starts at 300; the wrench, sneaking: use up, hit
   down). It lets go what puts the drum over its setting (the plume and hiss); with several, the
   lowest counts. The feed pump relieves at 400 kPa, so a valve set past that starves its own feed.
-- The crown: the top of the highest shell block a fire or flue heats. Heat onto plate above the
+- The crown: the fusible plug sits 0.1 m over the highest heated plate (a floor plate: over the
+  hollow's floor; a wall plate: over its top). A plate under the hollow is wet with any water on
+  it, one in a wall by the water up its side, one in the roof only when it's full. Heat onto plate above the
   water goes into the crown plate (20 kJ/K, losing 100 W/K to the steam) instead of the water.
   A fusible plug (an item used on the front; tin, 232 °C) melts when the crown passes that: the
   drum vents to the outside's pressure and every firebox against the shell is doused (out, and
@@ -47,7 +58,7 @@ optional protection. Numbers are placeholders.
   temperature (`held()`: a fixed node in Heat's network). Bodies touching any shell block exchange
   heat with it, a link for each face shared, so a firebox under two plates gives through both.
   What came in each block and what it lost is told to `took()`; then `heated()` steps the drum.
-  The shell is lagged: 0.5 W/K for each face open to the air.
+  The shell is lagged: 0.5 W/K for each face open to the outside air (not to the hollow).
 - Flues against the shell: kept as nodes of their own (`FlueGraph.build(…, kept)`), their walls
   giving heat to the drum's water at 25 W/m²K instead of to the room (Lancashire boilers ran their
   flues round the shell). A boiler's shape changing rebuilds the flues beside it.

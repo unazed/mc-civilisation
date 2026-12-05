@@ -47,7 +47,7 @@ public final class BoilerView {
         List<Float> nums = List.of((float) d.water(), (float) b.crownWater(), (float) (d.room * Boiler.WATER_DENSITY),
                 (float) (d.gauge() / 1000), (float) (d.kelvin() - Boiler.ZERO), (float) (setting / 1000), (float) (b.heatTaken() / 1000),
                 (float) (b.steamOut() * 3600), (float) (b.fedRate() * 3600), (float) (b.vented() * 3600),
-                (float) (b.shape() == null ? 1 : b.shape().shell().size()), b.plugged() ? 1f : 0f, b.formed() ? 1f : 0f);
+                (float) (b.shape() == null ? 0 : b.shape().inside().size()), b.plugged() ? 1f : 0f, b.formed() ? 1f : 0f);
         float[][] h = b.history();
         List<HeatReadingPayload.Series> series = new ArrayList<>();
         series.add(Heat.line("boiler_pressure", 0xFFE8742A, "kPa", h[0], h[2]));

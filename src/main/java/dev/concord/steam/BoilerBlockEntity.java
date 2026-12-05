@@ -37,7 +37,7 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
     /** How often the shape's checked whatever happened (s). */
     private static final int RESHAPE = 10;
 
-    private Boiler.Drum drum = Boiler.Drum.of(1, 0, Boiler.ZERO + 15);
+    private Boiler.Drum drum = Boiler.Drum.of(1, 1, 0, Boiler.ZERO + 15);
     private boolean plug;
     /** The shell as last found (null until then) and whether it's to be found again. */
     private BoilerShape.Found shape;
@@ -146,12 +146,19 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         flueHeat += Math.max(0, watts);
     }
 
-    /** The highest heated layer's top (m over its lowest layer's floor): where its crown and its fusible plug are. */
+    /** A fusible plug sits this far over the plate it guards (m). */
+    public static final double PLUG_OVER = 0.1;
+
+    /**
+     * Where its crown's fusible plug is (m over its hollow's floor): over the highest heated plate, a
+     * plate's own height in the hollow (a floor plate under it guards its floor). 0: nothing heats it.
+     */
     public double crown() {
         if (shape == null) return 0;
-        double top = 0;
-        for (var e : took.entrySet()) if (e.getValue() > 0) top = Math.max(top, e.getKey().getY() + 1 - shape.lowest());
-        return top;
+        double top = -1;
+        for (var e : took.entrySet()) if (e.getValue() > 0) top = Math.max(top, Math.max(0, e.getKey().getY() + 1.0 - shape.lowest()));
+        if (top < 0) return 0;
+        return Math.min(height(), Math.max(0, Math.min(top, height())) + PLUG_OVER);
     }
 
     /** The water a working boiler keeps over its crown (kg): the fusible plug's level, the tray's mark. */
@@ -168,7 +175,6 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         if (!(level instanceof ServerLevel sl)) return;
         BoilerShape.Found found = BoilerShape.find(worldPosition.asLong(),
                 c -> Boilers.part(sl, BlockPos.of(c)));
-        int was = shape == null ? 1 : shape.shell().size();
         shape = found;
         dirty = false;
         sinceShape = 0;
@@ -176,17 +182,24 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         if (found.formed()) for (long c : found.shell()) cells.add(BlockPos.of(c));
         else cells.add(worldPosition);
         Boilers.claim(sl, worldPosition, cells);
-        int blocks = cells.size();
-        if (blocks != was || drum.room != blocks * Boiler.ROOM) resize(blocks);
+        // The drum is its hollow; its plate is its iron. Unformed, it keeps what it holds as it was.
+        if (found.formed()) {
+            int hollow = found.inside().size(), plate = found.shell().size();
+            if (drum.room != hollow * Boiler.ROOM || drum.metal != plate * Boiler.METAL) resize(hollow, plate);
+        }
         openFaces = 0;
-        java.util.Set<BlockPos> in = new java.util.HashSet<>(cells);
-        for (BlockPos p : cells) for (Direction d : Direction.values()) if (!in.contains(p.relative(d))) openFaces++;
+        for (BlockPos p : cells) {
+            for (Direction d : Direction.values()) {
+                long q = p.relative(d).asLong();
+                if (!found.shell().contains(q) && !found.inside().contains(q)) openFaces++;
+            }
+        }
     }
 
     /** A drum of another size holding what this one did, at its temperature; what no longer fits spills. */
-    private void resize(int blocks) {
+    private void resize(int hollow, int plate) {
         double k = drum.kelvin();
-        Boiler.Drum d = Boiler.Drum.of(blocks, 0, k);
+        Boiler.Drum d = Boiler.Drum.of(hollow, plate, 0, k);
         double water = Math.min(drum.water(), d.room * Boiler.WATER_DENSITY * 0.95);
         d.fill(water, Math.min(k, Boiler.BOILS));
         // Hot past boiling it keeps its heat: the water's at the same temperature, its pressure with it.
@@ -277,8 +290,7 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
                 continue;
             }
             gross += w;
-            double floor = e.getKey().getY() - (shape == null ? worldPosition.getY() : shape.lowest());
-            double covered = Math.max(0, Math.min(1, water - floor));
+            double covered = covered(e.getKey(), water);
             if (covered < 1) exposed = true;
             wet += w * covered;
             dry += w * (1 - covered);
@@ -297,6 +309,17 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         readings.add(sl.getGameTime() / 1000.0, drum.kelvin() - Boiler.ZERO, drum.gauge() / 1000, steamOut * 3600);
         setChanged();
         if (s.burst()) Boilers.burst(sl, this, s.stored());
+    }
+
+    /**
+     * How much of a plate is under the water inside (0 to 1), the water this high over its hollow's
+     * floor: a plate under the hollow is wet with any water on it, one beside it by the water up its
+     * side, one over it only when it's full.
+     */
+    private double covered(BlockPos plate, double water) {
+        double rel = plate.getY() - (shape == null ? worldPosition.getY() : shape.lowest());
+        if (rel < 0) return Math.max(0, Math.min(1, water / 0.05));
+        return Math.max(0, Math.min(1, water - rel));
     }
 
     /** The lowest setting among its safety valves (Pa over the outside's), 0 if it has none. */
@@ -333,7 +356,8 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.putInt("blocks", (int) Math.round(drum.room / Boiler.ROOM));
+        tag.putDouble("room", drum.room);
+        tag.putDouble("metal", drum.metal);
         tag.putDouble("mass", drum.mass);
         tag.putDouble("heat", drum.heat);
         tag.putDouble("crown", drum.crown);
@@ -343,8 +367,8 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        int blocks = Math.max(1, tag.getInt("blocks"));
-        drum = new Boiler.Drum(blocks * Boiler.ROOM, blocks * Boiler.METAL);
+        drum = tag.contains("room") ? new Boiler.Drum(tag.getDouble("room"), tag.getDouble("metal"))
+                : new Boiler.Drum(Math.max(1, tag.getInt("blocks")) * Boiler.ROOM, Math.max(1, tag.getInt("blocks")) * Boiler.METAL);
         drum.mass = tag.getDouble("mass");
         drum.heat = tag.getDouble("heat");
         drum.settle();

@@ -22,26 +22,31 @@ public final class SteamTests {
     }
 
     /**
-     * A front and three blocks of shell (plate over a firebox, a safety valve on top, a feed valve),
-     * a tank of 200 kg a block over the feed valve: the cold drum fills from it by its own weight, and
-     * the firebox under the plate warms the water through the shell block it touches, not the front.
+     * A hollow 3 × 3 × 3 boiler (1 m³ inside) on a firebox under its floor, its front, feed valve
+     * and safety valve in its walls, a tank of 200 kg over the feed valve: the cold drum fills from it
+     * by its own weight, and the fire warms the water through the floor plate it touches.
      */
     @GameTest(template = Build.ROOM, timeoutTicks = 2600)
     public static void aBoilerFillsFromATankAndItsFireWarmsIt(GameTestHelper helper) {
-        BlockPos fire = new BlockPos(3, 1, 3), front = new BlockPos(2, 2, 3), plate = new BlockPos(3, 2, 3),
-                valve = new BlockPos(3, 3, 3), feed = new BlockPos(4, 2, 3), pipe = new BlockPos(4, 3, 3), tank = new BlockPos(4, 4, 3);
-        Build.firebox(helper, fire, Items.COAL, 16);
+        BlockPos fire = new BlockPos(3, 1, 3), front = new BlockPos(2, 3, 3), feed = new BlockPos(4, 3, 3), valve = new BlockPos(3, 4, 3),
+                tank = new BlockPos(5, 5, 3);
+        for (int x = 2; x <= 4; x++) for (int y = 2; y <= 4; y++) for (int z = 2; z <= 4; z++) {
+            if (x == 3 && y == 3 && z == 3) continue;
+            helper.setBlock(new BlockPos(x, y, z), ConcordRegistry.BOILER_SHELL.get().defaultBlockState());
+        }
         helper.setBlock(front, ConcordRegistry.BOILER.get().defaultBlockState());
-        helper.setBlock(plate, ConcordRegistry.BOILER_SHELL.get().defaultBlockState());
-        helper.setBlock(valve, ConcordRegistry.SAFETY_VALVE.get().defaultBlockState());
         helper.setBlock(feed, ConcordRegistry.BOILER_FEED.get().defaultBlockState());
-        Build.pipe(helper, pipe, Direction.UP, Direction.DOWN);
+        helper.setBlock(valve, ConcordRegistry.SAFETY_VALVE.get().defaultBlockState());
+        Build.firebox(helper, fire, Items.COAL, 16);
+        Build.pipe(helper, new BlockPos(5, 3, 3), Direction.WEST, Direction.UP);
+        Build.pipe(helper, new BlockPos(5, 4, 3), Direction.DOWN, Direction.UP);
         Build.tank(helper, tank, 200);
         BoilerBlockEntity b = helper.getBlockEntity(front);
         helper.runAfterDelay(2400, () -> {
             if (!b.formed()) helper.fail("not formed: " + (b.shape() == null ? "no shape" : b.shape().problems()));
-            Build.between(helper, "shell blocks", b.shape().shell().size(), 4, 4);
-            // Fed by gravity while it's cold: the tank's water, less what the pipe holds.
+            Build.between(helper, "plate", b.shape().shell().size(), 26, 26);
+            Build.between(helper, "hollow (m³)", b.shape().inside().size(), 1, 1);
+            // Fed by gravity while it's cold: the tank's water, less what the pipes hold.
             Build.between(helper, "water in the drum (kg)", b.drum().water(), 180, 201);
             Build.between(helper, "water left in the tank (kg)", Build.water(helper, tank), 0, 20);
             if (b.heatTaken() < 200) helper.fail("the fire gives it only " + b.heatTaken() + " W");

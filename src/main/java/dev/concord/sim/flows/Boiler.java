@@ -23,8 +23,8 @@ public final class Boiler {
     public static final double STEAM_R = 461.5, WATER_HEAT = 4186, WATER_DENSITY = 1000, ZERO = 273.15;
     /** Water boils at the outside's pressure here (K), and steam stops being steam past this (K). */
     public static final double BOILS = 373.15, CRITICAL = 647.096;
-    /** A shell block's room for water and steam (m³; plates and stays take the rest) and its iron's heat (J/K: about 150 kg). */
-    public static final double ROOM = 0.9, METAL = 70e3;
+    /** A block of a boiler's hollow: its room for water and steam (m³); a block of plate: its iron's heat (J/K: about 150 kg). */
+    public static final double ROOM = 1.0, METAL = 70e3;
     /** What a cold shell holds before it bursts (Pa over the outside). */
     public static final double RATING = 7e5;
     /** A crown plate's heat (J/K) and what it loses to the steam over it once dry (W/K). */
@@ -97,7 +97,14 @@ public final class Boiler {
             this.crown = kelvin;
         }
 
-        /** A drum of so many shell blocks holding so much water at a temperature (K). */
+        /** A drum whose hollow and plate are so many blocks each, holding so much water at a temperature (K). */
+        public static Drum of(int hollow, int plate, double water, double kelvin) {
+            Drum d = new Drum(hollow * ROOM, plate * METAL);
+            d.fill(water, kelvin);
+            return d;
+        }
+
+        /** A drum of so many blocks, as many of plate as of hollow (for the tests' sums). */
         public static Drum of(int blocks, double water, double kelvin) {
             Drum d = new Drum(blocks * ROOM, blocks * METAL);
             d.fill(water, kelvin);
