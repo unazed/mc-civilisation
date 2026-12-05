@@ -7,6 +7,13 @@ changed into `src/main/resources/assets/concord/textures`.
   oak frame, iron corner brackets, a brass plaque with the structure's emblem on all four sides
   and the top; no facing). The quern animates while it turns, the oven shows fire while baking,
   the study desk's candle flickers. Animated textures are vertical strips with a `.mcmeta`.
+  The kneading trough is a model of elements (`models/block/kneading_trough.json`: a tub of oak
+  boards on four legs, iron corner straps, a handle at each end, a lump of dough on a floury floor;
+  long along x, 9 px tall). Its textures are drawn in block space, each face reading the part of
+  its texture where it sits, so the model and the script's layout comment must agree. The sheet
+  `_kneading_trough.png` ray traces the model from the repo (numpy) to check them together.
+- `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
+  low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.
 - `tools/textures/crushed.py`: the stamp battery's products.
 - `tools/textures/gears.py`: the shaft's and cogwheels' flat item icons.

@@ -206,6 +206,13 @@ public final class ConcordRegistry {
                     .strength(2.0f, 6.0f)
                     .sound(SoundType.STONE)));
 
+    public static final DeferredBlock<dev.concord.block.KneadingTroughBlock> KNEADING_TROUGH = BLOCKS.register("kneading_trough",
+            () -> new dev.concord.block.KneadingTroughBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.0f, 3.0f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()));
+
     public static final DeferredBlock<dev.concord.block.StampBatteryBlock> STAMP_BATTERY = BLOCKS.register("stamp_battery",
             () -> new dev.concord.block.StampBatteryBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
@@ -319,6 +326,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> QUERN_ITEM = ITEMS.registerSimpleBlockItem("quern", QUERN);
 
     public static final DeferredItem<BlockItem> OVEN_ITEM = ITEMS.registerSimpleBlockItem("oven", OVEN);
+    public static final DeferredItem<BlockItem> KNEADING_TROUGH_ITEM = ITEMS.registerSimpleBlockItem("kneading_trough", KNEADING_TROUGH);
 
     public static final DeferredItem<BlockItem> STAMP_BATTERY_ITEM = ITEMS.registerSimpleBlockItem("stamp_battery", STAMP_BATTERY);
 
@@ -340,8 +348,11 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
-    /** Milled wheat: what a Quern makes and an Oven bakes. */
+    /** Milled wheat: what a Quern makes and a Kneading Trough works into dough. */
     public static final DeferredItem<net.minecraft.world.item.Item> FLOUR = ITEMS.registerSimpleItem("flour");
+
+    /** Flour and water kneaded: what an Oven bakes. */
+    public static final DeferredItem<net.minecraft.world.item.Item> DOUGH = ITEMS.registerSimpleItem("dough");
 
     /** What a firebox's grate is raked of: half a kilo of it an item. */
     public static final DeferredItem<net.minecraft.world.item.Item> ASH = ITEMS.registerSimpleItem("ash");
@@ -408,6 +419,7 @@ public final class ConcordRegistry {
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
                         out.accept(QUERN_ITEM);
+                        out.accept(KNEADING_TROUGH_ITEM);
                         out.accept(OVEN_ITEM);
                         out.accept(STAMP_BATTERY_ITEM);
                         out.accept(FIREBOX_ITEM);
@@ -485,6 +497,9 @@ public final class ConcordRegistry {
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> QUERN_MENU = MENUS.register("quern",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.QUERN, id, inv, extra)));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> TROUGH_MENU = MENUS.register("kneading_trough",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.TROUGH, id, inv, extra)));
+
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> OVEN_MENU = MENUS.register("oven",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.OVEN, id, inv, extra)));
 
@@ -528,6 +543,11 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.QuernBlockEntity>> QUERN_ENTITY =
             BLOCK_ENTITIES.register("quern", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.QuernBlockEntity::new, QUERN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.KneadingTroughBlockEntity>> KNEADING_TROUGH_ENTITY =
+            BLOCK_ENTITIES.register("kneading_trough", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.KneadingTroughBlockEntity::new, KNEADING_TROUGH.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OvenBlockEntity>> OVEN_ENTITY =

@@ -62,6 +62,7 @@ public final class Construction {
                     new Cost("minecraft:hay_block", 1))),
             new Recipe("concord:workshop", List.of(new Cost("#minecraft:planks", 7), new Cost("minecraft:bricks", 4))),
             new Recipe("concord:quern", List.of(new Cost("minecraft:cobblestone", 4), new Cost("minecraft:stick", 2))),
+            new Recipe("concord:kneading_trough", List.of(new Cost("#minecraft:planks", 5), new Cost("#minecraft:logs", 1))),
             new Recipe("concord:oven", List.of(new Cost("minecraft:bricks", 4), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:firebox", List.of(new Cost("minecraft:bricks", 6), new Cost("minecraft:furnace", 1),
                     new Cost("minecraft:iron_bars", 2))),
@@ -116,7 +117,7 @@ public final class Construction {
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
             "buildings", List.of("concord:house", "concord:farm", "concord:granary", "concord:workshop", "concord:mine"),
-            "machines", List.of("concord:quern", "concord:oven", "concord:stamp_battery"),
+            "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery"),
             "heat", List.of("concord:firebox", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),
             "water", List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank",

@@ -680,7 +680,7 @@ public final class Economy {
         return LabourValue.workedChain(ce.labour, ce.cache, id);
     }
 
-    private static final String FLOUR = "concord:flour", BREAD = "minecraft:bread";
+    private static final String FLOUR = "concord:flour", DOUGH = "concord:dough", BREAD = "minecraft:bread";
 
     /** Items as labour values see them: recipes (crafting and cooking), what workshops process, whether villagers eat them, base values. */
     public record RecipeBook(ServerLevel level) implements LabourValue.Book {
@@ -707,17 +707,22 @@ public final class Economy {
             return food != null && Meals.points(level, stack) > 0;
         }
 
-        /** Flour is milled from wheat and bread baked from flour over fuel, by Baking's standard rules. */
+        /** Flour is milled from wheat, kneaded into dough, and bread baked from the dough over fuel, by Baking's standard rules. */
         @Override
         public LabourValue.Process process(String id) {
             dev.concord.sim.Baking.Rules r = dev.concord.settlement.Processes.baking();
             if (id.equals(FLOUR)) {
                 return new LabourValue.Process(r.millTicks() / 1000.0, List.of(new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.WHEAT)), 1)));
             }
+            if (id.equals(DOUGH)) {
+                double knead = dev.concord.settlement.Processes.spec(dev.concord.block.KneadingTroughBlockEntity.ID,
+                        dev.concord.sim.process.Recipe.Kind.WORKER, new dev.concord.sim.process.Batches.Spec(new int[]{3}, new int[]{1}, 30, 0)).time();
+                return new LabourValue.Process(knead / 1000.0, List.of(new LabourValue.Input(List.of(FLOUR), r.flourPerLoaf())));
+            }
             if (id.equals(BREAD)) {
                 // Fuel by the loaf: coal or charcoal, whichever is cheaper here.
                 double fuel = r.burnPerLoaf() / (double) Math.max(1, Fuels.burn(net.minecraft.world.item.Items.CHARCOAL));
-                return new LabourValue.Process(r.bakeTicks() / 1000.0, List.of(new LabourValue.Input(List.of(FLOUR), r.flourPerLoaf()),
+                return new LabourValue.Process(r.bakeTicks() / 1000.0, List.of(new LabourValue.Input(List.of(DOUGH), 1),
                         new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.CHARCOAL), Economy.id(net.minecraft.world.item.Items.COAL)), fuel)));
             }
             return null;

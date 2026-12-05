@@ -2,14 +2,8 @@
   "machine": "concord:oven",
   "inputs": [
     {
-      "item": "concord:flour",
-      "count": 3
-    }
-  ],
-  "fluids": [
-    {
-      "fluid": "water",
-      "litres": 0.5
+      "item": "concord:dough",
+      "count": 1
     }
   ],
   "outputs": [

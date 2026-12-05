@@ -120,12 +120,14 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
 
     /**
      * Milling and baking's numbers for labour values: milling from the quern's worker hours, a loaf's
-     * flour from the oven's recipe. Baking's work and fuel stay {@link Baking#STANDARD}'s (the oven
-     * bakes on a firebox's heat now). What's missing stays standard too.
+     * flour from the recipe that takes it (the kneading trough's: a dough a loaf). Baking's work and
+     * fuel stay {@link Baking#STANDARD}'s (the oven bakes on a firebox's heat now). What's missing
+     * stays standard too.
      */
-    public static Baking.Rules baking(Collection<Recipe> all, String quern, String oven, String flour) {
+    public static Baking.Rules baking(Collection<Recipe> all, String quern, String kneader, String flour) {
         Baking.Rules d = Baking.STANDARD;
-        Recipe q = of(all, quern, Kind.WORKER), o = of(all, oven, Kind.HEAT);
+        Recipe q = of(all, quern, Kind.WORKER), o = null;
+        for (Recipe r : all) if (o == null && r.machine().equals(kneader)) o = r;
         double mill = q != null ? q.effort().amount() * WORK_PER_HOUR : d.millTicks();
         double take = o != null ? o.takes(flour) : 0;
         int perLoaf = take >= 1 ? (int) Math.round(take) : d.flourPerLoaf();

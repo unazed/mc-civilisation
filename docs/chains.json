@@ -73,7 +73,8 @@
   },
   "steps": [
     {"structure": "Quern", "work": "milling", "status": "built", "hours": 0.02, "inputs": [{"item": "minecraft:wheat", "count": 1}], "outputs": [{"item": "concord:flour", "count": 1}]},
-    {"structure": "Oven", "work": "baking", "status": "built", "hours": 0.05, "inputs": [{"item": "concord:flour", "count": 3}, {"item": "minecraft:charcoal", "count": 0.125}], "outputs": [{"item": "minecraft:bread", "count": 1}]},
+    {"structure": "Kneading trough", "work": "baking", "status": "built", "hours": 0.03, "inputs": [{"item": "concord:flour", "count": 3}], "outputs": [{"item": "concord:dough", "count": 1}]},
+    {"structure": "Oven", "work": "baking", "status": "built", "hours": 0.05, "inputs": [{"item": "concord:dough", "count": 1}, {"item": "minecraft:charcoal", "count": 0.125}], "outputs": [{"item": "minecraft:bread", "count": 1}]},
     {"structure": "Kitchen", "work": "cooking", "status": "planned", "hours": 0.03, "inputs": [{"item": "minecraft:potato", "count": 1}, {"item": "minecraft:charcoal", "count": 0.125}], "outputs": [{"item": "minecraft:baked_potato", "count": 1}]},
     {"structure": "Charcoal kiln", "work": "burning", "status": "planned", "hours": 0.04, "inputs": [{"item": "minecraft:oak_log", "count": 1}], "outputs": [{"item": "minecraft:charcoal", "count": 1}]},
     {"structure": "Drying shed", "work": "drying", "status": "planned", "hours": 0.02, "inputs": [{"item": "concord:peat", "count": 1}], "outputs": [{"item": "concord:dried_peat", "count": 1}]},

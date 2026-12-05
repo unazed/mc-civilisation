@@ -93,6 +93,7 @@ public final class ConcordClient {
         event.register(ConcordRegistry.STOCKPILE_MENU.get(), StockpileScreen::new);
         event.register(ConcordRegistry.QUERN_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.OVEN_MENU.get(), MachineScreen::new);
+        event.register(ConcordRegistry.TROUGH_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.STAMPS_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.FIREBOX_MENU.get(), MachineScreen::new);
     }

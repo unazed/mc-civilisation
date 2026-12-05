@@ -1,0 +1,7 @@
+{
+  "machine": "concord:kneading_trough",
+  "inputs": [{ "item": "concord:flour", "count": 3 }],
+  "fluids": [{ "fluid": "water", "litres": 0.5 }],
+  "outputs": [{ "item": "concord:dough", "count": 1 }],
+  "effort": { "kind": "worker", "amount": 0.03 }
+}

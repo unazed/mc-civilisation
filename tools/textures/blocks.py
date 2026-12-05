@@ -2,7 +2,8 @@
 
 python tools/textures/blocks.py <dir> writes the PNGs (animated ones as vertical strips; their .mcmeta files
 live beside them in textures/block and aren't written here), _sheet.png and _accessories.png at 8x with cube
-previews, and _quern.gif / _oven.gif. Copy what changed into src/main/resources/assets/concord/textures/block.
+previews, _quern.gif / _oven.gif, and _kneading_trough.png (its faces and its model, ray traced from
+models/block/kneading_trough.json; needs numpy). Copy what changed into src/main/resources/assets/concord/textures/block.
 """
 import os, random, sys
 from PIL import Image
@@ -662,6 +663,249 @@ def study_top(frame):
     return t.image()
 
 
+# ---- the kneading trough ----
+# Its model (models/block/kneading_trough.json) maps every face by where it sits in the block, so
+# each texture is drawn in block space. Side: the long north face (wall rows 7..12, legs rows 13..15,
+# the handles' ends at cols 0 and 15). End: the east face (end board cols 5..10, the long walls'
+# edges at cols 4 and 11, the handle at cols 6..9 rows 8..9, the legs in rows 13..15). Top: seen
+# from above (rims, the floor inside cols 3..12 rows 5..10, handles). Inside: the inner walls, rows 7..11.
+# Dough: the lump on the floor, floury tops in rows 0..7, plain sides below. Rows nothing shows are filler.
+
+SCRUBBED = R('#4e3822', '#6e5032', '#866240', '#9c774e', '#b08c60')  # pale, worn wood inside
+FLOUR = R('#c8c0ac', '#d8d2c2', '#ece6d8')
+DOUGH = R('#9c8256', '#bca070', '#d2b888', '#e2cc9c', '#ecdcb4', '#f6ecd2')  # warmer than the flour
+WALL = (7, 9, 12)  # the walls' top row, the seam between their two boards, the bottom row
+
+
+def trough_board_rows(t, ramp, rnd, x0, x1, seam=WALL[1]):
+    """Two boards with a seam: a lit top edge, a dark bottom one."""
+    top, bottom = WALL[0], WALL[2]
+    for y in range(top, bottom + 1):
+        for x in range(x0, x1 + 1):
+            c = ramp[2] if rnd.random() < 0.72 else ramp[rnd.choice((1, 3))]
+            if y == top:
+                c = ramp[4] if rnd.random() < 0.8 else ramp[3]
+            elif y == seam:
+                c = ramp[0]
+            elif y == seam + 1 or y == top + 1:
+                c = ramp[3] if rnd.random() < 0.45 else c
+            elif y == bottom:
+                c = ramp[1]
+            t.set(x, y, c)
+
+
+def strap(t, x, lit=True):
+    """An iron corner strap down one column, with two rivets."""
+    top, bottom = WALL[0], WALL[2]
+    for y in range(top, bottom + 1):
+        t.set(x, y, IRON[2] if lit else IRON[1])
+    t.set(x, top, IRON[3])
+    for y in (top + 1, bottom - 1):
+        t.set(x, y, IRON[3] if lit else IRON[2])
+
+
+def legs(t, cols):
+    """The legs along rows 13..15, each two columns: lit on the left, in the tub's shadow at the top."""
+    for y in range(13, 16):
+        for x in range(N):
+            t.set(x, y, WOOD[1])
+        for x in cols:
+            t.set(x, y, WOOD[0] if y == 13 else WOOD[3] if y == 14 else WOOD[2])
+            t.set(x + 1, y, WOOD[0] if y == 13 else WOOD[2] if y == 14 else WOOD[1])
+
+
+def trough_side():
+    t = Tex()
+    boards(t, WOOD, 91)
+    rnd = random.Random(92)
+    trough_board_rows(t, WOOD, rnd, 1, 14)
+    strap(t, 1, lit=True)
+    strap(t, 14, lit=False)
+    for x in (0, 15):  # the handles' ends
+        t.set(x, 8, WOOD[4] if x == 0 else WOOD[3])
+        t.set(x, 9, WOOD[2])
+    legs(t, (2, 12))
+    return t.image()
+
+
+def trough_end():
+    t = Tex()
+    boards(t, WOOD, 93)
+    rnd = random.Random(94)
+    trough_board_rows(t, WOOD, rnd, 5, 10, seam=99)  # one thick end board, no seam
+    strap(t, 4, lit=True)
+    strap(t, 11, lit=False)
+    # the handle, standing out from the board, and its shadow under it
+    for x in range(6, 10):
+        t.set(x, 8, WOOD[4])
+        t.set(x, 9, WOOD[3] if x < 9 else WOOD[2])
+        t.set(x, 10, WOOD[0])
+    t.set(6, 9, WOOD[4])
+    legs(t, (5, 9))
+    return t.image()
+
+
+def trough_top():
+    t = Tex()
+    boards(t, WOOD, 95)
+    rnd = random.Random(96)
+    # the floor: scrubbed boards along the trough, shaded under the north and west walls
+    for y in range(5, 11):
+        for x in range(3, 13):
+            c = SCRUBBED[2] if rnd.random() < 0.72 else SCRUBBED[rnd.choice((1, 3))]
+            if y == 8:
+                c = SCRUBBED[1]
+            elif y == 9 and rnd.random() < 0.4:
+                c = SCRUBBED[3]
+            if y == 5 or x == 3:
+                c = SCRUBBED[0] if (y == 5 and x == 3) else SCRUBBED[1]
+            t.set(x, y, c)
+    # flour dusted round where the dough sits, thinning out
+    for y in range(6, 11):
+        for x in range(4, 13):
+            d = math.hypot(x - 8.5, (y - 8) * 1.3)
+            if rnd.random() < max(0.0, 0.5 - d * 0.1):
+                t.set(x, y, FLOUR[rnd.choice((0, 1, 1, 2))])
+    # rims: the tops of the boards, lit, with the straps' iron ends at the corners
+    for x in range(1, 15):
+        for y in (4, 11):
+            t.set(x, y, WOOD[4] if rnd.random() < 0.6 else WOOD[3])
+    for y in range(5, 11):
+        for x in (1, 2, 13, 14):
+            c = WOOD[3] if rnd.random() < 0.6 else WOOD[4]
+            if x in (2, 14):
+                c = WOOD[2] if rnd.random() < 0.6 else WOOD[3]
+            t.set(x, y, c)
+    for x, y in ((1, 4), (14, 4), (1, 11), (14, 11)):
+        t.set(x, y, IRON[3] if (x, y) == (1, 4) else IRON[2])
+    for x in (0, 15):  # handles
+        for y in range(6, 10):
+            t.set(x, y, WOOD[4] if y < 9 else WOOD[2])
+    return t.image()
+
+
+def trough_inside():
+    t = Tex()
+    boards(t, SCRUBBED, 97)
+    rnd = random.Random(98)
+    trough_board_rows(t, SCRUBBED, rnd, 0, 15)
+    for x in range(N):  # flour settled along the bottom
+        if rnd.random() < 0.3:
+            t.set(x, 11, FLOUR[0])
+    return t.image()
+
+
+def trough_dough():
+    t = Tex()
+    rnd = random.Random(99)
+    for y in range(N):
+        for x in range(N):
+            if y < 8:  # tops: pale with a dusting of flour
+                c = DOUGH[3] if rnd.random() < 0.6 else DOUGH[rnd.choice((2, 4))]
+                if rnd.random() < 0.15:
+                    c = FLOUR[2]
+            else:  # sides
+                c = DOUGH[1] if rnd.random() < 0.7 else DOUGH[rnd.choice((0, 2))]
+            t.set(x, y, c)
+    return t.image()
+
+
+def kneading_trough():
+    return {
+        'side': trough_side(), 'end': trough_end(), 'top': trough_top(),
+        'inside': trough_inside(), 'bottom': plank_bottom(WOOD, 90), 'dough': trough_dough(),
+    }
+
+
+# ---- model previews: ray traced from the model's elements ----
+
+SHADE = {'up': 1.0, 'down': 0.5, 'north': 0.8, 'south': 0.8, 'east': 0.6, 'west': 0.6}
+
+
+def render_model(model, textures, view=(1, 1.1, -1), k=8):
+    """Draws a block model's elements (no rotations) as the game shades them, seen along -view.
+    textures: name in the model's texture map -> 16 x 16 image."""
+    import numpy as np
+
+    def norm(v):
+        v = np.array(v, dtype=float)
+        return v / np.linalg.norm(v)
+
+    f = -norm(view)
+    r = norm(np.cross(f, (0, 1, 0)))
+    u = np.cross(r, f)
+    centre = np.array((8.0, 8.0, 8.0))
+    corners = np.array([(x, y, z) for x in (0, 16) for y in (0, 16) for z in (0, 16)], dtype=float) - centre
+    xs, ys = corners @ r, corners @ u
+    W, H = int((xs.max() - xs.min()) * k) + 2, int((ys.max() - ys.min()) * k) + 2
+    sx = xs.min() + (np.arange(W) + 0.5) / k
+    sy = ys.max() - (np.arange(H) + 0.5) / k
+    SX, SY = np.meshgrid(sx, sy)
+    origin = centre + SX[..., None] * r + SY[..., None] * u - 40 * f
+    best = np.full((H, W), np.inf)
+    out = np.zeros((H, W, 4), dtype=np.uint8)
+    # face -> (axis, which bound, the two in-plane axes)
+    faces = {'west': (0, 0), 'east': (0, 1), 'down': (1, 0), 'up': (1, 1), 'north': (2, 0), 'south': (2, 1)}
+    refs = model['textures']
+    for e in model['elements']:
+        lo, hi = np.array(e['from'], float), np.array(e['to'], float)
+        for name, face in e['faces'].items():
+            axis, side = faces[name]
+            normal = np.zeros(3); normal[axis] = 1 if side else -1
+            if normal @ f >= 0:
+                continue  # facing away
+            plane = (hi if side else lo)[axis]
+            t = (plane - origin[..., axis]) / f[axis]
+            p = origin + t[..., None] * f
+            a, b = [i for i in range(3) if i != axis]
+            hit = (p[..., a] >= lo[a]) & (p[..., a] <= hi[a]) & (p[..., b] >= lo[b]) & (p[..., b] <= hi[b]) & (t < best)
+            if not hit.any():
+                continue
+            x, y, z = p[..., 0], p[..., 1], p[..., 2]
+            x1, y1, z1 = lo; x2, y2, z2 = hi
+            # where along the face, 0..1 from the uv's first corner to its second
+            s, w = {
+                'down': ((x - x1) / (x2 - x1), (z2 - z) / (z2 - z1)),
+                'up': ((x - x1) / (x2 - x1), (z - z1) / (z2 - z1)),
+                'north': ((x2 - x) / (x2 - x1), (y2 - y) / (y2 - y1)),
+                'south': ((x - x1) / (x2 - x1), (y2 - y) / (y2 - y1)),
+                'west': ((z - z1) / (z2 - z1), (y2 - y) / (y2 - y1)),
+                'east': ((z2 - z) / (z2 - z1), (y2 - y) / (y2 - y1)),
+            }[name]
+            u1, v1, u2, v2 = face['uv']
+            tu = np.floor(u1 + s * (u2 - u1)).astype(int)
+            tv = np.floor(v1 + w * (v2 - v1)).astype(int)
+            tu = np.clip(tu, min(u1, u2), max(u1, u2) - 1)
+            tv = np.clip(tv, min(v1, v2), max(v1, v2) - 1)
+            ref = face['texture'].lstrip('#')
+            while refs.get(ref, '').startswith('#'):
+                ref = refs[ref].lstrip('#')
+            img = np.array(textures[ref].convert('RGBA'))
+            col = img[tv, tu].astype(float)
+            col[..., :3] *= SHADE[name]
+            out[hit] = col[hit].astype(np.uint8)
+            best[hit] = t[hit]
+    return Image.fromarray(out, 'RGBA')
+
+
+def model_views(path, textures, k=8):
+    """Views of a model side by side: from the north-east, the south-west a little lower, and from high above."""
+    import json
+    with open(path) as fh:
+        model = json.load(fh)
+    views = [render_model(model, textures, v, k) for v in ((1, 1.1, -1), (-1.2, 0.7, 1), (0.5, 2.6, -0.8))]
+    im = Image.new('RGBA', (sum(v.width for v in views) + 8 * (len(views) - 1), max(v.height for v in views)), (0, 0, 0, 0))
+    x = 0
+    for v in views:
+        im.alpha_composite(v, (x, 0))
+        x += v.width + 8
+    return im
+
+
+MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'main', 'resources',
+                      'assets', 'concord', 'models', 'block')
+
+
 def strip(frames):
     im = Image.new('RGBA', (N, N * len(frames)))
     for i, f in enumerate(frames):
@@ -706,6 +950,15 @@ def accessories(out):
     ss, sb = table_side(DARKWOOD, 72), plank_bottom(DARKWOOD, 73)
     strip(st).save(os.path.join(out, 'study_desk_top.png')); ss.save(os.path.join(out, 'study_desk_side.png')); sb.save(os.path.join(out, 'study_desk_bottom.png'))
     rows.append(('study desk', [st[0], ss, sb, st[1], st[2]], iso(st[0], ss, ss, 6)))
+
+    kt = kneading_trough()
+    for face, img in kt.items():
+        img.save(os.path.join(out, f'kneading_trough_{face}.png'))
+    rows.append(('kneading trough', [kt['side'], kt['end'], kt['top'], kt['inside'], kt['dough']],
+                 model_views(os.path.join(MODELS, 'kneading_trough.json'), kt, 6)))
+    sheet([('kneading trough', [kt['side'], kt['end'], kt['top']],
+            model_views(os.path.join(MODELS, 'kneading_trough.json'), kt, 14))],
+          os.path.join(out, '_kneading_trough.png'))
     sheet(rows, os.path.join(out, '_accessories.png'))
 
 

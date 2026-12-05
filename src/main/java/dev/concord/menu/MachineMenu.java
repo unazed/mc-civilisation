@@ -34,7 +34,7 @@ import java.util.function.Predicate;
  */
 public class MachineMenu extends AbstractContainerMenu {
     /** A quern, an oven or a stamp battery (one in, one out), or a firebox (fuel in, ash out, beside its readings). */
-    public enum Kind { QUERN, OVEN, STAMPS, FIREBOX }
+    public enum Kind { QUERN, TROUGH, OVEN, STAMPS, FIREBOX }
 
     /**
      * Where a machine's middle row sits (an oven's flour and fuel either side of it), and the
@@ -99,6 +99,7 @@ public class MachineMenu extends AbstractContainerMenu {
     private static MenuType<?> type(Kind kind) {
         return switch (kind) {
             case QUERN -> ConcordRegistry.QUERN_MENU.get();
+            case TROUGH -> ConcordRegistry.TROUGH_MENU.get();
             case OVEN -> ConcordRegistry.OVEN_MENU.get();
             case STAMPS -> ConcordRegistry.STAMPS_MENU.get();
             case FIREBOX -> ConcordRegistry.FIREBOX_MENU.get();
@@ -125,7 +126,8 @@ public class MachineMenu extends AbstractContainerMenu {
             case QUERN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(Items.WHEAT)));
             case STAMPS -> addSlot(new MachineSlot(slots, 0, 56, middle(kind),
                     st -> takes.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString())));
-            case OVEN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(ConcordRegistry.FLOUR.get())));
+            case TROUGH -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(ConcordRegistry.FLOUR.get())));
+            case OVEN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(ConcordRegistry.DOUGH.get())));
             case FIREBOX -> addSlot(new MachineSlot(slots, 0, 17, middle(kind) - 22, st -> dev.concord.settlement.Fuels.burn(st.getItem()) > 0));
         }
         if (kind == Kind.FIREBOX) addSlot(new MachineSlot(slots, 1, 17, middle(kind) + 20, st -> false));

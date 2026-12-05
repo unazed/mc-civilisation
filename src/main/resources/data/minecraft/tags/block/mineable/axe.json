@@ -12,6 +12,7 @@
     "concord:mine",
     "concord:stamp_battery",
     "concord:blower",
-    "concord:tank"
+    "concord:tank",
+    "concord:kneading_trough"
   ]
 }

@@ -17,7 +17,7 @@ class RecipeTest {
 
     @Test
     void theBakehousesFilesGiveTheNumbersItHadBefore() throws Exception {
-        Baking.Rules r = Recipe.baking(List.of(file("milling"), file("baking")), "concord:quern", "concord:oven", "concord:flour");
+        Baking.Rules r = Recipe.baking(List.of(file("milling"), file("kneading"), file("baking")), "concord:quern", "concord:kneading_trough", "concord:flour");
         assertEquals(Baking.STANDARD, r);
     }
 
@@ -35,10 +35,11 @@ class RecipeTest {
 
     @Test
     void aRecipeReadsTheLiquidsItTakesApartFromItsItems() throws Exception {
-        Recipe bread = file("baking");
-        assertEquals(0.5, bread.litres("water"), 0);
-        assertEquals(0, bread.litres("brine"), 0);
-        assertEquals(1, bread.inputs().size()); // the flour: water's no item
+        Recipe dough = file("kneading");
+        assertEquals(0.5, dough.litres("water"), 0);
+        assertEquals(0, dough.litres("brine"), 0);
+        assertEquals(1, dough.inputs().size()); // the flour: water's no item
+        assertEquals(0, file("baking").litres("water"), 0);
         assertEquals(0, file("milling").litres("water"), 0);
         assertThrows(IllegalArgumentException.class, () -> Recipe.parse("x:d", """
                 {"machine": "m", "fluids": [{"fluid": "water", "litres": 0}], "effort": {"kind": "heat", "amount": 1}}"""));
@@ -72,6 +73,6 @@ class RecipeTest {
 
     @Test
     void missingMachinesKeepTheStandardNumbers() {
-        assertEquals(Baking.STANDARD, Recipe.baking(List.of(), "concord:quern", "concord:oven", "concord:flour"));
+        assertEquals(Baking.STANDARD, Recipe.baking(List.of(), "concord:quern", "concord:kneading_trough", "concord:flour"));
     }
 }

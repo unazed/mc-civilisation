@@ -75,10 +75,10 @@ public final class Techs {
             List.of(new Sample("minecraft:leather", 4)),
             List.of("concord:blower"));
 
-    /** Baking: the Quern (wheat to flour, by hand or a shaft) and the Oven (flour to bread, off a firebox), worked in a Workshop. */
+    /** Baking: the Quern (wheat to flour, by hand or a shaft), the Kneading Trough (flour and water to dough) and the Oven (dough to bread, off a firebox), worked in a Workshop. */
     public static final Tech BAKING = new Tech("baking", List.of("agriculture", "fire"), 200,
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:bread", 2)),
-            List.of("concord:quern", "concord:oven"));
+            List.of("concord:quern", "concord:kneading_trough", "concord:oven"));
 
     /** Plumbing: liquid pipes, pipe ports, tanks, intakes, wells, the pressure gauge. */
     public static final Tech PLUMBING = new Tech("plumbing", List.of("workbench"), 150,

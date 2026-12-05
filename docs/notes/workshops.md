@@ -21,23 +21,27 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
 - One batch engine for every machine, `sim/process/Batches`; `Recipe.spec()` turns a recipe into
   its batch.
 - Machines hold their own stock as block entities (`block/MachineBlockEntity`): the Quern
-  (`QuernBlockEntity`), the Oven (`OvenBlockEntity`), and anything a shaft drives
+  (`QuernBlockEntity`), the Kneading Trough (`KneadingTroughBlockEntity`), the Oven
+  (`OvenBlockEntity`), and anything a shaft drives
   (`ShaftMachineBlockEntity`: one in, one out, a fixed torque while it works). Menu and screen
   `menu/MachineMenu`, `client/MachineScreen` (drawn in code). Breaking one drops what it held.
   `structure/Machine` is the one view of a machine workshops use (holds, room, put, take, work).
 - The quern: by hand, or by a shaft from below (never both). Powered, it puts 300 N·m of friction
   on the network while it has milling to do and nobody turns it (`milling_powered.json`, 1200 J a
   wheat). Its flour is then credited no labour.
-- The oven: bakes on a firebox's heat (heat.md). Dough takes 0.5 L of water a loaf (`baking.json`):
-  it holds up to 4 L, topped up each second from fresh water (`Thirst.FRESH`) in tanks against it or
-  in its workshop's working space or against that (`Workshops.tanks`, looked for every 10 s), and
-  short of a loaf's water it doesn't bake. The workshop screen's problems say so ("dry"). On its map each
+- The kneading trough: a hand machine (trains baking), 3 flour and 0.5 L of water to a dough in
+  0.03 h (`kneading.json`). It holds up to 4 L, filled when it's short of a batch's (at most once a
+  second) from fresh water (`Thirst.FRESH`) in tanks against it or in its workshop's working space or
+  against that (`Workshops.tanks`, looked for every 10 s); short of a batch's water it doesn't start
+  one. The workshop screen's problems say so ("dry").
+- The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
   things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.
 - The stamp battery (`StampBatteryBlock`, after Mining): a horizontal camshaft, 750 N·m while
   crushing, shaft only. Six crushing recipes (`crushing_*.json`) and their products
   (`ConcordRegistry.CRUSHED`); its input is the tagged group `#concord:crushables`.
-- Standard numbers: 1 wheat to 1 flour, 3 flour to 1 bread (`milling.json`, `baking.json`;
+- Standard numbers: 1 wheat to 1 flour, 3 flour to 1 dough, 1 dough to 1 bread (`milling.json`,
+  `kneading.json`, `baking.json`; a loaf's labour is its dough's, the dough's its flour and kneading;
   `sim/Baking` holds the reference the tests check against).
 
 ## The workshop

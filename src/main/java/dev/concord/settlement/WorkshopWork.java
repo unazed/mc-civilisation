@@ -240,10 +240,14 @@ public final class WorkshopWork extends WorkPlan {
         return NEXT;
     }
 
-    /** The work a machine's hand batch trains: its recipe's (milling for a quern). */
+    /** The work a machine's hand batch trains: its recipe's (milling for a quern, baking for a kneading trough). */
     private static Works.Work workOf(ServerLevel level, String machineId) {
         String type = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos(machineId)).getBlock()).getPath();
-        return type.equals("quern") ? Works.MILLING : Works.CARRYING;
+        return switch (type) {
+            case "quern" -> Works.MILLING;
+            case "kneading_trough" -> Works.BAKING;
+            default -> Works.CARRYING;
+        };
     }
 
     /** One stop of a fetch: a stockpile, where to stand by it, and what to take. */

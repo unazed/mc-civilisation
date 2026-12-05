@@ -199,9 +199,13 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL, false);
             return;
         }
-        if (minecraft != null && minecraft.level != null && minecraft.level.getBlockEntity(menu.pos()) instanceof QuernBlockEntity quern
-                && !quern.worker().isEmpty()) {
-            String who = font.plainSubstrByWidth(quern.worker(), 90);
+        String worker = minecraft == null || minecraft.level == null ? "" : switch (minecraft.level.getBlockEntity(menu.pos())) {
+            case QuernBlockEntity q -> q.worker();
+            case dev.concord.block.KneadingTroughBlockEntity t -> t.worker();
+            case null, default -> "";
+        };
+        if (!worker.isEmpty()) {
+            String who = font.plainSubstrByWidth(worker, 90);
             g.drawString(font, who, imageWidth - 8 - font.width(who), titleLabelY, LABEL, false);
         }
     }

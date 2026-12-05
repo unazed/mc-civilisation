@@ -50,7 +50,7 @@ public final class Processes {
         }
         out.sort(java.util.Comparator.comparing(Recipe::id));
         recipes = List.copyOf(out);
-        baking = Recipe.baking(recipes, "concord:quern", "concord:oven", "concord:flour");
+        baking = Recipe.baking(recipes, "concord:quern", dev.concord.block.KneadingTroughBlockEntity.ID, "concord:flour");
         LOGGER.info("Concord: {} machine recipes", recipes.size());
     }
 

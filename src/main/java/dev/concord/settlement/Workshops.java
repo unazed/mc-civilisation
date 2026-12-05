@@ -310,8 +310,8 @@ public final class Workshops {
         }
         List<String> problems = new ArrayList<>(flow.problems());
         for (BlockPos p : at) {
-            if (level.getBlockEntity(p) instanceof dev.concord.block.OvenBlockEntity o && o.dry()) {
-                problems.add("dry:concord:oven");
+            if (level.getBlockEntity(p) instanceof dev.concord.block.KneadingTroughBlockEntity t && t.dry()) {
+                problems.add("dry:" + dev.concord.block.KneadingTroughBlockEntity.ID);
                 break;
             }
         }

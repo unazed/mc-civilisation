@@ -73,6 +73,7 @@ public final class Concord {
             event.accept(ConcordRegistry.GRANARY_ITEM);
             event.accept(ConcordRegistry.WORKSHOP_ITEM);
             event.accept(ConcordRegistry.QUERN_ITEM);
+            event.accept(ConcordRegistry.KNEADING_TROUGH_ITEM);
             event.accept(ConcordRegistry.OVEN_ITEM);
             event.accept(ConcordRegistry.FIREBOX_ITEM);
             event.accept(ConcordRegistry.STAMP_BATTERY_ITEM);
