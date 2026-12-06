@@ -99,10 +99,14 @@ public final class Headings {
      * One chunk a well draws on: its site, what's missing from its store (kg), how much of its ground
      * the well reaches (0 to 1; its own chunk 1), and how many wells draw on it (sharing what it gives).
      */
-    public record Part(Aquifer.Site site, double deficit, double contact, int sharing) {
-        /** What it gives the well for each metre its water is drawn down (kg/s a m). */
+    public record Part(Aquifer.Site site, double deficit, double contact, int sharing, double scale) {
+        public Part(Aquifer.Site site, double deficit, double contact, int sharing) {
+            this(site, deficit, contact, sharing, 1);
+        }
+
+        /** What it gives the well for each metre its water is drawn down (kg/s a m), each metre counting as scale (Aquifer.scale). */
         public double given() {
-            return Aquifer.given(site, deficit) * contact / Math.max(1, sharing);
+            return Aquifer.given(site, deficit) * contact * Math.max(1, scale) / Math.max(1, sharing);
         }
     }
 

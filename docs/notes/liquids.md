@@ -201,7 +201,11 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   heading. The well screen's Headings row: chunks reached and metres dug (hover: each chunk).
 - `Wells.water` asks only the generator, never a chunk or the level's biomes, so the claim map's
   survey can work chunks out on its own thread (`Wells.survey`).
-- In a flat world wetness and depth are made up from the seed (farming.md).
+- In a flat world wetness and depth are made up from the seed (farming.md). Its few blocks of ground leave a
+  metre or two of water over the lowest pipe (on the bottom of the world), where a well drew dry in
+  a second and averaged 0.1 L/s (the owner's find): so that water stands for the 8 m a well works
+  in (`Aquifer.scale`, `Wells.Water.scale`): the store's fall is shrunk to fit it and each metre
+  drawn down gives as much more. The well screen's "drawn" is in a real well's metres.
 - `client/WellScreen`: water depth in the well itself, drawn down, refilling, drawing, shaft, a
   chart. The prospector's pick says how far down the water is.
 

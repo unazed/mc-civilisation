@@ -52,16 +52,18 @@ public final class WellDraws {
         String dim = dev.concord.settlement.SettlementService.dimensionId(level) + "@", me = wellKey(level, head);
         ChunkPos own = new ChunkPos(head);
         List<Drawn> out = new ArrayList<>();
-        out.add(new Drawn(own, new dev.concord.sim.flows.Headings.Part(Wells.water(level, own).site(), Wells.deficit(level, own), 1,
-                Shaft.sharing(BUSY.get(dim + own.toLong()), me)), 0));
+        Wells.Water ow = Wells.water(level, own);
+        out.add(new Drawn(own, new dev.concord.sim.flows.Headings.Part(ow.site(), Wells.deficit(level, own), 1,
+                Shaft.sharing(BUSY.get(dim + own.toLong()), me), ow.scale()), 0));
         for (var e : Wells.headings(level, head).entrySet()) {
             if (e.getKey() == own.toLong()) continue;
             ChunkPos c = new ChunkPos(e.getKey());
             int wet = dev.concord.sim.flows.Headings.wet(e.getValue(), Wells.level(level, c));
             double contact = dev.concord.sim.flows.Headings.contact(wet);
             if (contact <= 0) continue;
-            out.add(new Drawn(c, new dev.concord.sim.flows.Headings.Part(Wells.water(level, c).site(), Wells.deficit(level, c), contact,
-                    Shaft.sharing(BUSY.get(dim + c.toLong()), me)), wet));
+            Wells.Water cw = Wells.water(level, c);
+            out.add(new Drawn(c, new dev.concord.sim.flows.Headings.Part(cw.site(), Wells.deficit(level, c), contact,
+                    Shaft.sharing(BUSY.get(dim + c.toLong()), me), cw.scale()), wet));
         }
         return out;
     }
@@ -184,7 +186,8 @@ public final class WellDraws {
     }
 
     /**
-     * A well's numbers now: m down to the water, m drawn down, refilling L/s, refilling L/s at most,
+     * A well's numbers now: m down to the water, m the ground's water is drawn down (as a real well's,
+     * of Aquifer.DRAWDOWN), refilling L/s, refilling L/s at most,
      * drawing L/s, m of shaft open, short (1 or 0); its headings: chunks reached past its own (-1
      * without Well Sinking), metres dug; then for each chunk reached, its offset x and z (chunks), wet
      * metres, refilling L/s at most (its share) and what it gave L/s. Refilling is over every chunk
@@ -207,7 +210,7 @@ public final class WellDraws {
         double drawing = DRAWING.getOrDefault(wellKey(level, head), 0.0);
         int metres = 0;
         for (int[] f : Wells.headings(level, head).values()) metres += f.length;
-        List<Double> out = new ArrayList<>(List.of(head.getY() - lv, w.table() - around, refill, most, drawing, (double) head.getY() - bottom,
+        List<Double> out = new ArrayList<>(List.of(head.getY() - lv, (w.table() - around) * w.scale(), refill, most, drawing, (double) head.getY() - bottom,
                 bottom >= around || bottom >= head.getY() ? 1.0 : 0.0, Wells.sinking(level, head) ? parts.size() - 1.0 : -1.0, (double) metres));
         Map<Long, Double> gave = GAVE.getOrDefault(wellKey(level, head), Map.of());
         for (int i = 1; i < parts.size(); i++) {

@@ -37,6 +37,16 @@ public final class Aquifer {
         return DRAWDOWN * Math.max(0, Math.min(1, deficit / STORAGE));
     }
 
+    /**
+     * How many metres of a real well's water each metre of a well here stands for, where the ground
+     * has only so much water over its lowest possible pipe (m): a flat world's few blocks stand in for
+     * the DRAWDOWN a well works in, so its water falls less as the store empties and each metre
+     * drawn down gives more. 1 where there's room enough.
+     */
+    public static double scale(double column) {
+        return Math.max(1, DRAWDOWN / Math.max(0.5, column));
+    }
+
     /** What's missing from the store after drawing so much (kg) over dt (s), with the recharge coming back in. */
     public static double step(double deficit, double drawn, double recharge, double dt) {
         double d = Math.max(0, Math.min(STORAGE, deficit + drawn));

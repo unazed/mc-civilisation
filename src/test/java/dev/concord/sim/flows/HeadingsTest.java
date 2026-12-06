@@ -88,4 +88,13 @@ class HeadingsTest {
         var dry = List.of(own, new Headings.Part(site, Aquifer.STORAGE, 1, 1));
         assertEquals(10, Headings.split(dry, 10)[0], 1e-9);
     }
+
+    @Test
+    void aFlatWorldsFewMetresStandForAWholeWells() {
+        // A metre of water over the lowest pipe a flat world allows stands for the 8 m a well works in.
+        assertEquals(8, Aquifer.scale(1), 1e-9);
+        assertEquals(1, Aquifer.scale(20), 1e-9);
+        Aquifer.Site site = new Aquifer.Site(5, 0.3);
+        assertEquals(8 * new Headings.Part(site, 0, 1, 1).given(), new Headings.Part(site, 0, 1, 1, 8).given(), 1e-9);
+    }
 }

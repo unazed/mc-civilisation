@@ -20,8 +20,12 @@ public final class Wells {
     private Wells() {
     }
 
-    /** A chunk's water: where its table is (y, m), its site, and the ground over it as the world was made (y). */
-    public record Water(double table, Aquifer.Site site, int ground) {
+    /**
+     * A chunk's water: where its table is (y, m), its site, the ground over it as the world was made
+     * (y), and how many metres of a real well's water each metre here stands for (Aquifer.scale: 1 but
+     * in a flat world).
+     */
+    public record Water(double table, Aquifer.Site site, int ground, double scale) {
         /** How far down the water is from the ground as made (m). */
         public double down() {
             return ground - table;
@@ -73,16 +77,18 @@ public final class Wells {
         // A flat world is one biome: its wetness is made up from its seed, as its climate is, so its wells differ from place to place.
         double wet = flat ? dev.concord.settlement.Soils.made(level, x, z).humidity() : wetness(level, new BlockPos(x, Math.max(ground, level.getSeaLevel()), z));
         Aquifer.Site site = Aquifer.site(u, wet);
-        double table;
+        double table, scale = 1;
         if (flat) {
             // Its few blocks of ground can't hold the depths real land has: the same spread, fitted into what there is.
             double least = Aquifer.site(0, 1).depth(), most = Aquifer.site(1, 0).depth(), room = Math.max(0, ground - level.getMinBuildHeight() - 2.0);
             table = ground - 0.5 - room * (site.depth() - least) / (most - least);
+            // And the water a well works in, over the lowest a pipe can stand (on the bottom of the world).
+            scale = Aquifer.scale(table - (level.getMinBuildHeight() + 1));
         } else {
             // Never under the bottom of the world.
             table = Math.max(level.getMinBuildHeight() + 2.5, ground - site.depth());
         }
-        w = new Water(table, site, ground);
+        w = new Water(table, site, ground, scale);
         into.put(key, w);
         return w;
     }
@@ -179,19 +185,10 @@ public final class Wells {
         ConcordData.get(level.getServer()).setAquifer(SettlementService.dimensionId(level), chunk.toLong(), now, level.getGameTime());
     }
 
-    /** How the ground under a chunk resists giving a well its water now (Pa a kg/s of a liquid this dense). */
-    public static double seep(ServerLevel level, ChunkPos chunk, double density) {
-        return Aquifer.seep(water(level, chunk).site(), deficit(level, chunk), density);
-    }
-
-    /** As above for each of so many wells drawing on the chunk, which share what its ground gives. */
-    public static double seep(ServerLevel level, ChunkPos chunk, double density, int wells) {
-        return Aquifer.seep(water(level, chunk).site(), deficit(level, chunk), density, wells);
-    }
-
     /** The height of the water under a chunk now (y, m). */
     public static double level(ServerLevel level, ChunkPos chunk) {
-        return water(level, chunk).table() - Aquifer.drop(deficit(level, chunk));
+        Water w = water(level, chunk);
+        return w.table() - Aquifer.drop(deficit(level, chunk)) / w.scale();
     }
 
     /** Whether a block leaves a shaft open: anything not a whole block (pipes, ladders, water), and pumps. */
