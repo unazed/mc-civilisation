@@ -15,8 +15,8 @@ public final class Forestry {
 
     /** Blocks between stands each way. */
     public static final int SPACING = 3;
-    /** Stands a novice forester looks after. */
-    public static final int STANDS_PER_WORKER = 24;
+    /** Stands a novice forester looks after (the owner's call: a dozen). */
+    public static final int STANDS_PER_WORKER = 12;
     /** What a ready stool gives when it's cut. */
     public static final int STOOL_LOGS = 3, STOOL_STICKS = 2;
     /** A stool's growth stages (0, cut, to READY), and its chance of growing one on a random tick. */

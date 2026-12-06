@@ -18,11 +18,11 @@ class ForestryTest {
     }
 
     @Test
-    void aForesterLooksAfterTwoDozenStands() {
+    void aForesterLooksAfterADozenStands() {
         assertEquals(0, Forestry.wanted(0));
         assertEquals(1, Forestry.wanted(1));
-        assertEquals(1, Forestry.wanted(24));
-        assertEquals(2, Forestry.wanted(25));
+        assertEquals(1, Forestry.wanted(12));
+        assertEquals(2, Forestry.wanted(13));
     }
 
     @Test

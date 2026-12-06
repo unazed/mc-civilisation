@@ -23,7 +23,7 @@ come will eat logs.
 ## The work
 
 - Forester is its own job and skill (`Professions.FORESTER`, `Works.FORESTRY`, wage basket
-  `wants/forester`), 6 to 18 by default. One per 24 reachable stands (`Forestry.wanted`).
+  `wants/forester`), 6 to 18 by default. One per 12 reachable stands (`Forestry.wanted`).
 - Order of work, as a farmer's: fell grown trees and cut ready stools (not with full hands), plant
   empty stands there's a sapling for (their own first where structures supply themselves, else the
   stockpiles'), haul if full or saplings are stockpiled, tend, haul.
