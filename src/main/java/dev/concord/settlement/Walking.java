@@ -52,6 +52,14 @@ public final class Walking {
 
     private static final Map<UUID, HallSpot> HALLS = new HashMap<>();
     private static final Map<UUID, Plan> PLANS = new HashMap<>();
+    /**
+     * Plans made again in one tick at most, for villagers who have yesterday's: the day turns for
+     * everyone at once, and a pass measuring every villager's walks together took 57 ms. The rest
+     * keep yesterday's plan for a pass or two.
+     */
+    private static final int REPLANS_A_TICK = 4;
+    private static long replanTick = -1;
+    private static int replans;
     /** Walking ticks owed but not yet whole, per villager. */
     private static final Map<UUID, Double> OWED = new HashMap<>();
 
@@ -104,8 +112,9 @@ public final class Walking {
 
     /** The whole path from a stand spot to the nearest of some stand spots it can get to (accuracy 0), or null. */
     private static Path plan(ServerLevel level, BlockPos from, Set<BlockPos> spots) {
-        PathfinderMob probe = Access.probe(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
-        if (probe == null || spots.isEmpty()) return null;
+        if (spots.isEmpty()) return null;
+        PathfinderMob probe = Access.standIn(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
+        if (probe == null) return null;
         Path p = probe.getNavigation().createPath(spots, 0);
         return p != null && p.canReach() ? p : null;
     }
@@ -259,6 +268,15 @@ public final class Walking {
         long day = day(level);
         Plan plan = PLANS.get(v.id());
         if (plan != null && plan.day() == day) return plan.travel();
+        if (plan != null) {
+            long now = level.getGameTime();
+            if (now != replanTick) {
+                replanTick = now;
+                replans = 0;
+            }
+            if (replans >= REPLANS_A_TICK) return plan.travel();
+            replans++;
+        }
         List<BlockPos> places = Shifts.placesToday(data, v);
         BlockPos hall = hallSpot(level, data, s);
         if (places.isEmpty() || hall == null) {

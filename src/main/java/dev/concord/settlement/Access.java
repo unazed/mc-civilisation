@@ -223,6 +223,18 @@ public final class Access {
 
     private static final double PROBE_RANGE = 128;
 
+    /**
+     * The level's stand-in, moved to x, y, z: for a search planned there and now, never kept (it's
+     * shared). Making a villager for each search (Walking measured walks that way) cost more than many searches.
+     */
+    public static PathfinderMob standIn(ServerLevel level, double x, double y, double z) {
+        PathfinderMob p = PLANNERS.computeIfAbsent(level, l -> probe(l, x, y, z));
+        if (p == null) return null;
+        p.setPos(x, y, z);
+        p.setOnGround(true);
+        return p;
+    }
+
     /** One stand-in per level that plans on behalf of villagers in the world. A stand-in holds its level, so weak keys would never let go: see {@link #register}. */
     private static final Map<ServerLevel, PathfinderMob> PLANNERS = new HashMap<>();
 
@@ -235,11 +247,8 @@ public final class Access {
      */
     private static PathfinderMob planner(PathfinderMob mob) {
         if (!(mob.level() instanceof ServerLevel sl) || sl.getEntity(mob.getUUID()) != mob) return mob; // a stand-in already
-        PathfinderMob p = PLANNERS.computeIfAbsent(sl, l -> probe(l, mob.getX(), mob.getY(), mob.getZ()));
-        if (p == null) return mob;
-        p.setPos(mob.getX(), mob.getY(), mob.getZ());
-        p.setOnGround(true);
-        return p;
+        PathfinderMob p = standIn(sl, mob.getX(), mob.getY(), mob.getZ());
+        return p == null ? mob : p;
     }
 
     /** False only if this villager's body was recently found unable to get there; unknown counts as reachable. */

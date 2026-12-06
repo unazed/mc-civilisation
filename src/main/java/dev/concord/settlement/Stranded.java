@@ -28,7 +28,10 @@ import java.util.UUID;
  * their bed is judged from the Town Hall like a simulated villager's.
  */
 public final class Stranded {
-    /** Checks happen every this many of a settlement's 100-tick passes (TickSchedule.passOf). */
+    /**
+     * Each body is checked every this many of a settlement's 100-tick passes, a share of them each
+     * pass (by id), not all of them on one pass in this many (a pass of 64 bodies once took 40 ms).
+     */
     private static final int CHECK_EVERY = 3;
     private static final int FAILS_TO_STRAND = 3;
 
@@ -77,7 +80,7 @@ public final class Stranded {
     /** Called from a loaded settlement's pass (TickSchedule). */
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         long now = level.getGameTime();
-        if ((now / 100) % CHECK_EVERY != 0) return;
+        long pass = now / 100;
         Optional<Long> spot = Villagers.hallSpot(level, data, s);
         if (spot.isEmpty()) return;
         long p = spot.get();
@@ -85,6 +88,7 @@ public final class Stranded {
         Access.Destination hall = new Access.Destination(s.townHall(), List.of(s.townHall()), List.of(stand));
 
         for (VillagerRecord v : data.villagersOf(s)) {
+            if (Math.floorMod(v.id().hashCode() + pass, CHECK_EVERY) != 0) continue; // not this one's pass
             if (v.entity() == null || !(level.getEntity(v.entity()) instanceof ConcordVillager mob) || mob.isSleeping()) continue;
             if (!Access.canPlan(mob)) continue; // mid-step: ask next time
             State st = STRANDED.get(v.id());

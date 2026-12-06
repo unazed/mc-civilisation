@@ -72,7 +72,12 @@ public final class Heat {
     private static final double AIR_CHANGES = 6, SMOKE_SHOWS = 0.002, SMOKE_GONE = 1e-4;
     /** Smoke in each room (kg of flue gas), and what's coming into rooms this second: smoke (kg) and heat (W). */
     private static final Map<Long, Double> ROOM_SMOKE = new HashMap<>();
-    private static final Map<Long, double[]> INTO_ROOM = new HashMap<>();
+    /** By dimension: each level's step takes in and clears only its own (another's step cleared them all once). */
+    private static final Map<net.minecraft.resources.ResourceKey<Level>, Map<Long, double[]>> INTO_ROOM = new HashMap<>();
+
+    private static Map<Long, double[]> intoRoom(Level level) {
+        return INTO_ROOM.computeIfAbsent(level.dimension(), k -> new HashMap<>());
+    }
     private static final Map<Long, Room> BY_KEY = new HashMap<>();
 
     /** The room each place asked about is in, by level; stale answers are swept out (sweep). */
@@ -115,7 +120,7 @@ public final class Heat {
     public static void vent(ServerLevel level, BlockPos pos, double kg, double watts) {
         Room r = room(level, pos);
         if (r.key == Long.MIN_VALUE) return;
-        double[] in = INTO_ROOM.computeIfAbsent(r.key, k -> new double[2]);
+        double[] in = intoRoom(level).computeIfAbsent(r.key, k -> new double[2]);
         in[0] += kg;
         in[1] += watts;
     }
@@ -321,7 +326,7 @@ public final class Heat {
             }
         }
         // Heat let into rooms (flue pipes' walls, vents): rooms with no body in them get a node too.
-        for (var e : INTO_ROOM.entrySet()) {
+        for (var e : intoRoom(level).entrySet()) {
             Room r = BY_KEY.get(e.getKey());
             if (r == null || e.getValue()[1] == 0) continue;
             int a = rooms.computeIfAbsent(r.key, k -> {
@@ -402,8 +407,9 @@ public final class Heat {
     /** Smoke let into rooms joins what's there, a room's air changes take some out, and a smoky room shows it. */
     private static void smoke(ServerLevel level) {
         double keep = Math.exp(-AIR_CHANGES / 3600);
-        for (var e : INTO_ROOM.entrySet()) if (e.getValue()[0] > 0) ROOM_SMOKE.merge(e.getKey(), e.getValue()[0], Double::sum);
-        INTO_ROOM.clear();
+        Map<Long, double[]> into = intoRoom(level);
+        for (var e : into.entrySet()) if (e.getValue()[0] > 0) ROOM_SMOKE.merge(e.getKey(), e.getValue()[0], Double::sum);
+        into.clear();
         var it = ROOM_SMOKE.entrySet().iterator();
         while (it.hasNext()) {
             var e = it.next();
