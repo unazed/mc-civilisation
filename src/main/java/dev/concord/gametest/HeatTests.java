@@ -11,8 +11,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Fireboxes and flues in the world, measured against where heat.md says the numbers sit: a fire is
- * lit on planks and watched for 45 minutes (a firebox is slow: at 8 minutes it's at 300 °C of its
- * 440), and its hottest is held to a band. Each test logs
+ * lit on planks and watched for 45 minutes (it's at its hottest after about a quarter of an hour),
+ * and its hottest is held to a band. Each test logs
  * what it measured ("heat test ..."), so a retune can be read off a run.
  */
 @GameTestHolder(Concord.MODID)
@@ -69,7 +69,7 @@ public final class HeatTests {
     }
 
     // Bands round heat.md's "where the numbers sit". Measured 2026-12-06 with a square metre of grate, at
-    // their hottest after about a quarter of an hour: 990 bare, 1114 under 5 m at 11 Pa, 616 capped. A
+    // their hottest after about 20 minutes: 999 bare, 1060 under 5 m at 10 Pa, 622 capped. A
     // retune moves these.
     private static final double LOW_BARE = 850, HIGH_BARE = 1100, LOW_CHIMNEY = 1000, HIGH_CHIMNEY = 1250, LOW_CAPPED = 450, HIGH_CAPPED = 750;
 

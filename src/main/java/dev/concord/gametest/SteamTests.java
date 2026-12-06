@@ -49,7 +49,7 @@ public final class SteamTests {
             // Fed by gravity while it's cold: the tank's water, less what the pipes hold.
             Build.between(helper, "water in the drum (kg)", b.drum().water(), 180, 201);
             Build.between(helper, "water left in the tank (kg)", Build.water(helper, tank), 0, 20);
-            if (b.heatTaken() < 200) helper.fail("the fire gives it only " + b.heatTaken() + " W");
+            if (b.heatTaken() < 20_000) helper.fail("the fire gives it only " + b.heatTaken() + " W"); // a square metre of grate
             if (b.drum().kelvin() < 288.15 + 0.02) helper.fail("not warmed: " + (b.drum().kelvin() - 273.15) + " °C");
             helper.succeed();
         });

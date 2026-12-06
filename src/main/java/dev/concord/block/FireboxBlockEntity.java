@@ -37,13 +37,19 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     private static final double CAPACITY = 1.5e4, SHELL = 3e4, LINING = 40;
     /**
      * What it's made of, and the most it takes (°C); past it, it cracks, whole to broken in a minute.
-     * Firebrick, softened from its real 1500 or so: a fire on a square metre of grate runs 1100 to 1350
-     * with a good chimney, and only blowing it takes it past.
+     * Firebrick, softened from its real 1500 or so to what a fire here can reach: one burning as fast as
+     * it can runs towards what its gas carries off (coal about 1390 °C in a temperate biome, planks
+     * 1370, anthracite 1430), and only a coal fire drawn or blown very hard gets past 1300.
      */
     public static final String MATERIAL = "firebrick";
-    public static final double MAX_C = 1400, CRACK_SECONDS = 60, BRICK_MENDS = 0.25;
-    /** What an open grate's push is worth (Pa): a blower without a flue adds air as the root of 1 + its push over it. */
-    private static final double OPEN_PA = 10;
+    public static final double MAX_C = 1300, CRACK_SECONDS = 60, BRICK_MENDS = 0.25;
+    /**
+     * What an open grate's push is worth (Pa): a blower without a flue adds air as the root of 1 + its
+     * push over it. The pressure AIR takes through the grate's loss (FlueGraph), so blowing an open grate
+     * gives what the same grate passes in a flue network.
+     */
+    private static final double OPEN_PA = dev.concord.sim.flows.FlueGraph.GRATE_LOSS * 0.5 * 1.2
+            * Math.pow(0.06 / (1.2 * Math.PI * dev.concord.sim.flows.FlueGraph.GRATE_BORE * dev.concord.sim.flows.FlueGraph.GRATE_BORE / 4), 2);
     /**
      * Air an open grate draws by itself (kg/s; half over what the burning takes, Fuel.EXCESS_AIR): about
      * 15 kg of coal an hour, a fifth of what a good chimney draws through it.
@@ -51,8 +57,11 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
     public static final double AIR = 0.06;
     /** With a flue, the least air a fire gets: from the room, its smoke going back out the same way. */
     private static final double START = 0.3;
-    /** Ash on the grate that chokes it (kg; at most 90% choked), and an ash item (kg). */
-    private static final double GRATE = 2, ASH_ITEM = 0.5, LOAD_BELOW = 0.05;
+    /**
+     * Ash on a block's square metre of grate that chokes it (kg; at most 90% choked: a quarter of it
+     * after some 1.5 hours of coal under a good chimney, half a day bare), and an ash item (kg).
+     */
+    private static final double GRATE = 25, ASH_ITEM = 0.5, LOAD_BELOW = 0.05;
     /** Fuel it keeps on hand for workers to top up (items). */
     private static final int STOCK = 16;
 

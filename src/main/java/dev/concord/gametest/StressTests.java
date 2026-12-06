@@ -261,8 +261,8 @@ public final class StressTests {
     }
 
     /**
-     * The boiler's drum given 4 t of water at 150 °C once its shape is found: a fire of about 100 kW
-     * takes days to raise steam from cold, and the test is of running, not of getting there.
+     * The boiler's drum given 4 t of water at 150 °C once its shape is found: its open grate's 400 kW
+     * would take days of game time to raise steam in 4 t from cold, and the test is of running, not of getting there.
      */
     private static void preheat(ServerLevel level, BlockPos floor) {
         if (!(level.getBlockEntity(floor.offset(-8, 2, -12)) instanceof dev.concord.steam.BoilerBlockEntity b) || !b.formed()) return;

@@ -29,8 +29,8 @@ public final class FlueGraph {
      * 5 m of 0.2 m flue draws about a third of that.
      */
     public static final double GRATE_BORE = 0.8, GRATE_LOSS = 650;
-    /** The gaps round a firebox's door: under pressure it leaks smoke out, under suction a little air in. */
-    public static final double MOUTH_BORE = 0.03, MOUTH_LOSS = 30;
+    /** The gaps round a firebox's door (a square metre's): under pressure it leaks smoke out, under suction a little air in. */
+    public static final double MOUTH_BORE = 0.1, MOUTH_LOSS = 30;
 
     /**
      * A damper plate's loss coefficient at an opening (0 to 1): about 0.6 barely closed, climbing
@@ -107,22 +107,42 @@ public final class FlueGraph {
         /**
          * Steps dt, split as finely as the gas needs: a step moving more out of a cell than it holds
          * doesn't carry heat exactly (FluidNetwork.turnover), and a square metre of grate under a good
-         * chimney turns a small flue cell over a few times a second. At most 32 parts.
+         * chimney turns a small flue cell over a few times a second. Sized from the part before (the
+         * first after a rebuild, which knows none, is an eighth); at most 128 parts.
          */
         public void step(double dt) {
             double left = dt;
             while (left > 1e-12) {
-                double h = Math.min(left, Math.max(dt / 32, 0.8 / Math.max(1e-9, net.turnover())));
+                double t = net.turnover();
+                double h = Math.min(left, Math.max(dt / 128, t > 0 ? 0.8 / t : dt / 8));
                 if (left - h < dt * 1e-9) h = left;
                 part(h);
                 left -= h;
             }
         }
 
+        /**
+         * Heat carried out through a pipe since this was last asked (J above the outside air, from
+         * whichever end the gas left; nothing for outside air coming in): what a vent, a grate drawing
+         * down or a door's gaps let out. Counted part by part, so it holds however a step was split.
+         */
+        public double carried(int pipe) {
+            Double j = carried.remove(pipe);
+            return j == null ? 0 : j;
+        }
+
+        private final Map<Integer, Double> carried = new HashMap<>();
+
         private void part(double dt) {
             double[] before = new double[net.nodes()];
             for (int i = 0; i < before.length; i++) before[i] = net.temperature(i);
             net.step(dt);
+            for (int p = 0; p < net.pipes(); p++) {
+                double f = net.flow(p);
+                if (f == 0) continue;
+                int from = f > 0 ? net.from(p) : net.to(p);
+                carried.merge(p, Math.abs(f) * dt * net.fluid().specificHeat() * (before[from] - net.ambient()), Double::sum);
+            }
             for (var e : fuel.entrySet()) {
                 int n = firebox.get(e.getKey());
                 double outside = net.temperature(net.from(grate.get(e.getKey())));

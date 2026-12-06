@@ -23,7 +23,7 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
 - `Fluid`: water, air, flue gas, more from data; a fluid lists what it carries. SI units, a block
   is 1 m.
 - `FlueGraph` and `PipeGraph` turn block cells into a network: runs collapse into one pipe between
-  key cells. A flue network's gas is `Fluid.FLUE` (air's R, 1100 J/(kg·K)): it weighs as the outside
+  key cells. A flue network's gas is `Fluid.FLUE` (air's R, 1200 J/(kg·K)): it weighs as the outside
   air does at a temperature, and a gas in a pipe is weighed by its temperature alone (at the ground's
   pressure, as the outside air is), so a cold flue draws nothing and only heat makes a draught. Specific heats come from the network's fluid, never a
   number in `Flues`.
@@ -56,7 +56,7 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   ash chokes (2 kg chokes it, 90% at most); kindles from its own fire or what kindles easily; heats
   what touches it. Ash (`concord:ash`) is raked out with a shovel, its screen's Rake button (its own machine only) or by a workshop worker.
   It's hot inside and cooler outside: an inside body joined through the lining (40 W/K) to
-  a shell that loses to the room by convection and radiation (`Heat.shellLoss`). It's firebrick: past 1400 °C it
+  a shell that loses to the room by convection and radiation (`Heat.shellLoss`). It's firebrick: past 1300 °C it
   cracks, whole to broken in a minute; a brick mends a quarter. Its recipe `burning.json` is a
   BURN effort.
 - Grates (`block/Grates`, the owner's call 2026-12-05): fireboxes face to face in a layer are one
@@ -79,13 +79,17 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
 - Where the numbers sit (retuned 2026-12-06 to a square metre of grate burning as one did, 10 to 20
   lb of coal a square foot an hour under a natural draught (Kent's Mechanical Engineers' Handbook);
   planks, outdoors at 15 °C, measured by `gametest/HeatTests` at their hottest after about a quarter
-  of an hour): a bare firebox 990 °C (24 kg of planks an hour), under 5 m of medium flue 1110 °C at
-  11 Pa (40 kg an hour), a capped chimney 620 °C. The flue's bore is what holds a fire back now:
-  5 m of 0.2 m draws about 0.12 kg/s of air at 900 K, 0.4 m about three times that, and a good
+  of an hour): a bare firebox 1000 °C (24 kg of planks an hour), under 5 m of medium flue 1060 °C at
+  10 Pa (40 kg an hour; the door's gaps let a little cold air past the fire), a capped chimney 620 °C. The flue's bore is what holds a fire back now:
+  5 m of 0.2 m draws about 0.12 kg/s of air at 900 K, 0.4 m under twice that (the grate's loss
+  takes over), and a good
   chimney's 100 Pa through the grate alone about 0.3 kg/s (some 70 kg of coal an hour, 500 kW). A
   fire with nothing to heat runs towards what its gas carries off (flue gas 1200 J/kg·K, the fuel's
-  own mass in it): about 1450 °C for coal, 1370 for planks, so only blowing a coal fire passes the
-  firebrick's 1400. An oven on a firebox reaches 180 °C in 11 to 13 min and bakes at 200 to 215
+  own mass in it): about 1390 °C for coal in a temperate biome, 1370 planks, 1430 anthracite. Blowing
+  doesn't raise that (its air and its heat grow together), only closes on it, so the firebrick is
+  softened to 1300 °C: only coal drawn or blown very hard cracks it. Ash chokes at 25 kg a block
+  (a quarter choked after some 1.5 hours of coal under a good chimney). A room loses heat with the air
+  it changes as well as through its walls (`roomLoss`: 6 changes an hour, as its smoke clears). An oven on a firebox reaches 180 °C in 11 to 13 min and bakes at 200 to 215
   (its hearth lets 11 W/K through: `HeatBody.contact`, the lesser of a pair's; iron plate 150). Nine
   coal fireboxes under a boiler with no chimney give its water 400 kW. Before (2026-12-04) a
   firebox drew 9 g/s and sat at 450 °C, and a boiler took days to raise steam. Set by `AIR`, the

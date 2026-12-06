@@ -41,6 +41,11 @@ public final class Heat {
     }
     /** Air in a room (J/K a cell: 1.2 kg/m³ × 1005 J/kgK), and the inner skin of its walls (J/K a lining block). */
     private static final double AIR_CELL = 1206, WALL_SKIN = 1e5;
+
+    /** W/K a room loses to the outside: through its walls, and with the air it changes (AIR_CHANGES an hour, as its smoke clears). */
+    private static double roomLoss(Room r) {
+        return r.walls + r.cells * AIR_CELL * AIR_CHANGES / 3600;
+    }
     /**
      * How long an answer about a place's room stands (ticks): a room 5 s; outdoors 30 s and up to 10 s
      * more by the place (finding there's no room is the dear answer, a flood to the size limit from each
@@ -299,7 +304,7 @@ public final class Heat {
             } else {
                 air = rooms.computeIfAbsent(r.key, k -> {
                     int a = net.body(r.capacity, ROOM_T.getOrDefault(r.key, r.ambient));
-                    net.link(a, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), r.walls);
+                    net.link(a, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), roomLoss(r));
                     return a;
                 });
             }
@@ -332,7 +337,7 @@ public final class Heat {
             if (r == null || e.getValue()[1] == 0) continue;
             int a = rooms.computeIfAbsent(r.key, k -> {
                 int x = net.body(r.capacity, ROOM_T.getOrDefault(r.key, r.ambient));
-                net.link(x, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), r.walls);
+                net.link(x, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), roomLoss(r));
                 return x;
             });
             net.heat(a, e.getValue()[1]);
@@ -357,7 +362,7 @@ public final class Heat {
             }
             Room r = BY_KEY.get(key);
             int a = net.body(r.capacity, ROOM_T.get(key));
-            net.link(a, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), r.walls);
+            net.link(a, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), roomLoss(r));
             idle.put(key, a);
         }
         if (node.isEmpty() && rooms.isEmpty() && idle.isEmpty()) {

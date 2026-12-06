@@ -71,6 +71,11 @@ public final class FluidNetwork {
     }
 
     /** The outside air's temperature (K): what open nodes let in, and how heavy the air outside a chimney is. */
+    /** The outside's temperature (K). */
+    public double ambient() {
+        return ambient;
+    }
+
     public void ambient(double kelvin) {
         ambient = kelvin;
     }
