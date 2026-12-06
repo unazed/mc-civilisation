@@ -169,8 +169,7 @@ public class WorkGoal extends Goal implements Described {
     }
 
     private void giveUp(Ctx c) {
-        walking = 0;
-        sincePlan = REPLAN;
+        walking = 0; // sincePlan runs on: the next target is planned a second after this one was, not next tick
         walkStart = -1;
         villager.getNavigation().stop();
         surface();

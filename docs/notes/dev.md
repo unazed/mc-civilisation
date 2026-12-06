@@ -20,6 +20,17 @@ sprint, the mod 0.21 of it, 6 ticks over 50 ms a day (about 110 ms each, the far
 On top after that, about 3% each: the Hall's bed reach (`Homes.checkFromHall`),
 `ConcordData.villagersOf` (scanned and sorted every villager, 56 callers), `Economy.tick`.
 
+2026-12-06: sprints were 76 ms a tick, walk planning 95% of it: `Access.path` planned a search a
+stand spot (a forester's ring round a tree is about thirty, a clamp's 48), and `WorkGoal` planned
+again every tick while a path had run out short or ended on a spot past its reach. Now one search
+for all the spots (plus the stand-in's when it fails), a spot reached counts as there, and the work,
+eat and study goals plan again a second on. 4.9 ms a tick after the first half of that; the rest
+not measured yet. Found and not done (reviews, 2026-12-06): a forester's choose rescans the stands
+and opens its stockpiles (`Forests.canPlant`; cache the reachable list, ask `Economy.stock` first);
+the lodge's reach check is the farm's spike again (spread it over ticks); fireboxes in one grate sum
+the grate in every getter (O(G²) a second); tanks `setChanged` every second unchanged; liquid ports
+look their block entities up again every tick; steam traps count each other every tick.
+
 Done since (not measured yet): `villagersOf` reads a per-settlement index (`bySettlement`: the
 sorted, unmodifiable roll, dropped when one of its villagers comes, goes, moves or has their
 arrival set, made again on the next ask); and the admin snapshot builds only what the open page

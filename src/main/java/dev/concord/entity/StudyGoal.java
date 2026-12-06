@@ -26,6 +26,8 @@ public class StudyGoal extends Goal implements Described {
     private Access.Destination desk;
     private int retryAt;
     private int checkedAt;
+    /** When the walk to the desk was last planned (tick count): planned again a second on, not every tick. */
+    private int plannedAt = Integer.MIN_VALUE / 2;
 
     public StudyGoal(ConcordVillager villager) {
         this.villager = villager;
@@ -92,7 +94,8 @@ public class StudyGoal extends Goal implements Described {
             villager.getNavigation().stop();
             return;
         }
-        if (villager.getNavigation().isDone() && Access.canPlan(villager)) {
+        if (villager.getNavigation().isDone() && villager.tickCount - plannedAt >= 20 && Access.canPlan(villager)) {
+            plannedAt = villager.tickCount;
             Path p = Access.path(villager, desk);
             if (p == null) {
                 retryAt = villager.tickCount + RETRY_TICKS;

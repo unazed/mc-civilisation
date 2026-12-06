@@ -130,10 +130,10 @@ public final class Access {
     public static Path path(PathfinderMob mob, UUID key, Destination d) {
         List<BlockPos> spots = spots(mob, d);
         if (spots == null) return null; // not an answer: nothing recorded
-        // The nearest spot, then one search for all of them: never a search a spot (a tree boxed in by
-        // leaves, with thirty spots round it out of reach, once cost thirty node budgets in one tick).
-        Path p = spots.isEmpty() ? null : mob.getNavigation().createPath(spots.get(0), 0);
-        if ((p == null || !p.canReach()) && spots.size() > 1) p = mob.getNavigation().createPath(Set.copyOf(spots), 0);
+        // One search for all the spots, never a search a spot (a tree boxed in by leaves, with thirty
+        // spots round it out of reach, once cost thirty node budgets in one tick); it stops at the
+        // first it reaches, as a walk without a body is measured (Walking.walk).
+        Path p = spots.isEmpty() ? null : mob.getNavigation().createPath(Set.copyOf(spots), 0);
         if (p != null && p.canReach()) {
             record(mob, key, d, true);
             return p;
@@ -141,7 +141,10 @@ public final class Access {
         PathfinderMob planner = planner(mob);
         BlockPos spot = planner == mob ? null : reached(planner, spots);
         record(mob, key, d, spot != null);
-        return spot == null ? null : mob.getNavigation().createPath(spot, 0); // again, so its navigation's target is this spot
+        // Reachable after all: the body starts along its own search's partial path (no search again),
+        // and plans on from further along a second later.
+        if (spot == null) return null;
+        return p != null ? p : mob.getNavigation().createPath(spot, 0);
     }
 
     /**

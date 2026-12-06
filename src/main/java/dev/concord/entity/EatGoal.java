@@ -38,6 +38,8 @@ public class EatGoal extends Goal implements Described {
     /** Whether this sitting is the meal hour (they stay till it ends). */
     private boolean meal;
     private int walking, eating, walkStart = -1;
+    /** Ticks since the walk was last planned: planned again a second on, not every tick (WorkGoal's REPLAN). */
+    private int sincePlan = 20;
     private double walkBlocks;
 
     public EatGoal(ConcordVillager villager) {
@@ -77,6 +79,7 @@ public class EatGoal extends Goal implements Described {
     @Override
     public void start() {
         walking = 0;
+        sincePlan = 20;
         eating = 0;
         walkStart = -1;
     }
@@ -110,7 +113,9 @@ public class EatGoal extends Goal implements Described {
         if (ate == slot) return; // lingering at the meal hour
         if (!near()) {
             walking++;
-            if (villager.getNavigation().isDone() && Access.canPlan(villager)) {
+            sincePlan++;
+            if (villager.getNavigation().isDone() && sincePlan >= 20 && Access.canPlan(villager)) {
+                sincePlan = 0;
                 Path p = Access.path(villager, hall);
                 if (p == null) {
                     ate = slot; // can't get there: skip this sitting's walk
