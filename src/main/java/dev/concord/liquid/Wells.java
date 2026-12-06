@@ -218,7 +218,7 @@ public final class Wells {
 
     /**
      * A well's headings now, by chunk (each column's floor, y): looked for again every 10 s (none
-     * without Well Sinking); kept by the well head, so one into a chunk that isn't loaded still counts.
+     * without Well Sinking), through covered cells only; kept by the well head, so one into a chunk that isn't loaded still counts.
      */
     public static Map<Long, int[]> headings(ServerLevel level, BlockPos head) {
         if (!(level.getBlockEntity(head) instanceof dev.concord.block.WellBlockEntity w)) return Map.of();
@@ -227,7 +227,9 @@ public final class Wells {
             Map<Long, int[]> found = !sinking(level, head) ? Map.of()
                     : dev.concord.sim.flows.Headings.scan(head.getX(), head.getZ(), bottom(level, head), (x, y, z) -> {
                         BlockPos p = new BlockPos(x, y, z);
-                        return level.isLoaded(p) ? open(level, p) : null;
+                        // Under cover only: a pit or trench open to the sky is no heading (a well head sunk
+                        // in a dug-out floor once counted the whole floor, four chunks of it).
+                        return level.isLoaded(p) ? open(level, p) && !level.canSeeSky(p) : null;
                     });
             w.found(found, now);
         }

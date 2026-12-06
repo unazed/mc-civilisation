@@ -197,8 +197,9 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   and what it draws comes out of each chunk's store in step with what each gives. The well head
   looks again every 10 s (`Wells.headings`, none unless whoever claims its chunk has the tech; an
   unclaimed well has none) and keeps what it found (`WellBlockEntity`), so a heading into a chunk
-  not loaded still counts; a look that meets one keeps the last. A cave at a well's foot counts as
-  heading. The well screen's Headings row: chunks reached and metres dug (hover: each chunk).
+  not loaded still counts; a look that meets one keeps the last. Only cells under cover count (not
+  open to the sky): a well head sunk in a dug-out floor counted the whole floor as heading, four
+  chunks of it. A cave at a well's foot counts as heading. The well screen's Headings row: chunks reached and metres dug (hover: each chunk).
 - `Wells.water` asks only the generator, never a chunk or the level's biomes, so the claim map's
   survey can work chunks out on its own thread (`Wells.survey`).
 - In a flat world wetness and depth are made up from the seed (farming.md). Its few blocks of ground leave a
