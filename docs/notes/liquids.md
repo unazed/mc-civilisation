@@ -71,7 +71,18 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   a few seconds after the tank's filled, and a siphon can't lift over a crest about 10 m high: the
   legs run back down. A gap closes softly, on purpose: the water filling it loses its momentum
   rather than hammering the pipe.
-- Tanks keep what they hold in their block entities, written back bottom up every second.
+- Tank blocks that fill a box exactly (no wider than 16 either way) are one vessel, the owner's ask
+  (`sim/flows/Vessels`, tested): one water level over a floor of w × d m², one temperature, one
+  float valve, keyed by its lowest, most westerly and northerly cell. Any other group (an L, a box
+  with a block stuck on) falls back to columns, each stack its own vessel as before. The flood joins
+  tanks on any face and Vessels sorts them; a tank of another fluid still stops it. Merging tanks
+  of two fluids isn't handled (the other one's left out and the rest fall back to columns).
+- Each tank's six `JOINED` flags (vanilla's `north`… booleans) say whether its vessel carries on
+  that way, for the connected look; `TankBlock.reshape` sets them for everything joined to a tank
+  placed or broken (and the wrench, for tanks from before). Tanks from before boxes keep their
+  seams until then, though their physics joins straight away.
+- Tanks keep what they hold in their block entities, written back bottom up a layer at a time
+  every second (a layer's blocks alike).
 - A pipe meets a tank at the pipe's own height (`FluidNetwork.port`, set by `PipeGraph`: the foot
   of the cell it touches from the side or below, its top from above; so a pipe on a tank's lowest
   block still drains all of it). Under the water it's as
@@ -84,8 +95,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   takes nothing more, so the water backs up and goes on to a tank higher up and nothing runs over.
   Water still leaves by the same pipes. Before it a full tank spilt what it was fed without a sign,
   and a tower over a full cistern never filled.
-- A tank's column can be set to run over instead (the wrench on it; `TankBlockEntity.overflows`,
-  kept by its lowest tank; `PipeGraph.Tank.overflowing`): then it has no float valve, and what it's
+- A tank can be set to run over instead (the wrench on it; `TankBlockEntity.overflows`,
+  kept by its key tank, `TankBlock.key`; `PipeGraph.Tank.overflowing`): then it has no float valve, and what it's
   fed past full is lost.
 - An end in the air spills, one way: it can't draw. So does a pump's outlet with nothing on it.
 - Valves in series add up: a run's loss is each part-open valve's 1/open² − 1 added together, each
@@ -112,7 +123,7 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   damper not fully open shows as a band on the block: yellow ¾, orange ½, red ¼, black shut.
   With it in hand pipes and flues are picked as whole blocks, so every square can be reached.
 - `PipeBlock` (25, 50, 100 mm; the wrench, sneaking, steps its valve in quarters), `PipePortBlock` (crosses a
-  room's wall), `TankBlock` (1 m³; stacked tanks are one column; `client/TankScreen`),
+  room's wall), `TankBlock` (1 m³; a box of them is one vessel; `client/TankScreen`),
   `IntakeBlock` (set under water: feeds at the head of water over it, as much as is taken; salty
   in ocean and beach biomes).
 - `PumpBlock`: a piston pump, a kinetic block. Outlet faces the placer, inlet opposite, shaft

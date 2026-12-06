@@ -1285,7 +1285,7 @@
   "concord.liquid.tip.draught": "Draws by heat and height: the hotter and taller, the stronger",
   "concord.liquid.tip.damper": "Sneak-use the wrench to step its damper: open, ¾, ½, ¼, shut",
   "concord.liquid.tip.tank": "Holds %s L · pipes meet it where they touch",
-  "concord.liquid.tip.tank_column": "Stacked tanks are one column; full, its float valve shuts",
+  "concord.liquid.tip.tank_column": "Tanks filling a box are one tank (stacked, one column); full, its float valve shuts",
   "concord.liquid.tip.channel": "Holds %s L a block, %s cm deep",
   "concord.liquid.tip.channel_reach": "Waters a settlement's plots up to %s blocks away",
   "concord.liquid.tip.channel_end": "An open end with nothing beside it drains",

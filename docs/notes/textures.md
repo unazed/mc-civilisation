@@ -79,6 +79,21 @@ changed into `src/main/resources/assets/concord/textures`.
   sit in that world view; brass and steel are small atlases. The icon is the take-up end on, a pixel map. The
   sheet ray traces the model turned for axis=z, with a stand-in shaft (`render_model` takes `up` and `shade`).
 - `tools/textures/pump.py`: the pump's faces (green in, orange out, an arrow along the sides).
+- `tools/textures/tank.py`: the tank, a sectional cast iron tank, open topped, and its models and blockstate
+  (written by the script, so copy `textures/block/tank`, `models/block/tank`, `models/block/tank.json` and
+  `blockstates/tank.json`). Blocks of one vessel join: each outer face shows the frame only on the edges where
+  the vessel stops. 48 textures, `{side,top,bottom}_<mask>` in `textures/block/tank`, the mask four digits for
+  the texture's top, right, bottom and left edges (1 framed). Sides are plate (pump.py's iron, a calm mottle)
+  with an angle up each outer corner, a lipped rim along the top and a foot along the bottom; a joined edge
+  is a faint lap with two bolts, drawn only on the left and top so each joint has one. The top is a rim round
+  the outer edges and 2 px of inside wall (dark on the north and west, catching the light on the south and
+  east) into a dark inside; the bottom plate in a plain band. Every pixel depends only on the edges within
+  4 px of it. One one-face model per texture (sides drawn north and turned by y); the blockstate is
+  multipart, a part per face and mask on the face's own direction false and its four edge directions.
+  `models/block/tank.json` is the lone tank, a cube, for the item. `check()` runs all 64 states through the
+  written blockstate and models (from vanilla's FaceInfo, not the script's tables): one part per outer face,
+  framed exactly toward the directions that are false. `_tank.png` traces a lone tank, a column of three,
+  2 x 2 x 2, 3 x 3 x 2 and a box beside a lone tank, from above and below.
 - `tools/textures/boiler.py`: the steam boiler. `boiler_shell` is wrought plate (the iron ramp shifted
   blue and a step darker, so the cast iron and brass fittings stand off it), faintly streaked as rolled,
   its edges lap seams (lit lip top and left, shadow bottom and right) with a rivet row inside each, so a
@@ -147,6 +162,6 @@ changed into `src/main/resources/assets/concord/textures`.
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
 
 Still vanilla placeholders: the plain kinetic parts (shaft, cogwheels, gearbox, and the plain step-up
-gearbox's casing, which reads the gearbox's textures), flues, pipes, tanks, the well head, the
+gearbox's casing, which reads the gearbox's textures), flues, pipes, the well head, the
 mine, the stamp battery, the irrigation channel, table legs. Farmland's in-between looks are
 vanilla's own texture tinted (farming.md).

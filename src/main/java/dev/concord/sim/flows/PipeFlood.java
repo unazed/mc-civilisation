@@ -13,7 +13,7 @@ import java.util.Set;
  * <li>a pipe joins pipes, tanks, intakes and channels on any face of its own that's open (its sides
  * are set with the wrench; a port's are all open), a well head above or below it, and a pump whose
  * inlet or outlet faces it; two pipes join only where both are open to each other;</li>
- * <li>a tank joins pipes on any face and the tank above and below it (one column); an intake joins
+ * <li>a tank joins pipes and tanks on any face (Vessels makes them columns, or one box); an intake joins
  * pipes only;</li>
  * <li>a channel joins pipes on any face and the channels beside it it's open to, and they to it (one run);</li>
  * <li>a pump joins on its inlet and outlet only: a pipe, a tank, an intake or a channel set against
@@ -223,7 +223,7 @@ public final class PipeFlood {
         if (k == Kind.CHANNEL) return n == Kind.PIPE || n == Kind.CHANNEL && !vertical;
         return switch (n) {
             case PIPE -> true;
-            case TANK -> k == Kind.PIPE || k == Kind.TANK && vertical;
+            case TANK -> k == Kind.PIPE || k == Kind.TANK; // tanks beside one another: one vessel if they make a box (Vessels)
             case INTAKE, CHANNEL -> k == Kind.PIPE;
             default -> false;
         };

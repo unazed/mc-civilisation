@@ -1,8 +1,9 @@
 {
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "top": "minecraft:block/barrel_top_open",
-    "bottom": "minecraft:block/barrel_bottom",
-    "side": "minecraft:block/barrel_side"
+    "top": "concord:block/tank/top_1111",
+    "bottom": "concord:block/tank/bottom_1111",
+    "side": "concord:block/tank/side_1111",
+    "particle": "concord:block/tank/side_1111"
   }
 }

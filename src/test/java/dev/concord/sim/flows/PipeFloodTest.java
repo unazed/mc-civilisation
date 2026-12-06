@@ -87,13 +87,16 @@ class PipeFloodTest {
     }
 
     @Test
-    void tanksStackIntoAColumnButDontJoinSideBySide() {
+    void tanksJoinOnAnyFaceButNotATankOfAnotherFluid() {
+        // Which of them are one vessel is Vessels' to say.
         world.put(c(0, 0, 0), PipeFlood.At.tank(""));
         world.put(c(0, 1, 0), PipeFlood.At.tank(""));
         world.put(c(1, 0, 0), PipeFlood.At.tank(""));
+        world.put(c(0, 0, 1), PipeFlood.At.tank("water"));
+        world.put(c(-1, 0, 0), PipeFlood.At.tank("oil"));
         PipeFlood.Found f = flood(c(0, 0, 0));
-        assertEquals(Set.of(c(0, 0, 0), c(0, 1, 0)), f.tanks());
-        assertNull(f.fluid());
+        assertEquals(Set.of(c(0, 0, 0), c(0, 1, 0), c(1, 0, 0), c(0, 0, 1)), f.tanks());
+        assertEquals("water", f.fluid());
     }
 
     @Test

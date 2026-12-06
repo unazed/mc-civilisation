@@ -19,7 +19,7 @@ public final class LiquidStores {
     private LiquidStores() {
     }
 
-    /** What a network's tanks hold goes into their blocks, bottom up. */
+    /** What a network's tanks hold goes into their blocks, bottom up a layer at a time. */
     static void writeBack(ServerLevel level, LiquidNet n) {
         var net = n.b.net;
         Fluid fluid = Fluids.get(n.fluid);
@@ -30,11 +30,13 @@ public final class LiquidStores {
             double left = net.mass(node), k = net.temperature(node);
             double[] sh = new double[fluid == null ? 1 : fluid.shares()];
             for (int i = 0; i < sh.length; i++) sh[i] = net.share(node, i);
-            for (BlockPos p : e.getValue()) {
-                if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof TankBlockEntity t)) continue;
-                double here = Math.min(full, left);
-                left -= here;
-                t.hold(n.fluid, here, k, sh);
+            List<BlockPos> cells = e.getValue();
+            List<Long> packed = new ArrayList<>(cells.size());
+            for (BlockPos p : cells) packed.add(p.asLong());
+            double[] each = dev.concord.sim.flows.Vessels.fill(packed, left, full);
+            for (int i = 0; i < cells.size(); i++) {
+                BlockPos p = cells.get(i);
+                if (level.isLoaded(p) && level.getBlockEntity(p) instanceof TankBlockEntity t) t.hold(n.fluid, each[i], k, sh);
             }
         }
     }

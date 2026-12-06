@@ -21,6 +21,21 @@ public final class LiquidTests {
 
     private static final BlockPos TANK = new BlockPos(1, 2, 3);
 
+    /** Four tanks making a 2 × 2 box are one tank: water put in one corner stands level across all four. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 200)
+    public static void aBoxOfTanksIsOneTank(GameTestHelper helper) {
+        BlockPos[] box = {TANK, TANK.east(), TANK.south(), TANK.east().south()};
+        Build.tank(helper, box[0], 2000);
+        for (int i = 1; i < box.length; i++) Build.tank(helper, box[i], 0);
+        var s = helper.getBlockState(TANK);
+        if (!s.getValue(dev.concord.block.TankBlock.JOINED.get(Direction.EAST)) || !s.getValue(dev.concord.block.TankBlock.JOINED.get(Direction.SOUTH))
+                || s.getValue(dev.concord.block.TankBlock.JOINED.get(Direction.WEST))) helper.fail("the corner tank's sides: " + s);
+        helper.runAfterDelay(100, () -> {
+            for (BlockPos at : box) Build.between(helper, "a quarter of the box's water", Build.water(helper, at), 495, 505);
+            helper.succeed();
+        });
+    }
+
     /** A full tank with a pipe on it that's open only toward the tank: nothing leaves. */
     @GameTest(template = Build.ROOM, timeoutTicks = 200)
     public static void aCappedPipeHoldsItsWater(GameTestHelper helper) {

@@ -246,7 +246,7 @@ final class LiquidGraphs {
             if (fluid == null || fluid.gas() && !Fluid.STEAM.name().equals(fid)) continue; // by name: a data file can replace it
             if (!fid.equals("water")) intakeBlocks.clear(); // intakes give water
             if (fluid.gas()) tankBlocks.clear(); // an empty tank joins anything, but holds no steam
-            // Tank columns: stacked tank cells, by their floor.
+            // Tank vessels: a box of tank cells, or else each stack a column, by their key (Vessels).
             LiquidNet n = new LiquidNet();
             n.fluid = fid;
             n.cells.addAll(found.pipes());
@@ -257,19 +257,18 @@ final class LiquidGraphs {
             n.cells.addAll(found.wells());
             Map<Long, Long> tankCells = new HashMap<>();
             Map<Long, PipeGraph.Tank> tanks = new HashMap<>();
+            Map<Long, dev.concord.sim.flows.Vessels.Vessel> grouped = dev.concord.sim.flows.Vessels.of(tankBlocks.keySet());
             for (long c : tankBlocks.keySet()) {
-                BlockPos p = pos(c);
-                BlockPos floor = p;
-                while (tankBlocks.containsKey(cell(floor.below()))) floor = floor.below();
-                long fc = cell(floor);
+                var v = grouped.get(c);
+                long fc = v.key();
                 tankCells.put(c, fc);
                 if (n.columns.containsKey(fc)) continue;
                 List<BlockPos> col = new ArrayList<>();
                 double mass = 0, heat = 0;
                 double[] sh = new double[fluid.shares()];
-                for (BlockPos q = floor; tankBlocks.containsKey(cell(q)); q = q.above()) {
-                    TankBlockEntity t = tankBlocks.get(cell(q));
-                    col.add(q.immutable());
+                for (long q : v.cells()) {
+                    TankBlockEntity t = tankBlocks.get(q);
+                    col.add(pos(q));
                     mass += t.mass();
                     heat += t.mass() * t.kelvin();
                     double[] ts = t.shares();
@@ -277,7 +276,7 @@ final class LiquidGraphs {
                 }
                 if (mass > 0) for (int i = 0; i < sh.length; i++) sh[i] /= mass;
                 n.columns.put(fc, col);
-                tanks.put(fc, new PipeGraph.Tank(floor.getY(), col.size(), mass, mass > 0 ? heat / mass : 288.15, sh)
+                tanks.put(fc, new PipeGraph.Tank(v.floorY(), v.height(), mass, mass > 0 ? heat / mass : 288.15, sh, v.area(), true)
                         .overflowing(tankBlocks.get(fc).overflows()));
             }
             Map<Long, PipeGraph.Intake> intakes = new HashMap<>();
@@ -472,7 +471,8 @@ final class LiquidGraphs {
                                     Map<Long, PipeGraph.Intake> intakes) {
         StringBuilder b = new StringBuilder(fluid).append('|');
         new TreeMap<>(pipes).forEach((c, v) -> b.append(c).append(':').append(v.bore()).append('/').append(v.open()).append('/').append(v.sides()).append(';'));
-        new TreeSet<>(tanks).forEach(t -> b.append('T').append(t).append('x').append(columns.get(t).size()).append(';'));
+        new TreeSet<>(tanks).forEach(t -> b.append('T').append(t).append('x').append(columns.get(t).size())
+                .append('^').append(columns.get(t).get(columns.get(t).size() - 1).asLong()).append(';')); // its far corner: its shape
         // Only whether an intake stands in water: how deep is read again each second (LiquidSteps.intakes).
         new TreeSet<>(intakes.keySet()).forEach(c -> b.append('I').append(c).append(';'));
         return b.toString();
