@@ -25,11 +25,16 @@ stand spot (a forester's ring round a tree is about thirty, a clamp's 48), and `
 again every tick while a path had run out short or ended on a spot past its reach. Now one search
 for all the spots (plus the stand-in's when it fails), a spot reached counts as there, and the work,
 eat and study goals plan again a second on. 4.9 ms a tick after the first half of that; the rest
-not measured yet. Found and not done (reviews, 2026-12-06): a forester's choose rescans the stands
-and opens its stockpiles (`Forests.canPlant`; cache the reachable list, ask `Economy.stock` first);
-the lodge's reach check is the farm's spike again (spread it over ticks); fireboxes in one grate sum
-the grate in every getter (O(G²) a second); tanks `setChanged` every second unchanged; liquid ports
-look their block entities up again every tick; steam traps count each other every tick.
+not measured yet. The reviews' leftovers (2026-12-06), after a spark run of the works test (the
+mod 20% of the tick, 0.34 ms; the rest vanilla's): a sower's and a forester's "anything to plant?"
+ask the settlement's cached stock (`Economy.stock`) before opening a stockpile; a farm's or lodge's
+reach check, once stale or touched, is done again a couple of searches a tick while the old answer
+stands (`Reaches`; only the first, and one after `forget`, is whole); an unchanged tank isn't marked
+to be saved; steam traps are counted by main once a tick. Left as they are, under the profile's
+noise: a grate's getters summing the grate, liquid ports looking their block entities up. On top
+now: the stranded check's reach (`Access.reached`, 5% of the tick) and `Shifts.week` (1%). Day 1 of
+a load test still has a few ticks of 40 ms (the first network builds and allocation); day 2 none
+over 50.
 
 Done since (not measured yet): `villagersOf` reads a per-settlement index (`bySettlement`: the
 sorted, unmodifiable roll, dropped when one of its villagers comes, goes, moves or has their

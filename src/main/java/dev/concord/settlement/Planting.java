@@ -160,6 +160,9 @@ public final class Planting {
     public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, Hand hand) {
         Set<String> mix = mix(level, data, farm).keySet();
         if (hand != null && seedsIn(hand.holding()).keySet().stream().anyMatch(mix::contains)) return true;
+        // The settlement's cached stock first: with none of the mix anywhere, no stockpile is opened.
+        Map<String, Long> stock = Economy.stock(level, data, s);
+        if (mix.stream().noneMatch(id -> stock.getOrDefault(id, 0L) > 0)) return false;
         Map<String, Long> seeds = seeds(level, data, s, farm);
         return mix.stream().anyMatch(seeds::containsKey);
     }

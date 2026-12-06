@@ -86,10 +86,28 @@ final class CondenserPorts {
     private static double share(ServerLevel level, BlockPos trap) {
         LiquidNet main = main(level, trap);
         if (main == null || main.condensing <= 0) return 0;
-        int traps = 0;
-        for (BlockPos t : Condensers.traps(level)) if (level.isLoaded(t) && main(level, t) == main) traps++;
-        return main.condensing / Math.max(1, traps);
+        return main.condensing / Math.max(1, traps(level).getOrDefault(main, 1));
     }
+
+    /** The level's traps counted by the main each drains, once a tick (a trap asking each time made it T² a tick). */
+    private static java.util.Map<LiquidNet, Integer> traps(ServerLevel level) {
+        Counted c = COUNTED.get(level);
+        long now = level.getGameTime();
+        if (c != null && c.at == now) return c.by;
+        java.util.Map<LiquidNet, Integer> by = new java.util.IdentityHashMap<>();
+        for (BlockPos t : Condensers.traps(level)) {
+            if (!level.isLoaded(t)) continue;
+            LiquidNet m = main(level, t);
+            if (m != null) by.merge(m, 1, Integer::sum);
+        }
+        COUNTED.put(level, new Counted(now, by));
+        return by;
+    }
+
+    private record Counted(long at, java.util.Map<LiquidNet, Integer> by) {
+    }
+
+    private static final java.util.Map<ServerLevel, Counted> COUNTED = new java.util.WeakHashMap<>();
 
     /** The steam network a trap drains (the one beside it on its steam side), or null. */
     private static LiquidNet main(ServerLevel level, BlockPos trap) {

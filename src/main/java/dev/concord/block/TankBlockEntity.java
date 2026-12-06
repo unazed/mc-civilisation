@@ -62,10 +62,14 @@ public class TankBlockEntity extends BlockEntity {
         return shares.clone();
     }
 
-    /** Sets what it holds (none: an empty fluid id and no mass). */
+    /** Sets what it holds (none: an empty fluid id and no mass). Unchanged, it isn't marked to be saved again. */
     public void hold(String fluid, double mass, double kelvin, double[] shares) {
+        String f = mass > 1e-6 ? fluid : "";
+        double m = Math.max(0, mass);
+        if (this.fluid.equals(f) && this.mass == m && this.kelvin == kelvin
+                && java.util.Arrays.equals(this.shares, shares == null ? new double[0] : shares)) return;
         boolean moved = !this.fluid.equals(fluid) || Math.abs(this.mass - mass) > 1;
-        this.fluid = mass > 1e-6 ? fluid : "";
+        this.fluid = f;
         this.mass = Math.max(0, mass);
         this.kelvin = kelvin;
         this.shares = shares == null ? new double[0] : shares.clone();

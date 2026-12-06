@@ -205,38 +205,27 @@ public final class Forests {
         return spots.isEmpty() ? null : new Access.Destination(stand.immutable(), List.of(stand.immutable(), base.immutable()), spots);
     }
 
-    private record Reach(BlockPos lodge, Set<Long> unreachable, long at) {
-    }
-
-    private static final Map<String, Reach> REACH = new HashMap<>();
+    private static final Reaches REACH = new Reaches("Lodge", FRESH_TICKS,
+            (level, data, c) -> stands(level, data, SettlementService.dimensionId(level), c), Forests::destination);
 
     private static String key(ServerLevel level, BlockPos c) {
         return SettlementService.dimensionId(level) + "@" + c.asLong();
     }
 
-    /** The last reach check's unreachable stands (rechecked when stale). */
+    /** The last reach check's unreachable stands (checked again when stale, a few searches a tick: Reaches). */
     public static Set<Long> unreachable(ServerLevel level, ConcordData data, BlockPos lodge) {
-        Reach r = REACH.get(key(level, lodge));
-        long now = level.getGameTime();
-        if (r == null || now < r.at() || now - r.at() > FRESH_TICKS) {
-            Set<Long> stands = stands(level, data, SettlementService.dimensionId(level), lodge);
-            r = new Reach(lodge.immutable(), Farms.findUnreachable(level, lodge, stands, Forests::destination), now);
-            REACH.put(key(level, lodge), r);
-        }
-        return r.unreachable();
+        return REACH.unreachable(level, data, lodge);
     }
 
     /** Drops a cached answer (the working boundary changed, the lodge's screen was opened, it was broken). */
     public static void forget(ServerLevel level, BlockPos lodge) {
-        REACH.remove(key(level, lodge));
+        REACH.forget(level, lodge);
         PATCHES.remove(key(level, lodge));
     }
 
-    /** A block was placed or broken by a player: lodges near it check their reach again when next asked. */
+    /** A block was placed or broken by a player: lodges near it check their reach again, over a few ticks. */
     public static void touched(ServerLevel level, BlockPos pos) {
-        if (REACH.isEmpty()) return;
-        String dim = SettlementService.dimensionId(level) + "@";
-        REACH.entrySet().removeIf(e -> e.getKey().startsWith(dim) && Farms.near(e.getValue().lodge(), pos));
+        REACH.touched(level, pos);
     }
 
     // ---- staffing and patches ----
@@ -353,6 +342,9 @@ public final class Forests {
     public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos lodge, Planting.Hand hand) {
         Set<String> mix = mix(level, data, lodge).keySet();
         if (hand != null && saplingsIn(hand.holding()).keySet().stream().anyMatch(mix::contains)) return true;
+        // The settlement's cached stock first: with none of the mix anywhere, no stockpile is opened.
+        Map<String, Long> stock = Economy.stock(level, data, s);
+        if (mix.stream().noneMatch(id -> stock.getOrDefault(id, 0L) > 0)) return false;
         Map<String, Long> have = saplings(level, data, s, lodge);
         return mix.stream().anyMatch(have::containsKey);
     }
