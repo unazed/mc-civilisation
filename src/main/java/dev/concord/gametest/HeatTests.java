@@ -51,7 +51,7 @@ public final class HeatTests {
         Build.watch(helper, box, 60 * MINUTES, fire -> {
             LOG.info("heat test 5 m chimney: {}", fire);
             if (!fire.lit) helper.fail("it never lit");
-            Build.between(helper, "its draught at its hottest (Pa)", fire.draught, 20, 80);
+            Build.between(helper, "its draught at its hottest (Pa)", fire.draught, 5, 30);
             Build.between(helper, "its hottest under 5 m of chimney (°C)", fire.peak, LOW_CHIMNEY, HIGH_CHIMNEY);
             helper.succeed();
         });
@@ -68,9 +68,10 @@ public final class HeatTests {
         });
     }
 
-    // Bands round heat.md's "where the numbers sit" (450 °C bare, 500 under 5 m). Measured 2026-12-04, after
-    // 45 minutes and still creeping up: 437 bare, 493 under 5 m at 38 Pa, 172 capped. A retune moves these.
-    private static final double LOW_BARE = 380, HIGH_BARE = 520, LOW_CHIMNEY = 440, HIGH_CHIMNEY = 580, LOW_CAPPED = 50, HIGH_CAPPED = 300;
+    // Bands round heat.md's "where the numbers sit". Measured 2026-12-06 with a square metre of grate, at
+    // their hottest after about a quarter of an hour: 990 bare, 1114 under 5 m at 11 Pa, 616 capped. A
+    // retune moves these.
+    private static final double LOW_BARE = 850, HIGH_BARE = 1100, LOW_CHIMNEY = 1000, HIGH_CHIMNEY = 1250, LOW_CAPPED = 450, HIGH_CAPPED = 750;
 
     /** Four fireboxes side by side are one grate: fuel put in one burns across all four, on one store. */
     @GameTest(template = Build.ROOM, timeoutTicks = 1400)

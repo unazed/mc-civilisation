@@ -40,9 +40,10 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
     /**
      * Flue gas: hot air with smoke and the products of burning in it. It's mostly air (about 15 parts
      * to one of fuel) and weighs as air does at a temperature, so a cold flue, which is full of air,
-     * draws nothing: only heat makes a draught. Its heat is its own (1100 J/(kg·K)).
+     * draws nothing: only heat makes a draught. Its heat is its own: 1200 J/(kg·K), flue gas's between
+     * a chimney's 300 °C and a fire's 1300 (air's 1005 put a fire with nothing to heat near 1850 °C).
      */
-    public static final Fluid FLUE = gas("flue", AIR_R, 2.5e-5, 1100, List.of("smoke"));
+    public static final Fluid FLUE = gas("flue", AIR_R, 2.5e-5, 1200, List.of("smoke"));
     /** Steam (steam slice 3): water vapour, an ideal gas in the pipes (R = 461.5 J/(kg·K), about 2 kJ/(kg·K) at a boiler's temperatures). */
     public static final Fluid STEAM = gas("steam", 461.5, 1.4e-5, 2010);
 

@@ -33,10 +33,11 @@ class FlueGraphTest {
     }
 
     @Test
-    void aChimneyDrawsAFewGramsASecond() {
+    void aChimneyDrawsATenthOfAKiloASecond() {
+        // A square metre of grate: the flue's bore holds it back, a third of a good chimney's 0.3 kg/s.
         double a = air(5, 0.2, 1, 900, false);
         System.out.println("5 m of 0.2 m at 900 K: " + a * 1000 + " g/s");
-        assertTrue(a > 0.008 && a < 0.016, "" + a);
+        assertTrue(a > 0.08 && a < 0.16, "" + a);
     }
 
     @Test
@@ -144,7 +145,7 @@ class FlueGraphTest {
         assertTrue(firstTop < 400, "" + firstTop); // the top is still cold after a second
         assertTrue(firstAir < 0.5 * air, firstAir + " -> " + air); // a cold chimney hardly draws (or smokes back out of the grate)
         assertTrue(draught > 2 * early && draught > 20, early + " -> " + draught);
-        assertTrue(air > 0.004 && air < 0.02, "" + air);
+        assertTrue(air > 0.08 && air < 0.25, "" + air);
         // Warm, but cooler than the fire: its walls take their share on the way up.
         assertTrue(b.net.temperature(top) > 500 && b.net.temperature(top) < 880, "" + b.net.temperature(top));
         for (int n : b.cellOf.keySet()) assertTrue(b.net.temperature(n) <= 900 + 1e-6 && b.net.temperature(n) >= Fluid.AMBIENT - 1e-6, "" + b.net.temperature(n));
@@ -162,7 +163,7 @@ class FlueGraphTest {
         // From cold: what the fire gave = what the walls took + what left by the vent, the grate and
         // the door's gaps + what the gas still holds. The grate's air alone comes well short of it.
         FlueGraph.Built b = chimney(12, 0.2);
-        double cp = b.net.fluid().specificHeat(), fuel = 0.0008;
+        double cp = b.net.fluid().specificHeat(), fuel = 0.01; // about what its air burns: 15 kg of air a kg
         int fire = b.firebox.get(FIRE);
         int[] ends = {b.vents.values().iterator().next(), b.mouth.get(FIRE), b.grate.get(FIRE)};
         double given = 0, walls = 0, left = 0, grateOnly = 0, start = held(b);
@@ -170,16 +171,16 @@ class FlueGraphTest {
             double fireK = 600 + s; // a fire coming up to heat
             b.fire(FIRE, fireK, fuel);
             for (double w : b.walls(2, node -> Fluid.AMBIENT).values()) walls += w;
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 20; i++) { // steps short enough not to be split, so each is one step of the network
                 double[] before = new double[b.net.nodes()];
                 for (int n = 0; n < before.length; n++) before[n] = b.net.temperature(n);
-                b.step(0.25);
+                b.step(0.05);
                 for (int p : ends) {
                     double f = b.net.flow(p);
                     int from = f >= 0 ? b.net.from(p) : b.net.to(p);
-                    left += Math.abs(f) * 0.25 * cp * (before[from] - Fluid.AMBIENT); // nothing, when it's the outside's air coming in
+                    left += Math.abs(f) * 0.05 * cp * (before[from] - Fluid.AMBIENT); // nothing, when it's the outside's air coming in
                 }
-                grateOnly += Math.max(0, b.net.flow(b.grate.get(FIRE))) * 0.25 * cp * (fireK - Fluid.AMBIENT);
+                grateOnly += Math.max(0, b.net.flow(b.grate.get(FIRE))) * 0.05 * cp * (fireK - Fluid.AMBIENT);
             }
             given += b.given(FIRE);
         }
@@ -187,7 +188,7 @@ class FlueGraphTest {
         System.out.println("fire gave " + given + " J: walls " + walls + ", left " + left + ", held " + gained + "; the grate's air alone " + grateOnly);
         assertTrue(given > 1e5, "" + given);
         assertEquals(given, walls + left + gained, 1e-6 * given);
-        assertTrue(given > 1.1 * grateOnly, given + " against " + grateOnly);
+        assertTrue(given > 1.04 * grateOnly, given + " against " + grateOnly); // the fuel's own mass is gas too
         assertEquals(0, b.given(FIRE), 0); // asked, it starts again
     }
 

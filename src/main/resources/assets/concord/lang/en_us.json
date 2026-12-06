@@ -1263,6 +1263,7 @@
   "concord.blower.cranked": "Blowing %s Pa",
   "concord.blower.driven": "Driven by its shaft: blowing %s Pa",
   "concord.material.brick": "Brick",
+  "concord.material.firebrick": "Firebrick",
   "concord.firebox.material": "%s, up to %s °C",
   "concord.firebox.sound": "%s, %s%% sound",
   "concord.firebox.cracking": "A firebox is cracking: it's past what it's made for",

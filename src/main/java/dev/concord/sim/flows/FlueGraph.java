@@ -22,23 +22,27 @@ import java.util.function.LongPredicate;
  */
 public final class FlueGraph {
     /**
-     * A grate: a short wide opening with a loss that grows as ash chokes it (the game scales it). Set so
-     * 5 m of chimney draws about 12 g/s: a third more than an open grate's 9, so a flue is worth building.
+     * A grate: a firebox's square metre, about half of it air space (0.8 m across), and the fuel bed on
+     * it, whose loss grows as ash chokes it (the game scales it). Set so a good chimney's 100 Pa draws
+     * about 0.3 kg/s, some 70 kg of coal an hour: a natural-draught grate's 10 to 20 lb a square foot
+     * an hour (Kent's Mechanical Engineers' Handbook). Then the flue's bore is what holds a fire back:
+     * 5 m of 0.2 m flue draws about a third of that.
      */
-    public static final double GRATE_BORE = 0.15, GRATE_LOSS = 200;
+    public static final double GRATE_BORE = 0.8, GRATE_LOSS = 650;
     /** The gaps round a firebox's door: under pressure it leaks smoke out, under suction a little air in. */
     public static final double MOUTH_BORE = 0.03, MOUTH_LOSS = 30;
 
     /**
-     * A damper plate's loss coefficient at an opening (0 to 1): about 0.5 wide open, climbing steeply
-     * as it closes (½ open about 60, ¼ about 540, so a fire on it gets roughly 87% and 50% of its
-     * air: it's set against the grate's loss, and goes with it); infinite shut.
+     * A damper plate's loss coefficient at an opening (0 to 1): about 0.6 barely closed, climbing
+     * steeply as it closes (½ open about 0.85, ¼ about 8, so a fire under 5 m of medium flue gets
+     * roughly 87% and 50% of its air: it's set against the grate's and the flue's losses together, and
+     * goes with them); infinite shut.
      */
     public static double damper(double open) {
         if (open >= 1) return 0;
         if (open <= 0) return Double.POSITIVE_INFINITY;
         double r = (1 - open) / open;
-        return 0.5 + 60 * r * r;
+        return 0.57 + 0.27 * r * r * r;
     }
 
     /** Every side open; and sides worked out from what's around the cell. */
@@ -100,7 +104,22 @@ public final class FlueGraph {
          * downdraught pushes back from the flue, and the burnt fuel itself (it went on the grate at
          * the outside's temperature). Counting the grate's air alone let the rest warm up for nothing.
          */
+        /**
+         * Steps dt, split as finely as the gas needs: a step moving more out of a cell than it holds
+         * doesn't carry heat exactly (FluidNetwork.turnover), and a square metre of grate under a good
+         * chimney turns a small flue cell over a few times a second. At most 32 parts.
+         */
         public void step(double dt) {
+            double left = dt;
+            while (left > 1e-12) {
+                double h = Math.min(left, Math.max(dt / 32, 0.8 / Math.max(1e-9, net.turnover())));
+                if (left - h < dt * 1e-9) h = left;
+                part(h);
+                left -= h;
+            }
+        }
+
+        private void part(double dt) {
             double[] before = new double[net.nodes()];
             for (int i = 0; i < before.length; i++) before[i] = net.temperature(i);
             net.step(dt);

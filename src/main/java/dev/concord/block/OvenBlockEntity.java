@@ -23,8 +23,12 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev.concord.structure.Machine {
     public static final int DOUGH = 0, BREAD = 1;
-    /** Its mass (J/K: an iron box of about 30 kg), its loss to the room (W/K), and what the loaves take a kelvin above 100 °C (W/K). */
-    private static final double CAPACITY = 1.5e4, LOSS = 15, LOAD = 60, BOIL = 373.15;
+    /**
+     * Its mass (J/K: an iron box with a brick hearth), its loss to the room (W/K), what the loaves take a
+     * kelvin above 100 °C (W/K), and what its hearth lets through from the fire under it (W/K). Set so a
+     * fire of 1100 to 1200 °C bakes it at about 215 °C, a loaf in about 28 s, hot in about ten minutes.
+     */
+    private static final double CAPACITY = 3e4, LOSS = 15, LOAD = 60, BOIL = 373.15, HEARTH = 11;
     /** A loaf's heat (J) and the least it bakes at (°C) if the recipes don't say. */
     private static final Batches.Spec FALLBACK = new Batches.Spec(new int[]{1}, new int[]{1}, 200_000, 0);
     private static final double MIN_C = 180;
@@ -113,6 +117,11 @@ public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev
     @Override
     public double loss() {
         return LOSS;
+    }
+
+    @Override
+    public double contact() {
+        return HEARTH;
     }
 
     private boolean baking() {

@@ -31,21 +31,24 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
      * Hot inside, cooler outside: the fire and its lining's inner face (J/K), and the brick shell
      * (J/K), joined through the lining (W/K); only the shell loses heat to the room, by convection and
      * radiation off its open faces (Heat). Lighter than a real ~100 kg box, which would take over an
-     * hour to come up to heat. On planks or coal a bare box sits near 450 °C inside on its own draught and
-     * about 500 °C under 5 m of chimney, an oven on it bakes after about ten minutes, and only hard
-     * blowing under a tall chimney passes the brick's limit.
+     * hour to come up to heat. Its grate is a square metre (the owner's call, 2026-12-06), burning as one
+     * did: see heat.md's "where the numbers sit".
      */
     private static final double CAPACITY = 1.5e4, SHELL = 3e4, LINING = 40;
-    /** What it's made of, and the most it takes (°C); past it, it cracks, whole to broken in a minute. */
-    public static final String MATERIAL = "brick";
-    public static final double MAX_C = 1000, CRACK_SECONDS = 60, BRICK_MENDS = 0.25;
+    /**
+     * What it's made of, and the most it takes (°C); past it, it cracks, whole to broken in a minute.
+     * Firebrick, softened from its real 1500 or so: a fire on a square metre of grate runs 1100 to 1350
+     * with a good chimney, and only blowing it takes it past.
+     */
+    public static final String MATERIAL = "firebrick";
+    public static final double MAX_C = 1400, CRACK_SECONDS = 60, BRICK_MENDS = 0.25;
     /** What an open grate's push is worth (Pa): a blower without a flue adds air as the root of 1 + its push over it. */
     private static final double OPEN_PA = 10;
     /**
-     * Air an open grate draws by itself (kg/s; half over what the burning takes, Fuel.EXCESS_AIR, so it
-     * burns as much as 6 g/s used to), and what a kg of it carries off a kelvin (J).
+     * Air an open grate draws by itself (kg/s; half over what the burning takes, Fuel.EXCESS_AIR): about
+     * 15 kg of coal an hour, a fifth of what a good chimney draws through it.
      */
-    public static final double AIR = 0.009, CP_AIR = 1005;
+    public static final double AIR = 0.06;
     /** With a flue, the least air a fire gets: from the room, its smoke going back out the same way. */
     private static final double START = 0.3;
     /** Ash on the grate that chokes it (kg; at most 90% choked), and an ash item (kg). */
@@ -211,10 +214,15 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return CAPACITY;
     }
 
-    /** Its exhaust goes into the room, but for what its grate's flue takes (its walls lose through its shell). */
+    /**
+     * Its exhaust goes into the room, but for what its grate's flue takes (its walls lose through its
+     * shell): the air with the fuel burnt in it, at flue gas's heat.
+     */
     @Override
     public double loss() {
-        return (air() - (flued() ? flueShare() : 0)) * CP_AIR;
+        Fuel f = lead().spec();
+        double perAir = 1 + 1 / ((f != null ? f.airPerKg() : 10) * (1 + Fuel.EXCESS_AIR)); // gas a kg of air makes
+        return (air() - (flued() ? flueShare() : 0)) * perAir * dev.concord.sim.flows.Fluid.FLUE.specificHeat();
     }
 
     private double shellT = Double.NaN;

@@ -52,11 +52,11 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   it is (`effective()`), its dry value worked back through 10% moisture. Air sets how fast a fuel
   burns, so burn time follows the draught; a grate needs 50% more air than the burning itself
   takes (`Fuel.EXCESS_AIR`), which goes up the flue with the rest and cools the gas.
-- The firebox (`FireboxBlock`, after Baking): fuel and ash slots; 9 g/s of air on its own (6 to burn with, 3 excess), less what
+- The firebox (`FireboxBlock`, after Baking): its grate is a square metre (the owner's call, 2026-12-06); fuel and ash slots; 60 g/s of air on its own (40 to burn with, 20 excess: about 15 kg of coal an hour), less what
   ash chokes (2 kg chokes it, 90% at most); kindles from its own fire or what kindles easily; heats
   what touches it. Ash (`concord:ash`) is raked out with a shovel, its screen's Rake button (its own machine only) or by a workshop worker.
-  It's brick, hot inside and cooler outside: an inside body joined through the lining (40 W/K) to
-  a shell that loses to the room by convection and radiation (`Heat.shellLoss`). Past 1000 °C it
+  It's hot inside and cooler outside: an inside body joined through the lining (40 W/K) to
+  a shell that loses to the room by convection and radiation (`Heat.shellLoss`). It's firebrick: past 1400 °C it
   cracks, whole to broken in a minute; a brick mends a quarter. Its recipe `burning.json` is a
   BURN effort.
 - Grates (`block/Grates`, the owner's call 2026-12-05): fireboxes face to face in a layer are one
@@ -76,13 +76,24 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   (`tools/models/firebox_models.py`) leaves joined sides out and takes each face's edge strips from
   the edged or plain texture. Diagonal flags (`NE`…, set in `joined`; a firebox placed or broken
   tells its diagonals, which `updateShape` doesn't) turn the ring round an L-shaped grate's inside corner.
-- Where the numbers sit (planks or coal, outdoors at 15 °C; logs about 100 °C under, peat 200 °C;
-  measured by `gametest/HeatTests` on 2026-12-04 at 437 °C bare and 493 °C under 5 m after 45
-  minutes, 300 °C at 8 minutes: it warms slowly, and a capped chimney holds it to about 170 °C):
-  a bare firebox 450 °C inside (shell 140 °C), 3 m of chimney the same, 5 m 500 °C, 10 m 600 °C;
-  an oven on it reaches 180 °C in 9 to 13 min and holds it while baking; a hand blower 850 °C;
-  past the brick's 1000 °C takes a shaft blower near 1000 Pa under 10 m. Set by `AIR`, the
-  grate's loss (`FlueGraph.GRATE_LOSS`), the lining and `Fuel.EXCESS_AIR`.
+- Where the numbers sit (retuned 2026-12-06 to a square metre of grate burning as one did, 10 to 20
+  lb of coal a square foot an hour under a natural draught (Kent's Mechanical Engineers' Handbook);
+  planks, outdoors at 15 °C, measured by `gametest/HeatTests` at their hottest after about a quarter
+  of an hour): a bare firebox 990 °C (24 kg of planks an hour), under 5 m of medium flue 1110 °C at
+  11 Pa (40 kg an hour), a capped chimney 620 °C. The flue's bore is what holds a fire back now:
+  5 m of 0.2 m draws about 0.12 kg/s of air at 900 K, 0.4 m about three times that, and a good
+  chimney's 100 Pa through the grate alone about 0.3 kg/s (some 70 kg of coal an hour, 500 kW). A
+  fire with nothing to heat runs towards what its gas carries off (flue gas 1200 J/kg·K, the fuel's
+  own mass in it): about 1450 °C for coal, 1370 for planks, so only blowing a coal fire passes the
+  firebrick's 1400. An oven on a firebox reaches 180 °C in 11 to 13 min and bakes at 200 to 215
+  (its hearth lets 11 W/K through: `HeatBody.contact`, the lesser of a pair's; iron plate 150). Nine
+  coal fireboxes under a boiler with no chimney give its water 400 kW. Before (2026-12-04) a
+  firebox drew 9 g/s and sat at 450 °C, and a boiler took days to raise steam. Set by `AIR`, the
+  grate (`FlueGraph.GRATE_BORE`, `GRATE_LOSS`), the lining, `Fluid.FLUE`'s heat and `Fuel.EXCESS_AIR`.
+- A flue network's step is split when its gas would leave a cell faster than the cell holds it
+  (`FluidNetwork.turnover`, `FlueGraph.Built.step`, up to 32 parts): past that the mixing clamps and
+  heat isn't carried exactly. A damper's loss is set against the grate's and the flue's together:
+  half open gives about 87% of the air, a quarter 50%.
 - The oven has no fuel slot and sits on a firebox: bakes at 180 °C or more, 200 kJ a loaf, about
   28 s a loaf once hot.
 - `heat/Readings`: 150 points over 3 game hours, in memory, sent as `HeatReadingPayload` (kinds

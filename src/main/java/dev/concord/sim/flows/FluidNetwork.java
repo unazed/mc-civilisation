@@ -492,6 +492,17 @@ public final class FluidNetwork {
         return grow;
     }
 
+    /**
+     * The fastest a node's contents were turned over in the last step: what left it a second over
+     * what it held (1/s). Heat is carried exactly only while a step moves less out of a node than it
+     * holds (dt × this under 1); past that its mixing clamps, so a caller with fast gas splits its step.
+     */
+    public double turnover() {
+        return turnover;
+    }
+
+    private double turnover;
+
     public void step(double dt) {
         int n = nodes.size(), m = pipes.size();
         int[] row = new int[n];
@@ -718,9 +729,11 @@ public final class FluidNetwork {
             inHeat[to] += f * temperature(from);
             for (int c = 0; c < k; c++) inShares[to][c] += f * nodes.get(from).shares[c];
         }
+        turnover = 0;
         for (int i = 0; i < n; i++) {
             Node node = nodes.get(i);
             if (node.kind == Kind.FIXED) continue;
+            if (node.mass > 1e-12) turnover = Math.max(turnover, out[i] / dt / node.mass);
             double s = node.source * dt;
             if (s > 0) {
                 in[i] += s;

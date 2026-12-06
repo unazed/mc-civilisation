@@ -321,7 +321,8 @@ public final class Heat {
                 BlockPos other = owner.get(q);
                 if (other == null || other.equals(e.getValue())) continue;
                 int a = node.get(e.getValue()), c = node.get(other);
-                contacts.add(new int[]{a, c, net.link(a, c, CONTACT)});
+                double k = Math.min(bodies.get(e.getValue()).contact(), bodies.get(other).contact());
+                contacts.add(new int[]{a, c, net.link(a, c, k)});
                 touching.add(new BlockPos[]{e.getKey(), q});
             }
         }

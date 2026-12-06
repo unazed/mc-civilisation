@@ -51,6 +51,14 @@ public interface HeatBody {
     /** Heat it makes (W, a fire) or takes (negative: an oven's loaves) over the next second. */
     double heatIn();
 
+    /**
+     * W/K across a face it shares with another body; the pair takes the lesser of their two. A fire
+     * against iron plate gives freely (Heat.CONTACT); an oven's hearth lets little through.
+     */
+    default double contact() {
+        return Heat.CONTACT;
+    }
+
     /** Whether it heats what touches it (a firebox). */
     default boolean fire() {
         return false;
