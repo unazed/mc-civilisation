@@ -82,7 +82,7 @@ public final class FluidTray {
                 g.fill(gx - 3, ty, gx + GAUGE_W + 3, ty + 1, TICK);
             }
             String amount = e.amount() != null ? e.amount() : litres(e.held());
-            g.drawString(font, amount, cx + (COLUMN - font.width(amount)) / 2, r.bottom() - FOOT + 6, LABEL, false);
+            amount(g, font, amount, cx + COLUMN / 2f, r.bottom() - FOOT + 6);
             if (mx >= cx && mx < cx + COLUMN && my >= r.y() && my < r.bottom()) {
                 tip = new ArrayList<>();
                 tip.add(e.name());
@@ -91,6 +91,21 @@ public final class FluidTray {
             }
         }
         return tip;
+    }
+
+    /** The amount under a gauge, centred at x: shrunk to fit its column where it's wider (16,333 L; 1282 kPa). */
+    private static void amount(GuiGraphics g, Font font, String text, float x, int y) {
+        int w = font.width(text), room = COLUMN + SPACE - 2;
+        if (w <= room) {
+            g.drawString(font, text, Math.round(x - w / 2f), y, LABEL, false);
+            return;
+        }
+        float k = room / (float) w;
+        g.pose().pushPose();
+        g.pose().translate(x - room / 2f, y + (1 - k) * font.lineHeight / 2f, 0);
+        g.pose().scale(k, k, 1);
+        g.drawString(font, text, 0, 0, LABEL, false);
+        g.pose().popPose();
     }
 
     /** An amount in litres: a decimal place under ten. */
