@@ -131,6 +131,14 @@ ends "All N required tests passed". In the game, `/test runall`.
     Any load test fails if villagers die (this one found cramming deaths, villagers.md). On
     2026-12-04, seed -123643762051774719: 42 could walk home at the start, 8 couldn't (the pits and
     mesas), 14 not yet on their feet; all 8 rescued; 0.8 to 1.8 ms a tick.
+  - At work (`stress_works`): one settlement of -PstressBodies, all bodies, on flat ground with the
+    works that walk most built round the Town Hall and left to the job allocation: a stocked
+    stockpile, a workshop and quern, 3 farms (144 plots, half ripe), 2 lodges in a dense oak wood
+    (20 oaks, every other crown low enough to walk into), 3 clamps. The test to run after changing
+    work plans or walking: the colony test has nothing built, and missed the 76 ms walk planning.
+    `-PstressOnly=works` (or `one`, `ten`, `rough`, comma-separated) runs only those. On
+    2026-12-06, one day: 1.8 ms a tick mean, 12 ms 99th, 105 ms worst (the pass's jobs, stranded and
+    walking parts, 40 to 57 ms each at worst).
   - The stranded check asking only bodies that moved took its share of ten of 100 from 12.9% of the
     server thread to 5.3% (spark). The rest of the pathfinding there is vanilla's: idle strolls and
     paths recomputed (about 36 s of 183 in that run, which was slower all round than the one

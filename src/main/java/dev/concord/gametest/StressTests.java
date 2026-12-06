@@ -9,8 +9,11 @@ import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.entity.ConcordVillager;
 import dev.concord.network.Allocation;
+import dev.concord.room.Box;
 import dev.concord.room.RoomScanner;
 import dev.concord.settlement.Access;
+import dev.concord.settlement.Farms;
+import dev.concord.settlement.Forests;
 import dev.concord.settlement.SettlementService;
 import dev.concord.settlement.Villagers;
 import net.minecraft.core.BlockPos;
@@ -19,7 +22,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -53,6 +63,13 @@ import java.util.UUID;
  * some have far to go or a long way round, some can't. Fails as well if any that started where
  * they couldn't walk to the Town Hall still can't at the end (the stranded rescue should have
  * brought them).
+ * <p>
+ * The fourth, at work (`stress_works`): one settlement of -PstressBodies, every one a body, on flat
+ * ground with the work that walks most built round its Town Hall and left to the job allocation:
+ * a stockpile stocked with bread, seed, saplings, logs and wheat; three farms of half-ripe wheat; two
+ * forester's lodges in a dense oak wood (every other crown hanging low enough to walk into); three
+ * charcoal clamps stacked and earthed; a workshop with a quern. What the colony test leaves out
+ * (it has nothing built) and what has cost the most in play: a regression there shows here.
  */
 @GameTestHolder(Concord.MODID)
 @PrefixGameTestTemplate(false)
@@ -76,6 +93,13 @@ public final class StressTests {
         String seedText = System.getProperty("concord.stressSeed", "");
         long seed = seedText.isBlank() ? new Random().nextLong() : Long.parseLong(seedText.trim());
         int bodies = Math.max(1, Integer.getInteger("concord.stressBodies", 64));
+        // -PstressOnly=works,rough: only those (by the end of the batch name), else all four.
+        Set<String> only = new HashSet<>();
+        for (String s : System.getProperty("concord.stressOnly", "").split(",")) if (!s.isBlank()) only.add("stress_" + s.trim());
+        return all(days, budget, structure, ticks, seed, bodies).stream().filter(t -> only.isEmpty() || only.contains(t.batchName())).toList();
+    }
+
+    private static List<TestFunction> all(int days, double budget, String structure, int ticks, long seed, int bodies) {
         return List.of(
                 new TestFunction("stress_one", "stresstests.onesettlementofathousand", structure, ticks, 0, true,
                         h -> run(h, "one of " + PEOPLE, List.of(h.absolutePos(HALL)), PEOPLE, days, budget, null)),
@@ -83,7 +107,153 @@ public final class StressTests {
                         h -> run(h, SETTLEMENTS + " of " + PEOPLE / SETTLEMENTS, apart(h), PEOPLE / SETTLEMENTS, days, budget, null)),
                 new TestFunction("stress_rough", "stresstests.roughground", structure, ticks, 0, true,
                         h -> run(h, "rough ground", List.of(h.absolutePos(HALL).offset(0, 0, AWAY)), bodies, days, budget,
-                                new Rough(seed, bodies))));
+                                new Rough(seed, bodies))),
+                new TestFunction("stress_works", "stresstests.atwork", structure, ticks, 0, true,
+                        h -> run(h, "at work", List.of(chunkMiddle(h.absolutePos(HALL).offset(0, 0, -AWAY))), bodies, days, budget,
+                                new Rough(0, bodies), true)));
+    }
+
+    // ---- the works site (stress_works) ----
+
+    /** How far the works site reaches from its Town Hall, which stands mid-chunk so all of it is on the claim (radius 1: 24 each way). */
+    private static final int SITE = 23;
+
+    /** The same place, moved to the middle of its chunk. */
+    private static BlockPos chunkMiddle(BlockPos p) {
+        return new BlockPos((p.getX() & ~15) + 8, p.getY(), (p.getZ() & ~15) + 8);
+    }
+
+    /** The ground over the site made flat and bare (dirt under grass at the Town Hall's floor, air over it), whatever a run before left. */
+    private static void flatten(ServerLevel level, BlockPos hall) {
+        int g = hall.getY() - 1;
+        BlockState air = Blocks.AIR.defaultBlockState(), grass = Blocks.GRASS_BLOCK.defaultBlockState(), dirt = Blocks.DIRT.defaultBlockState();
+        for (int x = -SITE; x <= SITE; x++) for (int z = -SITE; z <= SITE; z++) {
+            BlockPos c = new BlockPos(hall.getX() + x, g, hall.getZ() + z);
+            for (int y = 8; y >= 1; y--) level.setBlock(c.above(y), air, 2);
+            level.setBlock(c, grass, 2);
+            level.setBlock(c.below(), dirt, 2);
+        }
+    }
+
+    /** A plank box 7 × 7 and three high inside, centred on c (on the floor), its door in the north wall. */
+    private static void shell(ServerLevel level, BlockPos c) {
+        BlockPos o = c.offset(-3, -1, -3);
+        for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) for (int y = 0; y <= 4; y++) {
+            boolean shell = y == 0 || y == 4 || x == 0 || x == 6 || z == 0 || z == 6;
+            level.setBlock(o.offset(x, y, z), shell ? Blocks.OAK_PLANKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        }
+        level.setBlock(o.offset(3, 1, 0), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 2);
+        level.setBlock(o.offset(3, 2, 0), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 2);
+    }
+
+    /** A controller set down by the chief, as a player places one (its own setPlacedBy runs). */
+    private static void place(ServerLevel level, ServerPlayer chief, BlockPos at, Block block) {
+        level.setBlock(at, block.defaultBlockState(), 3);
+        block.setPlacedBy(level, at, level.getBlockState(at), chief, new ItemStack(block.asItem()));
+    }
+
+    /** Fills a barrel with an item, a stack a slot. */
+    private static void fill(ServerLevel level, BlockPos barrel, Item item, int count) {
+        if (!(level.getBlockEntity(barrel) instanceof Container c)) return;
+        for (int i = 0; i < c.getContainerSize() && count > 0; i++) {
+            int n = Math.min(count, item.getDefaultMaxStackSize());
+            c.setItem(i, new ItemStack(item, n));
+            count -= n;
+        }
+        c.setChanged();
+    }
+
+    private static Box box(BlockPos a, BlockPos b) {
+        return Box.of(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
+    }
+
+    /**
+     * Builds the works round a founded Town Hall (absolute, mid-chunk) and places their controllers
+     * as the chief: the site is flattened before the Town Hall's house goes up. Logs what was built.
+     */
+    private static String works(ServerLevel level, ConcordData data, String dim, ServerPlayer chief, BlockPos hall) {
+        int g = hall.getY() - 1;
+        BlockPos floor = new BlockPos(hall.getX(), hall.getY(), hall.getZ());
+
+        // The stockpile: a house east of the Town Hall, barrels down both inner walls.
+        BlockPos store = floor.offset(10, 0, 0);
+        shell(level, store);
+        place(level, chief, store.offset(0, 0, 2), ConcordRegistry.STOCKPILE.get());
+        List<BlockPos> barrels = new ArrayList<>();
+        for (int z = -2; z <= 2; z++) {
+            barrels.add(store.offset(-2, 0, z));
+            barrels.add(store.offset(2, 0, z));
+        }
+        for (BlockPos b : barrels) level.setBlock(b, Blocks.BARREL.defaultBlockState(), 3);
+        Item[] goods = {Items.BREAD, Items.BREAD, Items.BREAD, Items.WHEAT_SEEDS, Items.OAK_SAPLING, Items.OAK_LOG, Items.OAK_LOG, Items.WHEAT};
+        for (int i = 0; i < goods.length; i++) fill(level, barrels.get(i), goods[i], goods[i] == Items.BREAD ? 27 * 64 : 256);
+
+        // The workshop: a house south of the Town Hall with a quern.
+        BlockPos shop = floor.offset(0, 0, 10);
+        shell(level, shop);
+        place(level, chief, shop.offset(-1, 0, 1), ConcordRegistry.WORKSHOP.get());
+        level.setBlock(shop.offset(1, 0, 1), ConcordRegistry.QUERN.get().defaultBlockState(), 3);
+
+        // Three farms west: fields of 7 × 7 round a water block, half the wheat ripe, the controller east of each.
+        int plots = 0;
+        for (int f = 0; f < 3; f++) {
+            BlockPos mid = new BlockPos(hall.getX() - 17, g, hall.getZ() - 17 + f * 10);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                BlockPos p = mid.offset(x, 0, z);
+                if (x == 0 && z == 0) {
+                    level.setBlock(p, Blocks.WATER.defaultBlockState(), 3);
+                    continue;
+                }
+                level.setBlock(p, Blocks.FARMLAND.defaultBlockState(), 2);
+                level.setBlock(p.above(), ((CropBlock) Blocks.WHEAT).getStateForAge((x + z) % 2 == 0 ? 7 : 3), 2);
+                plots++;
+            }
+            BlockPos farm = mid.offset(5, 1, 0);
+            place(level, chief, farm, ConcordRegistry.FARM.get());
+            data.setMarks(dim, farm, List.of(box(mid.offset(-3, 0, -3), mid.offset(3, 0, 3))));
+            Farms.forget(level, farm);
+        }
+
+        // Two forester's lodges east, north and south, each by a wood of fifteen stands (every third block
+        // from the lodge): two in three with a grown oak, every other one's crown down to two blocks over the ground.
+        int trees = 0;
+        for (int side = -1; side <= 1; side += 2) {
+            BlockPos lodge = floor.offset(5, 0, 15 * side);
+            place(level, chief, lodge, ConcordRegistry.FORESTER_LODGE.get());
+            int n = 0;
+            for (int i = 1; i <= 5; i++) for (int j = -1; j <= 1; j++) {
+                BlockPos stand = new BlockPos(lodge.getX() + 3 * i, g, lodge.getZ() + 3 * j);
+                level.setBlock(stand, Blocks.DIRT.defaultBlockState(), 2);
+                if (n++ % 3 == 2) continue;
+                int low = trees++ % 2 == 0 ? 1 : 2;
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int h = low; h <= 4; h++) {
+                    if (h == 4 && (Math.abs(dx) > 1 || Math.abs(dz) > 1)) continue;
+                    BlockPos c = stand.offset(dx, 1 + h, dz);
+                    if (level.getBlockState(c).isAir()) level.setBlock(c, Blocks.OAK_LEAVES.defaultBlockState(), 3);
+                }
+                for (int h = 0; h < 4; h++) level.setBlock(stand.above(1 + h), Blocks.OAK_LOG.defaultBlockState(), 3);
+            }
+            data.setMarks(dim, lodge, List.of(box(new BlockPos(lodge.getX() + 3, g, lodge.getZ() - 3),
+                    new BlockPos(lodge.getX() + 15, g, lodge.getZ() + 3))));
+            Forests.forget(level, lodge);
+        }
+
+        // Three charcoal clamps south-west: eight logs round the stake, earthed over, the flue left open.
+        for (int k = 0; k < 3; k++) {
+            BlockPos stake = floor.offset(-8 - 6 * k, 0, 17);
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                int far = Math.max(Math.abs(dx), Math.abs(dz));
+                if (far == 1) {
+                    level.setBlock(stake.offset(dx, 0, dz), Blocks.OAK_LOG.defaultBlockState(), 3);
+                    level.setBlock(stake.offset(dx, 1, dz), Blocks.DIRT.defaultBlockState(), 3);
+                } else if (far == 2 && Math.min(Math.abs(dx), Math.abs(dz)) <= 1) {
+                    level.setBlock(stake.offset(dx, 0, dz), Blocks.DIRT.defaultBlockState(), 3);
+                }
+            }
+            place(level, chief, stake, ConcordRegistry.CLAMP_STAKE.get());
+        }
+        return "built a stockpile, a workshop with a quern, 3 farms of " + plots + " plots, 2 lodges with " + trees
+                + " oaks on 30 stands, and 3 clamps";
     }
 
     /** The rough ground test's seed and bodies (the body cap for the test, and the settlement's size). */
@@ -180,6 +350,12 @@ public final class StressTests {
     }
 
     private static void run(GameTestHelper helper, String what, List<BlockPos> halls, int each, int days, double budget, Rough rough) {
+        run(helper, what, halls, each, days, budget, rough, false);
+    }
+
+    /** With works, rough is only the body cap: the ground is flat, and the works are built round the first Town Hall. */
+    private static void run(GameTestHelper helper, String what, List<BlockPos> halls, int each, int days, double budget, Rough rough,
+                            boolean works) {
         ServerLevel level = helper.getLevel();
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
@@ -187,7 +363,8 @@ public final class StressTests {
         if (rough != null) ConcordConfig.PHYSICAL_CAP.set(Math.min(256, rough.bodies()));
         Runnable restoreCap = () -> ConcordConfig.PHYSICAL_CAP.set(usualCap);
         for (BlockPos hall : halls) clear(level, data, dim, hall);
-        Terrain terrain = rough == null ? null : ground(level, halls.get(0), rough.seed());
+        Terrain terrain = rough == null || works ? null : ground(level, halls.get(0), rough.seed());
+        if (works) flatten(level, halls.get(0));
         for (BlockPos hall : halls) house(level, hall);
 
         // Founded through a player, as the game founds them: the capital, then the rest with settlers from it.
@@ -215,6 +392,7 @@ public final class StressTests {
             if (s.isEmpty()) problem = "settlement " + (i + 1) + " wasn't founded";
             else founded.add(s.get());
         }
+        String built = problem == null && works ? works(level, data, dim, player, halls.get(0)) : null;
         // Its connection takes no mod payloads, so it goes before the tick runs (a survey's lore would crash it).
         level.getServer().getPlayerList().remove(player);
         if (problem != null) {
@@ -226,6 +404,10 @@ public final class StressTests {
         for (Settlement s : founded) Villagers.add(level, data, s, Math.max(0, each - data.villagersOf(s).size()));
         int startHeads = heads(data, founded);
         LOG.info("stress test {}: founded, {} villagers, {} days, budget {} ms a tick", what, startHeads, days, budget);
+        if (built != null) {
+            Villagers.embodyMissing(level, data, founded.get(0));
+            LOG.info("stress test {}: {}", what, built);
+        }
         Set<UUID> startedStuck = new HashSet<>();
         if (terrain != null) {
             Settlement s = founded.get(0);

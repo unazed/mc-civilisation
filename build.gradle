@@ -117,6 +117,7 @@ neoForge {
             systemProperty 'concord.stressSpark', (project.findProperty('stressSpark') != null).toString()
             systemProperty 'concord.stressSeed', (project.findProperty('stressSeed') ?: '').toString()
             systemProperty 'concord.stressBodies', (project.findProperty('stressBodies') ?: '64').toString()
+            systemProperty 'concord.stressOnly', (project.findProperty('stressOnly') ?: '').toString()
         }
 
         data {
