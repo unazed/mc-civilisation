@@ -27,12 +27,19 @@ import java.util.Optional;
 public class WorkGoal extends Goal implements Described {
     /** Give up on a walk that takes longer than this. */
     private static final int WALK_LIMIT = 400;
+    /**
+     * Ticks between plans of one walk: a path that ran out short of the target is planned again a
+     * second on, not every tick (a search can spend a whole node budget).
+     */
+    private static final int REPLAN = 20;
 
     private final ConcordVillager villager;
     private WorkPlan plan;
     /** With no plan to follow, when to look again. */
     private long idleUntil;
     private int walking;
+    /** Ticks since this walk was last planned (REPLAN or more: plan now). */
+    private int sincePlan = REPLAN;
     /** The haul walk under way: when it started (-1: none) and its planned length. */
     private int walkStart = -1;
     private double walkBlocks;
@@ -85,6 +92,7 @@ public class WorkGoal extends Goal implements Described {
     @Override
     public void start() {
         walking = 0;
+        sincePlan = REPLAN;
         walkStart = -1;
     }
 
@@ -104,10 +112,12 @@ public class WorkGoal extends Goal implements Described {
         if (villager.isInvisible()) villager.setInvisible(false);
     }
 
+    /** Within reach of the target's blocks, or standing on one of its spots (where a plan sends them is there). */
     private boolean near(Access.Destination d) {
         double best = Double.MAX_VALUE;
         for (BlockPos b : d.blocks()) best = Math.min(best, villager.distanceToSqr(b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5));
-        return best < plan.reach() * plan.reach();
+        if (best < plan.reach() * plan.reach()) return true;
+        return villager.getNavigation().isDone() && d.spots().contains(villager.blockPosition());
     }
 
     @Override
@@ -123,9 +133,11 @@ public class WorkGoal extends Goal implements Described {
         plan.keep(c.level(), c.v());
         if (!near(target) && !Rooms.inPlace(c.level(), Shifts.workingAt(c.level(), c.v()), target, villager.blockPosition())) {
             surface();
+            sincePlan++;
             if (++walking > WALK_LIMIT) {
                 giveUp(c);
-            } else if (villager.getNavigation().isDone() && Access.canPlan(villager)) {
+            } else if (villager.getNavigation().isDone() && sincePlan >= REPLAN && Access.canPlan(villager)) {
+                sincePlan = 0;
                 Path p = Access.path(villager, target);
                 if (p == null) {
                     giveUp(c);
@@ -153,10 +165,12 @@ public class WorkGoal extends Goal implements Described {
         }
         surface();
         walking = 0;
+        sincePlan = REPLAN;
     }
 
     private void giveUp(Ctx c) {
         walking = 0;
+        sincePlan = REPLAN;
         walkStart = -1;
         villager.getNavigation().stop();
         surface();
