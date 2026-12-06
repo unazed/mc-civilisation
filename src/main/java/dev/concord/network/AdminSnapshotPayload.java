@@ -957,7 +957,9 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                                 .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Forests.of(level, data, v) : null)
                                         .map(lodge -> dev.concord.settlement.Forests.worker(level, v, lodge)))
                                 .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Clamps.of(level, data, v) : null)
-                                        .map(clamp -> dev.concord.settlement.Clamps.worker(level, v, clamp))),
+                                        .map(clamp -> dev.concord.settlement.Clamps.worker(level, v, clamp)))
+                                .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Kilns.of(level, data, v) : null)
+                                        .map(kiln -> dev.concord.settlement.Kilns.worker(level, v, kiln))),
                         work ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty(),
                         work ? dev.concord.settlement.Villagers.doing(level, data, v) : loaded ? "" : "away");
                 List<Parent> parents = new ArrayList<>();

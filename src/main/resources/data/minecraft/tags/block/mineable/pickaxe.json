@@ -5,6 +5,8 @@
     "concord:oven",
     "concord:wall_bearing",
     "concord:firebox",
+    "concord:kiln_crown",
+    "concord:kiln_vent",
     "concord:flue_small",
     "concord:flue_medium",
     "concord:flue_large",

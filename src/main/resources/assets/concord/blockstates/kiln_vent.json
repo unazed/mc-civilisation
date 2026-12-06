@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/kiln_vent"
+    },
+    "facing=east": {
+      "model": "concord:block/kiln_vent",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/kiln_vent",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "concord:block/kiln_vent",
+      "y": 270
+    }
+  }
+}

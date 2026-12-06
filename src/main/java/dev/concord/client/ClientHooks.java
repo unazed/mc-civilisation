@@ -162,6 +162,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openKiln(dev.concord.network.KilnViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof KilnScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("kiln", payload.pos())) {
+            mc.setScreen(new KilnScreen(payload));
+        }
+    }
+
     public static void openGranary(dev.concord.network.GranaryViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof GranaryScreen open && open.pos().equals(payload.pos())) {

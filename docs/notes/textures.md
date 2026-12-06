@@ -44,6 +44,17 @@ changed into `src/main/resources/assets/concord/textures`.
   checks out to a charred bark rim. Both states of `yields` use the one model. The sheet `_charcoal.png` traces
   the stake both ways and from behind, the stack beside an oak log, a coal block, basalt and vanilla's charcoal,
   a clamp cut open round a lit stake, and a line of all of them for scale.
+- `tools/textures/kiln.py`: the brick charcoal kiln's crown and vent, with their models, blockstates and item
+  models (written by the script into a folder that mirrors `assets/concord`, so copy them too). The kiln is walled
+  in vanilla's bricks, so its brick is laid in vanilla's bond (mortar rows at 3, 7, 11, 15) in tones near vanilla's.
+  The crown is a controller (blocks.py's frame, brackets and plaque, its emblem a domed kiln with smoke off its
+  flue) on that brick, a `cube_bottom_top`: no plaque on the top but a round opening 8 px across (as wide as the
+  large flue) in a ring of eight bricks, the opening's top and left edges in shadow and a dim lip bottom right;
+  the bottom, the chamber's roof, the same opening sooted. The vent is vanilla's bricks but north
+  (`kiln_vent_front`: a 4 × 4 air hole low on the left, an iron shutter parked right of it on two rails, a knob
+  to slide it by) and south (`kiln_vent_back`: the hole, the same place through the block, sooted round and up);
+  the blockstate turns north to `facing` (the outside) by y. The sheet `_kiln.png` traces both, a vent in a brick
+  wall from both sides and turned every way, and the crown in a brick roof bare and with a stand-in flue.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.

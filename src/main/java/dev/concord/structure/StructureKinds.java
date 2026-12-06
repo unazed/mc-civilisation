@@ -48,7 +48,10 @@ public final class StructureKinds {
 
     public static final StructureKind CLAMP = new StructureKind("clamp", dev.concord.block.ClampStakeBlock.class, StructureKind.of(),
             StructureKind.Room.NONE, Professions.COLLIER, true, true);
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP);
+    /** A charcoal kiln: its crown in the roof of a walled chamber (sim/Kiln); worked by colliers, as a clamp is. */
+    public static final StructureKind KILN = new StructureKind("kiln", dev.concord.block.KilnCrownBlock.class, StructureKind.of(),
+            StructureKind.Room.NONE, Professions.COLLIER, true, true);
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

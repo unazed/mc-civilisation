@@ -216,6 +216,7 @@ public final class TickSchedule {
             case 2 -> part("jobs", () -> Jobs.tick(level, data, s));
             case 3 -> {
                 part("clamps", () -> dev.concord.settlement.Clamps.tick(level, data, s));
+                part("kilns", () -> dev.concord.settlement.Kilns.tick(level, data, s));
                 part("walking", () -> Walking.tick(level, data, s));
             }
             case 4 -> {

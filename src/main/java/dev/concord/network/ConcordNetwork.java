@@ -107,6 +107,7 @@ public final class ConcordNetwork {
                         case "mine" -> dev.concord.block.MineBlock.sendView(player, level, payload.pos(), true);
                         case "forest" -> dev.concord.block.ForesterLodgeBlock.sendView(player, level, payload.pos(), true);
                         case "clamp" -> dev.concord.block.ClampStakeBlock.sendView(player, level, payload.pos(), true);
+                        case "kiln" -> dev.concord.block.KilnCrownBlock.sendView(player, level, payload.pos(), true);
                         case "test" -> dev.concord.power.TestBench.sendView(player, level, payload.pos());
                         case "source" -> dev.concord.block.TestSources.sendView(player, level, payload.pos());
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
@@ -180,6 +181,11 @@ public final class ConcordNetwork {
         registrar.playToServer(MinePayload.TYPE, MinePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Mines.act(player, payload);
+                }));
+
+        registrar.playToServer(KilnPayload.TYPE, KilnPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Kilns.act(player, payload);
                 }));
 
         registrar.playToServer(ForestPayload.TYPE, ForestPayload.STREAM_CODEC,
@@ -341,6 +347,8 @@ public final class ConcordNetwork {
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openForest(payload)));
         registrar.playToClient(ClampViewPayload.TYPE, ClampViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openClamp(payload)));
+        registrar.playToClient(KilnViewPayload.TYPE, KilnViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openKiln(payload)));
 
         registrar.playToClient(WorkshopViewPayload.TYPE, WorkshopViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openWorkshop(payload)));

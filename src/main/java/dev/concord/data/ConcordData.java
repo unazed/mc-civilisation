@@ -72,6 +72,8 @@ public final class ConcordData extends SavedData {
         java.util.Set<String> coppice;
         /** A charcoal clamp's burn (null: never lit). */
         dev.concord.sim.Charring.Clamp clamp;
+        /** A charcoal kiln's burn-at and the logs it was last lit with (null: as new). */
+        dev.concord.sim.Kiln.Setting kiln;
 
         boolean hasMarks() {
             return marks != null && !marks.isEmpty();
@@ -82,7 +84,7 @@ public final class ConcordData extends SavedData {
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
-                    && clamp == null;
+                    && clamp == null && kiln == null;
         }
     }
 
@@ -630,6 +632,17 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A charcoal kiln's setting (NONE: as new). */
+    public dev.concord.sim.Kiln.Setting kiln(String dimension, BlockPos crown) {
+        Kept k = kept(dimension, crown);
+        return k == null || k.kiln == null ? dev.concord.sim.Kiln.Setting.NONE : k.kiln;
+    }
+
+    public void setKiln(String dimension, BlockPos crown, dev.concord.sim.Kiln.Setting kiln) {
+        keep(dimension, crown).kiln = kiln;
+        setDirty();
+    }
+
     /** A mine's target in units a day, or empty: the chief hasn't set one (one novice's day, Mines.target). */
     public Optional<Double> mineTarget(String dimension, BlockPos mine) {
         Kept k = kept(dimension, mine);
@@ -1034,7 +1047,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1144,6 +1157,16 @@ public final class ConcordData extends SavedData {
                 m.putLong("outAt", k.clamp.outAt());
                 clamps.add(m);
             }
+            if (k.kiln != null) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("crown", pos);
+                m.putInt("burnAt", k.kiln.burnAtC());
+                ListTag kinds = new ListTag();
+                for (String log : k.kiln.kinds()) kinds.add(net.minecraft.nbt.StringTag.valueOf(log));
+                m.put("kinds", kinds);
+                kilns.add(m);
+            }
             if (k.mineTarget != null) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1213,6 +1236,7 @@ public final class ConcordData extends SavedData {
         tag.put("mineTargets", mt);
         tag.put("coppice", cop);
         tag.put("clamps", clamps);
+        tag.put("kilns", kilns);
         tag.put("plans", pl);
         tag.put("workshopRecipes", rc);
         tag.put("workshopLines", flows);
@@ -1393,6 +1417,12 @@ public final class ConcordData extends SavedData {
             for (Tag x : m.getList("kinds", Tag.TAG_STRING)) kinds.add(x.getAsString());
             data.keep(m.getString("dimension"), m.getLong("stake")).clamp = new dev.concord.sim.Charring.Clamp(List.copyOf(kinds),
                     m.getLong("since"), m.getLong("watched"), m.getInt("logs"), m.getLong("outAt"));
+        }
+        for (Tag t : tag.getList("kilns", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            List<String> kinds = new ArrayList<>();
+            for (Tag x : m.getList("kinds", Tag.TAG_STRING)) kinds.add(x.getAsString());
+            data.keep(m.getString("dimension"), m.getLong("crown")).kiln = new dev.concord.sim.Kiln.Setting(m.getInt("burnAt"), List.copyOf(kinds));
         }
         for (Tag t : tag.getList("mineTargets", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

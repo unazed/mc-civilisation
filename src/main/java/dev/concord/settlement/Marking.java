@@ -122,6 +122,10 @@ public final class Marking {
             player.displayClientMessage(Component.translatable("concord.mark.mine"), true);
             return;
         }
+        if (Kilns.isKiln(level, controller)) { // a kiln is its chamber: what it holds when lit is its charge
+            player.displayClientMessage(Component.translatable("concord.mark.kiln"), true);
+            return;
+        }
         if (Clamps.isClamp(level, controller)) { // a clamp is its stack of logs: what it holds when lit is its charge
             player.displayClientMessage(Component.translatable("concord.mark.clamp"), true);
             return;

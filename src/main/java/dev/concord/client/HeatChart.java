@@ -35,9 +35,14 @@ public final class HeatChart {
     }
 
     public static List<Chart.Pane> panes(HeatReadingPayload r) {
+        return panes(r.series(), r.num(4));
+    }
+
+    /** Series of readings in panes by unit, with a dashed line at the least °C (NaN: none). */
+    public static List<Chart.Pane> panes(List<HeatReadingPayload.Series> all, float least) {
         Map<String, List<Chart.Series>> byUnit = new LinkedHashMap<>();
         double first = Double.POSITIVE_INFINITY, last = Double.NEGATIVE_INFINITY;
-        for (HeatReadingPayload.Series s : r.series()) {
+        for (HeatReadingPayload.Series s : all) {
             double[] t = new double[s.times().size()], v = new double[s.values().size()];
             for (int i = 0; i < t.length; i++) {
                 t[i] = s.times().get(i);
@@ -52,7 +57,6 @@ public final class HeatChart {
                     Component.translatable("concord.heat.series." + s.key()).getString(), s.colour(), t, v,
                     x -> String.format(Locale.ROOT, decimals(unit), x, unit), false));
         }
-        float least = r.num(4);
         if (!Float.isNaN(least) && byUnit.containsKey("°C") && first < last) {
             byUnit.get("°C").add(new Chart.Series(Component.translatable("concord.heat.series.least").getString(), 0xFF80E080,
                     new double[]{first, last}, new double[]{least, least}, x -> String.format(Locale.ROOT, "%.0f °C", x), true));

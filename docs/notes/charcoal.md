@@ -47,6 +47,52 @@ The top line is the state (burning with a bar and its day, cooling, open to the 
 the gaps outlined on hover, ready, to open, restacking n / m, gone out); then Charge, and while lit
 Tended and Expect; Colliers; Sharing with Logistics.
 
+## The kiln
+
+`sim/Kiln` (pure, tested: the chamber scan and the burn), `settlement/Kilns`, `block/KilnCrownBlock`
+(the controller), `block/KilnBlockEntity` (the burn as a heat body), `block/KilnVentBlock`,
+`client/KilnScreen`. The owner's design, 2026-12-06, after the clamp (tech Charcoal Kilns): burnt
+through the heat model, honest yield, a burn-at stepper the only control.
+
+- Built: a crown in the roof of a chamber up to 7 × 7 and 5 deep under it (100 cells at most),
+  walled in any full block that won't burn; a flue on the crown; kiln vents low in the walls, facing
+  out (set facing whoever places them, turned with the wrench; one the other way round is only
+  wall). Logs stacked inside are the charge. A gap (anything not full, a fluid, something that
+  burns) is a leak, outlined from the screen. Lit with flint and steel or a torch once it's sealed,
+  stacked and has a flue.
+- In the flue network the crown is where a firebox would be (`heat/FlueFire`, which the firebox
+  implements too): its node held at the kiln's temperature, taking its volatiles, the burnt and the
+  steam; the vents are the inlet (`Kiln.ventLoss`: a quarter-block hole each, adding areas, never
+  quite shut); the hot chamber under the crown pushes as its own column (`Kiln.draught`); no mouth.
+  Lit cold, the fire draws `KINDLES` through the vents by itself until the flue warms.
+- The heat body is the charge, the chamber's air and the walls' inner skin (`WALL_HEAT` 5 kJ/K a
+  face), losing `WALL_LOSS` 5 W/K a face (softened: a thin wall, so it cools in a day or two) and
+  what its gas carries up the flue.
+- The burn (logs 5 kg at 30% water): drying holds it at 100 °C while the water boils off (white
+  smoke); then the dry wood carbonises at a rate rising with heat (1/600 a second at 450 °C, E/R
+  8000, nothing under 250 °C), leaving `Kiln.yield(T)` of it as charcoal (40% at 350 °C, 32% at 450,
+  27% at 550: Antal and Grønli 2003; FAO Forestry Paper 41). The vents' air (two thirds of it
+  mixing) burns the volatiles first; air past them burns what's by the vents, wood and charcoal as
+  there's of each. Smoke yellow-grey while it chars, thin blue once 15% of the wood's left.
+- The collier works the vents (5% a second towards the burn-at) while on shift; untended they stay
+  as they are. When the wood's down to 3% they seal it (vents shut); it cools; at 100 °C it's done
+  and its logs turn to charred stacks. The kiln owes what the burn gave and shares it over the
+  stacks as they're opened (stacks broken by hand give a clamp's). Opened while burning it goes out
+  (lit again, it carries on); opened sealed above 150 °C, a quarter of its charcoal flares off.
+- Where the numbers sit (a 5 × 5 × 4 kiln of 100 logs under 4 m of flue, tended; `KilnTest`): at
+  450 °C dried in 0.4 days, sealed after 2.2, done after 3.8, 177 charcoal; 400 °C 180 in 4.1 days;
+  550 °C 165 in 1.1; 350 °C slower than it can keep itself hot, 160 in 8.7 (it burns its own
+  charcoal). The game test burns 18 logs in a 3 × 3 × 2 kiln at 550 °C: 21 charcoal, sealed after 1.4
+  days, done after 3.2. A small kiln spends more of its wood heating its walls and drying the charge.
+- The collier at a kiln (`CollierWork.pickAtKiln`): while it burns, work the vents (600 ticks, then a
+  breather); sealed, wait; then open the stacks, haul, restack the charge's cells, light. Standing
+  anywhere round it down to its floor (`Kilns.REACH` from the crown).
+- The screen: the state with a bar; a form of Charge, Inside, Burn at (stepper, 350 to 650 °C in
+  25s, shift four), Smoke, Vents, Flue, Air (g/s and draught), Expect; a chart of the last three
+  hours (inside °C, vents open %); Colliers; Sharing.
+- Kept: the burn-at and the log kinds last lit (`ConcordData.Kept.kiln`); the burn itself (masses,
+  vents, owed charcoal) is the crown's block entity's.
+
 ## Discussed, not built
 
 - Smoke through the Visuals addon: thick white turning thin blue as it nears done.

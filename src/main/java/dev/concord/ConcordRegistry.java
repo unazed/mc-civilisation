@@ -234,6 +234,23 @@ public final class ConcordRegistry {
                     .noOcclusion()
                     .pushReaction(PushReaction.BLOCK)));
 
+    /** A charcoal kiln's crown, its controller: set in the roof of its chamber, a flue over it. */
+    public static final DeferredBlock<dev.concord.block.KilnCrownBlock> KILN_CROWN = BLOCKS.register("kiln_crown",
+            () -> new dev.concord.block.KilnCrownBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.0f, 6.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    /** An air vent in a charcoal kiln's wall: a brick with a hole and a shutter. */
+    public static final DeferredBlock<dev.concord.block.KilnVentBlock> KILN_VENT = BLOCKS.register("kiln_vent",
+            () -> new dev.concord.block.KilnVentBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.0f, 6.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)));
+
     /** A log charred in a clamp: broken, a charcoal if it yields. No item: a clamp makes them. */
     public static final DeferredBlock<dev.concord.block.CharredStackBlock> CHARRED_STACK = BLOCKS.register("charred_stack",
             () -> new dev.concord.block.CharredStackBlock(BlockBehaviour.Properties.of()
@@ -453,6 +470,8 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<BlockItem> FORESTER_LODGE_ITEM = ITEMS.registerSimpleBlockItem("forester_lodge", FORESTER_LODGE);
     public static final DeferredItem<BlockItem> CLAMP_STAKE_ITEM = ITEMS.registerSimpleBlockItem("clamp_stake", CLAMP_STAKE);
+    public static final DeferredItem<BlockItem> KILN_CROWN_ITEM = ITEMS.registerSimpleBlockItem("kiln_crown", KILN_CROWN);
+    public static final DeferredItem<BlockItem> KILN_VENT_ITEM = ITEMS.registerSimpleBlockItem("kiln_vent", KILN_VENT);
 
     public static final DeferredItem<BlockItem> STOCKPILE_ITEM = ITEMS.registerSimpleBlockItem("stockpile", STOCKPILE);
 
@@ -579,6 +598,8 @@ public final class ConcordRegistry {
                         out.accept(FARM_ITEM);
                         out.accept(FORESTER_LODGE_ITEM);
                         out.accept(CLAMP_STAKE_ITEM);
+                        out.accept(KILN_CROWN_ITEM);
+                        out.accept(KILN_VENT_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
                         out.accept(QUERN_ITEM);
@@ -782,6 +803,11 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OvenBlockEntity>> OVEN_ENTITY =
             BLOCK_ENTITIES.register("oven", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.OvenBlockEntity::new, OVEN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.KilnBlockEntity>> KILN_ENTITY =
+            BLOCK_ENTITIES.register("kiln", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.KilnBlockEntity::new, KILN_CROWN.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.FireboxBlockEntity>> FIREBOX_ENTITY =

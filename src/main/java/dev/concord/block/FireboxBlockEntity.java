@@ -25,7 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * the fuel and ash slots and whether it's lit, and each block burns its share of the bed with the
  * air it gets, heating what it touches; a flue off any of them draws for the whole grate.
  */
-public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, dev.concord.structure.Machine {
+public class FireboxBlockEntity extends MachineBlockEntity implements dev.concord.heat.FlueFire, dev.concord.structure.Machine {
     public static final int FUEL = 0, ASH = 1;
     /**
      * Hot inside, cooler outside: the fire and its lining's inner face (J/K), and the brick shell
@@ -394,6 +394,18 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         return (double) blocks() / Math.max(1, flued);
     }
 
+    /** Its share of its grate, choked by its ash (a loss coefficient goes as the opening's area squared). */
+    @Override
+    public double inletLoss() {
+        double open = Math.max(0.1, 1 - choke()) * flueGrate();
+        return dev.concord.sim.flows.FlueGraph.GRATE_LOSS / (open * open);
+    }
+
+    @Override
+    public double inletBlown() {
+        return grateBlown();
+    }
+
     /**
      * For a flue joining it: the push of the blowers at its grate's mouths (Pa), spread over the grate
      * (a mouth with none is open to the room at nothing): blowers on any of its doors help.
@@ -414,6 +426,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
      * Flues' reading for the second to come: the air through the grate (kg/s), the draught (Pa), the flue gas's
      * temperature (K), and what heating its gas takes (W/K above the outside air).
      */
+    @Override
     public void flue(double air, double pascals, double kelvin, double exhaust) {
         flueAir = Math.max(0, air);
         draught = pascals;
@@ -421,6 +434,7 @@ public class FireboxBlockEntity extends MachineBlockEntity implements HeatBody, 
         flueLoss = Math.max(0, exhaust);
     }
 
+    @Override
     public void noFlue() {
         flueAir = Double.NaN;
     }

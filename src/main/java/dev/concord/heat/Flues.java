@@ -208,6 +208,7 @@ public final class Flues {
             BlockPos p = pos(c);
             if (!level.isLoaded(p)) return null;
             if (level.getBlockEntity(p) instanceof FireboxBlockEntity) return FlueFlood.At.firebox(cell(front(level, p)));
+            if (level.getBlockEntity(p) instanceof FlueFire) return FlueFlood.At.firebox(Long.MIN_VALUE); // a kiln's crown: no mouth
             if (gasFeed(level, p)) return FlueFlood.At.firebox(Long.MIN_VALUE); // a feed: no mouth, it joins on every face
             BlockState s = level.getBlockState(p);
             return s.getBlock() instanceof FlueBlock ? FlueFlood.At.flue(FlueBlock.sides(s)) : flue(s) ? FlueFlood.At.FLUE : null;
@@ -234,7 +235,7 @@ public final class Flues {
         Set<Long> seen = new HashSet<>();
         FlueFlood.World world = world(level);
         for (BlockPos f : fireboxes) {
-            if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FireboxBlockEntity) && !gasFeed(level, f)) continue;
+            if (!level.isLoaded(f) || !(level.getBlockEntity(f) instanceof FlueFire) && !gasFeed(level, f)) continue;
             // What it takes in is FlueFlood's to say (one firebox, one network); the blocks are read here.
             FlueFlood.Found found = FlueFlood.from(cell(f), world, seen, MAX_CELLS);
             if (found.flues().isEmpty()) continue;
@@ -446,7 +447,7 @@ public final class Flues {
         Set<BlockPos> flued = new HashSet<>();
         for (Net n : nets) flued.addAll(n.fireboxes.values());
         for (BlockPos f : Heat.bodies(level)) {
-            if (!flued.contains(f) && level.isLoaded(f) && level.getBlockEntity(f) instanceof FireboxBlockEntity fb) fb.noFlue();
+            if (!flued.contains(f) && level.isLoaded(f) && level.getBlockEntity(f) instanceof FlueFire fb) fb.noFlue();
         }
         for (Net n : nets) {
             var net = n.b.net;
@@ -455,15 +456,14 @@ public final class Flues {
             if (!loaded(level, n)) continue;
             boolean gone = false;
             for (var e : n.fireboxes.entrySet()) {
-                if (!(level.getBlockEntity(e.getValue()) instanceof FireboxBlockEntity fb)) {
+                if (!(level.getBlockEntity(e.getValue()) instanceof FlueFire fb)) {
                     gone = true;
                     continue;
                 }
-                // Its share of its grate's smoke, through its share of the grate (a loss coefficient goes as the opening's area squared).
                 n.b.fire(e.getKey(), fb.temperature(), fb.flueFuel());
-                double open = Math.max(0.1, 1 - fb.choke()) * fb.flueGrate();
-                net.minorLoss(n.b.grate.get(e.getKey()), FlueGraph.GRATE_LOSS / (open * open));
-                net.boost(n.b.grate.get(e.getKey()), fb.grateBlown());
+                net.minorLoss(n.b.grate.get(e.getKey()), fb.inletLoss());
+                net.boost(n.b.grate.get(e.getKey()), fb.inletBlown());
+                net.minorLoss(n.b.mouth.get(e.getKey()), fb.mouthLoss());
             }
             for (BlockPos f : n.feeds.values()) if (!gasFeed(level, f)) gone = true;
             if (gone) g.stale.add(n);
@@ -482,7 +482,7 @@ public final class Flues {
                 else Heat.vent(level, pos(n.b.cellOf.get(node)), 0, w);
             });
             for (var e : n.fireboxes.entrySet()) {
-                if (!(level.getBlockEntity(e.getValue()) instanceof FireboxBlockEntity fb)) continue;
+                if (!(level.getBlockEntity(e.getValue()) instanceof FlueFire fb)) continue;
                 int node = n.b.firebox.get(e.getKey());
                 double in = net.flow(n.b.grate.get(e.getKey()));
                 int[] over = null;

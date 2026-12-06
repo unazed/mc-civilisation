@@ -149,6 +149,11 @@ public final class Techs {
             List.of(new Sample("minecraft:oak_log", 8), new Sample("minecraft:dirt", 8)),
             List.of("concord:clamp_stake"));
 
+    /** Charcoal kilns: a brick chamber burnt through its vents, its heat held by its burner (beehive kilns, after the clamp). */
+    public static final Tech KILNS = new Tech("charcoal_kilns", List.of("charcoal_burning"), 200,
+            List.of(new Sample("minecraft:bricks", 16), new Sample("minecraft:charcoal", 8)),
+            List.of("concord:kiln_crown", "concord:kiln_vent"));
+
     /** Timekeeping: work timetables and overwork (the mechanical clock's escapement, c. 1300: after Gearing). */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of("gearing"), 200,
             List.of(new Sample("minecraft:clock", 1)), List.of());
@@ -159,7 +164,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, CHARCOAL, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, CHARCOAL, KILNS, TIMEKEEPING);
 
     /**
      * The ages the web is shown in, a tab each (the owner's call, 2026-12-06): labels by what does the

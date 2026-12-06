@@ -44,7 +44,8 @@ public final class LogisticsPage implements Page {
     private static final int PANEL = 150, LEGEND = 14;
     private static final String FARM = "block.concord.farm", HOUSE = "block.concord.house", HALL = "block.concord.town_hall",
             STOCKPILE = "block.concord.stockpile", MINE = "block.concord.mine",
-            WORKSHOP = "block.concord.workshop", LODGE = "block.concord.forester_lodge", CLAMP = "block.concord.clamp_stake";
+            WORKSHOP = "block.concord.workshop", LODGE = "block.concord.forester_lodge", CLAMP = "block.concord.clamp_stake",
+            KILN = "block.concord.kiln_crown";
 
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
@@ -104,7 +105,7 @@ public final class LogisticsPage implements Page {
     /** A structure whose workers carry: a farm, a mine, a workshop. */
     private static boolean worked(BuildingView b) {
         return b.block().equals(FARM) || b.block().equals(MINE) || b.block().equals(WORKSHOP) || b.block().equals(LODGE)
-                || b.block().equals(CLAMP);
+                || b.block().equals(CLAMP) || b.block().equals(KILN);
     }
 
     /**

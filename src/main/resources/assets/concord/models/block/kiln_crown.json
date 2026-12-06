@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/kiln_crown_side",
+    "top": "concord:block/kiln_crown_top",
+    "bottom": "concord:block/kiln_crown_bottom"
+  }
+}
