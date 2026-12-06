@@ -29,10 +29,11 @@ import java.util.UUID;
  */
 public final class Stranded {
     /**
-     * Each body is checked every this many of a settlement's 100-tick passes, a share of them each
-     * pass (by id), not all of them on one pass in this many (a pass of 64 bodies once took 40 ms).
+     * Each body is checked every this many ticks, each on its own tick (by id), so a settlement's
+     * checks are spread over every tick: all of them on one pass took 40 ms with 64 bodies, a third
+     * of them a pass still 7.
      */
-    private static final int CHECK_EVERY = 3;
+    private static final int CHECK_EVERY = 300;
     private static final int FAILS_TO_STRAND = 3;
 
     public record State(long since, BlockPos at) {
@@ -80,15 +81,15 @@ public final class Stranded {
     /** Called from a loaded settlement's pass (TickSchedule). */
     public static void tick(ServerLevel level, ConcordData data, Settlement s) {
         long now = level.getGameTime();
-        long pass = now / 100;
-        Optional<Long> spot = Villagers.hallSpot(level, data, s);
-        if (spot.isEmpty()) return;
-        long p = spot.get();
-        BlockPos stand = new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p));
-        Access.Destination hall = new Access.Destination(s.townHall(), List.of(s.townHall()), List.of(stand));
-
+        BlockPos stand = null;
+        Access.Destination hall = null;
         for (VillagerRecord v : data.villagersOf(s)) {
-            if (Math.floorMod(v.id().hashCode() + pass, CHECK_EVERY) != 0) continue; // not this one's pass
+            if (Math.floorMod(v.id().hashCode() + now, CHECK_EVERY) != 0) continue; // not this one's tick
+            if (hall == null) {
+                stand = Walking.hallSpot(level, data, s); // kept a minute: the room round the Town Hall isn't scanned a tick
+                if (stand == null) return;
+                hall = new Access.Destination(s.townHall(), List.of(s.townHall()), List.of(stand));
+            }
             if (v.entity() == null || !(level.getEntity(v.entity()) instanceof ConcordVillager mob) || mob.isSleeping()) continue;
             if (!Access.canPlan(mob)) continue; // mid-step: ask next time
             State st = STRANDED.get(v.id());

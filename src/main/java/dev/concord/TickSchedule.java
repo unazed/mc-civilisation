@@ -118,6 +118,7 @@ public final class TickSchedule {
         bus.addListener(LevelTickEvent.Post.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) tick(level);
         });
+        bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> HOMES.clear());
     }
 
     private static void tick(ServerLevel level) {
@@ -170,9 +171,9 @@ public final class TickSchedule {
 
     /**
      * Every loaded settlement in this level, a settlement at a time: its pass when due (at its own
-     * offset), homes again
-     * when a bed was placed or broken, and the economy every tick. A settlement whose Town Hall
-     * isn't loaded stands still.
+     * offset, a stage a tick over the first STAGES ticks of it), homes again when a bed was placed or
+     * broken, and the economy every tick (its pass part on the pass's first tick). A settlement whose
+     * Town Hall isn't loaded stands still.
      */
     private static void settlements(ServerLevel level) {
         ConcordData data = ConcordData.get(level.getServer());
@@ -180,29 +181,50 @@ public final class TickSchedule {
         long now = level.getGameTime();
         for (Settlement s : List.copyOf(data.allSettlements())) {
             if (!s.dimension().equals(dim) || !level.isLoaded(s.townHall())) continue; // its time stands still
-            boolean pass = passOf(s).due(now);
-            if (pass) pass(level, data, s);
-            else if (Homes.takeTouched(s.id())) Homes.refresh(level, data, s); // a bed was placed or broken
-            Economy.tick(level, data, s, pass);
+            int stage = (int) Math.floorMod(now - passOffset(s.id()), (long) PASS_TICKS);
+            if (stage < STAGES) pass(level, data, s, stage);
+            part("stranded", () -> Stranded.tick(level, data, s)); // a body or two a tick, each on its own tick
+            if (stage != HOMES_STAGE && Homes.takeTouched(s.id())) Homes.refresh(level, data, s); // a bed was placed or broken
+            Economy.tick(level, data, s, stage == 0);
         }
     }
 
-    /** A settlement's pass, in this order. */
-    private static void pass(ServerLevel level, ConcordData data, Settlement s) {
-        part("births", () -> Births.tick(level, data, s));
-        part("sleep", () -> Sleep.tick(level, data, s));
-        part("bodies", () -> Villagers.embodyMissing(level, data, s));
-        Homes.takeTouched(s.id());
-        Homes.Result[] homes = new Homes.Result[1];
-        part("homes", () -> {
-            homes[0] = Homes.refresh(level, data, s);
-            Homes.checkFromHall(level, data, s, homes[0].usable()); // beds are judged from the Town Hall alone
-        });
-        part("stranded", () -> Stranded.tick(level, data, s));
-        part("jobs", () -> Jobs.tick(level, data, s));
-        part("clamps", () -> dev.concord.settlement.Clamps.tick(level, data, s));
-        part("walking", () -> Walking.tick(level, data, s));
-        part("productivity", () -> Productivity.update(level, data, s, homes[0]));
+    /**
+     * A settlement's pass is in stages, one a tick, in this order: on one tick, the pass of a busy
+     * settlement took 13 ms (and over 100 at its worst), its parts each a few.
+     */
+    private static final int STAGES = 5, HOMES_STAGE = 1;
+    /** The homes worked out in a pass's homes stage, for its productivity stage. */
+    private static final java.util.Map<java.util.UUID, Homes.Result> HOMES = new java.util.HashMap<>();
+
+    /** One stage of a settlement's pass. */
+    private static void pass(ServerLevel level, ConcordData data, Settlement s, int stage) {
+        switch (stage) {
+            case 0 -> {
+                part("births", () -> Births.tick(level, data, s));
+                part("sleep", () -> Sleep.tick(level, data, s));
+                part("bodies", () -> Villagers.embodyMissing(level, data, s));
+            }
+            case HOMES_STAGE -> {
+                Homes.takeTouched(s.id());
+                part("homes", () -> {
+                    Homes.Result homes = Homes.refresh(level, data, s);
+                    HOMES.put(s.id(), homes);
+                    Homes.checkFromHall(level, data, s, homes.usable()); // beds are judged from the Town Hall alone
+                });
+            }
+            case 2 -> part("jobs", () -> Jobs.tick(level, data, s));
+            case 3 -> {
+                part("clamps", () -> dev.concord.settlement.Clamps.tick(level, data, s));
+                part("walking", () -> Walking.tick(level, data, s));
+            }
+            case 4 -> {
+                Homes.Result homes = HOMES.remove(s.id()); // none: loaded part way through a pass
+                if (homes != null) part("productivity", () -> Productivity.update(level, data, s, homes));
+            }
+            default -> {
+            }
+        }
     }
 
     /** One part of a settlement's pass, counted as "pass: name" while measuring (the parts are in the settlements step). */

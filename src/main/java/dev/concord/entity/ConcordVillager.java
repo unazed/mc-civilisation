@@ -53,6 +53,24 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         }
     }
 
+    /**
+     * Their navigation: vanilla's, except that a wooden door opening or shutting doesn't make it plan
+     * its path again. Vanilla plans again for any change of a block's collision near the path, and they
+     * plan through wooden doors either way, so a door changes nothing; but with a settlement walking
+     * through a few doors, each one opened re-planned everyone near it (77% of the slow ticks in the
+     * works load test).
+     */
+    @Override
+    protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+        return new GroundPathNavigation(this, level) {
+            @Override
+            public boolean shouldRecomputePath(net.minecraft.core.BlockPos pos) {
+                if (net.minecraft.world.level.block.DoorBlock.isWoodenDoor(level, pos)) return false;
+                return super.shouldRecomputePath(pos);
+            }
+        };
+    }
+
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20)

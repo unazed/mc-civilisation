@@ -39,7 +39,7 @@ profession:
   (accuracy 0), so what a body can't reach can't be reached unseen. Someone first taken up unseen
   starts by their workplace only if that can be walked to from the Town Hall, else at the Hall.
 
-Stranded (`Stranded`): every third pass a body is asked whether it can walk back to the Town Hall
+Stranded (`Stranded`): every 300 ticks, each on its own tick (spread by id), a body is asked whether it can walk back to the Town Hall
 (a real path); three noes in a row and the owner is told, and after `strandedGraceTicks` (half a
 day) it's put back at the Hall. A body still within 3 blocks of where it last could walk back from
 isn't asked again for 3000 ticks (a path is the dear part: asking all of them every time was the

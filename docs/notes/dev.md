@@ -143,6 +143,12 @@ ends "All N required tests passed". In the game, `/test runall`.
     2026-12-06, with the plant, day 2: 1.9 ms a tick mean, 13 ms 99th (the pass, every 100 ticks:
     stranded about 6 ms of it), 51 ms worst (stranded); day 1 also has the start's liquid and heat
     builds (38 and 27 ms) and the jobs and walking parts' first reach checks (35 to 43 ms).
+  - 2026-12-06, the pass in stages (`TickSchedule.pass`: births, sleep and bodies; homes; jobs;
+    clamps and walking; productivity; a tick each) and the stranded check a body a tick: day 2's 99th
+    percentile stayed at 13 ms. A spark profile of the ticks over 10 ms (`-PstressSpark
+    -PstressSparkArgs="--only-ticks-over 10"`) had the mod at 9.5% of them: 77% was vanilla
+    re-planning every walking villager near a door each time one opened or shut. The villager's
+    navigation ignores wooden doors since: 2.05 to 1.46 ms a tick mean, 99th 13 to 7.2 ms.
   - The stranded check asking only bodies that moved took its share of ten of 100 from 12.9% of the
     server thread to 5.3% (spark). The rest of the pathfinding there is vanilla's: idle strolls and
     paths recomputed (about 36 s of 183 in that run, which was slower all round than the one

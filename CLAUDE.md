@@ -159,7 +159,10 @@ for a system before working on it**, and keep it up to date as you change that s
   `targetPos`, and `recomputePath()` re-plans to that stored target whenever a block changes near the
   path (crops growing). So a reach check through a villager's own navigation clobbers what it's
   following. Follow with the villager's navigation (`Access.path`); check reach with the per-level
-  stand-in planner (`Access.check`, `Access.refresh`). Never mix the two.
+  stand-in planner (`Access.check`, `Access.refresh`). Never mix the two. The re-plan follows any
+  change to a block's collision near the path (`ServerLevel.sendBlockUpdated`): a wooden door opened
+  re-planned every villager walking near it, 77% of the slow ticks with 64 bodies, so the villager's
+  navigation ignores wooden doors (it plans through them shut or open).
 - Asked for a path to a solid block, `GroundPathNavigation.createPath(BlockPos, int)` aims at the first
   free space above it, and `PathFinder` counts arrival as within `accuracy` blocks (Manhattan) of that:
   on top of the block. So never path to a controller: path to stand spots with accuracy 0
