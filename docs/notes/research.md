@@ -29,7 +29,7 @@ Workbench
 - Irrigation: the channel and the soil probe (ditches before pipes, historically by millennia).
 - Rope Drives (after Millwrighting): the rope pulley, the large rope pulley, drive rope and take-up bearing.
 - Baking: the Quern (by hand, so no shaft needed), the Kneading Trough, the Oven.
-- Plumbing: pipes, pipe port, tank, intake, well head, pressure gauge. Pumps: the pump. Well
+- Plumbing: pipes, pipe port, tank, intake, check valve, well head, pressure gauge. Pumps: the pump. Well
   Sinking (after Pumps): no block, it makes wells' headings count (liquids.md); a tech like that
   says what it does on the Research page (`concord.tech.<id>.does`).
 - Steam, Steam Engines, Condensing (after Steam Engines and Pumps): steam.md.

@@ -16,6 +16,7 @@
     "concord:intake",
     "concord:channel",
     "concord:pump",
+    "concord:check_valve",
     "concord:well",
     "concord:take_up",
     "concord:boiler",

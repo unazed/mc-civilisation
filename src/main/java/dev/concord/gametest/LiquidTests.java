@@ -36,6 +36,25 @@ public final class LiquidTests {
         });
     }
 
+    /** A full tank piped through a check valve to an empty one: the valve passes water its own way and none against it. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 300)
+    public static void aCheckValvePassesWaterOneWay(GameTestHelper helper) {
+        for (int z : new int[]{1, 4}) {
+            Direction out = z == 1 ? Direction.EAST : Direction.WEST;
+            Build.tank(helper, new BlockPos(1, 2, z), 1000);
+            Build.pipe(helper, new BlockPos(2, 2, z), Direction.WEST, Direction.EAST);
+            helper.setBlock(new BlockPos(3, 2, z), dev.concord.ConcordRegistry.CHECK_VALVE.get().defaultBlockState()
+                    .setValue(dev.concord.block.CheckValveBlock.FACING, out));
+            Build.pipe(helper, new BlockPos(4, 2, z), Direction.WEST, Direction.EAST);
+            Build.tank(helper, new BlockPos(5, 2, z), 0);
+        }
+        helper.runAfterDelay(200, () -> {
+            Build.between(helper, "the tank downstream of a valve turned its way", Build.water(helper, new BlockPos(5, 2, 1)), 20, 520); // ~3 kg/s down 50 mm at a metre's head
+            Build.between(helper, "the tank behind a valve turned against it", Build.water(helper, new BlockPos(5, 2, 4)), 0, 1);
+            helper.succeed();
+        });
+    }
+
     /** A full tank with a pipe on it that's open only toward the tank: nothing leaves. */
     @GameTest(template = Build.ROOM, timeoutTicks = 200)
     public static void aCappedPipeHoldsItsWater(GameTestHelper helper) {

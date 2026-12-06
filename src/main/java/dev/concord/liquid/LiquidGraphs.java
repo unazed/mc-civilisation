@@ -103,12 +103,14 @@ final class LiquidGraphs {
     /**
      * What joins the networks as a pump does, by its inlet and its outlet: a pump, or a steam
      * engine's cylinder (its valve chest's inlet, its exhaust opposite; the engine meters what goes
-     * through, EnginePorts), or a condenser's water box (its tubes between, CondenserPorts). Null: none.
+     * through, EnginePorts), or a condenser's water box (its tubes between, CondenserPorts), or a check
+     * valve (nothing drives its link: it's only one-way). Null: none.
      */
     static Direction[] ports(BlockState s) {
         if (s.getBlock() instanceof dev.concord.block.PumpBlock) return new Direction[]{dev.concord.block.PumpBlock.inlet(s), dev.concord.block.PumpBlock.outlet(s)};
         if (s.getBlock() instanceof dev.concord.steam.CylinderBlock) return new Direction[]{dev.concord.steam.CylinderBlock.inlet(s), dev.concord.steam.CylinderBlock.exhaust(s)};
         if (s.getBlock() instanceof dev.concord.steam.WaterBoxBlock) return new Direction[]{dev.concord.steam.WaterBoxBlock.inlet(s), dev.concord.steam.WaterBoxBlock.outlet(s)};
+        if (s.getBlock() instanceof dev.concord.block.CheckValveBlock) return new Direction[]{dev.concord.block.CheckValveBlock.inlet(s), dev.concord.block.CheckValveBlock.outlet(s)};
         return null;
     }
 
@@ -289,7 +291,9 @@ final class LiquidGraphs {
             for (var e : pumpBlocks.entrySet()) {
                 Direction[] faces = ports(level.getBlockState(e.getValue()));
                 if (faces == null) continue;
-                double bore = level.getBlockState(e.getValue()).getBlock() instanceof dev.concord.steam.WaterBoxBlock ? dev.concord.steam.WaterBoxBlock.BORE : 0.05;
+                var kind = level.getBlockState(e.getValue()).getBlock();
+                double bore = kind instanceof dev.concord.steam.WaterBoxBlock ? dev.concord.steam.WaterBoxBlock.BORE
+                        : kind instanceof dev.concord.block.CheckValveBlock ? dev.concord.block.CheckValveBlock.BORE : 0.05;
                 pumps.put(e.getKey(), new PipeGraph.Pump(vec(faces[0]), vec(faces[1]), bore));
                 n.pumps.put(e.getKey(), e.getValue());
             }

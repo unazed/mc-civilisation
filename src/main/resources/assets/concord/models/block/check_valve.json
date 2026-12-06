@@ -1,0 +1,115 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "check_valve_outlet": "concord:block/check_valve_outlet",
+    "check_valve_inlet": "concord:block/check_valve_inlet",
+    "check_valve_right": "concord:block/check_valve_right",
+    "check_valve_left": "concord:block/check_valve_left",
+    "check_valve_top": "concord:block/check_valve_top",
+    "check_valve_bottom": "concord:block/check_valve_bottom",
+    "particle": "concord:block/check_valve_right"
+  },
+  "elements": [
+    {
+      "__comment": "outlet flange",
+      "from": [5, 5, 0], "to": [11, 11, 1],
+      "faces": {
+        "north": {"uv": [5, 5, 11, 11], "texture": "#check_valve_outlet", "cullface": "north"},
+        "south": {"uv": [5, 5, 11, 11], "texture": "#check_valve_inlet"},
+        "east": {"uv": [15, 5, 16, 11], "texture": "#check_valve_right"},
+        "west": {"uv": [0, 5, 1, 11], "texture": "#check_valve_left"},
+        "up": {"uv": [5, 0, 11, 1], "texture": "#check_valve_top"},
+        "down": {"uv": [5, 15, 11, 16], "texture": "#check_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "outlet neck",
+      "from": [6, 6, 1], "to": [10, 10, 3],
+      "faces": {
+        "east": {"uv": [13, 6, 15, 10], "texture": "#check_valve_right"},
+        "west": {"uv": [1, 6, 3, 10], "texture": "#check_valve_left"},
+        "up": {"uv": [6, 1, 10, 3], "texture": "#check_valve_top"},
+        "down": {"uv": [6, 13, 10, 15], "texture": "#check_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "inlet flange",
+      "from": [5, 5, 15], "to": [11, 11, 16],
+      "faces": {
+        "north": {"uv": [5, 5, 11, 11], "texture": "#check_valve_outlet"},
+        "south": {"uv": [5, 5, 11, 11], "texture": "#check_valve_inlet", "cullface": "south"},
+        "east": {"uv": [0, 5, 1, 11], "texture": "#check_valve_right"},
+        "west": {"uv": [15, 5, 16, 11], "texture": "#check_valve_left"},
+        "up": {"uv": [5, 15, 11, 16], "texture": "#check_valve_top"},
+        "down": {"uv": [5, 0, 11, 1], "texture": "#check_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "inlet neck",
+      "from": [6, 6, 13], "to": [10, 10, 15],
+      "faces": {
+        "east": {"uv": [1, 6, 3, 10], "texture": "#check_valve_right"},
+        "west": {"uv": [13, 6, 15, 10], "texture": "#check_valve_left"},
+        "up": {"uv": [6, 13, 10, 15], "texture": "#check_valve_top"},
+        "down": {"uv": [6, 1, 10, 3], "texture": "#check_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "body",
+      "from": [4, 4, 4], "to": [12, 12, 12],
+      "faces": {
+        "north": {"uv": [4, 4, 12, 12], "texture": "#check_valve_outlet"},
+        "south": {"uv": [4, 4, 12, 12], "texture": "#check_valve_inlet"},
+        "east": {"uv": [4, 4, 12, 12], "texture": "#check_valve_right"},
+        "west": {"uv": [4, 4, 12, 12], "texture": "#check_valve_left"},
+        "down": {"uv": [4, 4, 12, 12], "texture": "#check_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "body ends",
+      "from": [5, 4, 3], "to": [11, 12, 13],
+      "faces": {
+        "north": {"uv": [5, 4, 11, 12], "texture": "#check_valve_outlet"},
+        "south": {"uv": [5, 4, 11, 12], "texture": "#check_valve_inlet"},
+        "east": {"uv": [3, 4, 13, 12], "texture": "#check_valve_right"},
+        "west": {"uv": [3, 4, 13, 12], "texture": "#check_valve_left"},
+        "up": {"uv": [5, 3, 11, 13], "texture": "#check_valve_top"},
+        "down": {"uv": [5, 3, 11, 13], "texture": "#check_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "body under",
+      "from": [5, 3, 4], "to": [11, 4, 12],
+      "faces": {
+        "north": {"uv": [5, 12, 11, 13], "texture": "#check_valve_outlet"},
+        "south": {"uv": [5, 12, 11, 13], "texture": "#check_valve_inlet"},
+        "east": {"uv": [4, 12, 12, 13], "texture": "#check_valve_right"},
+        "west": {"uv": [4, 12, 12, 13], "texture": "#check_valve_left"},
+        "down": {"uv": [5, 4, 11, 12], "texture": "#check_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "bonnet flange",
+      "from": [3, 12, 4], "to": [13, 13, 12],
+      "faces": {
+        "north": {"uv": [3, 3, 13, 4], "texture": "#check_valve_outlet"},
+        "south": {"uv": [3, 3, 13, 4], "texture": "#check_valve_inlet"},
+        "east": {"uv": [4, 3, 12, 4], "texture": "#check_valve_right"},
+        "west": {"uv": [4, 3, 12, 4], "texture": "#check_valve_left"},
+        "up": {"uv": [3, 4, 13, 12], "texture": "#check_valve_top"},
+        "down": {"uv": [3, 4, 13, 12], "texture": "#check_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "bonnet cover",
+      "from": [5, 13, 4], "to": [11, 14, 12],
+      "faces": {
+        "north": {"uv": [5, 2, 11, 3], "texture": "#check_valve_outlet"},
+        "south": {"uv": [5, 2, 11, 3], "texture": "#check_valve_inlet"},
+        "east": {"uv": [4, 2, 12, 3], "texture": "#check_valve_right"},
+        "west": {"uv": [4, 2, 12, 3], "texture": "#check_valve_left"},
+        "up": {"uv": [5, 4, 11, 12], "texture": "#check_valve_top"}
+      }
+    }
+  ]
+}

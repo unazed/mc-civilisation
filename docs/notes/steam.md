@@ -163,7 +163,8 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
 - The hotwell holds 200 kg before the water rises over the tubes; past that they drown (a shell's
   500 kg drowns it all), so a hotwell nothing empties slowly loses the vacuum. Its water comes out
   only as a pump draws it, against the shell's vacuum and near boiling: pump suction now goes by
-  NPSH (liquids.md), so the pump wants to be about 2 m under the hotwell to draw at all.
+  NPSH (liquids.md): the margin over boiling at the hotwell is only the shell's 5 kPa of air, so a
+  pump draws nothing within 1.7 m under it and all it can from 3.7 m (the extraction pump's pit).
 - In the pipes (`liquid/CondenserPorts`): a shell is a sink of steam held each tick at the shell's
   pressure; a hotwell a source of water held at the pressure at its foot and its water's temperature,
   given no more than it holds; a water box is built as a pump is (`LiquidGraphs.ports`, a one-way

@@ -99,6 +99,10 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   kept by its key tank, `TankBlock.key`; `PipeGraph.Tank.overflowing`): then it has no float valve, and what it's
   fed past full is lost.
 - An end in the air spills, one way: it can't draw. So does a pump's outlet with nothing on it.
+- The check valve (`CheckValveBlock`, Plumbing; the owner's ask, 2026-12-06): a swing flap inline in
+  a run, `facing` its outlet. Joined as a pump is (`LiquidGraphs.ports`) with nothing driving the
+  link: a one-way 50 mm pipe a metre long. Placed, the water comes from what it's set against; the
+  wrench on a face makes that the outlet (on the outlet, it turns round).
 - Valves in series add up: a run's loss is each part-open valve's 1/open² − 1 added together, each
   counted once (`PipeGraph`, through `sim/flows/Runs`, as flues' dampers). Before, a run took only
   its tightest valve, so two half-open valves in a row passed as much as one.

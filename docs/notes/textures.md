@@ -79,6 +79,20 @@ changed into `src/main/resources/assets/concord/textures`.
   sit in that world view; brass and steel are small atlases. The icon is the take-up end on, a pixel map. The
   sheet ray traces the model turned for axis=z, with a stand-in shaft (`render_model` takes `up` and `shade`).
 - `tools/textures/pump.py`: the pump's faces (green in, orange out, an arrow along the sides).
+- `tools/textures/check_valve.py`: the check valve, and its model, blockstate and item model (written by the
+  script, so copy them too). A plain cast iron swing check (pump.py's iron) inline in a medium pipe: built with
+  the outlet north, a flange 6 px across and 1 px thick flush with each end and a neck the pipe's size (6 to 10)
+  to an 8 px body, rounded by a box set in 1 px at each end and one under it; on top a bonnet flange
+  overhanging 1 px each side with three bolts a side, and a cover. Its six textures are the valve seen from
+  outside each face (`_outlet`, `_inlet`, `_right` and `_left` with the outlet that side, `_top`, `_bottom`),
+  every face reading vanilla's default uv for where it sits, and drawn from the boxes (the nearest box at each
+  texel, edges lit top left), so model and textures can't disagree; faces another box covers are left out.
+  A cast arrow, rubbed bright, points to the outlet on both sides, the cover and the underside, so it shows
+  from every side whatever the facing. The blockstate turns north to `facing`; up is x 270 and y 180, so a
+  vertical valve's bonnet is always north. `check()` reads the arrows back out of the textures through the
+  written model and blockstate: in all six states they point to the outlet and show on all four sides, and
+  only the outlet and inlet faces have anything flush with them. The sheet traces every facing from above
+  and below, the valve between two medium pipes along z and up a vertical run, and the item.
 - `tools/textures/tank.py`: the tank, a sectional cast iron tank, open topped, and its models and blockstate
   (written by the script, so copy `textures/block/tank`, `models/block/tank`, `models/block/tank.json` and
   `blockstates/tank.json`). Blocks of one vessel join: each outer face shows the frame only on the edges where
