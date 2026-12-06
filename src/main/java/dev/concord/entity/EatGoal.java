@@ -121,7 +121,7 @@ public class EatGoal extends Goal implements Described {
                     ate = slot; // can't get there: skip this sitting's walk
                     return;
                 }
-                villager.getNavigation().moveTo(p, 0.6);
+                dev.concord.settlement.Access.go(villager, p, 0.6);
                 if (walkStart < 0) {
                     walkStart = villager.tickCount;
                     walkBlocks = Walking.length(p);

@@ -133,18 +133,29 @@ public final class Access {
         // One search for all the spots, never a search a spot (a tree boxed in by leaves, with thirty
         // spots round it out of reach, once cost thirty node budgets in one tick); it stops at the
         // first it reaches, as a walk without a body is measured (Walking.walk).
-        Path p = spots.isEmpty() ? null : mob.getNavigation().createPath(Set.copyOf(spots), 0);
+        double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
+        boolean near = mob.distanceToSqr(d.key().getX() + 0.5, d.key().getY(), d.key().getZ() + 0.5) <= range * range;
+        Path p = spots.isEmpty() || !near ? null : mob.getNavigation().createPath(Set.copyOf(spots), 0);
         if (p != null && p.canReach()) {
             record(mob, key, d, true);
             return p;
         }
+        // Its own search fell short (past its follow range, or its node budget ran out): the stand-in at
+        // its feet, which plans further, plans the walk, and that's the path it follows (its own partial
+        // one could end in a dead end it would stand in, looking at where it's going).
         PathfinderMob planner = planner(mob);
-        BlockPos spot = planner == mob ? null : reached(planner, spots);
-        record(mob, key, d, spot != null);
-        // Reachable after all: the body starts along its own search's partial path (no search again),
-        // and plans on from further along a second later.
-        if (spot == null) return null;
-        return p != null ? p : mob.getNavigation().createPath(spot, 0);
+        Path q = planner == mob ? null : planned(planner, spots);
+        record(mob, key, d, q != null);
+        return q;
+    }
+
+    /**
+     * Sets the mob going along a path from {@link #path}: one planned by the stand-in is followed with
+     * its end as where the mob re-plans to. False if it can't go.
+     */
+    public static boolean go(PathfinderMob mob, Path p, double speed) {
+        if (mob.getNavigation() instanceof dev.concord.entity.ConcordVillager.Navigation n) return n.follow(p, speed);
+        return mob.getNavigation().moveTo(p, speed);
     }
 
     /**
@@ -160,9 +171,10 @@ public final class Access {
     }
 
     /** The destination's spots, nearest the mob first; null when no answer can be had (mid-air, out of range). */
+    /** The destination's spots, nearest the mob first; null (no answer) past what the stand-in plans or with the mob off the ground. */
     private static List<BlockPos> spots(PathfinderMob mob, Destination d) {
         if (!canPlan(mob)) return null;
-        double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
+        double range = PROBE_RANGE;
         if (mob.distanceToSqr(d.key().getX() + 0.5, d.key().getY(), d.key().getZ() + 0.5) > range * range) return null;
         List<BlockPos> spots = new ArrayList<>(d.spots());
         spots.sort(Comparator.comparingDouble(c -> mob.distanceToSqr(c.getX() + 0.5, c.getY(), c.getZ() + 0.5)));
@@ -171,9 +183,15 @@ public final class Access {
 
     /** A spot the planner can get to, or null: one search for all of them, so a destination out of reach costs one node budget, not one a spot. */
     private static BlockPos reached(PathfinderMob planner, List<BlockPos> spots) {
+        Path p = planned(planner, spots);
+        return p == null ? null : p.getTarget();
+    }
+
+    /** The planner's path to the first of the spots it reaches, or null. */
+    private static Path planned(PathfinderMob planner, List<BlockPos> spots) {
         if (spots.isEmpty()) return null;
         Path p = planner.getNavigation().createPath(Set.copyOf(spots), 0);
-        return p != null && p.canReach() ? p.getTarget() : null;
+        return p != null && p.canReach() ? p : null;
     }
 
     /** Re-checks a destination if the last answer is stale. */

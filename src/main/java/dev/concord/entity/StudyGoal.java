@@ -101,7 +101,7 @@ public class StudyGoal extends Goal implements Described {
                 retryAt = villager.tickCount + RETRY_TICKS;
                 desk = null;
             } else {
-                villager.getNavigation().moveTo(p, 0.6);
+                dev.concord.settlement.Access.go(villager, p, 0.6);
             }
         }
     }

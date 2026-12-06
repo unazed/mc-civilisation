@@ -62,13 +62,61 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
      */
     @Override
     protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
-        return new GroundPathNavigation(this, level) {
-            @Override
-            public boolean shouldRecomputePath(net.minecraft.core.BlockPos pos) {
-                if (net.minecraft.world.level.block.DoorBlock.isWoodenDoor(level, pos)) return false;
-                return super.shouldRecomputePath(pos);
+        return new Navigation(this, level);
+    }
+
+    /**
+     * A villager's navigation: wooden doors opening and shutting don't re-plan it (they're walked
+     * through either way), and it can be given a path planned by someone else (Access's stand-in)
+     * with that path's end as what it re-plans to.
+     */
+    public static final class Navigation extends GroundPathNavigation {
+        Navigation(ConcordVillager mob, Level level) {
+            super(mob, level);
+        }
+
+        @Override
+        public boolean shouldRecomputePath(net.minecraft.core.BlockPos pos) {
+            if (net.minecraft.world.level.block.DoorBlock.isWoodenDoor(level, pos)) return false;
+            return super.shouldRecomputePath(pos);
+        }
+
+        /** The end of a path planned elsewhere that it's following (null: one it planned itself). */
+        private net.minecraft.core.BlockPos followed;
+
+        /** Follows a path planned elsewhere from where the mob stands, re-planning (when blocks change) to its end. */
+        public boolean follow(net.minecraft.world.level.pathfinder.Path path, double speed) {
+            if (!moveTo(path, speed)) return false;
+            followed = path.getTarget();
+            return true;
+        }
+
+        @Override
+        public boolean moveTo(net.minecraft.world.level.pathfinder.Path path, double speed) {
+            followed = null;
+            return super.moveTo(path, speed);
+        }
+
+        /**
+         * Vanilla re-plans to the target of its own last search, which for a path planned elsewhere is
+         * some other walk's: so that one is re-planned to its own end, and kept as it is if this mob's
+         * shorter search can't get there.
+         */
+        @Override
+        public void recomputePath() {
+            if (followed == null) {
+                super.recomputePath();
+                return;
             }
-        };
+            if (level.getGameTime() - timeLastRecompute <= 20L) {
+                hasDelayedRecomputation = true;
+                return;
+            }
+            timeLastRecompute = level.getGameTime();
+            hasDelayedRecomputation = false;
+            net.minecraft.world.level.pathfinder.Path again = createPath(followed, 0);
+            if (again != null && again.canReach()) path = again;
+        }
     }
 
     public static AttributeSupplier.Builder createAttributes() {

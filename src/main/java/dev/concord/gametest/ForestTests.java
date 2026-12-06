@@ -35,6 +35,10 @@ public final class ForestTests {
     private static final int LOGS = 4;
 
     private static Yard lodge(GameTestHelper helper, boolean bodies, String name) {
+        return lodge(helper, bodies, name, false);
+    }
+
+    private static Yard lodge(GameTestHelper helper, boolean bodies, String name, boolean coppice) {
         Yard y = Yard.found(helper, bodies, name);
         if (y == null) return null;
         helper.setBlock(STAND, Blocks.DIRT);
@@ -52,6 +56,7 @@ public final class ForestTests {
         y.place(LODGE, ConcordRegistry.FORESTER_LODGE.get());
         BlockPos a = y.abs(new BlockPos(6, -1, 9)), b = y.abs(new BlockPos(8, -1, 11));
         y.data.setMarks(y.dim, y.abs(LODGE), List.of(Box.of(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ())));
+        if (coppice) y.data.setCoppice(y.dim, y.abs(LODGE), "minecraft:oak_sapling", true);
         Forests.forget(y.level, y.abs(LODGE));
         y.clock(9, 0);
         y.staff(LODGE, y.worker());
@@ -87,5 +92,24 @@ public final class ForestTests {
     @GameTest(template = Yard.TEMPLATE, batch = "forest_fell_unseen", timeoutTicks = 2600)
     public static void aForesterFellsHaulsAndPlantsWithoutABody(GameTestHelper helper) {
         fells(helper, false, "forest fell, unseen");
+    }
+
+    /** A coppiced oak (the owner's lodge): felled to a stool, its logs hauled in. */
+    private static void coppices(GameTestHelper helper, boolean bodies, String name) {
+        Yard y = lodge(helper, bodies, name, true);
+        if (y == null) return;
+        VillagerRecord v = y.worker();
+        y.run(until("felled to a stool and hauled", 2400, () -> {
+            String e = y.embodied(v);
+            if (e != null) return e;
+            boolean done = y.level.getBlockState(y.abs(STAND).above()).getBlock() instanceof dev.concord.block.CoppiceStoolBlock
+                    && y.stocked(Items.OAK_LOG) == LOGS && y.hands(v).carriedCount() == 0;
+            return done ? null : state(y, v);
+        }).then(() -> y.log("coppice: %s", state(y, v))));
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "forest_coppice_body", timeoutTicks = 2600)
+    public static void aForesterFellsACoppicedOakToAStoolWithABody(GameTestHelper helper) {
+        coppices(helper, true, "forest coppice, body");
     }
 }

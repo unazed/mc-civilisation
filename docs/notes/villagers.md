@@ -31,7 +31,12 @@ profession:
   adds to the workplace's day, `WorkPlan.worked`, from `Jobs.tick`) are `WorkPlan.TRADES`, keyed by
   `sim/Professions`; the structure's profession is `Jobs.worked` (the kind's).
 - **With a body:** `entity/WorkGoal`, one goal for all three: walks (`Access.path`, stand spots,
-  accuracy 0), arrives, hides a miner, learns from hauling walks.
+  accuracy 0), arrives, hides a miner, learns from hauling walks. When a body's own search falls
+  short (its 48-block follow range, its node budget) and the stand-in's (128) gets there, the body
+  follows the stand-in's path (`Access.go`, `ConcordVillager.Navigation.follow`, which re-plans to
+  that path's end): following its own partial one stood a forester in a dead end looking at the tree.
+  A walk is given up after 20 s without getting a block closer, not 20 s in all (a forester walking
+  back from the meal hour used to give up tree after tree on the way).
 - **Without:** `Unseen.tick` (from `Jobs.tick`, in the settlement pass: `TickSchedule`) gives each
   villager not in person their pass: `TickSchedule.PASS_TICKS` (100) ticks less the shift's walking share (`Walking.workShare`), or 100 off shift with a load.
   `sim/Pass` spends it (walks carried over passes, time in 20-tick pieces, a step a tick, 64 steps

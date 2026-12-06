@@ -143,7 +143,7 @@ public class SleepAtHomeGoal extends Goal implements Described {
                     dev.concord.Concord.LOGGER.warn(what);
                 }
             } else {
-                villager.getNavigation().moveTo(path, 0.6);
+                dev.concord.settlement.Access.go(villager, path, 0.6);
             }
         }
     }

@@ -25,7 +25,10 @@ import java.util.Optional;
  * it had none. Hauling walks teach how long real walks take (Walking).
  */
 public class WorkGoal extends Goal implements Described {
-    /** Give up on a walk that takes longer than this. */
+    /**
+     * Give up on a walk that gets no closer for this long: a walk across the settlement can take longer
+     * than this (it gave up halfway once, back from the Town Hall after the meal hour), one stuck can't.
+     */
     private static final int WALK_LIMIT = 400;
     /**
      * Ticks between plans of one walk: a path that ran out short of the target is planned again a
@@ -38,6 +41,8 @@ public class WorkGoal extends Goal implements Described {
     /** With no plan to follow, when to look again. */
     private long idleUntil;
     private int walking;
+    /** The closest this walk has come to its target (blocks). */
+    private double closest = Double.MAX_VALUE;
     /** Ticks since this walk was last planned (REPLAN or more: plan now). */
     private int sincePlan = REPLAN;
     /** The haul walk under way: when it started (-1: none) and its planned length. */
@@ -92,6 +97,7 @@ public class WorkGoal extends Goal implements Described {
     @Override
     public void start() {
         walking = 0;
+        closest = Double.MAX_VALUE;
         sincePlan = REPLAN;
         walkStart = -1;
     }
@@ -134,6 +140,11 @@ public class WorkGoal extends Goal implements Described {
         if (!near(target) && !Rooms.inPlace(c.level(), Shifts.workingAt(c.level(), c.v()), target, villager.blockPosition())) {
             surface();
             sincePlan++;
+            double far = Math.sqrt(villager.distanceToSqr(look.getX() + 0.5, look.getY() + 0.5, look.getZ() + 0.5));
+            if (far < closest - 1) { // a block closer: it's getting somewhere
+                closest = far;
+                walking = 0;
+            }
             if (++walking > WALK_LIMIT) {
                 giveUp(c);
             } else if (villager.getNavigation().isDone() && sincePlan >= REPLAN && Access.canPlan(villager)) {
@@ -142,7 +153,7 @@ public class WorkGoal extends Goal implements Described {
                 if (p == null) {
                     giveUp(c);
                 } else {
-                    villager.getNavigation().moveTo(p, 0.6);
+                    dev.concord.settlement.Access.go(villager, p, 0.6);
                     if (plan.hauling() && walkStart < 0) {
                         walkStart = villager.tickCount;
                         walkBlocks = Walking.length(p);
@@ -165,11 +176,13 @@ public class WorkGoal extends Goal implements Described {
         }
         surface();
         walking = 0;
+        closest = Double.MAX_VALUE;
         sincePlan = REPLAN;
     }
 
     private void giveUp(Ctx c) {
         walking = 0; // sincePlan runs on: the next target is planned a second after this one was, not next tick
+        closest = Double.MAX_VALUE;
         walkStart = -1;
         villager.getNavigation().stop();
         surface();

@@ -272,6 +272,22 @@ public final class StressTests {
         d.settle();
     }
 
+    /** The woods by the lodges, for the day's log: the stands with a tree, a sapling, or nothing on them. */
+    private static String wood(ServerLevel level, BlockPos floor) {
+        int trees = 0, saplings = 0, bare = 0;
+        for (int side = -1; side <= 1; side += 2) {
+            BlockPos lodge = floor.offset(5, 0, 15 * side);
+            for (int i = 1; i <= 5; i++) for (int j = -1; j <= 1; j++) {
+                switch (Forests.holds(level, new BlockPos(lodge.getX() + 3 * i, floor.getY() - 1, lodge.getZ() + 3 * j))) {
+                    case TREE -> trees++;
+                    case SAPLING -> saplings++;
+                    default -> bare++;
+                }
+            }
+        }
+        return "woods " + trees + " trees, " + saplings + " saplings, " + bare + " bare";
+    }
+
     /** How the steam plant is doing, for the day's log: the boiler's state, both engines' speeds, the condenser's vacuum. */
     private static String plant(ServerLevel level, BlockPos floor) {
         BlockPos o = floor.offset(-8, 1, -14), bed = floor.offset(-2, 0, -20), shell = floor.offset(4, 1, -22);
@@ -564,7 +580,7 @@ public final class StressTests {
                 total[0] += mean;
                 LOG.info("stress test {}: day {}: {} villagers, {} with bodies; a tick {} ms mean, {} ms 99th, {} ms worst, {} over 50 ms; steps {}",
                         what, d, heads(data, founded), bodies(data, founded), f(mean), f(p99), f(worst), over, steps(TickSchedule.takeMeasured()));
-                if (works) LOG.info("stress test {}: day {}: {}", what, d, plant(level, halls.get(0)));
+                if (works) LOG.info("stress test {}: day {}: {}; {}", what, d, plant(level, halls.get(0)), wood(level, halls.get(0)));
                 if (d < days) return;
                 TickSchedule.measure(false);
                 spark(level, "spark profiler stop --save-to-file --comment stress-" + what.replace(' ', '-'));
