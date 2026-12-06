@@ -13,8 +13,8 @@ come will eat logs.
 - **Stands** are marked ground on the lodge's grid, every third block each way from the lodge
   (`Forestry.isStand`), so crowns have room. Nothing to place stand by stand.
 - Reach: as plots, from the top of the lodge (`Farms.findUnreachable` with `Forests::destination`:
-  the stand itself if nothing's grown there, else the ring round the trunk and two out straight, a
-  step up or down, since low spruce boughs fill the nearest ring). Unlike a farm, a draft with
+  the stand itself if nothing's grown there, else anywhere round the trunk up to three blocks out,
+  a step up or down, nearest first, since low boughs fill the nearer rings; a body works from 4 m). Unlike a farm, a draft with
   unreachable stands is saved, and they're outlined.
 - Settings (`ConcordData.Kept`): the species mix in `mix` (sapling id to percent, as a farm's crop
   mix; no mix means 100% of what grows most, or oak) and the coppiced species in `coppice` (its own

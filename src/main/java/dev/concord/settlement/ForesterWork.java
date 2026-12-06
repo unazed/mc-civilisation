@@ -24,8 +24,8 @@ import java.util.Set;
  * flies, and their share is tended while they're on shift.
  */
 public final class ForesterWork extends WorkPlan {
-    /** How near a body comes to a stand to work it. */
-    private static final double REACH = 2.5;
+    /** How near a body comes to a stand to work it: from any of its spots (Forests.WORK_FROM out, a step down). */
+    private static final double REACH = 4.0;
 
     /** A felling didn't fit in their hands: nothing more is felled until some of the load is gone. */
     private boolean laden;

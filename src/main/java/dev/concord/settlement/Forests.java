@@ -178,24 +178,30 @@ public final class Forests {
                 && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty();
     }
 
+    /** How far from a stand's trunk a forester can work it (blocks sideways; ForesterWork's reach covers it). */
+    public static final int WORK_FROM = 3;
+
     /**
-     * Where to stand to work a stand: on it, if nothing's grown there to block it, or round its
-     * trunk, a block or two away (low spruce boughs fill the nearest ring), a step up or down.
+     * Where to stand to work a stand: on it, if nothing's grown there to block it, or anywhere round
+     * its trunk up to WORK_FROM away (low boughs fill the nearer rings), a step up or down. Nearest
+     * first, so a body goes as close as it can.
      */
     public static Access.Destination destination(Level level, BlockPos stand) {
         BlockPos base = stand.above();
         List<BlockPos> spots = new ArrayList<>();
         if (passable(level, base)) spots.add(base);
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                int far = Math.abs(dx) + Math.abs(dz);
-                if (far == 0 || far > 2) continue; // the ring round it, and two out straight
+        int r = WORK_FROM;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int far = dx * dx + dz * dz;
+                if (far == 0 || far > r * r + 4) continue; // a round patch: three out straight, two and three on the slant
                 for (int dy = -1; dy <= 1; dy++) {
                     BlockPos c = base.offset(dx, dy, dz);
                     if (Access.standable(level, c)) spots.add(c);
                 }
             }
         }
+        spots.sort(java.util.Comparator.comparingDouble(c -> c.distSqr(base)));
         return spots.isEmpty() ? null : new Access.Destination(stand.immutable(), List.of(stand.immutable(), base.immutable()), spots);
     }
 
