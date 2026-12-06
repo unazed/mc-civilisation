@@ -130,12 +130,13 @@ public final class Access {
     public static Path path(PathfinderMob mob, UUID key, Destination d) {
         List<BlockPos> spots = spots(mob, d);
         if (spots == null) return null; // not an answer: nothing recorded
-        for (BlockPos c : spots) {
-            Path p = mob.getNavigation().createPath(c, 0);
-            if (p != null && p.canReach()) {
-                record(mob, key, d, true);
-                return p;
-            }
+        // The nearest spot, then one search for all of them: never a search a spot (a tree boxed in by
+        // leaves, with thirty spots round it out of reach, once cost thirty node budgets in one tick).
+        Path p = spots.isEmpty() ? null : mob.getNavigation().createPath(spots.get(0), 0);
+        if ((p == null || !p.canReach()) && spots.size() > 1) p = mob.getNavigation().createPath(Set.copyOf(spots), 0);
+        if (p != null && p.canReach()) {
+            record(mob, key, d, true);
+            return p;
         }
         PathfinderMob planner = planner(mob);
         BlockPos spot = planner == mob ? null : reached(planner, spots);

@@ -172,6 +172,9 @@ for a system before working on it**, and keep it up to date as you change that s
   a line over a bed, chest or mob sorts behind it even with the depth test off. Draw them at
   `AFTER_LEVEL` onto `MAIN_TARGET` (`WorldOverlay`: no pose stack there, and the camera's turn has to
   go into yours with `mulPose(event.getModelViewMatrix())`).
+- A search for a spot that can't be reached spends the whole node budget. So never plan a search a
+  spot: `Access.path` tries the nearest, then one `createPath(Set, 0)` for the rest. Planning each
+  of a forester's thirty spots round a tree boxed in by leaves once made the tick 62 ms.
 - The node budget is follow range × 16 × `maxVisitedNodesMultiplier`, which vanilla never resets
   (villagers set 2.5×). Long walks failing as partial paths usually means the budget.
 - Villagers don't push or get pushed by players and villagers (`ConcordVillager.push`/`doPush`):
