@@ -25,10 +25,13 @@ Distribution list and the popup were approved in chat.
   Hall's list covers meals, wages, the Workbench and samples.
 - Default links (a structure with no list of its own): it draws each good from the nearest
   stockpile that has it, by the walk (`Logistics.byDistance`, cached 5 s), and exports to the
-  nearest stockpile. Defaults never join two structures. The first edit turns what a structure was
+  nearest stockpile, and only there (the haul, the Distribution section and the fit check all go by
+  `deliveryOrder`, which agrees with the page: the page is the plan; what doesn't fit is thrown away,
+  as for a list). Only someone hauling with no workplace tries every stockpile, nearest first.
+  Defaults never join two structures. The first edit turns what a structure was
   doing into its list.
 - Imports (`Logistics.imports`): a workshop's from its flow (fuel as one, `FUEL`), a farm's seeds
-  in its mix, the Town Hall's `FOOD`. What isn't an import (wages, samples, building materials)
+  in its mix, a lodge's saplings in its mix, the Town Hall's `FOOD`. What isn't an import (wages, samples, building materials)
   comes from any link. A draw link can be for some imports only (`ConcordData.draws`).
 - Structure to structure: only by hand, after the research, wherever one's goods meet the other's
   imports and the other can hold goods (`Logistics.offer`, `holds`: a workshop's machines; farms,

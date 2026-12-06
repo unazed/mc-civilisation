@@ -268,12 +268,10 @@ public final class Logistics {
         return listed(level, data, s, farm, ConcordData.LINK_TO);
     }
 
-    /** Where a farm's harvest can be put: the stockpiles it delivers to, in order, else all of the settlement's. */
+    /** Where a farm's harvest can be put: the stockpiles it delivers to, in order (by default, the nearest). */
     public static List<Stockpile> deliveryStores(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
-        List<BlockPos> list = deliveries(level, data, s, farm);
-        if (list == null) return Stockpile.of(level, data, s);
         List<Stockpile> out = new ArrayList<>();
-        for (BlockPos c : list) Stockpile.open(level, c).ifPresent(out::add);
+        for (BlockPos c : deliveryOrder(level, data, s, farm, farm)) Stockpile.open(level, c).ifPresent(out::add);
         return out;
     }
 
@@ -529,15 +527,20 @@ public final class Logistics {
     public record Round(List<Stop> stops, Map<Item, Integer> spare, boolean full) {
     }
 
-    /** The stockpiles a load can go to, in the order they're tried: the farm's list, else the nearest by path, then the others by distance. */
+    /**
+     * The stockpiles a load can go to, in the order they're tried: the structure's list, else the
+     * one it delivers to by default, the nearest (what the logistics page draws: the page is the
+     * plan). Someone hauling with no workplace takes it to any stockpile, the nearest first.
+     */
     private static List<BlockPos> deliveryOrder(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos from) {
-        List<BlockPos> listed = farm == null ? null : deliveries(level, data, s, farm);
-        if (listed != null) return listed;
-        BlockPos origin = farm == null ? from : farm;
+        if (farm != null) {
+            List<BlockPos> listed = deliveries(level, data, s, farm);
+            if (listed != null) return listed;
+            BlockPos nearest = nearest(level, data, s, farm);
+            return nearest == null ? List.of() : List.of(nearest);
+        }
         List<BlockPos> out = new ArrayList<>(Stockpile.places(level, data, s));
-        out.sort(Comparator.comparingDouble(c -> c.distSqr(origin)));
-        BlockPos nearest = farm == null ? null : Walking.nearestStockpile(level, data, s, farm);
-        if (nearest != null && out.remove(nearest)) out.add(0, nearest);
+        out.sort(Comparator.comparingDouble(c -> c.distSqr(from)));
         return out;
     }
 
