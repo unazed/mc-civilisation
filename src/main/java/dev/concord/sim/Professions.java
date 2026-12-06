@@ -35,6 +35,7 @@ public final class Professions {
                 case "scholar" -> Works.STUDYING;
                 case "miner" -> Works.MINING;
                 case "workshop" -> Works.CARRYING;
+                case "forester" -> Works.FORESTRY;
                 default -> Works.FARMING;
             };
         }
@@ -49,7 +50,10 @@ public final class Professions {
     /** A workshop's workers: they take whatever task its board has (carrying, or turning a hand machine, whose work trains its own skill). */
     public static final Profession WORKSHOP = new Profession("workshop", "tend", "workshop", true, true, 0, 24, 0xFFB8A8D8, 1.0);
 
-    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER);
+    /** Forestry: felling, coppicing and planting at a lodge, by day; heavy, and a little more tiring than farming. */
+    public static final Profession FORESTER = new Profession("forester", "forest", "lodge", true, false, 6, 18, 0xFF7FA05A, 1.1);
+
+    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER, FORESTER);
 
     public static Profession byId(String id) {
         for (Profession p : ALL) if (p.id().equals(id)) return p;

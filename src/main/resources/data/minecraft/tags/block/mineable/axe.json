@@ -19,6 +19,8 @@
     "concord:joinery_cogwheel",
     "concord:joinery_large_cogwheel",
     "concord:joinery_gearbox",
-    "concord:joinery_rope_pulley"
+    "concord:joinery_rope_pulley",
+    "concord:forester_lodge",
+    "concord:coppice_stool"
   ]
 }

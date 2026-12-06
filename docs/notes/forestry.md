@@ -1,0 +1,54 @@
+# Forestry
+
+`sim/Forestry` (pure: stands, species, yields, timings), `settlement/Forests` (the lodge in the world),
+`settlement/ForesterWork` (the forester's plan), `block/ForesterLodgeBlock`, `block/CoppiceStoolBlock`,
+`client/ForestScreen`. The owner's design, 2026-12-06: a wood farm first, since the charcoal clamps to
+come will eat logs.
+
+## The lodge
+
+- A Forester's Lodge (`concord:forester_lodge`, Forestry tech, Hand & Hearth after the Workbench) is
+  open-air like a farm: a farm's range, clipped to its claim. Its ground is marked with the marking
+  tool (any `#minecraft:dirt` with a clear top, or a sapling, stool or trunk on it).
+- **Stands** are marked ground on the lodge's grid, every third block each way from the lodge
+  (`Forestry.isStand`), so crowns have room. Nothing to place stand by stand.
+- Reach: as plots, from the top of the lodge (`Farms.findUnreachable` with `Forests::destination`:
+  the stand itself if nothing's grown there, else the ring round the trunk and two out straight, a
+  step up or down, since low spruce boughs fill the nearest ring). Unlike a farm, a draft with
+  unreachable stands is saved, and they're outlined.
+- Settings (`ConcordData.Kept`): the species mix in `mix` (sapling id to percent, as a farm's crop
+  mix; no mix means 100% of what grows most, or oak) and the coppiced species in `coppice` (its own
+  save list).
+
+## The work
+
+- Forester is its own job and skill (`Professions.FORESTER`, `Works.FORESTRY`, wage basket
+  `wants/forester`), 6 to 18 by default. One per 24 reachable stands (`Forestry.wanted`).
+- Order of work, as a farmer's: fell grown trees and cut ready stools (not with full hands), plant
+  empty stands there's a sapling for (their own first where structures supply themselves, else the
+  stockpiles'), haul if full or saplings are stockpiled, tend, haul.
+- Felling takes 40 ticks plus 20 a log, cutting a stool as three logs, divided by skill. A felled tree
+  is its trunk (logs joined to the one on its stand, never up another stand's column) and its own
+  leaves (grown leaves joined to it that are nearer its stand than any other stand with a tree: crowns
+  meet), dropped as they would by hand: saplings, sticks, apples. The haul keeps the saplings the
+  empty stands want, as a farm keeps seed (`Logistics.plants`).
+- **Coppicing**: a coppiced species (not spruce: conifers don't grow back from a stump) is left as a
+  coppice stool on felling. A stool grows back through four ages, a stage at 3/7 on a random tick in
+  sapling light, twice as fast as a sapling becomes a tree; a ready one gives 3 logs and 2 sticks and
+  goes back to age 0. Turned off, a ready stool is grubbed out and planted. Broken by hand it gives its
+  sapling.
+- Tending: a forester's share of the stands (dealt out in turn) gets extra random ticks while they're
+  there on shift, the farm's tending boost. Bodies tend every 20 ticks (`ConcordVillager`), no bodies
+  five times a pass.
+
+## The screen
+
+Trees (each species' share, and Coppice or Fell; spruce Fell only), Foresters, Sharing (with
+Logistics), Stands by species (saplings, stools growing, ready; an Empty row). Refreshes every second.
+
+## Discussed, not built
+
+- The charcoal clamp: a mound of stacked logs covered in earth, built in the world, smouldering two
+  to three days with a collier tending it (assumed in the world rather than a machine block; not
+  confirmed).
+- Dark oak and giant jungle trees (2 × 2 saplings), and mangroves.

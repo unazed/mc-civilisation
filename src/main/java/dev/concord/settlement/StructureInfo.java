@@ -59,8 +59,18 @@ public final class StructureInfo {
         }
         lines.add(line("position", pos.toShortString()));
 
-        boolean farm = Farms.isFarm(level, pos);
-        if (farm) {
+        boolean lodge = Forests.isLodge(level, pos);
+        if (lodge) {
+            Set<Long> stands = Forests.stands(level, data, dim, pos);
+            int bad = Forests.unreachable(level, data, pos).size();
+            lines.add(line("stands", Component.translatable("concord.structure.stands_value", stands.size(), bad).getString()));
+            s.ifPresent(st -> {
+                List<String> names = Jobs.workersOf(data, st, pos).stream().map(dev.concord.data.VillagerRecord::name).toList();
+                lines.add(line("workers", names.isEmpty() ? "-" : String.join(", ", names)));
+            });
+        }
+        boolean farm = Farms.isFarm(level, pos) || lodge;
+        if (farm && !lodge) {
             Set<Long> plots = Farms.plots(level, data, dim, pos);
             int bad = Farms.unreachable(level, data, pos).size();
             long ripe = plots.stream().filter(p -> Farms.ripe(level, Farms.unpack(p))).count();

@@ -46,7 +46,7 @@ public final class Buildings {
     private static boolean listed(ServerLevel level, BlockPos c) {
         Block block = level.getBlockState(c).getBlock();
         return block instanceof HouseBlock || block instanceof StockpileBlock || block instanceof dev.concord.block.LibraryBlock
-                || Workshops.isWorkshop(level, c) || Mines.isMine(level, c) || Farms.isFarm(level, c);
+                || Workshops.isWorkshop(level, c) || Mines.isMine(level, c) || Farms.isFarm(level, c) || Forests.isLodge(level, c);
     }
 
     public static List<BuildingView> view(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
@@ -89,6 +89,11 @@ public final class Buildings {
                 int bad = Farms.unreachable(level, data, c).size();
                 out.add(new BuildingView(id, c, plots.isEmpty() ? "no_plots" : "farm|" + plots.size() + (bad > 0 ? "|" + bad : ""),
                         !plots.isEmpty() && bad == 0, data.structureName(dim, c)));
+            } else if (Forests.isLodge(level, c)) {
+                Set<Long> stands = Forests.stands(level, data, dim, c);
+                int bad = Forests.unreachable(level, data, c).size();
+                out.add(new BuildingView(id, c, stands.isEmpty() ? "no_stands" : "lodge|" + stands.size() + (bad > 0 ? "|" + bad : ""),
+                        !stands.isEmpty() && bad == 0, data.structureName(dim, c)));
             }
         }
         return out;

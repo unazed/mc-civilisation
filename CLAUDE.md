@@ -81,6 +81,7 @@ for a system before working on it**, and keep it up to date as you change that s
 | `villagers.md` | bodies and no bodies, professions, job allocation, timetables, fatigue, sleep, beds, names |
 | `economy.md` | hunger, value, pay, births, walking; the pure modules and golden traces; forecasts, sweeps, the chains page |
 | `farming.md` | farms, soil water and irrigation, channels, humidity, flat worlds |
+| `forestry.md` | the forester's lodge, stands, felling, coppice stools, the forester |
 | `logistics.md` | links, per-good rules, hauling, the Logistics page |
 | `workshops.md` | structure kinds, machines, recipes, the workshop, grouped imports, work skills |
 | `mining.md` | deposits, the mine, the prospector's pick, deciphering, minerals |

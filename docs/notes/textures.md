@@ -12,6 +12,22 @@ changed into `src/main/resources/assets/concord/textures`.
   long along x, 9 px tall). Its textures are drawn in block space, each face reading the part of
   its texture where it sits, so the model and the script's layout comment must agree. The sheet
   `_kneading_trough.png` ray traces the model from the repo (numpy) to check them together.
+- `tools/textures/forestry.py`: the Forester's Lodge and the coppice stool, with their models, blockstates and
+  item models (written by the script into a folder that mirrors `assets/concord`, so copy them too). The lodge is
+  a controller from blocks.py (its emblem a felling axe; a grey-brown log wall on the sides with the crossing logs'
+  pale ends at the edges, a stump's rings in bark on the top and bottom), so a material can now differ by face.
+  The stool is a stump of the species' vanilla log, 10 × 10 and 5 px tall ([3, 0, 3] to [13, 5, 13]) with four
+  1 px roots, regrowing from its rim. Age 0 shows vanilla's log top (its middle, fresh cut); ages 1 to 3 have
+  `coppice_stool/<species>_top`, the cut gone grey with the rings standing out, a dark heart and a check. Age 1
+  is six shoots, age 2 six poles 3 to 5 px tall, age 3 seven poles 6 to 9 px tall with a leaf tuft on each up to
+  the block's top. Poles are 1 × 1 boxes reading a column of the vanilla log; shoots and tufts are crossed planes
+  (as a sapling's) reading regions of `coppice_stool/<species>_leaves` (the layout is `REGIONS`). Oak, birch and
+  acacia leaves are drawn grey with tintindex 0, as vanilla's are, and need a colour handler; cherry's are pink
+  with no tint. The models are cutout, without ambient occlusion. `check()` asserts every uv is inside its texture
+  and reads something, tints only on leaves and never on cherry, and a model for each of the 16 states; the
+  script prints each age's bounds. The item icon is a flat oak stool in leaf. The sheet `_forestry.png` has the
+  lodge, all 16 states ray traced (tinted with plains, birch and savanna colours), and a row for scale: an oak
+  log, an oak sapling, oak and birch stools grown, a birch sapling and a fresh oak stool.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.

@@ -56,6 +56,14 @@ public final class ConcordClient {
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block.class, e -> e.register(
                 (state, level, pos, tint) -> level != null && pos != null ? net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(level, pos) : 0xFF3F76E4,
                 ConcordRegistry.CHANNEL.get()));
+        // A coppice stool's shoots and tufts: its species' foliage (birch's fixed, oak and acacia by biome; cherry untinted).
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block.class, e -> e.register(
+                (state, level, pos, tint) -> tint != 0 ? -1
+                        : state.getValue(dev.concord.block.CoppiceStoolBlock.SPECIES) == dev.concord.block.CoppiceStoolBlock.Species.BIRCH
+                        ? net.minecraft.world.level.FoliageColor.getBirchColor()
+                        : level != null && pos != null ? net.minecraft.client.renderer.BiomeColors.getAverageFoliageColor(level, pos)
+                        : net.minecraft.world.level.FoliageColor.getDefaultColor(),
+                ConcordRegistry.COPPICE_STOOL.get()));
         // Farmland between dry and wet: vanilla's dry soil, darkened by how damp it is (its blockstate is ours).
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block.class, e -> e.register(
                 (state, level, pos, tint) -> tint != 0 ? -1 : state.getValue(net.minecraft.world.level.block.FarmBlock.MOISTURE) >= dev.concord.sim.soil.Soil.MOIST

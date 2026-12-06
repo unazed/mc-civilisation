@@ -144,6 +144,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openForest(dev.concord.network.ForestViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof ForestScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("forest", payload.pos())) {
+            mc.setScreen(new ForestScreen(payload));
+        }
+    }
+
     public static void openGranary(dev.concord.network.GranaryViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof GranaryScreen open && open.pos().equals(payload.pos())) {

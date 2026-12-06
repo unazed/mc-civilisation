@@ -5,7 +5,7 @@ live beside them in textures/block and aren't written here), _sheet.png and _acc
 previews, _quern.gif / _oven.gif, and _kneading_trough.png (its faces and its model, ray traced from
 models/block/kneading_trough.json; needs numpy). Copy what changed into src/main/resources/assets/concord/textures/block.
 """
-import os, random, sys
+import math, os, random, sys
 from PIL import Image
 
 N = 16
@@ -153,6 +153,59 @@ def plaster(t, ramp, timber, seed):
             t.set(x, y, c)
 
 
+def log_wall(t, bark, ends, seed):
+    """Round logs laid 4 px apart, lit along their tops, dark chinking between, and at the left and
+    right edges the cut ends of the logs crossing at the corner, alternate courses."""
+    rnd = random.Random(seed)
+    for y in range(N):
+        course, k = y // 4, y % 4
+        for x in range(N):
+            if k == 3:
+                c = bark[0]
+            elif k == 0:
+                c = bark[3] if rnd.random() < 0.8 else bark[2]
+            else:
+                c = bark[2] if rnd.random() < 0.65 else bark[1]
+            t.set(x, y, c)
+        if k in (1, 2):  # furrows in the bark
+            for x in range(N):
+                if (x * 5 + course * 3 + k) % 7 == 0:
+                    t.set(x, y, bark[1])
+    for course in range(4):
+        y0 = course * 4
+        for x0 in ((0, 13) if course % 2 else ()):
+            for dy in range(3):
+                for dx in range(3):
+                    if (dx, dy) in ((0, 0), (2, 0), (0, 2), (2, 2)):
+                        c = bark[1]
+                    elif (dx, dy) == (1, 1):
+                        c = ends[0]
+                    else:
+                        c = ends[2] if dx + dy < 2 else ends[1]
+                    t.set(x0 + dx, y0 + dy, c)
+
+
+def end_grain(t, ramp, bark, seed, edge=7.6):
+    """A stump's cut top: rings round the middle (latewood dark), bark round the edge, a check from the pith."""
+    rnd = random.Random(seed)
+    for y in range(N):
+        for x in range(N):
+            a = math.atan2(y - 7.5, x - 7.5)
+            r = math.hypot(x - 7.5, y - 7.5) + 0.3 * math.sin(a * 3 + 1)
+            if r > edge + 1:
+                c = bark[0]
+            elif r > edge:
+                c = bark[2] if x + y < 15 else bark[1]
+            else:
+                ring = r % 2
+                c = ramp[1] if ring < 0.75 else ramp[3] if ring < 1.4 else ramp[2]
+                if rnd.random() < 0.08:
+                    c = ramp[2]
+            t.set(x, y, c)
+    for i, (x, y) in enumerate(((8, 8), (9, 9), (10, 9), (11, 10), (12, 11), (13, 11), (14, 12))):
+        t.set(x, y, ramp[0])
+
+
 def stone(t, ramp, seed):
     """Rough cobble: blobs with dark seams."""
     rnd = random.Random(seed)
@@ -293,6 +346,16 @@ EMBLEMS = {
         '#..##..#',
         '###..###',
     ],
+    'forester_lodge': [  # a felling axe: the blade left, the eye and haft right
+        '##......',
+        '####.##.',
+        '#######.',
+        '####.##.',
+        '##...#..',
+        '.....#..',
+        '.....#..',
+        '.....#..',
+    ],
     'mine': [  # a pick
         '..####..',
         '.#..###.',
@@ -305,6 +368,9 @@ EMBLEMS = {
     ],
 }
 
+LODGE_BARK = R('#221a12', '#3e3427', '#54483a', '#6c604c')  # grey brown, weathered
+LODGE_WOOD = R('#4a3016', '#94683a', '#b4864e', '#ccA466')
+
 MATERIALS = {
     'town_hall': lambda t: planks(t, R('#5e4527', '#7f6037', '#a2824e', '#b99a62'), 1),
     'stockpile': lambda t: staves(t, R('#3c2a18', '#5a4026', '#6e5030', '#82623c'), 2),
@@ -312,6 +378,11 @@ MATERIALS = {
     'house': lambda t: bricks(t, R('#4e2418', '#7a3a26', '#94492e', '#ab5a3a'), hexc('#8c8478'), 4),
     'bakehouse': lambda t: limewash(t, R('#a9aeb2', '#cfd3d4', '#e2e5e4', '#f1f2ef'), R('#5e2c1c', '#8a4230', '#9c5038'), 11),
     'library': lambda t: shelves(t, R('#1e140c', '#32231a', '#443022', '#56402c', '#6a4f36'), 7),
+    'forester_lodge': {  # a log wall on the sides, a stump's rings on the top and bottom
+        'side': lambda t: log_wall(t, LODGE_BARK, R('#7a5a30', '#b08a50', '#d2b070'), 8),
+        'top': lambda t: end_grain(t, LODGE_WOOD, LODGE_BARK, 9),
+        'bottom': lambda t: end_grain(t, LODGE_WOOD, LODGE_BARK, 10),
+    },
     'mine': lambda t: stone(t, R('#2e2e30', '#555558', '#6e6e72', '#88888c', '#a0a0a4'), 6),
 }
 
@@ -320,7 +391,8 @@ def controller(name):
     out = {}
     for face in ('side', 'top', 'bottom'):
         t = Tex()
-        MATERIALS[name](t)
+        mat = MATERIALS[name]
+        (mat[face] if isinstance(mat, dict) else mat)(t)
         frame(t)
         if face != 'bottom':
             plaque(t, EMBLEMS[name])

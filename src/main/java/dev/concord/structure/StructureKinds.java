@@ -42,7 +42,11 @@ public final class StructureKinds {
     public static final StructureKind WORKSHOP = new StructureKind("workshop", dev.concord.block.WorkshopBlock.class,
             dev.concord.settlement.Workshops::isMachine, StructureKind.Room.ENCLOSED, Professions.WORKSHOP, true, true);
 
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP);
+    /** A forester's lodge: open-air like a farm, its stands on the ground marked round it. */
+    public static final StructureKind LODGE = new StructureKind("lodge", dev.concord.block.ForesterLodgeBlock.class, StructureKind.of(),
+            StructureKind.Room.NONE, Professions.FORESTER, true, true);
+
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

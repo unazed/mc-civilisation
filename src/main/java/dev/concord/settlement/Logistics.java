@@ -75,12 +75,19 @@ public final class Logistics {
 
     // ---- structures linked to each other ----
 
-    /** A settlement's worked structures, whose workers carry: farms, mines, workshops. */
+    /** A settlement's worked structures, whose workers carry: farms, mines, workshops, lodges. */
     public static List<BlockPos> worked(ServerLevel level, ConcordData data, Settlement s) {
         List<BlockPos> out = new ArrayList<>(Farms.farmsOf(level, data, s));
         out.addAll(Mines.minesOf(level, data, s));
         out.addAll(Workshops.workshopsOf(level, data, s));
+        out.addAll(Forests.lodgesOf(level, data, s));
         return out;
+    }
+
+    /** Whether a good is what a structure plants (a farm's seed, a lodge's sapling): kept for itself where structures supply themselves. */
+    public static boolean plants(ServerLevel level, BlockPos structure, String good) {
+        if (Forests.isLodge(level, structure)) return Forests.isSapling(good);
+        return Planting.isSeed(good);
     }
 
     /** Whether a structure is worked: a farm, a mine or a workshop. */
@@ -208,9 +215,9 @@ public final class Logistics {
     public static List<String> imports(ServerLevel level, ConcordData data, BlockPos structure) {
         if (Workshops.isWorkshop(level, structure)) return Workshops.imports(level, structure);
         if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock) return List.of(FOOD);
-        if (Farms.isFarm(level, structure)) {
+        if (Farms.isFarm(level, structure) || Forests.isLodge(level, structure)) {
             List<String> out = new ArrayList<>();
-            Planting.mix(level, data, structure).forEach((seed, pct) -> {
+            (Farms.isFarm(level, structure) ? Planting.mix(level, data, structure) : Forests.mix(level, data, structure)).forEach((seed, pct) -> {
                 if (pct > 0) out.add(seed);
             });
             return out;
@@ -228,6 +235,7 @@ public final class Logistics {
             return g != null && in.contains(g) && Groups.allowed(level, data, structure, g).contains(item) ? g : null;
         }
         if (Farms.isFarm(level, structure) && Planting.isSeed(item)) return item;
+        if (Forests.isLodge(level, structure) && Forests.isSapling(item)) return item;
         if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock
                 && Meals.points(level, new ItemStack(Planting.item(item))) > 0) return FOOD;
         return null;
@@ -325,6 +333,11 @@ public final class Logistics {
             dug.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
             return new ArrayList<>(dug);
         }
+        if (Forests.isLodge(level, farm)) {
+            java.util.Set<String> cut = new java.util.LinkedHashSet<>(Forests.goods(level, data, farm));
+            cut.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
+            return new ArrayList<>(cut);
+        }
         if (Workshops.isWorkshop(level, farm)) {
             java.util.Set<String> made = new java.util.LinkedHashSet<>(Workshops.exports(level, farm));
             made.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
@@ -366,7 +379,7 @@ public final class Logistics {
      */
     private static boolean wantsOwn(ServerLevel level, ConcordData data, Settlement s, BlockPos structure, String good) {
         if (structure == null || Workshops.isWorkshop(level, structure)) return false;
-        return selfSupplies(data, s) && Planting.isSeed(good);
+        return selfSupplies(data, s) && plants(level, structure, good);
     }
 
     /** A good's rules until the chief writes others: the structure keeps what it wants of its own, then each stockpile in order takes what's left. */
@@ -417,7 +430,7 @@ public final class Logistics {
     public static boolean keeps(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, String seed) {
         if (!selfSupplies(data, s)) return false;
         List<Distribution.Rule> own = data.rules(SettlementService.dimensionId(level), farm, seed);
-        if (own == null) return Planting.isSeed(seed);
+        if (own == null) return plants(level, farm, seed);
         for (Distribution.Rule r : own) if (r.to().equals(SELF)) return true;
         return false;
     }
@@ -500,6 +513,7 @@ public final class Logistics {
         dev.concord.block.FarmControllerBlock.sendView(player, level, p.farm(), true);
         Workshops.sendView(player, level, p.farm());
         dev.concord.block.MineBlock.sendView(player, level, p.farm(), true);
+        dev.concord.block.ForesterLodgeBlock.sendView(player, level, p.farm(), true);
     }
 
     // ---- hauls ----
@@ -596,12 +610,14 @@ public final class Logistics {
             open.put(id(c), sp.get());
             places.put(id(c), new Stop(c, at, new LinkedHashMap<>(), farm));
         }
-        boolean self = farm != null && hands && selfSupplies(data, s) && Farms.isFarm(level, farm);
+        boolean lodge = farm != null && Forests.isLodge(level, farm);
+        boolean self = farm != null && hands && selfSupplies(data, s) && (Farms.isFarm(level, farm) || lodge);
         java.util.Set<String> kept = new java.util.HashSet<>();
         if (self) {
-            for (String seed : Planting.seedsIn(load).keySet()) if (keeps(level, data, s, farm, seed)) kept.add(seed);
+            for (String seed : (lodge ? Forests.saplingsIn(load) : Planting.seedsIn(load)).keySet()) if (keeps(level, data, s, farm, seed)) kept.add(seed);
         }
-        Map<String, Long> keep = own != null ? own : self ? Planting.wanted(level, data, farm, kept) : Map.of();
+        Map<String, Long> keep = own != null ? own : !self ? Map.of()
+                : lodge ? Forests.wanted(level, data, farm, kept) : Planting.wanted(level, data, farm, kept);
         Map<String, Distribution.Tally> counts = new HashMap<>();
         Distribution.Plan plan = Distribution.plan(goods,
                 good -> farm == null ? defaults(false, good, order) : rules(level, data, s, farm, good, order),
@@ -725,7 +741,8 @@ public final class Logistics {
         for (BlockPos c : all) {
             List<dev.concord.network.AdminSnapshotPayload.Want> wants = new ArrayList<>();
             Map<String, Long> seeds = Farms.isFarm(level, c)
-                    ? Planting.wanted(level, data, c, new java.util.HashSet<>(Planting.mix(level, data, c).keySet())) : Map.of();
+                    ? Planting.wanted(level, data, c, new java.util.HashSet<>(Planting.mix(level, data, c).keySet()))
+                    : Forests.isLodge(level, c) ? Forests.wanted(level, data, c, new java.util.HashSet<>(Forests.mix(level, data, c).keySet())) : Map.of();
             for (String good : imports(level, data, c)) {
                 double amount;
                 String unit = "items";

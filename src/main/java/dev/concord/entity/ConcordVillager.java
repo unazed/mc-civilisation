@@ -92,7 +92,7 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         if (recordId != null) {
             net.minecraft.core.BlockPos w = ConcordData.get(sl.getServer()).villager(recordId)
                     .map(v -> dev.concord.settlement.Shifts.workingAt(sl, v)).orElse(null);
-            if (w != null && dev.concord.settlement.Farms.isFarm(sl, w)) {
+            if (w != null && (dev.concord.settlement.Farms.isFarm(sl, w) || dev.concord.settlement.Forests.isLodge(sl, w))) {
                 centre = w;
                 range = dev.concord.ConcordConfig.FARM_RANGE.get();
             }
@@ -124,9 +124,9 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
             ConcordData.get(sl.getServer()).villager(recordId).ifPresent(v -> {
                 net.minecraft.core.BlockPos w = dev.concord.settlement.Shifts.workingAt(sl, v);
                 int range = dev.concord.ConcordConfig.FARM_RANGE.get();
-                if (w != null && dev.concord.settlement.Farms.isFarm(sl, w)
-                        && !dev.concord.settlement.Stranded.is(v.id()) && blockPosition().distSqr(w) <= (double) range * range) {
-                    dev.concord.settlement.Labour.tend(sl, v);
+                if (w != null && !dev.concord.settlement.Stranded.is(v.id()) && blockPosition().distSqr(w) <= (double) range * range) {
+                    if (dev.concord.settlement.Farms.isFarm(sl, w)) dev.concord.settlement.Labour.tend(sl, v);
+                    else if (dev.concord.settlement.Forests.isLodge(sl, w)) dev.concord.settlement.Forests.tend(sl, v);
                 }
             });
         }

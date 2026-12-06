@@ -1,0 +1,167 @@
+{
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "minecraft:block/oak_log",
+    "bark": "minecraft:block/oak_log",
+    "cut": "minecraft:block/oak_log_top",
+    "leaves": "concord:block/coppice_stool/oak_leaves"
+  },
+  "elements": [
+    {
+      "from": [3, 0, 3],
+      "to": [13, 5, 13],
+      "faces": {
+        "north": {
+          "uv": [3, 11, 13, 16],
+          "texture": "#bark"
+        },
+        "south": {
+          "uv": [3, 11, 13, 16],
+          "texture": "#bark"
+        },
+        "east": {
+          "uv": [3, 11, 13, 16],
+          "texture": "#bark"
+        },
+        "west": {
+          "uv": [3, 11, 13, 16],
+          "texture": "#bark"
+        },
+        "up": {
+          "uv": [3, 3, 13, 13],
+          "texture": "#cut"
+        },
+        "down": {
+          "uv": [3, 3, 13, 13],
+          "texture": "#cut",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [2, 0, 5],
+      "to": [3, 1, 9],
+      "faces": {
+        "north": {
+          "uv": [13, 15, 14, 16],
+          "texture": "#bark"
+        },
+        "south": {
+          "uv": [2, 15, 3, 16],
+          "texture": "#bark"
+        },
+        "east": {
+          "uv": [7, 15, 11, 16],
+          "texture": "#bark"
+        },
+        "west": {
+          "uv": [5, 15, 9, 16],
+          "texture": "#bark"
+        },
+        "up": {
+          "uv": [2, 5, 3, 9],
+          "texture": "#bark"
+        },
+        "down": {
+          "uv": [2, 7, 3, 11],
+          "texture": "#bark",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [13, 0, 7],
+      "to": [14, 1, 11],
+      "faces": {
+        "north": {
+          "uv": [2, 15, 3, 16],
+          "texture": "#bark"
+        },
+        "south": {
+          "uv": [13, 15, 14, 16],
+          "texture": "#bark"
+        },
+        "east": {
+          "uv": [5, 15, 9, 16],
+          "texture": "#bark"
+        },
+        "west": {
+          "uv": [7, 15, 11, 16],
+          "texture": "#bark"
+        },
+        "up": {
+          "uv": [13, 7, 14, 11],
+          "texture": "#bark"
+        },
+        "down": {
+          "uv": [13, 5, 14, 9],
+          "texture": "#bark",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [7, 0, 2],
+      "to": [10, 1, 3],
+      "faces": {
+        "north": {
+          "uv": [6, 15, 9, 16],
+          "texture": "#bark"
+        },
+        "south": {
+          "uv": [7, 15, 10, 16],
+          "texture": "#bark"
+        },
+        "east": {
+          "uv": [13, 15, 14, 16],
+          "texture": "#bark"
+        },
+        "west": {
+          "uv": [2, 15, 3, 16],
+          "texture": "#bark"
+        },
+        "up": {
+          "uv": [7, 2, 10, 3],
+          "texture": "#bark"
+        },
+        "down": {
+          "uv": [7, 13, 10, 14],
+          "texture": "#bark",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [5, 0, 13],
+      "to": [9, 1, 14],
+      "faces": {
+        "north": {
+          "uv": [7, 15, 11, 16],
+          "texture": "#bark"
+        },
+        "south": {
+          "uv": [5, 15, 9, 16],
+          "texture": "#bark"
+        },
+        "east": {
+          "uv": [2, 15, 3, 16],
+          "texture": "#bark"
+        },
+        "west": {
+          "uv": [13, 15, 14, 16],
+          "texture": "#bark"
+        },
+        "up": {
+          "uv": [5, 13, 9, 14],
+          "texture": "#bark"
+        },
+        "down": {
+          "uv": [5, 2, 9, 3],
+          "texture": "#bark",
+          "cullface": "down"
+        }
+      }
+    }
+  ]
+}

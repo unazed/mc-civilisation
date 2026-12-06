@@ -24,6 +24,11 @@ public final class MarkTarget {
             if (Farms.isPlot(level, clicked.below()) && st.getCollisionShape(level, clicked).isEmpty()) return clicked.below().immutable();
             return clicked.relative(face);
         }
+        if (Forests.isLodge(level, controller)) {
+            if (Forests.isGround(st)) return clicked.immutable();
+            if (Forests.isGround(level.getBlockState(clicked.below())) && st.getCollisionShape(level, clicked).isEmpty()) return clicked.below().immutable();
+            return clicked.relative(face);
+        }
         if (st.getBlock() instanceof ControllerBlock || RoomCheck.isFurniture(level, clicked, st)) return clicked.immutable();
         return clicked.relative(face);
     }

@@ -48,7 +48,7 @@ public final class BuildingsPage implements Page {
     private static String status(BuildingView b) {
         String[] p = b.status().split("\\|");
         Object[] args = Arrays.copyOfRange(p, 1, p.length);
-        String key = "concord.building." + p[0] + (p[0].equals("house") && args.length > 2 || p[0].equals("farm") && args.length > 1 ? "_bad" : "");
+        String key = "concord.building." + p[0] + (p[0].equals("house") && args.length > 2 || (p[0].equals("farm") || p[0].equals("lodge")) && args.length > 1 ? "_bad" : "");
         return Component.translatable(key, args).getString();
     }
 

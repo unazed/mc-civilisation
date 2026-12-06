@@ -58,6 +58,8 @@ public final class Construction {
                     new Cost("#minecraft:beds", 1))),
             new Recipe("concord:farm", List.of(new Cost("#minecraft:planks", 7), new Cost("#minecraft:hoes", 1),
                     new Cost("minecraft:composter", 1))),
+            new Recipe("concord:forester_lodge", List.of(new Cost("#minecraft:logs", 6), new Cost("#minecraft:axes", 1),
+                    new Cost("minecraft:oak_sapling", 4))),
             new Recipe("concord:granary", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:barrel", 2),
                     new Cost("minecraft:hay_block", 1))),
             new Recipe("concord:workshop", List.of(new Cost("#minecraft:planks", 7), new Cost("minecraft:bricks", 4))),
@@ -158,7 +160,7 @@ public final class Construction {
     public static final List<String> GROUPS = List.of("buildings", "machines", "power", "heat", "water", "steam", "tools");
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
-            "buildings", List.of("concord:house", "concord:farm", "concord:granary", "concord:workshop", "concord:mine"),
+            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:granary", "concord:workshop", "concord:mine"),
             "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery"),
             "heat", List.of("concord:firebox", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),

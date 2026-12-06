@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "age=0,species=oak": {
+      "model": "concord:block/coppice_stool/oak_0"
+    },
+    "age=1,species=oak": {
+      "model": "concord:block/coppice_stool/oak_1"
+    },
+    "age=2,species=oak": {
+      "model": "concord:block/coppice_stool/oak_2"
+    },
+    "age=3,species=oak": {
+      "model": "concord:block/coppice_stool/oak_3"
+    },
+    "age=0,species=birch": {
+      "model": "concord:block/coppice_stool/birch_0"
+    },
+    "age=1,species=birch": {
+      "model": "concord:block/coppice_stool/birch_1"
+    },
+    "age=2,species=birch": {
+      "model": "concord:block/coppice_stool/birch_2"
+    },
+    "age=3,species=birch": {
+      "model": "concord:block/coppice_stool/birch_3"
+    },
+    "age=0,species=acacia": {
+      "model": "concord:block/coppice_stool/acacia_0"
+    },
+    "age=1,species=acacia": {
+      "model": "concord:block/coppice_stool/acacia_1"
+    },
+    "age=2,species=acacia": {
+      "model": "concord:block/coppice_stool/acacia_2"
+    },
+    "age=3,species=acacia": {
+      "model": "concord:block/coppice_stool/acacia_3"
+    },
+    "age=0,species=cherry": {
+      "model": "concord:block/coppice_stool/cherry_0"
+    },
+    "age=1,species=cherry": {
+      "model": "concord:block/coppice_stool/cherry_1"
+    },
+    "age=2,species=cherry": {
+      "model": "concord:block/coppice_stool/cherry_2"
+    },
+    "age=3,species=cherry": {
+      "model": "concord:block/coppice_stool/cherry_3"
+    }
+  }
+}

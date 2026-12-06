@@ -68,6 +68,8 @@ public final class ConcordData extends SavedData {
         Map<Long, String> recipes;
         /** A workshop's lines as the chief drew them (null: left to itself). */
         List<dev.concord.sim.process.Flow.Line> flowLines;
+        /** A forester's lodge's coppiced species (sapling ids; null or empty: every tree is felled). */
+        java.util.Set<String> coppice;
 
         boolean hasMarks() {
             return marks != null && !marks.isEmpty();
@@ -77,7 +79,7 @@ public final class ConcordData extends SavedData {
             return !hasMarks() && name.isEmpty() && workplace == null && mix == null && links == null
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
-                    && (recipes == null || recipes.isEmpty()) && flowLines == null;
+                    && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty());
         }
     }
 
@@ -594,6 +596,26 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A forester's lodge's coppiced species (sapling ids); empty: every tree is felled. */
+    public java.util.Set<String> coppice(String dimension, BlockPos lodge) {
+        Kept k = kept(dimension, lodge);
+        return k == null || k.coppice == null ? java.util.Set.of() : java.util.Set.copyOf(k.coppice);
+    }
+
+    /** Sets whether a species is coppiced at a lodge. */
+    public void setCoppice(String dimension, BlockPos lodge, String sapling, boolean on) {
+        if (on) {
+            Kept k = keep(dimension, lodge);
+            if (k.coppice == null) k.coppice = new java.util.TreeSet<>();
+            k.coppice.add(sapling);
+        } else {
+            Kept k = kept(dimension, lodge);
+            if (k == null || k.coppice == null || !k.coppice.remove(sapling)) return;
+            tidy(dimension, lodge);
+        }
+        setDirty();
+    }
+
     /** A mine's target in units a day, or empty: the chief hasn't set one (one novice's day, Mines.target). */
     public Optional<Double> mineTarget(String dimension, BlockPos mine) {
         Kept k = kept(dimension, mine);
@@ -998,7 +1020,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1088,6 +1110,13 @@ public final class ConcordData extends SavedData {
                 f.put("items", its);
                 lists.add(f);
             });
+            if (k.coppice != null) for (String sapling : k.coppice) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("lodge", pos);
+                m.putString("sapling", sapling);
+                cop.add(m);
+            }
             if (k.mineTarget != null) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1155,6 +1184,7 @@ public final class ConcordData extends SavedData {
         tag.put("linkSent", sentList);
         tag.put("allowed", lists);
         tag.put("mineTargets", mt);
+        tag.put("coppice", cop);
         tag.put("plans", pl);
         tag.put("workshopRecipes", rc);
         tag.put("workshopLines", flows);
@@ -1322,6 +1352,12 @@ public final class ConcordData extends SavedData {
                 ls.add(new dev.concord.sim.process.Flow.Line(l.getString("from"), l.getString("to"), l.getString("item")));
             }
             data.keep(m.getString("dimension"), m.getLong("workshop")).flowLines = ls;
+        }
+        for (Tag t : tag.getList("coppice", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            Kept k = data.keep(m.getString("dimension"), m.getLong("lodge"));
+            if (k.coppice == null) k.coppice = new java.util.TreeSet<>();
+            k.coppice.add(m.getString("sapling"));
         }
         for (Tag t : tag.getList("mineTargets", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

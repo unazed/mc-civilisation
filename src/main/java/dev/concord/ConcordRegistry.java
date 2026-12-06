@@ -218,6 +218,24 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .pushReaction(PushReaction.BLOCK)));
 
+    public static final DeferredBlock<dev.concord.block.ForesterLodgeBlock> FORESTER_LODGE = BLOCKS.register("forester_lodge",
+            () -> new dev.concord.block.ForesterLodgeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    /** A coppiced tree's stump growing back (forestry): no item, a forester leaves it. */
+    public static final DeferredBlock<dev.concord.block.CoppiceStoolBlock> COPPICE_STOOL = BLOCKS.register("coppice_stool",
+            () -> new dev.concord.block.CoppiceStoolBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.0f)
+                    .sound(SoundType.WOOD)
+                    .noCollission()
+                    .noOcclusion()
+                    .randomTicks()
+                    .pushReaction(PushReaction.DESTROY)));
+
     public static final DeferredBlock<dev.concord.block.StudyDeskBlock> STUDY_DESK = BLOCKS.register("study_desk",
             () -> new dev.concord.block.StudyDeskBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
@@ -416,6 +434,8 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<BlockItem> FARM_ITEM = ITEMS.registerSimpleBlockItem("farm", FARM);
 
+    public static final DeferredItem<BlockItem> FORESTER_LODGE_ITEM = ITEMS.registerSimpleBlockItem("forester_lodge", FORESTER_LODGE);
+
     public static final DeferredItem<BlockItem> STOCKPILE_ITEM = ITEMS.registerSimpleBlockItem("stockpile", STOCKPILE);
 
     public static final DeferredItem<BlockItem> GRANARY_ITEM = ITEMS.registerSimpleBlockItem("granary", GRANARY);
@@ -539,6 +559,7 @@ public final class ConcordRegistry {
                         out.accept(STOCKPILE_ITEM);
                         out.accept(HOUSE_ITEM);
                         out.accept(FARM_ITEM);
+                        out.accept(FORESTER_LODGE_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
                         out.accept(QUERN_ITEM);

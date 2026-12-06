@@ -13,14 +13,14 @@ class TechsTest {
     @Test
     void onlyTheRootIsAvailableAtFirst() {
         assertEquals(List.of(Techs.WORKBENCH), Techs.available(Set.of()));
-        assertEquals(List.of(Techs.MILLWRIGHTING, Techs.FIRE, Techs.AGRICULTURE, Techs.PLUMBING, Techs.MINING), Techs.available(Set.of("workbench")));
-        assertEquals(List.of(Techs.MILLWRIGHTING, Techs.FIRE, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.PLUMBING, Techs.MINING),
+        assertEquals(List.of(Techs.MILLWRIGHTING, Techs.FIRE, Techs.AGRICULTURE, Techs.PLUMBING, Techs.MINING, Techs.FORESTRY), Techs.available(Set.of("workbench")));
+        assertEquals(List.of(Techs.MILLWRIGHTING, Techs.FIRE, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.PLUMBING, Techs.MINING, Techs.FORESTRY),
                 Techs.available(Set.of("workbench", "agriculture")));
         // Baking needs fire as well as farming; pumps need a shaft as well as pipes.
-        assertEquals(List.of(Techs.WINDMILLS, Techs.GEARING, Techs.ROPE_DRIVES, Techs.FIRE, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.PLUMBING, Techs.MINING),
+        assertEquals(List.of(Techs.WINDMILLS, Techs.GEARING, Techs.ROPE_DRIVES, Techs.FIRE, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.PLUMBING, Techs.MINING, Techs.FORESTRY),
                 Techs.available(Set.of("workbench", "agriculture", "millwrighting")));
         assertEquals(List.of(Techs.WINDMILLS, Techs.GEARING, Techs.ROPE_DRIVES, Techs.FORCED_DRAUGHT, Techs.GRANARY, Techs.LOGISTICS, Techs.IRRIGATION, Techs.BAKING,
-                Techs.PUMPS, Techs.MINING), Techs.available(Set.of("workbench", "agriculture", "millwrighting", "fire", "plumbing")));
+                Techs.PUMPS, Techs.MINING, Techs.FORESTRY), Techs.available(Set.of("workbench", "agriculture", "millwrighting", "fire", "plumbing")));
         Set<String> all = new java.util.HashSet<>();
         for (Techs.Tech t : Techs.ALL) all.add(t.id());
         assertTrue(Techs.available(all).isEmpty());

@@ -181,6 +181,13 @@ public final class Economy {
         f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.MINER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
+    /** A forester worked a lodge for some ticks: its day is logged as a farm's is, its timber as the crops. */
+    public static void forestWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos lodge, long ticks) {
+        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(lodge.asLong(), k -> new FarmDay());
+        f.ticks += ticks;
+        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.FORESTER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
+    }
+
     /**
      * A workshop's machines made so many of a product (flour milled, bread baked). The standard
      * work behind them is their share of the workers' hours, as a harvest's load is of a farm's.

@@ -90,6 +90,9 @@ public final class Marking {
         if (Farms.isFarm(level, controller)) {
             return Optional.of(Farms.space(level, controller));
         }
+        if (Forests.isLodge(level, controller)) {
+            return Optional.of(Forests.space(level, controller));
+        }
         ConcordData data = ConcordData.get(level.getServer());
         if (level.getBlockState(controller).getBlock() instanceof TownHallBlock
                 && data.settlementAtHall(SettlementService.dimensionId(level), controller).isEmpty()) {
@@ -130,7 +133,7 @@ public final class Marking {
         List<Box> saved = ConcordData.get(level.getServer()).marks(dim, controller);
         // Nothing saved (e.g. founded before working spaces existed): start from the whole room.
         List<Box> start = !saved.isEmpty() ? saved
-                : Farms.isFarm(level, controller) ? List.of() // a farm's plots are always chosen by hand
+                : Farms.isFarm(level, controller) || Forests.isLodge(level, controller) ? List.of() // a farm's plots and a wood's ground are always chosen by hand
                 : defaultWorking(level, controller, room.get());
         tool.set(ConcordRegistry.BOUND_CONTROLLER.get(), GlobalPos.of(level.dimension(), controller.immutable()));
         tool.set(ConcordRegistry.MARK_DRAFT.get(), List.copyOf(start));
@@ -214,7 +217,20 @@ public final class Marking {
         }
         boolean farm = Farms.isFarm(level, controller);
         List<Box> merged;
-        if (farm) {
+        if (Forests.isLodge(level, controller)) {
+            // Saved as a farm's are; stands a tree has grown round can't always be got to, so
+            // they're shown rather than refused.
+            merged = farmBoxes(room.get(), draft, Farms.range(controller), Farms.claim(level, controller));
+            data.setMarks(dim, controller, merged);
+            Forests.forget(level, controller);
+            java.util.Set<Long> unreachable = Forests.unreachable(level, data, controller);
+            if (!unreachable.isEmpty()) {
+                List<BlockPos> show = new ArrayList<>();
+                for (long p : unreachable) show.add(Farms.unpack(p));
+                PacketDistributor.sendToPlayer(player, new dev.concord.network.HighlightPayload(show, true));
+                player.displayClientMessage(Component.translatable("concord.mark.lodge_unreachable", unreachable.size()), true);
+            }
+        } else if (farm) {
             // Every plot must be walkable-to from the top of the controller.
             java.util.Set<Long> unreachable = Farms.findUnreachable(level, controller, RoomBoxes.clip(room.get(), draft));
             if (!unreachable.isEmpty()) {
@@ -297,7 +313,7 @@ public final class Marking {
 
     private static void sync(ServerPlayer player, ServerLevel level, BlockPos controller, Set<Long> room) {
         String dim = SettlementService.dimensionId(level);
-        List<Box> range = Farms.isFarm(level, controller) ? List.of(Farms.range(controller)) : List.of();
+        List<Box> range = Farms.isFarm(level, controller) || Forests.isLodge(level, controller) ? List.of(Farms.range(controller)) : List.of();
         PacketDistributor.sendToPlayer(player, new MarksPayload(dim, controller,
                 ConcordData.get(level.getServer()).marks(dim, controller), new ArrayList<>(room), range));
     }

@@ -1,0 +1,73 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:oak_sapling",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "concord:coppice_stool",
+                  "properties": {
+                    "species": "oak"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:birch_sapling",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "concord:coppice_stool",
+                  "properties": {
+                    "species": "birch"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:acacia_sapling",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "concord:coppice_stool",
+                  "properties": {
+                    "species": "acacia"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:cherry_sapling",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "concord:coppice_stool",
+                  "properties": {
+                    "species": "cherry"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "concord:blocks/coppice_stool"
+}

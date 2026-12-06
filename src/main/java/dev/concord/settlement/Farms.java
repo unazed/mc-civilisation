@@ -160,6 +160,12 @@ public final class Farms {
      * whole batch at once rather than for one spot of one plot.
      */
     public static Set<Long> findUnreachable(ServerLevel level, BlockPos controller, Set<Long> plots) {
+        return findUnreachable(level, controller, plots, Farms::destination);
+    }
+
+    /** As above for places with their own stand spots (a lodge's stands). */
+    public static Set<Long> findUnreachable(ServerLevel level, BlockPos controller, Set<Long> plots,
+                                            java.util.function.BiFunction<Level, BlockPos, Access.Destination> destinationOf) {
         Set<Long> bad = new HashSet<>();
         if (plots.isEmpty()) return bad;
         BlockPos top = start(controller);
@@ -176,7 +182,7 @@ public final class Farms {
         order.sort(Comparator.comparingDouble(p -> unpack(p).distSqr(top)));
         Map<Long, List<BlockPos>> spotsOf = new LinkedHashMap<>();
         for (long p : order) {
-            Access.Destination d = destination(level, unpack(p));
+            Access.Destination d = destinationOf.apply(level, unpack(p));
             if (d == null) {
                 bad.add(p);
                 continue;
@@ -251,7 +257,7 @@ public final class Farms {
         REACH.entrySet().removeIf(e -> e.getKey().startsWith(dim) && near(e.getValue().controller(), pos));
     }
 
-    private static boolean near(BlockPos controller, BlockPos pos) {
+    static boolean near(BlockPos controller, BlockPos pos) {
         Box r = range(controller);
         int m = TOUCH_MARGIN;
         return pos.getX() >= r.minX() - m && pos.getX() <= r.maxX() + m && pos.getY() >= r.minY() - m && pos.getY() <= r.maxY() + m

@@ -105,6 +105,7 @@ public final class ConcordNetwork {
                         case "farm" -> dev.concord.block.FarmControllerBlock.sendView(player, level, payload.pos(), true);
                         case "workshop" -> dev.concord.settlement.Workshops.sendView(player, level, payload.pos());
                         case "mine" -> dev.concord.block.MineBlock.sendView(player, level, payload.pos(), true);
+                        case "forest" -> dev.concord.block.ForesterLodgeBlock.sendView(player, level, payload.pos(), true);
                         case "test" -> dev.concord.power.TestBench.sendView(player, level, payload.pos());
                         case "source" -> dev.concord.block.TestSources.sendView(player, level, payload.pos());
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
@@ -178,6 +179,11 @@ public final class ConcordNetwork {
         registrar.playToServer(MinePayload.TYPE, MinePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Mines.act(player, payload);
+                }));
+
+        registrar.playToServer(ForestPayload.TYPE, ForestPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Forests.act(player, payload);
                 }));
 
         registrar.playToServer(PlanPayload.TYPE, PlanPayload.STREAM_CODEC,
@@ -329,6 +335,9 @@ public final class ConcordNetwork {
 
         registrar.playToClient(MineViewPayload.TYPE, MineViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openMine(payload)));
+
+        registrar.playToClient(ForestViewPayload.TYPE, ForestViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openForest(payload)));
 
         registrar.playToClient(WorkshopViewPayload.TYPE, WorkshopViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openWorkshop(payload)));
