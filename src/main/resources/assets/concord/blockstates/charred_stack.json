@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "yields=false": {
+      "model": "concord:block/charred_stack"
+    },
+    "yields=true": {
+      "model": "concord:block/charred_stack"
+    }
+  }
+}

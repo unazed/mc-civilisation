@@ -21,6 +21,8 @@
     "concord:joinery_gearbox",
     "concord:joinery_rope_pulley",
     "concord:forester_lodge",
+    "concord:clamp_stake",
+    "concord:charred_stack",
     "concord:coppice_stool"
   ]
 }

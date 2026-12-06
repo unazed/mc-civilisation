@@ -81,6 +81,7 @@ public final class Logistics {
         out.addAll(Mines.minesOf(level, data, s));
         out.addAll(Workshops.workshopsOf(level, data, s));
         out.addAll(Forests.lodgesOf(level, data, s));
+        out.addAll(Clamps.clampsOf(level, data, s));
         return out;
     }
 
@@ -215,6 +216,7 @@ public final class Logistics {
     public static List<String> imports(ServerLevel level, ConcordData data, BlockPos structure) {
         if (Workshops.isWorkshop(level, structure)) return Workshops.imports(level, structure);
         if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock) return List.of(FOOD);
+        if (Clamps.isClamp(level, structure)) return Clamps.imports(level, data, structure);
         if (Farms.isFarm(level, structure) || Forests.isLodge(level, structure)) {
             List<String> out = new ArrayList<>();
             (Farms.isFarm(level, structure) ? Planting.mix(level, data, structure) : Forests.mix(level, data, structure)).forEach((seed, pct) -> {
@@ -236,6 +238,7 @@ public final class Logistics {
         }
         if (Farms.isFarm(level, structure) && Planting.isSeed(item)) return item;
         if (Forests.isLodge(level, structure) && Forests.isSapling(item)) return item;
+        if (Clamps.isClamp(level, structure) && Clamps.imports(level, data, structure).contains(item)) return item;
         if (level.getBlockState(structure).getBlock() instanceof dev.concord.block.TownHallBlock
                 && Meals.points(level, new ItemStack(Planting.item(item))) > 0) return FOOD;
         return null;
@@ -336,6 +339,7 @@ public final class Logistics {
             cut.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
             return new ArrayList<>(cut);
         }
+        if (Clamps.isClamp(level, farm)) return Clamps.goods(level, data, farm);
         if (Workshops.isWorkshop(level, farm)) {
             java.util.Set<String> made = new java.util.LinkedHashSet<>(Workshops.exports(level, farm));
             made.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
@@ -512,6 +516,7 @@ public final class Logistics {
         Workshops.sendView(player, level, p.farm());
         dev.concord.block.MineBlock.sendView(player, level, p.farm(), true);
         dev.concord.block.ForesterLodgeBlock.sendView(player, level, p.farm(), true);
+        dev.concord.block.ClampStakeBlock.sendView(player, level, p.farm(), true);
     }
 
     // ---- hauls ----
@@ -754,6 +759,8 @@ public final class Logistics {
                     unit = "servings";
                 } else if (Workshops.isWorkshop(level, c)) {
                     amount = Workshops.importRoom(level, data, c, good);
+                } else if (Clamps.isClamp(level, c)) {
+                    amount = good.equals(Clamps.imports(level, data, c).get(0)) ? Clamps.missing(level, data, c).size() : 0;
                 } else {
                     amount = seeds.getOrDefault(good, 0L);
                 }

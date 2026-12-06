@@ -36,6 +36,7 @@ public final class Professions {
                 case "miner" -> Works.MINING;
                 case "workshop" -> Works.CARRYING;
                 case "forester" -> Works.FORESTRY;
+                case "collier" -> Works.CHARRING;
                 default -> Works.FARMING;
             };
         }
@@ -53,7 +54,8 @@ public final class Professions {
     /** Forestry: felling, coppicing and planting at a lodge, by day; heavy, and a little more tiring than farming. */
     public static final Profession FORESTER = new Profession("forester", "forest", "lodge", true, false, 6, 18, 0xFF7FA05A, 1.1);
 
-    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER, FORESTER);
+    public static final Profession COLLIER = new Profession("collier", "clamp", "clamp", true, false, 6, 18, 0xFF8A8A8A, 1.1);
+    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER, FORESTER, COLLIER);
 
     public static Profession byId(String id) {
         for (Profession p : ALL) if (p.id().equals(id)) return p;

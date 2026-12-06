@@ -46,7 +46,9 @@ public final class StructureKinds {
     public static final StructureKind LODGE = new StructureKind("lodge", dev.concord.block.ForesterLodgeBlock.class, StructureKind.of(),
             StructureKind.Room.NONE, Professions.FORESTER, true, true);
 
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE);
+    public static final StructureKind CLAMP = new StructureKind("clamp", dev.concord.block.ClampStakeBlock.class, StructureKind.of(),
+            StructureKind.Room.NONE, Professions.COLLIER, true, true);
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

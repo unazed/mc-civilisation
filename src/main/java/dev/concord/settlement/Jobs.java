@@ -86,6 +86,7 @@ public final class Jobs {
             int n = Forests.wanted(level, data, l);
             if (n > 0) want.put(l, n);
         }
+        for (BlockPos c : Clamps.clampsOf(level, data, s)) want.put(c, Clamps.wanted(level, data, c));
         for (BlockPos d : Research.desks(level, data, s)) want.put(d, 1);
         return want;
     }
@@ -116,6 +117,7 @@ public final class Jobs {
         ours.addAll(Mines.minesOf(level, data, s));
         ours.addAll(Workshops.workshopsOf(level, data, s));
         ours.addAll(Forests.lodgesOf(level, data, s));
+        ours.addAll(Clamps.clampsOf(level, data, s));
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
             if (w != null && ours.contains(w)) WorkPlan.worked(level, data, s, v, w, dev.concord.TickSchedule.PASS_TICKS);

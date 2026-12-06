@@ -200,6 +200,7 @@ public final class TickSchedule {
         });
         part("stranded", () -> Stranded.tick(level, data, s));
         part("jobs", () -> Jobs.tick(level, data, s));
+        part("clamps", () -> dev.concord.settlement.Clamps.tick(level, data, s));
         part("walking", () -> Walking.tick(level, data, s));
         part("productivity", () -> Productivity.update(level, data, s, homes[0]));
     }

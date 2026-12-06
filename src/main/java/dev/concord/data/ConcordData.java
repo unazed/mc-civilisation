@@ -70,6 +70,8 @@ public final class ConcordData extends SavedData {
         List<dev.concord.sim.process.Flow.Line> flowLines;
         /** A forester's lodge's coppiced species (sapling ids; null or empty: every tree is felled). */
         java.util.Set<String> coppice;
+        /** A charcoal clamp's burn (null: never lit). */
+        dev.concord.sim.Charring.Clamp clamp;
 
         boolean hasMarks() {
             return marks != null && !marks.isEmpty();
@@ -79,7 +81,8 @@ public final class ConcordData extends SavedData {
             return !hasMarks() && name.isEmpty() && workplace == null && mix == null && links == null
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
-                    && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty());
+                    && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
+                    && clamp == null;
         }
     }
 
@@ -616,6 +619,17 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A charcoal clamp's burn (NONE: never lit). */
+    public dev.concord.sim.Charring.Clamp clamp(String dimension, BlockPos stake) {
+        Kept k = kept(dimension, stake);
+        return k == null || k.clamp == null ? dev.concord.sim.Charring.Clamp.NONE : k.clamp;
+    }
+
+    public void setClamp(String dimension, BlockPos stake, dev.concord.sim.Charring.Clamp clamp) {
+        keep(dimension, stake).clamp = clamp;
+        setDirty();
+    }
+
     /** A mine's target in units a day, or empty: the chief hasn't set one (one novice's day, Mines.target). */
     public Optional<Double> mineTarget(String dimension, BlockPos mine) {
         Kept k = kept(dimension, mine);
@@ -1020,7 +1034,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1117,6 +1131,19 @@ public final class ConcordData extends SavedData {
                 m.putString("sapling", sapling);
                 cop.add(m);
             }
+            if (k.clamp != null) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("stake", pos);
+                ListTag kinds = new ListTag();
+                for (String log : k.clamp.kinds()) kinds.add(net.minecraft.nbt.StringTag.valueOf(log));
+                m.put("kinds", kinds);
+                m.putLong("since", k.clamp.since());
+                m.putLong("watched", k.clamp.watched());
+                m.putInt("logs", k.clamp.logs());
+                m.putLong("outAt", k.clamp.outAt());
+                clamps.add(m);
+            }
             if (k.mineTarget != null) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1185,6 +1212,7 @@ public final class ConcordData extends SavedData {
         tag.put("allowed", lists);
         tag.put("mineTargets", mt);
         tag.put("coppice", cop);
+        tag.put("clamps", clamps);
         tag.put("plans", pl);
         tag.put("workshopRecipes", rc);
         tag.put("workshopLines", flows);
@@ -1358,6 +1386,13 @@ public final class ConcordData extends SavedData {
             Kept k = data.keep(m.getString("dimension"), m.getLong("lodge"));
             if (k.coppice == null) k.coppice = new java.util.TreeSet<>();
             k.coppice.add(m.getString("sapling"));
+        }
+        for (Tag t : tag.getList("clamps", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            List<String> kinds = new ArrayList<>();
+            for (Tag x : m.getList("kinds", Tag.TAG_STRING)) kinds.add(x.getAsString());
+            data.keep(m.getString("dimension"), m.getLong("stake")).clamp = new dev.concord.sim.Charring.Clamp(List.copyOf(kinds),
+                    m.getLong("since"), m.getLong("watched"), m.getInt("logs"), m.getLong("outAt"));
         }
         for (Tag t : tag.getList("mineTargets", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

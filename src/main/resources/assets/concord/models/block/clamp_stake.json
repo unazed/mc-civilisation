@@ -1,0 +1,101 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "concord:block/clamp_stake_side",
+    "side": "concord:block/clamp_stake_side",
+    "ends": "concord:block/clamp_stake_ends"
+  },
+  "elements": [
+    {
+      "from": [6, 0, 6],
+      "to": [10, 16, 10],
+      "faces": {
+        "north": {
+          "uv": [0, 0, 4, 16],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [4, 0, 8, 16],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [8, 0, 12, 16],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [12, 0, 16, 16],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [6, 3, 10, 7],
+          "texture": "#ends"
+        },
+        "down": {
+          "uv": [11, 3, 15, 7],
+          "texture": "#ends",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [5.5, 4.5, 5.5],
+      "to": [10.5, 6.5, 10.5],
+      "faces": {
+        "north": {
+          "uv": [0, 0, 5, 2],
+          "texture": "#ends"
+        },
+        "east": {
+          "uv": [5, 0, 10, 2],
+          "texture": "#ends"
+        },
+        "south": {
+          "uv": [10, 0, 15, 2],
+          "texture": "#ends"
+        },
+        "west": {
+          "uv": [0, 0, 5, 2],
+          "texture": "#ends"
+        },
+        "up": {
+          "uv": [0, 2, 5, 7],
+          "texture": "#ends"
+        },
+        "down": {
+          "uv": [0, 2, 5, 7],
+          "texture": "#ends"
+        }
+      }
+    },
+    {
+      "from": [5.5, 12, 5.5],
+      "to": [10.5, 14, 10.5],
+      "faces": {
+        "north": {
+          "uv": [5, 0, 10, 2],
+          "texture": "#ends"
+        },
+        "east": {
+          "uv": [10, 0, 15, 2],
+          "texture": "#ends"
+        },
+        "south": {
+          "uv": [0, 0, 5, 2],
+          "texture": "#ends"
+        },
+        "west": {
+          "uv": [5, 0, 10, 2],
+          "texture": "#ends"
+        },
+        "up": {
+          "uv": [0, 2, 5, 7],
+          "texture": "#ends"
+        },
+        "down": {
+          "uv": [0, 2, 5, 7],
+          "texture": "#ends"
+        }
+      }
+    }
+  ]
+}

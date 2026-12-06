@@ -44,6 +44,7 @@ public final class SettlementIntegrity {
                 Homes.touched(sl, event.getPos(), event.getState());
                 Farms.touched(sl, event.getPos(), event.getState());
                 Forests.touched(sl, event.getPos());
+                Clamps.touched(sl, event.getPos());
             }
         }
     }
@@ -63,6 +64,7 @@ public final class SettlementIntegrity {
                 Homes.touched(sl, event.getPos(), event.getPlacedBlock());
                 Farms.touched(sl, event.getPos(), event.getPlacedBlock());
                 Forests.touched(sl, event.getPos());
+                Clamps.touched(sl, event.getPos());
             }
         }
     }

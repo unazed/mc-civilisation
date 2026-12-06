@@ -20,7 +20,7 @@ Workbench
 ├─ Plumbing ── + Millwrighting → Pumps ─┬─ Well Sinking
 │                                       └─ + Fire → Steam ── + Gearing → Steam Engines ── Condensing
 ├─ Mining ── + Millwrighting → Stamping
-└─ Forestry
+└─ Forestry ── + Fire → Charcoal Burning
 ```
 
 ## Ages
@@ -29,7 +29,8 @@ The owner's call (2026-12-06, going back on "no ages"): the web is shown a tab a
 the work (`Techs.Age`, `Techs.age`). Labels, not gates: a tech is researchable whenever what it
 needs is. The point is to see there's enough to do in each before the next kind of power.
 
-- Hand & Hearth: Workbench, Agriculture, Granary, Logistics, Irrigation, Fire, Baking, Mining, Forestry.
+- Hand & Hearth: Workbench, Agriculture, Granary, Logistics, Irrigation, Fire, Baking, Mining, Forestry,
+  Charcoal Burning.
 - Water & Wind: Millwrighting, Windmills, Gearing, Joinery, Forced Draught, Plumbing, Pumps,
   Stamping, Timekeeping (the clock's escapement, c. 1300).
 - Steam: Steam, Steam Engines, Condensing, Rope Drives (mill rope drives are 1850s on), Well Sinking.

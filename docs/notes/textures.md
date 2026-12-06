@@ -28,6 +28,22 @@ changed into `src/main/resources/assets/concord/textures`.
   script prints each age's bounds. The item icon is a flat oak stool in leaf. The sheet `_forestry.png` has the
   lodge, all 16 states ray traced (tinted with plains, birch and savanna colours), and a row for scale: an oak
   log, an oak sapling, oak and birch stools grown, a birch sapling and a fresh oak stool.
+- `tools/textures/charcoal.py`: the charcoal clamp's two blocks, with their models, blockstates and item models
+  (written by the script into a folder that mirrors `assets/concord`, so copy them too). The clamp stake (the
+  collier's motty peg) is a 4 × 4 post the block's height ([6, 0, 6] to [10, 16, 10]) of rough grey-brown barked
+  pole (blocks.py's lodge bark), its foot charred, with two hemp lashings (rope_drive.py's hemp) 0.5 px proud and
+  2 px tall at y 4.5 and 12 ([5.5, y, 5.5] to [10.5, y + 2, 10.5]); the top an axe cut, pale wood in a bark rim.
+  `lit=true` is `clamp_stake_lit`: blackened all over, the lashings scorched, ember cracks (blocks.py's flame)
+  across the grain at the foot (hottest) and a few at the top, and the top glowing. `clamp_stake_side` is four
+  4 px strips, one a face (north, east, south, west), rows heights, so the bark runs on round the corners;
+  `clamp_stake_ends` is an atlas (`ENDS`: the lashing's side and ledge, the top, the foot). The item is the unlit
+  block model, the gui scale raised to 0.8 so the post fills the slot. The charred stack is a `cube_column`, a
+  log turned to charcoal: `charred_stack` slightly warm black, streaked along the grain, split by fissures into
+  bands, each cracked across into blocks 4 to 7 px tall whose top edges catch a silver lip at the lit end;
+  `charred_stack_top` two rings standing proud (silver top left, grey the rest) round a black heart, four radial
+  checks out to a charred bark rim. Both states of `yields` use the one model. The sheet `_charcoal.png` traces
+  the stake both ways and from behind, the stack beside an oak log, a coal block, basalt and vanilla's charcoal,
+  a clamp cut open round a lit stake, and a line of all of them for scale.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.

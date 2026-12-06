@@ -25,7 +25,8 @@ public final class Works {
     public static final Work CARRYING = new Work("carrying", true);
     public static final Work FORESTRY = new Work("forestry", true);
 
-    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY);
+    public static final Work CHARRING = new Work("charring", true);
+    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING);
 
     public static Work of(String id) {
         for (Work w : ALL) if (w.id().equals(id)) return w;

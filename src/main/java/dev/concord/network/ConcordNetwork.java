@@ -106,6 +106,7 @@ public final class ConcordNetwork {
                         case "workshop" -> dev.concord.settlement.Workshops.sendView(player, level, payload.pos());
                         case "mine" -> dev.concord.block.MineBlock.sendView(player, level, payload.pos(), true);
                         case "forest" -> dev.concord.block.ForesterLodgeBlock.sendView(player, level, payload.pos(), true);
+                        case "clamp" -> dev.concord.block.ClampStakeBlock.sendView(player, level, payload.pos(), true);
                         case "test" -> dev.concord.power.TestBench.sendView(player, level, payload.pos());
                         case "source" -> dev.concord.block.TestSources.sendView(player, level, payload.pos());
                         case "house" -> dev.concord.block.HouseBlock.sendView(player, level, payload.pos(), true);
@@ -338,6 +339,8 @@ public final class ConcordNetwork {
 
         registrar.playToClient(ForestViewPayload.TYPE, ForestViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openForest(payload)));
+        registrar.playToClient(ClampViewPayload.TYPE, ClampViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openClamp(payload)));
 
         registrar.playToClient(WorkshopViewPayload.TYPE, WorkshopViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openWorkshop(payload)));

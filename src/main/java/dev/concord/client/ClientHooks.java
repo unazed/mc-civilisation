@@ -153,6 +153,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openClamp(dev.concord.network.ClampViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof ClampScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("clamp", payload.pos())) {
+            mc.setScreen(new ClampScreen(payload));
+        }
+    }
+
     public static void openGranary(dev.concord.network.GranaryViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof GranaryScreen open && open.pos().equals(payload.pos())) {

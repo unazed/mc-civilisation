@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "concord:block/clamp_stake"
+    },
+    "lit=true": {
+      "model": "concord:block/clamp_stake_lit"
+    }
+  }
+}

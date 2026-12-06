@@ -225,6 +225,23 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .pushReaction(PushReaction.BLOCK)));
 
+    /** A charcoal clamp's stake, its controller (charcoal burning). */
+    public static final DeferredBlock<dev.concord.block.ClampStakeBlock> CLAMP_STAKE = BLOCKS.register("clamp_stake",
+            () -> new dev.concord.block.ClampStakeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.5f, 3.0f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.BLOCK)));
+
+    /** A log charred in a clamp: broken, a charcoal if it yields. No item: a clamp makes them. */
+    public static final DeferredBlock<dev.concord.block.CharredStackBlock> CHARRED_STACK = BLOCKS.register("charred_stack",
+            () -> new dev.concord.block.CharredStackBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(0.8f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.DESTROY)));
+
     /** A coppiced tree's stump growing back (forestry): no item, a forester leaves it. */
     public static final DeferredBlock<dev.concord.block.CoppiceStoolBlock> COPPICE_STOOL = BLOCKS.register("coppice_stool",
             () -> new dev.concord.block.CoppiceStoolBlock(BlockBehaviour.Properties.of()
@@ -435,6 +452,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> FARM_ITEM = ITEMS.registerSimpleBlockItem("farm", FARM);
 
     public static final DeferredItem<BlockItem> FORESTER_LODGE_ITEM = ITEMS.registerSimpleBlockItem("forester_lodge", FORESTER_LODGE);
+    public static final DeferredItem<BlockItem> CLAMP_STAKE_ITEM = ITEMS.registerSimpleBlockItem("clamp_stake", CLAMP_STAKE);
 
     public static final DeferredItem<BlockItem> STOCKPILE_ITEM = ITEMS.registerSimpleBlockItem("stockpile", STOCKPILE);
 
@@ -560,6 +578,7 @@ public final class ConcordRegistry {
                         out.accept(HOUSE_ITEM);
                         out.accept(FARM_ITEM);
                         out.accept(FORESTER_LODGE_ITEM);
+                        out.accept(CLAMP_STAKE_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
                         out.accept(QUERN_ITEM);

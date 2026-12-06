@@ -48,7 +48,4 @@ Logistics), Stands by species (saplings, stools growing, ready; an Empty row). R
 
 ## Discussed, not built
 
-- The charcoal clamp: a mound of stacked logs covered in earth, built in the world, smouldering two
-  to three days with a collier tending it (assumed in the world rather than a machine block; not
-  confirmed).
 - Dark oak and giant jungle trees (2 × 2 saplings), and mangroves.
