@@ -197,7 +197,6 @@ Things only discussed for one system are at the end of that system's note.
 
 - More for the Workbench screen (it has search and groups by system): ingredients as item icons,
   a line on what a thing is for, a quantity stepper.
-- Where the Timekeeping tech sits in the research web.
 - Zoning: marking internal job zones (where to eat, etc.).
 - Meals moving from the Town Hall to canteens or homes; fuel is stocked by hand until a kiln exists.
 - A settlement walk graph (cached Hall/home/work/stockpile distances) for when hauling grows.

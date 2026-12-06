@@ -11,7 +11,8 @@ One branch a system, each an early step and a refinement; a machine joining two 
 ```
 Workbench
 ├─ Millwrighting ─┬─ Windmills
-│                 ├─ Gearing ── Joinery
+│                 ├─ Gearing ─┬─ Joinery
+│                 │           └─ Timekeeping
 │                 └─ Rope Drives
 ├─ Fire ── + Millwrighting → Forced Draught
 ├─ Agriculture ─┬─ Granary, Logistics, Irrigation
@@ -20,6 +21,21 @@ Workbench
 │                                       └─ + Fire → Steam ── + Gearing → Steam Engines ── Condensing
 └─ Mining ── + Millwrighting → Stamping
 ```
+
+## Ages
+
+The owner's call (2026-12-06, going back on "no ages"): the web is shown a tab an age, by what does
+the work (`Techs.Age`, `Techs.age`). Labels, not gates: a tech is researchable whenever what it
+needs is. The point is to see there's enough to do in each before the next kind of power.
+
+- Hand & Hearth: Workbench, Agriculture, Granary, Logistics, Irrigation, Fire, Baking, Mining.
+- Water & Wind: Millwrighting, Windmills, Gearing, Joinery, Forced Draught, Plumbing, Pumps,
+  Stamping, Timekeeping (the clock's escapement, c. 1300).
+- Steam: Steam, Steam Engines, Condensing, Rope Drives (mill rope drives are 1850s on), Well Sinking.
+
+A tab (`Techs.tab`) shows its own techs and, at its left edge, the other ages' techs they need,
+greyed and named by their age, each standing alone; picking one opens its own tab. The page first
+opens on the newest age with something to research, then keeps the tab for the session.
 
 - Millwrighting: shaft, cogwheels, water wheel, paddle, wall bearing, tachometer.
 - Windmills: windmill, sail, fantail, baffle. Gearing: gearbox, step-up gearbox, clutch, freewheel.
@@ -38,7 +54,7 @@ Workbench
 Instruments come with their system (needed to tune what was just unlocked). Free from the start
 (vanilla recipes): the Workbench, Town Hall, Stockpile, Library, Study Desk, marking tool, wrench.
 Kinetic parts are made at the Workbench (a `Construction.Recipe` can make several: shafts 4,
-sails 2). Timekeeping exists but has no place in the web yet (granted by command). Costs and
+sails 2). Timekeeping (after Gearing) unlocks timetables, no block. Costs and
 samples are placeholders; samples are single items, not tags. A tech's `unlocks` can be any item
 the Workbench makes.
 

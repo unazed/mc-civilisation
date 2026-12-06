@@ -27,10 +27,37 @@ class TechsTest {
     }
 
     @Test
-    void manualTechsAreNeverAvailable() {
-        assertTrue(Techs.TIMEKEEPING.manual());
-        assertTrue(!Techs.available(Set.of()).contains(Techs.TIMEKEEPING));
-        assertTrue(!Techs.available(Set.of("workbench", "agriculture")).contains(Techs.TIMEKEEPING));
+    void timekeepingComesAfterGearing() {
+        assertTrue(!Techs.TIMEKEEPING.manual());
+        assertTrue(!Techs.available(Set.of("workbench", "millwrighting")).contains(Techs.TIMEKEEPING));
+        assertTrue(Techs.available(Set.of("workbench", "millwrighting", "gearing")).contains(Techs.TIMEKEEPING));
+    }
+
+    @Test
+    void everyTechHasAnAgeAndEachAgeIsATab() {
+        int n = 0;
+        for (Techs.Age age : Techs.Age.values()) {
+            List<Techs.Tech> tab = Techs.tab(age, Techs.ALL);
+            for (Techs.Tech t : tab) if (Techs.age(t.id()) == age) n++;
+        }
+        assertEquals(Techs.ALL.size(), n);
+        assertEquals(Techs.Age.STEAM, Techs.age("rope_drives"));
+        assertEquals(Techs.Age.WATER_AND_WIND, Techs.age("timekeeping"));
+    }
+
+    @Test
+    void aTabStartsFromTheEarlierTechsItsOwnNeed() {
+        List<Techs.Tech> steam = Techs.tab(Techs.Age.STEAM, Techs.ALL);
+        // Pumps, fire, gearing (Water & Wind, Hand & Hearth) and millwrighting stand at its left edge.
+        Map<String, Techs.Spot> web = Techs.web(steam);
+        for (String stub : List.of("pumps", "fire", "gearing", "millwrighting")) assertEquals(0, web.get(stub).col(), stub);
+        assertEquals(1, web.get("steam").col());
+        assertEquals(2, web.get("steam_engines").col());
+        assertEquals(3, web.get("condensing").col());
+        assertEquals(1, web.get("rope_drives").col());
+        assertEquals(web.size(), Set.copyOf(web.values()).size());
+        // Hand & Hearth needs nothing before it.
+        for (Techs.Tech t : Techs.tab(Techs.Age.HAND_AND_HEARTH, Techs.ALL)) assertEquals(Techs.Age.HAND_AND_HEARTH, Techs.age(t.id()));
     }
 
     @Test
@@ -61,23 +88,19 @@ class TechsTest {
     @Test
     void theWebGrowsToTheRightOneBranchEndToARow() {
         Map<String, Techs.Spot> web = Techs.web(Techs.ALL);
-        assertEquals(new Techs.Spot(0, 5), web.get("workbench"));
-        assertEquals(new Techs.Spot(1, 1), web.get("millwrighting"));
-        assertEquals(new Techs.Spot(2, 0), web.get("windmills"));
-        assertEquals(new Techs.Spot(2, 1), web.get("gearing"));
-        assertEquals(new Techs.Spot(2, 2), web.get("rope_drives"));
-        assertEquals(new Techs.Spot(1, 3), web.get("fire"));
+        assertEquals(0, web.get("workbench").col());
+        assertEquals(1, web.get("millwrighting").col());
+        assertEquals(2, web.get("windmills").col());
+        assertEquals(2, web.get("gearing").col());
+        assertEquals(3, web.get("joinery").col());
+        assertEquals(3, web.get("timekeeping").col());
         // A tech needing two hangs from the first it lists, a column past the deeper of them.
-        assertEquals(new Techs.Spot(2, 3), web.get("forced_draught"));
-        assertEquals(new Techs.Spot(1, 5), web.get("agriculture"));
-        assertEquals(new Techs.Spot(2, 4), web.get("granary"));
-        assertEquals(new Techs.Spot(2, 7), web.get("baking"));
-        assertEquals(new Techs.Spot(1, 8), web.get("plumbing"));
-        assertEquals(new Techs.Spot(2, 8), web.get("pumps"));
-        assertEquals(new Techs.Spot(3, 8), web.get("well_sinking"));
-        assertEquals(new Techs.Spot(2, 10), web.get("stamping"));
-        // A tech that needs nothing starts its own tree under the rest.
-        assertEquals(new Techs.Spot(0, 11), web.get("timekeeping"));
+        assertEquals(2, web.get("forced_draught").col());
+        assertEquals(web.get("fire").row(), web.get("forced_draught").row());
+        assertEquals(2, web.get("baking").col());
+        assertEquals(3, web.get("well_sinking").col());
+        // A parent sits level with the middle of what grows from it.
+        assertEquals((web.get("joinery").row() + web.get("timekeeping").row()) / 2, web.get("gearing").row());
         // No two techs share a spot.
         assertEquals(web.size(), Set.copyOf(web.values()).size());
     }

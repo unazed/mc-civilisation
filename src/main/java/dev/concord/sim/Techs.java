@@ -139,8 +139,9 @@ public final class Techs {
             List.of(new Sample("minecraft:raw_iron", 4), new Sample("minecraft:iron_ingot", 4)),
             List.of("concord:stamp_battery"));
 
-    /** Work timetables and overwork. On its own outside the web until it has a place in it. */
-    public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of(), 0, List.of(), List.of(), true);
+    /** Timekeeping: work timetables and overwork (the mechanical clock's escapement, c. 1300: after Gearing). */
+    public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of("gearing"), 200,
+            List.of(new Sample("minecraft:clock", 1)), List.of());
 
     /**
      * Every tech, in the order the web lays them out: one needing two hangs from the first it lists,
@@ -149,6 +150,53 @@ public final class Techs {
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
             AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, TIMEKEEPING);
+
+    /**
+     * The ages the web is shown in, a tab each (the owner's call, 2026-12-06): labels by what does the
+     * work, not gates. A tech is researchable whenever what it needs is, whatever its age.
+     */
+    public enum Age {
+        HAND_AND_HEARTH, WATER_AND_WIND, STEAM;
+
+        public String key() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    private static final Map<String, Age> AGE = new LinkedHashMap<>();
+
+    static {
+        for (String id : List.of("workbench", "agriculture", "granary", "logistics", "irrigation", "fire", "baking", "mining")) AGE.put(id, Age.HAND_AND_HEARTH);
+        for (String id : List.of("millwrighting", "windmills", "gearing", "joinery", "forced_draught", "plumbing", "pumps", "stamping", "timekeeping"))
+            AGE.put(id, Age.WATER_AND_WIND);
+        for (String id : List.of("steam", "steam_engines", "condensing", "rope_drives", "well_sinking")) AGE.put(id, Age.STEAM);
+    }
+
+    /** A tech's age (the first for one not given one). */
+    public static Age age(String id) {
+        return AGE.getOrDefault(id, Age.HAND_AND_HEARTH);
+    }
+
+    /**
+     * What an age's tab shows of some techs: the other ages' techs its own need (each once, as they're
+     * first needed, standing alone: they need nothing here, so each starts a tree its techs hang from),
+     * then its own, in ALL's order.
+     */
+    public static List<Tech> tab(Age age, Collection<Tech> shown) {
+        Map<String, Tech> byId = new LinkedHashMap<>();
+        for (Tech t : shown) byId.put(t.id(), t);
+        List<Tech> own = new ArrayList<>();
+        for (Tech t : ALL) if (byId.containsKey(t.id()) && age(t.id()) == age) own.add(t);
+        Map<String, Tech> out = new LinkedHashMap<>();
+        for (Tech t : own) {
+            for (String r : t.requires()) {
+                Tech q = byId.get(r);
+                if (q != null && age(r) != age) out.putIfAbsent(r, new Tech(q.id(), List.of(), q.cost(), q.samples(), q.unlocks(), q.manual()));
+            }
+        }
+        for (Tech t : own) out.put(t.id(), t);
+        return new ArrayList<>(out.values());
+    }
 
     private Techs() {
     }

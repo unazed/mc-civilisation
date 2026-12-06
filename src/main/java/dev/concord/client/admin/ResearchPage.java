@@ -40,17 +40,21 @@ import java.util.function.Supplier;
 import static dev.concord.client.admin.Admin.*;
 
 /**
- * The colony's research. Web: the techs as a graph (solid: researched; a line to a tech that's
- * still locked is dashed), with the picked tech's progress, share and samples beside it. Minerals,
- * once Mining is researched: every mineral, its name in signs until the colony's scholars have read it.
+ * The colony's research. A tab for each age (Techs.Age): its techs as a graph (solid: researched; a
+ * line to a tech that's still locked is dashed), the earlier techs they need greyed at its left edge
+ * (picking one goes to its age), with the picked tech's progress, share and samples beside it.
+ * Minerals, once Mining is researched: every mineral, its name in signs until the colony's scholars
+ * have read it. The page first opens on the newest age with something to research.
  */
 public final class ResearchPage implements Page {
     private static final int PANEL = 150, TOP = ROW + 6;
     private final Supplier<AdminSnapshotPayload> data;
     private final Graph graph = new Graph("admin:research");
     private final Split split = new Split("admin:research", Split.Keep.RIGHT, PANEL, 120, 110, 10);
-    private final Tabs tabs = new Tabs("admin:research", List.of(
-            Component.translatable("concord.screen.research.tab.web"), Component.translatable("concord.screen.research.tab.minerals")));
+    private static final Techs.Age[] AGES = Techs.Age.values();
+    private final Tabs ages = new Tabs("admin:research", ageLabels(false)), withMinerals = new Tabs("admin:research", ageLabels(true));
+    /** Whether the page has opened on an age yet this session. */
+    private static boolean chosen;
     private final Table<MineralView> minerals;
     /** The techs the graph was last built from: it's laid out again only when they change. */
     private String shape = "";
@@ -71,6 +75,22 @@ public final class ResearchPage implements Page {
                                 : m.done() < 0 ? Cell.text(Component.translatable("concord.screen.research.not_started").getString(), DIM)
                                 : Cell.progress(m.done() / Lore.COST, 0xFF60A0E0))
                         .sort(Comparator.comparingDouble((MineralView m) -> -m.done())));
+    }
+
+    private static List<Component> ageLabels(boolean minerals) {
+        List<Component> out = new ArrayList<>();
+        for (Techs.Age a : AGES) out.add(Component.translatable("concord.age." + a.key()));
+        if (minerals) out.add(Component.translatable("concord.screen.research.tab.minerals"));
+        return out;
+    }
+
+    private Tabs tabs() {
+        return hasMinerals() ? withMinerals : ages;
+    }
+
+    /** The age whose tab is open. */
+    private Techs.Age age() {
+        return AGES[Math.min(tabs().open(), AGES.length - 1)];
     }
 
     static List<TechView> techs(AdminSnapshotPayload s, int state) {
@@ -156,17 +176,16 @@ public final class ResearchPage implements Page {
     }
 
     private boolean onMinerals() {
-        return hasMinerals() && tabs.open() == 1;
+        return hasMinerals() && tabs().open() == AGES.length;
     }
 
-    /** Under the rate line; the tab strip is at its top when there are tabs. */
+    /** Under the rate line: the tab strip at its top. */
     private Rect tabStrip(Rect a) {
         return a.below(TOP, 0);
     }
 
     private Rect body(Rect a) {
-        Rect r = tabStrip(a);
-        return hasMinerals() ? r.below(Tabs.HEIGHT, 2) : r;
+        return tabStrip(a).below(Tabs.HEIGHT, 2);
     }
 
     private Rect graphRect(Rect a) {
@@ -183,16 +202,28 @@ public final class ResearchPage implements Page {
     /** Lays the web out again when the techs or their states have changed, and only then. */
     private void build() {
         List<TechView> views = data.get().research().techs();
-        StringBuilder sb = new StringBuilder();
+        if (!chosen) {
+            // The newest age with something to research (else the newest with anything done).
+            Techs.Age newest = Techs.Age.HAND_AND_HEARTH;
+            for (TechView t : views) if (t.state() == 1 && Techs.age(t.id()).ordinal() > newest.ordinal()) newest = Techs.age(t.id());
+            if (views.stream().noneMatch(t -> t.state() == 1)) {
+                for (TechView t : views) if (t.state() == 0 && Techs.age(t.id()).ordinal() > newest.ordinal()) newest = Techs.age(t.id());
+            }
+            tabs().open(newest.ordinal());
+            chosen = true;
+        }
+        Techs.Age age = age();
+        StringBuilder sb = new StringBuilder(age.key()).append('|');
         for (TechView t : views) sb.append(t.id()).append(t.state()).append(Math.round(t.progress().done())).append(';');
         if (sb.toString().equals(shape)) return;
         shape = sb.toString();
         Map<String, TechView> byId = new LinkedHashMap<>();
-        List<Techs.Tech> shown = new ArrayList<>();
+        List<Techs.Tech> all = new ArrayList<>();
         for (TechView t : views) {
             byId.put(t.id(), t);
-            Techs.get(t.id()).ifPresent(shown::add);
+            Techs.get(t.id()).ifPresent(all::add);
         }
+        List<Techs.Tech> shown = Techs.tab(age, all);
         Map<String, Layout.Cell> cells = new LinkedHashMap<>();
         Techs.web(shown).forEach((id, spot) -> cells.put(id, new Layout.Cell(spot.col(), spot.row())));
         List<Routes.Link> links = new ArrayList<>();
@@ -213,13 +244,25 @@ public final class ResearchPage implements Page {
                 case 1 -> fmt(v.progress().done()) + " / " + fmt(v.progress().cost());
                 default -> Component.translatable("concord.screen.research.node.needs", needs(v)).getString();
             };
+            if (Techs.age(t.id()) != age) {
+                // Another age's tech its own need: greyed, named by its age.
+                Component ageName = Component.translatable("concord.age." + Techs.age(t.id()).key());
+                boolean h = hidden.contains(t.id());
+                nodes.add(new Graph.Node(t.id(), c.col(), c.row(), techName(t.id()), ageName.getString(), v.state() == 0, null, h,
+                        (h ? Glyphs.of(techName(t.id())) : Component.literal(techName(t.id()))).withColor(DIM), ageName.copy().withColor(DIM)));
+                continue;
+            }
             nodes.add(new Graph.Node(t.id(), c.col(), c.row(), techName(t.id()), sub, v.state() == 0, null, hidden.contains(t.id())));
         }
         graph.set(nodes, edges);
         if (!picked) {
-            // Start on something being researched, so the page opens with its controls showing.
-            List<TechView> open = techs(data.get(), 1);
-            if (!open.isEmpty()) graph.select(open.get(0).id());
+            // Start on something being researched in this age, so the page opens with its controls showing.
+            for (TechView o : techs(data.get(), 1)) {
+                if (Techs.age(o.id()) == age) {
+                    graph.select(o.id());
+                    break;
+                }
+            }
             picked = true;
         }
     }
@@ -255,7 +298,7 @@ public final class ResearchPage implements Page {
     @Override
     public String widgetKey() {
         StringBuilder b = new StringBuilder();
-        b.append(onMinerals()).append(graph.selected()).append('|');
+        b.append(onMinerals()).append(tabs().open()).append(graph.selected()).append('|');
         for (TechView t : data.get().research().techs()) {
             b.append(t.id()).append(t.state()).append(t.progress().share()).append(t.samples().use()).append(t.samples().taken()).append(';');
         }
@@ -294,7 +337,7 @@ public final class ResearchPage implements Page {
             Component pool = Component.translatable("concord.screen.research.pool", fmt(r.pool()), fmt(Techs.POOL_CAP));
             g.drawString(font, pool, a.right() - font.width(pool), a.y(), AMBER);
         }
-        if (hasMinerals()) tabs.render(g, ui, tabStrip(a));
+        tabs().render(g, ui, tabStrip(a));
         Rect body = body(a);
         if (onMinerals()) {
             Set<String> read = new HashSet<>();
@@ -370,7 +413,7 @@ public final class ResearchPage implements Page {
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
-        if (hasMinerals() && tabs.click(ui, tabStrip(a), x, y)) {
+        if (tabs().click(ui, tabStrip(a), x, y)) {
             ui.rebuild();
             return true;
         }
@@ -403,7 +446,12 @@ public final class ResearchPage implements Page {
         }
         String before = graph.selected();
         boolean used = graph.release(graphRect(a));
-        if (!java.util.Objects.equals(before, graph.selected())) ui.rebuild();
+        String now = graph.selected();
+        if (!java.util.Objects.equals(before, now)) {
+            // Another age's tech: go to its own tab, still picked.
+            if (now != null && Techs.age(now) != age()) tabs().open(Techs.age(now).ordinal());
+            ui.rebuild();
+        }
         return used;
     }
 }
