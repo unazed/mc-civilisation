@@ -178,7 +178,7 @@ public final class LiquidReadouts {
             String carried = fluid == null || fluid.carries().isEmpty() ? "" : fluid.carries().get(0);
             List<Float> nums = List.of((float) (net.mass(node) / rho), (float) (n.columns.get(floor).size() * TankBlockEntity.VOLUME),
                     (float) net.level(node), (float) (net.level(node) * Fluid.G * rho / 1000), (float) (io[0] / rho * 1000),
-                    (float) (io[1] / rho * 1000), (float) (net.share(node, 0) * 100));
+                    (float) (io[1] / rho * 1000), (float) (net.share(node, 0) * 100), (float) (net.temperature(node) - 273.15));
             List<HeatReadingPayload.Series> series = new ArrayList<>();
             var r = n.tanks.get(floor);
             if (r != null) {

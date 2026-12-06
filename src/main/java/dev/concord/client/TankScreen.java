@@ -11,12 +11,13 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 /**
- * A tank's screen (slice 4, the approved mock-up): what it holds and of how much as a gauge, its depth
- * and the pressure at its foot, its flow in and out and when it'll be full or empty, and the last 3
- * game hours as a chart (stored; in and out). Liquids only, so no inventory. Refreshes every second.
+ * A tank's screen (slice 4, the approved mock-ups): what it holds and of how much, its depth and the
+ * pressure at its foot, its temperature, its flow in and out and when it'll be full or empty, and the
+ * last 3 game hours as a chart (stored; in and out); beside it a FluidTray of what it holds (hover: its
+ * temperature and what it carries). Liquids only, so no inventory. Refreshes every second.
  */
 public class TankScreen extends KitScreen {
-    private static final int W = 260, H = 190, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, FILL = 0xFF3F6FD8, EMPTY = 0xFF3A3A3A;
+    private static final int W = 260, H = 190, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0;
     private final BlockPos pos;
     private final Chart chart = new Chart(0.25, 3);
     private int ticks;
@@ -42,6 +43,11 @@ public class TankScreen extends KitScreen {
 
     private Rect box() {
         return new Rect((width - W) / 2, (height - H) / 2, W, H);
+    }
+
+    private Rect tray() {
+        Rect b = box();
+        return dev.concord.client.ui.FluidTray.place(width, b.x(), b.y(), b.w(), b.h(), 1);
     }
 
     private Rect plot() {
@@ -78,22 +84,17 @@ public class TankScreen extends KitScreen {
         g.drawString(font, title, x, y, GOLD);
         Component f = r.num(0) > 1e-4 ? fluid(r) : Component.translatable("concord.tank.nothing");
         g.drawString(font, f, b.right() - 6 - font.width(f), y, WHITE);
-        // The gauge: how full, bottom up.
         float held = r.num(0), volume = Math.max(1e-6f, r.num(1));
-        Rect bar = new Rect(x, y + 14, 14, 60);
-        g.fill(bar.x(), bar.y(), bar.right(), bar.bottom(), EMPTY);
-        int filled = Math.round(bar.h() * Math.min(1, held / volume));
-        g.fill(bar.x(), bar.bottom() - filled, bar.right(), bar.bottom(), FILL);
-        g.renderOutline(bar.x() - 1, bar.y() - 1, bar.w() + 2, bar.h() + 2, 0xFF707070);
-        int tx = bar.right() + 8, ty = y + 14;
+        int tx = x, ty = y + 14;
         g.drawString(font, Component.translatable("concord.tank.held", String.format(Locale.ROOT, "%,.0f", held * 1000),
                 String.format(Locale.ROOT, "%,.0f", volume * 1000), String.format(Locale.ROOT, "%.2f", held), String.format(Locale.ROOT, "%.0f", volume)), tx, ty, WHITE);
         ty += 12;
         g.drawString(font, Component.translatable("concord.tank.depth", String.format(Locale.ROOT, "%.2f", r.num(2)), String.format(Locale.ROOT, "%.1f", r.num(3))), tx, ty, GREY);
         ty += 12;
-        g.drawString(font, Component.translatable("concord.tank.in", String.format(Locale.ROOT, "%.2f", r.num(4))), tx, ty, GREY);
+        g.drawString(font, Component.translatable("concord.tank.temperature", String.format(Locale.ROOT, "%.0f", r.num(7))), tx, ty, GREY);
         ty += 12;
-        g.drawString(font, Component.translatable("concord.tank.out", String.format(Locale.ROOT, "%.2f", r.num(5))), tx, ty, GREY);
+        g.drawString(font, Component.translatable("concord.tank.in", String.format(Locale.ROOT, "%.2f", r.num(4))), tx, ty, GREY);
+        g.drawString(font, Component.translatable("concord.tank.out", String.format(Locale.ROOT, "%.2f", r.num(5))), b.x() + b.w() / 2, ty, GREY);
         ty += 12;
         double net = (r.num(4) - r.num(5)) / 1000.0; // m³/s
         Component when = Math.abs(net) < 1e-6 ? Component.translatable("concord.tank.steady")
@@ -101,6 +102,19 @@ public class TankScreen extends KitScreen {
                 : Component.translatable("concord.tank.emptying", hours(held / -net));
         g.drawString(font, when, tx, ty, GREY);
         chart.render(g, this, plot(), HeatChart.panes(r), HeatChart.CLOCK);
+        // The tray: what it holds, in litres; hover for its temperature and what it carries.
+        String[] parts = r.name().split("\\|", -1);
+        boolean any = held > 1e-4;
+        java.util.List<Component> tip = new java.util.ArrayList<>();
+        tip.add(Component.translatable("concord.tank.temperature", String.format(Locale.ROOT, "%.0f", r.num(7))));
+        if (any && parts.length > 1 && !parts[1].isEmpty() && r.num(6) >= 0.05f) {
+            tip.add(Component.translatable("concord.tank.tray.carrying", String.format(Locale.ROOT, "%.1f", r.num(6)),
+                    Component.translatable("concord.carried." + parts[1])));
+        }
+        var entry = new dev.concord.client.ui.FluidTray.Entry(any ? Component.translatable("concord.fluid." + parts[0]) : Component.translatable("concord.tank.nothing"),
+                dev.concord.client.ui.FluidTray.colour(parts[0]), held * 1000, volume * 1000, 0, any ? tip : java.util.List.of());
+        java.util.List<Component> over = dev.concord.client.ui.FluidTray.render(g, font, tray(), java.util.List.of(entry), mouseX(), mouseY());
+        if (over != null) tooltip(over);
     }
 
     @Override
@@ -110,7 +124,7 @@ public class TankScreen extends KitScreen {
 
     @Override
     protected boolean pressed(double x, double y, int button) {
-        if (!box().contains(x, y)) {
+        if (!box().contains(x, y) && !tray().contains(x, y)) {
             onClose();
             return true;
         }

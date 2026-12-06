@@ -1346,6 +1346,8 @@
   "concord.gauge.liquid_line": "Flow %s L/s · %s%% of its rating",
   "concord.tank.held": "%s of %s L (%s of %s m³)",
   "concord.tank.depth": "Depth %s m · %s kPa",
+  "concord.tank.temperature": "%s °C",
+  "concord.tank.tray.carrying": "%s%% %s",
   "concord.tank.in": "In %s L/s",
   "concord.tank.out": "Out %s L/s",
   "concord.tank.filling": "Filling: full in %s",
