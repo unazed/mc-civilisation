@@ -117,8 +117,7 @@ public final class Power {
 
     /** The speed of the axle out of this face as a multiple of the part's own. */
     private static double axleFactor(KineticBlock b, BlockState s, Direction face) {
-        if (b.axis(s) != null) return 1;
-        return face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : -1;
+        return b.axleSpeed(s, face);
     }
 
     private static KineticBlock kinetic(ServerLevel level, BlockPos pos) {
@@ -141,9 +140,10 @@ public final class Power {
             if (!nb.axle(ns, f.getOpposite())) continue;
             out.add(new Kinetics.Link(id, np.asLong(), axleFactor(b, s, f) / axleFactor(nb, ns, f.getOpposite())));
         }
-        if (b instanceof PulleyBlock) {
+        if (b instanceof PulleyBlock p) {
+            // Turning one way about one axis, the rope's speed the same at both rims.
             BlockPos q = Ropes.joinedTo(level, pos, s);
-            if (q != null) out.add(new Kinetics.Link(id, q.asLong(), 1)); // pulleys of one size, turning one way about one axis
+            if (q != null) out.add(new Kinetics.Link(id, q.asLong(), p.radius() / PulleyBlock.radius(level.getBlockState(q))));
         }
         Direction.Axis axis = b.axis(s);
         if (b.gear() == KineticBlock.Gear.NONE || axis == null) return out;
@@ -288,10 +288,10 @@ public final class Power {
             double r;
             boolean rope = cb instanceof PulleyBlock;
             if (rope) {
-                // A rope: the pulley at its far end, 1:1.
+                // A rope: the pulley at its far end, by their sizes.
                 q = Ropes.partner(level, c);
                 if (q == null || !level.isLoaded(q) || !(kinetic(level, q) instanceof PulleyBlock) || !c.equals(Ropes.partner(level, q))) continue;
-                r = 1;
+                r = PulleyBlock.radius(s) / PulleyBlock.radius(level.getBlockState(q));
             } else {
                 Direction far = cp.input(s).getOpposite();
                 q = c.relative(far);
@@ -308,7 +308,7 @@ public final class Power {
             Network nq = g.byPos.get(qid);
             if (nq == null) continue;
             // A rope grips as tight as it's strung (a take-up bearing's say).
-            double strung = rope ? Ropes.strung(level, c) : 0, cap = rope ? dev.concord.sim.kinetics.Rope.capacity(PulleyBlock.RADIUS, strung) : cp.capacity();
+            double strung = rope ? Ropes.strung(level, c) : 0, cap = rope ? dev.concord.sim.kinetics.Rope.capacity(PulleyBlock.radius(s), strung) : cp.capacity();
             if (rope && sync && level.getBlockEntity(c) instanceof PulleyBlockEntity pe) {
                 // What the rope puts on the far pulley, for its strands' sag: across it while it grips, the rub while it slips.
                 double onFar = cp.joined(s) ? nc.across(qid, id) : -Kinetics.slip(nc, id, nq, qid, r, cap, DT) / r;

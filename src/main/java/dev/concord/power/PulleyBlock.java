@@ -27,8 +27,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * a rope from one to another (use on one, then the other; sneak-use takes it down), so power crosses
  * a gap with nothing in between: see {@link Ropes}. The wrench turns it (not while it has a rope)
  * and, sneaking, tightens or slackens its rope. The end the rope was strung from owns
- * it, and is a {@link Coupling}: the rope joins the two pulleys 1:1 while it grips, and slips past
- * what it can carry ({@link Rope#capacity}), rubbing at that torque until the two run together again.
+ * it, and is a {@link Coupling}: the rope joins the two pulleys while it grips (by their sizes: a
+ * large pulley to a small one turns the small one twice as fast), and slips past what it can carry
+ * ({@link Rope#capacity}), rubbing at that torque until the two run together again.
  */
 public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.block.Wrenchable {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
@@ -58,12 +59,15 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
 
     /** The joinery tier's: clasp arms and an iron-banded hub on the iron-bound shaft, half as strong again. */
     public PulleyBlock(Properties properties, Tier tier) {
+        this(properties, tier, tier == Tier.JOINERY ? 3 : 2.5, tier == Tier.JOINERY ? 1800 : 1200, 1.5);
+    }
+
+    protected PulleyBlock(Properties properties, Tier tier, double inertia, double rating, double friction) {
         super(properties);
         this.tier = tier;
-        boolean j = tier == Tier.JOINERY;
-        inertia = j ? 3 : 2.5;
-        rating = j ? 1800 : 1200;
-        friction = 1.5;
+        this.inertia = inertia;
+        this.rating = rating;
+        this.friction = friction;
         registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.X).setValue(ROPE, End.NONE).setValue(JOINED, false));
     }
 
@@ -81,6 +85,16 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState s = defaultBlockState().setValue(AXIS, Cogs.axisFor(context));
         return Cogs.blocked(context.getLevel(), context.getClickedPos(), this, s) ? null : s;
+    }
+
+    /** Where its rope runs (m from the axis). */
+    public double radius() {
+        return RADIUS;
+    }
+
+    /** A pulley's rope radius (m), a small one's for anything else. */
+    public static double radius(BlockState state) {
+        return state.getBlock() instanceof PulleyBlock p ? p.radius() : RADIUS;
     }
 
     @Override
@@ -130,7 +144,7 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
     /** As strung by hand; Power asks {@link Ropes#strung} for the rope's own. */
     @Override
     public double capacity() {
-        return Rope.capacity(RADIUS, Rope.STRUNG);
+        return Rope.capacity(radius(), Rope.STRUNG);
     }
 
     // ---- the wrench ----
@@ -152,7 +166,7 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
     @Override
     protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
         out.add(tip("shears", rating));
-        out.add(tip("pulley", Math.round(Rope.capacity(RADIUS, Rope.STRUNG)), Rope.MAX_SPAN));
+        out.add(tip("pulley", Math.round(Rope.capacity(radius(), Rope.STRUNG)), Rope.MAX_SPAN));
         out.add(tip("pulley_use"));
         out.add(tip("body", inertia, friction));
     }

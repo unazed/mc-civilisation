@@ -221,9 +221,10 @@ def hoop():
     return img
 
 
-def gearbox(end):
+def gearbox(end, bearing=True):
     """A dark oak frame round a sunk panel of boards (upright on the sides, across on the ends), a
-    cherry bearing round the bore in the middle, and iron straps over the corners. Lit from the top left."""
+    cherry bearing round the bore in the middle (unless bearing is false: the step-up gearbox's long
+    sides), and iron straps over the corners. Lit from the top left."""
     img = Image.new('RGBA', (N, N))
     rnd = random.Random(61 + end)
     for y in range(N):
@@ -251,7 +252,7 @@ def gearbox(end):
                     c = DARKWOOD[0]  # in the frame's shadow
             px_set(img, x, y, c)
     # The bearing: a round dark oak block, a cherry bush 1 px round the bore, the bore the shaft's square.
-    for y in range(3, 13):
+    for y in range(3, 13) if bearing else ():
         for x in range(3, 13):
             dx, dy = x + 0.5 - C, y + 0.5 - C
             r = math.hypot(dx, dy)

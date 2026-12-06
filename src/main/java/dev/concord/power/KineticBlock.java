@@ -77,6 +77,15 @@ public abstract class KineticBlock extends Block implements EntityBlock {
     /** Whether an axle comes out of this face. */
     public abstract boolean axle(BlockState state, Direction face);
 
+    /**
+     * The speed of the axle out of this face as a multiple of the part's own (about its axis' positive
+     * direction): 1 for anything turning on an axis, ±1 by the face for a gearbox (no axis of its own).
+     */
+    public double axleSpeed(BlockState state, Direction face) {
+        if (axis(state) != null) return 1;
+        return face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : -1;
+    }
+
     public Gear gear() {
         return Gear.NONE;
     }

@@ -58,6 +58,39 @@ public final class PowerTests {
         });
     }
 
+    /** An engine into a step-up gearbox: the shaft out of its fast end turns twice as fast, the same way. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 200)
+    public static void aStepUpGearboxDoublesTheSpeed(GameTestHelper helper) {
+        BlockPos out = new BlockPos(3, 3, 1);
+        helper.setBlock(ENGINE, ConcordRegistry.TEST_ENGINE.get().defaultBlockState().setValue(TestEngineBlock.FACING, Direction.EAST));
+        helper.setBlock(DRIVER, ConcordRegistry.STEP_UP_GEARBOX.get().defaultBlockState().setValue(dev.concord.power.StepUpGearboxBlock.FAST, Direction.EAST));
+        helper.setBlock(out, ConcordRegistry.SHAFT.get().defaultBlockState().setValue(dev.concord.power.ShaftBlock.AXIS, Direction.Axis.X));
+        helper.runAfterDelay(100, () -> {
+            double slow = speed(helper, DRIVER), fast = speed(helper, out);
+            if (Math.abs(slow) < 0.1) helper.fail("the gearbox isn't turning (" + slow + " rad/s)");
+            Build.between(helper, "the fast end against the slow", fast / slow, 1.98, 2.02);
+            helper.succeed();
+        });
+    }
+
+    /** A rope from a large pulley to a small one turns the small one twice as fast. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 200)
+    public static void aLargePulleyToASmallOneDoublesTheSpeed(GameTestHelper helper) {
+        helper.setBlock(ENGINE, ConcordRegistry.TEST_ENGINE.get().defaultBlockState().setValue(TestEngineBlock.FACING, Direction.EAST));
+        helper.setBlock(DRIVER, ConcordRegistry.LARGE_ROPE_PULLEY.get().defaultBlockState().setValue(PulleyBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(DRIVEN, ConcordRegistry.ROPE_PULLEY.get().defaultBlockState().setValue(PulleyBlock.AXIS, Direction.Axis.X));
+        helper.setBlock(LOAD, ConcordRegistry.TEST_LOAD.get().defaultBlockState().setValue(TestLoadBlock.FACING, Direction.WEST));
+        load(helper, 50);
+        String why = Ropes.tie(helper.getLevel(), helper.absolutePos(DRIVER), helper.absolutePos(DRIVEN));
+        if (why != null) helper.fail("the rope wouldn't string: " + why);
+        helper.runAfterDelay(120, () -> {
+            double a = speed(helper, DRIVER), b = speed(helper, DRIVEN);
+            if (Math.abs(a) < 0.1) helper.fail("the large pulley isn't turning (" + a + " rad/s)");
+            Build.between(helper, "the small pulley against the large", b / a, 1.98, 2.02);
+            helper.succeed();
+        });
+    }
+
     /** Sneak-use with the wrench on a strung pulley, as a player does it, tightens its rope a step. */
     @GameTest(template = Build.ROOM, timeoutTicks = 100)
     public static void theWrenchTightensARopeFromEitherPulley(GameTestHelper helper) {

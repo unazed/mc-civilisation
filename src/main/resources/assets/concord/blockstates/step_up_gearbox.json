@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "fast=down": {
+      "model": "concord:block/step_up_gearbox",
+      "x": 90
+    },
+    "fast=up": {
+      "model": "concord:block/step_up_gearbox",
+      "x": 270
+    },
+    "fast=north": {
+      "model": "concord:block/step_up_gearbox"
+    },
+    "fast=south": {
+      "model": "concord:block/step_up_gearbox",
+      "y": 180
+    },
+    "fast=west": {
+      "model": "concord:block/step_up_gearbox",
+      "y": 270
+    },
+    "fast=east": {
+      "model": "concord:block/step_up_gearbox",
+      "y": 90
+    }
+  }
+}

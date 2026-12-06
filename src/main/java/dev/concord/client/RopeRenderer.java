@@ -46,10 +46,12 @@ public class RopeRenderer implements BlockEntityRenderer<PulleyBlockEntity> {
         if (to == null || !PulleyBlock.owning(state) || be.getLevel() == null) return;
         // The far end known and not pointing back (it went while this end was away): no rope to draw.
         if (be.getLevel().isLoaded(to) && !(be.getLevel().getBlockEntity(to) instanceof PulleyBlockEntity far && at.equals(far.partner()))) return;
-        Vec3[][] strands = Ropes.strands(at, to, state.getValue(PulleyBlock.AXIS));
-        double[] pull = Rope.tensions(be.strung(), be.torque(), PulleyBlock.RADIUS);
+        // The far pulley's size as last seen (a small one's while it isn't loaded).
+        double rFar = PulleyBlock.radius(be.getLevel().getBlockState(to)), rHere = PulleyBlock.radius(state);
+        Vec3[][] strands = Ropes.strands(at, rHere, to, rFar, state.getValue(PulleyBlock.AXIS));
+        double[] pull = Rope.tensions(be.strung(), be.torque(), rFar);
         // How far the rope has run: the + strand runs from the far pulley to this one while it turns forwards.
-        double run = be.angle(partialTick) * PulleyBlock.RADIUS;
+        double run = be.angle(partialTick) * rHere;
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(ROPE));
         Vec3 origin = Vec3.atLowerCornerOf(at);
         for (int k = 0; k < 2; k++) {
@@ -120,7 +122,8 @@ public class RopeRenderer implements BlockEntityRenderer<PulleyBlockEntity> {
         BlockPos to = be.partner();
         if (to == null) return box;
         double span = Math.sqrt(be.getBlockPos().distSqr(to));
-        double droop = Rope.sag(span, Rope.tensions(be.strung(), Rope.capacity(PulleyBlock.RADIUS, be.strung()), PulleyBlock.RADIUS)[1], Rope.WEIGHT);
+        double r = PulleyBlock.radius(be.getBlockState());
+        double droop = Rope.sag(span, Rope.tensions(be.strung(), Rope.capacity(r, be.strung()), r)[1], Rope.WEIGHT);
         return box.minmax(new AABB(to).inflate(1)).expandTowards(0, -droop - 1, 0);
     }
 }

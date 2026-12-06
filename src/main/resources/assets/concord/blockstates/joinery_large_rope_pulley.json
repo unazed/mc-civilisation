@@ -1,0 +1,58 @@
+{
+  "variants": {
+    "axis=x,joined=false,rope=none": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=x,joined=false,rope=owner": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=x,joined=false,rope=far": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=x,joined=true,rope=none": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=x,joined=true,rope=owner": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=x,joined=true,rope=far": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=y,joined=false,rope=none": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=y,joined=false,rope=owner": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=y,joined=false,rope=far": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=y,joined=true,rope=none": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=y,joined=true,rope=owner": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=y,joined=true,rope=far": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=z,joined=false,rope=none": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=z,joined=false,rope=owner": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=z,joined=false,rope=far": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=z,joined=true,rope=none": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=z,joined=true,rope=owner": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    },
+    "axis=z,joined=true,rope=far": {
+      "model": "concord:block/joinery_large_rope_pulley"
+    }
+  }
+}

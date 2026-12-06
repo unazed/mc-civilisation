@@ -67,7 +67,8 @@ public final class Ropes {
             return true;
         }
         Vec3 a = Vec3.atCenterOf(from.pos()), b = Vec3.atCenterOf(pos);
-        int need = Rope.items(Math.hypot(b.x - a.x, b.z - a.z), b.y - a.y, PulleyBlock.RADIUS);
+        double ra = PulleyBlock.radius(level.getBlockState(from.pos())), rb = PulleyBlock.radius(level.getBlockState(pos));
+        int need = Rope.items(Math.hypot(b.x - a.x, b.z - a.z), b.y - a.y, (ra + rb) / 2);
         if (!player.getAbilities().instabuild && !take(player, need)) {
             tell(player, Component.translatable("concord.rope.short", need), ChatFormatting.RED);
             return true;
@@ -76,7 +77,7 @@ public final class Ropes {
         string(level, from.pos(), pos, need);
         level.playSound(null, pos, SoundEvents.LEASH_KNOT_PLACE, SoundSource.BLOCKS, 1f, 0.8f);
         tell(player, Component.translatable("concord.rope.strung", KineticBlock.num(a.distanceTo(b)), need,
-                Math.round(Rope.capacity(PulleyBlock.RADIUS, strung(level, pos)))), ChatFormatting.GRAY);
+                Math.round(Rope.capacity(ra, strung(level, pos)))), ChatFormatting.GRAY);
         return true;
     }
 
@@ -104,7 +105,7 @@ public final class Ropes {
 
     /** Whether both strands, hanging at rest, pass through nothing solid (the pulleys aside). */
     static boolean clear(ServerLevel level, BlockPos a, BlockPos b) {
-        for (Vec3[] strand : strands(a, b, level.getBlockState(a).getValue(PulleyBlock.AXIS))) {
+        for (Vec3[] strand : strands(level, a, b)) {
             Vec3 p = strand[0], q = strand[1];
             double span = Math.hypot(q.x - p.x, q.z - p.z), rise = q.y - p.y, len = p.distanceTo(q);
             int n = Math.max(2, (int) Math.ceil(len * 4));
@@ -126,14 +127,20 @@ public final class Ropes {
 
     /**
      * The two strands between pulleys at a and b turning about an axis: each from one rim to the
-     * other, ±r along n = axis × (b − a), the + strand first (see {@link Rope#tensions}: it pulls
-     * when the far pulley's torque is positive).
+     * other, ±r along n = axis × (b − a) at each pulley's own r, the + strand first (see
+     * {@link Rope#tensions}: it pulls when the far pulley's torque is positive).
      */
-    public static Vec3[][] strands(BlockPos a, BlockPos b, Direction.Axis axis) {
+    public static Vec3[][] strands(BlockPos a, double ra, BlockPos b, double rb, Direction.Axis axis) {
         Vec3 pa = Vec3.atCenterOf(a), pb = Vec3.atCenterOf(b);
         Vec3 e = Vec3.atLowerCornerOf(Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE).getNormal());
-        Vec3 n = e.cross(pb.subtract(pa)).normalize().scale(PulleyBlock.RADIUS);
-        return new Vec3[][]{{pa.add(n), pb.add(n)}, {pa.subtract(n), pb.subtract(n)}};
+        Vec3 n = e.cross(pb.subtract(pa)).normalize();
+        return new Vec3[][]{{pa.add(n.scale(ra)), pb.add(n.scale(rb))}, {pa.subtract(n.scale(ra)), pb.subtract(n.scale(rb))}};
+    }
+
+    /** As above for the pulleys there now (a small one's size for anything else). */
+    public static Vec3[][] strands(net.minecraft.world.level.BlockGetter level, BlockPos a, BlockPos b) {
+        BlockState sa = level.getBlockState(a);
+        return strands(a, PulleyBlock.radius(sa), b, PulleyBlock.radius(level.getBlockState(b)), sa.getValue(PulleyBlock.AXIS));
     }
 
     /**
@@ -165,7 +172,7 @@ public final class Ropes {
         for (BlockPos b : takeUps(level, pos)) level.setBlock(b, level.getBlockState(b).setValue(TakeUpBlock.SCREW, screw), 3);
         Power.changed(level, owner);
         player.displayClientMessage(Component.translatable("concord.rope.take_up", Math.round(now),
-                Math.round(Rope.capacity(PulleyBlock.RADIUS, now))), true);
+                Math.round(Rope.capacity(PulleyBlock.radius(level.getBlockState(owner)), now))), true);
         return true;
     }
 
@@ -283,7 +290,7 @@ public final class Ropes {
             return;
         }
         if (!(level.getBlockEntity(owner) instanceof PulleyBlockEntity pe)) return;
-        double[] pull = Rope.tensions(pe.strung(), pe.torque(), PulleyBlock.RADIUS);
+        double[] pull = Rope.tensions(pe.strung(), pe.torque(), PulleyBlock.radius(level.getBlockState(q)));
         if (!pe.wear(Rope.wear(Math.max(pull[0], pull[1]), seconds))) return;
         cut(level, owner, null, 1);
         level.playSound(null, owner, SoundEvents.LEASH_KNOT_BREAK, SoundSource.BLOCKS, 1.5f, 0.5f);

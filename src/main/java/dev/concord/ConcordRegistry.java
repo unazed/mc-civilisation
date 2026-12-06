@@ -108,6 +108,22 @@ public final class ConcordRegistry {
             () -> new dev.concord.power.PulleyBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BROWN).strength(2.0f, 3.0f)
                     .sound(SoundType.WOOD).noOcclusion(), dev.concord.power.KineticBlock.Tier.JOINERY));
 
+    public static final DeferredBlock<dev.concord.power.LargePulleyBlock> LARGE_ROPE_PULLEY = BLOCKS.register("large_rope_pulley",
+            () -> new dev.concord.power.LargePulleyBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
+                    .sound(SoundType.WOOD).noOcclusion()));
+
+    public static final DeferredBlock<dev.concord.power.LargePulleyBlock> JOINERY_LARGE_ROPE_PULLEY = BLOCKS.register("joinery_large_rope_pulley",
+            () -> new dev.concord.power.LargePulleyBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BROWN).strength(2.5f, 3.0f)
+                    .sound(SoundType.WOOD).noOcclusion(), dev.concord.power.KineticBlock.Tier.JOINERY));
+
+    public static final DeferredBlock<dev.concord.power.StepUpGearboxBlock> STEP_UP_GEARBOX = BLOCKS.register("step_up_gearbox",
+            () -> new dev.concord.power.StepUpGearboxBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
+                    .sound(SoundType.WOOD).noOcclusion()));
+
+    public static final DeferredBlock<dev.concord.power.StepUpGearboxBlock> JOINERY_STEP_UP_GEARBOX = BLOCKS.register("joinery_step_up_gearbox",
+            () -> new dev.concord.power.StepUpGearboxBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BROWN).strength(2.5f, 3.0f)
+                    .sound(SoundType.WOOD).noOcclusion(), dev.concord.power.KineticBlock.Tier.JOINERY));
+
     public static final DeferredBlock<dev.concord.power.TakeUpBlock> TAKE_UP = BLOCKS.register("take_up",
             () -> new dev.concord.power.TakeUpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.5f, 6.0f)
                     .sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops()));
@@ -367,6 +383,10 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> LARGE_COGWHEEL_ITEM = ITEMS.registerSimpleBlockItem("large_cogwheel", LARGE_COGWHEEL);
     public static final DeferredItem<BlockItem> ROPE_PULLEY_ITEM = ITEMS.registerSimpleBlockItem("rope_pulley", ROPE_PULLEY);
     public static final DeferredItem<BlockItem> JOINERY_ROPE_PULLEY_ITEM = ITEMS.registerSimpleBlockItem("joinery_rope_pulley", JOINERY_ROPE_PULLEY);
+    public static final DeferredItem<BlockItem> LARGE_ROPE_PULLEY_ITEM = ITEMS.registerSimpleBlockItem("large_rope_pulley", LARGE_ROPE_PULLEY);
+    public static final DeferredItem<BlockItem> JOINERY_LARGE_ROPE_PULLEY_ITEM = ITEMS.registerSimpleBlockItem("joinery_large_rope_pulley", JOINERY_LARGE_ROPE_PULLEY);
+    public static final DeferredItem<BlockItem> STEP_UP_GEARBOX_ITEM = ITEMS.registerSimpleBlockItem("step_up_gearbox", STEP_UP_GEARBOX);
+    public static final DeferredItem<BlockItem> JOINERY_STEP_UP_GEARBOX_ITEM = ITEMS.registerSimpleBlockItem("joinery_step_up_gearbox", JOINERY_STEP_UP_GEARBOX);
     public static final DeferredItem<BlockItem> TAKE_UP_ITEM = ITEMS.registerSimpleBlockItem("take_up", TAKE_UP);
     public static final DeferredItem<BlockItem> GEARBOX_ITEM = ITEMS.registerSimpleBlockItem("gearbox", GEARBOX);
     public static final DeferredItem<BlockItem> JOINERY_SHAFT_ITEM = ITEMS.registerSimpleBlockItem("joinery_shaft", JOINERY_SHAFT);
@@ -559,14 +579,18 @@ public final class ConcordRegistry {
                         out.accept(COGWHEEL_ITEM);
                         out.accept(LARGE_COGWHEEL_ITEM);
                         out.accept(ROPE_PULLEY_ITEM);
+                        out.accept(LARGE_ROPE_PULLEY_ITEM);
                         out.accept(DRIVE_ROPE);
                         out.accept(TAKE_UP_ITEM);
                         out.accept(GEARBOX_ITEM);
+                        out.accept(STEP_UP_GEARBOX_ITEM);
                         out.accept(JOINERY_SHAFT_ITEM);
                         out.accept(JOINERY_COGWHEEL_ITEM);
                         out.accept(JOINERY_LARGE_COGWHEEL_ITEM);
                         out.accept(JOINERY_GEARBOX_ITEM);
+                        out.accept(JOINERY_STEP_UP_GEARBOX_ITEM);
                         out.accept(JOINERY_ROPE_PULLEY_ITEM);
+                        out.accept(JOINERY_LARGE_ROPE_PULLEY_ITEM);
                         out.accept(CLUTCH_ITEM);
                         out.accept(FREEWHEEL_ITEM);
                         out.accept(WALL_BEARING_ITEM);
@@ -730,12 +754,14 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.KineticBlockEntity>> KINETIC_ENTITY =
             BLOCK_ENTITIES.register("kinetic", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.power.KineticBlockEntity::new, SHAFT.get(), COGWHEEL.get(), LARGE_COGWHEEL.get(), GEARBOX.get(), CLUTCH.get(), FREEWHEEL.get(), WALL_BEARING.get(), TAKE_UP.get(),
-                            JOINERY_SHAFT.get(), JOINERY_COGWHEEL.get(), JOINERY_LARGE_COGWHEEL.get(), JOINERY_GEARBOX.get(), FLYWHEEL.get()).build(null));
+                            JOINERY_SHAFT.get(), JOINERY_COGWHEEL.get(), JOINERY_LARGE_COGWHEEL.get(), JOINERY_GEARBOX.get(), FLYWHEEL.get(),
+                            STEP_UP_GEARBOX.get(), JOINERY_STEP_UP_GEARBOX.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.PulleyBlockEntity>> PULLEY_ENTITY =
             BLOCK_ENTITIES.register("rope_pulley", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
-                    .of(dev.concord.power.PulleyBlockEntity::new, ROPE_PULLEY.get(), JOINERY_ROPE_PULLEY.get()).build(null));
+                    .of(dev.concord.power.PulleyBlockEntity::new, ROPE_PULLEY.get(), JOINERY_ROPE_PULLEY.get(),
+                            LARGE_ROPE_PULLEY.get(), JOINERY_LARGE_ROPE_PULLEY.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.power.TestBenchBlockEntity>> TEST_ENTITY =

@@ -16,16 +16,18 @@ Workbench
 ├─ Fire ── + Millwrighting → Forced Draught
 ├─ Agriculture ─┬─ Granary, Logistics, Irrigation
 │               └─ + Fire → Baking
-├─ Plumbing ── + Millwrighting → Pumps
+├─ Plumbing ── + Millwrighting → Pumps ─┬─ Well Sinking
+│                                       └─ + Fire → Steam ── + Gearing → Steam Engines ── Condensing
 └─ Mining ── + Millwrighting → Stamping
 ```
 
 - Millwrighting: shaft, cogwheels, water wheel, paddle, wall bearing, tachometer.
-- Windmills: windmill, sail, fantail, baffle. Gearing: gearbox, clutch, freewheel.
-- Joinery (after Gearing): the iron-bound shaft, clasp-arm cogwheels, the joinery gearbox and the clasp-arm rope pulley.
+- Windmills: windmill, sail, fantail, baffle. Gearing: gearbox, step-up gearbox, clutch, freewheel.
+- Joinery (after Gearing): the iron-bound shaft, clasp-arm cogwheels, the joinery gearbox and
+  step-up gearbox, and the clasp-arm rope pulleys (small and large).
 - Fire: firebox, flues, flue port, thermometer. Forced Draught: the blower.
 - Irrigation: the channel and the soil probe (ditches before pipes, historically by millennia).
-- Rope Drives (after Millwrighting): the rope pulley, drive rope and take-up bearing.
+- Rope Drives (after Millwrighting): the rope pulley, the large rope pulley, drive rope and take-up bearing.
 - Baking: the Quern (by hand, so no shaft needed), the Kneading Trough, the Oven.
 - Plumbing: pipes, pipe port, tank, intake, well head, pressure gauge. Pumps: the pump. Well
   Sinking (after Pumps): no block, it makes wells' headings count (liquids.md); a tech like that

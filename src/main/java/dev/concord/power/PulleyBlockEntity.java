@@ -101,11 +101,13 @@ public class PulleyBlockEntity extends KineticBlockEntity {
             return;
         }
         PulleyBlockEntity o = level.getBlockEntity(owner) instanceof PulleyBlockEntity p ? p : this;
-        double[] pull = Rope.tensions(o.strung(), o.torque(), PulleyBlock.RADIUS);
+        // Its torque is on the far pulley; the grip as the owning end feels it.
+        BlockPos far = owner.equals(worldPosition) ? partner : worldPosition;
+        double[] pull = Rope.tensions(o.strung(), o.torque(), PulleyBlock.radius(level.getBlockState(far)));
         double span = Math.sqrt(worldPosition.distSqr(partner));
         out.line("concord.power.label.rope", Readout.value(Component.translatable("concord.rope.reading",
                 KineticBlock.num(span), Math.round(o.strung()), Math.round(Math.max(pull[0], pull[1])), Math.round(Math.min(pull[0], pull[1])),
-                Math.round(Rope.capacity(PulleyBlock.RADIUS, o.strung())))));
+                Math.round(Rope.capacity(PulleyBlock.radius(level.getBlockState(owner)), o.strung())))));
         if (o.wear() > 0) out.line("concord.power.label.rope_wear", Readout.value(Component.literal(Math.round(100 * o.wear()) + "%")));
     }
 

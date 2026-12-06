@@ -28,7 +28,7 @@ changed into `src/main/resources/assets/concord/textures`.
   is vanilla stripped dark oak with two wrought iron hoops (`joinery_hoop`) 0.5 px proud at y 3.5 and 11.5, so
   they stay 8 px apart down a line; the cogs carry the same shaft. The gearbox is a `cube_column`: a dark oak
   frame round a sunk board panel, iron straps over the corners and a thin cherry bush round a bore the shaft's
-  size. Icons as gears.py's, in dark oak with cherry teeth. The rope pulley (`joinery_rope_pulley_rotor`) takes
+  size (`gearbox(end, bearing=False)` leaves the bore out, for the step-up gearbox). Icons as gears.py's, in dark oak with cherry teeth. The rope pulley (`joinery_rope_pulley_rotor`) takes
   rope_drive.py's circles, so its disc, groove and hub are box for box the plain pulley's and the rope sits the
   same; in dark oak, the hub's sides an iron band with rivets, the joinery shaft through it, and 1 px clasp arms
   0.5 px proud of each face in a # round the hub (their sides read `joinery_cog_side`). `joinery_rope_pulley_face`,
@@ -46,6 +46,28 @@ changed into `src/main/resources/assets/concord/textures`.
   drive rope: three strands laid right-handed, four identical 4 px columns (one per face of the rope's
   square tube, the lay running on round the corners), repeating every 4 rows so it scrolls along v. Item
   icons: the pulley face on, and a coil of the same rope. The sheet ray traces the model (numpy).
+- `tools/textures/large_pulley.py`: the large rope pulley, plain and joinery, with its rotors, block models,
+  blockstates and item models (written by the script, so copy them too). The small pulley at twice the size,
+  built along Y and turned by KineticRenderer: a disc 28 px across (x and z from -6 to 22) and 4 px thick
+  (y 6 to 10), a V groove 2 px deep in its middle 2 px so the rope (1.6 px thick, 13 px out) sits in it, a
+  hub 8 px across 1 px proud of each face, the shaft through it. Its textures are 32 x 32 at a texel a pixel,
+  covering -8 to 24: `*_large_rope_pulley_face` the wheel from above, `_side` rows as the small one's (16 - y)
+  and columns along the face, `_groove` the flanges' inner walls. The plain wheel has eight spokes painted
+  on (spruce, an iron-banded hub), the joinery one dark oak with 2 px clasp arms 0.5 px proud in a # (eight
+  ends to the rim; their sides read `joinery_cog_side`) and joinery.py's hooped shaft. The block model is
+  the rotor (only its particle shows) and the blockstate rope_pulley's. Icons fill the slot (the small
+  pulley's are 14 px). `check()` asserts the rope sits between the groove's bottom and the rims and every
+  uv stays in its texture. The sheet turns both along x beside a small pulley, each with a stand-in rope.
+- `tools/textures/step_up_gearbox.py`: the 2:1 step-up gearbox, plain and joinery, with its models,
+  blockstates and item models. The casing is the gearbox's (vanilla stripped spruce and spruce planks; the
+  joinery's `joinery_step_up_gearbox_side` and `_end` are joinery.py's gearbox drawn with `bearing=False`,
+  so no bore shows where there's no shaft), the long sides turned so the grain runs along the shaft. Each
+  end is a 2 px frame flush with the block round a panel sunk 1 px; the bosses stand off the panel flush
+  with the frame. The fast end (north in the model) has a small brass collar round the shaft's end, 6 px
+  across; the slow end a 10 px bearing block (spruce, or cherry banded in iron) with four iron bolts. The
+  bosses' textures are the end seen from outside, lit from the top left; row 0 and column 0 are their
+  edges. The blockstate turns north to `fast` (x 90 down, x 270 up, y for the sides); `check()` asserts it.
+  The sheet traces every blockstate from above and below and a line of shafts through each tier.
 - `tools/textures/take_up.py`: the rope drive's take-up, and its model (`models/block/take_up.json`, written
   by the script, so copy it too). A cast iron plummer block on a slide: a bed with two rails, the housing
   (foot, body, an ear each side at the parting line with a steel nut, the cap and crown, a brass oil cup on
@@ -124,6 +146,7 @@ changed into `src/main/resources/assets/concord/textures`.
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
 
-Still vanilla placeholders: the plain kinetic parts (shaft, cogwheels, gearbox), flues, pipes, tanks, the well head, the
+Still vanilla placeholders: the plain kinetic parts (shaft, cogwheels, gearbox, and the plain step-up
+gearbox's casing, which reads the gearbox's textures), flues, pipes, tanks, the well head, the
 mine, the stamp battery, the irrigation channel, table legs. Farmland's in-between looks are
 vanilla's own texture tinted (farming.md).

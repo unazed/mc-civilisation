@@ -34,6 +34,12 @@ must be easy to spot. All numbers are placeholders.
   which kinetic blocks still count as wall for a room (the wall bearing, a quern's body, a pump).
 - `ShaftBlock` by `Gear`: shaft (oak, 1200 N·m), cogwheel (800), large cogwheel (1600).
   `GearboxBlock` (1000; axles on every face, straight through reverses).
+- The step-up gearbox (`StepUpGearboxBlock`, Gearing; joinery's under Joinery, 1600): 2:1 in a
+  block, the owner's ask (a large and small cogwheel's ratio without the 3 × 3). Axles at its two
+  ends only, the `fast` one turning twice the other, the same way (a layshaft inside). Its own speed
+  is its slow end's, so its rating (1000) is at that end. Placed, its slow end faces what it's set
+  against; the wrench on an end makes it the fast one. `KineticBlock.axleSpeed` is each face's speed
+  against the part's own (the links' ratio is one face's over the other's): ±1 for a gearbox, 2 here.
 - The joinery tier (`KineticBlock.Tier`, the Joinery tech after Gearing): the same four parts better
   made, from chosen timber (dark oak shaft bound with iron hoops, clasp-arm wheels with cherry
   teeth, dark oak gearbox with iron straps): half as strong again (shaft 1800, cogwheel 1200, large
@@ -55,6 +61,12 @@ must be easy to spot. All numbers are placeholders.
   limiter below the cogwheel's 800. `FreewheelBlock`: lets go when power would flow
   back into its input, locks when the input catches the output. Each change holds 10 ticks. A coupling in a chunk that
   unloads is forgotten, and met again by the rebuild when it loads.
+- The large rope pulley (`LargePulleyBlock`, Rope Drives; joinery's under Joinery): the rope runs
+  twice as far out (13/16 m), so a rope from a large pulley to a small one turns the small one twice
+  as fast (the mills' step-up from a slow engine to a fast line shaft). A rope's ratio is the two
+  pulleys' radii (`PulleyBlock.radius`: the link, the coupling's slip, its grip at the owning end,
+  the strands' tangents and pulls, the rope items). It fills its 3 × 3 as a large cogwheel does;
+  10 kg·m², 1200 N·m at the hub.
 - Rope drives (`PulleyBlock`, `PulleyBlockEntity`, `Ropes`; the sums `sim/kinetics/Rope`, tested):
   a grooved pulley on a shaft (the rope 6.5/16 m out, in the groove; 1200 N·m). Drive rope (`item/DriveRopeItem`) used on one pulley, then another, strings
   a rope from the first (it owns the rope; the other is its far end): both on one axis and not offset

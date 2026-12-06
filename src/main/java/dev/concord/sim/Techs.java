@@ -59,10 +59,10 @@ public final class Techs {
             List.of(new Sample("minecraft:white_wool", 4), new Sample("minecraft:stick", 8)),
             List.of("concord:windmill", "concord:sail", "concord:fantail", "concord:baffle"));
 
-    /** Gearing: the gearbox, the clutch and the freewheel. */
+    /** Gearing: the gearbox, the step-up gearbox, the clutch and the freewheel. */
     public static final Tech GEARING = new Tech("gearing", List.of("millwrighting"), 200,
             List.of(new Sample("minecraft:iron_ingot", 4), new Sample("minecraft:lever", 2)),
-            List.of("concord:gearbox", "concord:clutch", "concord:freewheel"));
+            List.of("concord:gearbox", "concord:step_up_gearbox", "concord:clutch", "concord:freewheel"));
 
     /**
      * Joinery: the shaft, cogwheels and gearbox better made, before iron gearing (dark oak bound with
@@ -71,12 +71,12 @@ public final class Techs {
     public static final Tech JOINERY = new Tech("joinery", List.of("gearing"), 250,
             List.of(new Sample("minecraft:cherry_planks", 8), new Sample("minecraft:dark_oak_log", 4)),
             List.of("concord:joinery_shaft", "concord:joinery_cogwheel", "concord:joinery_large_cogwheel", "concord:joinery_gearbox",
-                    "concord:joinery_rope_pulley"));
+                    "concord:joinery_step_up_gearbox", "concord:joinery_rope_pulley", "concord:joinery_large_rope_pulley"));
 
     /** Rope drives: pulleys and the rope strung between them, so power crosses a gap. */
     public static final Tech ROPE_DRIVES = new Tech("rope_drives", List.of("millwrighting"), 200,
             List.of(new Sample("minecraft:string", 24), new Sample("minecraft:lead", 2)),
-            List.of("concord:rope_pulley", "concord:drive_rope", "concord:take_up"));
+            List.of("concord:rope_pulley", "concord:large_rope_pulley", "concord:drive_rope", "concord:take_up"));
 
     /** Fire: the firebox, flues and their port, the thermometer. */
     public static final Tech FIRE = new Tech("fire", List.of("workbench"), 150,
