@@ -353,6 +353,11 @@ public final class ResearchPage implements Page {
                     t.samples().available() || t.samples().taken() ? GREY : 0xFFB07070);
         }
         List<String> unlocks = Techs.get(t.id()).map(Techs.Tech::unlocks).orElse(List.of());
+        // A tech that unlocks a way of doing something rather than a block says what.
+        String does = "concord.tech." + t.id() + ".does";
+        if (net.minecraft.client.resources.language.I18n.exists(does)) {
+            y = Page.wrapped(g, font, Component.translatable(does), x, y + 6, w, GREY);
+        }
         if (unlocks.isEmpty()) return;
         y += 6;
         g.drawString(font, Component.translatable("concord.screen.research.unlocks"), x, y, GREY);

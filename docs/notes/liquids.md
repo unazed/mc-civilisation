@@ -188,6 +188,17 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   shaft, wet or dry, drawn down and rising, wells sharing a chunk) are `sim/flows/Shaft`, tested. So a pump can't draw a
   well down past its lowest pipe: drawn harder than the ground gives at that depth it sucks air,
   stops, and starts again as the water comes back. To get more, set the pipe deeper.
+- Headings (the owner's design, 2026-12-05; Well Sinking, `sim/flows/Headings`, tested): a tunnel
+  dug out from the foot of a well's shaft, from a block under its lowest open cell to two over, out
+  to 48 blocks. Each column of it is a metre; one whose floor is under a chunk's water is wet, and
+  16 wet metres into a chunk reach all its ground (fewer, that share). The well then draws on each
+  chunk reached as on its own: what it gives a metre of drawdown is the sum, each part shared with
+  the other wells drawing on that chunk (`BUSY` now lists a well under every chunk it drew from),
+  and what it draws comes out of each chunk's store in step with what each gives. The well head
+  looks again every 10 s (`Wells.headings`, none unless whoever claims its chunk has the tech; an
+  unclaimed well has none) and keeps what it found (`WellBlockEntity`), so a heading into a chunk
+  not loaded still counts; a look that meets one keeps the last. A cave at a well's foot counts as
+  heading. The well screen's Headings row: chunks reached and metres dug (hover: each chunk).
 - `Wells.water` asks only the generator, never a chunk or the level's biomes, so the claim map's
   survey can work chunks out on its own thread (`Wells.survey`).
 - In a flat world wetness and depth are made up from the seed (farming.md).

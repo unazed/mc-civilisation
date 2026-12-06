@@ -195,7 +195,7 @@ public final class Wells {
     }
 
     /** Whether a block leaves a shaft open: anything not a whole block (pipes, ladders, water), and pumps. */
-    private static boolean open(ServerLevel level, BlockPos p) {
+    public static boolean open(ServerLevel level, BlockPos p) {
         var s = level.getBlockState(p);
         return !s.isCollisionShapeFullBlock(level, p) || s.getBlock() instanceof dev.concord.block.PumpBlock;
     }
@@ -209,6 +209,32 @@ public final class Wells {
             p.move(net.minecraft.core.Direction.DOWN);
         }
         return low;
+    }
+
+    /** Whether a well's headings count: whoever claims its chunk has researched Well Sinking. */
+    public static boolean sinking(ServerLevel level, BlockPos head) {
+        ConcordData data = ConcordData.get(level.getServer());
+        var s = data.claimOwner(SettlementService.dimensionId(level), new ChunkPos(head).toLong());
+        return s.isPresent() && data.colony(s.get().colonyId())
+                .map(c -> c.research().isDone(dev.concord.sim.Techs.WELL_SINKING.id())).orElse(false);
+    }
+
+    /**
+     * A well's headings now, by chunk (each column's floor, y): looked for again every 10 s (none
+     * without Well Sinking); kept by the well head, so one into a chunk that isn't loaded still counts.
+     */
+    public static Map<Long, int[]> headings(ServerLevel level, BlockPos head) {
+        if (!(level.getBlockEntity(head) instanceof dev.concord.block.WellBlockEntity w)) return Map.of();
+        long now = level.getGameTime();
+        if (w.stale(now)) {
+            Map<Long, int[]> found = !sinking(level, head) ? Map.of()
+                    : dev.concord.sim.flows.Headings.scan(head.getX(), head.getZ(), bottom(level, head), (x, y, z) -> {
+                        BlockPos p = new BlockPos(x, y, z);
+                        return level.isLoaded(p) ? open(level, p) : null;
+                    });
+            w.found(found, now);
+        }
+        return w.headings();
     }
 
     /** Whether a well's shaft reaches its water: it has one, and its lowest open cell's floor is under the water's surface. */

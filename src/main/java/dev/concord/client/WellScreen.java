@@ -8,6 +8,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -16,7 +18,7 @@ import java.util.Locale;
  * how far its shaft is open; then the last few game hours as a chart. Refreshes every second.
  */
 public class WellScreen extends KitScreen {
-    private static final int W = 260, H = 190, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, AMBER = 0xFFE8A06A;
+    private static final int W = 260, H = 202, GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, AMBER = 0xFFE8A06A;
     private final BlockPos pos;
     private final Chart chart = new Chart(0.25, 3);
     private int ticks;
@@ -46,7 +48,12 @@ public class WellScreen extends KitScreen {
 
     private Rect plot() {
         Rect b = box();
-        return new Rect(b.x() + 6, b.y() + 88, b.w() - 12, b.h() - 94);
+        return new Rect(b.x() + 6, b.y() + 100, b.w() - 12, b.h() - 106);
+    }
+
+    private static String signed(float v) {
+        int n = Math.round(v);
+        return n > 0 ? "+" + n : String.valueOf(n);
     }
 
     private static String f(String format, float v) {
@@ -79,6 +86,22 @@ public class WellScreen extends KitScreen {
         boolean shortShaft = r.num(6) > 0.5f;
         row(g, x, y, "shaft", Component.translatable(shortShaft ? "concord.well.shaft_short" : "concord.well.shaft_open", f("%.0f", r.num(5))),
                 shortShaft ? AMBER : WHITE);
+        y += 12;
+        if (r.num(7) >= 0) {
+            int chunks = Math.round(r.num(7)), metres = Math.round(r.num(8));
+            Component h = metres == 0 ? Component.translatable("concord.well.headings_none")
+                    : Component.translatable("concord.well.headings_reach", chunks, metres);
+            row(g, x, y, "headings", h, WHITE);
+            if (chunks > 0 && mouseX() >= x && mouseX() < b.right() - 6 && mouseY() >= y - 1 && mouseY() < y + 10) {
+                List<Component> tip = new ArrayList<>();
+                for (int i = 0; i < chunks; i++) {
+                    int at = 9 + 5 * i;
+                    tip.add(Component.translatable("concord.well.heading_chunk", signed(r.num(at)), signed(r.num(at + 1)),
+                            Math.round(r.num(at + 2)), f("%.2f", r.num(at + 4)), f("%.2f", r.num(at + 3))));
+                }
+                tooltip(tip);
+            }
+        }
         chart.render(g, this, plot(), HeatChart.panes(r), HeatChart.CLOCK);
     }
 

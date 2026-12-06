@@ -105,6 +105,11 @@ public final class Techs {
             List.of(new Sample("minecraft:piston", 1), new Sample("minecraft:leather", 2)),
             List.of("concord:pump"));
 
+    /** Well Sinking: headings, tunnels out from a well's foot that reach the neighbouring chunks' water (sim/flows/Headings). */
+    public static final Tech WELL_SINKING = new Tech("well_sinking", List.of("pumps"), 150,
+            List.of(new Sample("minecraft:iron_pickaxe", 1), new Sample("minecraft:ladder", 4)),
+            List.of());
+
     /** Steam: the boiler (its front, plate, feed, steam and safety valves) and the fusible plug. */
     public static final Tech STEAM = new Tech("steam", List.of("pumps", "fire"), 300,
             List.of(new Sample("minecraft:iron_ingot", 8), new Sample("minecraft:copper_ingot", 4)),
@@ -143,7 +148,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, TIMEKEEPING);
 
     private Techs() {
     }

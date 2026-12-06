@@ -74,9 +74,10 @@ class TechsTest {
         assertEquals(new Techs.Spot(2, 7), web.get("baking"));
         assertEquals(new Techs.Spot(1, 8), web.get("plumbing"));
         assertEquals(new Techs.Spot(2, 8), web.get("pumps"));
-        assertEquals(new Techs.Spot(2, 9), web.get("stamping"));
+        assertEquals(new Techs.Spot(3, 8), web.get("well_sinking"));
+        assertEquals(new Techs.Spot(2, 10), web.get("stamping"));
         // A tech that needs nothing starts its own tree under the rest.
-        assertEquals(new Techs.Spot(0, 10), web.get("timekeeping"));
+        assertEquals(new Techs.Spot(0, 11), web.get("timekeeping"));
         // No two techs share a spot.
         assertEquals(web.size(), Set.copyOf(web.values()).size());
     }

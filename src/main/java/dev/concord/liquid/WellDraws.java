@@ -32,12 +32,44 @@ public final class WellDraws {
     private static final Map<String, Double> PULLED = new HashMap<>();
     /** The wells that gave water last second, by dimension and chunk: they share what its ground gives. */
     private static final Map<String, Set<String>> BUSY = new HashMap<>();
+    /** What each well drew from each chunk last second (kg/s), by well and chunk. */
+    private static final Map<String, Map<Long, Double>> GAVE = new HashMap<>();
 
     static void clear() {
         WELL_READINGS.clear();
         DRAWING.clear();
         PULLED.clear();
         BUSY.clear();
+        GAVE.clear();
+    }
+
+    /** One chunk a well draws on now. */
+    private record Drawn(ChunkPos chunk, dev.concord.sim.flows.Headings.Part part, int wet) {
+    }
+
+    /** The chunks a well draws on now: its own, and those its headings reach under their water. */
+    private static List<Drawn> parts(ServerLevel level, BlockPos head) {
+        String dim = dev.concord.settlement.SettlementService.dimensionId(level) + "@", me = wellKey(level, head);
+        ChunkPos own = new ChunkPos(head);
+        List<Drawn> out = new ArrayList<>();
+        out.add(new Drawn(own, new dev.concord.sim.flows.Headings.Part(Wells.water(level, own).site(), Wells.deficit(level, own), 1,
+                Shaft.sharing(BUSY.get(dim + own.toLong()), me)), 0));
+        for (var e : Wells.headings(level, head).entrySet()) {
+            if (e.getKey() == own.toLong()) continue;
+            ChunkPos c = new ChunkPos(e.getKey());
+            int wet = dev.concord.sim.flows.Headings.wet(e.getValue(), Wells.level(level, c));
+            double contact = dev.concord.sim.flows.Headings.contact(wet);
+            if (contact <= 0) continue;
+            out.add(new Drawn(c, new dev.concord.sim.flows.Headings.Part(Wells.water(level, c).site(), Wells.deficit(level, c), contact,
+                    Shaft.sharing(BUSY.get(dim + c.toLong()), me)), wet));
+        }
+        return out;
+    }
+
+    private static List<dev.concord.sim.flows.Headings.Part> of(List<Drawn> parts) {
+        List<dev.concord.sim.flows.Headings.Part> out = new ArrayList<>();
+        for (Drawn d : parts) out.add(d.part());
+        return out;
     }
 
     private static String wellKey(ServerLevel level, BlockPos head) {
@@ -49,11 +81,12 @@ public final class WellDraws {
         return Wells.level(level, new ChunkPos(head)) - PULLED.getOrDefault(wellKey(level, head), 0.0);
     }
 
-    /** How the ground resists giving a well its water now (Pa a kg/s): its chunk's, shared with the other wells drawing on it. */
+    /**
+     * How the ground resists giving a well its water now (Pa a kg/s): its chunk's and those its headings
+     * reach, each shared with the other wells drawing on it.
+     */
     static double seep(ServerLevel level, BlockPos head, double density) {
-        var chunk = new ChunkPos(head);
-        Set<String> busy = BUSY.get(dev.concord.settlement.SettlementService.dimensionId(level) + "@" + chunk.toLong());
-        return Wells.seep(level, chunk, density, Shaft.sharing(busy, wellKey(level, head)));
+        return dev.concord.sim.flows.Headings.seep(of(parts(level, head)), density);
     }
 
     /**
@@ -66,9 +99,12 @@ public final class WellDraws {
         BUSY.keySet().removeIf(k -> k.startsWith(dim));
         for (var e : DRAWING.entrySet()) {
             if (!e.getKey().startsWith(dim) || e.getValue() < 1e-3) continue;
-            BlockPos head = BlockPos.of(Long.parseLong(e.getKey().substring(dim.length())));
-            BUSY.computeIfAbsent(dim + new ChunkPos(head).toLong(), k -> new HashSet<>()).add(e.getKey());
+            // Every chunk it drew from: its own, and those its headings reach.
+            for (var c : GAVE.getOrDefault(e.getKey(), Map.of()).entrySet()) {
+                if (c.getValue() > 0) BUSY.computeIfAbsent(dim + c.getKey(), k -> new HashSet<>()).add(e.getKey());
+            }
         }
+        GAVE.keySet().removeIf(k -> k.startsWith(dim) && !DRAWING.containsKey(k));
         DRAWING.keySet().removeIf(k -> k.startsWith(dim));
         // A well's own water comes back up at RISE; one still drawn says below how far down it's held.
         PULLED.entrySet().removeIf(e -> e.getKey().startsWith(dim) && Shaft.rise(e.getValue()) == 0);
@@ -89,7 +125,15 @@ public final class WellDraws {
             double kg = n.drawn.getOrDefault(e.getKey(), 0.0);
             n.drawn.put(e.getKey(), 0.0);
             DRAWING.merge(wellKey(level, e.getValue()), Math.max(0, kg), Double::sum);
-            Wells.draw(level, chunk, kg);
+            // Out of each chunk it reaches, in step with what each gives.
+            List<Drawn> parts = parts(level, e.getValue());
+            double[] split = dev.concord.sim.flows.Headings.split(of(parts), kg);
+            Map<Long, Double> gave = new HashMap<>();
+            for (int i = 0; i < parts.size(); i++) {
+                Wells.draw(level, parts.get(i).chunk(), split[i]);
+                gave.put(parts.get(i).chunk().toLong(), Math.max(0, split[i]));
+            }
+            GAVE.put(wellKey(level, e.getValue()), gave);
             double lv = Wells.level(level, chunk);
             n.b.net.gauge(node, rho * Fluid.G * (lv - n.wellZ.get(e.getKey())));
             // The well's own water stands under the ground's by what it's drawn: what it gave over the second
@@ -139,17 +183,41 @@ public final class WellDraws {
         }
     }
 
-    /** A well's numbers now: m down to the water, m drawn down, refilling L/s, refilling L/s at most, drawing L/s, m of shaft open, short (1 or 0). */
+    /**
+     * A well's numbers now: m down to the water, m drawn down, refilling L/s, refilling L/s at most,
+     * drawing L/s, m of shaft open, short (1 or 0); its headings: chunks reached past its own (-1
+     * without Well Sinking), metres dug; then for each chunk reached, its offset x and z (chunks), wet
+     * metres, refilling L/s at most (its share) and what it gave L/s. Refilling is over every chunk
+     * reached, by how much of each.
+     */
     private static double[] well(ServerLevel level, BlockPos head) {
         var chunk = new ChunkPos(head);
         Wells.Water w = Wells.water(level, chunk);
-        double around = Wells.level(level, chunk), deficit = Wells.deficit(level, chunk);
+        double around = Wells.level(level, chunk);
         // Where the water stands in the well itself: under the water around it while it's drawn.
         double lv = around - PULLED.getOrDefault(wellKey(level, head), 0.0);
         int bottom = Wells.bottom(level, head);
-        double refill = w.site().recharge() * Math.min(1, deficit / dev.concord.sim.flows.Aquifer.STORAGE);
+        List<Drawn> parts = parts(level, head);
+        double refill = 0, most = 0;
+        for (Drawn d : parts) {
+            double r = d.part().site().recharge() * d.part().contact();
+            refill += r * Math.min(1, d.part().deficit() / dev.concord.sim.flows.Aquifer.STORAGE);
+            most += r;
+        }
         double drawing = DRAWING.getOrDefault(wellKey(level, head), 0.0);
-        return new double[]{head.getY() - lv, w.table() - around, refill, w.site().recharge(), drawing, head.getY() - bottom, bottom >= around || bottom >= head.getY() ? 1 : 0};
+        int metres = 0;
+        for (int[] f : Wells.headings(level, head).values()) metres += f.length;
+        List<Double> out = new ArrayList<>(List.of(head.getY() - lv, w.table() - around, refill, most, drawing, (double) head.getY() - bottom,
+                bottom >= around || bottom >= head.getY() ? 1.0 : 0.0, Wells.sinking(level, head) ? parts.size() - 1.0 : -1.0, (double) metres));
+        Map<Long, Double> gave = GAVE.getOrDefault(wellKey(level, head), Map.of());
+        for (int i = 1; i < parts.size(); i++) {
+            Drawn d = parts.get(i);
+            out.addAll(List.of((double) d.chunk().x - chunk.x, (double) d.chunk().z - chunk.z, (double) d.wet(),
+                    d.part().site().recharge() * d.part().contact(), gave.getOrDefault(d.chunk().toLong(), 0.0)));
+        }
+        double[] a = new double[out.size()];
+        for (int i = 0; i < a.length; i++) a[i] = out.get(i);
+        return a;
     }
 
     /** A well head's screen. */
