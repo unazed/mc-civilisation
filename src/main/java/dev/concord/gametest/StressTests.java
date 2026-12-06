@@ -17,6 +17,7 @@ import dev.concord.settlement.Forests;
 import dev.concord.settlement.SettlementService;
 import dev.concord.settlement.Villagers;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
@@ -68,7 +69,9 @@ import java.util.UUID;
  * ground with the work that walks most built round its Town Hall and left to the job allocation:
  * a stockpile stocked with bread, seed, saplings, logs and wheat; three farms of half-ripe wheat; two
  * forester's lodges in a dense oak wood (every other crown hanging low enough to walk into); three
- * charcoal clamps stacked and earthed; a workshop with a quern. What the colony test leaves out
+ * charcoal clamps stacked and earthed; a workshop with a quern; and a steam plant: a boiler of 18 m³
+ * on a 3 × 3 grate of coal fires, fed water from a creative source, its steam piped to an engine,
+ * a second engine on creative steam, and a condenser on creative steam and cooling water. What the colony test leaves out
  * (it has nothing built) and what has cost the most in play: a regression there shows here.
  */
 @GameTestHolder(Concord.MODID)
@@ -252,8 +255,119 @@ public final class StressTests {
             }
             place(level, chief, stake, ConcordRegistry.CLAMP_STAKE.get());
         }
+        steam(level, floor);
         return "built a stockpile, a workshop with a quern, 3 farms of " + plots + " plots, 2 lodges with " + trees
-                + " oaks on 30 stands, and 3 clamps";
+                + " oaks on 30 stands, 3 clamps, and a boiler driving an engine, an engine and a condenser on creative steam";
+    }
+
+    /**
+     * The boiler's drum given 4 t of water at 150 °C once its shape is found: a fire of about 100 kW
+     * takes days to raise steam from cold, and the test is of running, not of getting there.
+     */
+    private static void preheat(ServerLevel level, BlockPos floor) {
+        if (!(level.getBlockEntity(floor.offset(-8, 2, -12)) instanceof dev.concord.steam.BoilerBlockEntity b) || !b.formed()) return;
+        var d = b.drum();
+        d.fill(4000, 273.15 + 100);
+        d.heat += (4000 * dev.concord.sim.flows.Boiler.WATER_HEAT + d.metal) * 50;
+        d.settle();
+    }
+
+    /** How the steam plant is doing, for the day's log: the boiler's state, both engines' speeds, the condenser's vacuum. */
+    private static String plant(ServerLevel level, BlockPos floor) {
+        BlockPos o = floor.offset(-8, 1, -14), bed = floor.offset(-2, 0, -20), shell = floor.offset(4, 1, -22);
+        StringBuilder sb = new StringBuilder();
+        if (level.getBlockEntity(o.offset(0, 1, 2)) instanceof dev.concord.steam.BoilerBlockEntity b) {
+            sb.append(b.formed() ? String.format(Locale.ROOT, "boiler %.0f kPa gauge, %.0f kg, %.0f °C, fire %.0f kW",
+                    b.drum().gauge() / 1000, b.drum().mass, b.drum().kelvin() - 273.15, b.heatTaken() / 1000)
+                    : "boiler not formed: " + (b.shape() == null ? "no shape" : b.shape().problems()));
+        } else sb.append("no boiler");
+        for (BlockPos e : List.of(o.offset(-2, -1, 3), bed)) {
+            var engine = dev.concord.steam.Engines.at(level, e);
+            var n = dev.concord.power.Power.networkAt(level, e);
+            sb.append(engine == null || !engine.shape.formed() ? "; an engine not formed"
+                    : String.format(Locale.ROOT, "; engine %.0f rpm, %.0f kg/h steam", n == null ? 0 : Math.abs(n.speed(e.asLong())) * 60 / (2 * Math.PI),
+                    engine.steam * 3600));
+        }
+        var u = dev.concord.steam.Condensers.at(level, shell);
+        sb.append(u == null || !u.shape.formed() ? "; condenser not formed"
+                : String.format(Locale.ROOT, "; condenser %.0f kPa vacuum, %.0f kg/h condensed",
+                (dev.concord.sim.flows.Fluid.ATMOSPHERE - u.state.pascals) / 1000, u.condensed * 3600));
+        return sb.toString();
+    }
+
+    /** A 50 mm pipe open on these sides (absolute). */
+    private static void pipe(ServerLevel level, BlockPos at, Direction... open) {
+        BlockState s = ConcordRegistry.PIPE_MEDIUM.get().defaultBlockState();
+        for (Direction d : open) s = s.setValue(dev.concord.block.PipeBlock.SIDES.get(d), true);
+        level.setBlock(at, s, 3);
+    }
+
+    /** A creative liquid source giving this (kg/s, Pa, °C). */
+    private static void source(ServerLevel level, BlockPos at, String fluid, double rate, double pascals, double celsius) {
+        level.setBlock(at, ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState(), 3);
+        if (level.getBlockEntity(at) instanceof dev.concord.block.FeedBlockEntity f) f.set(fluid, rate, pascals, celsius);
+    }
+
+    /** Two engine beds along x from bed (west), a small cylinder on each and a governor on the first, a flywheel and a shaft east of them. */
+    private static void engine(ServerLevel level, BlockPos bed) {
+        for (int i = 0; i < 2; i++) {
+            level.setBlock(bed.offset(i, 0, 0), ConcordRegistry.ENGINE_BED.get().defaultBlockState()
+                    .setValue(dev.concord.steam.EngineBedBlock.AXIS, Direction.Axis.X), 3);
+            level.setBlock(bed.offset(i, 1, 0), ConcordRegistry.SMALL_CYLINDER.get().defaultBlockState(), 3);
+        }
+        level.setBlock(bed.offset(0, 2, 0), ConcordRegistry.GOVERNOR.get().defaultBlockState(), 3);
+        level.setBlock(bed.offset(2, 0, 0), ConcordRegistry.FLYWHEEL.get().defaultBlockState()
+                .setValue(dev.concord.power.FlywheelBlock.AXIS, Direction.Axis.X), 3);
+        level.setBlock(bed.offset(3, 0, 0), ConcordRegistry.SHAFT.get().defaultBlockState()
+                .setValue(dev.concord.power.ShaftBlock.AXIS, Direction.Axis.X), 3);
+    }
+
+    /**
+     * The steam plant, north-west of the Town Hall (floor: its floor level). A boiler 5 × 4 × 5 (hollow
+     * 3 × 2 × 3) on a 3 × 3 grate of fireboxes with coal, a creative water source against its feed
+     * valve, its steam valve piped down to the north faces of an engine's cylinders west of it; a
+     * second engine and a condenser (as SteamTests builds them) on creative steam, further north.
+     */
+    private static void steam(ServerLevel level, BlockPos floor) {
+        BlockPos o = floor.offset(-8, 1, -14); // the shell's lowest corner: the grate under it at floor level
+        for (int x = 0; x <= 4; x++) for (int y = 0; y <= 3; y++) for (int z = 0; z <= 4; z++) {
+            boolean wall = x == 0 || x == 4 || y == 0 || y == 3 || z == 0 || z == 4;
+            if (wall) level.setBlock(o.offset(x, y, z), ConcordRegistry.BOILER_SHELL.get().defaultBlockState(), 3);
+        }
+        for (int x = 1; x <= 3; x++) for (int z = 1; z <= 3; z++) {
+            BlockPos at = o.offset(x, -1, z);
+            level.setBlock(at, ConcordRegistry.FIREBOX.get().defaultBlockState(), 3);
+            if (level.getBlockEntity(at) instanceof dev.concord.block.FireboxBlockEntity box) {
+                box.put(dev.concord.block.FireboxBlockEntity.FUEL, new ItemStack(Items.COAL, 64));
+            }
+            dev.concord.heat.Flues.changed(level, at);
+        }
+        level.setBlock(o.offset(0, 1, 2), ConcordRegistry.BOILER.get().defaultBlockState(), 3);
+        level.setBlock(o.offset(4, 1, 2), ConcordRegistry.BOILER_FEED.get().defaultBlockState(), 3);
+        source(level, o.offset(5, 1, 2), "water", 0.2, 1000e3, 15);
+        level.setBlock(o.offset(2, 3, 2), ConcordRegistry.SAFETY_VALVE.get().defaultBlockState(), 3);
+        level.setBlock(o.offset(1, 3, 2), ConcordRegistry.STEAM_VALVE.get().defaultBlockState(), 3);
+        // Up out of the roof, west over the wall, down to the cylinders' level, and along to both.
+        pipe(level, o.offset(1, 4, 2), Direction.DOWN, Direction.WEST);
+        pipe(level, o.offset(0, 4, 2), Direction.EAST, Direction.WEST);
+        pipe(level, o.offset(-1, 4, 2), Direction.EAST, Direction.DOWN);
+        for (int y = 1; y <= 3; y++) pipe(level, o.offset(-1, y, 2), Direction.UP, Direction.DOWN);
+        pipe(level, o.offset(-1, 0, 2), Direction.UP, Direction.SOUTH, Direction.WEST);
+        pipe(level, o.offset(-2, 0, 2), Direction.EAST, Direction.SOUTH);
+        engine(level, o.offset(-2, -1, 3)); // its cylinders at (-2, 0, 3) and (-1, 0, 3), under the two pipes
+        // A second engine on creative steam, and a condenser.
+        BlockPos bed = floor.offset(-2, 0, -20);
+        engine(level, bed);
+        source(level, bed.offset(0, 1, -1), "steam", 1, 600e3, 170);
+        pipe(level, bed.offset(1, 1, -1), Direction.WEST, Direction.SOUTH);
+        BlockPos shell = floor.offset(4, 1, -22);
+        level.setBlock(shell, ConcordRegistry.CONDENSER.get().defaultBlockState().setValue(dev.concord.steam.CondenserBlock.AXIS, Direction.Axis.X), 3);
+        level.setBlock(shell.below(), ConcordRegistry.HOTWELL.get().defaultBlockState(), 3);
+        level.setBlock(shell.east(), ConcordRegistry.WATER_BOX.get().defaultBlockState().setValue(dev.concord.steam.WaterBoxBlock.AXIS, Direction.Axis.X)
+                .setValue(dev.concord.steam.WaterBoxBlock.INLET, Direction.NORTH), 3);
+        source(level, shell.east().north(), "water", 0.5, 100e3, 15);
+        pipe(level, shell.above(), Direction.DOWN, Direction.UP);
+        source(level, shell.above(2), "steam", 50 / 3600.0, 600e3, 170);
     }
 
     /** The rough ground test's seed and bodies (the body cap for the test, and the settlement's size). */
@@ -407,6 +521,7 @@ public final class StressTests {
         if (built != null) {
             Villagers.embodyMissing(level, data, founded.get(0));
             LOG.info("stress test {}: {}", what, built);
+            helper.runAfterDelay(40, () -> preheat(level, halls.get(0)));
         }
         Set<UUID> startedStuck = new HashSet<>();
         if (terrain != null) {
@@ -449,6 +564,7 @@ public final class StressTests {
                 total[0] += mean;
                 LOG.info("stress test {}: day {}: {} villagers, {} with bodies; a tick {} ms mean, {} ms 99th, {} ms worst, {} over 50 ms; steps {}",
                         what, d, heads(data, founded), bodies(data, founded), f(mean), f(p99), f(worst), over, steps(TickSchedule.takeMeasured()));
+                if (works) LOG.info("stress test {}: day {}: {}", what, d, plant(level, halls.get(0)));
                 if (d < days) return;
                 TickSchedule.measure(false);
                 spark(level, "spark profiler stop --save-to-file --comment stress-" + what.replace(' ', '-'));
