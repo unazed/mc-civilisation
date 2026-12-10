@@ -105,6 +105,26 @@ changed into `src/main/resources/assets/concord/textures`.
   written model. The sheet `_byproduct.png` traces each block, offtakes in a firebrick roof with a stand-in pipe, a
   row of burners alternately lit, gas outlets on a condenser shell's side, top and end, the hotwell over a tar tap,
   and the outlet facing every way from both sides.
+- `tools/textures/still.py`: the tar still's blocks and pitch, with their models, blockstates and item models
+  (written by the script into a folder that mirrors `assets/concord`, so copy them too). All are `cube_bottom_top`.
+  The pot (`tar_still`) is a controller (blocks.py's frame, brackets and plaque, its emblem a pot still with its
+  swan neck arching over and a fire under it) on dark cast iron (firebox.py's ramp), sooted toward the foot: rivets
+  along the top and bottom, a charging cock (brass plug, iron lever up) on the left, a thermometer in a brass pocket
+  on the right. Its top the domed lid (lit top left, a groove at its foot) in a bolted flange, the still head's stub
+  in the middle, no plaque; its bottom the pot's base burnt nearly black. The worm tub (`still_worm`) is dark oak
+  staves in two iron hoops; its top water (condenser.py's blue) inside the stave ends, the copper worm's top turn
+  under the surface, a deeper turn fainter, the neck in over the rim top right; its bottom boards. Copper is dull
+  and red so it stays clear of the outlet's orange. The receiver (`still_receiver`) is riveted cast iron with a band
+  of paint and a sight glass in its cut's colour (`CUTS`: light oil, carbolic oil, creosote, anthracene oil), its
+  top a tundish holding the cut; one side and top per `cut`, the bottom shared, the item model cut 0. The pitch bay
+  (`pitch_bay`) is coking.py's firebrick: the top a coping round set pitch, near black with a soft sheen across its
+  lit side, glints and fine cracks; the sides the bond with pitch run over the top edge; the bottom `firebricks`.
+  The item `pitch` is a broken lump of three shell-like breaks (each a shallow scoop, dark under its top left edge
+  and lit low on its far side), glossy with a brown sheen and a hard glint, unlike coal's flat banded faces.
+  `check()` asserts every blockstate and model names something written, each receiver's band is its cut's colour,
+  nothing is green, and the item's edge is clear. The sheet `_still.png` has every face, the item beside vanilla's
+  coal and charcoal and the coke, each block traced, the train on a firebrick floor from both sides (firebox, pot,
+  worm, receivers, bay) and receivers stacked.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.

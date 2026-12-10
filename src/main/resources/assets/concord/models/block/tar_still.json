@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/tar_still_side",
+    "top": "concord:block/tar_still_top",
+    "bottom": "concord:block/tar_still_bottom"
+  }
+}

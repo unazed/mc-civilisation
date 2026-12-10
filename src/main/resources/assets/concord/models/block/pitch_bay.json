@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/pitch_bay_side",
+    "top": "concord:block/pitch_bay_top",
+    "bottom": "concord:block/firebricks"
+  }
+}

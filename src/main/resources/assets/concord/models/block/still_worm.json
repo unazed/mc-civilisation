@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/still_worm_side",
+    "top": "concord:block/still_worm_top",
+    "bottom": "concord:block/still_worm_bottom"
+  }
+}

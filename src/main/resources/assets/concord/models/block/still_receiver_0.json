@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/still_receiver_side_0",
+    "top": "concord:block/still_receiver_top_0",
+    "bottom": "concord:block/still_receiver_bottom"
+  }
+}
