@@ -1,16 +1,16 @@
 """The beehive coke oven: its controller (in the chamber's roof, a flue over it), its door, the coal and coke beds
-on its floor, and the coke itself.
+on its floor, and the coke itself; and firebrick, the block and the item.
 
 python tools/textures/coking.py <dir>   writes
   beehive_oven_side.png, beehive_oven_top.png, beehive_oven_bottom.png             (textures/block)
   beehive_door_front.png, beehive_door_front_open.png, beehive_door_back.png      (textures/block)
-  beehive_brick.png                                                               (textures/block)
+  firebricks.png                                                                  (textures/block)
   coal_bed_top.png, coal_bed_side.png, coke_bed_top.png, coke_bed_side.png        (textures/block)
-  coke.png                                                                        (textures/item)
-  models/block/beehive_oven.json, beehive_door.json, beehive_door_open.json
+  coke.png, firebrick.png                                                         (textures/item)
+  models/block/beehive_oven.json, beehive_door.json, beehive_door_open.json, firebricks.json
   models/block/coal_bed/layers_<1..16>.json, models/block/coke_bed/layers_<1..16>.json
-  models/item/beehive_oven.json, beehive_door.json, coke.json
-  blockstates/beehive_oven.json, beehive_door.json, coal_bed.json, coke_bed.json
+  models/item/beehive_oven.json, beehive_door.json, coke.json, firebricks.json, firebrick.json
+  blockstates/beehive_oven.json, beehive_door.json, coal_bed.json, coke_bed.json, firebricks.json
   _coking.png                                                                     (8x sheet, ray traced; needs numpy)
 The folders under <dir> mirror assets/concord, so copy each into place.
 
@@ -24,6 +24,7 @@ under a soldier course, an air slot near its top; open, the door stands edge on 
 from a bed of hot coke on the floor up to dark under the dome. The beds are layers as vanilla's snow is: layers n
 is n px tall, its sides reading the bottom n rows of the side texture, so those textures work cut at any height
 and tile every way. Coal is black lumps with bright glints; coke silver-grey, porous, split into upright fingers.
+The firebricks block is the plain bond, lightly sooted; the firebrick item one buff brick, specked with iron.
 """
 import math
 import os
@@ -142,7 +143,7 @@ def grime(seed, lo, hi):
 
 
 def brick():
-    """The plain block, for the door's sides, top and bottom: lightly sooted, tiling."""
+    """The firebricks block, also the door's sides, top and bottom: lightly sooted, tiling."""
     return lay(bond_names(), 91, soot=grime(91, 0.02, 0.22))
 
 
@@ -544,6 +545,58 @@ def coke_icon(seed=95):
     return im
 
 
+# ---- the firebrick item ----
+
+FB_LINE = hexc('#3a2b18')  # the outline, darker than the ramp
+SPECK = R('#74502e', '#9a6c44')  # iron specks burnt out of the clay: on the faces in shade, on the top
+
+BRICK = (1, 7, 11, 5, 3)  # the long face's left column, top row, width and height; how far back the brick runs
+
+
+def firebrick_icon(seed=97):
+    """One firebrick lying long face to the viewer, its top and right end running back on the diagonal: the top
+    lightest (its near edge brightest), the long face mid (lit down its left, darker along its foot), the end in
+    shade. A few brown specks of iron, as fired fireclay has, and a dark outline as minerals.py's have."""
+    x0, y0, w, h, d = BRICK
+    shape = {}
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            shape[(x, y)] = 'long'
+    for k in range(1, d + 1):  # each row of the top, and each column of the end, k px back
+        for x in range(x0 + k, x0 + w + k):
+            shape[(x, y0 - k)] = 'top'
+        for y in range(y0 + 1 - k, y0 + h - k):
+            shape[(x0 + w - 1 + k, y)] = 'end'
+    rnd = random.Random(seed)
+    px = {}
+    for (x, y), f in shape.items():
+        if f == 'top':
+            i = 5 if y == y0 - 1 else 4 if rnd.random() < 0.8 else 3
+        elif f == 'long':
+            i = 3 if x == x0 else 1 if y == y0 + h - 1 else 2 if rnd.random() < 0.93 else 3
+        else:
+            i = 2 if (x, y) == (x0 + w, y0) else 1
+        px[(x, y)] = FIREBRICK[i]
+    for f, n, c in (('top', 2, SPECK[1]), ('long', 2, SPECK[0])):
+        spots = [p for p, g in shape.items() if g == f and all(shape.get((p[0] + dx, p[1] + dy)) == f
+                                                                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        rnd.shuffle(spots)
+        made = []
+        for p in spots:
+            if len(made) < n and all(abs(p[0] - q[0]) + abs(p[1] - q[1]) >= 4 for q in made):
+                px[p] = c
+                made.append(p)
+    im = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    for (x, y) in shape:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (x + dx, y + dy)
+            if q not in shape and 0 <= q[0] < N and 0 <= q[1] < N:
+                im.putpixel(q, FB_LINE + (255,))
+    for p, c in px.items():
+        im.putpixel(p, c + (255,))
+    return im
+
+
 # ---- models ----
 
 def bed_model(kind, n):
@@ -562,10 +615,10 @@ def bed_model(kind, n):
 
 def door_model(front):
     return {'parent': 'minecraft:block/cube', 'textures': {
-        'particle': 'concord:block/beehive_brick', 'north': f'concord:block/{front}',
-        'south': 'concord:block/beehive_door_back', 'east': 'concord:block/beehive_brick',
-        'west': 'concord:block/beehive_brick', 'up': 'concord:block/beehive_brick',
-        'down': 'concord:block/beehive_brick'}}
+        'particle': 'concord:block/firebricks', 'north': f'concord:block/{front}',
+        'south': 'concord:block/beehive_door_back', 'east': 'concord:block/firebricks',
+        'west': 'concord:block/firebricks', 'up': 'concord:block/firebricks',
+        'down': 'concord:block/firebricks'}}
 
 
 TURNS = {'north': 0, 'east': 90, 'south': 180, 'west': 270}
@@ -585,10 +638,11 @@ def models():
     variants = {}
     for f, y in TURNS.items():
         for shut in ('false', 'true'):
-            v = {'model': 'concord:block/beehive_door' + ('_open' if shut == 'true' else '')}
-            if y:
-                v['y'] = y
-            variants[f'facing={f},open={shut}'] = v
+            for lit in ('false', 'true'):  # lit (the oven burning behind it) doesn't change the model
+                v = {'model': 'concord:block/beehive_door' + ('_open' if shut == 'true' else '')}
+                if y:
+                    v['y'] = y
+                variants[f'facing={f},lit={lit},open={shut}'] = v
     out['blockstates/beehive_door.json'] = {'variants': variants}
     for kind in ('coal', 'coke'):
         for n in range(1, 17):
@@ -596,6 +650,12 @@ def models():
         out[f'blockstates/{kind}_bed.json'] = {'variants': {
             f'layers={n}': {'model': f'concord:block/{kind}_bed/layers_{n}'} for n in range(1, 17)}}
     out['models/item/coke.json'] = {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'concord:item/coke'}}
+    out['models/block/firebricks.json'] = {'parent': 'minecraft:block/cube_all',
+                                           'textures': {'all': 'concord:block/firebricks'}}
+    out['models/item/firebricks.json'] = {'parent': 'concord:block/firebricks'}
+    out['blockstates/firebricks.json'] = {'variants': {'': {'model': 'concord:block/firebricks'}}}
+    out['models/item/firebrick.json'] = {'parent': 'minecraft:item/generated',
+                                         'textures': {'layer0': 'concord:item/firebrick'}}
     return out
 
 
@@ -619,7 +679,7 @@ def check(made, written):
             for v in obj['variants'].values():
                 path = v['model'].split(':')[1]
                 assert f'models/{path}.json' in written, path
-    assert len(written['blockstates/beehive_door.json']['variants']) == 8
+    assert len(written['blockstates/beehive_door.json']['variants']) == 16
     for name, img in made.items():
         assert img.size == (N, N), name
 
@@ -631,14 +691,14 @@ def door_trace(facing, open_):
     order = ['north', 'east', 'south', 'west']
     q = order.index(facing)
     src = {'north': 'concord:block/beehive_door_front' + ('_open' if open_ else ''),
-           'south': 'concord:block/beehive_door_back', 'east': 'concord:block/beehive_brick',
-           'west': 'concord:block/beehive_brick'}
+           'south': 'concord:block/beehive_door_back', 'east': 'concord:block/firebricks',
+           'west': 'concord:block/firebricks'}
     faces = {}
     for i, f in enumerate(order):
         faces[order[(i + q) % 4]] = {'uv': [0, 0, 16, 16], 'texture': '#' + f}
     faces['up'] = {'uv': [0, 0, 16, 16], 'texture': '#b'}
     faces['down'] = {'uv': [0, 0, 16, 16], 'texture': '#b'}
-    return {'textures': dict(src, b='concord:block/beehive_brick'),
+    return {'textures': dict(src, b='concord:block/firebricks'),
             'elements': [{'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': faces}]}
 
 
@@ -647,7 +707,7 @@ def preview(path, made, oven_faces, written):
     cube = forestry.cube_model
     oven_m = cube('concord:block/beehive_oven_side', 'concord:block/beehive_oven_top',
                   'concord:block/beehive_oven_bottom')
-    fb = cube('concord:block/beehive_brick', 'concord:block/beehive_brick')
+    fb = cube('concord:block/firebricks', 'concord:block/firebricks')
     bricks = cube('minecraft:block/bricks', 'minecraft:block/bricks')
     crown = cube('concord:block/kiln_crown_side', 'concord:block/kiln_crown_top', 'concord:block/kiln_crown_bottom')
     coal_block = cube('minecraft:block/coal_block', 'minecraft:block/coal_block')
@@ -655,7 +715,7 @@ def preview(path, made, oven_faces, written):
     k = 8
     pad = 10
     flats = ['beehive_oven_side', 'beehive_oven_top', 'beehive_oven_bottom', 'beehive_door_front',
-             'beehive_door_front_open', 'beehive_door_back', 'beehive_brick']
+             'beehive_door_front_open', 'beehive_door_back', 'firebricks']
     beds = ['coal_bed_top', 'coal_bed_side', 'coke_bed_top', 'coke_bed_side']
     row1 = [made[n].resize((N * k, N * k), Image.NEAREST) for n in flats]
     row2 = [made[n].resize((N * k, N * k), Image.NEAREST) for n in beds]
@@ -723,14 +783,31 @@ def preview(path, made, oven_faces, written):
     for i, im in enumerate(items):
         small.alpha_composite(im, (i * (N + 8), 0))
     row7.append(small.resize((small.width * 2, small.height * 2), Image.NEAREST))
-    rows = [row1, row2, row3, row4, row5, row6, row7]
-    names = ['oven side, top, bottom; door front, open, back; beehive_brick',
+    # the firebrick beside vanilla's brick, Concord's fireclay and vanilla's clay ball; a firebricks wall
+    # beside vanilla's bricks
+    items = [made['firebrick'], tex('minecraft:item/brick')]
+    clay = os.path.join(HERE, '..', '..', 'src', 'main', 'resources', 'assets', 'concord', 'textures', 'item',
+                        'fireclay.png')
+    if os.path.exists(clay):
+        items.append(Image.open(clay).convert('RGBA'))
+    items.append(tex('minecraft:item/clay_ball'))
+    row8 = [i.resize((N * k, N * k), Image.NEAREST) for i in items]
+    small = Image.new('RGBA', (N * 4 + 3 * 8, N), (0, 0, 0, 0))
+    for i, im in enumerate(items):
+        small.alpha_composite(im, (i * (N + 8), 0))
+    row8.append(small.resize((small.width * 2, small.height * 2), Image.NEAREST))
+    side = [(fb, (x * 16, y * 16, 0)) for x in range(3) for y in range(3)]
+    side += [(bricks, (48 + x * 16, y * 16, 0)) for x in range(2) for y in range(3)]
+    row8.append(forestry.trace([(m, tex, o, None) for m, o in side], view=(0.6, 0.5, -1), k=4))
+    rows = [row1, row2, row3, row4, row5, row6, row7, row8]
+    names = ['oven side, top, bottom; door front, open, back; firebricks',
              'coal bed top, side; coke bed top, side',
              'oven, kiln crown | oven traced from below | door shut, open, shut from behind',
              'a firebrick wall, door shut and open, vanilla bricks at the end | doors turned every way, front and back',
              'coal (back) and coke (front) beds at 1, 2, 4, 6, 8, 11, 14, 16, a coal block | 3 x 3 at 16 and 8',
              'the oven in a firebrick roof, bare and with a stand-in large flue',
-             'coke, vanilla coal, charcoal, bituminous coal; the same at 2x']
+             'coke, vanilla coal, charcoal, bituminous coal; the same at 2x',
+             'firebrick, vanilla brick, fireclay, vanilla clay ball; the same at 2x | firebricks beside vanilla bricks']
     W = max(pad + sum(i.width + pad for i in row) for row in rows)
     H = sum(14 + max(i.height for i in row) + pad for row in rows) + pad
     im = Image.new('RGBA', (W, H), (46, 46, 52, 255))
@@ -757,10 +834,10 @@ def main(out):
     img = kiln.image
     made = {'beehive_oven_side': o['side'], 'beehive_oven_top': o['top'], 'beehive_oven_bottom': o['bottom'],
             'beehive_door_front': img(door_front()), 'beehive_door_front_open': img(door_open()),
-            'beehive_door_back': img(door_back()), 'beehive_brick': img(brick()),
+            'beehive_door_back': img(door_back()), 'firebricks': img(brick()),
             'coal_bed_top': img(coal_top()), 'coal_bed_side': img(coal_side()),
             'coke_bed_top': img(coke_top()), 'coke_bed_side': img(coke_side())}
-    items = {'coke': coke_icon()}
+    items = {'coke': coke_icon(), 'firebrick': firebrick_icon()}
     written = models()
     check(dict(made, **items), written)
     for name, im in made.items():

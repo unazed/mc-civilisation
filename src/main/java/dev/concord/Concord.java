@@ -92,6 +92,8 @@ public final class Concord {
             event.accept(ConcordRegistry.WORKBENCH_ITEM);
         } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             event.accept(ConcordRegistry.FLOUR);
+            event.accept(ConcordRegistry.FIREBRICK);
+            event.accept(ConcordRegistry.COKE);
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(ConcordRegistry.MARKING_TOOL);
             event.accept(ConcordRegistry.PROSPECTORS_PICK);

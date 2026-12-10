@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/cube",
   "textures": {
-    "particle": "concord:block/beehive_brick",
+    "particle": "concord:block/firebricks",
     "north": "concord:block/beehive_door_front",
     "south": "concord:block/beehive_door_back",
-    "east": "concord:block/beehive_brick",
-    "west": "concord:block/beehive_brick",
-    "up": "concord:block/beehive_brick",
-    "down": "concord:block/beehive_brick"
+    "east": "concord:block/firebricks",
+    "west": "concord:block/firebricks",
+    "up": "concord:block/firebricks",
+    "down": "concord:block/firebricks"
   }
 }

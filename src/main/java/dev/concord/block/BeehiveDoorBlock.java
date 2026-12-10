@@ -31,10 +31,14 @@ public class BeehiveDoorBlock extends Block implements EntityBlock, Wrenchable {
     public static final MapCodec<BeehiveDoorBlock> CODEC = simpleCodec(BeehiveDoorBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
+    /** Open on a chamber hot enough to glow (Beehives.tick): it lights its doorway. */
+    public static final BooleanProperty LIT = BlockStateProperties.LIT;
+    /** The glow's light level. */
+    public static final int GLOWS = 11;
 
     public BeehiveDoorBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(OPEN, false));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(OPEN, false).setValue(LIT, false));
     }
 
     @Override
@@ -44,7 +48,7 @@ public class BeehiveDoorBlock extends Block implements EntityBlock, Wrenchable {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, OPEN);
+        builder.add(FACING, OPEN, LIT);
     }
 
     @Override
@@ -81,7 +85,7 @@ public class BeehiveDoorBlock extends Block implements EntityBlock, Wrenchable {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         boolean open = !state.getValue(OPEN);
-        level.setBlock(pos, state.setValue(OPEN, open), Block.UPDATE_ALL);
+        level.setBlock(pos, state.setValue(OPEN, open).setValue(LIT, false), Block.UPDATE_ALL);
         level.playSound(null, pos, open ? SoundEvents.IRON_TRAPDOOR_OPEN : SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 1, 0.8f);
         if (level instanceof ServerLevel sl) dev.concord.settlement.Beehives.touched(sl, pos);
         return InteractionResult.CONSUME;

@@ -55,10 +55,11 @@ changed into `src/main/resources/assets/concord/textures`.
   to slide it by) and south (`kiln_vent_back`: the hole, the same place through the block, sooted round and up);
   the blockstate turns north to `facing` (the outside) by y. The sheet `_kiln.png` traces both, a vent in a brick
   wall from both sides and turned every way, and the crown in a brick roof bare and with a stand-in flue.
-- `tools/textures/coking.py`: the beehive coke oven's blocks and the coke, with their models, blockstates and item
-  models (written by the script into a folder that mirrors `assets/concord`, so copy them too). Everything is sooty
-  firebrick, a pale buff (yellower and paler than the kiln's red), laid in the kiln's bond so courses run on into
-  either; `beehive_brick` is the plain block, lightly sooted. The oven (`beehive_oven`) is a controller (blocks.py's
+- `tools/textures/coking.py`: the beehive coke oven's blocks and the coke, and firebrick (the `firebricks` block and
+  the `firebrick` item), with their models, blockstates and item models (written by the script into a folder that
+  mirrors `assets/concord`, so copy them too). Everything is sooty firebrick, a pale buff (yellower and paler than
+  the kiln's red), laid in the kiln's bond so courses run on into either; `firebricks` is the plain block (`cube_all`),
+  lightly sooted. The oven (`beehive_oven`) is a controller (blocks.py's
   frame, brackets and plaque, its emblem a dome with gas burning off its top and its door aglow) on sooted firebrick,
   a `cube_bottom_top`: the top the trunnel head, a round charging hole 8 px across (as the kiln crown's, so the large
   flue sits on it) in a cast iron ring lit outside top left and in its throat bottom right, soot round it; the bottom
@@ -67,18 +68,22 @@ changed into `src/main/resources/assets/concord/textures`.
   iron door (columns 3 to 12, rows 4 to the floor) under a soldier course, an air slot near its top, two hinge straps
   and a latch; open, the door edge on over the left jamb and the opening glowing from a bed of hot coke (blocks.py's
   flame) up into the dark of the dome. `beehive_door_back` is firebrick burnt nearly black; its other faces are
-  `beehive_brick`. The beds are layers as snow is: `models/block/{coal,coke}_bed/layers_<n>` is a box n px tall whose
+  `firebricks`. The beds are layers as snow is: `models/block/{coal,coke}_bed/layers_<n>` is a box n px tall whose
   sides read the side texture's bottom n rows (uv [0, 16 - n, 16, 16]), the bottom the top texture. `coal_bed_top`
   and `_side` are lumps of bituminous coal (minerals.py's ramp) from a weighted Voronoi on the torus, so they tile
   every way: each lump lit on its top left shoulder, a dark gap where lumps meet, a glint on most. `coke_bed_top` is
   the same in silver-grey with pores; `coke_bed_side` upright fingers 3 to 5 px wide between wavering fissures (whole
   periods, so it tiles), each lit down its left edge, cracked across now and then, pitted. The item `coke` is a
-  knobbly silver-grey lump, pitted, with minerals.py's dark outline. `check()` asserts the door reaches the floor
+  knobbly silver-grey lump, pitted, with minerals.py's dark outline. The item `firebrick` is one buff brick, long
+  face to the viewer and its top and right end running back on the diagonal (not vanilla's slanted pose): the top
+  lightest with its near edge brightest, the long face mid, the end in shade, a few brown iron specks, the same
+  outline. `check()` asserts the door reaches the floor
   inside the brick, the hole is at least 6 px across, every bed height's uv, and that every blockstate names a written
   model. The sheet `_coking.png` traces the oven beside the kiln crown, the door shut and open in a firebrick wall and
   turned every way from both sides, beds of coal and coke at eight heights, 3 x 3 of each at 16 and 8 for the tiling,
-  the oven in a firebrick roof with a stand-in flue, and the coke beside vanilla's coal and charcoal and
-  `bituminous_coal`.
+  the oven in a firebrick roof with a stand-in flue, the coke beside vanilla's coal and charcoal and
+  `bituminous_coal`, and the firebrick beside vanilla's brick, `fireclay` and the clay ball, with a firebricks wall
+  against vanilla bricks. The door's blockstate has `lit` as well, which doesn't change its model.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.

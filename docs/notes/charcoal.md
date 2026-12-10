@@ -114,7 +114,9 @@ Coke Ovens: Charcoal Kilns and Mining). A by-product oven (tar, ammonia and gas 
   vent), luted once it's done; used, it opens right up (`OPEN_LOSS`), to draw the coke through, and
   lets in all the air the flue will draw (hot coke burns). A water pipe joined on its sides (not front
   or back) fills its spray (200 L at most, `BeehivePorts`: a sink with no pull of its own, so the
-  water has to be pushed: a pump or a tank above).
+  water has to be pushed: a pump or a tank above). Open on a chamber over 525 °C (red heat), it glows
+  (light 11). The top and the door are built of firebricks (fireclay smelted to a firebrick, four to
+  the block); the walls can be any full block that won't burn, firebricks the look of it.
 - The heat body is the charge and the chamber's air; its walls are a body of their own beside it
   (`WALL_HEAT` 10 kJ/K a face, `WALL_LINK` 50 W/K to the chamber, `WALL_LOSS` 6 W/K to the air:
   softened from tonnes of brick, so they warm in a charge and hold it about a day). The chamber

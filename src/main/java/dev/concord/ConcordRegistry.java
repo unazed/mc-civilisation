@@ -268,7 +268,12 @@ public final class ConcordRegistry {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.METAL)
                     .noOcclusion()
+                    .lightLevel(s -> s.getValue(dev.concord.block.BeehiveDoorBlock.LIT) ? dev.concord.block.BeehiveDoorBlock.GLOWS : 0)
                     .pushReaction(PushReaction.BLOCK)));
+
+    /** Firebricks: fireclay fired, what furnaces and ovens are lined with. */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> FIREBRICKS = BLOCKS.register("firebricks",
+            () -> new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.BRICKS).mapColor(MapColor.SAND)));
 
     /** Coal levelled in a bed on a beehive oven's floor. No item: laid with coal. */
     public static final DeferredBlock<dev.concord.block.CoalBedBlock> COAL_BED = BLOCKS.register("coal_bed",
@@ -511,6 +516,9 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> KILN_VENT_ITEM = ITEMS.registerSimpleBlockItem("kiln_vent", KILN_VENT);
     public static final DeferredItem<BlockItem> BEEHIVE_OVEN_ITEM = ITEMS.registerSimpleBlockItem("beehive_oven", BEEHIVE_OVEN);
     public static final DeferredItem<BlockItem> BEEHIVE_DOOR_ITEM = ITEMS.registerSimpleBlockItem("beehive_door", BEEHIVE_DOOR);
+    public static final DeferredItem<BlockItem> FIREBRICKS_ITEM = ITEMS.registerSimpleBlockItem("firebricks", FIREBRICKS);
+    /** A firebrick: fireclay fired in a furnace. Four make firebricks; one mends a firebox as a brick does. */
+    public static final DeferredItem<Item> FIREBRICK = ITEMS.register("firebrick", () -> new Item(new Item.Properties()));
     /** Coke, from a beehive oven: a fuel that hardly smokes (the fuel table's), and later what smelts iron. */
     public static final DeferredItem<Item> COKE = ITEMS.register("coke", () -> new Item(new Item.Properties()));
 
@@ -643,6 +651,7 @@ public final class ConcordRegistry {
                         out.accept(KILN_VENT_ITEM);
                         out.accept(BEEHIVE_OVEN_ITEM);
                         out.accept(BEEHIVE_DOOR_ITEM);
+                        out.accept(FIREBRICKS_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
                         out.accept(QUERN_ITEM);
@@ -729,6 +738,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.WRENCH);
                         MINERALS.values().forEach(out::accept);
                         out.accept(COKE);
+                        out.accept(FIREBRICK);
                         CRUSHED.values().forEach(out::accept);
                     })
                     .build());

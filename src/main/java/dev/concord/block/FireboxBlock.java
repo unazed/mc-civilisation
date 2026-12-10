@@ -165,7 +165,8 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
     protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                                net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
         if (dev.concord.item.Instruments.reads(stack)) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        if (stack.is(net.minecraft.world.item.Items.BRICK) && level.getBlockEntity(pos) instanceof FireboxBlockEntity f && f.integrity() < 1) {
+        if ((stack.is(net.minecraft.world.item.Items.BRICK) || stack.is(dev.concord.ConcordRegistry.FIREBRICK.get()))
+                && level.getBlockEntity(pos) instanceof FireboxBlockEntity f && f.integrity() < 1) {
             if (!level.isClientSide) {
                 int used = f.mend(player.getAbilities().instabuild ? 1 : stack.getCount() > 0 ? 1 : 0);
                 if (used > 0 && !player.getAbilities().instabuild) stack.shrink(used);

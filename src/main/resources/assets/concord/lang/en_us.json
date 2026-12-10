@@ -1794,5 +1794,7 @@
   "concord.beehive.rake.shut": "Open the door first.",
   "concord.beehive.rake.burning": "It's still coking.",
   "concord.beehive.rake.empty": "There's no coke in it.",
-  "concord.beehive.rake.no_oven": "This door isn't on a working oven (facing out, low in its wall)."
+  "concord.beehive.rake.no_oven": "This door isn't on a working oven (facing out, low in its wall).",
+  "block.concord.firebricks": "Firebricks",
+  "item.concord.firebrick": "Firebrick"
 }

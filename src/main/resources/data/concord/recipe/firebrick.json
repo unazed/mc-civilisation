@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "concord:fireclay"
+  },
+  "result": {
+    "id": "concord:firebrick"
+  },
+  "experience": 0.3,
+  "cookingtime": 200
+}

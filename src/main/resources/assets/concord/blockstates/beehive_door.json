@@ -1,32 +1,62 @@
 {
   "variants": {
-    "facing=north,open=false": {
+    "facing=north,lit=false,open=false": {
       "model": "concord:block/beehive_door"
     },
-    "facing=north,open=true": {
+    "facing=north,lit=true,open=false": {
+      "model": "concord:block/beehive_door"
+    },
+    "facing=north,lit=false,open=true": {
       "model": "concord:block/beehive_door_open"
     },
-    "facing=east,open=false": {
+    "facing=north,lit=true,open=true": {
+      "model": "concord:block/beehive_door_open"
+    },
+    "facing=east,lit=false,open=false": {
       "model": "concord:block/beehive_door",
       "y": 90
     },
-    "facing=east,open=true": {
+    "facing=east,lit=true,open=false": {
+      "model": "concord:block/beehive_door",
+      "y": 90
+    },
+    "facing=east,lit=false,open=true": {
       "model": "concord:block/beehive_door_open",
       "y": 90
     },
-    "facing=south,open=false": {
+    "facing=east,lit=true,open=true": {
+      "model": "concord:block/beehive_door_open",
+      "y": 90
+    },
+    "facing=south,lit=false,open=false": {
       "model": "concord:block/beehive_door",
       "y": 180
     },
-    "facing=south,open=true": {
+    "facing=south,lit=true,open=false": {
+      "model": "concord:block/beehive_door",
+      "y": 180
+    },
+    "facing=south,lit=false,open=true": {
       "model": "concord:block/beehive_door_open",
       "y": 180
     },
-    "facing=west,open=false": {
+    "facing=south,lit=true,open=true": {
+      "model": "concord:block/beehive_door_open",
+      "y": 180
+    },
+    "facing=west,lit=false,open=false": {
       "model": "concord:block/beehive_door",
       "y": 270
     },
-    "facing=west,open=true": {
+    "facing=west,lit=true,open=false": {
+      "model": "concord:block/beehive_door",
+      "y": 270
+    },
+    "facing=west,lit=false,open=true": {
+      "model": "concord:block/beehive_door_open",
+      "y": 270
+    },
+    "facing=west,lit=true,open=true": {
       "model": "concord:block/beehive_door_open",
       "y": 270
     }

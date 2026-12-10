@@ -336,6 +336,7 @@ public final class Beehives {
             if (k == null) continue;
             Coking.Burn b = k.burn();
             Kiln.Scan scan = scan(level, top);
+            glow(level, top, k);
             if (b.phase == Coking.Phase.BURNING && !scan.sealed()) {
                 b.out();
                 k.setChanged();
@@ -346,6 +347,20 @@ public final class Beehives {
                     && missing(level, data, top).isEmpty() && ready(level, top).matches("ready|out")) {
                 light(level, data, top);
             }
+        }
+    }
+
+    /** Hot enough inside for its open doors to glow (K: red heat, about 525 °C). */
+    private static final double GLOWS = 798.15;
+
+    /** Its doors lit while they're open on a glowing chamber, and not otherwise. */
+    private static void glow(ServerLevel level, BlockPos top, BeehiveOvenBlockEntity k) {
+        boolean hot = k.temperature() >= GLOWS;
+        for (BlockPos d : doors(level, top)) {
+            BlockState st = level.getBlockState(d);
+            if (!(st.getBlock() instanceof BeehiveDoorBlock)) continue;
+            boolean lit = hot && st.getValue(BeehiveDoorBlock.OPEN);
+            if (st.getValue(BeehiveDoorBlock.LIT) != lit) level.setBlock(d, st.setValue(BeehiveDoorBlock.LIT, lit), Block.UPDATE_ALL);
         }
     }
 
