@@ -230,7 +230,7 @@ public class BeehiveScreen extends KitScreen {
 
         Component head = headline();
         g.drawString(font, head, left, l.headY() + 2, headColour());
-        if (burning()) {
+        if (burning() && font.width(head) < 184) {
             int bx = left + 190, bw = 90, by = l.headY() + 3;
             double p = view.body().burn().progress();
             g.fill(bx, by, bx + bw, by + 7, 0xFF2A2A2A);
