@@ -33,7 +33,8 @@ import net.minecraft.world.phys.BlockHitResult;
  * one on it; used with nothing, it says what it's doing.
  */
 public class BarrelStandBlock extends BaseEntityBlock implements Wrenchable {
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    /** Its store's side: only round it (on end, its barrel's round showed gaps). */
+    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     /** Filling barrels (else emptying them). */
     public static final BooleanProperty FILLING = BooleanProperty.create("filling");
     public static final MapCodec<BarrelStandBlock> CODEC = simpleCodec(BarrelStandBlock::new);
@@ -55,7 +56,9 @@ public class BarrelStandBlock extends BaseEntityBlock implements Wrenchable {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite());
+        // Set against a side, that way; on a floor or under a ceiling, the way the player's looking.
+        Direction against = context.getClickedFace().getOpposite();
+        return defaultBlockState().setValue(FACING, against.getAxis().isHorizontal() ? against : context.getHorizontalDirection());
     }
 
     public static boolean filling(BlockState state) {
@@ -81,7 +84,7 @@ public class BarrelStandBlock extends BaseEntityBlock implements Wrenchable {
     /** The wrench on a face: its store is that way. */
     @Override
     public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, Player player) {
-        if (side == state.getValue(FACING)) return false;
+        if (!side.getAxis().isHorizontal() || side == state.getValue(FACING)) return false;
         level.setBlock(pos, state.setValue(FACING, side), 3);
         dev.concord.liquid.Liquids.changed(level, pos);
         return true;

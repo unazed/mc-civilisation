@@ -22,9 +22,9 @@ The barrel's round is stepped boxes; every face reads its texture by where it si
 so the textures are views of the block. The front saddle carries a painted arrow under the tap: green
 pointing up into the barrel while filling (the pipes are its inlet), orange pointing down out of it while
 emptying (its outlet), the pump's colours and meaning. barrel_stand_emptying is the same model with the
-other mark. The blockstate turns north to `facing`: y for the sides, x 270 up and x 90 down (the barrel
-stands on end, the cradle at its side). The item is the block turned half round in the gui, so the tap shows.
-check() asserts the back head meets `facing` in all twelve states, the marks' colours, that every texture the
+other mark. The blockstate turns north to `facing` by y: it faces only round (its store beside it, never
+above or below; on end the stepped round showed gaps). The item is the block turned half round in the gui, so the tap shows.
+check() asserts the back head meets `facing` in all eight states, the marks' colours, that every texture the
 model names is written, and that the icons keep clear of the slot's edge and of green and orange.
 """
 import math
@@ -469,7 +469,7 @@ def stand_model():
     return m.json()
 
 
-TURN = {'north': {}, 'east': {'y': 90}, 'south': {'y': 180}, 'west': {'y': 270}, 'up': {'x': 270}, 'down': {'x': 90}}
+TURN = {'north': {}, 'east': {'y': 90}, 'south': {'y': 180}, 'west': {'y': 270}}
 
 
 def stand_blockstate():
@@ -542,9 +542,9 @@ def sheet(path, tx, icons_, model, emptying, state):
         return dict(model, textures={**model['textures'], **m['textures']})
     models = {k_: full(m) for k_, m in models.items()}
     for filling in ('true', 'false'):
-        rows.append([jn.trace(placed(f'facing={f},filling={filling}'), view=(1, 0.9, 1.3), k=7) for f in en.DIRS])
-        names.append(f'filling={filling}: facing north, south, east, west, up, down (seen from the south east)')
-    rows.append([jn.trace(placed(f'facing={f},filling=true'), view=(-1.2, -0.6, -1), k=7) for f in en.DIRS])
+        rows.append([jn.trace(placed(f'facing={f},filling={filling}'), view=(1, 0.9, 1.3), k=7) for f in TURN])
+        names.append(f'filling={filling}: facing north, east, south, west (seen from the south east)')
+    rows.append([jn.trace(placed(f'facing={f},filling=true'), view=(-1.2, -0.6, -1), k=7) for f in TURN])
     names.append('filling, the same from below and the north west')
     # in use: against a chest-sized stand-in on the north, the front from the south east; a row of them
     box = {'textures': {'s': 'minecraft:block/barrel_side', 't': 'minecraft:block/barrel_top'},
