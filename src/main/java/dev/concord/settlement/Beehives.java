@@ -101,14 +101,14 @@ public final class Beehives {
     private static Kiln.Cell cell(ServerLevel level, BlockPos at, int side, List<BlockPos> doors, List<BlockPos> offtakes, List<BlockPos> heaters) {
         if (!level.isLoaded(at)) return null;
         BlockState st = level.getBlockState(at);
-        // A by-product oven's: an offtake in its roof or walls (its opening facing out), heating walls in its walls (or floor).
+        // A by-product oven's: an offtake in its roof or walls (its opening facing out), heating walls in its walls, roof or floor.
         if (st.getBlock() instanceof dev.concord.block.OfftakeBlock) {
             if (side != Direction.DOWN.get3DDataValue() && st.getValue(dev.concord.block.OfftakeBlock.FACING) == Direction.from3DDataValue(side)
                     && !offtakes.contains(at)) offtakes.add(at.immutable());
             return Kiln.Cell.WALL;
         }
         if (st.getBlock() instanceof dev.concord.block.HeatingWallBlock) {
-            if (side != Direction.UP.get3DDataValue() && !heaters.contains(at)) heaters.add(at.immutable());
+            if (!heaters.contains(at)) heaters.add(at.immutable());
             return Kiln.Cell.WALL;
         }
         if (st.getBlock() instanceof CokeBedBlock) return Kiln.Cell.CHAR;

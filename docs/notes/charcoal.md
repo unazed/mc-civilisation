@@ -155,7 +155,7 @@ Coke Ovens: Charcoal Kilns and Mining). The by-product oven is below.
 The owner's design, 2026-12-10 (tech By-product Coking: Coke Ovens and Condensing, steam age). The
 same oven with an `offtake` in its roof or walls, its opening facing out (`block/OfftakeBlock`,
 placed facing whoever set it, turned with the wrench; found by the oven's scan as a wall cell facing
-out, as a door is; not its floor: a one-cell oven's roof is all its top; a pipe joins its opening only) and `heating_wall`s in its walls or floor (`block/HeatingWallBlock`, a `FlueFire` of its own):
+out, as a door is; not its floor: a one-cell oven's roof is all its top; a pipe joins its opening only) and `heating_wall`s in its walls, roof or floor (touching the chamber face to face) (`block/HeatingWallBlock`, a `FlueFire` of its own):
 `Beehives.offtakes`/`heaters`, `offtakeOf`/`heaterOf`. Its gas through a condenser (steam.md: a
 gas cooler) and back to its heating walls is the loop; `liquid/ByProductPorts` puts the parts in the
 pipes (`liquid/PipeFeed`). Game test: `ByProductTests`.
