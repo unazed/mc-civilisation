@@ -186,6 +186,64 @@ class CokingTest {
         assertTrue(Double.isInfinite(sealed(3, 15, false)[0]));
     }
 
+    /**
+     * A sealed oven a × b × h on its own gas, so many heating walls, its walls starting at a temperature
+     * (°C), coked high or low (its heating walls out over LOW_HOLD). Returns {days, coke, gas made kg,
+     * gas burnt kg, tar kg, chamber °C at the end}.
+     */
+    private static double[] sealed(int a, int b, int h, int heaters, double wallsC, boolean low) {
+        int faces = 2 * a * b + 2 * h * (a + b), cells = a * b * h;
+        Coking.Burn bu = new Coking.Burn();
+        bu.light(a * b * Coking.FULL, Coking.FULL, low);
+        double amb = 288.15, t = wallsC + 273.15, w = t, steam = 0, made = 0, burnt = 0, sec = 0, tar = 0;
+        double[] flame = new double[heaters], s = Coking.shares(low);
+        java.util.Arrays.fill(flame, amb);
+        while (bu.phase == Coking.Phase.BURNING && sec < 20_000) {
+            double cap = Math.max(1e4, bu.capacity() + cells * 1206.0);
+            bu.pace = Coking.SEALED_PACE;
+            bu.step(t, 0, 1);
+            double raw = Coking.raw(bu.unburnt, steam, low)[0];
+            double gas = bu.unburnt * (1 - s[0] - s[1] - s[2]), given = 0;
+            tar += bu.unburnt * s[0];
+            made += gas;
+            for (int i = 0; i < heaters; i++) {
+                double g = low && t > Coking.LOW_HOLD ? 0 : Coking.burns(Math.min(Coking.BURNER, gas / heaters), 0.25);
+                double air = Math.max(g * Coking.GAS_AIR * 1.2, 0.003), link = Coking.FLAME_LINK * (flame[i] - w);
+                flame[i] += (g * Coking.GAS_HEAT - link - (air + g) * 1200 * (flame[i] - amb)) / Coking.FLAME_HEAT;
+                given += link;
+                burnt += g;
+            }
+            t += (bu.heat + Coking.fromWalls(faces, w, t) - raw * Coking.RAW_CP * (t - amb) - (t - amb)) / cap;
+            double[] r = bu.boil(t, cap);
+            t = r[0];
+            steam = r[1];
+            w = Coking.walls(faces, w, t, amb, given, 1);
+            bu.settle();
+            sec++;
+        }
+        return new double[]{bu.phase == Coking.Phase.DONE ? sec / 1200 : Double.POSITIVE_INFINITY, bu.items(), made, burnt, tar, t - 273.15};
+    }
+
+    @Test
+    void cokedLowItGivesMoreTarLessGasAndLessCokeSlower() {
+        double[] high = sealed(3, 3, 2, 3, 720, false), low = sealed(3, 3, 2, 3, 720, true);
+        assertTrue(low[4] > 2.4 * high[4], "tar " + low[4] + " low, " + high[4] + " high");
+        assertTrue(low[2] < 0.55 * high[2], "gas " + low[2] + " low, " + high[2] + " high");
+        assertTrue(low[1] < high[1] && low[1] > 0.85 * high[1], "coke " + low[1] + " low, " + high[1] + " high");
+        assertTrue(low[0] > 1.2 * high[0] && low[0] < 1.7 * high[0], "days " + low[0] + " low, " + high[0] + " high");
+        assertTrue(low[5] < 610, "held at " + low[5] + " °C");
+        assertTrue(low[3] < low[2], "it still keeps itself hot on its own gas: burnt " + low[3] + " of " + low[2]);
+    }
+
+    @Test
+    void aBiggerOvenHeatedInProportionCokesAsFastAndSparesMoreOfItsGas() {
+        // A heating wall for every three beds or so: the bigger oven loses less through its walls a kg.
+        double[] small = sealed(3, 3, 2, 3, 720, false), big = sealed(7, 7, 2, 12, 720, false);
+        assertTrue(Math.abs(big[0] - small[0]) < 0.1 * small[0], "days " + big[0] + " big, " + small[0] + " small");
+        double spareSmall = 1 - small[3] / small[2], spareBig = 1 - big[3] / big[2];
+        assertTrue(spareBig > spareSmall + 0.08, "spare gas " + spareBig + " big, " + spareSmall + " small");
+    }
+
     @Test
     void itsRawGasCarriesItsTarAmmoniaAndWater() {
         double[] r = Coking.raw(0.032, 0.008);

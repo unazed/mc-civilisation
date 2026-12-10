@@ -39,12 +39,15 @@ public class BeehiveScreen extends KitScreen {
     private final Chart chart = new Chart(0.25, 3);
     private final DistributionList distribution = new DistributionList(() -> view.pos(), () -> view.sharing(), "concord.screen.beehive.share.self");
 
-    private record Row(String label, Cell cell) {
+    private record Row(String label, Cell cell, List<Component> tip) {
+        Row(String label, Cell cell) {
+            this(label, cell, null);
+        }
     }
 
     private final Table<Row> form = new Table<Row>(Row::label).form().rowHeight(ROW)
             .column(new Table.Column<Row>(Component.empty(), 70, Row::label).colour(r -> GREY))
-            .column(Table.Column.<Row>cells(Component.empty(), 0, Row::cell));
+            .column(Table.Column.<Row>cells(Component.empty(), 0, Row::cell).tip(Row::tip));
 
     private final Table<Worker> workers = new Table<Worker>(Worker::name)
             .unselectable()
@@ -140,8 +143,15 @@ public class BeehiveScreen extends KitScreen {
         out.add(new Row(t("expect"), Cell.text(gas.byProduct()
                 ? t("expect.by_product", c.expect(), f1(gas.yield().gas()), f1(gas.yield().tar()), f1(gas.yield().liquor()))
                 : t("expect.value", c.expect()), WHITE)));
+        if (gas.byProduct()) {
+            List<Component> options = List.of(Component.translatable("concord.screen.beehive.coking.high"),
+                    Component.translatable("concord.screen.beehive.coking.low"));
+            out.add(new Row(t("coking"), Cell.dropdown(options.get(b.low() ? 1 : 0).getString(), LINK, options, b.low() ? 1 : 0,
+                    i -> PacketDistributor.sendToServer(new BeehivePayload(view.pos(), view.body().burn().keepGoing(), i == 1))),
+                    List.of(Component.translatable("concord.screen.beehive.coking.tip"))));
+        }
         out.add(new Row(t("keep_going"), Cell.toggle(b.keepGoing(), () ->
-                PacketDistributor.sendToServer(new BeehivePayload(view.pos(), !view.body().burn().keepGoing())))));
+                PacketDistributor.sendToServer(new BeehivePayload(view.pos(), !view.body().burn().keepGoing(), view.body().burn().low())))));
         return out;
     }
 

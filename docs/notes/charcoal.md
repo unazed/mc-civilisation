@@ -181,8 +181,19 @@ pipes (`liquid/PipeFeed`). Game test: `ByProductTests`.
   days and 80 coke; then 0.5 to 0.7 days a charge, 90 coke, its walls ending hotter than they began
   (it keeps itself going), a quarter of its gas to spare; hotter walls, quicker and more spare. Two
   heating walls hold it just; one doesn't.
+- Coked low (the owner's choice, 2026-12-10; the Coalite process; `Coking.Setting.low`, the screen's
+  Coking row, from its next charge, sealed ovens only): its heating walls go out over 600 °C
+  (`LOW_HOLD`, `HeatingWallBlockEntity.most`), it drives off three quarters of its volatiles, and a
+  tonne gives some 90 kg of tar (2.5×), half the gas, 60 of water and 1.5 of ammonia (`LOW_TAR`
+  …, `Coking.shares`, `yields`); its semi-coke counts as coke at 0.9 of the yield (`LOW_COKE`). Slower
+  at 600 °C, softened by `LOW_PACE` (1.5) to about 1.4× a high charge. A 3 × 3 × 2 oven: some 12.6 kg
+  of tar a charge to 4.9, still a third of its gas to spare.
+- Bigger is better as it stands (`CokingTest`): heated in proportion (a heating wall for every three
+  beds or so) a 7 × 7 × 2 cokes as fast as a 3 × 3 × 2 and spares about 40% of its gas to a
+  quarter, its walls a smaller share of it; with too few heating walls it's slower. Nothing was added
+  for it: the walls' loss already goes by their faces.
 - Its screen adds Offtake (raw gas out, and flaring), "sealed" on the door, the heating walls on the
-  walls' hover, and the gas, tar and liquor to expect; the chart a "Gas out" line.
+  walls' hover, and the gas, tar and liquor to expect (high or low); Coking (High, or Low · 600 °C); the chart a "Gas out" line.
 
 ## The tar still
 

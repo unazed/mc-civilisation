@@ -18,13 +18,14 @@ public record BeehiveViewPayload(BlockPos pos, FarmViewPayload.Place place, Body
                                  List<HeatReadingPayload.Series> chart) implements CustomPacketPayload {
 
     /** Where the burn is: its state, how far it's got (0–1), the heat inside and in its walls (°C), and whether it's kept going. */
-    public record Burn(String state, float progress, float insideC, float wallsC, boolean keepGoing) {
+    public record Burn(String state, float progress, float insideC, float wallsC, boolean keepGoing, boolean low) {
         public static final StreamCodec<ByteBuf, Burn> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Burn::state,
                 ByteBufCodecs.FLOAT, Burn::progress,
                 ByteBufCodecs.FLOAT, Burn::insideC,
                 ByteBufCodecs.FLOAT, Burn::wallsC,
                 ByteBufCodecs.BOOL, Burn::keepGoing,
+                ByteBufCodecs.BOOL, Burn::low,
                 Burn::new);
     }
 

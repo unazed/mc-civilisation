@@ -1213,6 +1213,7 @@ public final class ConcordData extends SavedData {
                 m.putLong("top", pos);
                 m.putInt("bed", k.oven.bed());
                 m.putBoolean("keepGoing", k.oven.keepGoing());
+                m.putBoolean("low", k.oven.low());
                 ovens.add(m);
             }
             if (Boolean.TRUE.equals(k.automatic)) {
@@ -1492,7 +1493,7 @@ public final class ConcordData extends SavedData {
         }
         for (Tag t : tag.getList("ovens", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;
-            data.keep(m.getString("dimension"), m.getLong("top")).oven = new dev.concord.sim.Coking.Setting(m.getInt("bed"), m.getBoolean("keepGoing"));
+            data.keep(m.getString("dimension"), m.getLong("top")).oven = new dev.concord.sim.Coking.Setting(m.getInt("bed"), m.getBoolean("keepGoing"), m.getBoolean("low"));
         }
         for (Tag t : tag.getList("automatic", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

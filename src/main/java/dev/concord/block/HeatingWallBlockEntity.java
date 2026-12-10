@@ -98,6 +98,8 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
     public double most() {
         TarStillBlockEntity t = still();
         if (t != null && !t.wantsHeat()) return 0; // under a still with nothing to run: its gas cock shut
+        BeehiveOvenBlockEntity k = gives() ? oven() : null;
+        if (k != null && k.burn().low && k.temperature() > dev.concord.sim.Coking.LOW_HOLD) return 0; // coking low: held at 600 °C
         return Math.min(Coking.BURNER, air() / Coking.GAS_AIR);
     }
 

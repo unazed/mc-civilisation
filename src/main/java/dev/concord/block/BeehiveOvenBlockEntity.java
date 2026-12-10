@@ -104,7 +104,7 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
     /** The raw gas it's letting out by its offtakes (Coking.raw: kg/s, then shares of tar, ammonia and water), or null unsealed. */
     public double[] raw() {
         if (!sealed()) return null;
-        return Coking.raw(burn.unburnt, steam);
+        return Coking.raw(burn.unburnt, steam, burn.low);
     }
 
     /** After a network's step: raw gas an offtake let out this tick (kg/s). */
@@ -333,6 +333,7 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         tag.putDouble("solid", burn.solid);
         tag.putDouble("depth", burn.depth);
         tag.putDouble("coked", burn.coked);
+        tag.putBoolean("low", burn.low);
         tag.putBoolean("quenched", burn.quenched);
         tag.put("piped", new net.minecraft.nbt.LongArrayTag(java.util.Arrays.stream(piped).mapToLong(Double::doubleToRawLongBits).toArray()));
     }
@@ -354,6 +355,7 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         burn.solid = tag.getDouble("solid");
         burn.depth = tag.contains("depth") ? tag.getDouble("depth") : 1;
         burn.coked = tag.getDouble("coked");
+        burn.low = tag.getBoolean("low");
         burn.quenched = tag.getBoolean("quenched");
         long[] p = tag.getLongArray("piped");
         for (int i = 0; i < Math.min(p.length, piped.length); i++) piped[i] = Double.longBitsToDouble(p[i]);

@@ -82,6 +82,29 @@ public final class Coking {
      */
     public static final double SEALED_PACE = 2.5;
     public static final double TAR = 0.035 / VOLATILES, AMMONIA = 0.0025 / VOLATILES, FORMED_WATER = 0.1025 / VOLATILES;
+    /**
+     * Low-temperature coking (the owner's choice, 2026-12-10; the Coalite process): a sealed oven held
+     * at LOW_HOLD (600 °C: its heating walls go out over it) drives off only LOW_DRIVEN of the volatiles,
+     * and of a tonne of coal gives some 90 kg of tar (2.5 times as much), half the gas, 60 of water and
+     * 1.5 of ammonia. What's left is semi-coke, counted as coke at LOW_COKE of the yield (it's softer).
+     * Slower at 600 °C, softened: LOW_PACE makes up most of it (a charge about half as long again).
+     */
+    public static final double LOW_HOLD = 873.15, LOW_DRIVEN = 0.75, LOW_COKE = 0.9, LOW_PACE = 1.5;
+    private static final double LOW_VOL = VOLATILES * LOW_DRIVEN;
+    public static final double LOW_TAR = 0.09 / LOW_VOL, LOW_AMMONIA = 0.0015 / LOW_VOL, LOW_FORMED_WATER = 0.06 / LOW_VOL;
+
+    /** Of the volatiles a sealed oven drives off: the shares that are tar, ammonia and water (the rest is gas), high or low. */
+    public static double[] shares(boolean low) {
+        return low ? new double[]{LOW_TAR, LOW_AMMONIA, LOW_FORMED_WATER} : new double[]{TAR, AMMONIA, FORMED_WATER};
+    }
+
+    /** What a sealed oven makes of so much coal (kg), high or low: {coke kg, gas, tar, liquor (its water and ammonia, the coal's own water too)}. */
+    public static double[] yields(double coalKg, boolean low) {
+        double vol = coalKg * VOLATILES * (low ? LOW_DRIVEN : 1);
+        double[] s = shares(low);
+        return new double[]{coalKg * (1 - MOISTURE - VOLATILES) * (low ? LOW_COKE : 1), vol * (1 - s[0] - s[1] - s[2]), vol * s[0],
+                vol * (s[1] + s[2]) + coalKg * MOISTURE};
+    }
     /** Coal gas burning: J/kg (about 17 MJ a cubic metre) and the kg of air a kg takes. */
     public static final double GAS_HEAT = 32e6, GAS_AIR = 10;
     /** Raw gas's heat (J/kgK), carried off out of the chamber by the offtake. */
@@ -103,24 +126,37 @@ public final class Coking {
      * its charge's water. Returns kg/s, then its shares of tar, ammonia and water.
      */
     public static double[] raw(double volatiles, double steam) {
+        return raw(volatiles, steam, false);
+    }
+
+    /** As above, coked high or low. */
+    public static double[] raw(double volatiles, double steam, boolean low) {
         double v = Math.max(0, volatiles), w = Math.max(0, steam), m = v + w;
         if (m <= 0) return new double[]{0, 0, 0, 0};
-        return new double[]{m, v * TAR / m, v * AMMONIA / m, (v * FORMED_WATER + w) / m};
+        double[] s = shares(low);
+        return new double[]{m, v * s[0] / m, v * s[1] / m, (v * s[2] + w) / m};
     }
 
     /** Not lit; coking; done (its beds are coke, hot until drawn or quenched); gone out (opened, or smothered). */
     public enum Phase { UNLIT, BURNING, DONE, OUT }
 
-    /** What's kept for an oven (ConcordData): coal a bed when it was last lit, and whether it's charged again as soon as it's drawn. */
-    public record Setting(int bed, boolean keepGoing) {
-        public static final Setting NONE = new Setting(FULL, true);
+    /**
+     * What's kept for an oven (ConcordData): coal a bed when it was last lit, whether it's charged again
+     * as soon as it's drawn, and whether it cokes low (sealed, from its next charge).
+     */
+    public record Setting(int bed, boolean keepGoing, boolean low) {
+        public static final Setting NONE = new Setting(FULL, true, false);
 
         public Setting with(int perBed) {
-            return new Setting(Math.max(1, Math.min(FULL, perBed)), keepGoing);
+            return new Setting(Math.max(1, Math.min(FULL, perBed)), keepGoing, low);
         }
 
         public Setting going(boolean on) {
-            return new Setting(bed, on);
+            return new Setting(bed, on, low);
+        }
+
+        public Setting coking(boolean lowOn) {
+            return new Setting(bed, keepGoing, lowOn);
         }
     }
 
@@ -182,14 +218,22 @@ public final class Coking {
         public double unburnt;
         /** How much faster than a beehive's its front goes: a sealed oven's charge is heated through its walls on every side (SEALED_PACE). */
         public double pace = 1;
+        /** Coked low (LOW_HOLD): set when it's lit. */
+        public boolean low;
 
         /** Lit with so many coal (items) in beds so deep (coal a bed, of FULL); gone out, it carries on with what it had. */
         public void light(int coal, double perBed) {
+            light(coal, perBed, false);
+        }
+
+        /** As above, coked low or not. */
+        public void light(int coal, double perBed, boolean low) {
             if (phase != Phase.OUT) {
+                this.low = low;
                 coal0 = coal * COAL_KG;
                 water = water0 = coal0 * MOISTURE;
-                volatiles = coal0 * VOLATILES;
-                solid = coal0 * (1 - MOISTURE - VOLATILES);
+                volatiles = coal0 * VOLATILES * (low ? LOW_DRIVEN : 1);
+                solid = coal0 * (1 - MOISTURE - VOLATILES) * (low ? LOW_COKE : 1);
                 depth = Math.max(1.0 / FULL, Math.min(1, perBed / FULL));
                 coked = 0;
                 quenched = false;
@@ -210,6 +254,7 @@ public final class Coking {
             coal0 = water = water0 = volatiles = solid = coked = heat = gas = burnt = released = unburnt = 0;
             depth = 1;
             quenched = false;
+            low = false;
         }
 
         /** J/K its charge holds (the chamber's air and walls are the game's). */
@@ -243,9 +288,9 @@ public final class Coking {
             if (seconds <= 0 || solid <= 0) return;
             double mixed = Math.max(0, air) * MIXING * seconds, rel = 0;
             if (phase == Phase.BURNING) {
-                double front = Math.min(1 - coked, rate(kelvin) * pace / depth * seconds);
+                double front = Math.min(1 - coked, rate(kelvin) * pace * (low ? LOW_PACE : 1) / depth * seconds);
                 coked += front;
-                rel = Math.min(volatiles, coal0 * VOLATILES * front);
+                rel = Math.min(volatiles, coal0 * VOLATILES * (low ? LOW_DRIVEN : 1) * front);
                 volatiles -= rel;
                 released = rel / seconds;
                 double vol = Math.min(rel, mixed / VOLATILE_AIR);

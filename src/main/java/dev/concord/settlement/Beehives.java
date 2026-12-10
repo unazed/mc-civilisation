@@ -87,7 +87,7 @@ public final class Beehives {
         Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(p.top()));
         if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
         String dim = SettlementService.dimensionId(level);
-        data.setOven(dim, p.top(), data.oven(dim, p.top()).going(p.keepGoing()));
+        data.setOven(dim, p.top(), data.oven(dim, p.top()).going(p.keepGoing()).coking(p.low()));
         dev.concord.block.BeehiveOvenBlock.sendView(player, level, p.top(), true);
     }
 
@@ -360,7 +360,8 @@ public final class Beehives {
         String dim = SettlementService.dimensionId(level);
         data.setMarks(dim, top, marks);
         data.setOven(dim, top, data.oven(dim, top).with(most));
-        k.burn().light(coal, coal / (double) Math.max(1, beds.size()));
+        // Coked low only sealed: a beehive burns its gas in its dome, however hot.
+        k.burn().light(coal, coal / (double) Math.max(1, beds.size()), data.oven(dim, top).low() && k.offtakes() > 0);
         k.setChanged();
         return null;
     }
@@ -621,10 +622,11 @@ public final class Beehives {
         int coal = lit ? (int) Math.round(b.coal0 / Coking.COAL_KG) : laid;
         boolean bp = k != null && k.byProduct();
         // Laid, not lit: what a hot oven gives (its coal's fixed carbon and ash, less a little burnt; a by-product oven burns none).
-        int expect = lit ? b.items() : (int) Math.floor(laid * Coking.COAL_KG * (1 - Coking.MOISTURE - Coking.VOLATILES) * (bp ? 1 : 0.96) / Coking.COKE_KG);
+        boolean low = lit ? b.low : bp && set.low();
+        int expect = lit ? b.items() : (int) Math.floor(Coking.yields(laid * Coking.COAL_KG, low)[0] * (bp ? 1 : 0.96) / Coking.COKE_KG);
         dev.concord.network.BeehiveViewPayload.Gas gas = dev.concord.network.BeehiveViewPayload.Gas.NONE;
         if (bp) {
-            double kg = coal * Coking.COAL_KG, vol = kg * Coking.VOLATILES;
+            double[] y = Coking.yields(coal * Coking.COAL_KG, low);
             double[] raw = k.raw();
             double burnt = 0, kw = 0;
             for (BlockPos h : heaters(level, top)) {
@@ -635,8 +637,7 @@ public final class Beehives {
             }
             gas = new dev.concord.network.BeehiveViewPayload.Gas(true, raw == null ? 0 : (float) (raw[0] * 1000), (float) (k.offtaken() * 1000),
                     new dev.concord.network.BeehiveViewPayload.Heating(heaters(level, top).size(), (float) (burnt * 1000), (float) kw),
-                    new dev.concord.network.BeehiveViewPayload.Yield((float) (vol * (1 - Coking.TAR - Coking.AMMONIA - Coking.FORMED_WATER)),
-                            (float) (vol * Coking.TAR), (float) (vol * (Coking.FORMED_WATER + Coking.AMMONIA) + kg * Coking.MOISTURE)));
+                    new dev.concord.network.BeehiveViewPayload.Yield((float) y[1], (float) y[2], (float) y[3]));
         }
         List<BlockPos> leaks = new ArrayList<>();
         for (int[] o : scan.leaks()) leaks.add(top.offset(o[0], o[1], o[2]));
@@ -653,7 +654,7 @@ public final class Beehives {
         }
         double needs = k == null || b.phase != Coking.Phase.DONE || b.quenched ? 0 : Coking.quench(t, k.capacity());
         return new dev.concord.network.BeehiveViewPayload(top, Naming.place(level, top), new dev.concord.network.BeehiveViewPayload.Body(
-                new dev.concord.network.BeehiveViewPayload.Burn(state(level, data, top), (float) b.progress(), (float) (t - 273.15), (float) (w - 273.15), set.keepGoing()),
+                new dev.concord.network.BeehiveViewPayload.Burn(state(level, data, top), (float) b.progress(), (float) (t - 273.15), (float) (w - 273.15), set.keepGoing(), set.low()),
                 new dev.concord.network.BeehiveViewPayload.Charge(bedCount, coal, expect, leaks),
                 new dev.concord.network.BeehiveViewPayload.Air(scan.vents(), (float) b.gap(), opened(level, top), k != null && k.outlet(),
                         k == null ? 0 : (float) (k.air() * 1000), k == null || !k.outlet() ? Float.NaN : (float) k.draught()),
