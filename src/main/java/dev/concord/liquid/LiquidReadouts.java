@@ -40,13 +40,13 @@ public final class LiquidReadouts {
         return Component.translatable("concord.tank.empty");
     }
 
-    /** "Water", or "Water, 3.5% salt". */
+    /** "Water", or "Water, 3.5% salt", or "Water, 3.5% salt, 1.2% ammonia": everything it carries from 0.05%. */
     public static Component what(String id, Fluid fluid, dev.concord.sim.flows.FluidNetwork net, int node) {
-        Component name = Component.translatable("concord.fluid." + id);
+        net.minecraft.network.chat.MutableComponent name = Component.translatable("concord.fluid." + id);
         if (fluid == null) return name;
         for (int i = 0; i < fluid.carries().size(); i++) {
             double s = net.share(node, i);
-            if (s >= 0.0005) return Component.translatable("concord.fluid.carrying", name, String.format(Locale.ROOT, "%.1f", s * 100),
+            if (s >= 0.0005) name = Component.translatable("concord.fluid.carrying", name, String.format(Locale.ROOT, "%.1f", s * 100),
                     Component.translatable("concord.carried." + fluid.carries().get(i)));
         }
         return name;
@@ -62,6 +62,8 @@ public final class LiquidReadouts {
             if (a != null) {
                 double litres = a[1] < 0 ? 0 : Math.abs(net.flow(a[1])) / rho * 1000;
                 double bore = a[1] < 0 ? 0.05 : n.b.bore.getOrDefault(a[1], 0.05);
+                // A pipe is named by what's in it, and what that carries ("Water, 1.2% ammonia").
+                if (level.getBlockState(pos).getBlock() instanceof dev.concord.block.PipeBlock) name = what(n.fluid, fluid, net, a[0]);
                 if (n.gas()) return Component.translatable("concord.gauge.steam_pipe", name, String.format(Locale.ROOT, "%.1f", net.gauge(a[0]) / 1000),
                         String.format(Locale.ROOT, "%.1f", a[1] < 0 ? 0 : n.shown(Math.abs(net.flow(a[1])))),
                         String.format(Locale.ROOT, "%.0f", net.temperature(a[0]) - 273.15), Math.round(100 * Math.max(0, net.gauge(a[0])) / Liquids.rating(bore)));
@@ -175,10 +177,12 @@ public final class LiquidReadouts {
             double rho = n.density();
             long floor = n.b.cellOf.get(node);
             double[] io = inOut(n, node);
-            String carried = fluid == null || fluid.carries().isEmpty() ? "" : fluid.carries().get(0);
-            List<Float> nums = List.of((float) (net.mass(node) / rho), (float) (n.columns.get(floor).size() * TankBlockEntity.VOLUME),
+            // What it carries, by name ("salt,ammonia"), and each share (%) from the ninth number on.
+            String carried = fluid == null ? "" : String.join(",", fluid.carries());
+            List<Float> nums = new ArrayList<>(List.of((float) (net.mass(node) / rho), (float) (n.columns.get(floor).size() * TankBlockEntity.VOLUME),
                     (float) net.level(node), (float) (net.level(node) * Fluid.G * rho / 1000), (float) (io[0] / rho * 1000),
-                    (float) (io[1] / rho * 1000), (float) (net.share(node, 0) * 100), (float) (net.temperature(node) - 273.15));
+                    (float) (io[1] / rho * 1000), (float) (net.share(node, 0) * 100), (float) (net.temperature(node) - 273.15)));
+            if (fluid != null) for (int i = 0; i < fluid.carries().size(); i++) nums.add((float) (net.share(node, i) * 100));
             List<HeatReadingPayload.Series> series = new ArrayList<>();
             var r = n.tanks.get(floor);
             if (r != null) {

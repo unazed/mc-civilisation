@@ -55,16 +55,29 @@ public class TankScreen extends KitScreen {
         return new Rect(b.x() + 6, b.y() + 82, b.w() - 12, b.h() - 88);
     }
 
-    /** "Water", or "Water, 3.5% salt". */
-    private static Component fluid(HeatReadingPayload r) {
+    /** What it carries from 0.05%, the most first: each its name and share (%). */
+    private static java.util.List<java.util.Map.Entry<String, Float>> carried(HeatReadingPayload r) {
         String[] parts = r.name().split("\\|", -1);
-        Component name = Component.translatable("concord.fluid." + parts[0]);
-        float share = r.num(6);
-        if (parts.length > 1 && !parts[1].isEmpty() && share >= 0.05f) {
-            return Component.translatable("concord.fluid.carrying", name, String.format(Locale.ROOT, "%.1f", share),
-                    Component.translatable("concord.carried." + parts[1]));
+        java.util.List<java.util.Map.Entry<String, Float>> out = new java.util.ArrayList<>();
+        if (parts.length < 2 || parts[1].isEmpty()) return out;
+        String[] names = parts[1].split(",");
+        for (int i = 0; i < names.length; i++) {
+            float share = r.nums().size() > 8 + i ? r.num(8 + i) : i == 0 ? r.num(6) : 0;
+            if (share >= 0.05f) out.add(java.util.Map.entry(names[i], share));
         }
-        return name;
+        out.sort((a, b) -> Float.compare(b.getValue(), a.getValue()));
+        return out;
+    }
+
+    /** "Water", or "Water, 3.5% salt" (the most it carries: the tray's hover has the rest). */
+    private static Component fluid(HeatReadingPayload r) {
+        Component name = Component.translatable("concord.fluid." + r.name().split("\\|", -1)[0]);
+        var all = carried(r);
+        if (all.isEmpty()) return name;
+        var top = all.get(0);
+        Component one = Component.translatable("concord.fluid.carrying", name, String.format(Locale.ROOT, "%.1f", top.getValue()),
+                Component.translatable("concord.carried." + top.getKey()));
+        return all.size() > 1 ? Component.translatable("concord.fluid.carrying_more", one) : one;
     }
 
     /** "2.6 h" of game time from seconds (a game hour is 50 s). */
@@ -107,9 +120,9 @@ public class TankScreen extends KitScreen {
         boolean any = held > 1e-4;
         java.util.List<Component> tip = new java.util.ArrayList<>();
         tip.add(Component.translatable("concord.tank.temperature", String.format(Locale.ROOT, "%.0f", r.num(7))));
-        if (any && parts.length > 1 && !parts[1].isEmpty() && r.num(6) >= 0.05f) {
-            tip.add(Component.translatable("concord.tank.tray.carrying", String.format(Locale.ROOT, "%.1f", r.num(6)),
-                    Component.translatable("concord.carried." + parts[1])));
+        if (any) for (var c : carried(r)) {
+            tip.add(Component.translatable("concord.tank.tray.carrying", String.format(Locale.ROOT, "%.1f", c.getValue()),
+                    Component.translatable("concord.carried." + c.getKey())));
         }
         var entry = new dev.concord.client.ui.FluidTray.Entry(any ? Component.translatable("concord.fluid." + parts[0]) : Component.translatable("concord.tank.nothing"),
                 dev.concord.client.ui.FluidTray.colour(parts[0]), held * 1000, volume * 1000, 0, any ? tip : java.util.List.of());
