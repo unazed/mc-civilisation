@@ -426,18 +426,19 @@ def back_uv(face, lo, hi):
 
 
 def touching(lo, hi):
-    """The faces of a piece of the round that lie against another piece (never seen)."""
+    """The faces of a piece of the round wholly covered by another piece (never seen). A face only partly
+    against a narrower piece is drawn: its ledge either side shows (skipping those left the barrel see-through)."""
     out = []
     for olo, ohi in ROUND:
         if (olo, ohi) == (lo[:2], hi[:2]):
             continue
-        if hi[0] == olo[0] and lo[1] < ohi[1] and olo[1] < hi[1]:
+        if hi[0] == olo[0] and olo[1] <= lo[1] and hi[1] <= ohi[1]:
             out.append('east')
-        if lo[0] == ohi[0] and lo[1] < ohi[1] and olo[1] < hi[1]:
+        if lo[0] == ohi[0] and olo[1] <= lo[1] and hi[1] <= ohi[1]:
             out.append('west')
-        if hi[1] == olo[1] and lo[0] < ohi[0] and olo[0] < hi[0]:
+        if hi[1] == olo[1] and olo[0] <= lo[0] and hi[0] <= ohi[0]:
             out.append('up')
-        if lo[1] == ohi[1] and lo[0] < ohi[0] and olo[0] < hi[0]:
+        if lo[1] == ohi[1] and olo[0] <= lo[0] and hi[0] <= ohi[0]:
             out.append('down')
     return out
 
