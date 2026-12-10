@@ -143,6 +143,12 @@ public final class TarStill {
         // In a few slices, so the boiling point's climb as it goes is followed.
         for (int i = 0; i < 8 && heat > 1e-6; i++) {
             double share = b.over / b.charge, boilK = boils(share) + 273.15;
+            // By its share too: the curve read back at the last cut's share can come out a hair under it,
+            // and the heat then went nowhere.
+            if (boils(share) >= endC - 1e-6 || share >= over(endC) - 1e-9 || share >= CURVE[CURVE.length - 1][1]) {
+                b.kelvin += heat / b.capacity(); // the run's over: what's left only warms
+                return came;
+            }
             if (b.kelvin < boilK - 1e-9) {
                 double rise = heat / b.capacity();
                 if (b.kelvin + rise <= boilK) {
@@ -151,10 +157,10 @@ public final class TarStill {
                 }
                 heat -= (boilK - b.kelvin) * b.capacity();
                 b.kelvin = boilK;
-            }
-            if (boils(share) >= endC || share >= CURVE[CURVE.length - 1][1]) {
-                b.kelvin += heat / b.capacity(); // the run's over: what's left only warms
-                return came;
+            } else if (b.kelvin > boilK + 1e-9) {
+                // Hotter than it boils (cold tar charged onto a hot pot, a cut moved): that heat boils it too.
+                heat += (b.kelvin - boilK) * b.capacity();
+                b.kelvin = boilK;
             }
             // Boiling: each kg off takes its latent heat and lifts the pot by the curve's slope.
             double ds = 0.002, slope = (boils(share + ds) - boils(share)) / ds; // K per share

@@ -88,6 +88,7 @@ public final class TarStills {
         long now = level.getGameTime();
         Seen s = SEEN.get(k);
         if (s != null && now >= s.at() && now - s.at() < FRESH) return s;
+        SEEN.values().removeIf(old -> now < old.at() || now - old.at() > 20 * 60); // none kept for a still long gone
         BlockPos below = pos.below();
         var under = level.isLoaded(below) ? level.getBlockEntity(below) : null;
         String heats = under instanceof FireboxBlockEntity ? "firebox" : under instanceof dev.concord.block.GasBurnerBlockEntity ? "gas_burner"
@@ -141,6 +142,19 @@ public final class TarStills {
 
     public static void forget(Level level, BlockPos pos) {
         SEEN.remove(key(level, pos));
+    }
+
+    /** The server's stopped: what's remembered was that world's. */
+    public static void clear() {
+        SEEN.clear();
+    }
+
+    /** The still a villager is working now, else the first they're down for, or null. */
+    public static BlockPos of(ServerLevel level, ConcordData data, VillagerRecord v) {
+        BlockPos now = Shifts.workingAt(level, v);
+        if (now != null && isStill(level, now)) return now;
+        for (BlockPos p : Shifts.placesOf(data, v)) if (isStill(level, p)) return p;
+        return null;
     }
 
     // ---- what it's doing ----
@@ -207,14 +221,20 @@ public final class TarStills {
         Seen seen = seen(level, pos);
         TarStillBlockEntity t = entity(level, pos);
         if (t == null || !"firebox".equals(seen.heats()) || !t.wantsHeat()) return false;
-        return level.getBlockEntity(seen.heater()) instanceof FireboxBlockEntity f
-                && (f.wantsKindling() || f.stack(FireboxBlockEntity.FUEL).getCount() < STOKED / 2);
+        FireboxBlockEntity f = firebox(level, seen);
+        return f != null && (f.wantsKindling() || f.stack(FireboxBlockEntity.FUEL).getCount() < STOKED / 2);
+    }
+
+    /** The firebox under it that keeps its grate's fuel (the lead: another's slot is handed over to it every second), or null. */
+    private static FireboxBlockEntity firebox(ServerLevel level, Seen seen) {
+        return seen.heater() != null && level.getBlockEntity(seen.heater()) instanceof FireboxBlockEntity f ? f.lead() : null;
     }
 
     /** Fuel from the stockpiles it draws from into its firebox: true if any went in. */
     public static boolean stoke(ServerLevel level, ConcordData data, Settlement s, BlockPos pos) {
         Seen seen = seen(level, pos);
-        if (!(seen.heater() != null && level.getBlockEntity(seen.heater()) instanceof FireboxBlockEntity f)) return false;
+        FireboxBlockEntity f = firebox(level, seen);
+        if (f == null) return false;
         // Coke won't catch from cold: a few pieces of coal or charcoal laid under it first.
         if (f.wantsKindling()) {
             for (String kind : FUELS) {
@@ -242,7 +262,7 @@ public final class TarStills {
                 if (taken.isEmpty()) continue;
                 Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
                 f.put(FireboxBlockEntity.FUEL, taken);
-                dev.concord.heat.Flues.changed(level, seen.heater());
+                dev.concord.heat.Flues.changed(level, f.getBlockPos());
                 return true;
             }
         }
@@ -253,7 +273,8 @@ public final class TarStills {
     public static int short_(ServerLevel level, BlockPos pos) {
         Seen seen = seen(level, pos);
         if (!"firebox".equals(seen.heats()) || automatic(level, pos)) return 0;
-        return level.getBlockEntity(seen.heater()) instanceof FireboxBlockEntity f ? Math.max(0, STOKED - f.stack(FireboxBlockEntity.FUEL).getCount()) : 0;
+        FireboxBlockEntity f = firebox(level, seen);
+        return f == null ? 0 : Math.max(0, STOKED - f.stack(FireboxBlockEntity.FUEL).getCount());
     }
 
     /** Set pitch in its bays, broken out into a stillman's hands (up to so many pieces). */
@@ -276,10 +297,32 @@ public final class TarStills {
         return n;
     }
 
-    /** Its pitch drawn into its bays: true if it all went. */
+    /** Its pitch drawn into its bays, its run over (not a charge half run, which is no pitch yet): true if it all went. */
     public static boolean draw(ServerLevel level, BlockPos pos) {
         TarStillBlockEntity t = entity(level, pos);
-        return t != null && t.draw(seen(level, pos).bays());
+        double[] cuts = cuts(level, pos);
+        return t != null && t.ended(cuts[cuts.length - 1]) && t.draw(seen(level, pos).bays());
+    }
+
+    /** Whether the stockpiles it draws from hold fuel its firebox would take now: kindling if it wants that, else more of what it burns. */
+    public static boolean fuelInStock(ServerLevel level, ConcordData data, Settlement s, BlockPos pos) {
+        Seen seen = seen(level, pos);
+        FireboxBlockEntity f = firebox(level, seen);
+        if (f == null) return false;
+        boolean kindling = f.wantsKindling();
+        ItemStack in = f.stack(FireboxBlockEntity.FUEL);
+        for (String kind : FUELS) {
+            Item item = Planting.item(kind);
+            if (item == null) continue;
+            if (kindling) {
+                var spec = Fuels.spec(item);
+                if (spec == null || !spec.kindles()) continue;
+            } else if (!in.isEmpty() && !in.is(item)) continue;
+            for (Stockpile sp : Logistics.sources(level, data, s, pos, kind)) {
+                for (dev.concord.network.StockpileViewPayload.Entry e : sp.view().entries()) if (e.count() > 0 && e.item().is(item)) return true;
+            }
+        }
+        return false;
     }
 
     /** Where a stillman stands to work it: round it, nearest first. */

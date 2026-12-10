@@ -90,7 +90,7 @@ public final class CollierWork extends WorkPlan {
             if (carrying && haul(level, data, s, v, hands, at)) return true;
             return wait("cooling");
         }
-        if (fits(hands, Kilns.nextShare(level, crown)) && st.equals("to_open")) return at(level, crown, Task.OPEN);
+        if (st.equals("to_open") && fits(hands, Kilns.nextShare(level, crown))) return at(level, crown, Task.OPEN);
         if (carrying && haul(level, data, s, v, hands, at)) return true;
         if (st.equals("restacking")) return Kilns.logs(level, data, s, crown).isEmpty() ? wait("no_logs") : at(level, crown, Task.STACK);
         if (!st.equals("ready") && !st.equals("out")) return wait(st);
@@ -113,7 +113,7 @@ public final class CollierWork extends WorkPlan {
             return wait(st);
         }
         if (st.equals("to_quench")) return at(level, top, Task.QUENCH);
-        if (fits(hands, Beehives.nextShare(level, top)) && st.equals("to_draw")) return at(level, top, Task.OPEN);
+        if (st.equals("to_draw") && fits(hands, Beehives.nextShare(level, top))) return at(level, top, Task.OPEN);
         if (carrying && haul(level, data, s, v, hands, at)) return true;
         if (st.equals("charging")) return Beehives.coals(level, data, s, top).isEmpty() ? wait("no_coal") : at(level, top, Task.STACK);
         if (!st.equals("ready") && !st.equals("out")) return wait(st.equals("no_charge") ? "no_coal_laid" : st);

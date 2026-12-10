@@ -25,6 +25,9 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
     public static final double COOLS = 600;
     private double hot, kelvin = 288.15;
     private int set;
+    /** When it last cooled (game time; -1, not since it loaded), and the air it cools to (K). */
+    private long cooled = -1;
+    private double ambient = 288.15;
 
     public PitchBayBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.PITCH_BAY_ENTITY.get(), pos, state);
@@ -39,6 +42,7 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
     }
 
     public int set() {
+        settle();
         return set;
     }
 
@@ -46,19 +50,16 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
         return Math.max(0, HOLDS - hot - set);
     }
 
-    /** Pitch run in hot (kg, K); returns what it took. */
-    public double fill(double kg, double k) {
-        double took = Math.min(room(), Math.max(0, kg));
-        if (took <= 0) return 0;
-        kelvin = hot <= 0 ? k : (hot * kelvin + took * k) / (hot + took);
-        hot += took;
-        setChanged();
-        return took;
-    }
-
-    /** A second's cooling toward the air (K): below SETS it's all set. */
-    public void cool(double ambient, double seconds) {
-        if (hot <= 0) return;
+    /**
+     * Cooled for the time since it last was, by its own clock: whoever asks (its still each second, a
+     * hopper, a stillman), so a bay whose still's gone still sets, and one beside two stills cools once.
+     */
+    private void settle() {
+        if (level == null || level.isClientSide) return;
+        long now = level.getGameTime();
+        double seconds = cooled < 0 || now < cooled ? 0 : (now - cooled) / 20.0;
+        cooled = now;
+        if (hot <= 0 || seconds <= 0) return;
         kelvin = ambient + (kelvin - ambient) * Math.exp(-seconds / COOLS);
         if (kelvin <= SETS) {
             int pieces = (int) Math.floor(hot + 1e-9);
@@ -69,8 +70,26 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
         setChanged();
     }
 
+    /** Pitch run in hot (kg, K); returns what it took. */
+    public double fill(double kg, double k) {
+        settle();
+        double took = Math.min(room(), Math.max(0, kg));
+        if (took <= 0) return 0;
+        kelvin = hot <= 0 ? k : (hot * kelvin + took * k) / (hot + took);
+        hot += took;
+        setChanged();
+        return took;
+    }
+
+    /** Cooling toward the air (K) since it last did: below SETS it's all set. */
+    public void cool(double ambient) {
+        this.ambient = ambient;
+        settle();
+    }
+
     /** Up to so many pieces of set pitch out. */
     public ItemStack breakOut(int most) {
+        settle();
         int n = Math.min(most, Math.min(set, 64));
         if (n <= 0) return ItemStack.EMPTY;
         set -= n;
@@ -87,6 +106,7 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
 
     @Override
     public boolean isEmpty() {
+        settle();
         return set <= 0;
     }
 

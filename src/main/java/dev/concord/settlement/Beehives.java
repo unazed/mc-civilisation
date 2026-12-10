@@ -361,6 +361,8 @@ public final class Beehives {
         data.setMarks(dim, top, marks);
         data.setOven(dim, top, data.oven(dim, top).with(most));
         // Coked low only sealed: a beehive burns its gas in its dome, however hot.
+        // A fresh charge's books start empty: what a burn raked out by hand piped off isn't this one's.
+        if (k.burn().phase != Coking.Phase.OUT) k.takePiped();
         k.burn().light(coal, coal / (double) Math.max(1, beds.size()), data.oven(dim, top).low() && k.offtakes() > 0);
         k.setChanged();
         return null;

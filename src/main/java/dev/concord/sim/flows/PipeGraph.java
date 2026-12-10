@@ -320,7 +320,8 @@ public final class PipeGraph {
                 int mine = node.get(inlet ? inKey.get(c) : outKey.get(c));
                 if (other == null) {
                     // Nothing on it: an open outlet pours out (an open inlet only finds air, and gets nothing).
-                    if (inlet || pipes.containsKey(q) || !open.test(q)) continue;
+                    // A stop valve has no inlet: either end left open pours.
+                    if ((inlet && pm.oneWay()) || pipes.containsKey(q) || !open.test(q)) continue;
                     int air = net.open(y(c) + 0.5 + 0.5 * (y(q) - y(c)));
                     int spill = net.pipe(mine, air, 0.5, pm.bore());
                     net.minorLoss(spill, 1);

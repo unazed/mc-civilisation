@@ -23,13 +23,19 @@ public class StillWormBlockEntity extends BlockEntity implements dev.concord.liq
         super(ConcordRegistry.STILL_WORM_ENTITY.get(), pos, state);
     }
 
+    /** None once its still's stopped asking (broken, or unloaded): its cock isn't left open. */
     public double want() {
-        return want;
+        return level != null && Math.abs(level.getGameTime() - asked) <= STALE ? want : 0;
     }
 
     public void want(double kgPerSecond) {
         want = Math.max(0, Math.min(MOST, kgPerSecond));
+        if (level != null) asked = level.getGameTime();
     }
+
+    /** When its still last asked (game time), and how long that stands (ticks; a still asks every second). */
+    private long asked = Long.MIN_VALUE / 2;
+    private static final long STALE = 60;
 
     /** After a network's step: water piped in this tick (kg/s). */
     public void fed(double kgPerSecond) {

@@ -253,10 +253,13 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 ## Barrels (2026-12-10)
 
+- A barrel stand finds the stockpile its container lines once a minute (`Barrels.stockpileOf`, a room
+  scan a stockpile) and opens only that one between (`Barrels.store`). A stop valve left open to the
+  air pours from either end.
 - The barrel stand (`BarrelStandBlock(Entity)`, Plumbing): set against a container (`facing`), a
   feed on its other sides (`BarrelPorts`). Filling (`filling`), it takes an empty barrel from the
   store, is a sink of what the pipes carry until the barrel's full, then puts the full one back.
-  Emptying, it takes a full barrel (of what it last emptied, else the network's liquid, else any)
+  Emptying, it takes a full barrel (of what it last emptied, else the network's liquid; any only while its pipes carry nothing yet)
   and is a source of it at the foot of what's in it (0.28 m²), then puts the empty back. At most
   4 kg/s filling and 2 emptying (by the barrel's head, so it slows as it empties). The store is the stockpile the container lines (`Barrels.store`: through `Stockpile.insert`
   and `extract`, so filters hold, and what's taken counts as used), else the container on its own.

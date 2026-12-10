@@ -128,13 +128,19 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
         if (!(level instanceof ServerLevel sl) || sl.getGameTime() < next) return;
         next = sl.getGameTime() + 20;
         boolean fill = filling();
+        // Set to filling with a barrel just emptied on it: an empty one again, to fill with whatever comes.
+        if (barrel && fill && kg <= 0.01 && !fluid.isEmpty()) {
+            fluid = "";
+            changed();
+        }
+        Barrels.Store store = null;
         if (barrel) {
             boolean done = fill ? !fluid.isEmpty() && kg >= Barrels.kg(fluid) - 0.01 : kg <= 0.01;
             if (!done) {
                 waiting = "";
                 return;
             }
-            Barrels.Store store = store(sl);
+            store = store(sl);
             if (store == null) return;
             ItemStack left = store.put(new ItemStack(Barrels.item(fill ? Barrels.id(fluid) : Barrels.EMPTY)));
             if (!left.isEmpty()) {
@@ -146,7 +152,7 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
             kg = 0;
             changed();
         }
-        Barrels.Store store = store(sl);
+        if (store == null) store = store(sl);
         if (store == null) return;
         if (fill) {
             if (store.take(Barrels.EMPTY).isEmpty()) {
@@ -158,11 +164,12 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
             String got = null;
             double gotKg = 0;
             java.util.List<String> order = new java.util.ArrayList<>();
+            // What it last emptied, then what its pipes carry; any at all only while they carry nothing yet
+            // (a barrel of something else would sit on it shut).
             if (!last.isEmpty()) order.add(last);
-            else {
-                if (Barrels.LIQUIDS.contains(network)) order.add(network);
-                order.addAll(Barrels.LIQUIDS);
-            }
+            if (Barrels.LIQUIDS.contains(network)) {
+                if (!order.contains(network)) order.add(network);
+            } else if (last.isEmpty()) order.addAll(Barrels.LIQUIDS);
             for (String f : order) {
                 ItemStack taken = store.take(Barrels.id(f));
                 if (!taken.isEmpty()) {
@@ -184,8 +191,20 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
         changed();
     }
 
+    /** The stockpile its store lines (its controller, or null for a plain container), looked for every so often, and when. */
+    private BlockPos pile, piledFor;
+    private long piledAt = Long.MIN_VALUE / 2;
+    private static final long PILE_FRESH = 20 * 60;
+
     private Barrels.Store store(ServerLevel sl) {
-        Barrels.Store s = Barrels.store(sl, worldPosition.relative(getBlockState().getValue(BarrelStandBlock.FACING)));
+        BlockPos container = worldPosition.relative(getBlockState().getValue(BarrelStandBlock.FACING));
+        long now = sl.getGameTime();
+        if (now - piledAt > PILE_FRESH || now < piledAt || !container.equals(piledFor)) { // turned: its store's another
+            pile = Barrels.stockpileOf(sl, container);
+            piledAt = now;
+            piledFor = container;
+        }
+        Barrels.Store s = Barrels.store(sl, container, pile);
         if (s == null) wait("no_store", sl);
         return s;
     }

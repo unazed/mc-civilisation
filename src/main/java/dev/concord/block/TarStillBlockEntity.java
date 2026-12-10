@@ -72,11 +72,20 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         return batch.charge > 0 && !charging && TarStill.boils(batch.over / batch.charge) >= endC - 0.5;
     }
 
-    /** Whether a heating wall under it should burn: it has a charge still to run, its cock shut. */
+    /**
+     * Whether what's under it should burn: it has a charge still to run; or its run's over and its pitch
+     * has gone too cold to draw (PITCH_RUNS) with a bay to draw it into, warmed till it runs again.
+     */
     public boolean wantsHeat() {
+        if (batch.charge <= 0 || charging) return false;
         double[] cuts = level instanceof ServerLevel sl ? TarStills.cuts(sl, worldPosition) : TarStill.DEFAULT_CUTS;
-        return batch.charge > 0 && !charging && !ended(cuts[cuts.length - 1]);
+        if (!ended(cuts[cuts.length - 1])) return true;
+        return batch.kelvin < TarStill.PITCH_RUNS + REWARMS && level instanceof ServerLevel sl
+                && TarStills.seen(sl, worldPosition).bays().stream().anyMatch(b -> b.room() >= 1);
     }
+
+    /** How far over where its pitch runs a pot of set pitch is warmed (K), so it's drawn before it sets again. */
+    private static final double REWARMS = 25;
 
     public double heat() {
         return heat;
@@ -228,7 +237,7 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         condensed = out.condensed();
         vapourLost = out.lost();
         waterOut = out.waterOut();
-        boolean distilling = batch.charge > 0 && !ended(endC) && batch.kelvin > 353.15;
+        boolean distilling = batch.charge > 0 && !ended(endC) && batch.kelvin > 343.15; // from a little under where it first boils, the water there before the vapour
         for (StillWormBlockEntity worm : seen.worms()) worm.want(distilling ? StillWormBlockEntity.MOST / seen.worms().size() : 0);
         // Into the receiver it's turned to; with none, or it full, it runs on the ground.
         double run = condensed * seconds;
@@ -244,7 +253,7 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         // For the labour books, by mass: what's caught (spilt is lost).
         dev.concord.settlement.Economy.madeAt(sl, worldPosition, dev.concord.settlement.Economy.fluid(TarStill.CUTS.get(runoff)), caught, caught);
         spilt = run / seconds;
-        for (PitchBayBlockEntity b : seen.bays()) b.cool(ambient, seconds);
+        for (PitchBayBlockEntity b : seen.bays()) b.cool(ambient);
         // Run by itself: its pitch drawn as soon as its run's over, and charged again once it's empty.
         if (auto) {
             if (ended(endC)) draw(seen.bays());

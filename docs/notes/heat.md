@@ -34,6 +34,8 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
 
 ## Heat in the game (`heat/Heat`)
 
+- **`heatIn()` is asked once a body a second** (`Heat.step` keeps it for the readout): ovens, kilns
+  and heating walls do their second's work in it.
 - Once a second a `ThermalNetwork` is built from every loaded `HeatBody`, the rooms they stand in
   (capacity from cells and lining, walls from the lining's U values) and the outside air (by biome,
   25 × its temperature − 5 °C). Touching bodies exchange 150 W/K.

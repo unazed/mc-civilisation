@@ -83,4 +83,27 @@ class TarStillTest {
         assertEquals(TarStill.WORM_HOTTEST, short_.waterOut(), 1e-6);
         assertEquals(0.05, TarStill.worm(0.05, 250, 0, 288.15).lost(), 1e-12);
     }
+
+    @Test
+    void heatIsNeverLostAtTheEndOfARunOrOverItsBoilingPoint() {
+        double end = TarStill.DEFAULT_CUTS[TarStill.DEFAULT_CUTS.length - 1];
+        // Run to its last cut, then fired on: what's left only warms, every second.
+        TarStill.Batch b = new TarStill.Batch();
+        b.charge(118, 288.15);
+        for (int i = 0; i < 20_000 && b.over / b.charge < TarStill.over(end) - 1e-9; i++) TarStill.step(b, 80e3, 1, end);
+        for (int i = 0; i < 100; i++) {
+            double before = b.kelvin;
+            assertEquals(0, TarStill.step(b, 80e3, 1, end), 1e-9);
+            assertEquals(80e3 / b.capacity(), b.kelvin - before, 1e-6, "second " + i);
+        }
+        // A pot hotter than its tar boils (cold tar onto a hot pot): the heat over it boils some off.
+        TarStill.Batch hot = new TarStill.Batch();
+        hot.charge(118, 288.15);
+        hot.kelvin = TarStill.boils(0) + 273.15 + 10;
+        double capacity = hot.capacity();
+        double came = TarStill.step(hot, 1, 1, end);
+        assertTrue(came > 0.1, came + " kg");
+        // All of it in what boiled off and the pot's climb with what's left.
+        assertEquals(10 * capacity, came * TarStill.LATENT + (hot.kelvin - TarStill.boils(0) - 273.15) * capacity, 0.05 * 10 * capacity);
+    }
 }

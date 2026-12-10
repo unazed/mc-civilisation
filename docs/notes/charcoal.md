@@ -153,6 +153,15 @@ Coke Ovens: Charcoal Kilns and Mining). The by-product oven is below.
   taken outright: drying at 100 °C, the air burns the charge, the burning boils off steam, and the
   steam up the flue chokes the next second's air; taken outright it swung 130 to 50 g/s a second and
   grew. Game test: `BeehiveTests.aDryingOvenDrawsItsAirSteadily`.
+- **An oven or kiln steps its burn in `heatIn`**, and a heating wall gives its heat there: the heat
+  step must ask each body once a second (it asked twice until 2026-12-10, so charges burnt at twice
+  the pace with half of what they gave off in no account, and heating walls gave double; a kiln's
+  `RATE` was doubled then to keep a burn's length). `ByProductTests.allASealedChargeGivesOffIsPipedOrBled`
+  holds the books: piped + bled = given off.
+- What a sealed oven's offtake can't pass on is bled there (`OfftakeBlockEntity.BLEEDS`), tar and
+  all: the test oven (one offtake, one condenser, one heating wall burning 8 g/s) pipes about a fifth
+  of what it gives off, since nothing else takes its clean gas. And one heating wall doesn't hold
+  nine beds hot (as `CokingTest` says): it cools and stalls near 97%.
 
 ## The by-product oven
 
@@ -224,7 +233,13 @@ stored for now.
   of that cut, or it full, it spills.
 - Pitch is drawn hot (150 °C or more) into the bay (200 kg), sets in ten minutes once under 60 °C,
   and is broken out as items (a hopper under the bay takes them, or the stillman, or a hand). Drawn
-  cold it can't run: "pitch set in the pot" until it's heated again.
+  cold it can't run: "pitch set in the pot" until it's heated again: with a bay to draw it into, the
+  pot asks for heat again (`wantsHeat`: a gas burner relights, the stillman stokes) till 25 K over
+  where it runs. A bay cools by its own clock (`PitchBayBlockEntity.settle`), so one whose still's
+  gone still sets. Drawing needs the run over (`TarStills.draw`), by hand, screen or stillman.
+- The stillman stokes only when the stockpiles hold fuel the firebox would take now
+  (`TarStills.fuelInStock`: kindling if it wants that, else more of what's in its slot); the fuel is
+  the grate's lead's (`TarStills.firebox`).
 - A firebox or a gas burner under it gives by contact; a heating wall under it (not in an oven)
   gives through its flame, 700 W/K of its heat. Gas is burnt only while the still has a run to do.
 - Worked or automatic (the owner's direction: every controller that can, gets one; `Kept.automatic`):

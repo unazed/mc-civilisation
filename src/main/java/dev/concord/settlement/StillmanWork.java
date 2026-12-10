@@ -50,8 +50,13 @@ public final class StillmanWork extends WorkPlan {
         if (TarStills.automatic(level, still)) return wait("automatic");
         String st = TarStills.state(level, still);
         switch (st) {
-            case "no_heater", "pitch_set", "charging" -> {
+            case "no_heater", "charging" -> {
                 return wait(st);
+            }
+            case "pitch_set" -> {
+                // Warmed till it runs again, if there's a bay to draw it into.
+                if (!TarStills.wantsFuel(level, still)) return wait(st);
+                return TarStills.fuelInStock(level, data, s, still) ? at(level, still, Task.STOKE) : wait("no_fuel");
             }
             case "empty" -> {
                 return at(level, still, Task.CHARGE);
@@ -64,8 +69,7 @@ public final class StillmanWork extends WorkPlan {
             }
             default -> {
                 if (TarStills.wantsFuel(level, still)) {
-                    return TarStills.imports(level, data, still).stream().anyMatch(k -> !Logistics.sources(level, data, s, still, k).isEmpty())
-                            ? at(level, still, Task.STOKE) : wait("no_fuel");
+                    return TarStills.fuelInStock(level, data, s, still) ? at(level, still, Task.STOKE) : wait("no_fuel");
                 }
                 return at(level, still, Task.WATCH);
             }

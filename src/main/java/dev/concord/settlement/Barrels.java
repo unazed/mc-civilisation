@@ -82,13 +82,31 @@ public final class Barrels {
         ItemStack put(ItemStack stack);
     }
 
-    /** The store a container belongs to: its stockpile if it lines one, else the container on its own; null if there's no container. */
-    public static Store store(ServerLevel level, BlockPos container) {
+    /**
+     * The controller of the stockpile a container lines, or null: every stockpile of its settlement
+     * opened to find it (a room scan each), so a stand asks once in a while and remembers.
+     */
+    public static BlockPos stockpileOf(ServerLevel level, BlockPos container) {
         ConcordData data = ConcordData.get(level.getServer());
         Optional<Settlement> owner = data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(container));
+        if (owner.isEmpty()) return null;
+        for (BlockPos c : Stockpile.places(level, data, owner.get())) {
+            if (Stockpile.open(level, c).filter(sp -> sp.contains(container)).isPresent()) return c.immutable();
+        }
+        return null;
+    }
+
+    /**
+     * The store a container belongs to: the stockpile it lines (its controller, from stockpileOf; only
+     * that one opened), else the container on its own; null if there's no container.
+     */
+    public static Store store(ServerLevel level, BlockPos container, BlockPos stockpile) {
+        ConcordData data = ConcordData.get(level.getServer());
+        Optional<Settlement> owner = stockpile == null ? Optional.empty()
+                : data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(container));
         if (owner.isPresent()) {
             Settlement s = owner.get();
-            for (Stockpile sp : Stockpile.of(level, data, s)) {
+            for (Stockpile sp : Stockpile.open(level, stockpile).stream().toList()) {
                 if (!sp.contains(container)) continue;
                 return new Store() {
                     @Override
@@ -100,7 +118,9 @@ public final class Barrels {
 
                     @Override
                     public ItemStack put(ItemStack stack) {
-                        return sp.insert(stack);
+                        ItemStack left = sp.insert(stack);
+                        Economy.stored(s, stack, stack.getCount() - left.getCount());
+                        return left;
                     }
                 };
             }

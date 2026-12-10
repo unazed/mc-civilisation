@@ -62,8 +62,8 @@ public class PitchBayBlock extends Block implements EntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         if (!newState.is(this) && level.getBlockEntity(pos) instanceof PitchBayBlockEntity bay) {
-            ItemStack out = bay.breakOut(Integer.MAX_VALUE);
-            if (!out.isEmpty()) Block.popResource(level, pos, out);
+            // A stack at a time: a bay holds more than one.
+            for (ItemStack out = bay.breakOut(64); !out.isEmpty(); out = bay.breakOut(64)) Block.popResource(level, pos, out);
         }
         super.onRemove(state, level, pos, newState, moved);
         if (!newState.is(this)) dev.concord.settlement.TarStills.touched(level, pos);
