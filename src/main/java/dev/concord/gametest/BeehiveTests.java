@@ -77,4 +77,35 @@ public final class BeehiveTests {
             Build.between(helper, "coke from 144 coal", items, 70, 92);
         });
     }
+
+    /**
+     * A cold oven lit with its door opened, drying its charge at 100 °C: its air steady. (Its steam up
+     * the flue choked the next second's air, which swung 130 to 50 g/s a second before its air was
+     * eased toward its flue's draw.)
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 400)
+    public static void aDryingOvenDrawsItsAirSteadily(GameTestHelper helper) {
+        build(helper);
+        var level = helper.getLevel();
+        BlockPos top = helper.absolutePos(TOP);
+        ConcordData data = ConcordData.get(level.getServer());
+        java.util.List<Double> air = new java.util.ArrayList<>();
+        helper.runAfterDelay(40, () -> {
+            helper.setBlock(new BlockPos(1, 3, 3), helper.getBlockState(new BlockPos(1, 3, 3)).setValue(BeehiveDoorBlock.OPEN, true));
+            Beehives.forget(level, top);
+            String why = Beehives.light(level, data, top);
+            if (why != null) helper.fail("it wouldn't light: " + why);
+        });
+        helper.onEachTick(() -> {
+            BeehiveOvenBlockEntity k = helper.getBlockEntity(TOP);
+            if (level.getGameTime() % 20 == 0 && k.burn().phase != Coking.Phase.UNLIT && k.burn().drying()) air.add(k.air() * 1000);
+        });
+        helper.runAfterDelay(20 * 380, () -> {
+            if (air.size() < 60) helper.fail("it dried for only " + air.size() + " s");
+            double swing = 0;
+            for (int i = 1; i < air.size(); i++) swing += Math.abs(air.get(i) - air.get(i - 1));
+            Build.between(helper, "its air's change a second while it dries (g/s)", swing / (air.size() - 1), 0, 5);
+            helper.succeed();
+        });
+    }
 }

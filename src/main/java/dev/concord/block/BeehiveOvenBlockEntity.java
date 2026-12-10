@@ -27,6 +27,8 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
     private double temperature = Double.NaN, walls = Double.NaN;
     /** The flue's last reading: air through the doors (kg/s; NaN: no flue), draught (Pa), what its gas takes (W/K). */
     private double flueAir = Double.NaN, draught, flueLoss;
+    /** How far its air goes toward what its flue draws each second (a flue's gas takes a few seconds to change). */
+    private static final double EASE = 0.4;
     private boolean outlet;
     private int smothered;
     /** Burning this long with its flue capped or gone, it goes out (s). */
@@ -302,7 +304,11 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
 
     @Override
     public void flue(double air, double pascals, double kelvin, double exhaust) {
-        flueAir = Math.max(0, air);
+        // Eased toward what the flue draws, not taken outright: drying at 100 °C, its air burns the
+        // charge, the burning boils off steam, and the steam up the flue chokes the next second's air;
+        // taken outright that swung between 130 and 50 g/s a second, the swing growing.
+        double drawn = Math.max(0, air);
+        flueAir = Double.isNaN(flueAir) ? drawn : flueAir + EASE * (drawn - flueAir);
         draught = pascals;
         flueLoss = Math.max(0, exhaust);
     }

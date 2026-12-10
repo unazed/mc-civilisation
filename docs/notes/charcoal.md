@@ -149,6 +149,10 @@ Coke Ovens: Charcoal Kilns and Mining). The by-product oven is below.
 - The screen: the top line and a bar while it cokes; Charge, Inside, Walls ("relights itself" while
   they're hot enough), Door, Flue, Air, Quench, Expect, and the "Keep it going" toggle; a chart of
   inside, walls and air; colliers; sharing.
+- Its air is eased toward what its flue draws (`BeehiveOvenBlockEntity.EASE`, 0.4 a second), not
+  taken outright: drying at 100 °C, the air burns the charge, the burning boils off steam, and the
+  steam up the flue chokes the next second's air; taken outright it swung 130 to 50 g/s a second and
+  grew. Game test: `BeehiveTests.aDryingOvenDrawsItsAirSteadily`.
 
 ## The by-product oven
 
