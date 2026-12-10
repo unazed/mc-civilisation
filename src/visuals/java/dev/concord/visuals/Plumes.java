@@ -74,6 +74,8 @@ final class Plumes {
                 float driftX, float driftZ, float dilute) {
         /** Where a vent's gas starts to glow (°C). */
         static final float GLOW_FROM = 525;
+        /** Below this share of smoke a vent breathes clean air: only its shimmer shows (a hot flue with nothing burning). */
+        static final float CLEAN = 0.002f;
 
         static Look of(PlumesPayload.Plume p) {
             float flow = Math.max(0, p.flow()); // g/s
@@ -154,6 +156,7 @@ final class Plumes {
         List<PlumesPayload.Plume> near = new java.util.ArrayList<>();
         for (PlumesPayload.Plume p : plumes) {
             if (p.side() == Direction.DOWN.ordinal()) continue; // breathing down into a room: no column to see
+            if (p.smoke() < Look.CLEAN) continue; // clean air: the shimmer alone
             if (cam.distanceToSqr(p.at().getX() + 0.5, p.at().getY() + 0.5, p.at().getZ() + 0.5) > 160 * 160) continue;
             near.add(p);
         }
@@ -320,6 +323,7 @@ final class Plumes {
         if (level == null || mc.isPaused() || !VisualsConfig.PLUMES.get() || !particlesInstead()) return;
         var random = level.getRandom();
         for (PlumesPayload.Plume p : ClientPlumes.now()) {
+            if (p.smoke() < Look.CLEAN) continue;
             Look look = Look.of(p);
             // About as many puffs as the smoke is thick and the draught strong.
             float chance = look.thick() * Mth.clamp(p.flow() / 10f, 0.15f, 1.5f) * 0.6f;
