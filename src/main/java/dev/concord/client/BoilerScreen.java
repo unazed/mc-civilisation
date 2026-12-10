@@ -77,8 +77,9 @@ public class BoilerScreen extends KitScreen {
     }
 
     private void row(GuiGraphics g, int x, int y, int right, String key, Component value, int colour) {
-        g.drawString(font, Component.translatable("concord.boiler.row." + key), x, y, GREY);
-        g.drawString(font, value, right - font.width(value), y, colour);
+        Component label = Component.translatable("concord.boiler.row." + key);
+        g.drawString(font, label, x, y, GREY);
+        textRight(g, value, right, y, right - x - font.width(label) - 8, colour);
     }
 
     @Override

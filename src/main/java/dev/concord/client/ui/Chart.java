@@ -264,7 +264,7 @@ public final class Chart {
 
             int ny = pr.y() + 2;
             for (Series s : pane.series()) {
-                g.drawString(font, s.name(), pr.right() + 5, ny, s.colour());
+                ui.text(g, Component.literal(s.name()), pr.right() + 5, ny, r.right() - pr.right() - 5, s.colour());
                 ny += 10;
             }
             if (hover) {

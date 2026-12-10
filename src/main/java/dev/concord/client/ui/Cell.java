@@ -52,7 +52,7 @@ public interface Cell {
             case CENTRE -> r.x() + (r.w() - sw) / 2;
             case RIGHT -> r.right() - 4 - sw;
         };
-        Page.text(g, font, s, x, r.y() + (r.h() - 8) / 2, r.w() - 6, colour);
+        ui.text(g, net.minecraft.network.chat.Component.literal(s), x, r.y() + (r.h() - 8) / 2, r.w() - 6, colour);
     }
 
     /** Signal-strength bars: the first lit of n rising bars in colour, the rest dark. */

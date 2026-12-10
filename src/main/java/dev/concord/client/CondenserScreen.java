@@ -63,8 +63,9 @@ public class CondenserScreen extends KitScreen {
     }
 
     private void cell(GuiGraphics g, int x, int end, int y, String key, Component value, int colour) {
-        g.drawString(font, Component.translatable("concord.condenser.row." + key), x, y, GREY);
-        g.drawString(font, value, end - font.width(value), y, colour);
+        Component label = Component.translatable("concord.condenser.row." + key);
+        g.drawString(font, label, x, y, GREY);
+        textRight(g, value, end, y, end - x - font.width(label) - 8, colour);
     }
 
     private boolean over(int x, int y, int right) {
@@ -108,7 +109,7 @@ public class CondenserScreen extends KitScreen {
         if (!problems.isEmpty()) {
             String worst = problems.get(0);
             boolean fatal = CondenserShape.fatal(worst) || worst.equals("no_shell");
-            g.drawString(font, font.plainSubstrByWidth("⚠ " + problem(worst).getString(), b.w() - 12), x, y, fatal ? RED : AMBER);
+            text(g, Component.literal("⚠ " + problem(worst).getString()), x, y, b.w() - 12, fatal ? RED : AMBER);
             if (over(x, y, right)) {
                 List<Component> all = new ArrayList<>();
                 for (String p : problems) all.add(problem(p));

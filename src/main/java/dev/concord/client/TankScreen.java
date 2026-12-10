@@ -96,7 +96,7 @@ public class TankScreen extends KitScreen {
         int x = b.x() + 6, y = b.y() + 6;
         g.drawString(font, title, x, y, GOLD);
         Component f = r.num(0) > 1e-4 ? fluid(r) : Component.translatable("concord.tank.nothing");
-        g.drawString(font, f, b.right() - 6 - font.width(f), y, WHITE);
+        textRight(g, f, b.right() - 6, y, b.w() - 18 - font.width(title), WHITE);
         float held = r.num(0), volume = Math.max(1e-6f, r.num(1));
         int tx = x, ty = y + 14;
         g.drawString(font, Component.translatable("concord.tank.held", String.format(Locale.ROOT, "%,.0f", held * 1000),

@@ -24,6 +24,7 @@ for a system before working on it**, and keep it up to date as you change that s
   - `FluidTray` (a slim panel hung beside a screen's own, as tall as it, so the screen stays centred:
     a gauge a fluid, its amount (litres, or its own unit), an optional threshold mark, a tooltip)
   - `FlatButton` for every button in the mod, never vanilla's `Button.builder`
+  - text that might not fit goes through `UiContext.text` / `textRight`: cut with an ellipsis, whole on hover
 - **Keep GUIs lean.** No obvious or explanatory filler. Tooltips for breakdowns are welcome.
 - **Job-specific information lives in its controller's screen**, not in the admin menu. A
   villager's own share (their fields and load in People → Work) is fine.

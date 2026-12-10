@@ -229,7 +229,7 @@ public class BeehiveScreen extends KitScreen {
         g.enableScissor(left - 4, TOP - 2, left + WIDTH + 4, bottom());
 
         Component head = headline();
-        g.drawString(font, head, left, l.headY() + 2, headColour());
+        text(g, head, left, l.headY() + 2, WIDTH, headColour());
         if (burning() && font.width(head) < 184) {
             int bx = left + 190, bw = 90, by = l.headY() + 3;
             double p = view.body().burn().progress();

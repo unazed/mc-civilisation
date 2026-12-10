@@ -1,6 +1,7 @@
 package dev.concord.client.ui;
 
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
@@ -19,6 +20,23 @@ public interface UiContext {
 
     /** Shows these lines as a tooltip this frame. */
     void tooltip(List<Component> lines);
+
+    /** Text cut to fit width, with an ellipsis: hovering one that was cut shows it whole. Any text that might not fit is drawn so. */
+    default void text(GuiGraphics g, Component text, int x, int y, int width, int colour) {
+        Font f = font();
+        if (f.width(text) <= width) {
+            g.drawString(f, text, x, y, colour);
+            return;
+        }
+        Page.text(g, f, text, x, y, Math.max(0, width), colour);
+        if (new Rect(x, y - 1, Math.max(0, width), 10).contains(mouseX(), mouseY())) tooltip(List.of(text));
+    }
+
+    /** As text, its right end at right (a value in a row of label and value). */
+    default void textRight(GuiGraphics g, Component text, int right, int y, int width, int colour) {
+        int w = Math.min(font().width(text), Math.max(0, width));
+        text(g, text, right - w, y, width, colour);
+    }
 
     /** Shows the tooltip if the mouse is inside r. */
     default void tooltipIf(Rect r, List<Component> lines) {
