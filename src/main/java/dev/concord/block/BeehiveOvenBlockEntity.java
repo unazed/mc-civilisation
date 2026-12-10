@@ -135,9 +135,9 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         return opened ? 1 : sealed() ? 0 : burn.gap();
     }
 
-    /** Air its charge gets (kg/s): none unless its flue lets the gas out. */
+    /** Air its charge gets (kg/s): none unless its flue lets the gas out, and none sealed (its doors luted, its top lidded). */
     public double air() {
-        return outlet() ? Coking.air(flueAir, doors, gap()) : 0;
+        return outlet() && !sealed() ? Coking.air(flueAir, doors, gap()) : 0;
     }
 
     public double draught() {
@@ -267,9 +267,10 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         return sealed() ? Math.max(0, burn.gas - burn.unburnt) : burn.gas + steam;
     }
 
+    /** Sealed, nothing comes in: its gas leaves by its offtakes, and its top's flue draws none of its heat away. */
     @Override
     public double inletLoss() {
-        return Coking.doorLoss(doors, gap(), opened);
+        return sealed() ? 1e9 : Coking.doorLoss(doors, gap(), opened);
     }
 
     @Override
