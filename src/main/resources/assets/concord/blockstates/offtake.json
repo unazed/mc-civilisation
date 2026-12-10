@@ -1,7 +1,30 @@
 {
   "variants": {
-    "": {
+    "facing=up": {
       "model": "concord:block/offtake"
+    },
+    "facing=down": {
+      "model": "concord:block/offtake",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "concord:block/offtake",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "concord:block/offtake",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east": {
+      "model": "concord:block/offtake",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west": {
+      "model": "concord:block/offtake",
+      "x": 90,
+      "y": 270
     }
   }
 }

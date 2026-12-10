@@ -19,10 +19,12 @@ public class OfftakeBlockEntity extends BlockEntity implements dev.concord.liqui
         super(ConcordRegistry.OFFTAKE_ENTITY.get(), pos, state);
     }
 
-    /** Pipes join it on any face: the one on the chamber has nothing a pipe could be in. */
+    /** A pipe joins it on its opening only. */
     @Override
     public PipeFlood.At at() {
-        return PipeFlood.At.feed(dev.concord.sim.flows.Fluid.COAL_GAS.name(), Cells.ALL);
+        BlockState st = getBlockState();
+        int open = st.hasProperty(OfftakeBlock.FACING) ? 1 << st.getValue(OfftakeBlock.FACING).ordinal() : Cells.ALL;
+        return PipeFlood.At.feed(dev.concord.sim.flows.Fluid.COAL_GAS.name(), open);
     }
 
     @Override
