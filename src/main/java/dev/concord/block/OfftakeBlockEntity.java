@@ -5,13 +5,11 @@ import dev.concord.sim.flows.Cells;
 import dev.concord.sim.flows.Feed;
 import dev.concord.sim.flows.PipeFlood;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * An offtake in the liquid networks: a source of coal gas (sim/flows/Feed) joined on every face but
- * the one over the chamber, given each tick its share of the raw gas its oven makes (ByProductPorts).
+ * An offtake in the liquid networks: a source of coal gas (sim/flows/Feed), given each tick its share of the raw gas its oven makes (ByProductPorts).
  */
 public class OfftakeBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed {
     /** The most it passes (kg/s), and how hard it pushes before the rest flares off its bleeder (Pa over the outside). */
@@ -21,9 +19,10 @@ public class OfftakeBlockEntity extends BlockEntity implements dev.concord.liqui
         super(ConcordRegistry.OFFTAKE_ENTITY.get(), pos, state);
     }
 
+    /** Pipes join it on any face: the one on the chamber has nothing a pipe could be in. */
     @Override
     public PipeFlood.At at() {
-        return PipeFlood.At.feed(dev.concord.sim.flows.Fluid.COAL_GAS.name(), Cells.ALL & ~(1 << Direction.DOWN.ordinal()));
+        return PipeFlood.At.feed(dev.concord.sim.flows.Fluid.COAL_GAS.name(), Cells.ALL);
     }
 
     @Override

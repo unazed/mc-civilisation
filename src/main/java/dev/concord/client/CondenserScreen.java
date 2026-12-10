@@ -115,7 +115,7 @@ public class CondenserScreen extends KitScreen {
                 tooltip(all);
             }
         }
-        chart.render(g, this, plot(), HeatChart.panes(r), HeatChart.CLOCK);
+        chart.render(g, this, plot(), HeatChart.panes(r.series(), Float.NaN), HeatChart.CLOCK);
         if (heldTip) {
             tooltip(List.of(Component.translatable("concord.condenser.held", Math.round(r.num(8)), Math.round(r.num(9)))));
         }

@@ -1801,7 +1801,7 @@
   "block.concord.heating_wall": "Heating Wall",
   "block.concord.gas_outlet": "Gas Outlet",
   "block.concord.tar_tap": "Tar Tap",
-  "concord.steam.tip.offtake": "Set in a coke oven's roof: a by-product oven. Sealed, its gas leaves through here into pipes; what they can't take flares.",
+  "concord.steam.tip.offtake": "Set in a coke oven's roof or walls: a by-product oven. Sealed, its gas leaves through here into pipes; what they can't take flares.",
   "concord.steam.tip.heating_wall": "Set in a by-product oven's wall: burns coal gas piped to it with the air its flue draws, and heats the oven's walls.",
   "concord.steam.tip.gas_outlet": "Set against a condenser shell cooling coal gas: the clean gas comes out into the pipes on its other sides.",
   "concord.steam.tip.tar_tap": "Under a condenser's hotwell: the tar settles into it, out into pipes as they draw.",

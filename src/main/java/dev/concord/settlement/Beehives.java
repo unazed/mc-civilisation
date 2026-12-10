@@ -101,9 +101,9 @@ public final class Beehives {
     private static Kiln.Cell cell(ServerLevel level, BlockPos at, int side, List<BlockPos> doors, List<BlockPos> offtakes, List<BlockPos> heaters) {
         if (!level.isLoaded(at)) return null;
         BlockState st = level.getBlockState(at);
-        // A by-product oven's: an offtake in its roof, heating walls in its walls (or floor).
+        // A by-product oven's: an offtake in its roof or walls, heating walls in its walls (or floor).
         if (st.getBlock() instanceof dev.concord.block.OfftakeBlock) {
-            if (side == Direction.UP.get3DDataValue() && !offtakes.contains(at)) offtakes.add(at.immutable());
+            if (side != Direction.DOWN.get3DDataValue() && !offtakes.contains(at)) offtakes.add(at.immutable());
             return Kiln.Cell.WALL;
         }
         if (st.getBlock() instanceof dev.concord.block.HeatingWallBlock) {
@@ -639,8 +639,11 @@ public final class Beehives {
         List<dev.concord.network.HeatReadingPayload.Series> chart = List.of(
                 dev.concord.heat.Heat.line("beehive_inside", 0xFFE8742A, "°C", h[0], h[1]),
                 dev.concord.heat.Heat.line("beehive_walls", 0xFFC9A26B, "°C", h[0], h[2]),
-                dev.concord.heat.Heat.line("beehive_air", 0xFF7FB0E0, "g/s", h[0], h[3]),
-                dev.concord.heat.Heat.line("beehive_gas", 0xFFB0E07F, "g/s", h[0], h.length > 4 ? h[4] : new float[h[0].length]));
+                dev.concord.heat.Heat.line("beehive_air", 0xFF7FB0E0, "g/s", h[0], h[3]));
+        if (bp) {
+            chart = new ArrayList<>(chart);
+            chart.add(dev.concord.heat.Heat.line("beehive_gas", 0xFFB0E07F, "g/s", h[0], h.length > 4 ? h[4] : new float[h[0].length]));
+        }
         double needs = k == null || b.phase != Coking.Phase.DONE || b.quenched ? 0 : Coking.quench(t, k.capacity());
         return new dev.concord.network.BeehiveViewPayload(top, Naming.place(level, top), new dev.concord.network.BeehiveViewPayload.Body(
                 new dev.concord.network.BeehiveViewPayload.Burn(state(level, data, top), (float) b.progress(), (float) (t - 273.15), (float) (w - 273.15), set.keepGoing()),
