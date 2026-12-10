@@ -22,8 +22,12 @@ import net.minecraft.world.level.block.state.BlockState;
  * (a source, at the foot of what's in it) and puts the empty back. It runs by itself: no one's work.
  */
 public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed {
-    /** Its tap at most (kg/s). */
-    public static final double MOST = 1;
+    /**
+     * At most (kg/s): filling through its bung from a pumped line, 4 (a barrel in about 40 s, if the
+     * pipes push that hard); emptying through its tap, 2, driven by what's in the barrel standing over
+     * it, so it slows as it empties (faster only with a pump drawing).
+     */
+    public static final double FILLS = 4, EMPTIES = 2;
     /** A barrel's footprint (m²): what it holds stands this much over its tap. */
     private static final double AREA = 0.28;
     /** How often it looks to its store when it's waiting on one (ticks). */
@@ -71,7 +75,7 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
     /** What it'll take this tick at most (kg/s): filling, a barrel with room, of what the pipes carry. */
     public double takes(String netFluid) {
         if (!filling() || !barrel || !Barrels.LIQUIDS.contains(netFluid) || !(fluid.isEmpty() || fluid.equals(netFluid))) return 0;
-        return Math.min(MOST, Math.max(0, Barrels.kg(netFluid) - kg) / 0.05);
+        return Math.min(FILLS, Math.max(0, Barrels.kg(netFluid) - kg) / 0.05);
     }
 
     /** Emptying, a barrel of what the pipes carry with something in it. */
@@ -207,7 +211,7 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
 
     @Override
     public Feed feed() {
-        return new Feed(!filling(), MOST, 0, dev.concord.sim.flows.Fluid.AMBIENT, null);
+        return new Feed(!filling(), filling() ? FILLS : EMPTIES, 0, dev.concord.sim.flows.Fluid.AMBIENT, null);
     }
 
     @Override

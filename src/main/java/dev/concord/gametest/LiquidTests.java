@@ -95,8 +95,13 @@ public final class LiquidTests {
             var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(new BlockPos(4, 2, 1));
             if (!chest.getItem(0).isEmpty()) helper.fail("the emptying stand left its full barrel in the chest");
             Build.between(helper, "the tank an emptying stand runs into", Build.water(helper, new BlockPos(1, 2, 1)), 20, 150);
-            if (!filling.hasBarrel()) helper.fail("the filling stand took no empty barrel");
-            Build.between(helper, "the filling stand's barrel (kg)", filling.kg(), 20, 150);
+            var full = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(new BlockPos(4, 2, 4));
+            boolean filled = full.getItem(0).is(dev.concord.ConcordRegistry.FULL_BARRELS.get("water").get());
+            if (!filled && !filling.hasBarrel()) helper.fail("the filling stand took no empty barrel");
+            if (!filled) Build.between(helper, "the filling stand's barrel (kg)", filling.kg(), 20, 150);
+            String l = "filling: " + (filled ? "a full barrel back in the chest" : Math.round(filling.kg()) + " kg") + "; emptying: tank "
+                    + Math.round(Build.water(helper, new BlockPos(1, 2, 1))) + " kg";
+            helper.getLevel().getServer().sendSystemMessage(net.minecraft.network.chat.Component.literal("barrel stands, 30 s: " + l));
             helper.succeed();
         });
     }

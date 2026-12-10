@@ -33,7 +33,7 @@ final class BarrelPorts {
                 int reservoir = net.from(link);
                 net.gauge(reservoir, b.head());
                 net.holdTemperature(reservoir, Fluid.AMBIENT);
-                net.displacement(link, Math.min(BarrelStandBlockEntity.MOST, b.kg() / LiquidSteps.DT), EnginePorts.STIFFNESS, 1e-3);
+                net.displacement(link, Math.min(BarrelStandBlockEntity.EMPTIES, b.kg() / LiquidSteps.DT), EnginePorts.STIFFNESS, 1e-3);
             }
         }
     }
