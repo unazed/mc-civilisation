@@ -43,6 +43,12 @@ public final class FluidTray {
             case "water" -> 0xFF3F76E4;
             case "brine" -> 0xFF8FA9B8;
             case "steam" -> 0xFFD8D8D8;
+            case "tar" -> 0xFF2A2420;
+            case "light_oil" -> 0xFFE8D890;
+            case "carbolic_oil" -> 0xFFC8A060;
+            case "creosote" -> 0xFF8A5A2A;
+            case "anthracene_oil" -> 0xFF5A4A2A;
+            case "coal_gas" -> 0xFFB0E07F;
             default -> 0xFFA0A0A0;
         };
     }

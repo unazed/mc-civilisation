@@ -42,6 +42,10 @@
     "concord:flywheel",
     "concord:boiler_feed",
     "concord:steam_valve",
-    "concord:safety_valve"
+    "concord:safety_valve",
+    "concord:tar_still",
+    "concord:still_worm",
+    "concord:still_receiver",
+    "concord:pitch_bay"
   ]
 }

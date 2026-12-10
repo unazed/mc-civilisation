@@ -184,6 +184,45 @@ pipes (`liquid/PipeFeed`). Game test: `ByProductTests`.
 - Its screen adds Offtake (raw gas out, and flaring), "sealed" on the door, the heating walls on the
   walls' hover, and the gas, tar and liquor to expect; the chart a "Gas out" line.
 
+## The tar still
+
+The owner's design (2026-12-10): the by-product oven's tar run in batches through a pot still
+(`sim/TarStill`, tested in `TarStillTest`; the pot's heat body `block/TarStillBlockEntity`; the rest
+in `settlement/TarStills`). Tech: Tar Distilling, after By-product Coking. Its products are only
+stored for now.
+
+- The still is its pot (the controller) over a firebox or a heating wall, a worm tub beside the pot,
+  receivers beside the worm (one cut each; the wrench steps it, only while it's empty), and a pitch
+  bay beside the pot. The parts are looked at every two seconds (`TarStills.seen`), or as soon as one
+  beside it is placed or broken.
+- A batch: tar piped in while its charging cock is open (0.5 kg/s, up to 295 kg; it shuts itself
+  when full, or once the tar has stopped for 10 s with at least 30 kg in). Heat warms the pot and its
+  charge (1800 J/kg K, and 150 kJ/K of iron); past 80 °C it boils off along the boiling curve, each kg
+  taking 350 kJ plus what raising the rest to the next point costs. The head's °C is where the curve
+  stands, and decides the cut: light oil to 170 °C, carbolic to 230, creosote to 270, anthracene oil to
+  350 (the screen sets them, 100 to 400 °C, kept in order). Past the last cut what's left is pitch.
+- The worm condenses what comes over with the water piped to it (up to 1 kg/s; the water leaves no
+  hotter than 90 °C); short of water, the rest is lost as vapour. The distillate runs out at 40 °C
+  into the receiver its run-off is turned to (120 kg each, giving it to pipes on any side); with none
+  of that cut, or it full, it spills.
+- Pitch is drawn hot (150 °C or more) into the bay (200 kg), sets in ten minutes once under 60 °C,
+  and is broken out as items (a hopper under the bay takes them, or the stillman, or a hand). Drawn
+  cold it can't run: "pitch set in the pot" until it's heated again.
+- A firebox under it gives by contact; a heating wall under it (not in an oven) gives through its
+  flame, 700 W/K of its heat, and burns gas only while the still has a run to do.
+- Worked or automatic (the owner's direction: every controller that can, gets one; `Kept.automatic`):
+  automatic, it opens its own cock when empty, turns its run-off by its thermometer, and draws its
+  pitch at the end; everything is expected piped (a heating wall, not a firebox: "a firebox needs
+  stoking" is a problem) and its pitch taken by a hopper. Worked, it wants a stillman: they open the
+  cock, keep a firebox stoked (coke, coal, charcoal from the stockpiles it draws from, up to 16),
+  watch the head and turn the run-off at each cut (till they do, the next cut goes into the last
+  receiver), draw the pitch, and break it out and carry it off (`StillmanWork`). Their skill is
+  Distilling.
+- Its screen: the state with a bar and the cut it's in; Charge, Pot (and head), Heat, Worm, Run-off,
+  Cuts (each typed), Pitch, Mode; what's wrong, worst first; a chart of pot and head °C and L/h
+  distilled; its stillmen; a tray of the pot and each cut's receivers. Firing (a damper setting) was
+  dropped: heat is what its heater gives. Game test: `StillTests`.
+
 ## Discussed, not built
 
 - Smoke through the Visuals addon: thick white turning thin blue as it nears done.

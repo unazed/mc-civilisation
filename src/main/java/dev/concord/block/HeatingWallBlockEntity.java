@@ -70,6 +70,12 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
         return oven == null ? null : dev.concord.settlement.Beehives.entity(sl, oven);
     }
 
+    /** A tar still set on it (not in an oven's wall), or null. */
+    public TarStillBlockEntity still() {
+        if (level == null || oven() != null) return null;
+        return level.getBlockEntity(worldPosition.above()) instanceof TarStillBlockEntity t ? t : null;
+    }
+
     public boolean flued() {
         return !Double.isNaN(flueAir);
     }
@@ -81,6 +87,8 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
 
     /** Gas it takes from the pipes at most (kg/s): what its burner passes, as far as its air goes. */
     public double most() {
+        TarStillBlockEntity t = still();
+        if (t != null && !t.wantsHeat()) return 0; // under a still with nothing to run: its gas cock shut
         return Math.min(Coking.BURNER, air() / Coking.GAS_AIR);
     }
 
@@ -144,8 +152,10 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
     public double heatIn() {
         burnt = Coking.burns(fed, air());
         BeehiveOvenBlockEntity k = oven();
-        giving = k == null ? 0 : Coking.FLAME_LINK * (temperature() - k.walls());
+        TarStillBlockEntity t = k == null ? still() : null;
+        giving = k != null ? Coking.FLAME_LINK * (temperature() - k.walls()) : t != null ? Math.max(0, Coking.FLAME_LINK * (temperature() - t.temperature())) : 0;
         if (k != null) k.give(giving);
+        if (t != null) t.give(giving);
         return burnt * Coking.GAS_HEAT - giving;
     }
 

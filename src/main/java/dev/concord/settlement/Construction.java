@@ -119,6 +119,11 @@ public final class Construction {
             new Recipe("concord:tar_tap", List.of(new Cost("minecraft:iron_ingot", 4))),
             new Recipe("concord:offtake", List.of(new Cost("concord:firebricks", 2), new Cost("minecraft:iron_ingot", 3))),
             new Recipe("concord:heating_wall", List.of(new Cost("concord:firebricks", 4), new Cost("minecraft:iron_ingot", 2))),
+            // Tar distilling: a cast-iron pot and receivers, a copper worm in a wooden tub, a brick bay.
+            new Recipe("concord:tar_still", List.of(new Cost("minecraft:iron_ingot", 10), new Cost("minecraft:copper_ingot", 2))),
+            new Recipe("concord:still_worm", List.of(new Cost("minecraft:copper_ingot", 6), new Cost("#minecraft:planks", 6))),
+            new Recipe("concord:still_receiver", List.of(new Cost("minecraft:iron_ingot", 4))),
+            new Recipe("concord:pitch_bay", List.of(new Cost("minecraft:brick", 8), new Cost("minecraft:iron_ingot", 1))),
             new Recipe("concord:channel", List.of(new Cost("minecraft:brick", 2), new Cost("minecraft:clay_ball", 1))),
             new Recipe("concord:soil_probe", List.of(new Cost("minecraft:iron_ingot", 1), new Cost("minecraft:copper_ingot", 1),
                     new Cost("minecraft:glass_pane", 1))),
@@ -169,7 +174,7 @@ public final class Construction {
     public static final List<String> GROUPS = List.of("buildings", "machines", "power", "heat", "water", "steam", "tools");
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
-            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:granary", "concord:workshop", "concord:mine"),
+            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:tar_still", "concord:still_worm", "concord:still_receiver", "concord:pitch_bay", "concord:granary", "concord:workshop", "concord:mine"),
             "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery"),
             "heat", List.of("concord:firebox", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),

@@ -283,6 +283,19 @@ public final class ConcordRegistry {
             () -> new dev.concord.block.HeatingWallBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.BRICKS).mapColor(MapColor.SAND)
                     .lightLevel(s -> s.getValue(dev.concord.block.HeatingWallBlock.LIT) ? 7 : 0)));
 
+    /** A tar still's pot, set over a firebox or a heating wall: its controller. */
+    public static final DeferredBlock<dev.concord.block.TarStillBlock> TAR_STILL = BLOCKS.register("tar_still",
+            () -> new dev.concord.block.TarStillBlock(castIron()));
+    /** A tar still's worm tub: cooling water through a coil its vapour condenses in. */
+    public static final DeferredBlock<dev.concord.block.StillWormBlock> STILL_WORM = BLOCKS.register("still_worm",
+            () -> new dev.concord.block.StillWormBlock(castIron()));
+    /** A tar still's receiver, one cut each (the wrench sets which). */
+    public static final DeferredBlock<dev.concord.block.StillReceiverBlock> STILL_RECEIVER = BLOCKS.register("still_receiver",
+            () -> new dev.concord.block.StillReceiverBlock(castIron()));
+    /** A tar still's pitch bay: its pitch drawn in hot, set in a few minutes, broken out. */
+    public static final DeferredBlock<dev.concord.block.PitchBayBlock> PITCH_BAY = BLOCKS.register("pitch_bay",
+            () -> new dev.concord.block.PitchBayBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.BRICKS)));
+
     /** Coal levelled in a bed on a beehive oven's floor. No item: laid with coal. */
     public static final DeferredBlock<dev.concord.block.CoalBedBlock> COAL_BED = BLOCKS.register("coal_bed",
             () -> new dev.concord.block.CoalBedBlock(BlockBehaviour.Properties.of()
@@ -582,6 +595,12 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> TAR_TAP_ITEM = ITEMS.registerSimpleBlockItem("tar_tap", TAR_TAP);
     public static final DeferredItem<BlockItem> OFFTAKE_ITEM = ITEMS.registerSimpleBlockItem("offtake", OFFTAKE);
     public static final DeferredItem<BlockItem> HEATING_WALL_ITEM = ITEMS.registerSimpleBlockItem("heating_wall", HEATING_WALL);
+    public static final DeferredItem<BlockItem> TAR_STILL_ITEM = ITEMS.registerSimpleBlockItem("tar_still", TAR_STILL);
+    public static final DeferredItem<BlockItem> STILL_WORM_ITEM = ITEMS.registerSimpleBlockItem("still_worm", STILL_WORM);
+    public static final DeferredItem<BlockItem> STILL_RECEIVER_ITEM = ITEMS.registerSimpleBlockItem("still_receiver", STILL_RECEIVER);
+    public static final DeferredItem<BlockItem> PITCH_BAY_ITEM = ITEMS.registerSimpleBlockItem("pitch_bay", PITCH_BAY);
+    /** Coal-tar pitch, set in a still's pitch bay. */
+    public static final DeferredItem<Item> PITCH = ITEMS.register("pitch", () -> new Item(new Item.Properties()));
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
@@ -669,6 +688,10 @@ public final class ConcordRegistry {
                         out.accept(BEEHIVE_DOOR_ITEM);
                         out.accept(OFFTAKE_ITEM);
                         out.accept(HEATING_WALL_ITEM);
+                        out.accept(TAR_STILL_ITEM);
+                        out.accept(STILL_WORM_ITEM);
+                        out.accept(STILL_RECEIVER_ITEM);
+                        out.accept(PITCH_BAY_ITEM);
                         out.accept(FIREBRICKS_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
@@ -758,6 +781,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.WRENCH);
                         MINERALS.values().forEach(out::accept);
                         out.accept(COKE);
+                        out.accept(PITCH);
                         out.accept(FIREBRICK);
                         CRUSHED.values().forEach(out::accept);
                     })
@@ -896,6 +920,22 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OfftakeBlockEntity>> OFFTAKE_ENTITY =
             BLOCK_ENTITIES.register("offtake", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.OfftakeBlockEntity::new, OFFTAKE.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.TarStillBlockEntity>> TAR_STILL_ENTITY =
+            BLOCK_ENTITIES.register("tar_still", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.TarStillBlockEntity::new, TAR_STILL.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.StillWormBlockEntity>> STILL_WORM_ENTITY =
+            BLOCK_ENTITIES.register("still_worm", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.StillWormBlockEntity::new, STILL_WORM.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.StillReceiverBlockEntity>> STILL_RECEIVER_ENTITY =
+            BLOCK_ENTITIES.register("still_receiver", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.StillReceiverBlockEntity::new, STILL_RECEIVER.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.PitchBayBlockEntity>> PITCH_BAY_ENTITY =
+            BLOCK_ENTITIES.register("pitch_bay", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.PitchBayBlockEntity::new, PITCH_BAY.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.HeatingWallBlockEntity>> HEATING_WALL_ENTITY =
             BLOCK_ENTITIES.register("heating_wall", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder

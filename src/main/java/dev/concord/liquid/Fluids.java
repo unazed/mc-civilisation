@@ -17,8 +17,10 @@ public final class Fluids {
 
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static final String DIR = "concord/fluid";
-    private static final Map<String, Fluid> BUILT_IN = Map.of("water", Fluid.WATER, "air", Fluid.AIR, "flue", Fluid.FLUE, "steam", Fluid.STEAM,
-            "coal_gas", Fluid.COAL_GAS, "tar", Fluid.TAR);
+    private static final Map<String, Fluid> BUILT_IN = Map.ofEntries(Map.entry("water", Fluid.WATER), Map.entry("air", Fluid.AIR),
+            Map.entry("flue", Fluid.FLUE), Map.entry("steam", Fluid.STEAM), Map.entry("coal_gas", Fluid.COAL_GAS), Map.entry("tar", Fluid.TAR),
+            Map.entry("light_oil", Fluid.LIGHT_OIL), Map.entry("carbolic_oil", Fluid.CARBOLIC_OIL), Map.entry("creosote", Fluid.CREOSOTE),
+            Map.entry("anthracene_oil", Fluid.ANTHRACENE_OIL));
     /** The gases pipes carry (the rest go in flues). */
     private static final java.util.Set<String> PIPED_GASES = java.util.Set.of(Fluid.STEAM.name(), Fluid.COAL_GAS.name());
     private static Map<String, Fluid> byId = BUILT_IN;

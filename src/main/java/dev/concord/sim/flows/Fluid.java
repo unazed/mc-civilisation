@@ -55,6 +55,15 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
     public static final Fluid COAL_GAS = gas("coal_gas", 777, 1.2e-5, 2800, List.of("tar", "ammonia", "water"));
     /** Coal tar: thick and black, 1180 kg/m³ (its viscosity softened from a warm tar's tenth of a Pa·s to a twentieth). */
     public static final Fluid TAR = liquid("tar", 1180, 0.05, 1600, 1.5e9);
+    /**
+     * A tar still's cuts (sim/TarStill), lightest first: light oil (benzene, toluene) a little lighter
+     * than water and thin; carbolic oil (phenol, naphthalene), creosote and anthracene oil heavier and
+     * thicker, each up the boiling range.
+     */
+    public static final Fluid LIGHT_OIL = liquid("light_oil", 950, 1.0e-3, 1800, 1.5e9);
+    public static final Fluid CARBOLIC_OIL = liquid("carbolic_oil", 1010, 5.0e-3, 1800, 1.5e9);
+    public static final Fluid CREOSOTE = liquid("creosote", 1060, 0.01, 1800, 1.5e9);
+    public static final Fluid ANTHRACENE_OIL = liquid("anthracene_oil", 1100, 0.03, 1800, 1.5e9);
 
     /** Density at a pressure and temperature (a liquid's doesn't change). */
     public double density(double pressure, double temperature) {

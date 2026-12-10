@@ -76,6 +76,10 @@ public final class ConcordData extends SavedData {
         dev.concord.sim.Kiln.Setting kiln;
         /** A beehive coke oven's coal a bed as last lit, and whether it's kept going (null: as new). */
         dev.concord.sim.Coking.Setting oven;
+        /** Whether it runs itself, everything piped or otherwise joined up, instead of being worked (null: worked). Any controller that can. */
+        Boolean automatic;
+        /** A tar still's cuts (°C, each cut's top; null: the defaults). */
+        double[] cuts;
 
         boolean hasMarks() {
             return marks != null && !marks.isEmpty();
@@ -86,7 +90,7 @@ public final class ConcordData extends SavedData {
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
-                    && clamp == null && kiln == null && oven == null;
+                    && clamp == null && kiln == null && oven == null && automatic == null && cuts == null;
         }
     }
 
@@ -645,6 +649,29 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Whether a structure runs itself (automatic) rather than being worked. */
+    public boolean automatic(String dimension, BlockPos pos) {
+        Kept k = kept(dimension, pos);
+        return k != null && Boolean.TRUE.equals(k.automatic);
+    }
+
+    public void setAutomatic(String dimension, BlockPos pos, boolean on) {
+        if (!on && !automatic(dimension, pos)) return;
+        keep(dimension, pos).automatic = on ? Boolean.TRUE : null;
+        setDirty();
+    }
+
+    /** A tar still's cuts (°C; the defaults if never set). */
+    public double[] stillCuts(String dimension, BlockPos pos) {
+        Kept k = kept(dimension, pos);
+        return k == null || k.cuts == null ? dev.concord.sim.TarStill.DEFAULT_CUTS.clone() : k.cuts.clone();
+    }
+
+    public void setStillCuts(String dimension, BlockPos pos, double[] cuts) {
+        keep(dimension, pos).cuts = dev.concord.sim.TarStill.tidy(cuts);
+        setDirty();
+    }
+
     /** A beehive coke oven's setting (NONE: as new). */
     public dev.concord.sim.Coking.Setting oven(String dimension, BlockPos top) {
         Kept k = kept(dimension, top);
@@ -1060,7 +1087,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1188,6 +1215,21 @@ public final class ConcordData extends SavedData {
                 m.putBoolean("keepGoing", k.oven.keepGoing());
                 ovens.add(m);
             }
+            if (Boolean.TRUE.equals(k.automatic)) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("pos", pos);
+                autos.add(m);
+            }
+            if (k.cuts != null) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("pos", pos);
+                int[] c = new int[k.cuts.length];
+                for (int i = 0; i < c.length; i++) c[i] = (int) Math.round(k.cuts[i]);
+                m.putIntArray("cuts", c);
+                stillCuts.add(m);
+            }
             if (k.mineTarget != null) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1259,6 +1301,8 @@ public final class ConcordData extends SavedData {
         tag.put("clamps", clamps);
         tag.put("kilns", kilns);
         tag.put("ovens", ovens);
+        tag.put("automatic", autos);
+        tag.put("stillCuts", stillCuts);
         tag.put("plans", pl);
         tag.put("workshopRecipes", rc);
         tag.put("workshopLines", flows);
@@ -1449,6 +1493,17 @@ public final class ConcordData extends SavedData {
         for (Tag t : tag.getList("ovens", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;
             data.keep(m.getString("dimension"), m.getLong("top")).oven = new dev.concord.sim.Coking.Setting(m.getInt("bed"), m.getBoolean("keepGoing"));
+        }
+        for (Tag t : tag.getList("automatic", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            data.keep(m.getString("dimension"), m.getLong("pos")).automatic = Boolean.TRUE;
+        }
+        for (Tag t : tag.getList("stillCuts", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            int[] c = m.getIntArray("cuts");
+            double[] cuts = new double[c.length];
+            for (int i = 0; i < c.length; i++) cuts[i] = c[i];
+            data.keep(m.getString("dimension"), m.getLong("pos")).cuts = dev.concord.sim.TarStill.tidy(cuts);
         }
         for (Tag t : tag.getList("mineTargets", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

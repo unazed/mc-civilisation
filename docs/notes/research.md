@@ -20,7 +20,7 @@ Workbench
 ├─ Plumbing ── + Millwrighting → Pumps ─┬─ Well Sinking
 │                                       └─ + Fire → Steam ── + Gearing → Steam Engines ── Condensing
 ├─ Mining ── + Millwrighting → Stamping
-└─ Forestry ── + Fire → Charcoal Burning ── Charcoal Kilns ── + Mining → Coke Ovens ── + Condensing → By-product Coking
+└─ Forestry ── + Fire → Charcoal Burning ── Charcoal Kilns ── + Mining → Coke Ovens ── + Condensing → By-product Coking ── Tar Distilling
 ```
 
 ## Ages
@@ -33,7 +33,8 @@ needs is. The point is to see there's enough to do in each before the next kind 
   Charcoal Burning.
 - Water & Wind: Millwrighting, Windmills, Gearing, Joinery, Forced Draught, Plumbing, Pumps,
   Stamping, Timekeeping (the clock's escapement, c. 1300).
-- Steam: Steam, Steam Engines, Condensing, Rope Drives (mill rope drives are 1850s on), Well Sinking.
+- Steam: Steam, Steam Engines, Condensing, Rope Drives (mill rope drives are 1850s on), Well Sinking,
+  By-product Coking, Tar Distilling.
 
 A tab (`Techs.tab`) shows its own techs and, at its left edge, the other ages' techs they need,
 greyed and named by their age, each standing alone; picking one opens its own tab. The page first

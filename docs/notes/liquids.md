@@ -242,8 +242,9 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   as well as salt (a condenser's liquor). A gas network's flows read in kg/h (`LiquidNet.gas`); a
   pump moves none.
 - `liquid/PipeFeed`: a block that joins the pipes as a feed of its own says how the flood sees it
-  and what it's built as (offtake, heating wall, gas outlet, tar tap); `ByProductPorts` sets them
-  each tick (charcoal.md, steam.md).
+  and what it's built as (offtake, heating wall, gas outlet, tar tap; a tar still's pot, worm and
+  receivers); `ByProductPorts` and `StillPorts` set them each tick (charcoal.md, steam.md). A
+  receiver gives its cut at the foot of what it holds (a metre square).
 
 ## Known gaps
 

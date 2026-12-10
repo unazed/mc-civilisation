@@ -47,7 +47,7 @@ public final class Buildings {
         Block block = level.getBlockState(c).getBlock();
         return block instanceof HouseBlock || block instanceof StockpileBlock || block instanceof dev.concord.block.LibraryBlock
                 || Workshops.isWorkshop(level, c) || Mines.isMine(level, c) || Farms.isFarm(level, c) || Forests.isLodge(level, c)
-                || Clamps.isClamp(level, c) || Kilns.isKiln(level, c) || Beehives.isOven(level, c);
+                || Clamps.isClamp(level, c) || Kilns.isKiln(level, c) || Beehives.isOven(level, c) || TarStills.isStill(level, c);
     }
 
     public static List<BuildingView> view(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
@@ -104,6 +104,8 @@ public final class Buildings {
             } else if (Beehives.isOven(level, c)) {
                 String st = Beehives.state(level, data, c);
                 out.add(new BuildingView(id, c, "beehive_" + st, Beehives.problem(level, data, c).isEmpty(), data.structureName(dim, c)));
+            } else if (TarStills.isStill(level, c)) {
+                out.add(new BuildingView(id, c, "still_" + TarStills.state(level, c), TarStills.problem(level, data, c).isEmpty(), data.structureName(dim, c)));
             }
         }
         return out;

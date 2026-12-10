@@ -137,7 +137,7 @@ public final class Homes {
         List<BlockPos> controllers = new ArrayList<>();
         for (BlockPos c : data.controllersIn(dim)) {
             if (!level.isLoaded(c) || Farms.isFarm(level, c) || Forests.isLodge(level, c) || Clamps.isClamp(level, c) || Kilns.isKiln(level, c)
-                    || Beehives.isOven(level, c)) continue; // open-air: no room, no beds
+                    || Beehives.isOven(level, c) || TarStills.isStill(level, c)) continue; // open-air: no room, no beds
             Optional<Settlement> owner = data.claimOwner(dim, ChunkPos.asLong(c));
             if (owner.isPresent() && owner.get().id().equals(s.id())) controllers.add(c);
         }
