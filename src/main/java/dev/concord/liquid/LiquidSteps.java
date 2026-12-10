@@ -26,7 +26,13 @@ final class LiquidSteps {
         double rho = n.density();
         for (var e : n.b.pump.entrySet()) {
             BlockPos at = n.pumps.get(e.getKey());
-            if (at == null || !(level.getBlockEntity(at) instanceof dev.concord.block.PumpBlockEntity pe)) continue;
+            if (at == null) continue;
+            BlockState st = level.getBlockState(at);
+            if (st.getBlock() instanceof dev.concord.block.StopValveBlock) { // opened or shut by hand
+                net.valve(e.getValue(), dev.concord.block.StopValveBlock.isOpen(st) ? 1 : 0);
+                continue;
+            }
+            if (!(level.getBlockEntity(at) instanceof dev.concord.block.PumpBlockEntity pe)) continue;
             int pipe = e.getValue();
             if (n.gas()) { // a pump moves no gas
                 net.displacement(pipe, 0, Pumping.STIFFNESS, Pumping.RELIEF);

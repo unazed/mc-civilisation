@@ -113,6 +113,7 @@ final class LiquidGraphs {
         if (s.getBlock() instanceof dev.concord.steam.CylinderBlock) return new Direction[]{dev.concord.steam.CylinderBlock.inlet(s), dev.concord.steam.CylinderBlock.exhaust(s)};
         if (s.getBlock() instanceof dev.concord.steam.WaterBoxBlock) return new Direction[]{dev.concord.steam.WaterBoxBlock.inlet(s), dev.concord.steam.WaterBoxBlock.outlet(s)};
         if (s.getBlock() instanceof dev.concord.block.CheckValveBlock) return new Direction[]{dev.concord.block.CheckValveBlock.inlet(s), dev.concord.block.CheckValveBlock.outlet(s)};
+        if (s.getBlock() instanceof dev.concord.block.StopValveBlock) return dev.concord.block.StopValveBlock.ends(s);
         return null;
     }
 
@@ -297,8 +298,9 @@ final class LiquidGraphs {
                 if (faces == null) continue;
                 var kind = level.getBlockState(e.getValue()).getBlock();
                 double bore = kind instanceof dev.concord.steam.WaterBoxBlock ? dev.concord.steam.WaterBoxBlock.BORE
-                        : kind instanceof dev.concord.block.CheckValveBlock ? dev.concord.block.CheckValveBlock.BORE : 0.05;
-                pumps.put(e.getKey(), new PipeGraph.Pump(vec(faces[0]), vec(faces[1]), bore));
+                        : kind instanceof dev.concord.block.CheckValveBlock ? dev.concord.block.CheckValveBlock.BORE
+                        : kind instanceof dev.concord.block.StopValveBlock ? dev.concord.block.StopValveBlock.BORE : 0.05;
+                pumps.put(e.getKey(), new PipeGraph.Pump(vec(faces[0]), vec(faces[1]), bore, !(kind instanceof dev.concord.block.StopValveBlock)));
                 n.pumps.put(e.getKey(), e.getValue());
             }
             // Wells: a pipe in a well's shaft standing in its water draws from it (fresh water only). Its own

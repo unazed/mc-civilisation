@@ -215,6 +215,22 @@ changed into `src/main/resources/assets/concord/textures`.
   written model and blockstate: in all six states they point to the outlet and show on all four sides, and
   only the outlet and inlet faces have anything flush with them. The sheet traces every facing from above
   and below, the valve between two medium pipes along z and up a vertical run, and the item.
+- `tools/textures/stop_valve.py`: the stop valve, and its two models, blockstate and item model (written by the
+  script, so copy them too). A cast iron globe valve in check_valve.py's style and scale (it borrows that
+  script's uv and view helpers), pump.py's iron, the boiler's red paint and brass. Built along z with the
+  spindle up: the same end flanges and necks, an 8 px globe rounded by inset boxes, a square bonnet flange
+  with four bolts, a gland, and a red handwheel 10 px across (an eight-sided rim on a two-spoke cross, a
+  hub boss, 1 px thick at y 13, overhanging the body 1 px). Rising stem: open, the brass spindle stands
+  2 px up through the hub to y 16 (a brass dot from above); shut, there is no spindle box and the hub is
+  red. Faces read the views by where they sit: `_end` both ends, `_side` both sides (both drawn with the
+  open spindle; the shut model has nothing there to read it), `_top` and `_bottom` drawn without the wheel
+  so nothing under it reads red, and `_wheel` the wheel from above for its top and underside. The
+  blockstate turns by `axis`: z as built, x by y 90, y by x 90 (the spindle north, as StopValveBlock's
+  shapes have it), each `open` to `stop_valve_open` or `_shut`. The item is the open valve along x, its
+  boxes turned by hand (tops and bottoms by a face rotation). `check()` asserts the ends lie along the axis,
+  the spindle points where the shapes put it and only it is flush off the axis, and traces the item against
+  the turned block model. The sheet traces all six states from above and below, open and shut in a medium
+  run along x and up a vertical one, and the item.
 - `tools/textures/tank.py`: the tank, a sectional cast iron tank, open topped, and its models and blockstate
   (written by the script, so copy `textures/block/tank`, `models/block/tank`, `models/block/tank.json` and
   `blockstates/tank.json`). Blocks of one vessel join: each outer face shows the frame only on the edges where

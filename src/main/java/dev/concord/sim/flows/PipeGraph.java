@@ -109,7 +109,11 @@ public final class PipeGraph {
     }
 
     /** A pump: the steps from its cell to the pipe on its inlet face and to the one on its outlet face, and its bore (m). */
-    public record Pump(int[] in, int[] out, double bore) {
+    /** A link driven or not (a pump, an engine, a check valve: one way; a stop valve: both ways, opened or shut each tick). */
+    public record Pump(int[] in, int[] out, double bore, boolean oneWay) {
+        public Pump(int[] in, int[] out, double bore) {
+            this(in, out, bore, true);
+        }
     }
 
     /**
@@ -283,7 +287,7 @@ public final class PipeGraph {
             out.cellOf.put(a, c);
             out.cellOf.put(b, c);
             int p = net.pipe(a, b, 1, e.getValue().bore());
-            net.oneWay(p, true);
+            net.oneWay(p, e.getValue().oneWay());
             out.pump.put(c, p);
             out.at.put(c, new int[]{b, p});
         }

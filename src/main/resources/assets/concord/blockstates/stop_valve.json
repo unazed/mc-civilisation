@@ -1,0 +1,26 @@
+{
+  "variants": {
+    "axis=x,open=true": {
+      "model": "concord:block/stop_valve_open",
+      "y": 90
+    },
+    "axis=x,open=false": {
+      "model": "concord:block/stop_valve_shut",
+      "y": 90
+    },
+    "axis=y,open=true": {
+      "model": "concord:block/stop_valve_open",
+      "x": 90
+    },
+    "axis=y,open=false": {
+      "model": "concord:block/stop_valve_shut",
+      "x": 90
+    },
+    "axis=z,open=true": {
+      "model": "concord:block/stop_valve_open"
+    },
+    "axis=z,open=false": {
+      "model": "concord:block/stop_valve_shut"
+    }
+  }
+}

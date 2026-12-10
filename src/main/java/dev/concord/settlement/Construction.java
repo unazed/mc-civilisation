@@ -92,6 +92,7 @@ public final class Construction {
             new Recipe("concord:tank", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:intake", List.of(new Cost("minecraft:iron_bars", 2), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:check_valve", List.of(new Cost("minecraft:iron_ingot", 3), new Cost("minecraft:leather", 1))),
+            new Recipe("concord:stop_valve", List.of(new Cost("minecraft:iron_ingot", 3), new Cost("minecraft:copper_ingot", 1))),
             new Recipe("concord:pump", List.of(new Cost("minecraft:iron_ingot", 6), new Cost("minecraft:leather", 2), new Cost("minecraft:piston", 1))),
             // Steam: wrought-iron plate, brass fittings (copper stands in for brass).
             new Recipe("concord:boiler", List.of(new Cost("minecraft:iron_ingot", 6), new Cost("minecraft:copper_ingot", 2),
@@ -180,7 +181,7 @@ public final class Construction {
             "heat", List.of("concord:firebox", "concord:gas_burner", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),
             "water", List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank",
-                    "concord:intake", "concord:pump", "concord:check_valve", "concord:well", "concord:channel", "concord:pressure_gauge"),
+                    "concord:intake", "concord:pump", "concord:check_valve", "concord:stop_valve", "concord:well", "concord:channel", "concord:pressure_gauge"),
             "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
                     "concord:fusible_plug", "concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel",
                     "concord:condenser", "concord:condenser_water_box", "concord:hotwell", "concord:steam_trap", "concord:gas_outlet", "concord:tar_tap"),

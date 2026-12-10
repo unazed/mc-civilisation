@@ -97,6 +97,7 @@ public class PipeBlock extends ConduitBlock {
         if (o.getBlock() instanceof dev.concord.steam.CylinderBlock) return dev.concord.steam.CylinderBlock.inlet(o).getAxis() == side.getAxis();
         if (o.getBlock() instanceof dev.concord.steam.WaterBoxBlock) return dev.concord.steam.WaterBoxBlock.inlet(o).getAxis() == side.getAxis();
         if (o.getBlock() instanceof CheckValveBlock) return CheckValveBlock.outlet(o).getAxis() == side.getAxis();
+        if (o.getBlock() instanceof StopValveBlock) return o.getValue(StopValveBlock.AXIS) == side.getAxis();
         if (o.getBlock() instanceof dev.concord.steam.SteamTrapBlock) return dev.concord.steam.SteamTrapBlock.steam(o) != side.getOpposite();
         if (o.getBlock() instanceof dev.concord.steam.CondenserBlock || o.getBlock() instanceof dev.concord.steam.HotwellBlock) return true;
         if (o.getBlock() instanceof WellBlock) return side.getAxis() == Direction.Axis.Y;

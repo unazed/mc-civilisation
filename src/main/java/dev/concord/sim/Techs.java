@@ -98,7 +98,7 @@ public final class Techs {
     public static final Tech PLUMBING = new Tech("plumbing", List.of("workbench"), 150,
             List.of(new Sample("minecraft:bucket", 2), new Sample("minecraft:iron_ingot", 4)),
             List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank", "concord:intake",
-                    "concord:check_valve", "concord:well", "concord:pressure_gauge"));
+                    "concord:check_valve", "concord:stop_valve", "concord:well", "concord:pressure_gauge"));
 
     /** Pumps: a shaft driving water up a pipe. */
     public static final Tech PUMPS = new Tech("pumps", List.of("plumbing", "millwrighting"), 200,

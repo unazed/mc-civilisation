@@ -467,6 +467,9 @@ public final class ConcordRegistry {
 
     public static final DeferredBlock<dev.concord.block.PumpBlock> PUMP = BLOCKS.register("pump",
             () -> new dev.concord.block.PumpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).sound(SoundType.METAL)));
+    /** A stop valve: a cock in a pipe run, opened or shut with the wrench. */
+    public static final DeferredBlock<dev.concord.block.StopValveBlock> STOP_VALVE = BLOCKS.register("stop_valve",
+            () -> new dev.concord.block.StopValveBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).sound(SoundType.METAL).noOcclusion()));
     public static final DeferredBlock<dev.concord.block.CheckValveBlock> CHECK_VALVE = BLOCKS.register("check_valve",
             () -> new dev.concord.block.CheckValveBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).sound(SoundType.METAL).noOcclusion()));
     public static final DeferredBlock<dev.concord.block.WellBlock> WELL = BLOCKS.register("well",
@@ -578,6 +581,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> BLOWER_ITEM = ITEMS.registerSimpleBlockItem("blower", BLOWER);
     public static final DeferredItem<BlockItem> PUMP_ITEM = ITEMS.registerSimpleBlockItem("pump", PUMP);
     public static final DeferredItem<BlockItem> CHECK_VALVE_ITEM = ITEMS.registerSimpleBlockItem("check_valve", CHECK_VALVE);
+    public static final DeferredItem<BlockItem> STOP_VALVE_ITEM = ITEMS.registerSimpleBlockItem("stop_valve", STOP_VALVE);
     public static final DeferredItem<BlockItem> WELL_ITEM = ITEMS.registerSimpleBlockItem("well", WELL);
     public static final DeferredItem<BlockItem> BOILER_ITEM = ITEMS.registerSimpleBlockItem("boiler", BOILER);
     public static final DeferredItem<BlockItem> BOILER_SHELL_ITEM = ITEMS.registerSimpleBlockItem("boiler_shell", BOILER_SHELL);
@@ -719,6 +723,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.CHANNEL_ITEM);
                         out.accept(ConcordRegistry.PUMP_ITEM);
                         out.accept(ConcordRegistry.CHECK_VALVE_ITEM);
+                        out.accept(ConcordRegistry.STOP_VALVE_ITEM);
                         out.accept(ConcordRegistry.WELL_ITEM);
                         out.accept(ConcordRegistry.BOILER_ITEM);
                         out.accept(ConcordRegistry.BOILER_SHELL_ITEM);

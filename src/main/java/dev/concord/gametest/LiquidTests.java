@@ -55,6 +55,24 @@ public final class LiquidTests {
         });
     }
 
+    /** Two full tanks each piped through a stop valve to an empty one: through the open valve the water goes, through the shut one none. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 300)
+    public static void aStopValveShutHoldsTheWater(GameTestHelper helper) {
+        for (int z : new int[]{1, 4}) {
+            Build.tank(helper, new BlockPos(1, 2, z), 1000);
+            Build.pipe(helper, new BlockPos(2, 2, z), Direction.WEST, Direction.EAST);
+            helper.setBlock(new BlockPos(3, 2, z), dev.concord.ConcordRegistry.STOP_VALVE.get().defaultBlockState()
+                    .setValue(dev.concord.block.StopValveBlock.AXIS, Direction.Axis.X).setValue(dev.concord.block.StopValveBlock.OPEN, z == 1));
+            Build.pipe(helper, new BlockPos(4, 2, z), Direction.WEST, Direction.EAST);
+            Build.tank(helper, new BlockPos(5, 2, z), 0);
+        }
+        helper.runAfterDelay(200, () -> {
+            Build.between(helper, "the tank past an open valve", Build.water(helper, new BlockPos(5, 2, 1)), 20, 520);
+            Build.between(helper, "the tank past a shut valve", Build.water(helper, new BlockPos(5, 2, 4)), 0, 1);
+            helper.succeed();
+        });
+    }
+
     /** A full tank with a pipe on it that's open only toward the tank: nothing leaves. */
     @GameTest(template = Build.ROOM, timeoutTicks = 200)
     public static void aCappedPipeHoldsItsWater(GameTestHelper helper) {

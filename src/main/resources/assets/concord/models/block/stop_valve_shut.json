@@ -1,0 +1,240 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "stop_valve_bottom": "concord:block/stop_valve_bottom",
+    "stop_valve_end": "concord:block/stop_valve_end",
+    "stop_valve_side": "concord:block/stop_valve_side",
+    "stop_valve_top": "concord:block/stop_valve_top",
+    "stop_valve_wheel": "concord:block/stop_valve_wheel",
+    "particle": "concord:block/stop_valve_side"
+  },
+  "elements": [
+    {
+      "__comment": "north flange",
+      "from": [5, 5, 0], "to": [11, 11, 1],
+      "faces": {
+        "north": {"uv": [5, 5, 11, 11], "texture": "#stop_valve_end", "cullface": "north"},
+        "south": {"uv": [5, 5, 11, 11], "texture": "#stop_valve_end"},
+        "east": {"uv": [15, 5, 16, 11], "texture": "#stop_valve_side"},
+        "west": {"uv": [0, 5, 1, 11], "texture": "#stop_valve_side"},
+        "up": {"uv": [5, 0, 11, 1], "texture": "#stop_valve_top"},
+        "down": {"uv": [5, 15, 11, 16], "texture": "#stop_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "north neck",
+      "from": [6, 6, 1], "to": [10, 10, 3],
+      "faces": {
+        "east": {"uv": [13, 6, 15, 10], "texture": "#stop_valve_side"},
+        "west": {"uv": [1, 6, 3, 10], "texture": "#stop_valve_side"},
+        "up": {"uv": [6, 1, 10, 3], "texture": "#stop_valve_top"},
+        "down": {"uv": [6, 13, 10, 15], "texture": "#stop_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "south flange",
+      "from": [5, 5, 15], "to": [11, 11, 16],
+      "faces": {
+        "north": {"uv": [5, 5, 11, 11], "texture": "#stop_valve_end"},
+        "south": {"uv": [5, 5, 11, 11], "texture": "#stop_valve_end", "cullface": "south"},
+        "east": {"uv": [0, 5, 1, 11], "texture": "#stop_valve_side"},
+        "west": {"uv": [15, 5, 16, 11], "texture": "#stop_valve_side"},
+        "up": {"uv": [5, 15, 11, 16], "texture": "#stop_valve_top"},
+        "down": {"uv": [5, 0, 11, 1], "texture": "#stop_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "south neck",
+      "from": [6, 6, 13], "to": [10, 10, 15],
+      "faces": {
+        "east": {"uv": [1, 6, 3, 10], "texture": "#stop_valve_side"},
+        "west": {"uv": [13, 6, 15, 10], "texture": "#stop_valve_side"},
+        "up": {"uv": [6, 13, 10, 15], "texture": "#stop_valve_top"},
+        "down": {"uv": [6, 1, 10, 3], "texture": "#stop_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "body",
+      "from": [4, 4, 4], "to": [12, 11, 12],
+      "faces": {
+        "north": {"uv": [4, 5, 12, 12], "texture": "#stop_valve_end"},
+        "south": {"uv": [4, 5, 12, 12], "texture": "#stop_valve_end"},
+        "east": {"uv": [4, 5, 12, 12], "texture": "#stop_valve_side"},
+        "west": {"uv": [4, 5, 12, 12], "texture": "#stop_valve_side"},
+        "up": {"uv": [4, 4, 12, 12], "texture": "#stop_valve_top"},
+        "down": {"uv": [4, 4, 12, 12], "texture": "#stop_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "body ends",
+      "from": [5, 5, 3], "to": [11, 10, 13],
+      "faces": {
+        "north": {"uv": [5, 6, 11, 11], "texture": "#stop_valve_end"},
+        "south": {"uv": [5, 6, 11, 11], "texture": "#stop_valve_end"},
+        "east": {"uv": [3, 6, 13, 11], "texture": "#stop_valve_side"},
+        "west": {"uv": [3, 6, 13, 11], "texture": "#stop_valve_side"},
+        "up": {"uv": [5, 3, 11, 13], "texture": "#stop_valve_top"},
+        "down": {"uv": [5, 3, 11, 13], "texture": "#stop_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "body under",
+      "from": [5, 3, 5], "to": [11, 4, 11],
+      "faces": {
+        "north": {"uv": [5, 12, 11, 13], "texture": "#stop_valve_end"},
+        "south": {"uv": [5, 12, 11, 13], "texture": "#stop_valve_end"},
+        "east": {"uv": [5, 12, 11, 13], "texture": "#stop_valve_side"},
+        "west": {"uv": [5, 12, 11, 13], "texture": "#stop_valve_side"},
+        "down": {"uv": [5, 5, 11, 11], "texture": "#stop_valve_bottom"}
+      }
+    },
+    {
+      "__comment": "bonnet flange",
+      "from": [5, 11, 5], "to": [11, 12, 11],
+      "faces": {
+        "north": {"uv": [5, 4, 11, 5], "texture": "#stop_valve_end"},
+        "south": {"uv": [5, 4, 11, 5], "texture": "#stop_valve_end"},
+        "east": {"uv": [5, 4, 11, 5], "texture": "#stop_valve_side"},
+        "west": {"uv": [5, 4, 11, 5], "texture": "#stop_valve_side"},
+        "up": {"uv": [5, 5, 11, 11], "texture": "#stop_valve_top"}
+      }
+    },
+    {
+      "__comment": "gland",
+      "from": [6, 12, 6], "to": [10, 13, 10],
+      "faces": {
+        "north": {"uv": [6, 3, 10, 4], "texture": "#stop_valve_end"},
+        "south": {"uv": [6, 3, 10, 4], "texture": "#stop_valve_end"},
+        "east": {"uv": [6, 3, 10, 4], "texture": "#stop_valve_side"},
+        "west": {"uv": [6, 3, 10, 4], "texture": "#stop_valve_side"},
+        "up": {"uv": [6, 6, 10, 10], "texture": "#stop_valve_top"}
+      }
+    },
+    {
+      "__comment": "rim north",
+      "from": [5, 13, 3], "to": [11, 14, 4],
+      "faces": {
+        "north": {"uv": [5, 2, 11, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [5, 2, 11, 3], "texture": "#stop_valve_end"},
+        "east": {"uv": [12, 2, 13, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [3, 2, 4, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [5, 3, 11, 4], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [5, 12, 11, 13], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "rim south",
+      "from": [5, 13, 12], "to": [11, 14, 13],
+      "faces": {
+        "north": {"uv": [5, 2, 11, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [5, 2, 11, 3], "texture": "#stop_valve_end"},
+        "east": {"uv": [3, 2, 4, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [12, 2, 13, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [5, 12, 11, 13], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [5, 3, 11, 4], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "rim west",
+      "from": [3, 13, 5], "to": [4, 14, 11],
+      "faces": {
+        "north": {"uv": [12, 2, 13, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [3, 2, 4, 3], "texture": "#stop_valve_end"},
+        "east": {"uv": [5, 2, 11, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [5, 2, 11, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [3, 5, 4, 11], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [3, 5, 4, 11], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "rim east",
+      "from": [12, 13, 5], "to": [13, 14, 11],
+      "faces": {
+        "north": {"uv": [3, 2, 4, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [12, 2, 13, 3], "texture": "#stop_valve_end"},
+        "east": {"uv": [5, 2, 11, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [5, 2, 11, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [12, 5, 13, 11], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [12, 5, 13, 11], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "rim nw",
+      "from": [4, 13, 4], "to": [5, 14, 5],
+      "faces": {
+        "north": {"uv": [11, 2, 12, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [4, 2, 5, 3], "texture": "#stop_valve_end"},
+        "east": {"uv": [11, 2, 12, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [4, 2, 5, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [4, 4, 5, 5], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [4, 11, 5, 12], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "rim ne",
+      "from": [11, 13, 4], "to": [12, 14, 5],
+      "faces": {
+        "north": {"uv": [4, 2, 5, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [11, 2, 12, 3], "texture": "#stop_valve_end"},
+        "east": {"uv": [11, 2, 12, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [4, 2, 5, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [11, 4, 12, 5], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [11, 11, 12, 12], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "rim sw",
+      "from": [4, 13, 11], "to": [5, 14, 12],
+      "faces": {
+        "north": {"uv": [11, 2, 12, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [4, 2, 5, 3], "texture": "#stop_valve_end"},
+        "east": {"uv": [4, 2, 5, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [11, 2, 12, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [4, 11, 5, 12], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [4, 4, 5, 5], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "rim se",
+      "from": [11, 13, 11], "to": [12, 14, 12],
+      "faces": {
+        "north": {"uv": [4, 2, 5, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [11, 2, 12, 3], "texture": "#stop_valve_end"},
+        "east": {"uv": [4, 2, 5, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [11, 2, 12, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [11, 11, 12, 12], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [11, 4, 12, 5], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "spoke x",
+      "from": [4, 13, 7], "to": [12, 14, 9],
+      "faces": {
+        "north": {"uv": [4, 2, 12, 3], "texture": "#stop_valve_end"},
+        "south": {"uv": [4, 2, 12, 3], "texture": "#stop_valve_end"},
+        "up": {"uv": [4, 7, 12, 9], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [4, 7, 12, 9], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "spoke north",
+      "from": [7, 13, 4], "to": [9, 14, 7],
+      "faces": {
+        "east": {"uv": [9, 2, 12, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [4, 2, 7, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [7, 4, 9, 7], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [7, 9, 9, 12], "texture": "#stop_valve_wheel"}
+      }
+    },
+    {
+      "__comment": "spoke south",
+      "from": [7, 13, 9], "to": [9, 14, 12],
+      "faces": {
+        "east": {"uv": [4, 2, 7, 3], "texture": "#stop_valve_side"},
+        "west": {"uv": [9, 2, 12, 3], "texture": "#stop_valve_side"},
+        "up": {"uv": [7, 9, 9, 12], "texture": "#stop_valve_wheel"},
+        "down": {"uv": [7, 4, 9, 7], "texture": "#stop_valve_wheel"}
+      }
+    }
+  ]
+}

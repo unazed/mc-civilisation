@@ -103,6 +103,11 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   a run, `facing` its outlet. Joined as a pump is (`LiquidGraphs.ports`) with nothing driving the
   link: a one-way 50 mm pipe a metre long. Placed, the water comes from what it's set against; the
   wrench on a face makes that the outlet (on the outlet, it turns round).
+- The stop valve (`StopValveBlock`, Plumbing; the owner's ask, 2026-12-10): a cock inline in a run of
+  any liquid or piped gas, open or shut. Joined as a check valve is, but both ways
+  (`PipeGraph.Pump.oneWay` false), its link's valve set each tick from its `open` state
+  (`LiquidSteps.pump`). Placed, it runs along what it's set against; the wrench on a face runs it
+  that way, and sneak-used opens or shuts it. It's how a gas burner's gas is turned off.
 - Valves in series add up: a run's loss is each part-open valve's 1/open² − 1 added together, each
   counted once (`PipeGraph`, through `sim/flows/Runs`, as flues' dampers). Before, a run took only
   its tightest valve, so two half-open valves in a row passed as much as one.

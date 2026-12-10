@@ -47,6 +47,7 @@
     "concord:still_worm",
     "concord:still_receiver",
     "concord:pitch_bay",
-    "concord:gas_burner"
+    "concord:gas_burner",
+    "concord:stop_valve"
   ]
 }
