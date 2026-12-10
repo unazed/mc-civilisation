@@ -8,6 +8,9 @@
     },
     "concord:anthracite": {
       "burn_time": 2400
+    },
+    "concord:coke": {
+      "burn_time": 1700
     }
   }
 }

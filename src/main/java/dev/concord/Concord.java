@@ -33,6 +33,7 @@ public final class Concord {
         DevTweaks.register(NeoForge.EVENT_BUS);
         DebugToolItem.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(dev.concord.item.WrenchItem::onLeftClick);
+        NeoForge.EVENT_BUS.addListener(dev.concord.settlement.Beehives::onUse);
         dev.concord.settlement.ChunkLoading.registerModBus(modBus);
         dev.concord.settlement.ChunkLoading.registerGameBus(NeoForge.EVENT_BUS);
         dev.concord.settlement.SettlementService.register(NeoForge.EVENT_BUS);
@@ -77,6 +78,8 @@ public final class Concord {
             event.accept(ConcordRegistry.CLAMP_STAKE_ITEM);
             event.accept(ConcordRegistry.KILN_CROWN_ITEM);
             event.accept(ConcordRegistry.KILN_VENT_ITEM);
+            event.accept(ConcordRegistry.BEEHIVE_OVEN_ITEM);
+            event.accept(ConcordRegistry.BEEHIVE_DOOR_ITEM);
             event.accept(ConcordRegistry.GRANARY_ITEM);
             event.accept(ConcordRegistry.WORKSHOP_ITEM);
             event.accept(ConcordRegistry.QUERN_ITEM);

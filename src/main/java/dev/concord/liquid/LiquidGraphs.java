@@ -91,6 +91,7 @@ final class LiquidGraphs {
         if (be instanceof dev.concord.steam.CondenserBlockEntity) return PipeFlood.At.feed("");
         if (be instanceof dev.concord.steam.HotwellBlockEntity) return PipeFlood.At.feed("water");
         if (be instanceof dev.concord.steam.SteamTrapBlockEntity t) return PipeFlood.At.feed("water", t.sides());
+        if (be instanceof dev.concord.block.BeehiveDoorBlockEntity d) return PipeFlood.At.feed("water", d.sides());
         if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(s));
         if (pipe(s)) return PipeFlood.At.PIPE;
         if (s.getBlock() instanceof ChannelBlock) return PipeFlood.At.channel(ChannelBlock.sides(s));
@@ -238,6 +239,7 @@ final class LiquidGraphs {
                 else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.CondenserBlockEntity cb) feeds.put(c, cb.feed());
                 else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.HotwellBlockEntity hb) feeds.put(c, hb.feed());
                 else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.SteamTrapBlockEntity tb) feeds.put(c, tb.feed());
+                else if (level.getBlockEntity(pos(c)) instanceof dev.concord.block.BeehiveDoorBlockEntity db) feeds.put(c, db.feed());
                 else intakeBlocks.put(c, pos(c));
             }
             for (long c : found.pumps()) pumpBlocks.put(c, pos(c));

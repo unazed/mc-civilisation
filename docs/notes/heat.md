@@ -115,7 +115,7 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   wrench opens and shuts the rest, and an open side with nothing on it vents, if the cell
   beyond is open. A port works its sides out as before. The wrench, sneaking, steps its damper in quarters
   (dampers in a run add up; a venting cell's damper is on its vents) and turns a firebox's mouth.
-- A network's anchor is a `heat/FlueFire`: a firebox, or a charcoal kiln's crown (charcoal.md). It
+- A network's anchor is a `heat/FlueFire`: a firebox, a charcoal kiln's crown or a beehive oven's top (charcoal.md). It
   gives its gas (`flueFuel`), its inlet's loss and push (a grate and its blowers; a kiln's vents and
   its hot chamber), its mouth's loss, and hears back the air, draught and exhaust.
 - Networks are built from fireboxes with a flue beside them and stepped a second before Heat. A

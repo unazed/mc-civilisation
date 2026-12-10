@@ -171,6 +171,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openBeehive(dev.concord.network.BeehiveViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof BeehiveScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("beehive", payload.pos())) {
+            mc.setScreen(new BeehiveScreen(payload));
+        }
+    }
+
     public static void openGranary(dev.concord.network.GranaryViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof GranaryScreen open && open.pos().equals(payload.pos())) {

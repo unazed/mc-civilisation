@@ -51,7 +51,10 @@ public final class StructureKinds {
     /** A charcoal kiln: its crown in the roof of a walled chamber (sim/Kiln); worked by colliers, as a clamp is. */
     public static final StructureKind KILN = new StructureKind("kiln", dev.concord.block.KilnCrownBlock.class, StructureKind.of(),
             StructureKind.Room.NONE, Professions.COLLIER, true, true);
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN);
+    /** A beehive coke oven: its top in the roof of a walled chamber (a kiln's shape: sim/Coking); worked by colliers. */
+    public static final StructureKind BEEHIVE = new StructureKind("beehive", dev.concord.block.BeehiveOvenBlock.class, StructureKind.of(),
+            StructureKind.Room.NONE, Professions.COLLIER, true, true);
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN, BEEHIVE);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

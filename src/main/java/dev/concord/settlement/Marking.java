@@ -122,8 +122,8 @@ public final class Marking {
             player.displayClientMessage(Component.translatable("concord.mark.mine"), true);
             return;
         }
-        if (Kilns.isKiln(level, controller)) { // a kiln is its chamber: what it holds when lit is its charge
-            player.displayClientMessage(Component.translatable("concord.mark.kiln"), true);
+        if (Kilns.isKiln(level, controller) || Beehives.isOven(level, controller)) { // a kiln is its chamber: what it holds when lit is its charge
+            player.displayClientMessage(Component.translatable(Kilns.isKiln(level, controller) ? "concord.mark.kiln" : "concord.mark.beehive"), true);
             return;
         }
         if (Clamps.isClamp(level, controller)) { // a clamp is its stack of logs: what it holds when lit is its charge

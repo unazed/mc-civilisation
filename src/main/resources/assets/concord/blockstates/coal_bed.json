@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "layers=1": {
+      "model": "concord:block/coal_bed/layers_1"
+    },
+    "layers=2": {
+      "model": "concord:block/coal_bed/layers_2"
+    },
+    "layers=3": {
+      "model": "concord:block/coal_bed/layers_3"
+    },
+    "layers=4": {
+      "model": "concord:block/coal_bed/layers_4"
+    },
+    "layers=5": {
+      "model": "concord:block/coal_bed/layers_5"
+    },
+    "layers=6": {
+      "model": "concord:block/coal_bed/layers_6"
+    },
+    "layers=7": {
+      "model": "concord:block/coal_bed/layers_7"
+    },
+    "layers=8": {
+      "model": "concord:block/coal_bed/layers_8"
+    },
+    "layers=9": {
+      "model": "concord:block/coal_bed/layers_9"
+    },
+    "layers=10": {
+      "model": "concord:block/coal_bed/layers_10"
+    },
+    "layers=11": {
+      "model": "concord:block/coal_bed/layers_11"
+    },
+    "layers=12": {
+      "model": "concord:block/coal_bed/layers_12"
+    },
+    "layers=13": {
+      "model": "concord:block/coal_bed/layers_13"
+    },
+    "layers=14": {
+      "model": "concord:block/coal_bed/layers_14"
+    },
+    "layers=15": {
+      "model": "concord:block/coal_bed/layers_15"
+    },
+    "layers=16": {
+      "model": "concord:block/coal_bed/layers_16"
+    }
+  }
+}

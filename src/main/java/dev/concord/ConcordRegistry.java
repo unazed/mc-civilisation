@@ -251,6 +251,43 @@ public final class ConcordRegistry {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.STONE)));
 
+    /** A beehive coke oven's top, its controller: set in the roof of its chamber, a flue over it. */
+    public static final DeferredBlock<dev.concord.block.BeehiveOvenBlock> BEEHIVE_OVEN = BLOCKS.register("beehive_oven",
+            () -> new dev.concord.block.BeehiveOvenBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SAND)
+                    .strength(2.0f, 6.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    /** A beehive oven's door: low in its wall, its air in and its coke out; water piped to it quenches the coke. */
+    public static final DeferredBlock<dev.concord.block.BeehiveDoorBlock> BEEHIVE_DOOR = BLOCKS.register("beehive_door",
+            () -> new dev.concord.block.BeehiveDoorBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f, 6.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.BLOCK)));
+
+    /** Coal levelled in a bed on a beehive oven's floor. No item: laid with coal. */
+    public static final DeferredBlock<dev.concord.block.CoalBedBlock> COAL_BED = BLOCKS.register("coal_bed",
+            () -> new dev.concord.block.CoalBedBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(0.6f)
+                    .sound(SoundType.GRAVEL)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.DESTROY)));
+
+    /** A coal bed once it's coked: drawn, its share of the oven's coke. No item. */
+    public static final DeferredBlock<dev.concord.block.CokeBedBlock> COKE_BED = BLOCKS.register("coke_bed",
+            () -> new dev.concord.block.CokeBedBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(0.6f)
+                    .sound(SoundType.GRAVEL)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.DESTROY)));
+
     /** A log charred in a clamp: broken, a charcoal if it yields. No item: a clamp makes them. */
     public static final DeferredBlock<dev.concord.block.CharredStackBlock> CHARRED_STACK = BLOCKS.register("charred_stack",
             () -> new dev.concord.block.CharredStackBlock(BlockBehaviour.Properties.of()
@@ -472,6 +509,10 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> CLAMP_STAKE_ITEM = ITEMS.registerSimpleBlockItem("clamp_stake", CLAMP_STAKE);
     public static final DeferredItem<BlockItem> KILN_CROWN_ITEM = ITEMS.registerSimpleBlockItem("kiln_crown", KILN_CROWN);
     public static final DeferredItem<BlockItem> KILN_VENT_ITEM = ITEMS.registerSimpleBlockItem("kiln_vent", KILN_VENT);
+    public static final DeferredItem<BlockItem> BEEHIVE_OVEN_ITEM = ITEMS.registerSimpleBlockItem("beehive_oven", BEEHIVE_OVEN);
+    public static final DeferredItem<BlockItem> BEEHIVE_DOOR_ITEM = ITEMS.registerSimpleBlockItem("beehive_door", BEEHIVE_DOOR);
+    /** Coke, from a beehive oven: a fuel that hardly smokes (the fuel table's), and later what smelts iron. */
+    public static final DeferredItem<Item> COKE = ITEMS.register("coke", () -> new Item(new Item.Properties()));
 
     public static final DeferredItem<BlockItem> STOCKPILE_ITEM = ITEMS.registerSimpleBlockItem("stockpile", STOCKPILE);
 
@@ -600,6 +641,8 @@ public final class ConcordRegistry {
                         out.accept(CLAMP_STAKE_ITEM);
                         out.accept(KILN_CROWN_ITEM);
                         out.accept(KILN_VENT_ITEM);
+                        out.accept(BEEHIVE_OVEN_ITEM);
+                        out.accept(BEEHIVE_DOOR_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
                         out.accept(QUERN_ITEM);
@@ -685,6 +728,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.SOIL_PROBE);
                         out.accept(ConcordRegistry.WRENCH);
                         MINERALS.values().forEach(out::accept);
+                        out.accept(COKE);
                         CRUSHED.values().forEach(out::accept);
                     })
                     .build());
@@ -808,6 +852,16 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.KilnBlockEntity>> KILN_ENTITY =
             BLOCK_ENTITIES.register("kiln", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.KilnBlockEntity::new, KILN_CROWN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BeehiveOvenBlockEntity>> BEEHIVE_OVEN_ENTITY =
+            BLOCK_ENTITIES.register("beehive_oven", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.BeehiveOvenBlockEntity::new, BEEHIVE_OVEN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BeehiveDoorBlockEntity>> BEEHIVE_DOOR_ENTITY =
+            BLOCK_ENTITIES.register("beehive_door", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.BeehiveDoorBlockEntity::new, BEEHIVE_DOOR.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.FireboxBlockEntity>> FIREBOX_ENTITY =

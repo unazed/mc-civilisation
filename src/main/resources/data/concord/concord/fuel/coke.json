@@ -1,0 +1,11 @@
+{
+  "item": "concord:coke",
+  "mj_per_kg": 29,
+  "mass": 1,
+  "moisture": 0.02,
+  "volatiles": 0.01,
+  "ash": 0.12,
+  "sulphur": 0.01,
+  "air": 10,
+  "ignition": 600
+}

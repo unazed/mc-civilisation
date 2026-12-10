@@ -154,6 +154,11 @@ public final class Techs {
             List.of(new Sample("minecraft:bricks", 16), new Sample("minecraft:charcoal", 8)),
             List.of("concord:kiln_crown", "concord:kiln_vent"));
 
+    /** Coke ovens: the beehive oven, coal baked to coke in a brick dome (after the kiln, and coal from Mining). */
+    public static final Tech COKE_OVENS = new Tech("coke_ovens", List.of("charcoal_kilns", "mining"), 250,
+            List.of(new Sample("minecraft:bricks", 24), new Sample("concord:bituminous_coal", 16)),
+            List.of("concord:beehive_oven", "concord:beehive_door"));
+
     /** Timekeeping: work timetables and overwork (the mechanical clock's escapement, c. 1300: after Gearing). */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of("gearing"), 200,
             List.of(new Sample("minecraft:clock", 1)), List.of());
@@ -164,7 +169,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, CHARCOAL, KILNS, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, CHARCOAL, KILNS, COKE_OVENS, TIMEKEEPING);
 
     /**
      * The ages the web is shown in, a tab each (the owner's call, 2026-12-06): labels by what does the

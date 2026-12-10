@@ -1,0 +1,80 @@
+package dev.concord.block;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.sim.flows.Feed;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * A beehive oven's door in the liquid networks: a sink of water (sim/flows/Feed) with no pull of its
+ * own, joined on its sides (BeehiveDoorBlock.sides), taking what the pipes on it push in until its
+ * spray's tank is full (liquid/BeehivePorts). The oven's collier quenches the coke with it.
+ */
+public class BeehiveDoorBlockEntity extends BlockEntity {
+    /** What its spray holds at most (kg of water), and the most it takes (kg/s). */
+    public static final double HOLDS = 200, MOST = 2;
+    private double water;
+
+    public BeehiveDoorBlockEntity(BlockPos pos, BlockState state) {
+        super(ConcordRegistry.BEEHIVE_DOOR_ENTITY.get(), pos, state);
+    }
+
+    public Feed feed() {
+        return new Feed(false, MOST, 0, dev.concord.sim.flows.Fluid.AMBIENT, null);
+    }
+
+    public int sides() {
+        return BeehiveDoorBlock.sides(getBlockState());
+    }
+
+    public double water() {
+        return water;
+    }
+
+    /** Room for more. */
+    public boolean wants() {
+        return water < HOLDS - 0.01;
+    }
+
+    /** Water in from its pipes (kg). */
+    public void filled(double kg) {
+        if (kg <= 0) return;
+        water = Math.min(HOLDS, water + kg);
+        setChanged();
+    }
+
+    /** Water sprayed into the oven (kg asked): what it had of it. */
+    public double spray(double kg) {
+        double used = Math.min(water, Math.max(0, kg));
+        water -= used;
+        setChanged();
+        return used;
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null) dev.concord.liquid.Liquids.add(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null) dev.concord.liquid.Liquids.remove(level, worldPosition);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putDouble("water", water);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        water = tag.getDouble("water");
+    }
+}

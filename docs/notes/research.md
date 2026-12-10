@@ -20,7 +20,7 @@ Workbench
 ├─ Plumbing ── + Millwrighting → Pumps ─┬─ Well Sinking
 │                                       └─ + Fire → Steam ── + Gearing → Steam Engines ── Condensing
 ├─ Mining ── + Millwrighting → Stamping
-└─ Forestry ── + Fire → Charcoal Burning
+└─ Forestry ── + Fire → Charcoal Burning ── Charcoal Kilns ── + Mining → Coke Ovens
 ```
 
 ## Ages

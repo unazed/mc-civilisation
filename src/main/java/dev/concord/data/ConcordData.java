@@ -74,6 +74,8 @@ public final class ConcordData extends SavedData {
         dev.concord.sim.Charring.Clamp clamp;
         /** A charcoal kiln's burn-at and the logs it was last lit with (null: as new). */
         dev.concord.sim.Kiln.Setting kiln;
+        /** A beehive coke oven's coal a bed as last lit, and whether it's kept going (null: as new). */
+        dev.concord.sim.Coking.Setting oven;
 
         boolean hasMarks() {
             return marks != null && !marks.isEmpty();
@@ -84,7 +86,7 @@ public final class ConcordData extends SavedData {
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
-                    && clamp == null && kiln == null;
+                    && clamp == null && kiln == null && oven == null;
         }
     }
 
@@ -643,6 +645,17 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A beehive coke oven's setting (NONE: as new). */
+    public dev.concord.sim.Coking.Setting oven(String dimension, BlockPos top) {
+        Kept k = kept(dimension, top);
+        return k == null || k.oven == null ? dev.concord.sim.Coking.Setting.NONE : k.oven;
+    }
+
+    public void setOven(String dimension, BlockPos top, dev.concord.sim.Coking.Setting oven) {
+        keep(dimension, top).oven = oven;
+        setDirty();
+    }
+
     /** A mine's target in units a day, or empty: the chief hasn't set one (one novice's day, Mines.target). */
     public Optional<Double> mineTarget(String dimension, BlockPos mine) {
         Kept k = kept(dimension, mine);
@@ -1047,7 +1060,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), pl = new ListTag(), rc = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1167,6 +1180,14 @@ public final class ConcordData extends SavedData {
                 m.put("kinds", kinds);
                 kilns.add(m);
             }
+            if (k.oven != null) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("top", pos);
+                m.putInt("bed", k.oven.bed());
+                m.putBoolean("keepGoing", k.oven.keepGoing());
+                ovens.add(m);
+            }
             if (k.mineTarget != null) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1237,6 +1258,7 @@ public final class ConcordData extends SavedData {
         tag.put("coppice", cop);
         tag.put("clamps", clamps);
         tag.put("kilns", kilns);
+        tag.put("ovens", ovens);
         tag.put("plans", pl);
         tag.put("workshopRecipes", rc);
         tag.put("workshopLines", flows);
@@ -1423,6 +1445,10 @@ public final class ConcordData extends SavedData {
             List<String> kinds = new ArrayList<>();
             for (Tag x : m.getList("kinds", Tag.TAG_STRING)) kinds.add(x.getAsString());
             data.keep(m.getString("dimension"), m.getLong("crown")).kiln = new dev.concord.sim.Kiln.Setting(m.getInt("burnAt"), List.copyOf(kinds));
+        }
+        for (Tag t : tag.getList("ovens", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            data.keep(m.getString("dimension"), m.getLong("top")).oven = new dev.concord.sim.Coking.Setting(m.getInt("bed"), m.getBoolean("keepGoing"));
         }
         for (Tag t : tag.getList("mineTargets", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

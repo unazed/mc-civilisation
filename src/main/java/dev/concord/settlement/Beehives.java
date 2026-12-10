@@ -1,0 +1,528 @@
+package dev.concord.settlement;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.block.BeehiveDoorBlock;
+import dev.concord.block.BeehiveDoorBlockEntity;
+import dev.concord.block.BeehiveOvenBlockEntity;
+import dev.concord.block.CoalBedBlock;
+import dev.concord.block.CokeBedBlock;
+import dev.concord.data.ConcordData;
+import dev.concord.data.Settlement;
+import dev.concord.data.VillagerRecord;
+import dev.concord.room.Box;
+import dev.concord.sim.Coking;
+import dev.concord.sim.Kiln;
+import dev.concord.sim.Professions;
+import dev.concord.sim.Techs;
+import dev.concord.structure.StructureKinds;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Beehive coke ovens in the world (the owner's design, 2026-12-10; the rules are sim/Coking's, the
+ * burn a heat body: BeehiveOvenBlockEntity): a top in the roof of a walled chamber (its shape is a
+ * kiln's: Kiln.scan), a flue over it, a door low in its wall, coal laid in beds on its floor. Lit
+ * when it's sealed and has a flue, or by its own walls if they're still hot; it cokes; done, its beds
+ * are coke, which its collier quenches (water piped to a door) and draws, then lays coal where the
+ * beds were (if it's kept going) and it lights again. Its marks are the top and the beds as last lit.
+ */
+public final class Beehives {
+    private Beehives() {
+    }
+
+    public static final String COKE = "concord:coke";
+    /** The coals that coke: bituminous (vanilla's coal is bituminous: Geology). */
+    public static final List<String> COALS = List.of("concord:bituminous_coal", "minecraft:coal");
+
+    public static boolean isOven(Level level, BlockPos pos) {
+        return StructureKinds.at(level, pos) == StructureKinds.BEEHIVE;
+    }
+
+    /** A settlement's ovens, in a set order. */
+    public static List<BlockPos> ovensOf(ServerLevel level, ConcordData data, Settlement s) {
+        return Structures.of(level, data, s, StructureKinds.BEEHIVE);
+    }
+
+    /** The oven a villager is working now, else the first they're down for, or null. */
+    public static BlockPos of(ServerLevel level, ConcordData data, VillagerRecord v) {
+        BlockPos now = Shifts.workingAt(level, v);
+        if (now != null && isOven(level, now)) return now;
+        for (BlockPos p : Shifts.placesOf(data, v)) if (isOven(level, p)) return p;
+        return null;
+    }
+
+    /** Coal that cokes. */
+    public static boolean cokes(ItemStack stack) {
+        return !stack.isEmpty() && COALS.contains(Planting.id(stack.getItem()));
+    }
+
+    /** What a bed's coal is given back as. */
+    public static Item coal() {
+        return ConcordRegistry.MINERALS.get("bituminous_coal").get();
+    }
+
+    public static Coking.Setting setting(ServerLevel level, BlockPos top) {
+        return ConcordData.get(level.getServer()).oven(SettlementService.dimensionId(level), top);
+    }
+
+    /** "Keep it going" from its screen (by someone who may build there, standing near). */
+    public static void act(net.minecraft.server.level.ServerPlayer player, dev.concord.network.BeehivePayload p) {
+        if (!(player.level() instanceof ServerLevel level) || !isOven(level, p.top()) || player.distanceToSqr(p.top().getCenter()) > 16 * 16) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(p.top()));
+        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
+        String dim = SettlementService.dimensionId(level);
+        data.setOven(dim, p.top(), data.oven(dim, p.top()).going(p.keepGoing()));
+        dev.concord.block.BeehiveOvenBlock.sendView(player, level, p.top(), true);
+    }
+
+    public static BeehiveOvenBlockEntity entity(Level level, BlockPos top) {
+        return level.isLoaded(top) && level.getBlockEntity(top) instanceof BeehiveOvenBlockEntity k ? k : null;
+    }
+
+    // ---- the chamber as it stands ----
+
+    /** What a cell is to an oven (as Kilns.cell, a coal bed its LOG, a coke bed its CHAR, a door facing out its VENT). */
+    private static Kiln.Cell cell(ServerLevel level, BlockPos at, int side, List<BlockPos> doors) {
+        if (!level.isLoaded(at)) return null;
+        BlockState st = level.getBlockState(at);
+        if (st.getBlock() instanceof CokeBedBlock) return Kiln.Cell.CHAR;
+        if (st.getBlock() instanceof CoalBedBlock) return Kiln.Cell.LOG;
+        if (st.isAir()) return Kiln.Cell.OPEN;
+        if (st.getBlock() instanceof BeehiveDoorBlock) {
+            if (st.getValue(BeehiveDoorBlock.FACING) != Direction.from3DDataValue(side)) return Kiln.Cell.WALL;
+            if (!doors.contains(at)) doors.add(at.immutable());
+            return Kiln.Cell.VENT;
+        }
+        if (!st.getFluidState().isEmpty() || !st.isCollisionShapeFullBlock(level, at)) return Kiln.Cell.LEAK;
+        if (st.isFlammable(level, at, Direction.from3DDataValue(side).getOpposite())) return Kiln.Cell.LEAK;
+        return Kiln.Cell.WALL;
+    }
+
+    private record Seen(Kiln.Scan scan, List<BlockPos> doors, long at) {
+    }
+
+    private static final Map<String, Seen> SCANS = new HashMap<>();
+    private static final long FRESH = 40;
+    private static final Kiln.Scan NONE = new Kiln.Scan(List.of(), List.of(), List.of(), List.of(), 0, 0, false);
+
+    private static String key(Level level, BlockPos top) {
+        return SettlementService.dimensionId(level) + "@" + top.asLong();
+    }
+
+    private static Seen seen(ServerLevel level, BlockPos top) {
+        String k = key(level, top);
+        long now = level.getGameTime();
+        Seen s = SCANS.get(k);
+        if (s != null && now >= s.at() && now - s.at() < FRESH) return s;
+        List<BlockPos> doors = new ArrayList<>();
+        Kiln.Scan scan = Kiln.scan((dx, dy, dz, side) -> cell(level, top.offset(dx, dy, dz), side, doors));
+        Seen fresh = scan == null ? new Seen(s != null ? s.scan() : NONE, s != null ? s.doors() : List.of(), now) : new Seen(scan, List.copyOf(doors), now);
+        SCANS.put(k, fresh);
+        return fresh;
+    }
+
+    /** The chamber under the top, looked at every two seconds at most (or after a block in it or its walls changed). */
+    public static Kiln.Scan scan(ServerLevel level, BlockPos top) {
+        return seen(level, top).scan();
+    }
+
+    /** Its doors (facing out of the chamber). */
+    public static List<BlockPos> doors(ServerLevel level, BlockPos top) {
+        return seen(level, top).doors();
+    }
+
+    /** Whether one of its doors is opened right up. */
+    public static boolean opened(ServerLevel level, BlockPos top) {
+        for (BlockPos d : doors(level, top)) {
+            BlockState st = level.getBlockState(d);
+            if (st.getBlock() instanceof BeehiveDoorBlock && st.getValue(BeehiveDoorBlock.OPEN)) return true;
+        }
+        return false;
+    }
+
+    /** Its doors' quench water (kg), and whether a pipe joins any of them. */
+    private static double water(ServerLevel level, BlockPos top) {
+        double kg = 0;
+        for (BlockPos d : doors(level, top)) if (level.getBlockEntity(d) instanceof BeehiveDoorBlockEntity e) kg += e.water();
+        return kg;
+    }
+
+    private static boolean piped(ServerLevel level, BlockPos top) {
+        for (BlockPos d : doors(level, top)) {
+            BlockState st = level.getBlockState(d);
+            if (!(st.getBlock() instanceof BeehiveDoorBlock)) continue;
+            int sides = BeehiveDoorBlock.sides(st);
+            for (Direction dir : Direction.values()) {
+                if ((sides & (1 << dir.ordinal())) == 0) continue;
+                if (level.getBlockState(d.relative(dir)).getBlock() instanceof dev.concord.block.PipeBlock) return true;
+            }
+        }
+        return false;
+    }
+
+    public static void forget(Level level, BlockPos top) {
+        SCANS.remove(key(level, top));
+    }
+
+    /** A block changed: any oven near enough to have it in its chamber or walls looks again. */
+    public static void touched(Level level, BlockPos pos) {
+        if (SCANS.isEmpty()) return;
+        String dim = SettlementService.dimensionId(level) + "@";
+        int r = Kiln.REACH + 1;
+        SCANS.keySet().removeIf(k -> {
+            if (!k.startsWith(dim)) return false;
+            BlockPos c = BlockPos.of(Long.parseLong(k.substring(dim.length())));
+            return Math.abs(c.getX() - pos.getX()) <= r && Math.abs(c.getZ() - pos.getZ()) <= r
+                    && pos.getY() <= c.getY() && pos.getY() >= c.getY() - Kiln.DEEP - 1;
+        });
+    }
+
+    /** The beds' cells as marked when it was last lit (the top's own box left out). */
+    public static List<BlockPos> charge(ServerLevel level, ConcordData data, BlockPos top) {
+        List<BlockPos> out = new ArrayList<>();
+        List<Box> marks = data.marks(SettlementService.dimensionId(level), top);
+        if (marks == null) return out;
+        for (Box b : marks) {
+            BlockPos p = new BlockPos(b.minX(), b.minY(), b.minZ());
+            if (!p.equals(top)) out.add(p);
+        }
+        return out;
+    }
+
+    /** Its coke beds. */
+    public static List<BlockPos> coked(ServerLevel level, BlockPos top) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int[] o : scan(level, top).chars()) out.add(top.offset(o[0], o[1], o[2]));
+        out.sort(Comparator.comparingDouble(p -> p.distSqr(top)));
+        return out;
+    }
+
+    /** Its coal beds now: their cells and the coal in each. */
+    private static Map<BlockPos, Integer> beds(ServerLevel level, BlockPos top) {
+        Map<BlockPos, Integer> out = new LinkedHashMap<>();
+        for (int[] o : scan(level, top).logs()) {
+            BlockPos p = top.offset(o[0], o[1], o[2]);
+            BlockState st = level.getBlockState(p);
+            if (st.getBlock() instanceof CoalBedBlock) out.put(p, st.getValue(CoalBedBlock.LAYERS));
+        }
+        return out;
+    }
+
+    /** The cells of its last charge short of the coal a bed had then (empty, or a bed not yet that deep), lowest first. */
+    public static List<BlockPos> missing(ServerLevel level, ConcordData data, BlockPos top) {
+        int bed = setting(level, top).bed();
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : charge(level, data, top)) {
+            if (!level.isLoaded(p)) continue;
+            BlockState st = level.getBlockState(p);
+            if (st.isAir() || st.getBlock() instanceof CoalBedBlock && st.getValue(CoalBedBlock.LAYERS) < bed) out.add(p);
+        }
+        out.sort(Comparator.comparingInt((BlockPos p) -> p.getY()).thenComparingDouble(p -> p.distSqr(top)));
+        return out;
+    }
+
+    /** Coal it would take to make its charge up again. */
+    public static int short_(ServerLevel level, ConcordData data, BlockPos top) {
+        int bed = setting(level, top).bed(), n = 0;
+        for (BlockPos p : missing(level, data, top)) {
+            BlockState st = level.getBlockState(p);
+            n += bed - (st.getBlock() instanceof CoalBedBlock ? st.getValue(CoalBedBlock.LAYERS) : 0);
+        }
+        return n;
+    }
+
+    // ---- what it's doing ----
+
+    /**
+     * Where an oven is, as the last part of a lang key: catching (lit, not yet giving off gas), coking;
+     * done: to_quench (hot, water to hand), to_draw; or, not lit, charging (its last charge's cells
+     * short of coal), too_big, open (a leak), no_charge, no_flue, capped, out (gone out), ready.
+     */
+    public static String state(ServerLevel level, ConcordData data, BlockPos top) {
+        BeehiveOvenBlockEntity k = entity(level, top);
+        if (k == null) return "no_charge";
+        Coking.Burn b = k.burn();
+        if (b.phase == Coking.Phase.BURNING) return b.released > 0 ? "coking" : "catching";
+        Kiln.Scan s = scan(level, top);
+        if (b.phase == Coking.Phase.DONE || !s.chars().isEmpty()) {
+            return !b.quenched && k.temperature() > Coking.HOT && water(level, top) > 0.5 ? "to_quench" : "to_draw";
+        }
+        if (!missing(level, data, top).isEmpty() && setting(level, top).keepGoing()) return "charging";
+        if (s.tooBig()) return "too_big";
+        if (s.logs().isEmpty()) return "no_charge";
+        if (!s.sealed()) return "open";
+        if (!k.flued()) return "no_flue";
+        if (!k.outlet()) return "capped";
+        return b.phase == Coking.Phase.OUT ? "out" : "ready";
+    }
+
+    /** Lights an oven: why it can't be (a state above), or null once it's lit. */
+    public static String light(ServerLevel level, ConcordData data, BlockPos top) {
+        BeehiveOvenBlockEntity k = entity(level, top);
+        if (k == null || !isOven(level, top)) return "no_charge";
+        forget(level, top);
+        String st = state(level, data, top);
+        if (st.equals("charging")) st = ready(level, top);
+        if (!st.equals("ready") && !st.equals("out")) return st.equals("coking") || st.equals("catching") ? "lit" : st;
+        Map<BlockPos, Integer> beds = beds(level, top);
+        List<Box> marks = new ArrayList<>();
+        marks.add(Box.of(top.getX(), top.getY(), top.getZ(), top.getX(), top.getY(), top.getZ()));
+        int coal = 0, most = 0;
+        for (Map.Entry<BlockPos, Integer> e : beds.entrySet()) {
+            BlockPos p = e.getKey();
+            marks.add(Box.of(p.getX(), p.getY(), p.getZ(), p.getX(), p.getY(), p.getZ()));
+            coal += e.getValue();
+            most = Math.max(most, e.getValue());
+        }
+        String dim = SettlementService.dimensionId(level);
+        data.setMarks(dim, top, marks);
+        data.setOven(dim, top, data.oven(dim, top).with(most));
+        k.burn().light(coal, coal / (double) Math.max(1, beds.size()));
+        k.setChanged();
+        return null;
+    }
+
+    /** As state(), not counting the last charge's empty cells: lit by hand, it takes whatever's laid. */
+    private static String ready(ServerLevel level, BlockPos top) {
+        BeehiveOvenBlockEntity k = entity(level, top);
+        Kiln.Scan s = scan(level, top);
+        if (s.tooBig()) return "too_big";
+        if (s.logs().isEmpty()) return "no_charge";
+        if (!s.sealed()) return "open";
+        if (k == null || !k.flued()) return "no_flue";
+        if (!k.outlet()) return "capped";
+        return k.burn().phase == Coking.Phase.OUT ? "out" : "ready";
+    }
+
+    /**
+     * From a settlement's pass: a gap in a lit oven's walls puts it out; done, its coal beds turn to
+     * coke beds; charged while its walls are still hot, it lights itself once its doors are shut (laid
+     * by hand, through an open door); drawn by hand to the last, it's empty.
+     */
+    public static void tick(ServerLevel level, ConcordData data, Settlement s) {
+        for (BlockPos top : ovensOf(level, data, s)) {
+            BeehiveOvenBlockEntity k = entity(level, top);
+            if (k == null) continue;
+            Coking.Burn b = k.burn();
+            Kiln.Scan scan = scan(level, top);
+            if (b.phase == Coking.Phase.BURNING && !scan.sealed()) {
+                b.out();
+                k.setChanged();
+            }
+            if (b.phase == Coking.Phase.DONE && !scan.logs().isEmpty()) coke(level, top);
+            else if (b.phase == Coking.Phase.DONE && scan.chars().isEmpty() && scan.logs().isEmpty()) b.emptied(); // drawn by hand
+            else if ((b.phase == Coking.Phase.UNLIT || b.phase == Coking.Phase.OUT) && k.walls() >= Coking.IGNITES && !opened(level, top)
+                    && missing(level, data, top).isEmpty() && ready(level, top).matches("ready|out")) {
+                light(level, data, top);
+            }
+        }
+    }
+
+    /** Its coal beds turn to coke beds, as deep. */
+    private static void coke(ServerLevel level, BlockPos top) {
+        for (Map.Entry<BlockPos, Integer> e : beds(level, top).entrySet()) {
+            level.setBlock(e.getKey(), ConcordRegistry.COKE_BED.get().defaultBlockState().setValue(CoalBedBlock.LAYERS, e.getValue()), Block.UPDATE_ALL);
+        }
+        forget(level, top);
+    }
+
+    /** Its collier quenches it with what its doors hold: true once it's quenched. */
+    public static boolean quench(ServerLevel level, BlockPos top) {
+        BeehiveOvenBlockEntity k = entity(level, top);
+        if (k == null) return false;
+        for (BlockPos d : doors(level, top)) {
+            if (level.getBlockEntity(d) instanceof BeehiveDoorBlockEntity e && e.water() > 0 && k.quench(e)) return true;
+        }
+        return k.burn().quenched;
+    }
+
+    /** The oven whose coke bed is at a place (loaded), or null. */
+    public static BlockPos owner(ServerLevel level, BlockPos bed) {
+        for (BlockPos c : dev.concord.heat.Heat.bodies(level)) {
+            int dy = bed.getY() - c.getY();
+            if (Math.abs(bed.getX() - c.getX()) > Kiln.REACH || Math.abs(bed.getZ() - c.getZ()) > Kiln.REACH || dy >= 0 || dy < -Kiln.DEEP) continue;
+            if (entity(level, c) == null) continue;
+            for (int[] o : scan(level, c).chars()) if (c.offset(o[0], o[1], o[2]).equals(bed)) return c;
+        }
+        return null;
+    }
+
+    /** The oven whose chamber has an empty cell at a place (loaded), or null: where coal can be laid. */
+    private static BlockPos chamberOf(ServerLevel level, BlockPos cell) {
+        for (BlockPos c : dev.concord.heat.Heat.bodies(level)) {
+            int dy = cell.getY() - c.getY();
+            if (Math.abs(cell.getX() - c.getX()) > Kiln.REACH || Math.abs(cell.getZ() - c.getZ()) > Kiln.REACH || dy >= 0 || dy < -Kiln.DEEP) continue;
+            if (entity(level, c) == null) continue;
+            for (int[] o : scan(level, c).open()) if (c.offset(o[0], o[1], o[2]).equals(cell)) return c;
+        }
+        return null;
+    }
+
+    /** Coking coal used on the floor of an oven's chamber lays a bed there. */
+    public static void onUse(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || event.getFace() != Direction.UP || !cokes(event.getItemStack())) return;
+        if (level.getBlockState(event.getPos()).getBlock() instanceof CoalBedBlock) return; // deepening one is the bed's own
+        BlockPos at = event.getPos().above();
+        if (!level.getBlockState(at).isAir() || !level.getBlockState(event.getPos()).isFaceSturdy(level, event.getPos(), Direction.UP)) return;
+        BlockPos top = chamberOf(level, at);
+        if (top == null) return;
+        level.setBlock(at, ConcordRegistry.COAL_BED.get().defaultBlockState(), Block.UPDATE_ALL);
+        if (!event.getEntity().isCreative()) event.getItemStack().shrink(1);
+        level.playSound(null, at, net.minecraft.sounds.SoundEvents.GRAVEL_PLACE, net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1);
+        forget(level, top);
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+    }
+
+    /** One of its coke beds drawn now: its share of the coke (a share lost if it's drawn hot and unquenched). */
+    private static int share(ServerLevel level, BlockPos top, BeehiveOvenBlockEntity k) {
+        int give = k.burn().draw(coked(level, top).size(), k.temperature());
+        k.setChanged();
+        return give;
+    }
+
+    /** A coke bed broken by hand: its share of the coke, dropped where it was. */
+    public static void brokenByHand(ServerLevel level, BlockPos bed) {
+        BlockPos top = owner(level, bed);
+        BeehiveOvenBlockEntity k = top == null ? null : entity(level, top);
+        if (k == null) return;
+        int give = share(level, top, k);
+        forget(level, top);
+        for (int left = give; left > 0; left -= 64) Block.popResource(level, bed, new ItemStack(coke(), Math.min(64, left)));
+    }
+
+    private static Item coke() {
+        return ConcordRegistry.COKE.get();
+    }
+
+    /** Draws one coke bed: its share of the coke, counted as made. Null if it's gone. */
+    public static List<ItemStack> draw(ServerLevel level, Settlement s, BlockPos top, BlockPos at, double ticks) {
+        if (!(level.getBlockState(at).getBlock() instanceof CokeBedBlock)) return null;
+        BeehiveOvenBlockEntity k = entity(level, top);
+        int give = k == null ? 0 : share(level, top, k);
+        level.removeBlock(at, false);
+        forget(level, top);
+        if (give <= 0) return List.of();
+        Economy.made(level.getServer(), s, top, COKE, give, ticks);
+        List<ItemStack> out = new ArrayList<>();
+        for (int left = give; left > 0; left -= 64) out.add(new ItemStack(coke(), Math.min(64, left)));
+        return out;
+    }
+
+    /** The coking coal its stockpiles have now, item id to count. */
+    public static Map<String, Long> coals(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (BlockPos c : Logistics.sourcePlaces(level, data, s, top)) {
+            Stockpile.open(level, c).ifPresent(sp -> {
+                for (dev.concord.network.StockpileViewPayload.Entry e : sp.view().entries()) {
+                    String id = Planting.id(e.item().getItem());
+                    if (e.count() > 0 && COALS.contains(id) && Logistics.provides(level, data, top, c, id)) out.merge(id, e.count(), Long::sum);
+                }
+            });
+        }
+        return out;
+    }
+
+    /** Lays coal from the stockpiles into a cell of its charge, up to its bed: false if there's none to be had (or no room). */
+    public static boolean lay(ServerLevel level, ConcordData data, Settlement s, BlockPos top, BlockPos at) {
+        BlockState st = level.getBlockState(at);
+        int has = st.getBlock() instanceof CoalBedBlock ? st.getValue(CoalBedBlock.LAYERS) : st.isAir() ? 0 : -1;
+        int want = setting(level, top).bed() - has;
+        if (has < 0 || want <= 0) return false;
+        int got = 0;
+        for (String kind : COALS) {
+            Item item = Planting.item(kind);
+            if (item == null) continue;
+            for (Stockpile sp : Logistics.sources(level, data, s, top, kind)) {
+                if (got >= want) break;
+                ItemStack taken = sp.extract(new ItemStack(item), want - got);
+                if (taken.isEmpty()) continue;
+                Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
+                got += taken.getCount();
+            }
+        }
+        if (got <= 0) return false;
+        level.setBlock(at, ConcordRegistry.COAL_BED.get().defaultBlockState().setValue(CoalBedBlock.LAYERS, has + got), Block.UPDATE_ALL);
+        forget(level, top);
+        return true;
+    }
+
+    /** How near a collier comes to the top: anywhere round the oven, down to its floor. */
+    public static final double REACH = Kilns.REACH;
+
+    /** Where a collier stands to work it: round the oven, nearest first (Kilns.destination: the same shape). */
+    public static Access.Destination destination(ServerLevel level, BlockPos top) {
+        return Kilns.destination(level, top);
+    }
+
+    /** What it gives: coke, and anything it has rules for. */
+    public static List<String> goods(ServerLevel level, ConcordData data, BlockPos top) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>(List.of(COKE));
+        out.addAll(new java.util.TreeSet<>(data.rulesOf(SettlementService.dimensionId(level), top).keySet()));
+        return new ArrayList<>(out);
+    }
+
+    /** What it draws: coking coal. */
+    public static List<String> imports(ServerLevel level, ConcordData data, BlockPos top) {
+        return COALS;
+    }
+
+    public static Optional<String> problem(ServerLevel level, ConcordData data, BlockPos top) {
+        String st = state(level, data, top);
+        return st.equals("open") || st.equals("no_charge") || st.equals("no_flue") || st.equals("capped") || st.equals("too_big") ? Optional.of(st) : Optional.empty();
+    }
+
+    // ---- its people and its screen ----
+
+    public static dev.concord.network.StaffView.Worker worker(ServerLevel level, VillagerRecord v, BlockPos top) {
+        return Kilns.worker(level, v, top);
+    }
+
+    public static dev.concord.network.BeehiveViewPayload view(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
+        BeehiveOvenBlockEntity k = entity(level, top);
+        Coking.Burn b = k == null ? new Coking.Burn() : k.burn();
+        Kiln.Scan scan = scan(level, top);
+        Coking.Setting set = setting(level, top);
+        double t = k == null ? Double.NaN : k.temperature(), w = k == null ? Double.NaN : k.walls();
+        boolean lit = b.phase != Coking.Phase.UNLIT;
+        Map<BlockPos, Integer> beds = beds(level, top);
+        int laid = beds.values().stream().mapToInt(Integer::intValue).sum();
+        int bedCount = lit ? Math.max(beds.size(), scan.chars().size()) : beds.size();
+        int coal = lit ? (int) Math.round(b.coal0 / Coking.COAL_KG) : laid;
+        // Laid, not lit: what a hot oven gives (its coal's fixed carbon and ash, less a little burnt).
+        int expect = lit ? b.items() : (int) Math.floor(laid * Coking.COAL_KG * (1 - Coking.MOISTURE - Coking.VOLATILES) * 0.96 / Coking.COKE_KG);
+        List<BlockPos> leaks = new ArrayList<>();
+        for (int[] o : scan.leaks()) leaks.add(top.offset(o[0], o[1], o[2]));
+        List<dev.concord.network.StaffView.Worker> workers = new ArrayList<>();
+        for (VillagerRecord v : data.villagersOf(s)) if (Shifts.placesOf(data, v).contains(top)) workers.add(worker(level, v, top));
+        float[][] h = k == null ? new float[4][0] : k.history();
+        List<dev.concord.network.HeatReadingPayload.Series> chart = List.of(
+                dev.concord.heat.Heat.line("beehive_inside", 0xFFE8742A, "°C", h[0], h[1]),
+                dev.concord.heat.Heat.line("beehive_walls", 0xFFC9A26B, "°C", h[0], h[2]),
+                dev.concord.heat.Heat.line("beehive_air", 0xFF7FB0E0, "g/s", h[0], h[3]));
+        double needs = k == null || b.phase != Coking.Phase.DONE || b.quenched ? 0 : Coking.quench(t, k.capacity());
+        return new dev.concord.network.BeehiveViewPayload(top, Naming.place(level, top), new dev.concord.network.BeehiveViewPayload.Body(
+                new dev.concord.network.BeehiveViewPayload.Burn(state(level, data, top), (float) b.progress(), (float) (t - 273.15), (float) (w - 273.15), set.keepGoing()),
+                new dev.concord.network.BeehiveViewPayload.Charge(bedCount, coal, expect, leaks),
+                new dev.concord.network.BeehiveViewPayload.Air(scan.vents(), (float) b.gap(), opened(level, top), k != null && k.outlet(),
+                        k == null ? 0 : (float) (k.air() * 1000), k == null || !k.outlet() ? Float.NaN : (float) k.draught()),
+                new dev.concord.network.BeehiveViewPayload.Quench(piped(level, top), (float) water(level, top), (float) needs, b.quenched),
+                new dev.concord.network.StaffView.Staff(workers, 1)), Logistics.sharing(level, data, s, top), chart);
+    }
+}

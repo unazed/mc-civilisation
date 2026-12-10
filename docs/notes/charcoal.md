@@ -98,6 +98,54 @@ through the heat model, honest yield, a burn-at stepper the only control.
 - Kept: the burn-at and the log kinds last lit (`ConcordData.Kept.kiln`); the burn itself (masses,
   vents, owed charcoal) is the crown's block entity's.
 
+## The beehive coke oven
+
+`sim/Coking` (pure, tested), `settlement/Beehives`, `block/BeehiveOvenBlock` (the top, the
+controller), `block/BeehiveOvenBlockEntity` (the burn as a heat body), `block/BeehiveDoorBlock` and
+its entity (the door, and its quench water), `block/CoalBedBlock`, `block/CokeBedBlock`,
+`liquid/BeehivePorts`, `client/BeehiveScreen`. The owner's design, 2026-12-10, after the kiln (tech
+Coke Ovens: Charcoal Kilns and Mining). A by-product oven (tar, ammonia and gas piped off) is to come.
+
+- Built as a kiln is (`Kiln.scan`: the same chamber, coal beds where its logs are, coke beds where its
+  charred stacks are, its door where a vent is): a top in the roof, a flue on it, a beehive door low
+  in a wall facing out. Coal (bituminous, or vanilla coal, which is bituminous) used on the floor of
+  its chamber lays a coal bed; used on a bed, deepens it, up to 16. Lignite and anthracite don't coke.
+- The door: shut, a slot along its top is its air while it cokes (`Coking.GAP_LOSS`, twice a kiln
+  vent), luted once it's done; used, it opens right up (`OPEN_LOSS`), to draw the coke through, and
+  lets in all the air the flue will draw (hot coke burns). A water pipe joined on its sides (not front
+  or back) fills its spray (200 L at most, `BeehivePorts`: a sink with no pull of its own, so the
+  water has to be pushed: a pump or a tank above).
+- The heat body is the charge and the chamber's air; its walls are a body of their own beside it
+  (`WALL_HEAT` 10 kJ/K a face, `WALL_LINK` 50 W/K to the chamber, `WALL_LOSS` 6 W/K to the air:
+  softened from tonnes of brick, so they warm in a charge and hold it about a day). The chamber
+  loses heat only through them and up the flue.
+- The burn: the coking front works down the beds from the top (a full bed's depth at 1/1000 a second
+  at 800 °C, about as hot as a flue draws one; E/R 6000, nothing under 350 °C; a shallower bed is
+  through sooner), giving off the
+  coal's volatiles (32%: the fuel table's), which burn with the door's air (80% of it mixing). Air
+  past them burns the solid, at most `CATCHING` 0.03 kg/s (the top of the bed: what lights a cold
+  charge). Once it's hot the gas wants more air than the door lets in (a beehive's smoke), so none's
+  left for the coke and there's nothing to tend: the collier only lutes the door. Done when the front's
+  97% through; the coal beds turn to coke beds; coke is the coal's fixed carbon and ash, less what
+  burnt.
+- Its walls over `IGNITES` (600 °C) light a charge by themselves once its doors are shut: kept going,
+  it's recharged while hot and never needs lighting. Cold, it's lit with flint and steel or a torch.
+- Done, its coke is quenched (`Coking.quench`: the charge's heat over the boil, a third of a litre a
+  kg of coke from 1000 °C) with the door's water, which leaves the walls hot; drawn hot unquenched, a
+  fifth of each bed catches and is lost. Each coke bed drawn, by its collier or broken by hand, gives
+  its share of the coke (the last what's left).
+- Where the numbers sit (nine full beds, 144 coal, a 3 × 3 × 2 oven under 4 m of flue drawing about
+  150 g/s, as the game's does; `CokingTest`): hot, done in about 0.8 days, near 850 °C, 90 coke
+  (63%); a cold oven's first charge about 2.7 days and 77 (53%), most of the difference heating its
+  walls. One door and flue only draw so much: a bigger oven takes longer (sixteen beds about 1.7
+  days), so give it more doors or a taller flue.
+- The collier (`CollierWork.pickAtOven`): while it cokes, nothing to do; done, quench it if its
+  doors hold water, draw the coke and carry it off; kept going, lay coal from the stockpiles where the
+  beds were, up to the depth they were lit at; light it if its walls haven't.
+- The screen: the top line and a bar while it cokes; Charge, Inside, Walls ("relights itself" while
+  they're hot enough), Door, Flue, Air, Quench, Expect, and the "Keep it going" toggle; a chart of
+  inside, walls and air; colliers; sharing.
+
 ## Discussed, not built
 
 - Smoke through the Visuals addon: thick white turning thin blue as it nears done.
