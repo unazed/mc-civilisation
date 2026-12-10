@@ -1,14 +1,17 @@
 """The by-product coke oven's own blocks and its gas cooler's: the offtake in the oven's roof, the heating wall
-with its gas burner, the gas outlet on the condenser shell and the tar tap under the hotwell.
+with its gas burner, the gas outlet on the condenser shell and the tar tap under the hotwell; and the free-standing
+gas burner, the heating wall's cousin that burns the gas the plant makes.
 
 python tools/textures/byproduct.py <dir>   writes
   offtake_side.png, offtake_top.png, offtake_bottom.png                           (textures/block)
   heating_wall.png, heating_wall_lit.png                                          (textures/block)
   gas_outlet_back.png, gas_outlet_front.png, gas_outlet_side.png                  (textures/block)
   tar_tap_side.png, tar_tap_top.png                                               (textures/block)
-  models/block/offtake.json, heating_wall.json, heating_wall_lit.json, gas_outlet.json, tar_tap.json
-  models/item/offtake.json, heating_wall.json, gas_outlet.json, tar_tap.json
-  blockstates/offtake.json, heating_wall.json, gas_outlet.json, tar_tap.json
+  gas_burner_side.png, gas_burner_side_lit.png, gas_burner_top.png, gas_burner_bottom.png  (textures/block)
+  models/block/offtake.json, heating_wall.json, heating_wall_lit.json, gas_outlet.json, tar_tap.json,
+    gas_burner.json, gas_burner_lit.json
+  models/item/offtake.json, heating_wall.json, gas_outlet.json, tar_tap.json, gas_burner.json
+  blockstates/offtake.json, heating_wall.json, gas_outlet.json, tar_tap.json, gas_burner.json
   _byproduct.png                                                                  (8x sheet, ray traced; needs numpy)
 The folders under <dir> mirror assets/concord, so copy each into place.
 
@@ -28,6 +31,10 @@ Shapes, as the models are built:
   the top left whichever way it's turned. check() asserts it for every facing.
 - tar_tap: the hotwell's tank in miniature: sides with tar run down from the top edge, the top a grating
   full of tar, the bottom engine_iron as the hotwell's is.
+- gas_burner: a cube_bottom_top of cast iron, no facing, so all four sides alike: a sight window with the
+  firebrick lining, three jets on a manifold and a grille, the gas inlet's union and the air register under it.
+  lit=true is gas_burner_lit, the jets burning blue with yellow tips. The top an iron plate with the flue's
+  collar (a 6 px bore, the medium flue's), the bottom plain iron.
 """
 import math
 import os
@@ -43,7 +50,7 @@ import engine as en  # noqa: E402  the paint, steel, bolts
 import forestry  # noqa: E402  the tracer, the vanilla texture reader, the json writer
 import kiln  # noqa: E402  the hole's tones, the preview helpers
 from blocks import N, R, FLAME  # noqa: E402
-from firebox import IRON  # noqa: E402  cast iron, as coking.py's
+from firebox import IRON, BRASS  # noqa: E402  cast iron, as coking.py's
 from kiln import HOLE, mix, polar  # noqa: E402
 from engine import PAINT, STEEL, LINE, PIT, grid, put, painted, cells, bolt  # noqa: E402
 
@@ -191,6 +198,159 @@ def heating_wall(lit):
             px[y][sx + sw] = mix(px[y][sx + sw], FLAME[2], 0.45)
         px[sy - 1][sx + 1] = mix(IRON[0], FLAME[1], 0.5)
         px[sy - 1][sx + 2] = mix(IRON[0], FLAME[1], 0.5)
+    return px
+
+
+# ---- the gas burner ----
+
+# Coal gas burning: blue at the jet, lighter in the inner cone, deepest first. Its tips are FLAME's yellows.
+GAS = R('#1c2a86', '#2c4fd0', '#5a86ff', '#a6c4ff')
+WINDOW = (2, 2, 12, 8)  # the sight window's frame: column, row, width, height
+JETS = (4, 7, 10)  # each jet's left column (2 px wide), one in each bay of the grille
+BARS = (6, 9)  # the grille's bars, between the jets
+STUB = (1, 10)  # the gas inlet's union, 4 x 4: its left column and top row
+REGISTER = (6, 10, 8, 4)  # the air register's shutter: column, row, width, height
+SHUTTER_SLOTS = (7, 9, 11)  # its slots' columns
+
+
+def casting(seed, x0=0, y0=0, x1=N, y1=N, px=None):
+    """Cast iron over a rectangle: mostly the middle tone with a few darker and lighter flecks."""
+    px = px or grid()
+    rnd = random.Random(seed)
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            r = rnd.random()
+            px[y][x] = IRON[2] if r < 0.8 else IRON[1] if r < 0.92 else IRON[3]
+    return px
+
+
+def burner_side(lit):
+    """The casing's side: cast iron between a moulded rim along the top and a plinth along the foot. A sight
+    window across the upper half, its frame standing out (lit top left, a shadow cast under right), shows the
+    firebrick lining and a manifold along its foot with three jets standing up from it, a bar of the grille
+    between each. Under it, left, the gas inlet's brass union with its bore; right, the air register, a shutter
+    of three slots with a brass knob. Out the jets are cold and the lining dark; lit each burns a small blue
+    flame with a yellow tip, the lining warmed round them and the register's slots aglow from under."""
+    px = casting(271)
+    for x in range(N):
+        px[0][x] = IRON[3]  # the rim: its top lit, its underside in shadow
+        px[1][x] = IRON[1]
+        px[14][x] = IRON[3]  # the plinth stands out: lit along its top
+        px[15][x] = IRON[1]
+    for y in range(2, 14):
+        px[y][0] = mix(px[y][0], IRON[3], 0.6)  # the corners: the left lit, the right in shadow
+        px[y][15] = IRON[1]
+    for x in (1, 14):  # a bolt in the plinth at each end
+        put(px, x, 14, IRON[4])
+        put(px, x + 1, 15, IRON[0])
+    wx, wy, ww, wh = WINDOW
+    x0, y0, x1, y1 = wx + 1, wy + 1, wx + ww - 1, wy + wh - 1  # the opening, x1 and y1 past its end
+    lining = coking.lay(coking.bond_names(), 272)
+
+    def warmth(x, y):  # how near the flames a point of the lining is
+        return max(0.0, 1 - min(abs(x - (j + 0.5)) for j in JETS) / 2.5) * (0.6 + 0.4 * (y - y0) / (y1 - y0))
+    for y in range(y0, y1 - 1):
+        for x in range(x0, x1):
+            c = lining[y][x]  # one course, a joint over and under it
+            if lit:
+                c = mix(kiln.scale(c, 0.5), FLAME[2], 0.08 + 0.5 * warmth(x, y))
+            else:
+                c = mix(c, HOLE[1], 0.55)  # in the dark of the box
+            if y == y0:
+                c = kiln.scale(c, 0.6)  # under the frame's lip
+            px[y][x] = c
+    for x in range(x0, x1):  # the manifold along the foot, lit along its top
+        px[y1 - 1][x] = IRON[3] if not lit else mix(IRON[3], FLAME[3], 0.12)
+    for x in BARS:  # the grille's bars: grey cold, dark against the glow when lit
+        for y in range(y0, y1 - 1):
+            px[y][x] = IRON[1] if lit else (IRON[3] if y > y0 else IRON[2])
+    for j in JETS:
+        px[y1 - 2][j] = IRON[4] if not lit else mix(IRON[4], GAS[3], 0.3)  # the jet, lit left
+        px[y1 - 2][j + 1] = IRON[1]
+        if lit:
+            base, cone, tip = y1 - 3, y1 - 4, y1 - 5
+            px[base][j], px[base][j + 1] = GAS[2], GAS[1]  # wide at the jet, narrowing to a yellow tip
+            px[cone][j], px[cone][j + 1] = GAS[3], mix(px[cone][j + 1], GAS[1], 0.6)
+            px[tip][j] = FLAME[4]
+        else:
+            px[y1 - 3][j] = mix(px[y1 - 3][j], HOLE[0], 0.5)  # soot over the mouth
+            px[y1 - 3][j + 1] = mix(px[y1 - 3][j + 1], HOLE[0], 0.5)
+    for x in range(wx, wx + ww):  # the frame: lit top and left, dark bottom and right, its shadow cast under
+        px[wy][x] = IRON[4] if x < wx + ww - 1 else IRON[2]
+        px[wy + wh - 1][x] = IRON[1]
+        put(px, x + 1, wy + wh, IRON[1])
+    for y in range(wy, wy + wh):
+        px[y][wx] = IRON[4] if y < wy + wh - 1 else IRON[2]
+        px[y][wx + ww - 1] = IRON[1] if y > wy else IRON[2]
+        put(px, wx + ww, y + 1, IRON[1])
+    # the gas inlet: a brass union, round, lit top left, a dark bore 2 px across with a glint low right
+    sx, sy = STUB
+    for i in (1, 2):
+        px[sy][sx + i] = BRASS[3]
+        px[sy + 3][sx + i] = BRASS[1]
+        px[sy + i][sx] = BRASS[3] if i == 1 else BRASS[2]
+        px[sy + i][sx + 3] = BRASS[1]
+    px[sy + 1][sx + 1], px[sy + 1][sx + 2] = HOLE[0], HOLE[0]
+    px[sy + 2][sx + 1], px[sy + 2][sx + 2] = HOLE[0], PIT[2]
+    px[sy + 3][sx + 3] = IRON[0]  # its shadow under right
+    px[sy + 2][sx + 4] = IRON[1]
+    px[sy + 3][sx + 4] = IRON[0]
+    # the air register: a plate standing out, three slots, a brass knob to slide it
+    rx, ry, rw, rh = REGISTER
+    for y in range(ry, ry + rh):
+        for x in range(rx, rx + rw):
+            top, left = y == ry, x == rx
+            bottom, right = y == ry + rh - 1, x == rx + rw - 1
+            c = IRON[3] if top or left else IRON[1] if bottom or right else IRON[2]
+            px[y][x] = c
+    for x in SHUTTER_SLOTS:
+        for y in (ry + 1, ry + 2):
+            px[y][x] = (FLAME[1] if y == ry + 2 else mix(FLAME[1], HOLE[0], 0.5)) if lit else HOLE[0]
+    kx = SHUTTER_SLOTS[-1] + 1  # the knob: a bright head, its shadow under right
+    px[ry + 1][kx] = BRASS[4]
+    px[ry + 2][kx + 1] = IRON[0]
+    return px
+
+
+def burner_top():
+    """An iron plate, its rim lit top left, a bolt in each corner, and the flue's collar in the middle: a ring
+    standing proud (lit outside top left, its throat lit bottom right), a dark bore 6 px across, the medium
+    flue's size, a dark joint round its foot."""
+    px = casting(281)
+    for i in range(N):
+        px[0][i] = IRON[3]
+        px[i][0] = IRON[3]
+        px[N - 1][i] = IRON[1]
+        px[i][N - 1] = IRON[1]
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        put(px, x, y, IRON[4])
+        put(px, x + 1, y + 1, IRON[0])
+    for y in range(N):
+        for x in range(N):
+            r, _, dx, dy = polar(x, y)
+            facing = -(dx + dy) / (max(r, 0.01) * 1.414)
+            if r < BORE:
+                px[y][x] = PIT[2] if dx + dy > 2.5 and r > BORE - 1 else HOLE[0]
+            elif r < (BORE + SOCKET) / 2:
+                px[y][x] = IRON[3] if facing < -0.35 else IRON[0] if facing > 0.35 else IRON[1]
+            elif r < SOCKET:
+                px[y][x] = IRON[4] if facing > 0.35 else IRON[1] if facing < -0.35 else IRON[3]
+            elif r < SOCKET + 0.8:
+                px[y][x] = IRON[0] if facing < 0.2 else IRON[1]
+    return px
+
+
+def burner_bottom():
+    """Plain cast iron: its rim lit top left, a bolt in each corner."""
+    px = casting(291)
+    for i in range(N):
+        px[0][i] = IRON[3]
+        px[i][0] = IRON[3]
+        px[N - 1][i] = IRON[1]
+        px[i][N - 1] = IRON[1]
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        put(px, x, y, IRON[4])
+        put(px, x + 1, y + 1, IRON[0])
     return px
 
 
@@ -373,6 +533,14 @@ def models():
         'bottom': 'concord:block/engine_iron'}}
     out['models/item/tar_tap.json'] = {'parent': 'concord:block/tar_tap'}
     out['blockstates/tar_tap.json'] = {'variants': {'': {'model': 'concord:block/tar_tap'}}}
+    for name in ('gas_burner', 'gas_burner_lit'):
+        out[f'models/block/{name}.json'] = {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
+            'side': 'concord:block/' + name.replace('gas_burner', 'gas_burner_side'),
+            'top': 'concord:block/gas_burner_top', 'bottom': 'concord:block/gas_burner_bottom'}}
+    out['models/item/gas_burner.json'] = {'parent': 'concord:block/gas_burner'}
+    out['blockstates/gas_burner.json'] = {'variants': {
+        'lit=false': {'model': 'concord:block/gas_burner'},
+        'lit=true': {'model': 'concord:block/gas_burner_lit'}}}
     return out
 
 
@@ -390,6 +558,15 @@ def check(made, written):
     names = socket_names(BORE, SOCKET)
     holes = {(x, y) for y in range(N) for x in range(N) if names[y][x] == 'hole'}
     assert {x for x, _ in holes} == set(range(5, 11)) and {y for _, y in holes} == set(range(5, 11)), 'bore'
+    wx, wy, ww, wh = WINDOW
+    assert all(wx < j and j + 2 < wx + ww - 1 for j in JETS) and wy + wh <= STUB[1], 'window'
+    assert all(wx < b < wx + ww - 1 and all(not j <= b <= j + 1 for j in JETS) for b in BARS), 'bars'
+    rx, ry, rw, rh = REGISTER
+    assert STUB[0] + 4 < rx and rx + rw <= N - 1 and ry + rh <= 14, 'register'
+    assert all(rx < x < rx + rw - 2 for x in SHUTTER_SLOTS), 'slots'
+    for name in ('gas_burner_side', 'gas_burner_side_lit'):  # no green on it: green means an inlet
+        for r, g, b, _ in made[name].getdata():
+            assert not (g > r + 20 and g > b + 20), name
     px0, py0, pw, ph = PORT
     sx, sy, sw, sh = SLOT
     assert px0 < sx and sx + sw < px0 + pw and py0 < sy and sy + sh < py0 + ph, 'slot'
@@ -429,7 +606,9 @@ def assets(name):
 
 
 def preview(path, made):
-    for n in ('firebricks', 'condenser_shell', 'condenser_tube_plate', 'hotwell_side', 'hotwell_top', 'engine_iron'):
+    for n in ('firebricks', 'condenser_shell', 'condenser_tube_plate', 'hotwell_side', 'hotwell_top', 'engine_iron',
+              'tar_still_side', 'tar_still_top', 'tar_still_bottom', 'firebox_side', 'firebox_front_on',
+              'firebox_top'):
         made.setdefault(n, assets(n))
     tex = forestry.textures(made)
     k = 8
@@ -473,13 +652,30 @@ def preview(path, made):
     row5 = [plant_img, plant_b, well_img]
     # every facing of the gas outlet, from the front and the back
     row6 = [T(outlet_cube(f), kk=5) for f in FACES] + [T(outlet_cube(f), (-1, -1.0, 1.25), 5) for f in FACES]
-    rows = [row1, row2, row3, row4, row5, row6]
+    # the gas burner: its faces, cubes both ways, a row alternately lit, a tar still on one beside one on a firebox
+    gb = forestry.cube_model(one('gas_burner_side'), one('gas_burner_top'), one('gas_burner_bottom'))
+    gb_lit = forestry.cube_model(one('gas_burner_side_lit'), one('gas_burner_top'), one('gas_burner_bottom'))
+    flats3 = ['gas_burner_side', 'gas_burner_side_lit', 'gas_burner_top', 'gas_burner_bottom']
+    row7 = [made[n].resize((N * k, N * k), Image.NEAREST) for n in flats3]
+    row7 += [T(gb), T(gb_lit), T(gb_lit, (-1, -1.0, 1.25))]
+    still = forestry.cube_model(one('tar_still_side'), one('tar_still_top'), one('tar_still_bottom'))
+    fbox = cube({'north': one('firebox_front_on'), 'south': one('firebox_side'), 'east': one('firebox_side'),
+                 'west': one('firebox_side'), 'up': one('firebox_top'), 'down': one('firebox_top')})
+    line = [((gb_lit if x % 2 else gb), (x * 16, 0, 0)) for x in range(4)]
+    line_img = forestry.trace([(m, tex, o, None) for m, o in line], view=(0.6, 0.45, -1), k=5)
+    pair = [(fb, (x * 16, -16, z * 16)) for x in range(3) for z in range(2)]
+    pair += [(gb_lit, (0, 0, 0)), (still, (0, 16, 0)), (fbox, (32, 0, 0)), (still, (32, 16, 0))]
+    pair_img = forestry.trace([(m, tex, o, None) for m, o in pair], view=(1, 0.9, -1.25), k=5)
+    row8 = [line_img, pair_img]
+    rows = [row1, row2, row3, row4, row5, row6, row7, row8]
     names = ['offtake side, top, bottom; heating wall, lit',
              'gas outlet front, back, side; tar tap side, top; the hotwell beside it',
              'offtake, from below | heating wall, lit | gas outlet, from behind | tar tap, from below',
              'offtakes in a firebrick roof, one with a stand-in large pipe | a heating wall, burners alternately lit',
              'gas outlets on a condenser shell (side, top, end), from both sides | the hotwell over a tar tap',
-             'the gas outlet facing north, south, east, west, up, down; the same from the other side below']
+             'the gas outlet facing north, south, east, west, up, down; the same from the other side below',
+             'gas burner side, lit, top, bottom | the burner, lit, lit from below',
+             'gas burners, alternately lit | a tar still on a lit gas burner, another on a lit firebox']
     W = max(pad + sum(i.width + pad for i in row) for row in rows)
     H = sum(14 + max(i.height for i in row) + pad for row in rows) + pad
     im = Image.new('RGBA', (W, H), (46, 46, 52, 255))
@@ -508,7 +704,9 @@ def main(out):
             'heating_wall': img(heating_wall(False)), 'heating_wall_lit': img(heating_wall(True)),
             'gas_outlet_front': img(outlet_front()), 'gas_outlet_back': img(outlet_back()),
             'gas_outlet_side': img(outlet_side()),
-            'tar_tap_side': img(tar_tap_side()), 'tar_tap_top': img(tar_tap_top())}
+            'tar_tap_side': img(tar_tap_side()), 'tar_tap_top': img(tar_tap_top()),
+            'gas_burner_side': img(burner_side(False)), 'gas_burner_side_lit': img(burner_side(True)),
+            'gas_burner_top': img(burner_top()), 'gas_burner_bottom': img(burner_bottom())}
     written = models()
     check(made, written)
     for name, im in made.items():

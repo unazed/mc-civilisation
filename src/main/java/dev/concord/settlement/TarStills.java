@@ -90,7 +90,8 @@ public final class TarStills {
         if (s != null && now >= s.at() && now - s.at() < FRESH) return s;
         BlockPos below = pos.below();
         var under = level.isLoaded(below) ? level.getBlockEntity(below) : null;
-        String heats = under instanceof FireboxBlockEntity ? "firebox" : under instanceof HeatingWallBlockEntity ? "heating_wall" : "";
+        String heats = under instanceof FireboxBlockEntity ? "firebox" : under instanceof dev.concord.block.GasBurnerBlockEntity ? "gas_burner"
+                : under instanceof HeatingWallBlockEntity ? "heating_wall" : "";
         List<StillWormBlockEntity> worms = new ArrayList<>();
         List<StillReceiverBlockEntity> receivers = new ArrayList<>();
         List<PitchBayBlockEntity> bays = new ArrayList<>();

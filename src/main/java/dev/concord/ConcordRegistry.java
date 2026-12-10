@@ -283,6 +283,9 @@ public final class ConcordRegistry {
             () -> new dev.concord.block.HeatingWallBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.BRICKS).mapColor(MapColor.SAND)
                     .lightLevel(s -> s.getValue(dev.concord.block.HeatingWallBlock.LIT) ? 7 : 0)));
 
+    /** A gas burner: a firebox for piped coal gas, heating what touches it. */
+    public static final DeferredBlock<dev.concord.block.GasBurnerBlock> GAS_BURNER = BLOCKS.register("gas_burner",
+            () -> new dev.concord.block.GasBurnerBlock(castIron().lightLevel(s -> s.getValue(dev.concord.block.HeatingWallBlock.LIT) ? 7 : 0)));
     /** A tar still's pot, set over a firebox or a heating wall: its controller. */
     public static final DeferredBlock<dev.concord.block.TarStillBlock> TAR_STILL = BLOCKS.register("tar_still",
             () -> new dev.concord.block.TarStillBlock(castIron()));
@@ -595,6 +598,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> TAR_TAP_ITEM = ITEMS.registerSimpleBlockItem("tar_tap", TAR_TAP);
     public static final DeferredItem<BlockItem> OFFTAKE_ITEM = ITEMS.registerSimpleBlockItem("offtake", OFFTAKE);
     public static final DeferredItem<BlockItem> HEATING_WALL_ITEM = ITEMS.registerSimpleBlockItem("heating_wall", HEATING_WALL);
+    public static final DeferredItem<BlockItem> GAS_BURNER_ITEM = ITEMS.registerSimpleBlockItem("gas_burner", GAS_BURNER);
     public static final DeferredItem<BlockItem> TAR_STILL_ITEM = ITEMS.registerSimpleBlockItem("tar_still", TAR_STILL);
     public static final DeferredItem<BlockItem> STILL_WORM_ITEM = ITEMS.registerSimpleBlockItem("still_worm", STILL_WORM);
     public static final DeferredItem<BlockItem> STILL_RECEIVER_ITEM = ITEMS.registerSimpleBlockItem("still_receiver", STILL_RECEIVER);
@@ -688,6 +692,7 @@ public final class ConcordRegistry {
                         out.accept(BEEHIVE_DOOR_ITEM);
                         out.accept(OFFTAKE_ITEM);
                         out.accept(HEATING_WALL_ITEM);
+                        out.accept(GAS_BURNER_ITEM);
                         out.accept(TAR_STILL_ITEM);
                         out.accept(STILL_WORM_ITEM);
                         out.accept(STILL_RECEIVER_ITEM);
@@ -920,6 +925,10 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OfftakeBlockEntity>> OFFTAKE_ENTITY =
             BLOCK_ENTITIES.register("offtake", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.OfftakeBlockEntity::new, OFFTAKE.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.GasBurnerBlockEntity>> GAS_BURNER_ENTITY =
+            BLOCK_ENTITIES.register("gas_burner", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.GasBurnerBlockEntity::new, GAS_BURNER.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.TarStillBlockEntity>> TAR_STILL_ENTITY =
             BLOCK_ENTITIES.register("tar_still", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder

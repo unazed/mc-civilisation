@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/gas_burner_side_lit",
+    "top": "concord:block/gas_burner_top",
+    "bottom": "concord:block/gas_burner_bottom"
+  }
+}

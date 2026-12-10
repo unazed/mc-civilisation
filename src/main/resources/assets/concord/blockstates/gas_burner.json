@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "concord:block/gas_burner"
+    },
+    "lit=true": {
+      "model": "concord:block/gas_burner_lit"
+    }
+  }
+}

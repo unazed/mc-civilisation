@@ -210,11 +210,11 @@ stored for now.
 - Pitch is drawn hot (150 °C or more) into the bay (200 kg), sets in ten minutes once under 60 °C,
   and is broken out as items (a hopper under the bay takes them, or the stillman, or a hand). Drawn
   cold it can't run: "pitch set in the pot" until it's heated again.
-- A firebox under it gives by contact; a heating wall under it (not in an oven) gives through its
-  flame, 700 W/K of its heat, and burns gas only while the still has a run to do.
+- A firebox or a gas burner under it gives by contact; a heating wall under it (not in an oven)
+  gives through its flame, 700 W/K of its heat. Gas is burnt only while the still has a run to do.
 - Worked or automatic (the owner's direction: every controller that can, gets one; `Kept.automatic`):
   automatic, it opens its own cock when empty, turns its run-off by its thermometer, and draws its
-  pitch at the end; everything is expected piped (a heating wall, not a firebox: "a firebox needs
+  pitch at the end; everything is expected piped (a gas burner or heating wall, not a firebox: "a firebox needs
   stoking" is a problem) and its pitch taken by a hopper. Worked, it wants a stillman: they open the
   cock, keep a firebox stoked (coke, coal, charcoal from the stockpiles it draws from, up to 16; a cold
   one with coke in it gets four pieces of coal or charcoal laid under first, as coke won't catch from

@@ -98,6 +98,12 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   (`FluidNetwork.turnover`, `FlueGraph.Built.step`, up to 32 parts): past that the mixing clamps and
   heat isn't carried exactly. A damper's loss is set against the grate's and the flue's together:
   half open gives about 87% of the air, a quarter 50%.
+- A gas burner (`block/GasBurnerBlockEntity`, the owner's call 2026-12-10) is a firebox for piped
+  coal gas: a heating wall's burning (its gas, air register, flue and pipes: up to 10 g/s, about
+  1100 °C) with its heat going by contact, as a firebox's, into what touches it. Lit whenever gas
+  reaches it (a pilot), never stoked; under a tar still it takes gas only while the still has a run
+  to do. Not part of an oven (that's a heating wall). Under By-product Coking. Game test:
+  `StillTests.aGasBurnerHeatsAStillOnIt`.
 - The oven has no fuel slot and sits on a firebox: bakes at 180 °C or more, 200 kJ a loaf, about
   28 s a loaf once hot.
 - `heat/Readings`: 150 points over 3 game hours, in memory, sent as `HeatReadingPayload` (kinds
@@ -115,7 +121,7 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   wrench opens and shuts the rest, and an open side with nothing on it vents, if the cell
   beyond is open. A port works its sides out as before. The wrench, sneaking, steps its damper in quarters
   (dampers in a run add up; a venting cell's damper is on its vents) and turns a firebox's mouth.
-- A network's anchor is a `heat/FlueFire`: a firebox, a charcoal kiln's crown, a beehive oven's top or a by-product oven's heating wall (charcoal.md). It
+- A network's anchor is a `heat/FlueFire`: a firebox, a charcoal kiln's crown, a beehive oven's top, a by-product oven's heating wall (charcoal.md) or a gas burner. It
   gives its gas (`flueFuel`), its inlet's loss and push (a grate and its blowers; a kiln's vents and
   its hot chamber), its mouth's loss, and hears back the air, draught and exhaust.
 - Networks are built from fireboxes with a flue beside them and stepped a second before Heat. A

@@ -37,7 +37,16 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
     private final Readings readings = new Readings(2);
 
     public HeatingWallBlockEntity(BlockPos pos, BlockState state) {
-        super(ConcordRegistry.HEATING_WALL_ENTITY.get(), pos, state);
+        this(ConcordRegistry.HEATING_WALL_ENTITY.get(), pos, state);
+    }
+
+    protected HeatingWallBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
+    /** Whether its flame gives straight to an oven's walls or a still on it (a heating wall), rather than by contact (a gas burner). */
+    protected boolean gives() {
+        return true;
     }
 
     @Override
@@ -151,6 +160,10 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
     @Override
     public double heatIn() {
         burnt = Coking.burns(fed, air());
+        if (!gives()) {
+            giving = 0;
+            return burnt * Coking.GAS_HEAT;
+        }
         BeehiveOvenBlockEntity k = oven();
         TarStillBlockEntity t = k == null ? still() : null;
         giving = k != null ? Coking.FLAME_LINK * (temperature() - k.walls()) : t != null ? Math.max(0, Coking.FLAME_LINK * (temperature() - t.temperature())) : 0;
@@ -169,7 +182,7 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
             readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, burnt * 1000);
             BlockState st = getBlockState();
             boolean lit = burnt > 1e-5;
-            if (st.getBlock() instanceof HeatingWallBlock && st.getValue(HeatingWallBlock.LIT) != lit) {
+            if (st.hasProperty(HeatingWallBlock.LIT) && st.getValue(HeatingWallBlock.LIT) != lit) {
                 level.setBlock(worldPosition, st.setValue(HeatingWallBlock.LIT, lit), Block.UPDATE_CLIENTS);
             }
         }

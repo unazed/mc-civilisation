@@ -46,6 +46,7 @@
     "concord:tar_still",
     "concord:still_worm",
     "concord:still_receiver",
-    "concord:pitch_bay"
+    "concord:pitch_bay",
+    "concord:gas_burner"
   ]
 }

@@ -75,4 +75,39 @@ public final class StillTests {
             Build.between(helper, "spilt (g/s)", t.spilt() * 1000, 0, 1);
         });
     }
+
+    /**
+     * A still worked by hand (nobody comes) on a gas burner: coal gas from a source west of the burner,
+     * its flue east and up, tar for 40 s from a source north of the pot. The cock shuts once the tar
+     * stops, and the burner, lit by the gas, heats the pot by contact.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * 4)
+    public static void aGasBurnerHeatsAStillOnIt(GameTestHelper helper) {
+        BlockPos burner = new BlockPos(2, 1, 2), pot = burner.above(), tar = pot.north();
+        helper.setBlock(burner, ConcordRegistry.GAS_BURNER.get().defaultBlockState());
+        helper.setBlock(burner.west(), ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
+        dev.concord.block.FeedBlockEntity gas = helper.getBlockEntity(burner.west());
+        gas.set("coal_gas", 0.01, 3000, 15);
+        Build.flue(helper, burner.east(), net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.UP);
+        for (int y = 2; y <= 5; y++) Build.flue(helper, new BlockPos(3, y, 2), net.minecraft.core.Direction.DOWN, net.minecraft.core.Direction.UP);
+        helper.setBlock(pot, ConcordRegistry.TAR_STILL.get().defaultBlockState());
+        helper.setBlock(tar, ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
+        dev.concord.block.FeedBlockEntity t = helper.getBlockEntity(tar);
+        t.set("tar", 0.5, 100e3, 15);
+        helper.<TarStillBlockEntity>getBlockEntity(pot).charge(true);
+        helper.runAfterDelay(20 * 40, () -> helper.setBlock(tar, Blocks.AIR.defaultBlockState()));
+        double[] burnt = new double[1];
+        helper.succeedWhen(() -> {
+            TarStillBlockEntity still = helper.getBlockEntity(pot);
+            dev.concord.block.GasBurnerBlockEntity b = helper.getBlockEntity(burner);
+            burnt[0] = Math.max(burnt[0], b.burnt());
+            double c = still.batch().kelvin - 273.15;
+            if (still.charging() || still.batch().charge < 5 || burnt[0] < 1e-3 || c < 60) {
+                helper.fail(String.format("not yet: charged %.1f kg (charging %s), burnt %.1f g/s, burner %.0f °C, pot %.0f °C",
+                        still.batch().charge, still.charging(), burnt[0] * 1000, b.temperature() - 273.15, c));
+            }
+            LOG.info("still test, gas burner: charged {} kg, burnt {} g/s, burner {} °C, pot {} °C",
+                    String.format("%.1f", still.batch().charge), Math.round(burnt[0] * 1000), Math.round(b.temperature() - 273.15), Math.round(c));
+        });
+    }
 }

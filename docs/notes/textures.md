@@ -84,8 +84,8 @@ changed into `src/main/resources/assets/concord/textures`.
   the oven in a firebrick roof with a stand-in flue, the coke beside vanilla's coal and charcoal and
   `bituminous_coal`, and the firebrick beside vanilla's brick, `fireclay` and the clay ball, with a firebricks wall
   against vanilla bricks. The door's blockstate has `lit` as well, which doesn't change its model.
-- `tools/textures/byproduct.py`: the by-product coke oven's offtake and heating wall, and its gas cooler's gas outlet
-  and tar tap, with their models, blockstates and item models (written by the script into a folder that mirrors
+- `tools/textures/byproduct.py`: the by-product coke oven's offtake and heating wall, its gas cooler's gas outlet
+  and tar tap, and the free-standing gas burner, with their models, blockstates and item models (written by the script into a folder that mirrors
   `assets/concord`, so copy them too). The oven's two are coking.py's firebrick with pump.py's cast iron; the
   cooler's two condenser.py's maroon paint, steel bolts and gold line. Tar is near black with a cold grey sheen, so
   it reads wet on the maroon. The offtake is a `cube_bottom_top`: the sides firebrick under a dark iron band near the
@@ -100,11 +100,21 @@ changed into `src/main/resources/assets/concord/textures`.
   item shows the flange, uvlocked so the plates stay lit from the top left. The tar tap is a `cube_bottom_top`:
   `tar_tap_side` the hotwell's side without its fittings, tar seeping along the top edge and running down in four
   streaks of different lengths, each ending in a drop; `tar_tap_top` a cast iron grating sunk in the lid, the squares
-  full of tar; the bottom `engine_iron`, as the hotwell's. `check()` asserts the back meets `facing` and the flange
-  the opposite face for all six, the bore is 6 px, the slot sits inside the plate, and every blockstate names a
-  written model. The sheet `_byproduct.png` traces each block, offtakes in a firebrick roof with a stand-in pipe, a
-  row of burners alternately lit, gas outlets on a condenser shell's side, top and end, the hotwell over a tar tap,
-  and the outlet facing every way from both sides.
+  full of tar; the bottom `engine_iron`, as the hotwell's. The free-standing gas burner is a `cube_bottom_top` of
+  cast iron (no facing, so all four sides alike): `gas_burner_side` has a moulded rim and a plinth, a sight window
+  (rows 2 to 9) showing the firebrick lining, three jets on a manifold with a grille bar between each, and under it
+  the gas inlet's brass union (left) and the air register, a shutter of three slots with a brass knob (right).
+  `lit=true` (`gas_burner_side_lit`) burns a small blue flame on each jet (`GAS`, lighter in the cone) with a yellow
+  tip, the lining warmed round them and the register's slots a dull red. `gas_burner_top` is an iron plate with
+  the flue's collar round a 6 px bore (the offtake socket's sizes), `gas_burner_bottom` plain iron; both shared by
+  the lit model. `check()` asserts the back meets `facing` and the flange
+  the opposite face for all six, the bore is 6 px, the slot sits inside the plate, the burner's jets, bars, union
+  and register don't overlap and its sides have no green, and every blockstate names a written model. The sheet
+  `_byproduct.png` traces each block, offtakes in a firebrick roof with a stand-in pipe, a row of burners
+  alternately lit, gas outlets on a condenser shell's side, top and end, the hotwell over a tar tap, the outlet
+  facing every way from both sides, gas burners alternately lit, and a tar still on a lit gas burner beside one on
+  a lit firebox. The script's offtake blockstate is older than the one in the assets (which has `facing`): don't
+  copy that one.
 - `tools/textures/still.py`: the tar still's blocks and pitch, with their models, blockstates and item models
   (written by the script into a folder that mirrors `assets/concord`, so copy them too). All are `cube_bottom_top`.
   The pot (`tar_still`) is a controller (blocks.py's frame, brackets and plaque, its emblem a pot still with its
