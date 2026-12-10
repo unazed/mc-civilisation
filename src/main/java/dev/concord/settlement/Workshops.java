@@ -76,8 +76,11 @@ public final class Workshops {
             if (!level.isLoaded(p)) continue;
             if (!isMachine(level.getBlockState(p).getBlock())) continue;
             BlockPos at = p.immutable();
-            // A grate of fireboxes is one machine: its lead's.
-            if (level.getBlockEntity(at) instanceof dev.concord.block.FireboxBlockEntity f) at = f.lead().getBlockPos();
+            // A grate of fireboxes is one machine: its lead's. One under a tar still is the still's (its stillman stokes it).
+            if (level.getBlockEntity(at) instanceof dev.concord.block.FireboxBlockEntity f) {
+                if (TarStills.heats(level, f)) continue;
+                at = f.lead().getBlockPos();
+            }
             if (!out.contains(at)) out.add(at);
         }
         out.sort(java.util.Comparator.comparingLong(BlockPos::asLong));

@@ -99,17 +99,35 @@ public final class TarStills {
             if (be instanceof StillWormBlockEntity w) worms.add(w);
             else if (be instanceof PitchBayBlockEntity b) bays.add(b);
         }
+        // Beside a worm, and the column stacked on each (a run-off manifold down its side).
         for (StillWormBlockEntity w : worms) {
             for (Direction d : Direction.values()) {
                 BlockPos p = w.getBlockPos().relative(d);
                 if (p.equals(pos) || !level.isLoaded(p)) continue;
-                if (level.getBlockEntity(p) instanceof StillReceiverBlockEntity r && !receivers.contains(r)) receivers.add(r);
+                if (!(level.getBlockEntity(p) instanceof StillReceiverBlockEntity)) continue;
+                for (Direction v : new Direction[]{Direction.UP, Direction.DOWN}) {
+                    if (d == v.getOpposite()) continue; // under the worm the column runs down, over it up
+                    BlockPos q = p;
+                    for (int i = 0; i <= COLUMN && level.isLoaded(q); i++, q = q.relative(v)) {
+                        if (!(level.getBlockEntity(q) instanceof StillReceiverBlockEntity r)) break;
+                        if (!receivers.contains(r)) receivers.add(r);
+                    }
+                }
             }
         }
         Seen fresh = new Seen(heats.isEmpty() ? null : below.immutable(), heats, List.copyOf(worms), List.copyOf(receivers), List.copyOf(bays), now);
         SEEN.put(k, fresh);
         return fresh;
     }
+
+    /** Whether a firebox (or another in its grate) has a still on it: it's the still's to stoke, not a workshop's. */
+    public static boolean heats(Level level, FireboxBlockEntity f) {
+        for (FireboxBlockEntity g : f.grate()) if (level.getBlockEntity(g.getBlockPos().above()) instanceof TarStillBlockEntity) return true;
+        return false;
+    }
+
+    /** Most receivers a column stacked on one beside its worm holds, up or down. */
+    private static final int COLUMN = 8;
 
     /** A part beside a still was set down or taken away: look again. */
     public static void touched(Level level, BlockPos pos) {

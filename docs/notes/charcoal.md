@@ -192,8 +192,9 @@ in `settlement/TarStills`). Tech: Tar Distilling, after By-product Coking. Its p
 stored for now.
 
 - The still is its pot (the controller) over a firebox or a heating wall, a worm tub beside the pot,
-  receivers beside the worm (one cut each; the wrench steps it, only while it's empty), and a pitch
-  bay beside the pot. The parts are looked at every two seconds (`TarStills.seen`), or as soon as one
+  receivers beside the worm or stacked in a column on one that is (up to 8 more; one cut each, the
+  wrench steps it only while it's empty), and a pitch bay beside the pot. A firebox under a still is
+  the still's: a workshop round it doesn't count it as a machine of its own (`TarStills.heats`). The parts are looked at every two seconds (`TarStills.seen`), or as soon as one
   beside it is placed or broken.
 - A batch: tar piped in while its charging cock is open (0.5 kg/s, up to 295 kg; it shuts itself
   when full, or once the tar has stopped for 10 s with at least 30 kg in). Heat warms the pot and its

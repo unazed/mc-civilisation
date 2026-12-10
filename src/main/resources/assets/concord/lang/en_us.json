@@ -1825,7 +1825,7 @@
   "concord.fluid.creosote": "Creosote",
   "concord.fluid.anthracene_oil": "Anthracene oil",
   "concord.steam.tip.still_worm": "Set beside a tar still's pot: cooling water piped through it condenses what comes over. Receivers go beside it.",
-  "concord.steam.tip.still_receiver": "Set beside a still's worm: takes one cut (the wrench sets which) and gives it to pipes as they draw.",
+  "concord.steam.tip.still_receiver": "Set beside a still's worm, or stacked on one that is: takes one cut (the wrench sets which) and gives it to pipes as they draw.",
   "concord.steam.tip.pitch_bay": "Set beside a tar still's pot: its pitch is drawn in hot and sets in a few minutes. Use it, or a hopper under it, to take the pitch out.",
   "concord.still.outside": "A tar still only works inside one of your settlements.",
   "concord.still.placed": "Tar still set in %s. Put it over a firebox or a heating wall, a worm tub beside it with receivers beside that, and a pitch bay beside the pot; pipe tar to it.",
