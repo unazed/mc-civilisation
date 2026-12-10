@@ -8,7 +8,6 @@ import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.room.Box;
-import dev.concord.sim.Charring;
 import dev.concord.sim.Kiln;
 import dev.concord.sim.Professions;
 import dev.concord.sim.Techs;
@@ -202,6 +201,7 @@ public final class Kilns {
         if (s.logs().isEmpty()) return "no_charge";
         if (!s.sealed()) return "open";
         if (!k.flued()) return "no_flue";
+        if (!k.outlet()) return "capped";
         return b.phase == Kiln.Phase.OUT ? "out" : "ready";
     }
 
@@ -261,11 +261,10 @@ public final class Kilns {
     private static void char_(ServerLevel level, BlockPos crown, KilnBlockEntity k) {
         List<BlockPos> logs = new ArrayList<>();
         for (int[] o : scan(level, crown).logs()) logs.add(crown.offset(o[0], o[1], o[2]));
-        int items = k.burn().items(), count = Math.min(logs.size(), items);
-        BlockState stack = ConcordRegistry.CHARRED_STACK.get().defaultBlockState();
-        for (int i = 0; i < logs.size(); i++) {
-            level.setBlock(logs.get(i), stack.setValue(CharredStackBlock.YIELDS, Charring.yields(i, logs.size(), count)), Block.UPDATE_ALL);
-        }
+        int items = k.burn().items();
+        // Its stacks drop nothing of themselves: what each gives is its share of what the kiln owes.
+        BlockState stack = ConcordRegistry.CHARRED_STACK.get().defaultBlockState().setValue(CharredStackBlock.YIELDS, false);
+        for (BlockPos p : logs) level.setBlock(p, stack, Block.UPDATE_ALL);
         k.burn().emptied();
         k.owed(logs.isEmpty() ? 0 : items);
         forget(level, crown);
@@ -277,20 +276,44 @@ public final class Kilns {
         if (k != null) k.tend((long) Math.ceil(ticks) + 40);
     }
 
-    /**
-     * Opens one charred stack: its share of the charcoal the kiln owes (the last takes what's left),
-     * counted as made. Null if it's gone. (Broken by hand, a stack gives what a clamp's would.)
-     */
+    /** The share of what a kiln owes one of its stacks gives, opened now (the last takes what's left); the kiln owes that much less. */
+    private static int share(ServerLevel level, BlockPos crown, KilnBlockEntity k) {
+        int stacks = charred(level, crown).size(), owed = k.owed();
+        int give = stacks <= 1 ? owed : (int) Math.round(owed / (double) stacks);
+        k.owed(owed - give);
+        return give;
+    }
+
+    /** The kiln whose charred stack is at a place, if it still owes charcoal (loaded), or null. */
+    public static BlockPos owner(ServerLevel level, BlockPos stack) {
+        for (BlockPos c : dev.concord.heat.Heat.bodies(level)) {
+            int dy = stack.getY() - c.getY();
+            if (Math.abs(stack.getX() - c.getX()) > Kiln.REACH || Math.abs(stack.getZ() - c.getZ()) > Kiln.REACH || dy >= 0 || dy < -Kiln.DEEP) continue;
+            KilnBlockEntity k = entity(level, c);
+            if (k == null || k.owed() <= 0) continue;
+            for (int[] o : scan(level, c).chars()) if (c.offset(o[0], o[1], o[2]).equals(stack)) return c;
+        }
+        return null;
+    }
+
+    /** A kiln's charred stack broken by hand: its share of the charcoal, dropped where it was. */
+    public static void brokenByHand(ServerLevel level, BlockPos stack) {
+        BlockPos crown = owner(level, stack);
+        KilnBlockEntity k = crown == null ? null : entity(level, crown);
+        if (k == null) return;
+        int give = share(level, crown, k);
+        forget(level, crown);
+        for (int left = give; left > 0; left -= 64) Block.popResource(level, stack, new ItemStack(Items.CHARCOAL, Math.min(64, left)));
+    }
+
+    /** Opens one charred stack: its share of the charcoal the kiln owes, counted as made. Null if it's gone. */
     public static List<ItemStack> open(ServerLevel level, Settlement s, BlockPos crown, BlockPos at, double ticks) {
         BlockState st = level.getBlockState(at);
         if (!(st.getBlock() instanceof CharredStackBlock)) return null;
         KilnBlockEntity k = entity(level, crown);
-        int stacks = charred(level, crown).size();
-        int owed = k == null ? 0 : k.owed();
-        int give = stacks <= 1 ? owed : (int) Math.round(owed / (double) stacks);
+        int give = k == null ? 0 : share(level, crown, k);
         level.removeBlock(at, false);
         forget(level, crown);
-        if (k != null) k.owed(owed - give);
         if (give <= 0) return List.of();
         Economy.made(level.getServer(), s, crown, CHARCOAL, give, ticks);
         List<ItemStack> out = new ArrayList<>();
@@ -367,7 +390,7 @@ public final class Kilns {
 
     public static Optional<String> problem(ServerLevel level, ConcordData data, BlockPos crown) {
         String st = state(level, data, crown);
-        return st.equals("open") || st.equals("no_charge") || st.equals("no_flue") || st.equals("too_big") ? Optional.of(st) : Optional.empty();
+        return st.equals("open") || st.equals("no_charge") || st.equals("no_flue") || st.equals("capped") || st.equals("too_big") ? Optional.of(st) : Optional.empty();
     }
 
     // ---- its people and its screen ----
@@ -409,8 +432,8 @@ public final class Kilns {
         return new dev.concord.network.KilnViewPayload(crown, Naming.place(level, crown), new dev.concord.network.KilnViewPayload.Body(
                 new dev.concord.network.KilnViewPayload.Burn(state(level, data, crown), smoke(b), (float) b.progress(), (float) (t - 273.15), setC),
                 new dev.concord.network.KilnViewPayload.Charge(logs, (float) waterLeft, expect, leaks),
-                new dev.concord.network.KilnViewPayload.Air(scan.vents(), (float) b.vents(), k != null && k.flued(),
-                        k == null ? 0 : (float) (k.air() * 1000), k == null || !k.flued() ? Float.NaN : (float) k.draught()),
+                new dev.concord.network.KilnViewPayload.Air(scan.vents(), (float) b.vents(), k != null && k.outlet(),
+                        k == null ? 0 : (float) (k.air() * 1000), k == null || !k.outlet() ? Float.NaN : (float) k.draught()),
                 new dev.concord.network.StaffView.Staff(workers, 1)), Logistics.sharing(level, data, s, crown), chart);
     }
 }

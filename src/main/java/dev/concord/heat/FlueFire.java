@@ -27,4 +27,8 @@ public interface FlueFire extends HeatBody {
 
     /** No flue network joins it. */
     void noFlue();
+
+    /** Whether its network has anywhere to let gas out (a vent, or a sink): a capped flue hasn't. Told after flue(). */
+    default void outlet(boolean any) {
+    }
 }

@@ -143,7 +143,7 @@ public final class Heat {
     }
 
     /** The loaded heat bodies of a level: a copy, as looking one up can load another (and add it). */
-    static java.util.List<BlockPos> bodies(Level level) {
+    public static java.util.List<BlockPos> bodies(Level level) {
         return new java.util.ArrayList<>(BODIES.getOrDefault(level.dimension(), Set.of()));
     }
 

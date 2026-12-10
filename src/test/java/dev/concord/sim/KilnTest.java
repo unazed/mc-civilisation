@@ -100,17 +100,17 @@ class KilnTest {
     }
 
     @Test
-    void aHundredLogsBurnInTwoOrThreeDaysToAboutTwoCharcoalEach() {
+    void aHundredLogsBurnInADayAndAHalfToAboutTwoCharcoalEach() {
         Run r = new Run(723.15);
         assertEquals(Kiln.Phase.DONE, r.b.phase);
         double days = r.sealedAt / 1200;
-        assertTrue(days > 1.5 && days < 3.5, "sealed after " + days + " days");
+        assertTrue(days > 0.8 && days < 1.8, "sealed after " + days + " days");
         assertTrue(r.driedAt > 0 && r.driedAt < r.sealedAt);
         int items = r.b.items();
         assertTrue(items >= 170 && items <= 240, items + " charcoal");
         assertTrue(r.maxK < 723.15 + 120, "peaked at " + (r.maxK - 273.15) + " °C");
         double cooling = (r.seconds - r.sealedAt) / 1200;
-        assertTrue(cooling > 0.5 && cooling < 3, "cooled in " + cooling + " days");
+        assertTrue(cooling > 0.2 && cooling < 1, "cooled in " + cooling + " days");
     }
 
     @Test
@@ -157,6 +157,17 @@ class KilnTest {
         b.step(723.15, 0.5, 1);
         assertTrue(b.burnt > 0.02);
         assertTrue(b.charcoal < 10);
+    }
+
+    @Test
+    void untendedItStillSealsItselfWhenTheSmokeThins() {
+        Kiln.Burn b = new Kiln.Burn();
+        b.light(10, 5, 0.3);
+        b.water = 0;
+        b.wood = 0.01 * b.wood0;
+        b.tend(723.15, 723.15, false);
+        assertEquals(Kiln.Phase.SEALED, b.phase);
+        assertEquals(0, b.vents(), 0);
     }
 
     @Test

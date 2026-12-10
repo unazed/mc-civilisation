@@ -159,10 +159,11 @@ public final class Kiln {
     /** Charcoal an item is (kg): the fuel table's. */
     public static final double CHARCOAL_KG = 0.5;
     /**
-     * Carbonising: the share of the dry wood left a second at T0 (1/600: about a third of a game day for
-     * most of a charge at 450 °C), rising with temperature as E/R; nothing under FROM (250 °C).
+     * Carbonising: the share of the dry wood left a second at T0 (1/240: a charge carbonised in under a
+     * game day at 450 °C; softened from days, so a burn is about a day and a half from lighting to
+     * opening), rising with temperature as E/R; nothing under FROM (250 °C).
      */
-    private static final double RATE = 1 / 600.0, T0 = 723.15, E_R = 8_000, FROM = 523.15;
+    private static final double RATE = 1 / 240.0, T0 = 723.15, E_R = 8_000, FROM = 523.15;
     /** Heat of the volatiles burning (J/kg: the wood's less the charcoal's share) and the air a kg takes (kg). */
     private static final double VOLATILE_HEAT = 12e6, VOLATILE_AIR = 4;
     /** Dry wood burning in the lit zone (before there are volatiles), and charcoal burning (J/kg, kg of air a kg). */
@@ -175,16 +176,16 @@ public final class Kiln {
     private static final double WOOD_CP = 1500, WATER_CP = 4186, CHAR_CP = 1000;
     /** Sealed when what's left of the wood falls under this share of it (the smoke's thin and blue). */
     public static final double SEALS_AT = 0.03;
-    /** Cool enough to open without the charcoal catching (K: 100 °C); opened hotter than HOT (150 °C), a share flares and is lost. */
-    public static final double OPENS_AT = 373.15, HOT = 423.15, FLARES = 0.25;
+    /** Cool enough to open without the charcoal catching (K: 150 °C); opened hotter than HOT (200 °C), a share flares and is lost. */
+    public static final double OPENS_AT = 423.15, HOT = 473.15, FLARES = 0.25;
     /** The vents' least opening while it burns (a burner never shuts them on a lit charge), and how fast a burner moves them (a second). */
     public static final double LEAST = 0.02, MOVES = 0.05;
     /**
      * Each face of wall round the chamber: the J/K of its hot inner skin, and the W/K through it to
      * the air outside. Softened: a real kiln's walls hold days of heat; these are a thin wall's, so it
-     * cools in a day or two.
+     * cools in about half a day.
      */
-    public static final double WALL_HEAT = 5e3, WALL_LOSS = 5;
+    public static final double WALL_HEAT = 3e3, WALL_LOSS = 8;
     /**
      * A vent wide open: a hole a quarter of a block square, its loss coefficient (about 2.5 on its own
      * area) as against the flue graph's grate (0.8 m bore), so vents side by side add their areas.
@@ -337,16 +338,18 @@ public final class Kiln {
         }
 
         /**
-         * Its burner's second (when one's tending it): the vents worked towards the temperature set
-         * (K), and the kiln sealed once its wood's all but carbonised. Untended, the vents stay as they are.
+         * Its second: sealed once its wood's all but carbonised (the smoke's gone thin and blue: tended or
+         * not, as softened, so a kiln left alone doesn't burn its charcoal away); while its burner tends it,
+         * the vents worked towards the temperature set (K). Untended, the vents stay as they are.
          */
         public void tend(double kelvin, double target, boolean tended) {
-            if (phase != Phase.BURNING || !tended) return;
+            if (phase != Phase.BURNING) return;
             if (!drying() && wood <= SEALS_AT * wood0) {
                 phase = Phase.SEALED;
                 open = 0;
                 return;
             }
+            if (!tended) return;
             double want = (target - kelvin) / 100;
             open = Math.max(LEAST, Math.min(1, open + Math.max(-MOVES, Math.min(MOVES, want * MOVES * 4))));
         }

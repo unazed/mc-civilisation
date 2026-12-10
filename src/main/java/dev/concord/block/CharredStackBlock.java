@@ -24,6 +24,14 @@ public class CharredStackBlock extends Block {
         return CODEC;
     }
 
+    /** One in a kiln gives its share of the kiln's charcoal (Kilns.brokenByHand); its loot is nothing. */
+    @Override
+    public BlockState playerWillDestroy(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, BlockState state,
+                                        net.minecraft.world.entity.player.Player player) {
+        if (level instanceof net.minecraft.server.level.ServerLevel sl && !player.isCreative()) dev.concord.settlement.Kilns.brokenByHand(sl, pos);
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(YIELDS);

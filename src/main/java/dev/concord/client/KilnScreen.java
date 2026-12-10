@@ -120,7 +120,7 @@ public class KilnScreen extends KitScreen {
         out.add(new Row(t("smoke"), Cell.text(t("smoke." + b.smoke()), WHITE)));
         out.add(new Row(t("vents"), Cell.text(a.vents() == 0 ? t("vents.none") : t("vents.value", a.vents(), Math.round(a.open() * 100)),
                 a.vents() == 0 ? RED : WHITE)));
-        out.add(new Row(t("flue"), Cell.text(t(a.flued() ? "flue.joined" : "flue.none"), a.flued() ? WHITE : RED)));
+        out.add(new Row(t("flue"), Cell.text(t(a.flued() ? "flue.joined" : state().equals("capped") ? "flue.capped" : "flue.none"), a.flued() ? WHITE : RED)));
         if (a.flued()) out.add(new Row(t("air"), Cell.text(t("air.value", String.format(Locale.ROOT, "%.0f", a.grams()),
                 String.format(Locale.ROOT, "%.1f", a.draught())), WHITE)));
         out.add(new Row(t("expect"), Cell.text(t("expect.value", c.expect()), WHITE)));
@@ -133,14 +133,14 @@ public class KilnScreen extends KitScreen {
         KilnViewPayload.Charge c = view.body().charge();
         String key = "concord.screen.kiln.state." + state();
         return switch (state()) {
-            case "open", "out" -> Component.translatable(key, c.leaks().size());
+            case "open" -> Component.translatable(key, c.leaks().size());
             default -> Component.translatable(key);
         };
     }
 
     private int headColour() {
         return switch (state()) {
-            case "open", "no_charge", "out", "no_flue", "too_big" -> RED;
+            case "open", "no_charge", "no_flue", "capped", "too_big" -> RED;
             case "drying", "charring" -> EMBER;
             default -> WHITE;
         };

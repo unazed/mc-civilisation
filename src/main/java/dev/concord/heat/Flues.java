@@ -493,6 +493,7 @@ public final class Flues {
                 double above = fb.temperature() - Heat.ambient(level, e.getValue());
                 double exhaust = above > 1 ? Math.max(0, n.b.given(e.getKey())) / above : Math.max(0, in) * cp;
                 fb.flue(in, -net.gauge(node), over == null ? fb.temperature() : net.temperature(over[0]), exhaust);
+                fb.outlet(!n.b.vents.isEmpty() || !n.feeds.isEmpty());
                 // Drawing down: the fire's gas comes out of the grate into the room; pushed past the
                 // outside's pressure (blown harder than the flue carries), out round its door.
                 double out = Math.max(0, -in) + Math.max(0, net.flow(n.b.mouth.get(e.getKey())));

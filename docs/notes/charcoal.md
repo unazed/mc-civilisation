@@ -64,26 +64,31 @@ through the heat model, honest yield, a burn-at stepper the only control.
   implements too): its node held at the kiln's temperature, taking its volatiles, the burnt and the
   steam; the vents are the inlet (`Kiln.ventLoss`: a quarter-block hole each, adding areas, never
   quite shut); the hot chamber under the crown pushes as its own column (`Kiln.draught`); no mouth.
-  Lit cold, the fire draws `KINDLES` through the vents by itself until the flue warms.
+  Lit cold, the fire draws `KINDLES` through the vents by itself until the flue warms, but only if
+  its flue lets the gas out somewhere (`FlueFire.outlet`): a capped flue gives it no air at all, and
+  a burn with nowhere for its gas to go for 30 s goes out. The screen says "capped".
 - The heat body is the charge, the chamber's air and the walls' inner skin (`WALL_HEAT` 5 kJ/K a
-  face), losing `WALL_LOSS` 5 W/K a face (softened: a thin wall, so it cools in a day or two) and
+  face), losing `WALL_LOSS` 8 W/K a face (softened: a thin wall, so it cools in about half a day) and
   what its gas carries up the flue.
 - The burn (logs 5 kg at 30% water): drying holds it at 100 °C while the water boils off (white
-  smoke); then the dry wood carbonises at a rate rising with heat (1/600 a second at 450 °C, E/R
-  8000, nothing under 250 °C), leaving `Kiln.yield(T)` of it as charcoal (40% at 350 °C, 32% at 450,
+  smoke); then the dry wood carbonises at a rate rising with heat (1/240 a second at 450 °C, E/R
+  8000, nothing under 250 °C; softened so a burn's about a day and a half), leaving `Kiln.yield(T)` of it as charcoal (40% at 350 °C, 32% at 450,
   27% at 550: Antal and Grønli 2003; FAO Forestry Paper 41). The vents' air (two thirds of it
   mixing) burns the volatiles first; air past them burns what's by the vents, wood and charcoal as
   there's of each. Smoke yellow-grey while it chars, thin blue once 15% of the wood's left.
 - The collier works the vents (5% a second towards the burn-at) while on shift; untended they stay
-  as they are. When the wood's down to 3% they seal it (vents shut); it cools; at 100 °C it's done
-  and its logs turn to charred stacks. The kiln owes what the burn gave and shares it over the
-  stacks as they're opened (stacks broken by hand give a clamp's). Opened while burning it goes out
-  (lit again, it carries on); opened sealed above 150 °C, a quarter of its charcoal flares off.
+  as they are (it runs hotter, for less). When the wood's down to 3% it's sealed (vents shut),
+  tended or not (softened: left alone it would burn its charcoal away); it cools; at 150 °C it's
+  done and its logs turn to charred stacks, which drop nothing of themselves: the kiln owes what the
+  burn gave and each stack opened, by its collier or broken by hand, gives its share (the last what's
+  left). To unload it yourself, break in through a wall. Opened while burning it goes out (lit
+  again, it carries on); opened sealed above 200 °C, a quarter of its charcoal flares off.
 - Where the numbers sit (a 5 × 5 × 4 kiln of 100 logs under 4 m of flue, tended; `KilnTest`): at
-  450 °C dried in 0.4 days, sealed after 2.2, done after 3.8, 177 charcoal; 400 °C 180 in 4.1 days;
-  550 °C 165 in 1.1; 350 °C slower than it can keep itself hot, 160 in 8.7 (it burns its own
-  charcoal). The game test burns 18 logs in a 3 × 3 × 2 kiln at 550 °C: 21 charcoal, sealed after 1.4
-  days, done after 3.2. A small kiln spends more of its wood heating its walls and drying the charge.
+  450 °C dried in 0.4 days, sealed after 1.2, done after 1.7, 187 charcoal; 400 °C 197, sealed
+  after 2.0; 550 °C 174 after 0.8; 350 °C slower than it can keep itself hot, 196 after 4.1 (it
+  burns some of its own charcoal). The game test burns 18 logs in a 3 × 3 × 2 kiln set to 550 °C: 26 charcoal, sealed after
+  1.3 days, done after 1.8. A small kiln spends more of its wood heating its walls and drying the
+  charge, and is carbonised before it climbs all the way (480 °C at most).
 - The collier at a kiln (`CollierWork.pickAtKiln`): while it burns, work the vents (600 ticks, then a
   breather); sealed, wait; then open the stacks, haul, restack the charge's cells, light. Standing
   anywhere round it down to its floor (`Kilns.REACH` from the crown).

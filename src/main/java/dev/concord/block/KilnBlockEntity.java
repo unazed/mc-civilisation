@@ -25,6 +25,11 @@ public class KilnBlockEntity extends BlockEntity implements FlueFire {
     private double temperature = Double.NaN;
     /** The flue's last reading: air through the vents (kg/s; NaN: no flue), draught (Pa), what its gas takes (W/K). */
     private double flueAir = Double.NaN, draught, flueLoss;
+    /** Its flue lets the gas out somewhere (false: capped, or none); and the seconds it's burnt with nowhere for its gas to go. */
+    private boolean outlet;
+    private int smothered;
+    /** Burning this long with its flue capped or gone, it goes out (s). */
+    private static final int SMOTHERS = 30;
     /** Steam the charge gave off last second (kg/s). */
     private double steam;
     /** Its burner tends it until this game time. */
@@ -72,9 +77,14 @@ public class KilnBlockEntity extends BlockEntity implements FlueFire {
         return !Double.isNaN(flueAir);
     }
 
-    /** Air its charge gets (kg/s). */
+    /** Its flue has somewhere to let the gas out. */
+    public boolean outlet() {
+        return flued() && outlet;
+    }
+
+    /** Air its charge gets (kg/s): none unless its flue lets the gas out. */
     public double air() {
-        return Kiln.air(flued() ? flueAir : 0, vents, burn.vents());
+        return outlet() ? Kiln.air(flueAir, vents, burn.vents()) : 0;
     }
 
     public double draught() {
@@ -147,6 +157,11 @@ public class KilnBlockEntity extends BlockEntity implements FlueFire {
         double[] r = burn.phase == Kiln.Phase.BURNING ? burn.boil(temperature(), capacity()) : new double[]{temperature(), 0};
         temperature = r[0];
         steam = r[1] / seconds;
+        smothered = burn.phase == Kiln.Phase.BURNING && !outlet() ? smothered + 1 : 0;
+        if (smothered > SMOTHERS) {
+            burn.opened(temperature);
+            smothered = 0;
+        }
         if (level instanceof ServerLevel sl) {
             burn.tend(temperature, Kilns.setting(sl, worldPosition).burnAtC() + 273.15, tended());
             burn.cooled(temperature);
@@ -193,6 +208,12 @@ public class KilnBlockEntity extends BlockEntity implements FlueFire {
     @Override
     public void noFlue() {
         flueAir = Double.NaN;
+        outlet = false;
+    }
+
+    @Override
+    public void outlet(boolean any) {
+        outlet = any;
     }
 
     // ---- saved ----
