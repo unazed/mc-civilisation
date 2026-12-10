@@ -1830,6 +1830,8 @@
   "item.concord.barrel": "Empty Barrel",
   "item.concord.full_barrel": "Barrel of %s",
   "item.concord.full_barrel.tip": "%s L, about %s kg",
+  "item.concord.part_barrel": "Barrel of %s (part-filled)",
+  "item.concord.part_barrel.tip": "%s / %s L, about %s kg: put it back on a barrel stand to finish it",
   "block.concord.barrel_stand": "Barrel Stand",
   "concord.liquid.tip.barrel_stand": "Set against a stockpile's container (or any container): fills empty barrels from the pipes and puts them back full, or empties full ones into the pipes. Sneak-use it with the wrench to switch; the wrench on a face sets its store that way",
   "concord.barrel_stand.filling": "Filling barrels",

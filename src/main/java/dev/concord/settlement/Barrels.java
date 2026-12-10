@@ -43,6 +43,26 @@ public final class Barrels {
         return LIQUIDS.contains(f) ? f : null;
     }
 
+    /**
+     * What's in a barrel stack (kg): a part-filled one (off a stand broken mid-barrel) says so in its
+     * data, else full. A part-filled barrel has data of its own, so it doesn't stack with full ones.
+     */
+    public static double kgIn(ItemStack stack, String fluid) {
+        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        return data != null && data.contains("kg") ? data.copyTag().getDouble("kg") : kg(fluid);
+    }
+
+    /** A barrel of a liquid holding so much (kg): full, or part-filled with its amount in its data. */
+    public static ItemStack stack(String fluid, double held) {
+        ItemStack out = new ItemStack(item(id(fluid)));
+        if (held < kg(fluid) - 0.01) {
+            net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+            t.putDouble("kg", held);
+            out.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(t));
+        }
+        return out;
+    }
+
     public static Item item(String id) {
         return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
     }

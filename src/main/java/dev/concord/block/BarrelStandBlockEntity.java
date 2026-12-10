@@ -101,25 +101,26 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
         setChanged();
     }
 
-    /** A barrel put on by hand (full or empty): false if it has one. */
-    public boolean load(String item) {
+    /** A barrel put on by hand (full, part-filled or empty): false if it has one. */
+    public boolean load(ItemStack stack) {
         if (barrel) return false;
+        String item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         String f = Barrels.fluidOf(item);
         if (f == null && !item.equals(Barrels.EMPTY)) return false;
         barrel = true;
         fluid = f == null ? "" : f;
-        kg = f == null ? 0 : Barrels.kg(f);
+        kg = f == null ? 0 : Barrels.kgIn(stack, f);
         if (f != null) last = f;
         next = 0;
         changed();
         return true;
     }
 
-    /** What to give back if it's broken: its barrel, full if it was, else empty (part-filled, the liquid's lost). */
+    /** What to give back if it's broken: its barrel with what's in it (part-filled, it says how much). */
     public ItemStack dropped() {
         if (!barrel) return ItemStack.EMPTY;
-        boolean full = !fluid.isEmpty() && kg >= Barrels.kg(fluid) - 0.01;
-        return new ItemStack(Barrels.item(full ? Barrels.id(fluid) : Barrels.EMPTY));
+        if (fluid.isEmpty() || kg <= 0.01) return new ItemStack(Barrels.item(Barrels.EMPTY));
+        return Barrels.stack(fluid, kg);
     }
 
     /** Once a second: a full barrel off (filling) or an empty one (emptying), and the next one on, from its store. */
@@ -155,6 +156,7 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
             barrel = true;
         } else {
             String got = null;
+            double gotKg = 0;
             java.util.List<String> order = new java.util.ArrayList<>();
             if (!last.isEmpty()) order.add(last);
             else {
@@ -162,8 +164,10 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
                 order.addAll(Barrels.LIQUIDS);
             }
             for (String f : order) {
-                if (!store.take(Barrels.id(f)).isEmpty()) {
+                ItemStack taken = store.take(Barrels.id(f));
+                if (!taken.isEmpty()) {
                     got = f;
+                    gotKg = Barrels.kgIn(taken, f); // a part-filled one from a plain chest holds what it says
                     break;
                 }
             }
@@ -174,7 +178,7 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
             barrel = true;
             fluid = got;
             last = got;
-            kg = Barrels.kg(got);
+            kg = gotKg;
         }
         waiting = "";
         changed();

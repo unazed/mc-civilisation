@@ -114,7 +114,7 @@ public class BarrelStandBlock extends BaseEntityBlock implements Wrenchable {
         String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         if (!id.equals(Barrels.EMPTY) && Barrels.fluidOf(id) == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level.isClientSide) return ItemInteractionResult.SUCCESS;
-        if (level.getBlockEntity(pos) instanceof BarrelStandBlockEntity be && be.load(id)) {
+        if (level.getBlockEntity(pos) instanceof BarrelStandBlockEntity be && be.load(stack)) {
             if (!player.getAbilities().instabuild) stack.shrink(1);
             return ItemInteractionResult.CONSUME;
         }

@@ -263,7 +263,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   It looks to its store once a second, every five while it's waiting on one. A barrel loaded or
   taken off rebuilds its network (emptying, its fluid is the barrel's). The wrench sets its side
   and sneak-used switches; a barrel in hand puts one on; used, it says what it's doing. Broken, it
-  drops its barrel (a part-filled one's liquid is lost). Game test:
+  drops its barrel with what's in it: a part-filled one keeps its amount in its data
+  (`Barrels.stack`, `kgIn`), so it doesn't stack with full ones and is for putting back on a stand by hand. Game test:
   `LiquidTests.aBarrelStandFillsAndEmptiesBarrels`.
 
 ## Known gaps
