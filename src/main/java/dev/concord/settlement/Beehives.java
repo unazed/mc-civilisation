@@ -527,7 +527,13 @@ public final class Beehives {
         level.removeBlock(at, false);
         forget(level, top);
         if (give <= 0) return List.of();
-        Economy.made(level.getServer(), s, top, COKE, give, ticks);
+        // The collier's hours shared over all the oven made, by mass: its coke, and what its offtakes piped off.
+        Economy.made(level.getServer(), s, top, COKE, give, give * Coking.COKE_KG);
+        if (k != null) {
+            double[] p = k.takePiped();
+            String[] what = {Economy.fluid(dev.concord.sim.flows.Fluid.TAR.name()), Economy.fluid("liquor"), Economy.fluid(dev.concord.sim.flows.Fluid.COAL_GAS.name())};
+            for (int i = 0; i < what.length; i++) Economy.made(level.getServer(), s, top, what[i], p[i], p[i]);
+        }
         List<ItemStack> out = new ArrayList<>();
         for (int left = give; left > 0; left -= 64) out.add(new ItemStack(coke(), Math.min(64, left)));
         return out;

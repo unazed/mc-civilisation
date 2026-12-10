@@ -1,0 +1,6 @@
+{
+  "parent": "concord:block/barrel_stand",
+  "textures": {
+    "mark": "concord:block/barrel_stand_mark_out"
+  }
+}

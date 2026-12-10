@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "facing=north,filling=true": {
+      "model": "concord:block/barrel_stand"
+    },
+    "facing=north,filling=false": {
+      "model": "concord:block/barrel_stand_emptying"
+    },
+    "facing=east,filling=true": {
+      "model": "concord:block/barrel_stand",
+      "y": 90
+    },
+    "facing=east,filling=false": {
+      "model": "concord:block/barrel_stand_emptying",
+      "y": 90
+    },
+    "facing=south,filling=true": {
+      "model": "concord:block/barrel_stand",
+      "y": 180
+    },
+    "facing=south,filling=false": {
+      "model": "concord:block/barrel_stand_emptying",
+      "y": 180
+    },
+    "facing=west,filling=true": {
+      "model": "concord:block/barrel_stand",
+      "y": 270
+    },
+    "facing=west,filling=false": {
+      "model": "concord:block/barrel_stand_emptying",
+      "y": 270
+    },
+    "facing=up,filling=true": {
+      "model": "concord:block/barrel_stand",
+      "x": 270
+    },
+    "facing=up,filling=false": {
+      "model": "concord:block/barrel_stand_emptying",
+      "x": 270
+    },
+    "facing=down,filling=true": {
+      "model": "concord:block/barrel_stand",
+      "x": 90
+    },
+    "facing=down,filling=false": {
+      "model": "concord:block/barrel_stand_emptying",
+      "x": 90
+    }
+  }
+}

@@ -1,0 +1,252 @@
+package dev.concord.block;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.settlement.Barrels;
+import dev.concord.sim.flows.Cells;
+import dev.concord.sim.flows.Feed;
+import dev.concord.sim.flows.PipeFlood;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * A barrel stand: a barrel on a cradle with a tap, between the pipes and a store (a stockpile's
+ * container, or any container) it's set against. Filling, it takes an empty barrel from the store,
+ * fills it from the pipes (a sink of whatever liquid they carry) and puts the full one back; emptying,
+ * it takes a full barrel (of what it last emptied, else the first it finds), lets it into the pipes
+ * (a source, at the foot of what's in it) and puts the empty back. It runs by itself: no one's work.
+ */
+public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed {
+    /** Its tap at most (kg/s). */
+    public static final double MOST = 1;
+    /** A barrel's footprint (m²): what it holds stands this much over its tap. */
+    private static final double AREA = 0.28;
+    /** How often it looks to its store when it's waiting on one (ticks). */
+    private static final long WAIT = 100;
+
+    private boolean barrel;
+    /** What's in its barrel ("" for nothing yet), how much (kg), and what it last emptied. */
+    private String fluid = "", last = "";
+    private double kg;
+    /** Its network's fluid, as last seen. */
+    private String network = "";
+    /** Why it's waiting, as a key ("" for not). */
+    private String waiting = "";
+    private long next;
+
+    public BarrelStandBlockEntity(BlockPos pos, BlockState state) {
+        super(ConcordRegistry.BARREL_STAND_ENTITY.get(), pos, state);
+    }
+
+    public boolean filling() {
+        return BarrelStandBlock.filling(getBlockState());
+    }
+
+    public boolean hasBarrel() {
+        return barrel;
+    }
+
+    public String fluid() {
+        return fluid;
+    }
+
+    public double kg() {
+        return kg;
+    }
+
+    public String waiting() {
+        return waiting;
+    }
+
+    /** Before a network's step: what it carries. */
+    public void network(String fluid) {
+        network = fluid;
+    }
+
+    /** What it'll take this tick at most (kg/s): filling, a barrel with room, of what the pipes carry. */
+    public double takes(String netFluid) {
+        if (!filling() || !barrel || !Barrels.LIQUIDS.contains(netFluid) || !(fluid.isEmpty() || fluid.equals(netFluid))) return 0;
+        return Math.min(MOST, Math.max(0, Barrels.kg(netFluid) - kg) / 0.05);
+    }
+
+    /** Emptying, a barrel of what the pipes carry with something in it. */
+    public boolean gives(String netFluid) {
+        return !filling() && barrel && fluid.equals(netFluid) && kg > 0.01;
+    }
+
+    /** Pascals over its tap: what's in its barrel standing over it. */
+    public double head() {
+        return kg * dev.concord.sim.flows.Fluid.G / AREA;
+    }
+
+    /** After a network's step: what went through its tap this tick (kg/s), in or out. */
+    public void flowed(String netFluid, double kgPerSecond) {
+        double d = Math.max(0, kgPerSecond) * 0.05;
+        if (d <= 0) return;
+        if (filling()) {
+            if (fluid.isEmpty()) fluid = netFluid;
+            kg = Math.min(Barrels.kg(fluid), kg + d);
+        } else {
+            kg = Math.max(0, kg - d);
+        }
+        setChanged();
+    }
+
+    /** A barrel put on by hand (full or empty): false if it has one. */
+    public boolean load(String item) {
+        if (barrel) return false;
+        String f = Barrels.fluidOf(item);
+        if (f == null && !item.equals(Barrels.EMPTY)) return false;
+        barrel = true;
+        fluid = f == null ? "" : f;
+        kg = f == null ? 0 : Barrels.kg(f);
+        if (f != null) last = f;
+        next = 0;
+        changed();
+        return true;
+    }
+
+    /** What to give back if it's broken: its barrel, full if it was, else empty (part-filled, the liquid's lost). */
+    public ItemStack dropped() {
+        if (!barrel) return ItemStack.EMPTY;
+        boolean full = !fluid.isEmpty() && kg >= Barrels.kg(fluid) - 0.01;
+        return new ItemStack(Barrels.item(full ? Barrels.id(fluid) : Barrels.EMPTY));
+    }
+
+    /** Once a second: a full barrel off (filling) or an empty one (emptying), and the next one on, from its store. */
+    public void serverTick() {
+        if (!(level instanceof ServerLevel sl) || sl.getGameTime() < next) return;
+        next = sl.getGameTime() + 20;
+        boolean fill = filling();
+        if (barrel) {
+            boolean done = fill ? !fluid.isEmpty() && kg >= Barrels.kg(fluid) - 0.01 : kg <= 0.01;
+            if (!done) {
+                waiting = "";
+                return;
+            }
+            Barrels.Store store = store(sl);
+            if (store == null) return;
+            ItemStack left = store.put(new ItemStack(Barrels.item(fill ? Barrels.id(fluid) : Barrels.EMPTY)));
+            if (!left.isEmpty()) {
+                wait("full", sl);
+                return;
+            }
+            barrel = false;
+            fluid = "";
+            kg = 0;
+            changed();
+        }
+        Barrels.Store store = store(sl);
+        if (store == null) return;
+        if (fill) {
+            if (store.take(Barrels.EMPTY).isEmpty()) {
+                wait("no_empty", sl);
+                return;
+            }
+            barrel = true;
+        } else {
+            String got = null;
+            java.util.List<String> order = new java.util.ArrayList<>();
+            if (!last.isEmpty()) order.add(last);
+            else {
+                if (Barrels.LIQUIDS.contains(network)) order.add(network);
+                order.addAll(Barrels.LIQUIDS);
+            }
+            for (String f : order) {
+                if (!store.take(Barrels.id(f)).isEmpty()) {
+                    got = f;
+                    break;
+                }
+            }
+            if (got == null) {
+                wait("no_full", sl);
+                return;
+            }
+            barrel = true;
+            fluid = got;
+            last = got;
+            kg = Barrels.kg(got);
+        }
+        waiting = "";
+        changed();
+    }
+
+    private Barrels.Store store(ServerLevel sl) {
+        Barrels.Store s = Barrels.store(sl, worldPosition.relative(getBlockState().getValue(BarrelStandBlock.FACING)));
+        if (s == null) wait("no_store", sl);
+        return s;
+    }
+
+    private void wait(String why, ServerLevel sl) {
+        waiting = why;
+        next = sl.getGameTime() + WAIT;
+        setChanged();
+    }
+
+    /** Its barrel came or went, or changed what it holds: the pipes see it afresh (emptying, it's a source of what's in it). */
+    private void changed() {
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            dev.concord.liquid.Liquids.changed(level, worldPosition);
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    // ---- in the pipes ----
+
+    @Override
+    public PipeFlood.At at() {
+        int sides = Cells.ALL & ~(1 << getBlockState().getValue(BarrelStandBlock.FACING).ordinal());
+        return PipeFlood.At.feed(!filling() && barrel ? fluid : "", sides);
+    }
+
+    @Override
+    public Feed feed() {
+        return new Feed(!filling(), MOST, 0, dev.concord.sim.flows.Fluid.AMBIENT, null);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide) dev.concord.liquid.Liquids.add(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide) dev.concord.liquid.Liquids.remove(level, worldPosition);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putBoolean("barrel", barrel);
+        tag.putString("fluid", fluid);
+        tag.putString("last", last);
+        tag.putDouble("kg", kg);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        barrel = tag.getBoolean("barrel");
+        fluid = tag.getString("fluid");
+        last = tag.getString("last");
+        kg = tag.getDouble("kg");
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+}

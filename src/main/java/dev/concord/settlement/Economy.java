@@ -205,12 +205,27 @@ public final class Economy {
      * A workshop's machines made so many of a product (flour milled, bread baked). The standard
      * work behind them is their share of the workers' hours, as a harvest's load is of a farm's.
      */
-    public static void made(MinecraftServer server, Settlement s, BlockPos workshop, String item, int units, double work) {
+    public static void made(MinecraftServer server, Settlement s, BlockPos workshop, String item, double units, double work) {
         if (units <= 0) return;
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(workshop.asLong(), k -> new FarmDay());
         double[] c = f.crops.computeIfAbsent(item, k -> new double[2]);
         c[0] += work;
         c[1] += units;
+    }
+
+    /** A liquid as a good in the labour books (kg): "fluid:" and its id. */
+    public static String fluid(String id) {
+        return "fluid:" + id;
+    }
+
+    /**
+     * Something made at a structure, whoever owns its claim (by mass where a structure makes several
+     * things at once: its hours are shared out by the weights given).
+     */
+    public static void madeAt(ServerLevel level, BlockPos at, String item, double units, double weight) {
+        if (units <= 0) return;
+        ConcordData.get(level.getServer()).claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(at))
+                .ifPresent(s -> made(level.getServer(), s, at, item, units, weight));
     }
 
     /** A crop was harvested at a farm (its drops as they fell: they're in hands or on their way, not yet in the stockpiles). */
@@ -731,6 +746,20 @@ public final class Economy {
         @Override
         public LabourValue.Process process(String id) {
             dev.concord.sim.Baking.Rules r = dev.concord.settlement.Processes.baking();
+            // A barrel: its wood and hoops (made at the Workbench, no one's hours); a full one, its liquid by the kg and the barrel.
+            if (id.equals(Barrels.EMPTY)) {
+                return new LabourValue.Process(0, List.of(new LabourValue.Input(List.of("minecraft:oak_planks", "minecraft:spruce_planks", "minecraft:birch_planks"), 6),
+                        new LabourValue.Input(List.of("minecraft:iron_ingot"), 1)));
+            }
+            String full = Barrels.fluidOf(id);
+            if (full != null) {
+                return new LabourValue.Process(0, List.of(new LabourValue.Input(List.of(fluid(full)), Barrels.kg(full)),
+                        new LabourValue.Input(List.of(Barrels.EMPTY), 1)));
+            }
+            // A still's cuts and pitch: the tar that went into them, kg for kg, and the stillmen's hours (none for one running itself).
+            if (id.equals(dev.concord.settlement.TarStills.PITCH) || (id.startsWith("fluid:") && dev.concord.sim.TarStill.CUTS.contains(id.substring(6)))) {
+                return new LabourValue.Process(0, List.of(new LabourValue.Input(List.of(fluid(dev.concord.sim.flows.Fluid.TAR.name())), 1)));
+            }
             if (id.equals(FLOUR)) {
                 return new LabourValue.Process(r.millTicks() / 1000.0, List.of(new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.WHEAT)), 1)));
             }
@@ -751,6 +780,7 @@ public final class Economy {
         /** Food nobody here made is worth a base value by its full nutrition (so cooking can't make it cheaper). */
         @Override
         public double base(String id) {
+            if (id.startsWith("fluid:")) return 0; // a liquid no one's work is behind (water from a well, tar from a test source) costs nothing
             if (!edible(id)) return ConcordConfig.BASE_ITEM_HOURS.get();
             var food = new ItemStack(item(id)).get(net.minecraft.core.component.DataComponents.FOOD);
             return food.nutrition() / mealPoints() * ConcordConfig.BASE_MEAL_HOURS.get();

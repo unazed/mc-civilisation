@@ -134,6 +134,29 @@ changed into `src/main/resources/assets/concord/textures`.
   nothing is green, and the item's edge is clear. The sheet `_still.png` has every face, the item beside vanilla's
   coal and charcoal and the coke, each block traced, the train on a firebrick floor from both sides (firebox, pot,
   worm, receivers, bay) and receivers stacked.
+- `tools/textures/barrel.py`: the barrels' item icons and the barrel stand, with their models and blockstate
+  (written by the script into a folder that mirrors `assets/concord`, so copy them too). The icons are a 150 L
+  barrel standing, seen a little from above, cast a ray per pixel at a solid of revolution (bulged staves, the
+  head sunk inside its chime): blocks.py's oak staves, each its own tone, a dark joint between them; two hoops in
+  pump.py's iron, lit along their tops; the head dark inside a lit ring of stave ends. The empty `barrel` has its
+  bunghole open; each full one (`<liquid>_barrel`) is bunged and painted round its bilge in its liquid's colour
+  (`LIQUIDS`, a ramp a line: water blue, tar near black with a grey sheen, light oil pale straw, carbolic oil
+  amber, creosote dark brown-red, anthracene oil greenish brown; near still.py's `CUTS` but pushed apart to tell
+  at a glance), so a new liquid is one line. The stand is built facing north (its store): a barrel lying along z
+  on two dark oak saddles (blocks.py's DARKWOOD) with stepped chocks, its round seven boxes that never overlap,
+  its back head north and a brass tap low on the front head. Faces read their textures by where they sit
+  (engine.py's pos_uv; the back head as vanilla reads north, so its light stays top left): `barrel_stand_head`
+  (a ring of stave ends round three boards, shaded under the ring), `_staves_side` (u = z), `_staves_top` (with
+  a bung) and `_staves_bottom`, `_cradle` (grain along x), `_cradle_end`, `_brass` (a four-quarter atlas). The
+  front saddle's face is `#mark`: `_mark_in`, a green triangle pointing up into the barrel (filling: the pipes
+  are its inlet), or `_mark_out`, orange pointing down (emptying), the pump's colours and meaning;
+  `barrel_stand_emptying` is the model with the other mark. The blockstate turns north to `facing` (y for the
+  sides, x 270 up, x 90 down, so the barrel stands on end with the cradle at its side). The item is the block
+  model turned half round in the gui so the tap shows. `check()` asserts the back head meets `facing` in all
+  twelve states, the marks' colours, every texture named is written, and the icons keep clear of the slot's
+  edge and of green and orange. The sheet `_barrel.png` has the icons at 8x and in a slot at 4x, 2x and 1x beside
+  vanilla's bucket, water bucket and cauldron, the block textures, all twelve states traced from the south east,
+  the filling ones from below, three stands against vanilla barrels, and the item.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.

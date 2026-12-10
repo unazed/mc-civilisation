@@ -609,6 +609,20 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> PITCH_BAY_ITEM = ITEMS.registerSimpleBlockItem("pitch_bay", PITCH_BAY);
     /** Coal-tar pitch, set in a still's pitch bay. */
     public static final DeferredItem<Item> PITCH = ITEMS.register("pitch", () -> new Item(new Item.Properties()));
+    /** An empty barrel, and one full of each liquid that goes in barrels (settlement/Barrels). */
+    public static final DeferredItem<Item> BARREL = ITEMS.register("barrel", () -> new Item(new Item.Properties().stacksTo(16)));
+    public static final java.util.Map<String, DeferredItem<Item>> FULL_BARRELS = new java.util.LinkedHashMap<>();
+
+    static {
+        for (String f : dev.concord.settlement.Barrels.LIQUIDS) {
+            FULL_BARRELS.put(f, ITEMS.register(f + "_barrel", () -> new dev.concord.item.BarrelItem(f, new Item.Properties().stacksTo(4))));
+        }
+    }
+
+    /** A barrel stand: fills barrels from the pipes, or empties them into them, to and from the store it's set against. */
+    public static final DeferredBlock<dev.concord.block.BarrelStandBlock> BARREL_STAND = BLOCKS.register("barrel_stand",
+            () -> new dev.concord.block.BarrelStandBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f).sound(SoundType.WOOD).noOcclusion()));
+    public static final DeferredItem<BlockItem> BARREL_STAND_ITEM = ITEMS.registerSimpleBlockItem("barrel_stand", BARREL_STAND);
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
@@ -724,6 +738,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.PUMP_ITEM);
                         out.accept(ConcordRegistry.CHECK_VALVE_ITEM);
                         out.accept(ConcordRegistry.STOP_VALVE_ITEM);
+                        out.accept(ConcordRegistry.BARREL_STAND_ITEM);
                         out.accept(ConcordRegistry.WELL_ITEM);
                         out.accept(ConcordRegistry.BOILER_ITEM);
                         out.accept(ConcordRegistry.BOILER_SHELL_ITEM);
@@ -792,6 +807,8 @@ public final class ConcordRegistry {
                         MINERALS.values().forEach(out::accept);
                         out.accept(COKE);
                         out.accept(PITCH);
+                        out.accept(BARREL);
+                        FULL_BARRELS.values().forEach(out::accept);
                         out.accept(FIREBRICK);
                         CRUSHED.values().forEach(out::accept);
                     })
@@ -942,6 +959,10 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.StillWormBlockEntity>> STILL_WORM_ENTITY =
             BLOCK_ENTITIES.register("still_worm", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.StillWormBlockEntity::new, STILL_WORM.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BarrelStandBlockEntity>> BARREL_STAND_ENTITY =
+            BLOCK_ENTITIES.register("barrel_stand", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.BarrelStandBlockEntity::new, BARREL_STAND.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.StillReceiverBlockEntity>> STILL_RECEIVER_ENTITY =
             BLOCK_ENTITIES.register("still_receiver", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder

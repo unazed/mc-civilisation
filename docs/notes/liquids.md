@@ -251,6 +251,21 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   receivers); `ByProductPorts` and `StillPorts` set them each tick (charcoal.md, steam.md). A
   receiver gives its cut at the foot of what it holds (a metre square).
 
+## Barrels (2026-12-10)
+
+- The barrel stand (`BarrelStandBlock(Entity)`, Plumbing): set against a container (`facing`), a
+  feed on its other sides (`BarrelPorts`). Filling (`filling`), it takes an empty barrel from the
+  store, is a sink of what the pipes carry until the barrel's full, then puts the full one back.
+  Emptying, it takes a full barrel (of what it last emptied, else the network's liquid, else any)
+  and is a source of it at the foot of what's in it (0.28 m²), then puts the empty back. 1 kg/s at
+  most. The store is the stockpile the container lines (`Barrels.store`: through `Stockpile.insert`
+  and `extract`, so filters hold, and what's taken counts as used), else the container on its own.
+  It looks to its store once a second, every five while it's waiting on one. A barrel loaded or
+  taken off rebuilds its network (emptying, its fluid is the barrel's). The wrench sets its side
+  and sneak-used switches; a barrel in hand puts one on; used, it says what it's doing. Broken, it
+  drops its barrel (a part-filled one's liquid is lost). Game test:
+  `LiquidTests.aBarrelStandFillsAndEmptiesBarrels`.
+
 ## Known gaps
 
 - A drained store takes real-world days to refill at these numbers.

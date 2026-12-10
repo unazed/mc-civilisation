@@ -293,6 +293,12 @@ public final class Stockpile {
     // ---- changes ----
 
     /** Stores as much of the stack as fits, in containers already holding it first, then free ones. Returns what's left. */
+    /** Whether a container is one of its own. */
+    public boolean contains(BlockPos container) {
+        for (Slot s : slots) if (s.pos.equals(container)) return true;
+        return false;
+    }
+
     public ItemStack insert(ItemStack stack) {
         ItemStack left = stack.copy();
         for (Slot s : slots) {

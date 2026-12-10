@@ -10,6 +10,19 @@
   worked.
 - Value = colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of
   cover, on stock averaged over about 24 h).
+- Joint products share their structure's hours by mass (the owner's rule, 2026-12-10): a coke oven's
+  collier's hours over its coke and what its offtakes piped off (tar, liquor, coal gas, counted as it
+  goes and logged when the oven's drawn: `BeehiveOvenBlockEntity.takePiped`); a still's stillmen's
+  over the cuts caught and the pitch drawn (`Economy.madeAt`, by the claim's owner). Liquids are goods
+  in the labour books as "fluid:" and their id, by the kg (`Economy.fluid`); one no one's work is
+  behind costs nothing (base 0). A cut or pitch is a process of its own kg of tar and no standard
+  hours, so a still running itself adds nothing but the tar: automation makes things cheap, on
+  purpose.
+- Barrels (`settlement/Barrels`): 150 L; an empty barrel (`concord:barrel`, two from the Workbench,
+  no one's hours) and one item a liquid that goes in barrels (`concord:creosote_barrel`, generated
+  from `Barrels.LIQUIDS` at registration, so a data-pack liquid gets none). A full barrel's value is
+  its liquid by the kg and the empty barrel. Filled and emptied at a barrel stand (liquids.md),
+  which counts as running itself.
 - Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
 - Loyalty = 30·food + 25·housing + 25·pay + 10·work + 4·water + 6 (pending amenities). A score is
   only made from `Loyalty.Factors` (pure, `LoyaltyTest`), and the game gathers a villager's factors

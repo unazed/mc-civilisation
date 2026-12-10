@@ -39,6 +39,8 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
     /** A by-product oven's: its offtakes and heating walls; heat its heating walls gave its walls this second (W); raw gas its offtakes let out this second (kg/s, summed over ticks) and the second before's. */
     private int offtakes, heaters;
     private double given, offtook, offtaken;
+    /** What its offtakes have let out this burn (kg): tar, liquor (ammonia and water) and gas, for the labour books when it's drawn. */
+    private final double[] piped = new double[3];
     private final Readings readings = new Readings(4);
 
     public BeehiveOvenBlockEntity(BlockPos pos, BlockState state) {
@@ -107,7 +109,21 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
 
     /** After a network's step: raw gas an offtake let out this tick (kg/s). */
     public void offtook(double kgPerSecond) {
-        offtook += Math.max(0, kgPerSecond) * 0.05;
+        double kg = Math.max(0, kgPerSecond) * 0.05;
+        offtook += kg;
+        double[] r = kg > 0 ? raw() : null;
+        if (r == null) return;
+        piped[0] += kg * r[1];
+        piped[1] += kg * (r[2] + r[3]);
+        piped[2] += kg * Math.max(0, 1 - r[1] - r[2] - r[3]);
+    }
+
+    /** What its offtakes let out since this was last asked (kg of tar, liquor, gas), forgotten once asked. */
+    public double[] takePiped() {
+        double[] out = piped.clone();
+        java.util.Arrays.fill(piped, 0);
+        setChanged();
+        return out;
     }
 
     /** Raw gas its offtakes let out last second (kg/s): what's made and what's flared is raw()'s less this. */
@@ -318,6 +334,7 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         tag.putDouble("depth", burn.depth);
         tag.putDouble("coked", burn.coked);
         tag.putBoolean("quenched", burn.quenched);
+        tag.put("piped", new net.minecraft.nbt.LongArrayTag(java.util.Arrays.stream(piped).mapToLong(Double::doubleToRawLongBits).toArray()));
     }
 
     @Override
@@ -338,5 +355,7 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         burn.depth = tag.contains("depth") ? tag.getDouble("depth") : 1;
         burn.coked = tag.getDouble("coked");
         burn.quenched = tag.getBoolean("quenched");
+        long[] p = tag.getLongArray("piped");
+        for (int i = 0; i < Math.min(p.length, piped.length); i++) piped[i] = Double.longBitsToDouble(p[i]);
     }
 }

@@ -137,8 +137,12 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
     /** Pitch drawn into its bays (hot enough to run): true if it all went, and the pot's empty for its next charge. */
     public boolean draw(java.util.List<PitchBayBlockEntity> bays) {
         if (batch.charge <= 0 || batch.kelvin < TarStill.PITCH_RUNS) return false;
-        double left = batch.left();
+        double before = batch.left(), left = before;
         for (PitchBayBlockEntity b : bays) left -= b.fill(left, batch.kelvin);
+        if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+            double went = before - Math.max(0, left);
+            dev.concord.settlement.Economy.madeAt(sl, worldPosition, dev.concord.settlement.TarStills.PITCH, went, went);
+        }
         if (left > 0.5) {
             // Some went: what's left stays, a smaller pot of pitch.
             batch.over = batch.charge - left;
@@ -228,10 +232,17 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         for (StillWormBlockEntity worm : seen.worms()) worm.want(distilling ? StillWormBlockEntity.MOST / seen.worms().size() : 0);
         // Into the receiver it's turned to; with none, or it full, it runs on the ground.
         double run = condensed * seconds;
+        double caught = 0;
         for (StillReceiverBlockEntity r : seen.receivers()) {
             if (run <= 1e-9) break;
-            if (r.fluid().equals(TarStill.CUTS.get(runoff))) run -= r.fill(run, TarStill.DISTILLATE_OUT);
+            if (r.fluid().equals(TarStill.CUTS.get(runoff))) {
+                double got = r.fill(run, TarStill.DISTILLATE_OUT);
+                run -= got;
+                caught += got;
+            }
         }
+        // For the labour books, by mass: what's caught (spilt is lost).
+        dev.concord.settlement.Economy.madeAt(sl, worldPosition, dev.concord.settlement.Economy.fluid(TarStill.CUTS.get(runoff)), caught, caught);
         spilt = run / seconds;
         for (PitchBayBlockEntity b : seen.bays()) b.cool(ambient, seconds);
         // Run by itself: its pitch drawn as soon as its run's over, and charged again once it's empty.

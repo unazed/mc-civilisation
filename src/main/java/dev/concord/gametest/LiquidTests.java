@@ -73,6 +73,34 @@ public final class LiquidTests {
         });
     }
 
+    /**
+     * Two barrel stands against chests: one emptying a barrel of water from its chest into an empty
+     * tank, one filling an empty barrel from its chest out of a full tank.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 800)
+    public static void aBarrelStandFillsAndEmptiesBarrels(GameTestHelper helper) {
+        for (int z : new int[]{1, 4}) {
+            boolean fill = z == 4;
+            Build.tank(helper, new BlockPos(1, 2, z), fill ? 1000 : 0);
+            Build.pipe(helper, new BlockPos(2, 2, z), Direction.WEST, Direction.EAST);
+            helper.setBlock(new BlockPos(3, 2, z), dev.concord.ConcordRegistry.BARREL_STAND.get().defaultBlockState()
+                    .setValue(dev.concord.block.BarrelStandBlock.FACING, Direction.EAST).setValue(dev.concord.block.BarrelStandBlock.FILLING, fill));
+            helper.setBlock(new BlockPos(4, 2, z), net.minecraft.world.level.block.Blocks.CHEST);
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(new BlockPos(4, 2, z));
+            chest.setItem(0, new net.minecraft.world.item.ItemStack(fill ? dev.concord.ConcordRegistry.BARREL.get()
+                    : dev.concord.ConcordRegistry.FULL_BARRELS.get("water").get()));
+        }
+        helper.runAfterDelay(600, () -> {
+            var filling = (dev.concord.block.BarrelStandBlockEntity) helper.getBlockEntity(new BlockPos(3, 2, 4));
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(new BlockPos(4, 2, 1));
+            if (!chest.getItem(0).isEmpty()) helper.fail("the emptying stand left its full barrel in the chest");
+            Build.between(helper, "the tank an emptying stand runs into", Build.water(helper, new BlockPos(1, 2, 1)), 20, 150);
+            if (!filling.hasBarrel()) helper.fail("the filling stand took no empty barrel");
+            Build.between(helper, "the filling stand's barrel (kg)", filling.kg(), 20, 150);
+            helper.succeed();
+        });
+    }
+
     /** A full tank with a pipe on it that's open only toward the tank: nothing leaves. */
     @GameTest(template = Build.ROOM, timeoutTicks = 200)
     public static void aCappedPipeHoldsItsWater(GameTestHelper helper) {
