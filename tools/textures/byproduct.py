@@ -506,7 +506,10 @@ def models():
         'side': 'concord:block/offtake_side', 'top': 'concord:block/offtake_top',
         'bottom': 'concord:block/offtake_bottom'}}
     out['models/item/offtake.json'] = {'parent': 'concord:block/offtake'}
-    out['blockstates/offtake.json'] = {'variants': {'': {'model': 'concord:block/offtake'}}}
+    # It faces (OfftakeBlock.FACING): its top's opening turned to face out of the chamber.
+    turns = {'up': {}, 'down': {'x': 180}, 'north': {'x': 90}, 'south': {'x': 90, 'y': 180},
+             'east': {'x': 90, 'y': 90}, 'west': {'x': 90, 'y': 270}}
+    out['blockstates/offtake.json'] = {'variants': {f'facing={f}': {'model': 'concord:block/offtake', **r} for f, r in turns.items()}}
     for name in ('heating_wall', 'heating_wall_lit'):
         out[f'models/block/{name}.json'] = {'parent': 'minecraft:block/cube_all',
                                             'textures': {'all': f'concord:block/{name}'}}

@@ -113,8 +113,7 @@ changed into `src/main/resources/assets/concord/textures`.
   `_byproduct.png` traces each block, offtakes in a firebrick roof with a stand-in pipe, a row of burners
   alternately lit, gas outlets on a condenser shell's side, top and end, the hotwell over a tar tap, the outlet
   facing every way from both sides, gas burners alternately lit, and a tar still on a lit gas burner beside one on
-  a lit firebox. The script's offtake blockstate is older than the one in the assets (which has `facing`): don't
-  copy that one.
+  a lit firebox. The offtake's blockstate turns its model to each `facing`.
 - `tools/textures/still.py`: the tar still's blocks and pitch, with their models, blockstates and item models
   (written by the script into a folder that mirrors `assets/concord`, so copy them too). All are `cube_bottom_top`.
   The pot (`tar_still`) is a controller (blocks.py's frame, brackets and plaque, its emblem a pot still with its
