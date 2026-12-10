@@ -159,11 +159,11 @@ public final class Kiln {
     /** Charcoal an item is (kg): the fuel table's. */
     public static final double CHARCOAL_KG = 0.5;
     /**
-     * Carbonising: the share of the dry wood left a second at T0 (1/240: a charge carbonised in under a
+     * Carbonising: the share of the dry wood left a second at T0 (1/120: a charge carbonised in under a
      * game day at 450 °C; softened from days, so a burn is about a day and a half from lighting to
      * opening), rising with temperature as E/R; nothing under FROM (250 °C).
      */
-    private static final double RATE = 1 / 240.0, T0 = 723.15, E_R = 8_000, FROM = 523.15;
+    private static final double RATE = 1 / 120.0, T0 = 723.15, E_R = 8_000, FROM = 523.15;
     /** Heat of the volatiles burning (J/kg: the wood's less the charcoal's share) and the air a kg takes (kg). */
     private static final double VOLATILE_HEAT = 12e6, VOLATILE_AIR = 4;
     /** Dry wood burning in the lit zone (before there are volatiles), and charcoal burning (J/kg, kg of air a kg). */

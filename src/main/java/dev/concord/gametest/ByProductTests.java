@@ -108,4 +108,45 @@ public final class ByProductTests {
             Build.between(helper, "clean gas (°C)", u.state.gasKelvin - 273.15, 10, 120);
         });
     }
+
+    /**
+     * Ten minutes of a sealed charge: all it gave off (its volatiles and water gone) is in an account,
+     * piped off or bled at its offtake, once; and its front goes at the pace the pure rules give. (The
+     * heat step once asked each body's heat twice a second: the burn went twice as fast, and half of
+     * what it gave off was neither piped nor bled.)
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 700)
+    public static void allASealedChargeGivesOffIsPipedOrBled(GameTestHelper helper) {
+        build(helper);
+        var level = helper.getLevel();
+        BlockPos top = helper.absolutePos(TOP);
+        ConcordData data = ConcordData.get(level.getServer());
+        int[] second = {0};
+        double[] bled = {0};
+        helper.runAfterDelay(60, () -> {
+            BeehiveOvenBlockEntity k = helper.getBlockEntity(TOP);
+            k.warm(Coking.IGNITES + 300);
+            Beehives.forget(level, top);
+            String why = Beehives.light(level, data, top);
+            if (why != null) helper.fail("it wouldn't light: " + why);
+        });
+        helper.onEachTick(() -> {
+            BeehiveOvenBlockEntity k = helper.getBlockEntity(TOP);
+            if (level.getGameTime() % 20 != 0 || k.burn().phase != Coking.Phase.BURNING) return;
+            second[0]++;
+            double[] raw = k.raw();
+            if (raw != null) bled[0] += Math.max(0, raw[0] - k.offtaken());
+        });
+        helper.runAfterDelay(20 * 600, () -> {
+            BeehiveOvenBlockEntity k = helper.getBlockEntity(TOP);
+            Coking.Burn b = k.burn();
+            double[] p = k.piped();
+            double gone = b.coal0 * Coking.VOLATILES - b.volatiles + b.water0 - b.water, piped = p[0] + p[1] + p[2];
+            LOG.info("sealed charge test: after {} s {}% coked, {} kg given off: {} piped (tar {}), {} bled",
+                    second[0], Math.round(b.progress() * 100), String.format("%.1f", gone), String.format("%.1f", piped), String.format("%.1f", p[0]), String.format("%.1f", bled[0]));
+            Build.between(helper, "piped and bled, of what it gave off", (piped + bled[0]) / gone, 0.93, 1.07);
+            Build.between(helper, "coked after ten minutes (%)", b.progress() * 100, 60, 90);
+            helper.succeed();
+        });
+    }
 }

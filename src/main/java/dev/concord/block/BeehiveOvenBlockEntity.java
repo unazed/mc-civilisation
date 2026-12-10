@@ -120,6 +120,11 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         piped[2] += kg * Math.max(0, 1 - r[1] - r[2] - r[3]);
     }
 
+    /** What its offtakes have let out so far this burn (kg of tar, liquor, gas). */
+    public double[] piped() {
+        return piped.clone();
+    }
+
     /** What its offtakes let out since this was last asked (kg of tar, liquor, gas), forgotten once asked. */
     public double[] takePiped() {
         double[] out = piped.clone();

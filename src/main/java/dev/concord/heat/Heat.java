@@ -292,11 +292,16 @@ public final class Heat {
         Map<BlockPos, Integer> lossLink = new HashMap<>();
         Map<BlockPos, int[]> shells = new HashMap<>(); // shell node, lining link, shell's loss link
         java.util.List<int[]> contacts = new java.util.ArrayList<>(); // one body's node, the other's, their link
+        // Each body's heat this second, asked once: an oven or kiln steps its burn in heatIn and a heating
+        // wall gives its heat there, so asking again for the readout burnt and gave twice a second.
+        Map<BlockPos, Double> made = new HashMap<>();
         for (var e : bodies.entrySet()) {
             BlockPos p = e.getKey();
             HeatBody b = e.getValue();
             int n = node.get(p);
-            net.heat(n, b.heatIn());
+            double heat = b.heatIn();
+            made.put(p, heat);
+            net.heat(n, heat);
             Room r = room(level, p);
             int air;
             if (r.key == Long.MIN_VALUE) {
@@ -386,7 +391,7 @@ public final class Heat {
         }
         for (var e : bodies.entrySet()) {
             int n = node.get(e.getKey());
-            double in = into.getOrDefault(n, 0.0) + Math.max(0, e.getValue().heatIn());
+            double in = into.getOrDefault(n, 0.0) + Math.max(0, made.getOrDefault(e.getKey(), 0.0));
             int[] sh = shells.get(e.getKey());
             flows.put(e.getKey().asLong(), new double[]{in, net.flow(lossLink.get(e.getKey())) + (sh == null ? 0 : net.flow(sh[2]))});
         }

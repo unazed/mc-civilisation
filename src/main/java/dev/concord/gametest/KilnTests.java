@@ -73,10 +73,11 @@ public final class KilnTests {
                     BURN_AT, Math.round(seen[0]), (int) seen[1], second[0], Math.round(seen[2] * 1000), items);
             // A kiln this small is carbonised before it climbs all the way: it chars hot, and never overshoots.
             Build.between(helper, "its hottest charring (°C)", seen[0], 400, BURN_AT + 80);
-            // 18 logs, 63 kg dry: 27% at 550 °C would be 35, less the wood that heats its walls and dries
-            // it, a bigger share in a small kiln (measured 2026-12-10: 26 at 480 °C at most, sealed after
-            // 1512 s, done 2108 s).
-            Build.between(helper, "charcoal from 18 logs", items, 17, 30);
+            // 18 logs, 63 kg dry: charred near 470 °C about 30% is left, less the wood that heats its walls
+            // and dries it (measured 2026-12-10, once the heat step asked each body's heat once a second
+            // and not twice: 36 at 471 °C at most, sealed after 1780 s, done 2384 s; before, burning its
+            // wood twice a second, 26).
+            Build.between(helper, "charcoal from 18 logs", items, 22, 38);
         });
     }
 }
