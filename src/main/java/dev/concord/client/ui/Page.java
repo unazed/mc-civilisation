@@ -87,10 +87,10 @@ public interface Page {
             while (n < max && o.charAt(n) == s.charAt(n)) n++;
             shared = Math.max(shared, n);
         }
-        if (shared == 0) return font.plainSubstrByWidth(s, Math.max(0, width - font.width(dots))) + dots;
-        // Part at the start of the word where they differ, if there's a space before it.
-        int cut = s.lastIndexOf(' ', Math.min(shared, s.length() - 1));
-        if (cut <= 0) cut = Math.min(shared, s.length() - 1);
+        // Part at the start of the word where they differ: only where a whole word or more is shared
+        // ("Farm" and "Forester's lodge" share an F, which is no reason to cut "F…orester'…").
+        int cut = shared == 0 ? -1 : s.lastIndexOf(' ', Math.min(shared, s.length() - 1));
+        if (cut <= 0) return font.plainSubstrByWidth(s, Math.max(0, width - font.width(dots))) + dots;
         String head = s.substring(0, cut), tail = s.substring(cut);
         int room = width - font.width(dots) - font.width(tail);
         String kept = font.plainSubstrByWidth(head, Math.max(0, room));
