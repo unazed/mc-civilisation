@@ -412,6 +412,32 @@ public final class Beehives {
         return give;
     }
 
+    /**
+     * A shovel through an oven's open door: the coke bed nearest the door raked out, its share of the
+     * coke into the player's hands (or at their feet). Why not (a lang key's last part), or null.
+     */
+    public static String rake(ServerLevel level, BlockPos door, net.minecraft.world.entity.player.Player player) {
+        for (BlockPos top : dev.concord.heat.Heat.bodies(level)) {
+            if (Math.abs(door.getX() - top.getX()) > Kiln.REACH + 1 || Math.abs(door.getZ() - top.getZ()) > Kiln.REACH + 1) continue;
+            BeehiveOvenBlockEntity k = entity(level, top);
+            if (k == null || !doors(level, top).contains(door)) continue;
+            List<BlockPos> beds = coked(level, top);
+            if (beds.isEmpty()) return k.burn().phase == Coking.Phase.BURNING ? "burning" : "empty";
+            beds.sort(Comparator.comparingDouble(p -> p.distSqr(door)));
+            BlockPos bed = beds.get(0);
+            int give = share(level, top, k);
+            level.removeBlock(bed, false);
+            forget(level, top);
+            level.playSound(null, door, net.minecraft.sounds.SoundEvents.GRAVEL_BREAK, net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 0.9f);
+            for (int left = give; left > 0; left -= 64) {
+                ItemStack coke = new ItemStack(coke(), Math.min(64, left));
+                if (!player.getInventory().add(coke)) player.drop(coke, false);
+            }
+            return null;
+        }
+        return "no_oven";
+    }
+
     /** A coke bed broken by hand: its share of the coke, dropped where it was. */
     public static void brokenByHand(ServerLevel level, BlockPos bed) {
         BlockPos top = owner(level, bed);

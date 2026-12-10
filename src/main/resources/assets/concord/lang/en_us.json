@@ -1750,7 +1750,7 @@
   "concord.screen.beehive.state.catching": "Catching",
   "concord.screen.beehive.state.coking": "Coking",
   "concord.screen.beehive.state.to_quench": "Done: quench and draw it",
-  "concord.screen.beehive.state.to_draw": "Done: open the door and draw the coke",
+  "concord.screen.beehive.state.to_draw": "Done: open the door and rake the coke out with a shovel",
   "concord.screen.beehive.state.charging": "Charging",
   "concord.screen.beehive.state.out": "Gone out: ready to light again",
   "concord.screen.beehive.state.open": "Open to the air at %s place(s)",
@@ -1790,5 +1790,9 @@
   "concord.heat.series.beehive_inside": "Inside",
   "concord.heat.series.beehive_walls": "Walls",
   "concord.heat.series.beehive_air": "Air",
-  "concord.mark.beehive": "A beehive oven is its chamber: there's nothing to mark."
+  "concord.mark.beehive": "A beehive oven is its chamber: there's nothing to mark.",
+  "concord.beehive.rake.shut": "Open the door first.",
+  "concord.beehive.rake.burning": "It's still coking.",
+  "concord.beehive.rake.empty": "There's no coke in it.",
+  "concord.beehive.rake.no_oven": "This door isn't on a working oven (facing out, low in its wall)."
 }

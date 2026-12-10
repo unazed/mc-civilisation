@@ -57,6 +57,26 @@ public class BeehiveDoorBlock extends Block implements EntityBlock, Wrenchable {
         return new BeehiveDoorBlockEntity(pos, state);
     }
 
+    /** A shovel through the open door rakes out the coke bed nearest it (Beehives.rake). */
+    @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                                                  Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (!stack.is(net.minecraft.tags.ItemTags.SHOVELS)) return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (level.isClientSide) return net.minecraft.world.ItemInteractionResult.SUCCESS;
+        if (!state.getValue(OPEN)) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("concord.beehive.rake.shut"), true);
+            return net.minecraft.world.ItemInteractionResult.FAIL;
+        }
+        if (!(level instanceof ServerLevel sl)) return net.minecraft.world.ItemInteractionResult.FAIL;
+        String why = dev.concord.settlement.Beehives.rake(sl, pos, player);
+        if (why != null) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("concord.beehive.rake." + why), true);
+            return net.minecraft.world.ItemInteractionResult.FAIL;
+        }
+        stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
+        return net.minecraft.world.ItemInteractionResult.CONSUME;
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;

@@ -132,8 +132,9 @@ Coke Ovens: Charcoal Kilns and Mining). A by-product oven (tar, ammonia and gas 
   it's recharged while hot and never needs lighting. Cold, it's lit with flint and steel or a torch.
 - Done, its coke is quenched (`Coking.quench`: the charge's heat over the boil, a third of a litre a
   kg of coke from 1000 °C) with the door's water, which leaves the walls hot; drawn hot unquenched, a
-  fifth of each bed catches and is lost. Each coke bed drawn, by its collier or broken by hand, gives
-  its share of the coke (the last what's left).
+  fifth of each bed catches and is lost. Each coke bed drawn, by its collier, raked out through an
+  open door with a shovel (the bed nearest the door, into your hands), or broken by hand, gives its
+  share of the coke (the last what's left).
 - Where the numbers sit (nine full beds, 144 coal, a 3 × 3 × 2 oven under 4 m of flue drawing about
   150 g/s, as the game's does; `CokingTest`): hot, done in about 0.8 days, near 850 °C, 90 coke
   (63%); a cold oven's first charge about 2.7 days and 77 (53%), most of the difference heating its
