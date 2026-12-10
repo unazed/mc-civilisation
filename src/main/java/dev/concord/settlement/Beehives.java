@@ -474,6 +474,14 @@ public final class Beehives {
     }
 
     /** One of its coke beds drawn now: its share of the coke (a share lost if it's drawn hot and unquenched). */
+    /** What the next coke bed drawn would give (before any is lost drawing it hot): as Coking.Burn.draw shares it. */
+    public static int nextShare(ServerLevel level, BlockPos top) {
+        BeehiveOvenBlockEntity k = entity(level, top);
+        if (k == null) return 0;
+        int have = k.burn().items(), beds = coked(level, top).size();
+        return beds <= 1 ? have : Math.min(have, (int) Math.round(have / (double) beds));
+    }
+
     private static int share(ServerLevel level, BlockPos top, BeehiveOvenBlockEntity k) {
         int give = k.burn().draw(coked(level, top).size(), k.temperature());
         k.setChanged();

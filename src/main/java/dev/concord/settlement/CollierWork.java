@@ -41,6 +41,11 @@ public final class CollierWork extends WorkPlan {
         return hands.carriedCount() >= ConcordConfig.FARM_CARRY.get();
     }
 
+    /** Whether so many more go in their hands: empty hands take a bed whatever it holds, else only what's still room for. */
+    private static boolean fits(Carrier hands, int more) {
+        return hands.carriedCount() == 0 || hands.carriedCount() + more <= ConcordConfig.FARM_CARRY.get();
+    }
+
     @Override
     protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos clamp) {
         spent = 0;
@@ -85,7 +90,7 @@ public final class CollierWork extends WorkPlan {
             if (carrying && haul(level, data, s, v, hands, at)) return true;
             return wait("cooling");
         }
-        if (!full(hands) && st.equals("to_open")) return at(level, crown, Task.OPEN);
+        if (fits(hands, Kilns.nextShare(level, crown)) && st.equals("to_open")) return at(level, crown, Task.OPEN);
         if (carrying && haul(level, data, s, v, hands, at)) return true;
         if (st.equals("restacking")) return Kilns.logs(level, data, s, crown).isEmpty() ? wait("no_logs") : at(level, crown, Task.STACK);
         if (!st.equals("ready") && !st.equals("out")) return wait(st);
@@ -108,7 +113,7 @@ public final class CollierWork extends WorkPlan {
             return wait(st);
         }
         if (st.equals("to_quench")) return at(level, top, Task.QUENCH);
-        if (!full(hands) && st.equals("to_draw")) return at(level, top, Task.OPEN);
+        if (fits(hands, Beehives.nextShare(level, top)) && st.equals("to_draw")) return at(level, top, Task.OPEN);
         if (carrying && haul(level, data, s, v, hands, at)) return true;
         if (st.equals("charging")) return Beehives.coals(level, data, s, top).isEmpty() ? wait("no_coal") : at(level, top, Task.STACK);
         if (!st.equals("ready") && !st.equals("out")) return wait(st.equals("no_charge") ? "no_coal_laid" : st);
@@ -194,7 +199,7 @@ public final class CollierWork extends WorkPlan {
                 while (spent >= per) {
                     spent -= per;
                     List<BlockPos> left = Kilns.charred(level, crown);
-                    if (left.isEmpty()) return NEXT;
+                    if (left.isEmpty() || !fits(hands, Kilns.nextShare(level, crown))) return NEXT;
                     List<ItemStack> got = Kilns.open(level, s, crown, left.get(0), per);
                     if (got != null && !got.isEmpty()) hands.carry(got);
                     hands.gesture();
@@ -242,7 +247,7 @@ public final class CollierWork extends WorkPlan {
                 while (spent >= per) {
                     spent -= per;
                     List<BlockPos> left = Beehives.coked(level, top);
-                    if (left.isEmpty()) return NEXT;
+                    if (left.isEmpty() || !fits(hands, Beehives.nextShare(level, top))) return NEXT;
                     List<ItemStack> got = Beehives.draw(level, s, top, left.get(0), per);
                     if (got != null && !got.isEmpty()) hands.carry(got);
                     hands.gesture();

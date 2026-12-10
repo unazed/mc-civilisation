@@ -277,6 +277,14 @@ public final class Kilns {
     }
 
     /** The share of what a kiln owes one of its stacks gives, opened now (the last takes what's left); the kiln owes that much less. */
+    /** What the next stack drawn would give (before any is lost drawing it hot). */
+    public static int nextShare(ServerLevel level, BlockPos crown) {
+        KilnBlockEntity k = level.getBlockEntity(crown) instanceof KilnBlockEntity e ? e : null;
+        if (k == null) return 0;
+        int stacks = charred(level, crown).size(), owed = k.owed();
+        return stacks <= 1 ? owed : (int) Math.round(owed / (double) stacks);
+    }
+
     private static int share(ServerLevel level, BlockPos crown, KilnBlockEntity k) {
         int stacks = charred(level, crown).size(), owed = k.owed();
         int give = stacks <= 1 ? owed : (int) Math.round(owed / (double) stacks);
