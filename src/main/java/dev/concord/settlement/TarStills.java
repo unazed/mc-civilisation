@@ -45,6 +45,8 @@ public final class TarStills {
     public static final String PITCH = "concord:pitch";
     /** A firebox under a still is stoked up to this many pieces. */
     public static final int STOKED = 16;
+    /** Pieces of kindling laid under fuel that won't catch from cold (coke). */
+    public static final int KINDLING = 4;
 
     public static boolean isStill(Level level, BlockPos pos) {
         return StructureKinds.at(level, pos) == StructureKinds.STILL;
@@ -205,13 +207,29 @@ public final class TarStills {
         TarStillBlockEntity t = entity(level, pos);
         if (t == null || !"firebox".equals(seen.heats()) || !t.wantsHeat()) return false;
         return level.getBlockEntity(seen.heater()) instanceof FireboxBlockEntity f
-                && f.stack(FireboxBlockEntity.FUEL).getCount() < STOKED / 2;
+                && (f.wantsKindling() || f.stack(FireboxBlockEntity.FUEL).getCount() < STOKED / 2);
     }
 
     /** Fuel from the stockpiles it draws from into its firebox: true if any went in. */
     public static boolean stoke(ServerLevel level, ConcordData data, Settlement s, BlockPos pos) {
         Seen seen = seen(level, pos);
         if (!(seen.heater() != null && level.getBlockEntity(seen.heater()) instanceof FireboxBlockEntity f)) return false;
+        // Coke won't catch from cold: a few pieces of coal or charcoal laid under it first.
+        if (f.wantsKindling()) {
+            for (String kind : FUELS) {
+                Item item = Planting.item(kind);
+                var spec = item == null ? null : Fuels.spec(item);
+                if (spec == null || !spec.kindles()) continue;
+                for (Stockpile sp : Logistics.sources(level, data, s, pos, kind)) {
+                    ItemStack taken = sp.extract(new ItemStack(item), KINDLING);
+                    if (taken.isEmpty()) continue;
+                    Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
+                    f.kindle(taken);
+                    return true;
+                }
+            }
+            return false;
+        }
         ItemStack in = f.stack(FireboxBlockEntity.FUEL);
         int want = STOKED - in.getCount();
         if (want <= 0) return false;

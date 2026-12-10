@@ -467,6 +467,30 @@ public class FireboxBlockEntity extends MachineBlockEntity implements dev.concor
         return fuel.isEmpty() ? null : Fuels.spec(Planting.item(fuel));
     }
 
+    /** Out, with fuel on its grate (or, with none there, in its slot) that won't catch from cold: it wants kindling under it. */
+    public boolean wantsKindling() {
+        FireboxBlockEntity lead = lead();
+        if (lead.lit) return false;
+        Fuel f = lead.onGrate > 0 ? lead.spec() : null;
+        if (f == null) {
+            ItemStack in = lead.stack(FUEL);
+            if (in.isEmpty()) return false;
+            f = Fuels.spec(in.getItem());
+        }
+        return f != null && !f.kindles();
+    }
+
+    /** Kindling laid on its grate under what's there (out only): the bed burns as it until it's caught. True if it took it. */
+    public boolean kindle(ItemStack kindling) {
+        FireboxBlockEntity lead = lead();
+        Fuel f = kindling.isEmpty() ? null : Fuels.spec(kindling.getItem());
+        if (lead.lit || f == null || !f.kindles()) return false;
+        lead.fuel = Planting.id(kindling.getItem());
+        lead.onGrate += f.mass() * kindling.getCount();
+        lead.setChanged();
+        return true;
+    }
+
     @Override
     public double heatIn() {
         java.util.List<FireboxBlockEntity> grate = grate();

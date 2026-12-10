@@ -32,6 +32,8 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
     public static final double CHARGES = 0.5;
     /** Run by itself, a run starts with no less than this in it (kg) once the tar stops coming; worked, its stillman shuts the cock on whatever came. */
     public static final double LEAST = 30;
+    /** Tar coming slower than this (kg/s) has stopped, as far as charging goes: a condenser's tar tap only trickles. */
+    public static final double TRICKLE = 0.05;
     /** W/K it loses to the air: a lagged pot. */
     private static final double LOSS = 10;
 
@@ -202,7 +204,7 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         // Tar run in, at the air's temperature.
         if (tarIn > 0) batch.charge(tarIn, ambient);
         if (charging) {
-            dry = tarIn > 1e-4 ? 0 : dry + 1;
+            dry = tarIn > TRICKLE * seconds ? 0 : dry + 1;
             if (batch.charge >= TarStill.POT - 0.5 || (dry >= 10 && batch.charge >= (auto ? LEAST : 1e-3))) charging = false;
         }
         tarIn = 0;
