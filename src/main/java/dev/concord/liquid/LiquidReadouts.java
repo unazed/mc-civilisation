@@ -62,7 +62,7 @@ public final class LiquidReadouts {
             if (a != null) {
                 double litres = a[1] < 0 ? 0 : Math.abs(net.flow(a[1])) / rho * 1000;
                 double bore = a[1] < 0 ? 0.05 : n.b.bore.getOrDefault(a[1], 0.05);
-                if (n.steam()) return Component.translatable("concord.gauge.steam_pipe", name, String.format(Locale.ROOT, "%.1f", net.gauge(a[0]) / 1000),
+                if (n.gas()) return Component.translatable("concord.gauge.steam_pipe", name, String.format(Locale.ROOT, "%.1f", net.gauge(a[0]) / 1000),
                         String.format(Locale.ROOT, "%.1f", a[1] < 0 ? 0 : n.shown(Math.abs(net.flow(a[1])))),
                         String.format(Locale.ROOT, "%.0f", net.temperature(a[0]) - 273.15), Math.round(100 * Math.max(0, net.gauge(a[0])) / Liquids.rating(bore)));
                 return Component.translatable("concord.gauge.pipe", name, String.format(Locale.ROOT, "%.1f", net.gauge(a[0]) / 1000),
@@ -152,13 +152,13 @@ public final class LiquidReadouts {
             double bore = a[1] < 0 ? 0.05 : n.b.bore.getOrDefault(a[1], 0.05);
             // A steam pipe adds a flag and its temperature (°C): its flow's kg/h, not L/s.
             List<Float> nums = List.of((float) (net.gauge(a[0]) / 1000), (float) (a[1] < 0 ? 0 : n.shown(Math.abs(net.flow(a[1])))),
-                    (float) (100 * Math.max(0, net.gauge(a[0])) / Liquids.rating(bore)), n.steam() ? 1f : 0f, (float) (net.temperature(a[0]) - 273.15));
+                    (float) (100 * Math.max(0, net.gauge(a[0])) / Liquids.rating(bore)), n.gas() ? 1f : 0f, (float) (net.temperature(a[0]) - 273.15));
             List<HeatReadingPayload.Series> series = new ArrayList<>();
             var r = n.probes.get(LiquidNet.key(a[0], a[1]));
             if (r != null) {
                 float[][] h = r.snapshot();
                 series.add(line("pressure", 0xFF7FB4FF, "kPa", h[0], h[1]));
-                series.add(line("flow", 0xFFB0E0B0, n.steam() ? "kg/h" : "L/s", h[0], h[2]));
+                series.add(line("flow", 0xFFB0E0B0, n.gas() ? "kg/h" : "L/s", h[0], h[2]));
             }
             return new HeatReadingPayload(pos, level.getBlockState(pos).getBlock().getDescriptionId(), HeatReadingPayload.LIQUID, nums, series, open);
         }
@@ -261,7 +261,7 @@ public final class LiquidReadouts {
                 double pa = spill ? net.gauge(a) : Math.max(net.gauge(a), net.gauge(b)); // the worse end, against its rating
                 // L/s of a liquid, kg/h of steam (its density is no constant: dividing by it gave Infinity).
                 var v = new FlueViewPayload.Values((float) pa, (float) n.shown(flow), (float) (net.temperature(up) - 273.15),
-                        (float) (net.share(up, 0) * 100), (float) Liquids.rating(n.b.bore.getOrDefault(pipe, 0.05)), n.steam());
+                        (float) (net.share(up, 0) * 100), (float) Liquids.rating(n.b.bore.getOrDefault(pipe, 0.05)), n.gas());
                 for (int i = 0; i + 1 < path.size() && out.size() < max; i++) {
                     out.add(new FlueViewPayload.Step(BlockPos.of(path.get(i)), BlockPos.of(path.get(i + 1)), v, i == (path.size() - 2) / 2, spill));
                 }

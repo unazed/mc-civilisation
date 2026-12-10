@@ -6,7 +6,8 @@
   "specific_heat": 4186,
   "bulk_modulus": 2200000000.0,
   "carries": [
-    "salt"
+    "salt",
+    "ammonia"
   ],
   "boils": 100,
   "freezes": 0

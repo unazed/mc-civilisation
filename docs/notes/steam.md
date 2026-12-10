@@ -179,6 +179,27 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   condensed.
 - Game test: `SteamTests.aCondenserPullsAVacuumAndCondensesTheSteam`.
 
+## Cooling coal gas (the by-product oven, 2026-12-10)
+
+- The same condenser cools a by-product oven's raw gas (charcoal.md): coal gas piped to a shell
+  puts it in gas mode (`Condensers.Unit.gas`: gas within two minutes, or some still held), which
+  steps `sim/flows/GasCooler` (tested) instead of the vacuum. Counterflow at U 80 W/m²K over the
+  shell's 4 m², the outlet temperature where the heat the gas gives up (its own, the water's and
+  tar's latent) is what the tubes pass at the log-mean difference. Tar falls out between 400 °C and
+  30 °C; water down to what the gas holds saturated; ammonia with the water (the liquor). On 60 g/s
+  at 800 °C, one shell leaves it over 60 °C, three under 45 °C on 1.5 kg/s of water.
+- No vacuum: the gas it holds over the outside (`State.gas`, 0.6 m³ a shell) is its pressure, and
+  its relief valve lets go past 5 kPa (an offtake stops pushing at 3 kPa, so it flares first).
+- `gas_outlet` (`steam/GasOutletBlock`): set against a shell (the wrench turns that side), the clean
+  gas out into pipes on its other faces at the shell's pressure, no push of its own. Nothing taking
+  it is a problem ("gas_held").
+- The hotwells take the tar and the liquor: the liquor is water carrying ammonia (`Fluid.WATER`'s
+  second share) drawn as before; a `tar_tap` (`steam/TarTapBlock`) under a hotwell lets the tar out
+  into pipes on its other faces (a cell can be in only one network, so tar and liquor can't share a
+  block). Tar and liquor together drown the tubes past what the hotwells hold.
+- The screen in gas mode: Gas in, Gas out (hover: what it still carries), Hotwells (tar and liquor
+  held; hover: per hour), Cooling water; the chart gas out °C and tar and liquor kg/h.
+
 ## Still to come
 
 - Lagging for pipes; compounding a small cylinder into a large one; reversing gear.

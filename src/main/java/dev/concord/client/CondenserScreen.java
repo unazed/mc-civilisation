@@ -80,15 +80,20 @@ public class CondenserScreen extends KitScreen {
         int x = b.x() + 6, y = b.y() + 6, right = b.right() - 6, mid = b.x() + b.w() / 2;
         g.drawString(font, title, x, y, GOLD);
         if (r == null) return;
-        boolean formed = r.num(11) > 0.5f, working = formed && r.num(2) > 0.05f;
+        boolean gas = r.nums().size() > 12 && r.num(12) > 0.5f;
+        boolean formed = r.num(11) > 0.5f, working = formed && (gas ? r.num(13) > 0.05f : r.num(2) > 0.05f);
         Component state = Component.translatable(!formed ? "concord.condenser.unformed" : working ? "concord.condenser.working" : "concord.condenser.idle");
         g.drawString(font, state, right - font.width(state), y, !formed ? RED : working ? GREEN : GREY);
         y += 16;
+        boolean heldTip = false;
+        if (gas) {
+            y = gasRows(g, r, x, right, y);
+        } else {
         cell(g, x, mid - 6, y, "vacuum", Component.literal(f("%.0f kPa", r.num(0))), WHITE);
         cell(g, mid + 4, right, y, "steam", Component.literal(f("%.1f kg/h", r.num(1))), WHITE);
         y += 12;
         cell(g, x, mid - 6, y, "hotwell", Component.literal(f("%.0f °C", r.num(4))), WHITE);
-        boolean heldTip = over(x, y, mid - 6);
+        heldTip = over(x, y, mid - 6);
         cell(g, mid + 4, right, y, "condensed", Component.literal(f("%.1f kg/h", r.num(2))), WHITE);
         y += 12;
         cell(g, x, mid - 6, y, "water_in", Component.literal(f("%.0f °C", r.num(5))), WHITE);
@@ -97,6 +102,7 @@ public class CondenserScreen extends KitScreen {
         float water = r.num(7);
         cell(g, x, mid - 6, y, "water", Component.literal(f("%.2f kg/s", water)), water > 0.005f ? WHITE : AMBER);
         y += 14;
+        }
         List<String> problems = new ArrayList<>();
         for (String p : r.name().split("\\|")) if (!p.isEmpty()) problems.add(p);
         if (!problems.isEmpty()) {
@@ -113,6 +119,24 @@ public class CondenserScreen extends KitScreen {
         if (heldTip) {
             tooltip(List.of(Component.translatable("concord.condenser.held", Math.round(r.num(8)), Math.round(r.num(9)))));
         }
+    }
+
+    /** Cooling coal gas: the gas in and out, what's fallen into its hotwells, its cooling water. Hover the gas out for what it still carries, the hotwells for an hour's. */
+    private int gasRows(GuiGraphics g, HeatReadingPayload r, int x, int right, int y) {
+        cell(g, x, right, y, "gas_in", Component.literal(f("%.1f g/s", r.num(13)) + " · " + f("%.0f °C", r.num(14))), WHITE);
+        y += 12;
+        boolean clean = r.num(21) < 0.1f;
+        cell(g, x, right, y, "gas_out", Component.literal(f("%.1f g/s", r.num(15)) + " · " + f("%.0f °C", r.num(16)) + " · ")
+                .append(Component.translatable(clean ? "concord.condenser.clean" : "concord.condenser.tarry")), clean ? WHITE : AMBER);
+        if (over(x, y, right)) tooltip(List.of(Component.translatable("concord.condenser.carries", f("%.2f", r.num(21)), f("%.2f", r.num(22)), f("%.1f", r.num(23)))));
+        y += 12;
+        cell(g, x, right, y, "decanter", Component.translatable("concord.condenser.decanter", f("%.1f", r.num(17)), f("%.1f", r.num(18))), WHITE);
+        if (over(x, y, right)) tooltip(List.of(Component.translatable("concord.condenser.fallen", f("%.1f", r.num(19)), f("%.1f", r.num(20)))));
+        y += 12;
+        float water = r.num(7);
+        cell(g, x, right, y, "cooling", Component.literal(f("%.0f °C", r.num(5)) + " → " + f("%.0f °C", r.num(6)) + " · " + f("%.2f kg/s", water)),
+                water > 0.005f ? WHITE : AMBER);
+        return y + 14;
     }
 
     @Override

@@ -28,6 +28,10 @@ final class LiquidSteps {
             BlockPos at = n.pumps.get(e.getKey());
             if (at == null || !(level.getBlockEntity(at) instanceof dev.concord.block.PumpBlockEntity pe)) continue;
             int pipe = e.getValue();
+            if (n.gas()) { // a pump moves no gas
+                net.displacement(pipe, 0, Pumping.STIFFNESS, Pumping.RELIEF);
+                continue;
+            }
             // Water boils at its inlet's temperature under so much (a condenser's hotwell, near boiling);
             // other liquids are reckoned as cold water.
             double vapour = "water".equals(n.fluid) ? dev.concord.sim.flows.Boiler.saturation(net.temperature(net.from(pipe))) : Pumping.COLD_VAPOUR;

@@ -115,4 +115,83 @@ class CokingTest {
         b.settle();
         return b;
     }
+
+    /**
+     * A sealed by-product oven of the game test's size (nine full beds, 3 × 3 × 2) with so many heating
+     * walls burning its own gas (cleaned of what it carries), their air set to it: its walls start at
+     * a temperature (°C), or it's warmed through its open door first and sealed once they reach 600 °C.
+     * Returns {days, coke, walls °C at the end, gas made kg, gas burnt kg}.
+     */
+    private static double[] sealed(int heaters, double wallsC, boolean warmFirst) {
+        int faces = 42, cells = 18;
+        Coking.Burn b = new Coking.Burn();
+        b.light(9 * Coking.FULL, Coking.FULL);
+        double amb = 288.15, t = wallsC + 273.15, w = t, steam = 0, made = 0, burnt = 0, sec = 0;
+        double[] flame = new double[heaters];
+        java.util.Arrays.fill(flame, amb);
+        boolean sealed = !warmFirst;
+        while (b.phase == Coking.Phase.BURNING && sec < 10_000) {
+            double cap = Math.max(1e4, b.capacity() + cells * 1206.0), air = 0;
+            if (!sealed) {
+                double dp = Kiln.draught(7, t, amb);
+                air = Coking.air(0.503 * Math.sqrt(2 * 1.2 * Math.max(0, dp) / (Coking.doorLoss(1, 1, true) + 1600)), 1, 1);
+            }
+            b.pace = sealed ? Coking.SEALED_PACE : 1;
+            b.step(t, air, 1);
+            double raw = sealed ? Coking.raw(b.unburnt, steam)[0] : 0;
+            double gas = sealed ? b.unburnt * (1 - Coking.TAR - Coking.AMMONIA - Coking.FORMED_WATER) : 0, given = 0;
+            made += gas;
+            for (int i = 0; i < heaters; i++) {
+                double g = Coking.burns(Math.min(Coking.BURNER, gas / heaters), 0.25);
+                double a = Math.max(g * Coking.GAS_AIR * 1.2, 0.003), link = Coking.FLAME_LINK * (flame[i] - w);
+                flame[i] += (g * Coking.GAS_HEAT - link - (a + g) * 1200 * (flame[i] - amb)) / Coking.FLAME_HEAT;
+                given += link;
+                burnt += g;
+            }
+            t += (b.heat + Coking.fromWalls(faces, w, t) - raw * Coking.RAW_CP * (t - amb) - (t - amb)) / cap;
+            double[] r = b.boil(t, cap);
+            t = r[0];
+            steam = r[1];
+            w = Coking.walls(faces, w, t, amb, given, 1);
+            b.settle();
+            sec++;
+            if (!sealed && w >= Coking.IGNITES) sealed = true;
+        }
+        return new double[]{b.phase == Coking.Phase.DONE ? sec / 1200 : Double.POSITIVE_INFINITY, b.items(), w - 273.15, made, burnt};
+    }
+
+    @Test
+    void aSealedOvenKeepsItselfHotOnItsOwnGas() {
+        // Three heating walls on what the last charge left in its walls: done in under a day, all its
+        // coke (none burns), its walls hot enough for the next, some of its gas to spare.
+        double[] r = sealed(3, 720, false);
+        assertTrue(r[0] < 1, "done after " + r[0] + " days");
+        assertTrue(r[1] >= 0.62 * 9 * Coking.FULL, r[1] + " coke");
+        assertTrue(r[2] >= 720, "walls left at " + r[2] + " °C");
+        assertTrue(r[4] < 0.9 * r[3], "burnt " + r[4] + " of " + r[3] + " kg of gas");
+        // Hotter, it cokes sooner and spares more of its gas.
+        double[] hot = sealed(3, 950, false);
+        assertTrue(hot[0] < r[0] && hot[4] / hot[3] < r[4] / r[3], "hot: " + hot[0] + " days, burnt " + hot[4] + " of " + hot[3]);
+    }
+
+    @Test
+    void aColdOvenIsWarmedThroughItsDoorThenSealed() {
+        // From cold, burnt as a beehive until its walls reach 600 °C: slower and it loses some coke to it,
+        // but it's sealed hot enough to carry on on its gas.
+        double[] r = sealed(3, 15, true);
+        assertTrue(r[0] > 1 && r[0] < 3, "done after " + r[0] + " days");
+        assertTrue(r[1] < 0.62 * 9 * Coking.FULL && r[1] > 0.5 * 9 * Coking.FULL, r[1] + " coke");
+        assertTrue(r[2] >= 600, "walls left at " + r[2] + " °C");
+        // Sealed cold, nothing heats it: it never cokes.
+        assertTrue(Double.isInfinite(sealed(3, 15, false)[0]));
+    }
+
+    @Test
+    void itsRawGasCarriesItsTarAmmoniaAndWater() {
+        double[] r = Coking.raw(0.032, 0.008);
+        assertEquals(0.04, r[0], 1e-12);
+        assertEquals(0.032 * Coking.TAR / 0.04, r[1], 1e-12);
+        assertEquals((0.032 * Coking.FORMED_WATER + 0.008) / 0.04, r[3], 1e-12);
+        assertTrue(r[1] + r[2] + r[3] < 1);
+    }
 }

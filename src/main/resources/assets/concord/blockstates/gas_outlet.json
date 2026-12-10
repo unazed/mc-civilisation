@@ -1,0 +1,32 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/gas_outlet",
+      "y": 180,
+      "uvlock": true
+    },
+    "facing=south": {
+      "model": "concord:block/gas_outlet"
+    },
+    "facing=east": {
+      "model": "concord:block/gas_outlet",
+      "y": 270,
+      "uvlock": true
+    },
+    "facing=west": {
+      "model": "concord:block/gas_outlet",
+      "y": 90,
+      "uvlock": true
+    },
+    "facing=up": {
+      "model": "concord:block/gas_outlet",
+      "x": 90,
+      "uvlock": true
+    },
+    "facing=down": {
+      "model": "concord:block/gas_outlet",
+      "x": 270,
+      "uvlock": true
+    }
+  }
+}

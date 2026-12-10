@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "concord:block/gas_outlet_side",
+    "north": "concord:block/gas_outlet_front",
+    "south": "concord:block/gas_outlet_back",
+    "east": "concord:block/gas_outlet_side",
+    "west": "concord:block/gas_outlet_side",
+    "up": "concord:block/gas_outlet_side",
+    "down": "concord:block/gas_outlet_side"
+  }
+}

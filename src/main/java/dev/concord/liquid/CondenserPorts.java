@@ -29,14 +29,14 @@ final class CondenserPorts {
 
     static void before(ServerLevel level, LiquidNet n) {
         var net = n.b.net;
-        boolean water = "water".equals(n.fluid);
+        boolean water = "water".equals(n.fluid), coalGas = Fluid.COAL_GAS.name().equals(n.fluid);
         for (var e : n.b.feed.entrySet()) {
             BlockPos at = BlockPos.of(e.getKey());
             var be = level.getBlockEntity(at);
             int link = e.getValue()[1];
             if (be instanceof CondenserBlockEntity) {
                 Condensers.Unit u = Condensers.at(level, at);
-                net.valve(link, u != null && n.steam() ? 1 : 0);
+                net.valve(link, u != null && (n.steam() || coalGas) ? 1 : 0);
                 if (u != null) net.gauge(net.to(link), u.state.pascals - Fluid.ATMOSPHERE);
             } else if (be instanceof HotwellBlockEntity) {
                 Condensers.Unit u = Condensers.at(level, at);
@@ -46,6 +46,14 @@ final class CondenserPorts {
                 int reservoir = net.from(link);
                 net.gauge(reservoir, Condenser.hotwellGauge(u.hotwells(), u.state));
                 net.holdTemperature(reservoir, u.state.kelvin);
+                // A gas cooler's liquor: its water carries the ammonia it caught.
+                Fluid wf = Fluids.get(n.fluid);
+                int am = wf == null ? -1 : wf.share("ammonia");
+                if (am >= 0) {
+                    double[] sh = new double[wf.shares()];
+                    sh[am] = u.state.water > 1e-9 ? Math.min(1, u.state.ammonia / u.state.water) : 0;
+                    net.shares(reservoir, sh);
+                }
                 // Never more a tick than it holds, shared over its hotwells.
                 double most = u.state.water / Math.max(1, u.hotwells()) / LiquidSteps.DT;
                 net.displacement(link, Math.min(dev.concord.steam.BoilerPortBlockEntity.MOST, most), EnginePorts.STIFFNESS, 1e-3);
@@ -72,6 +80,10 @@ final class CondenserPorts {
             var be = level.getBlockEntity(BlockPos.of(e.getKey()));
             double flow = Math.max(0, net.flow(e.getValue()[1]));
             if (be instanceof CondenserBlockEntity c && n.steam()) c.took(flow, now);
+            else if (be instanceof CondenserBlockEntity c && Fluid.COAL_GAS.name().equals(n.fluid)) {
+                int node = e.getValue()[0];
+                c.tookGas(flow, net.temperature(node), net.share(node, 0), net.share(node, 1), net.share(node, 2), now);
+            }
             else if (be instanceof HotwellBlockEntity h) h.drew(flow, now);
         }
         for (var e : n.b.pump.entrySet()) {

@@ -60,12 +60,43 @@ public record BeehiveViewPayload(BlockPos pos, FarmViewPayload.Place place, Body
                 Quench::new);
     }
 
-    public record Body(Burn burn, Charge charge, Air air, Quench quench, StaffView.Staff staff) {
+    /** A by-product oven's heating walls: how many, the gas they burn (g/s) and the heat they give its walls (kW). */
+    public record Heating(int heaters, float burntGs, float kW) {
+        public static final StreamCodec<ByteBuf, Heating> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Heating::heaters,
+                ByteBufCodecs.FLOAT, Heating::burntGs,
+                ByteBufCodecs.FLOAT, Heating::kW,
+                Heating::new);
+    }
+
+    /** What a by-product oven's charge gives besides its coke (kg): gas, tar, liquor. */
+    public record Yield(float gas, float tar, float liquor) {
+        public static final StreamCodec<ByteBuf, Yield> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.FLOAT, Yield::gas,
+                ByteBufCodecs.FLOAT, Yield::tar,
+                ByteBufCodecs.FLOAT, Yield::liquor,
+                Yield::new);
+    }
+
+    /** Its offtake side (an offtake in its roof makes it a by-product oven): raw gas made and let out (g/s; the rest flares), its heating walls, and its yield. */
+    public record Gas(boolean byProduct, float rawGs, float outGs, Heating heating, Yield yield) {
+        public static final Gas NONE = new Gas(false, 0, 0, new Heating(0, 0, 0), new Yield(0, 0, 0));
+        public static final StreamCodec<ByteBuf, Gas> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Gas::byProduct,
+                ByteBufCodecs.FLOAT, Gas::rawGs,
+                ByteBufCodecs.FLOAT, Gas::outGs,
+                Heating.STREAM_CODEC, Gas::heating,
+                Yield.STREAM_CODEC, Gas::yield,
+                Gas::new);
+    }
+
+    public record Body(Burn burn, Charge charge, Air air, Quench quench, Gas gas, StaffView.Staff staff) {
         public static final StreamCodec<ByteBuf, Body> STREAM_CODEC = StreamCodec.composite(
                 Burn.STREAM_CODEC, Body::burn,
                 Charge.STREAM_CODEC, Body::charge,
                 Air.STREAM_CODEC, Body::air,
                 Quench.STREAM_CODEC, Body::quench,
+                Gas.STREAM_CODEC, Body::gas,
                 StaffView.Staff.STREAM_CODEC, Body::staff,
                 Body::new);
     }

@@ -92,6 +92,7 @@ final class LiquidGraphs {
         if (be instanceof dev.concord.steam.HotwellBlockEntity) return PipeFlood.At.feed("water");
         if (be instanceof dev.concord.steam.SteamTrapBlockEntity t) return PipeFlood.At.feed("water", t.sides());
         if (be instanceof dev.concord.block.BeehiveDoorBlockEntity d) return PipeFlood.At.feed("water", d.sides());
+        if (be instanceof PipeFeed f) return f.at();
         if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(s));
         if (pipe(s)) return PipeFlood.At.PIPE;
         if (s.getBlock() instanceof ChannelBlock) return PipeFlood.At.channel(ChannelBlock.sides(s));
@@ -240,14 +241,15 @@ final class LiquidGraphs {
                 else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.HotwellBlockEntity hb) feeds.put(c, hb.feed());
                 else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.SteamTrapBlockEntity tb) feeds.put(c, tb.feed());
                 else if (level.getBlockEntity(pos(c)) instanceof dev.concord.block.BeehiveDoorBlockEntity db) feeds.put(c, db.feed());
+                else if (level.getBlockEntity(pos(c)) instanceof PipeFeed pf) feeds.put(c, pf.feed());
                 else intakeBlocks.put(c, pos(c));
             }
             for (long c : found.pumps()) pumpBlocks.put(c, pos(c));
             String held = found.fluid();
             final String fid = held == null ? "water" : held;
             Fluid fluid = Fluids.get(fid);
-            // Liquids, and steam (a boiler's steam valve's); other gases go in flues.
-            if (fluid == null || fluid.gas() && !Fluid.STEAM.name().equals(fid)) continue; // by name: a data file can replace it
+            // Liquids, steam (a boiler's steam valve's) and coal gas (an oven's offtake's); other gases go in flues.
+            if (fluid == null || !Fluids.piped(fid)) continue; // by name: a data file can replace it
             if (!fid.equals("water")) intakeBlocks.clear(); // intakes give water
             if (fluid.gas()) tankBlocks.clear(); // an empty tank joins anything, but holds no steam
             // Tank vessels: a box of tank cells, or else each stack a column, by their key (Vessels).

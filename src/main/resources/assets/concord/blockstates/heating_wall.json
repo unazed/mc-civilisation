@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "concord:block/heating_wall"
+    },
+    "lit=true": {
+      "model": "concord:block/heating_wall_lit"
+    }
+  }
+}

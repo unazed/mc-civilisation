@@ -84,11 +84,17 @@ public class BeehiveDoorBlock extends Block implements EntityBlock, Wrenchable {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        boolean open = !state.getValue(OPEN);
+        set(level, pos, !state.getValue(OPEN));
+        return InteractionResult.CONSUME;
+    }
+
+    /** Opens or shuts a door (by hand, or its collier's). */
+    public static void set(Level level, BlockPos pos, boolean open) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof BeehiveDoorBlock) || state.getValue(OPEN) == open) return;
         level.setBlock(pos, state.setValue(OPEN, open).setValue(LIT, false), Block.UPDATE_ALL);
         level.playSound(null, pos, open ? SoundEvents.IRON_TRAPDOOR_OPEN : SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 1, 0.8f);
         if (level instanceof ServerLevel sl) dev.concord.settlement.Beehives.touched(sl, pos);
-        return InteractionResult.CONSUME;
     }
 
     @Override

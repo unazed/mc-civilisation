@@ -17,7 +17,10 @@ public final class Fluids {
 
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static final String DIR = "concord/fluid";
-    private static final Map<String, Fluid> BUILT_IN = Map.of("water", Fluid.WATER, "air", Fluid.AIR, "flue", Fluid.FLUE, "steam", Fluid.STEAM);
+    private static final Map<String, Fluid> BUILT_IN = Map.of("water", Fluid.WATER, "air", Fluid.AIR, "flue", Fluid.FLUE, "steam", Fluid.STEAM,
+            "coal_gas", Fluid.COAL_GAS, "tar", Fluid.TAR);
+    /** The gases pipes carry (the rest go in flues). */
+    private static final java.util.Set<String> PIPED_GASES = java.util.Set.of(Fluid.STEAM.name(), Fluid.COAL_GAS.name());
     private static Map<String, Fluid> byId = BUILT_IN;
 
     public static void register(net.neoforged.bus.api.IEventBus bus) {
@@ -66,11 +69,17 @@ public final class Fluids {
         return out;
     }
 
-    /** What pipes carry (water first, the other liquids by name, then steam): what a liquid source can give. */
+    /** What pipes carry (water first, the other liquids by name, then steam and coal gas): what a liquid source can give. */
     public static List<String> piped() {
         List<String> out = liquids();
-        if (byId.containsKey(Fluid.STEAM.name())) out.add(Fluid.STEAM.name());
+        for (String g : List.of(Fluid.STEAM.name(), Fluid.COAL_GAS.name())) if (byId.containsKey(g)) out.add(g);
         return out;
+    }
+
+    /** Whether pipes carry a fluid: any liquid, and steam and coal gas of the gases. */
+    public static boolean piped(String id) {
+        Fluid f = get(id);
+        return f != null && (!f.gas() || PIPED_GASES.contains(id));
     }
 
     /** A fluid by id, or null. */

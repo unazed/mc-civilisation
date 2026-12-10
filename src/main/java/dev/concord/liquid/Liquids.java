@@ -205,6 +205,7 @@ public final class Liquids {
             EnginePorts.before(level, n);
             CondenserPorts.before(level, n);
             BeehivePorts.before(level, n);
+            ByProductPorts.before(level, n);
             SteamWalls.before(level, n);
             LiquidSteps.pump(level, n);
             n.b.net.step(LiquidSteps.DT);
@@ -213,6 +214,7 @@ public final class Liquids {
             EnginePorts.after(level, n);
             CondenserPorts.after(level, n);
             BeehivePorts.after(level, n);
+            ByProductPorts.after(level, n);
             // What seeps into each well, less what runs back: water rocking in its pipe isn't drawn.
             // (Every well has a seep: the ground always resists, Aquifer.seep is never 0.)
             for (var e : n.b.seep.entrySet()) n.drawn.merge(e.getKey(), n.b.net.flow(e.getValue()) * LiquidSteps.DT, Double::sum);

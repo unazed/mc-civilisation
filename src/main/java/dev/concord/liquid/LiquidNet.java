@@ -48,9 +48,15 @@ final class LiquidNet {
         return Fluid.STEAM.name().equals(fluid);
     }
 
-    /** A flow as its readings show it: L/s of a liquid, kg/h of steam. */
+    /** A gas network (steam, coal gas): flows read in kg/h. */
+    boolean gas() {
+        Fluid f = Fluids.get(fluid);
+        return f != null && f.gas();
+    }
+
+    /** A flow as its readings show it: L/s of a liquid, kg/h of a gas. */
     double shown(double kgPerSecond) {
-        return steam() ? kgPerSecond * 3600 : kgPerSecond / density() * 1000;
+        return gas() ? kgPerSecond * 3600 : kgPerSecond / density() * 1000;
     }
 
     /** Its steam pipes' walls (SteamWalls), worked out once a build; and what they condensed this tick (kg/s), for its traps. */

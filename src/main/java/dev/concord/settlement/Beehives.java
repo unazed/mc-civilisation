@@ -98,9 +98,18 @@ public final class Beehives {
     // ---- the chamber as it stands ----
 
     /** What a cell is to an oven (as Kilns.cell, a coal bed its LOG, a coke bed its CHAR, a door facing out its VENT). */
-    private static Kiln.Cell cell(ServerLevel level, BlockPos at, int side, List<BlockPos> doors) {
+    private static Kiln.Cell cell(ServerLevel level, BlockPos at, int side, List<BlockPos> doors, List<BlockPos> offtakes, List<BlockPos> heaters) {
         if (!level.isLoaded(at)) return null;
         BlockState st = level.getBlockState(at);
+        // A by-product oven's: an offtake in its roof, heating walls in its walls (or floor).
+        if (st.getBlock() instanceof dev.concord.block.OfftakeBlock) {
+            if (side == Direction.UP.get3DDataValue() && !offtakes.contains(at)) offtakes.add(at.immutable());
+            return Kiln.Cell.WALL;
+        }
+        if (st.getBlock() instanceof dev.concord.block.HeatingWallBlock) {
+            if (side != Direction.UP.get3DDataValue() && !heaters.contains(at)) heaters.add(at.immutable());
+            return Kiln.Cell.WALL;
+        }
         if (st.getBlock() instanceof CokeBedBlock) return Kiln.Cell.CHAR;
         if (st.getBlock() instanceof CoalBedBlock) return Kiln.Cell.LOG;
         if (st.isAir()) return Kiln.Cell.OPEN;
@@ -114,7 +123,7 @@ public final class Beehives {
         return Kiln.Cell.WALL;
     }
 
-    private record Seen(Kiln.Scan scan, List<BlockPos> doors, long at) {
+    private record Seen(Kiln.Scan scan, List<BlockPos> doors, List<BlockPos> offtakes, List<BlockPos> heaters, long at) {
     }
 
     private static final Map<String, Seen> SCANS = new HashMap<>();
@@ -130,9 +139,11 @@ public final class Beehives {
         long now = level.getGameTime();
         Seen s = SCANS.get(k);
         if (s != null && now >= s.at() && now - s.at() < FRESH) return s;
-        List<BlockPos> doors = new ArrayList<>();
-        Kiln.Scan scan = Kiln.scan((dx, dy, dz, side) -> cell(level, top.offset(dx, dy, dz), side, doors));
-        Seen fresh = scan == null ? new Seen(s != null ? s.scan() : NONE, s != null ? s.doors() : List.of(), now) : new Seen(scan, List.copyOf(doors), now);
+        List<BlockPos> doors = new ArrayList<>(), offtakes = new ArrayList<>(), heaters = new ArrayList<>();
+        Kiln.Scan scan = Kiln.scan((dx, dy, dz, side) -> cell(level, top.offset(dx, dy, dz), side, doors, offtakes, heaters));
+        Seen fresh = scan == null ? new Seen(s != null ? s.scan() : NONE, s != null ? s.doors() : List.of(), s != null ? s.offtakes() : List.of(),
+                s != null ? s.heaters() : List.of(), now)
+                : new Seen(scan, List.copyOf(doors), List.copyOf(offtakes), List.copyOf(heaters), now);
         SCANS.put(k, fresh);
         return fresh;
     }
@@ -145,6 +156,35 @@ public final class Beehives {
     /** Its doors (facing out of the chamber). */
     public static List<BlockPos> doors(ServerLevel level, BlockPos top) {
         return seen(level, top).doors();
+    }
+
+    /** Its offtakes (in its roof): a by-product oven's. */
+    public static List<BlockPos> offtakes(ServerLevel level, BlockPos top) {
+        return seen(level, top).offtakes();
+    }
+
+    /** Its heating walls. */
+    public static List<BlockPos> heaters(ServerLevel level, BlockPos top) {
+        return seen(level, top).heaters();
+    }
+
+    /** The oven an offtake's in the roof of (loaded), or null. */
+    public static BeehiveOvenBlockEntity offtakeOf(ServerLevel level, BlockPos offtake) {
+        for (BlockPos top : dev.concord.heat.Heat.bodies(level)) {
+            if (Math.abs(offtake.getX() - top.getX()) > Kiln.REACH + 1 || Math.abs(offtake.getZ() - top.getZ()) > Kiln.REACH + 1) continue;
+            BeehiveOvenBlockEntity k = entity(level, top);
+            if (k != null && offtakes(level, top).contains(offtake)) return k;
+        }
+        return null;
+    }
+
+    /** The oven a heating wall's in the wall of (loaded), or null. */
+    public static BlockPos heaterOf(ServerLevel level, BlockPos wall) {
+        for (BlockPos top : dev.concord.heat.Heat.bodies(level)) {
+            if (Math.abs(wall.getX() - top.getX()) > Kiln.REACH + 1 || Math.abs(wall.getZ() - top.getZ()) > Kiln.REACH + 1) continue;
+            if (entity(level, top) != null && heaters(level, top).contains(wall)) return top;
+        }
+        return null;
     }
 
     /** Whether one of its doors is opened right up. */
@@ -273,7 +313,12 @@ public final class Beehives {
         BeehiveOvenBlockEntity k = entity(level, top);
         if (k == null) return "no_charge";
         Coking.Burn b = k.burn();
-        if (b.phase == Coking.Phase.BURNING) return b.released > 0 ? "coking" : "catching";
+        if (b.phase == Coking.Phase.BURNING) {
+            // A by-product oven's warmed with its door open, then sealed; sealed cold, nothing heats it.
+            if (k.byProduct() && opened(level, top)) return k.walls() >= Coking.IGNITES ? "to_seal" : "warming";
+            if (k.byProduct() && k.walls() < Coking.IGNITES && k.temperature() < Coking.FROM && b.released <= 0) return "too_cold";
+            return b.released > 0 ? "coking" : "catching";
+        }
         Kiln.Scan s = scan(level, top);
         if (b.phase == Coking.Phase.DONE || !s.chars().isEmpty()) {
             return !b.quenched && k.temperature() > Coking.HOT && water(level, top) > 0.5 ? "to_quench" : "to_draw";
@@ -287,6 +332,12 @@ public final class Beehives {
         return b.phase == Coking.Phase.OUT ? "out" : "ready";
     }
 
+    /** Its collier opens or shuts its doors: a by-product oven warmed through them, then sealed. */
+    public static void doors(ServerLevel level, BlockPos top, boolean open) {
+        for (BlockPos d : doors(level, top)) BeehiveDoorBlock.set(level, d, open);
+        forget(level, top);
+    }
+
     /** Lights an oven: why it can't be (a state above), or null once it's lit. */
     public static String light(ServerLevel level, ConcordData data, BlockPos top) {
         BeehiveOvenBlockEntity k = entity(level, top);
@@ -294,7 +345,7 @@ public final class Beehives {
         forget(level, top);
         String st = state(level, data, top);
         if (st.equals("charging")) st = ready(level, top);
-        if (!st.equals("ready") && !st.equals("out")) return st.equals("coking") || st.equals("catching") ? "lit" : st;
+        if (!st.equals("ready") && !st.equals("out")) return st.matches("coking|catching|warming|to_seal|too_cold") ? "lit" : st;
         Map<BlockPos, Integer> beds = beds(level, top);
         List<Box> marks = new ArrayList<>();
         marks.add(Box.of(top.getX(), top.getY(), top.getZ(), top.getX(), top.getY(), top.getZ()));
@@ -561,8 +612,25 @@ public final class Beehives {
         int laid = beds.values().stream().mapToInt(Integer::intValue).sum();
         int bedCount = lit ? Math.max(beds.size(), scan.chars().size()) : beds.size();
         int coal = lit ? (int) Math.round(b.coal0 / Coking.COAL_KG) : laid;
-        // Laid, not lit: what a hot oven gives (its coal's fixed carbon and ash, less a little burnt).
-        int expect = lit ? b.items() : (int) Math.floor(laid * Coking.COAL_KG * (1 - Coking.MOISTURE - Coking.VOLATILES) * 0.96 / Coking.COKE_KG);
+        boolean bp = k != null && k.byProduct();
+        // Laid, not lit: what a hot oven gives (its coal's fixed carbon and ash, less a little burnt; a by-product oven burns none).
+        int expect = lit ? b.items() : (int) Math.floor(laid * Coking.COAL_KG * (1 - Coking.MOISTURE - Coking.VOLATILES) * (bp ? 1 : 0.96) / Coking.COKE_KG);
+        dev.concord.network.BeehiveViewPayload.Gas gas = dev.concord.network.BeehiveViewPayload.Gas.NONE;
+        if (bp) {
+            double kg = coal * Coking.COAL_KG, vol = kg * Coking.VOLATILES;
+            double[] raw = k.raw();
+            double burnt = 0, kw = 0;
+            for (BlockPos h : heaters(level, top)) {
+                if (level.getBlockEntity(h) instanceof dev.concord.block.HeatingWallBlockEntity hw) {
+                    burnt += hw.burnt();
+                    kw += hw.giving() / 1000;
+                }
+            }
+            gas = new dev.concord.network.BeehiveViewPayload.Gas(true, raw == null ? 0 : (float) (raw[0] * 1000), (float) (k.offtaken() * 1000),
+                    new dev.concord.network.BeehiveViewPayload.Heating(heaters(level, top).size(), (float) (burnt * 1000), (float) kw),
+                    new dev.concord.network.BeehiveViewPayload.Yield((float) (vol * (1 - Coking.TAR - Coking.AMMONIA - Coking.FORMED_WATER)),
+                            (float) (vol * Coking.TAR), (float) (vol * (Coking.FORMED_WATER + Coking.AMMONIA) + kg * Coking.MOISTURE)));
+        }
         List<BlockPos> leaks = new ArrayList<>();
         for (int[] o : scan.leaks()) leaks.add(top.offset(o[0], o[1], o[2]));
         List<dev.concord.network.StaffView.Worker> workers = new ArrayList<>();
@@ -571,14 +639,15 @@ public final class Beehives {
         List<dev.concord.network.HeatReadingPayload.Series> chart = List.of(
                 dev.concord.heat.Heat.line("beehive_inside", 0xFFE8742A, "°C", h[0], h[1]),
                 dev.concord.heat.Heat.line("beehive_walls", 0xFFC9A26B, "°C", h[0], h[2]),
-                dev.concord.heat.Heat.line("beehive_air", 0xFF7FB0E0, "g/s", h[0], h[3]));
+                dev.concord.heat.Heat.line("beehive_air", 0xFF7FB0E0, "g/s", h[0], h[3]),
+                dev.concord.heat.Heat.line("beehive_gas", 0xFFB0E07F, "g/s", h[0], h.length > 4 ? h[4] : new float[h[0].length]));
         double needs = k == null || b.phase != Coking.Phase.DONE || b.quenched ? 0 : Coking.quench(t, k.capacity());
         return new dev.concord.network.BeehiveViewPayload(top, Naming.place(level, top), new dev.concord.network.BeehiveViewPayload.Body(
                 new dev.concord.network.BeehiveViewPayload.Burn(state(level, data, top), (float) b.progress(), (float) (t - 273.15), (float) (w - 273.15), set.keepGoing()),
                 new dev.concord.network.BeehiveViewPayload.Charge(bedCount, coal, expect, leaks),
                 new dev.concord.network.BeehiveViewPayload.Air(scan.vents(), (float) b.gap(), opened(level, top), k != null && k.outlet(),
                         k == null ? 0 : (float) (k.air() * 1000), k == null || !k.outlet() ? Float.NaN : (float) k.draught()),
-                new dev.concord.network.BeehiveViewPayload.Quench(piped(level, top), (float) water(level, top), (float) needs, b.quenched),
+                new dev.concord.network.BeehiveViewPayload.Quench(piped(level, top), (float) water(level, top), (float) needs, b.quenched), gas,
                 new dev.concord.network.StaffView.Staff(workers, 1)), Logistics.sharing(level, data, s, top), chart);
     }
 }

@@ -104,7 +104,7 @@ through the heat model, honest yield, a burn-at stepper the only control.
 controller), `block/BeehiveOvenBlockEntity` (the burn as a heat body), `block/BeehiveDoorBlock` and
 its entity (the door, and its quench water), `block/CoalBedBlock`, `block/CokeBedBlock`,
 `liquid/BeehivePorts`, `client/BeehiveScreen`. The owner's design, 2026-12-10, after the kiln (tech
-Coke Ovens: Charcoal Kilns and Mining). A by-product oven (tar, ammonia and gas piped off) is to come.
+Coke Ovens: Charcoal Kilns and Mining). The by-product oven is below.
 
 - Built as a kiln is (`Kiln.scan`: the same chamber, coal beds where its logs are, coke beds where its
   charred stacks are, its door where a vent is): a top in the roof, a flue on it, a beehive door low
@@ -149,6 +149,39 @@ Coke Ovens: Charcoal Kilns and Mining). A by-product oven (tar, ammonia and gas 
 - The screen: the top line and a bar while it cokes; Charge, Inside, Walls ("relights itself" while
   they're hot enough), Door, Flue, Air, Quench, Expect, and the "Keep it going" toggle; a chart of
   inside, walls and air; colliers; sharing.
+
+## The by-product oven
+
+The owner's design, 2026-12-10 (tech By-product Coking: Coke Ovens and Condensing, steam age). The
+same oven with an `offtake` in its roof (`block/OfftakeBlock`, found by the oven's scan as a roof
+cell) and `heating_wall`s in its walls or floor (`block/HeatingWallBlock`, a `FlueFire` of its own):
+`Beehives.offtakes`/`heaters`, `offtakeOf`/`heaterOf`. Its gas through a condenser (steam.md: a
+gas cooler) and back to its heating walls is the loop; `liquid/ByProductPorts` puts the parts in the
+pipes (`liquid/PipeFeed`). Game test: `ByProductTests`.
+
+- Sealed (its doors shut, `sealed()`): no air at its charge (the door's gap 0), so nothing burns and
+  its coke is all its coal's fixed carbon and ash (63%, as a well-run beehive's; the real gain is
+  the by-products). Its front goes `SEALED_PACE` (2.5) times a beehive's: heated through its walls
+  on every side (a by-product slot coked in some 17 hours to a beehive's 48 to 72).
+- Its volatiles leave by its offtakes as raw coal gas (`Coking.raw`), with its charge's steam: of a
+  tonne of coal some 180 kg of gas, 35 of tar, 2.5 of ammonia, 150 of liquor's water. An offtake
+  pushes it into the pipes up to 3 kPa (`BLEEDS`); what they can't take flares off its top. The gas
+  carries the chamber's heat off with it (`RAW_CP`).
+- A heating wall burns the gas piped to it (up to 10 g/s, `BURNER`) as far as the air its flue
+  draws goes (10 kg a kg), its air register set each second to a fifth over what it burns (its
+  heater's job: a strong flue no longer cools it with air it doesn't need). Its flame (5 kJ/K) gives
+  its oven's walls 700 W/K of its heat (`FLAME_LINK`, `BeehiveOvenBlockEntity.give`); the rest goes
+  up its flue. It burns whenever gas reaches it (a pilot): a single oven makes none while its charge
+  dries, and a burner that had to relight on hot walls went out for good.
+- A cold oven is warmed as a beehive, its door open (it loses some coke to it), and sealed once its
+  walls reach 600 °C (`to_seal`); sealed cold, nothing heats it (`too_cold`). Its collier opens the
+  door (`UNSEAL`) and shuts it (`SEAL`); hot enough, it lights sealed by itself as a beehive does.
+- Where the numbers sit (nine full beds, three heating walls; `CokingTest`): from cold, about 2
+  days and 80 coke; then 0.5 to 0.7 days a charge, 90 coke, its walls ending hotter than they began
+  (it keeps itself going), a quarter of its gas to spare; hotter walls, quicker and more spare. Two
+  heating walls hold it just; one doesn't.
+- Its screen adds Offtake (raw gas out, and flaring), "sealed" on the door, the heating walls on the
+  walls' hover, and the gas, tar and liquor to expect; the chart a "Gas out" line.
 
 ## Discussed, not built
 

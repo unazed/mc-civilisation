@@ -25,7 +25,7 @@ public final class CollierWork extends WorkPlan {
     /** A watch, before a breather. */
     private static final double WATCH_TICKS = 600;
 
-    private enum Task { OPEN, STACK, LIGHT, WATCH, QUENCH }
+    private enum Task { OPEN, STACK, LIGHT, WATCH, QUENCH, SEAL, UNSEAL }
 
     private Task task;
     private double spent;
@@ -100,7 +100,10 @@ public final class CollierWork extends WorkPlan {
     private boolean pickAtOven(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos top) {
         boolean carrying = hands.carriedCount() > 0;
         String st = Beehives.state(level, data, top);
-        if (st.equals("coking") || st.equals("catching")) {
+        // A by-product oven: sealed once its walls are hot, its door opened to warm it if it's cold.
+        if (st.equals("to_seal")) return at(level, top, Task.SEAL);
+        if (st.equals("too_cold")) return at(level, top, Task.UNSEAL);
+        if (st.equals("coking") || st.equals("catching") || st.equals("warming")) {
             if (carrying && haul(level, data, s, v, hands, at)) return true;
             return wait(st);
         }
@@ -228,6 +231,11 @@ public final class CollierWork extends WorkPlan {
                 if (Beehives.light(level, data, top) == null) hands.gesture();
                 return NEXT;
             }
+            case SEAL, UNSEAL -> {
+                Beehives.doors(level, top, task == Task.UNSEAL);
+                hands.gesture();
+                return NEXT;
+            }
             case OPEN -> {
                 spent += ticks;
                 double per = Clamps.OPEN_TICKS / skill;
@@ -270,6 +278,8 @@ public final class CollierWork extends WorkPlan {
             case LIGHT -> "lighting";
             case WATCH -> kiln ? "tending" : "watching";
             case QUENCH -> "quenching";
+            case SEAL -> "sealing";
+            case UNSEAL -> "unsealing";
         };
     }
 

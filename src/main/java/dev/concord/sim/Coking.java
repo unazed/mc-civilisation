@@ -28,7 +28,8 @@ public final class Coking {
      * 800 °C, about as hot as a flue draws one: a full bed in under a game day, softened from two), rising with temperature as E/R;
      * nothing under FROM (350 °C, where the coal softens). A shallower bed is through sooner.
      */
-    private static final double RATE = 1 / 1000.0, T0 = 1073.15, E_R = 6_000, FROM = 623.15;
+    private static final double RATE = 1 / 1000.0, T0 = 1073.15, E_R = 6_000;
+    public static final double FROM = 623.15;
     /** Heat of the volatiles burning (J/kg: the coal's less its fixed carbon's share) and the air a kg takes (kg). */
     private static final double VOLATILE_HEAT = 30e6, VOLATILE_AIR = 10;
     /** Coke (or coal's fixed carbon) burning: J/kg, and kg of air a kg. */
@@ -65,6 +66,47 @@ public final class Coking {
      * tend, and only lutes the door when it's done.
      */
     public static final double CATCHING = 0.03;
+
+    /**
+     * A by-product oven (the owner's design, 2026-12-10): an offtake in its roof, its door sealed once
+     * its walls are hot. No air meets the charge, so none of it burns: its volatiles leave by the
+     * offtake as raw gas, and heating walls burning gas heat the oven through its walls. Shares of the
+     * volatiles that are tar, ammonia and the water the coking makes (with the coal's own water, the
+     * liquor); the rest is the gas itself (coal gas, the light oils in it). Of a tonne of coal: some
+     * 180 kg of gas, 35 of tar, 2.5 of ammonia, 150 of liquor's water.
+     */
+    /**
+     * A sealed oven's front goes this much faster than a beehive's: its charge is heated through the
+     * walls all round it rather than from the dome over it (a by-product oven's slot was coked in some
+     * 17 hours to a beehive's 48 to 72).
+     */
+    public static final double SEALED_PACE = 2.5;
+    public static final double TAR = 0.035 / VOLATILES, AMMONIA = 0.0025 / VOLATILES, FORMED_WATER = 0.1025 / VOLATILES;
+    /** Coal gas burning: J/kg (about 17 MJ a cubic metre) and the kg of air a kg takes. */
+    public static final double GAS_HEAT = 32e6, GAS_AIR = 10;
+    /** Raw gas's heat (J/kgK), carried off out of the chamber by the offtake. */
+    public static final double RAW_CP = 2500;
+    /**
+     * A heating wall: the most gas its burner passes (kg/s: some 300 kW), its flame's J/K, the W/K
+     * between its flame and the oven's walls it's set in, and what lets the air in to its burner (as
+     * a door's gap: Kiln.VENT_LOSS on its own area). It lights on walls hot enough (IGNITES).
+     */
+    public static final double BURNER = 0.01, FLAME_HEAT = 5e3, FLAME_LINK = 700, AIR_PORT_LOSS = Kiln.VENT_LOSS / 2;
+
+    /** Gas a heating wall burns (kg/s): what's piped to it, as far as its air goes. */
+    public static double burns(double gas, double air) {
+        return Math.max(0, Math.min(gas, Math.max(0, air) / GAS_AIR));
+    }
+
+    /**
+     * Raw gas leaving a sealed oven by its offtake: volatiles (kg/s) not burnt, and steam (kg/s) off
+     * its charge's water. Returns kg/s, then its shares of tar, ammonia and water.
+     */
+    public static double[] raw(double volatiles, double steam) {
+        double v = Math.max(0, volatiles), w = Math.max(0, steam), m = v + w;
+        if (m <= 0) return new double[]{0, 0, 0, 0};
+        return new double[]{m, v * TAR / m, v * AMMONIA / m, (v * FORMED_WATER + w) / m};
+    }
 
     /** Not lit; coking; done (its beds are coke, hot until drawn or quenched); gone out (opened, or smothered). */
     public enum Phase { UNLIT, BURNING, DONE, OUT }
@@ -107,8 +149,13 @@ public final class Coking {
 
     /** Its walls' temperature a while on (s): warmed by the chamber, cooled by the air outside. */
     public static double walls(int faces, double wallK, double kelvin, double outside, double seconds) {
+        return walls(faces, wallK, kelvin, outside, 0, seconds);
+    }
+
+    /** As above, given heat (W) besides: a by-product oven's heating walls. */
+    public static double walls(int faces, double wallK, double kelvin, double outside, double given, double seconds) {
         if (faces <= 0) return outside;
-        double flow = faces * WALL_LINK * (kelvin - wallK) - faces * WALL_LOSS * (wallK - outside);
+        double flow = faces * WALL_LINK * (kelvin - wallK) - faces * WALL_LOSS * (wallK - outside) + given;
         return wallK + seconds * flow / (faces * WALL_HEAT);
     }
 
@@ -131,6 +178,10 @@ public final class Coking {
         /** Quenched since it was done: wet coke, drawn without catching and burning no more. */
         public boolean quenched;
         public double heat, gas, burnt, released;
+        /** Of the volatiles given off last second, what no air burnt (kg/s): smoke up a beehive's flue, a by-product oven's raw gas. */
+        public double unburnt;
+        /** How much faster than a beehive's its front goes: a sealed oven's charge is heated through its walls on every side (SEALED_PACE). */
+        public double pace = 1;
 
         /** Lit with so many coal (items) in beds so deep (coal a bed, of FULL); gone out, it carries on with what it had. */
         public void light(int coal, double perBed) {
@@ -150,13 +201,13 @@ public final class Coking {
         public void out() {
             if (phase != Phase.BURNING) return;
             phase = Phase.OUT;
-            heat = gas = released = 0;
+            heat = gas = released = unburnt = 0;
         }
 
         /** Its beds drawn: empty, ready to charge again. */
         public void emptied() {
             phase = Phase.UNLIT;
-            coal0 = water = water0 = volatiles = solid = coked = heat = gas = burnt = released = 0;
+            coal0 = water = water0 = volatiles = solid = coked = heat = gas = burnt = released = unburnt = 0;
             depth = 1;
             quenched = false;
         }
@@ -188,16 +239,17 @@ public final class Coking {
          * (the lit coal before there are volatiles, the coke after). Done and hot, air at it burns the coke.
          */
         public void step(double kelvin, double air, double seconds) {
-            heat = gas = burnt = released = 0;
+            heat = gas = burnt = released = unburnt = 0;
             if (seconds <= 0 || solid <= 0) return;
             double mixed = Math.max(0, air) * MIXING * seconds, rel = 0;
             if (phase == Phase.BURNING) {
-                double front = Math.min(1 - coked, rate(kelvin) / depth * seconds);
+                double front = Math.min(1 - coked, rate(kelvin) * pace / depth * seconds);
                 coked += front;
                 rel = Math.min(volatiles, coal0 * VOLATILES * front);
                 volatiles -= rel;
                 released = rel / seconds;
                 double vol = Math.min(rel, mixed / VOLATILE_AIR);
+                unburnt = (rel - vol) / seconds;
                 heat += vol * VOLATILE_HEAT;
                 mixed -= vol * VOLATILE_AIR;
             } else if (phase != Phase.DONE || quenched || kelvin <= HOT) {

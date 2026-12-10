@@ -35,6 +35,18 @@ public final class Condenser {
     /** A condenser's own: its shell's pressure (Pa, absolute), the water it holds (kg), and that water's temperature (K). */
     public static final class State {
         public double pascals = Fluid.ATMOSPHERE, water, kelvin = Fluid.AMBIENT;
+        /**
+         * Cooling coal gas (GasCooler): the gas it holds over the outside's pressure (kg) and its
+         * temperature (K); the tar settled in its hotwells (kg) and the ammonia in its water (kg); the
+         * cleaned gas's shares of tar, ammonia and water.
+         */
+        public double gas, gasKelvin = Fluid.AMBIENT, tar, ammonia;
+        public double[] clean = new double[3];
+    }
+
+    /** Its shells' pressure holding coal gas (Pa, absolute): the outside's, and what it holds over it. */
+    public static double gasPascals(int shells, State s) {
+        return Fluid.ATMOSPHERE + Math.max(0, s.gas) * Fluid.COAL_GAS.gasConstant() * s.gasKelvin / (SPACE * Math.max(1, shells));
     }
 
     /** A water box's cooling water: its flow (kg/s) and how warm it comes in (K). */

@@ -3,6 +3,7 @@ package dev.concord.steam;
 import dev.concord.heat.Readings;
 import dev.concord.sim.flows.Cells;
 import dev.concord.sim.flows.Condenser;
+import dev.concord.sim.flows.GasCooler;
 import dev.concord.sim.flows.CondenserShape;
 import dev.concord.sim.flows.Fluid;
 import net.minecraft.core.BlockPos;
@@ -43,6 +44,20 @@ public final class Condensers {
         public double steam, condensed, vented, water, waterIn = Fluid.AMBIENT, waterOut = Fluid.AMBIENT;
         private double sumS, sumC, sumV, sumW, sumWI, sumWO;
         private int ticks;
+        /**
+         * Cooling coal gas: over the last second, raw gas in (kg/s) and its temperature (K), gas let out
+         * (kg/s) and its temperature, tar and liquor fallen out (kg/s); and when raw gas last came in.
+         */
+        public double gasIn, gasInK = Fluid.AMBIENT, gasOut, gasOutK = Fluid.AMBIENT, tarMade, liquorMade;
+        private double sumGI, sumGIK, sumGO, sumT, sumL;
+        private long lastGas = Long.MIN_VALUE / 2;
+        /** What its gas outlets and tar taps let out this tick (kg/s), told by their ports after the liquids' step. */
+        public double gasDrawn, tarDrawn;
+
+        /** Cooling coal gas (some came in within the last two minutes, or it still holds some), not condensing steam. */
+        public boolean gas(long now) {
+            return now - lastGas < 2400 || state.gas > 1e-6;
+        }
 
         Unit(BlockPos lead, CondenserShape.Found shape, Condenser.State state, Readings readings) {
             this.lead = lead;
@@ -190,10 +205,19 @@ public final class Condensers {
     }
 
     private static void tick(ServerLevel level, Unit u, long now) {
-        double steam = 0, drained = 0;
+        double steam = 0, drained = 0, gas = 0, gasK = 0, tar = 0, nh3 = 0, wv = 0;
         for (long c : u.shape.shells()) {
-            if (level.getBlockEntity(pos(c)) instanceof CondenserBlockEntity be) steam += be.took(now);
+            if (level.getBlockEntity(pos(c)) instanceof CondenserBlockEntity be) {
+                steam += be.took(now);
+                double g = be.tookGas(now);
+                gas += g;
+                gasK += g * be.gasKelvin();
+                tar += g * be.gasShare(0);
+                nh3 += g * be.gasShare(1);
+                wv += g * be.gasShare(2);
+            }
         }
+        if (gas > 0) u.lastGas = now;
         for (long c : u.shape.hotwells()) {
             if (level.getBlockEntity(pos(c)) instanceof HotwellBlockEntity be) drained += be.drawn(now);
         }
@@ -207,6 +231,11 @@ public final class Condensers {
             in[i] = new Condenser.Box(boxes.get(i).flow(now), boxes.get(i).inKelvin());
             water += in[i].kgPerSecond();
             wi += in[i].kgPerSecond() * in[i].kelvin();
+        }
+        if (u.gas(now)) {
+            gasTick(level, u, now, gas, gas > 0 ? gasK / gas : Fluid.AMBIENT,
+                    gas > 0 ? new double[]{tar / gas, nh3 / gas, wv / gas} : new double[3], drained, in, boxes, water, wi);
+            return;
         }
         Condenser.Step st = Condenser.step(u.shells(), u.hotwells(), u.state, steam, in, drained, DT);
         double wo = 0;
@@ -235,6 +264,75 @@ public final class Condensers {
             u.sumS = u.sumC = u.sumV = u.sumW = u.sumWI = u.sumWO = 0;
             u.ticks = 0;
             u.readings.add(now / 1000.0, (Fluid.ATMOSPHERE - u.state.pascals) / 1000, u.condensed * 3600);
+        }
+    }
+
+    /**
+     * A tick cooling coal gas (GasCooler): what its outlets, taps and hotwells let out since the last
+     * taken off; the raw gas cooled; its tar and liquor down into its hotwells; the clean gas held at
+     * the shell's pressure for its outlets, past its relief valve's let go.
+     */
+    private static void gasTick(ServerLevel level, Unit u, long now, double gasIn, double gasK, double[] sh, double drained,
+                                Condenser.Box[] in, List<WaterBoxBlockEntity> boxes, double water, double wi) {
+        Condenser.State s = u.state;
+        double ammoniaShare = s.water > 1e-9 ? s.ammonia / s.water : 0, dw = Math.min(s.water, Math.max(0, drained) * DT);
+        s.water -= dw;
+        s.ammonia = Math.max(0, s.ammonia - dw * ammoniaShare);
+        s.tar = Math.max(0, s.tar - u.tarDrawn * DT);
+        s.gas = Math.max(0, s.gas - u.gasDrawn * DT);
+        double out = u.gasDrawn;
+        u.tarDrawn = u.gasDrawn = 0;
+        double fl = Condenser.flooded(u.shells(), u.hotwells(), s.water + s.tar);
+        GasCooler.Out o = GasCooler.step(u.shells(), fl, new GasCooler.In(gasIn, gasK, sh[0], sh[1], sh[2]), in, s.pascals);
+        double wo = 0;
+        for (int i = 0; i < in.length; i++) {
+            boxes.get(i).heat(o.watts()[i], o.outKelvin()[i], now);
+            wo += in[i].kgPerSecond() * o.outKelvin()[i];
+        }
+        double cap = Condenser.capacity(u.shells(), u.hotwells()), liq = o.liquorOut() * DT;
+        if (s.water + liq > 0) s.kelvin = (s.kelvin * s.water + o.kelvin() * liq) / (s.water + liq);
+        s.water = Math.min(cap, s.water + liq);
+        s.ammonia = Math.min(s.water, s.ammonia + o.liquorOut() * o.liquorAmmonia() * DT);
+        s.tar = Math.min(cap, s.tar + o.tarOut() * DT);
+        if (o.gas() > 0) {
+            s.gasKelvin = o.kelvin();
+            s.clean = new double[]{o.tar(), o.ammonia(), o.water()};
+        }
+        s.gas += o.gas() * DT;
+        s.pascals = Condenser.gasPascals(u.shells(), s);
+        double vented = Condenser.relief(s.pascals);
+        if (vented > 0) {
+            s.gas = Math.max(0, s.gas - vented * DT);
+            s.pascals = Condenser.gasPascals(u.shells(), s);
+            if (now % 10 == 0) {
+                BlockPos p = u.lead;
+                level.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX() + 0.5, p.getY() + 1.05, p.getZ() + 0.5, 2, 0.1, 0.05, 0.1, 0.02);
+            }
+        }
+        u.sumGI += gasIn;
+        u.sumGIK += gasIn * gasK;
+        u.sumGO += out;
+        u.sumT += o.tarOut();
+        u.sumL += o.liquorOut();
+        u.sumV += vented;
+        u.sumW += water;
+        u.sumWI += wi;
+        u.sumWO += wo;
+        if (++u.ticks >= 20) {
+            u.gasIn = u.sumGI / u.ticks;
+            u.gasInK = u.sumGI > 0 ? u.sumGIK / u.sumGI : Fluid.AMBIENT;
+            u.gasOut = u.sumGO / u.ticks;
+            u.gasOutK = s.gasKelvin;
+            u.tarMade = u.sumT / u.ticks;
+            u.liquorMade = u.sumL / u.ticks;
+            u.vented = u.sumV / u.ticks;
+            u.water = u.sumW / u.ticks;
+            u.waterIn = u.sumW > 0 ? u.sumWI / u.sumW : Fluid.AMBIENT;
+            u.waterOut = u.sumW > 0 ? u.sumWO / u.sumW : Fluid.AMBIENT;
+            u.steam = u.condensed = 0;
+            u.sumGI = u.sumGIK = u.sumGO = u.sumT = u.sumL = u.sumV = u.sumW = u.sumWI = u.sumWO = 0;
+            u.ticks = 0;
+            u.readings.add(now / 1000.0, u.gasOutK - 273.15, (u.tarMade + u.liquorMade) * 3600);
         }
     }
 }

@@ -35,7 +35,8 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
         return new Fluid(name, true, 0, gasConstant, viscosity, specificHeat, 0, carries, Double.NaN, Double.NaN);
     }
 
-    public static final Fluid WATER = liquid("water", 1000, 1.0e-3, 4186, 2.2e9, List.of("salt"), 373.15, 273.15);
+    /** Water: salt in it (sea water), ammonia (a coke oven's liquor). */
+    public static final Fluid WATER = liquid("water", 1000, 1.0e-3, 4186, 2.2e9, List.of("salt", "ammonia"), 373.15, 273.15);
     public static final Fluid AIR = gas("air", AIR_R, 1.8e-5, 1005, List.of("smoke"));
     /**
      * Flue gas: hot air with smoke and the products of burning in it. It's mostly air (about 15 parts
@@ -46,6 +47,14 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
     public static final Fluid FLUE = gas("flue", AIR_R, 2.5e-5, 1200, List.of("smoke"));
     /** Steam (steam slice 3): water vapour, an ideal gas in the pipes (R = 461.5 J/(kg·K), about 2 kJ/(kg·K) at a boiler's temperatures). */
     public static final Fluid STEAM = gas("steam", 461.5, 1.4e-5, 2010);
+    /**
+     * Coal gas (the by-product oven, 2026-12-10): hydrogen and methane mostly, R = 777 J/(kg·K) (some
+     * 11 g a mole), about 2.8 kJ/(kg·K). Raw off an oven it carries tar fog, ammonia and water vapour,
+     * which a condenser takes out of it.
+     */
+    public static final Fluid COAL_GAS = gas("coal_gas", 777, 1.2e-5, 2800, List.of("tar", "ammonia", "water"));
+    /** Coal tar: thick and black, 1180 kg/m³ (its viscosity softened from a warm tar's tenth of a Pa·s to a twentieth). */
+    public static final Fluid TAR = liquid("tar", 1180, 0.05, 1600, 1.5e9);
 
     /** Density at a pressure and temperature (a liquid's doesn't change). */
     public double density(double pressure, double temperature) {

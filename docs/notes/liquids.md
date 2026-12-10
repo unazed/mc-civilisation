@@ -234,6 +234,17 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   `LiquidReadouts.joints`): each joint of pipes, each face of a pump (suction and delivery), a tank's
   foot, an intake. Flow and the rest stay on the pipe.
 
+## Coal gas and tar (2026-12-10)
+
+- Pipes carry coal gas as they do steam (`Fluids.piped(id)`: liquids, steam, coal gas; other gases
+  are the flues'). `Fluid.COAL_GAS`: R 777, 2.8 kJ/(kg·K), carrying tar, ammonia and water (raw gas
+  off an offtake; a condenser cleans it). `Fluid.TAR`: 1180 kg/m³, 0.05 Pa·s. Water carries ammonia
+  as well as salt (a condenser's liquor). A gas network's flows read in kg/h (`LiquidNet.gas`); a
+  pump moves none.
+- `liquid/PipeFeed`: a block that joins the pipes as a feed of its own says how the flood sees it
+  and what it's built as (offtake, heating wall, gas outlet, tar tap); `ByProductPorts` sets them
+  each tick (charcoal.md, steam.md).
+
 ## Known gaps
 
 - A drained store takes real-world days to refill at these numbers.

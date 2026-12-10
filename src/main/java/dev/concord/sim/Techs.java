@@ -159,6 +159,14 @@ public final class Techs {
             List.of(new Sample("minecraft:bricks", 24), new Sample("concord:bituminous_coal", 16)),
             List.of("concord:beehive_oven", "concord:beehive_door"));
 
+    /**
+     * By-product coking: the oven sealed, its gas piped off through an offtake, cooled in a condenser
+     * for its tar and liquor, and burnt in its heating walls (after Coke Ovens and Condensing).
+     */
+    public static final Tech BY_PRODUCT = new Tech("by_product_coking", List.of("coke_ovens", "condensing"), 300,
+            List.of(new Sample("concord:firebricks", 16), new Sample("concord:coke", 32)),
+            List.of("concord:offtake", "concord:heating_wall", "concord:gas_outlet", "concord:tar_tap"));
+
     /** Timekeeping: work timetables and overwork (the mechanical clock's escapement, c. 1300: after Gearing). */
     public static final Tech TIMEKEEPING = new Tech("timekeeping", List.of("gearing"), 200,
             List.of(new Sample("minecraft:clock", 1)), List.of());
@@ -169,7 +177,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, CHARCOAL, KILNS, COKE_OVENS, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, CHARCOAL, KILNS, COKE_OVENS, BY_PRODUCT, TIMEKEEPING);
 
     /**
      * The ages the web is shown in, a tab each (the owner's call, 2026-12-06): labels by what does the
@@ -189,7 +197,7 @@ public final class Techs {
         for (String id : List.of("workbench", "agriculture", "granary", "logistics", "irrigation", "fire", "baking", "mining", "forestry", "charcoal_burning")) AGE.put(id, Age.HAND_AND_HEARTH);
         for (String id : List.of("millwrighting", "windmills", "gearing", "joinery", "forced_draught", "plumbing", "pumps", "stamping", "timekeeping"))
             AGE.put(id, Age.WATER_AND_WIND);
-        for (String id : List.of("steam", "steam_engines", "condensing", "rope_drives", "well_sinking")) AGE.put(id, Age.STEAM);
+        for (String id : List.of("steam", "steam_engines", "condensing", "rope_drives", "well_sinking", "by_product_coking")) AGE.put(id, Age.STEAM);
     }
 
     /** A tech's age (the first for one not given one). */

@@ -98,7 +98,7 @@ public class BeehiveScreen extends KitScreen {
     }
 
     private boolean burning() {
-        return state().equals("catching") || state().equals("coking");
+        return state().matches("catching|coking|warming|to_seal|too_cold");
     }
 
     private static String t(String key, Object... args) {
@@ -116,23 +116,37 @@ public class BeehiveScreen extends KitScreen {
         BeehiveViewPayload.Charge c = view.body().charge();
         BeehiveViewPayload.Air a = view.body().air();
         BeehiveViewPayload.Quench q = view.body().quench();
+        BeehiveViewPayload.Gas gas = view.body().gas();
         List<Row> out = new ArrayList<>();
         out.add(new Row(t("charge"), Cell.text(t("charge.value", c.beds(), c.coal()), WHITE)));
         out.add(new Row(t("inside"), Cell.text(celsius(b.insideC()), WHITE)));
         boolean relights = !Float.isNaN(b.wallsC()) && b.wallsC() + 273.15 >= dev.concord.sim.Coking.IGNITES;
         out.add(new Row(t("walls"), Cell.text(Float.isNaN(b.wallsC()) ? "—" : relights ? t("walls.hot", celsius(b.wallsC())) : celsius(b.wallsC()), WHITE)));
-        String door = a.doors() == 0 ? t("door.none") : a.opened() ? t("door.opened") : a.gap() > 0 ? t("door.gap", Math.round(a.gap() * 100)) : t("door.luted");
+        String door = a.doors() == 0 ? t("door.none") : a.opened() ? t("door.opened") : gas.byProduct() ? t("door.sealed")
+                : a.gap() > 0 ? t("door.gap", Math.round(a.gap() * 100)) : t("door.luted");
         out.add(new Row(t("door"), Cell.text(door, a.doors() == 0 ? RED : WHITE)));
+        if (gas.byProduct()) {
+            float flaring = Math.max(0, gas.rawGs() - gas.outGs());
+            String off = gas.rawGs() <= 0.05f ? t("offtake.idle") : flaring > 0.05f
+                    ? t("offtake.flaring", f1(gas.outGs()), f1(flaring)) : t("offtake.value", f1(gas.outGs()));
+            out.add(new Row(t("offtake"), Cell.text(off, flaring > 0.05f ? EMBER : WHITE)));
+        }
         out.add(new Row(t("flue"), Cell.text(t(a.flued() ? "flue.joined" : state().equals("capped") ? "flue.capped" : "flue.none"), a.flued() ? WHITE : RED)));
         if (a.flued()) out.add(new Row(t("air"), Cell.text(t("air.value", String.format(Locale.ROOT, "%.0f", a.grams()),
                 String.format(Locale.ROOT, "%.1f", a.draught())), WHITE)));
         String quench = q.done() ? t("quench.done") : !q.piped() ? t("quench.none")
                 : q.needs() > 0 ? t("quench.needs", Math.round(q.litres()), Math.round(q.needs())) : t("quench.held", Math.round(q.litres()));
         out.add(new Row(t("quench"), Cell.text(quench, q.piped() || q.done() ? WHITE : GREY)));
-        out.add(new Row(t("expect"), Cell.text(t("expect.value", c.expect()), WHITE)));
+        out.add(new Row(t("expect"), Cell.text(gas.byProduct()
+                ? t("expect.by_product", c.expect(), f1(gas.yield().gas()), f1(gas.yield().tar()), f1(gas.yield().liquor()))
+                : t("expect.value", c.expect()), WHITE)));
         out.add(new Row(t("keep_going"), Cell.toggle(b.keepGoing(), () ->
                 PacketDistributor.sendToServer(new BeehivePayload(view.pos(), !view.body().burn().keepGoing())))));
         return out;
+    }
+
+    private static String f1(float v) {
+        return String.format(Locale.ROOT, "%.1f", v);
     }
 
     // ---- the top line ----
@@ -149,7 +163,8 @@ public class BeehiveScreen extends KitScreen {
     private int headColour() {
         return switch (state()) {
             case "open", "no_charge", "no_flue", "capped", "too_big" -> RED;
-            case "catching", "coking", "to_quench" -> EMBER;
+            case "catching", "coking", "to_quench", "warming", "to_seal" -> EMBER;
+            case "too_cold" -> RED;
             default -> WHITE;
         };
     }
@@ -238,7 +253,14 @@ public class BeehiveScreen extends KitScreen {
         if (new Rect(left, l.form().y() + keepRow * ROW, WIDTH, ROW).contains(mouseX(), mouseY())) {
             tooltip(List.of(Component.translatable("concord.screen.beehive.tip.keep_going").withColor(GREY)));
         } else if (new Rect(left, l.form().y() + 2 * ROW, WIDTH, ROW).contains(mouseX(), mouseY())) {
-            tooltip(List.of(Component.translatable("concord.screen.beehive.tip.walls").withColor(GREY)));
+            BeehiveViewPayload.Heating h = view.body().gas().heating();
+            if (view.body().gas().byProduct()) {
+                tooltip(List.of(Component.translatable("concord.screen.beehive.tip.heating", h.heaters(), f1(h.burntGs()),
+                                String.format(Locale.ROOT, "%.0f", h.kW())).withColor(WHITE),
+                        Component.translatable("concord.screen.beehive.tip.walls").withColor(GREY)));
+            } else {
+                tooltip(List.of(Component.translatable("concord.screen.beehive.tip.walls").withColor(GREY)));
+            }
         }
 
         heading(g, l.chartY(), "chart", t("chart"));

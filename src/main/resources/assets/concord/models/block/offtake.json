@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/offtake_side",
+    "top": "concord:block/offtake_top",
+    "bottom": "concord:block/offtake_bottom"
+  }
+}

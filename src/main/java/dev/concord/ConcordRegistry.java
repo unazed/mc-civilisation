@@ -275,6 +275,14 @@ public final class ConcordRegistry {
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FIREBRICKS = BLOCKS.register("firebricks",
             () -> new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.BRICKS).mapColor(MapColor.SAND)));
 
+    /** A by-product oven's offtake, set in its roof: its raw gas into the pipes. */
+    public static final DeferredBlock<dev.concord.block.OfftakeBlock> OFFTAKE = BLOCKS.register("offtake",
+            () -> new dev.concord.block.OfftakeBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.BRICKS).mapColor(MapColor.SAND)));
+    /** A by-product oven's heating wall: burns coal gas, heats the oven's walls. */
+    public static final DeferredBlock<dev.concord.block.HeatingWallBlock> HEATING_WALL = BLOCKS.register("heating_wall",
+            () -> new dev.concord.block.HeatingWallBlock(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.BRICKS).mapColor(MapColor.SAND)
+                    .lightLevel(s -> s.getValue(dev.concord.block.HeatingWallBlock.LIT) ? 7 : 0)));
+
     /** Coal levelled in a bed on a beehive oven's floor. No item: laid with coal. */
     public static final DeferredBlock<dev.concord.block.CoalBedBlock> COAL_BED = BLOCKS.register("coal_bed",
             () -> new dev.concord.block.CoalBedBlock(BlockBehaviour.Properties.of()
@@ -436,6 +444,10 @@ public final class ConcordRegistry {
             () -> new dev.concord.steam.HotwellBlock(castIron()));
     public static final DeferredBlock<dev.concord.steam.SteamTrapBlock> STEAM_TRAP = BLOCKS.register("steam_trap",
             () -> new dev.concord.steam.SteamTrapBlock(castIron()));
+    public static final DeferredBlock<dev.concord.steam.GasOutletBlock> GAS_OUTLET = BLOCKS.register("gas_outlet",
+            () -> new dev.concord.steam.GasOutletBlock(castIron()));
+    public static final DeferredBlock<dev.concord.steam.TarTapBlock> TAR_TAP = BLOCKS.register("tar_tap",
+            () -> new dev.concord.steam.TarTapBlock(castIron()));
 
     public static final DeferredBlock<dev.concord.block.PumpBlock> PUMP = BLOCKS.register("pump",
             () -> new dev.concord.block.PumpBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f, 6.0f).sound(SoundType.METAL)));
@@ -566,6 +578,10 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> WATER_BOX_ITEM = ITEMS.registerSimpleBlockItem("condenser_water_box", WATER_BOX);
     public static final DeferredItem<BlockItem> HOTWELL_ITEM = ITEMS.registerSimpleBlockItem("hotwell", HOTWELL);
     public static final DeferredItem<BlockItem> STEAM_TRAP_ITEM = ITEMS.registerSimpleBlockItem("steam_trap", STEAM_TRAP);
+    public static final DeferredItem<BlockItem> GAS_OUTLET_ITEM = ITEMS.registerSimpleBlockItem("gas_outlet", GAS_OUTLET);
+    public static final DeferredItem<BlockItem> TAR_TAP_ITEM = ITEMS.registerSimpleBlockItem("tar_tap", TAR_TAP);
+    public static final DeferredItem<BlockItem> OFFTAKE_ITEM = ITEMS.registerSimpleBlockItem("offtake", OFFTAKE);
+    public static final DeferredItem<BlockItem> HEATING_WALL_ITEM = ITEMS.registerSimpleBlockItem("heating_wall", HEATING_WALL);
 
     public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine", MINE);
 
@@ -651,6 +667,8 @@ public final class ConcordRegistry {
                         out.accept(KILN_VENT_ITEM);
                         out.accept(BEEHIVE_OVEN_ITEM);
                         out.accept(BEEHIVE_DOOR_ITEM);
+                        out.accept(OFFTAKE_ITEM);
+                        out.accept(HEATING_WALL_ITEM);
                         out.accept(FIREBRICKS_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
@@ -689,6 +707,8 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.WATER_BOX_ITEM);
                         out.accept(ConcordRegistry.HOTWELL_ITEM);
                         out.accept(ConcordRegistry.STEAM_TRAP_ITEM);
+                        out.accept(ConcordRegistry.GAS_OUTLET_ITEM);
+                        out.accept(ConcordRegistry.TAR_TAP_ITEM);
                         out.accept(ConcordRegistry.FUSIBLE_PLUG);
                         out.accept(MINE_ITEM);
                         out.accept(LIBRARY_ITEM);
@@ -872,6 +892,22 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BeehiveDoorBlockEntity>> BEEHIVE_DOOR_ENTITY =
             BLOCK_ENTITIES.register("beehive_door", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.BeehiveDoorBlockEntity::new, BEEHIVE_DOOR.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.OfftakeBlockEntity>> OFFTAKE_ENTITY =
+            BLOCK_ENTITIES.register("offtake", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.OfftakeBlockEntity::new, OFFTAKE.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.HeatingWallBlockEntity>> HEATING_WALL_ENTITY =
+            BLOCK_ENTITIES.register("heating_wall", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.HeatingWallBlockEntity::new, HEATING_WALL.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.GasOutletBlockEntity>> GAS_OUTLET_ENTITY =
+            BLOCK_ENTITIES.register("gas_outlet", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.GasOutletBlockEntity::new, GAS_OUTLET.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.TarTapBlockEntity>> TAR_TAP_ENTITY =
+            BLOCK_ENTITIES.register("tar_tap", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.TarTapBlockEntity::new, TAR_TAP.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.FireboxBlockEntity>> FIREBOX_ENTITY =

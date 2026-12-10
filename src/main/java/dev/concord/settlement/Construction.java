@@ -115,6 +115,10 @@ public final class Construction {
             new Recipe("concord:condenser_water_box", List.of(new Cost("minecraft:iron_ingot", 4))),
             new Recipe("concord:hotwell", List.of(new Cost("minecraft:iron_ingot", 5))),
             new Recipe("concord:steam_trap", List.of(new Cost("minecraft:iron_ingot", 2), new Cost("minecraft:copper_ingot", 1))),
+            new Recipe("concord:gas_outlet", List.of(new Cost("minecraft:iron_ingot", 4))),
+            new Recipe("concord:tar_tap", List.of(new Cost("minecraft:iron_ingot", 4))),
+            new Recipe("concord:offtake", List.of(new Cost("concord:firebricks", 2), new Cost("minecraft:iron_ingot", 3))),
+            new Recipe("concord:heating_wall", List.of(new Cost("concord:firebricks", 4), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:channel", List.of(new Cost("minecraft:brick", 2), new Cost("minecraft:clay_ball", 1))),
             new Recipe("concord:soil_probe", List.of(new Cost("minecraft:iron_ingot", 1), new Cost("minecraft:copper_ingot", 1),
                     new Cost("minecraft:glass_pane", 1))),
@@ -165,7 +169,7 @@ public final class Construction {
     public static final List<String> GROUPS = List.of("buildings", "machines", "power", "heat", "water", "steam", "tools");
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
-            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:beehive_oven", "concord:beehive_door", "concord:granary", "concord:workshop", "concord:mine"),
+            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:granary", "concord:workshop", "concord:mine"),
             "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery"),
             "heat", List.of("concord:firebox", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),
@@ -173,7 +177,7 @@ public final class Construction {
                     "concord:intake", "concord:pump", "concord:check_valve", "concord:well", "concord:channel", "concord:pressure_gauge"),
             "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
                     "concord:fusible_plug", "concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel",
-                    "concord:condenser", "concord:condenser_water_box", "concord:hotwell", "concord:steam_trap"),
+                    "concord:condenser", "concord:condenser_water_box", "concord:hotwell", "concord:steam_trap", "concord:gas_outlet", "concord:tar_tap"),
             "tools", List.of("concord:prospectors_pick", "concord:soil_probe"));
 
     /** The group a recipe is listed under: kinetic parts, and anything not named, under power. */

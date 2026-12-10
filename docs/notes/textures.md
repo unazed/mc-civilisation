@@ -84,6 +84,27 @@ changed into `src/main/resources/assets/concord/textures`.
   the oven in a firebrick roof with a stand-in flue, the coke beside vanilla's coal and charcoal and
   `bituminous_coal`, and the firebrick beside vanilla's brick, `fireclay` and the clay ball, with a firebricks wall
   against vanilla bricks. The door's blockstate has `lit` as well, which doesn't change its model.
+- `tools/textures/byproduct.py`: the by-product coke oven's offtake and heating wall, and its gas cooler's gas outlet
+  and tar tap, with their models, blockstates and item models (written by the script into a folder that mirrors
+  `assets/concord`, so copy them too). The oven's two are coking.py's firebrick with pump.py's cast iron; the
+  cooler's two condenser.py's maroon paint, steel bolts and gold line. Tar is near black with a cold grey sheen, so
+  it reads wet on the maroon. The offtake is a `cube_bottom_top`: the sides firebrick under a dark iron band near the
+  top (rows 2 to 4, lit along its top, a rivet every 4 px so they run on round the corners); the top a pipe socket,
+  a 6 px bore (the large pipe's size) in a dark iron ring lit outside top left and in its throat bottom right; the
+  bottom the chamber's roof, sooted, nearly black round the opening. The heating wall is a `cube_all`: firebrick with
+  a 6 x 6 iron burner plate in a mortar joint in the middle, a rivet in each corner and a 4 x 2 slot, dark, or for
+  `lit=true` (`heating_wall_lit`) glowing orange to yellow (blocks.py's flame) and warming the plate round it. The
+  gas outlet is a cube with the round pipe flange (`gas_outlet_front`, a 6 px bore, eight bolts) north and the plain
+  flange plate (`gas_outlet_back`) south, `gas_outlet_side` (rivets round the edge, a gold panel) the rest; the
+  blockstate turns north to the face opposite `facing` (engine.py's turns), so the back lies on the shell and the
+  item shows the flange, uvlocked so the plates stay lit from the top left. The tar tap is a `cube_bottom_top`:
+  `tar_tap_side` the hotwell's side without its fittings, tar seeping along the top edge and running down in four
+  streaks of different lengths, each ending in a drop; `tar_tap_top` a cast iron grating sunk in the lid, the squares
+  full of tar; the bottom `engine_iron`, as the hotwell's. `check()` asserts the back meets `facing` and the flange
+  the opposite face for all six, the bore is 6 px, the slot sits inside the plate, and every blockstate names a
+  written model. The sheet `_byproduct.png` traces each block, offtakes in a firebrick roof with a stand-in pipe, a
+  row of burners alternately lit, gas outlets on a condenser shell's side, top and end, the hotwell over a tar tap,
+  and the outlet facing every way from both sides.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.

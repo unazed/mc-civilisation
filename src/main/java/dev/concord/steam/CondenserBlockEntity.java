@@ -40,6 +40,33 @@ public class CondenserBlockEntity extends BlockEntity {
         return now - at <= 1 ? took : 0;
     }
 
+    private double gasTook, gasKelvin;
+    private final double[] gasShares = new double[3];
+    private long gasAt = Long.MIN_VALUE;
+
+    /** After a coal gas network's step: the raw gas that came in this tick (kg/s), its temperature (K) and shares of tar, ammonia and water. */
+    public void tookGas(double kgPerSecond, double kelvin, double tar, double ammonia, double water, long now) {
+        gasTook = Math.max(0, kgPerSecond);
+        gasKelvin = kelvin;
+        gasShares[0] = tar;
+        gasShares[1] = ammonia;
+        gasShares[2] = water;
+        gasAt = now;
+    }
+
+    /** The raw gas in this tick or the last (kg/s). */
+    double tookGas(long now) {
+        return now - gasAt <= 1 ? gasTook : 0;
+    }
+
+    double gasKelvin() {
+        return gasKelvin;
+    }
+
+    double gasShare(int i) {
+        return gasShares[i];
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();
@@ -66,6 +93,10 @@ public class CondenserBlockEntity extends BlockEntity {
         tag.putDouble("pascals", s.pascals);
         tag.putDouble("water", s.water);
         tag.putDouble("kelvin", s.kelvin);
+        tag.putDouble("gas", s.gas);
+        tag.putDouble("gas_kelvin", s.gasKelvin);
+        tag.putDouble("tar", s.tar);
+        tag.putDouble("ammonia", s.ammonia);
     }
 
     @Override
@@ -76,5 +107,9 @@ public class CondenserBlockEntity extends BlockEntity {
         kept.pascals = tag.getDouble("pascals");
         kept.water = tag.getDouble("water");
         kept.kelvin = tag.getDouble("kelvin");
+        kept.gas = tag.getDouble("gas");
+        if (tag.contains("gas_kelvin")) kept.gasKelvin = tag.getDouble("gas_kelvin");
+        kept.tar = tag.getDouble("tar");
+        kept.ammonia = tag.getDouble("ammonia");
     }
 }

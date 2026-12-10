@@ -36,7 +36,10 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
     /** Its chamber as last looked at: wall faces, doors, height, cells; and whether a door's open. */
     private int faces, doors, height, cells;
     private boolean opened;
-    private final Readings readings = new Readings(3);
+    /** A by-product oven's: its offtakes and heating walls; heat its heating walls gave its walls this second (W); raw gas its offtakes let out this second (kg/s, summed over ticks) and the second before's. */
+    private int offtakes, heaters;
+    private double given, offtook, offtaken;
+    private final Readings readings = new Readings(4);
 
     public BeehiveOvenBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.BEEHIVE_OVEN_ENTITY.get(), pos, state);
@@ -69,7 +72,55 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         height = s.height();
         cells = s.cells();
         opened = Beehives.opened(sl, worldPosition);
+        offtakes = Beehives.offtakes(sl, worldPosition).size();
+        heaters = Beehives.heaters(sl, worldPosition).size();
     }
+
+    /** An offtake in its roof makes it a by-product oven. */
+    public boolean byProduct() {
+        return offtakes > 0;
+    }
+
+    public int offtakes() {
+        return offtakes;
+    }
+
+    public int heaters() {
+        return heaters;
+    }
+
+    /** A by-product oven with its doors shut: no air at its charge, its volatiles out by its offtakes. */
+    public boolean sealed() {
+        return offtakes > 0 && !opened;
+    }
+
+    /** Heat a heating wall gives its walls this second (W). */
+    public void give(double watts) {
+        given += watts;
+    }
+
+    /** The raw gas it's letting out by its offtakes (Coking.raw: kg/s, then shares of tar, ammonia and water), or null unsealed. */
+    public double[] raw() {
+        if (!sealed()) return null;
+        return Coking.raw(burn.unburnt, steam);
+    }
+
+    /** After a network's step: raw gas an offtake let out this tick (kg/s). */
+    public void offtook(double kgPerSecond) {
+        offtook += Math.max(0, kgPerSecond) * 0.05;
+    }
+
+    /** Raw gas its offtakes let out last second (kg/s): what's made and what's flared is raw()'s less this. */
+    public double offtaken() {
+        return offtaken;
+    }
+
+    /** Heat its heating walls gave its walls last second (W). */
+    public double heated() {
+        return lastGiven;
+    }
+
+    private double lastGiven;
 
     public boolean flued() {
         return !Double.isNaN(flueAir);
@@ -79,9 +130,9 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         return flued() && outlet;
     }
 
-    /** Its doors' gap as the flue sees it: a door opened right up is wide open whatever the charge is doing. */
+    /** Its doors' gap as the flue sees it: a door opened right up is wide open whatever the charge is doing; a sealed oven's luted shut. */
     private double gap() {
-        return opened ? 1 : burn.gap();
+        return opened ? 1 : sealed() ? 0 : burn.gap();
     }
 
     /** Air its charge gets (kg/s): none unless its flue lets the gas out. */
@@ -164,8 +215,11 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
     @Override
     public double heatIn() {
         look();
+        burn.pace = sealed() ? Coking.SEALED_PACE : 1;
         burn.step(temperature(), air(), 1);
-        return burn.heat + Coking.fromWalls(faces, walls(), temperature());
+        double[] raw = raw();
+        double out = raw == null ? 0 : raw[0] * Coking.RAW_CP * (temperature() - ambient());
+        return burn.heat + Coking.fromWalls(faces, walls(), temperature()) - out;
     }
 
     @Override
@@ -173,14 +227,20 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
         double[] r = burn.phase == Coking.Phase.BURNING ? burn.boil(temperature(), capacity()) : new double[]{temperature(), 0};
         temperature = r[0];
         steam = r[1] / seconds;
-        walls = Coking.walls(faces, walls(), temperature, ambient(), seconds);
-        smothered = burn.phase == Coking.Phase.BURNING && !outlet() ? smothered + 1 : 0;
+        walls = Coking.walls(faces, walls(), temperature, ambient(), given, seconds);
+        lastGiven = given;
+        given = 0;
+        offtaken = offtook / seconds;
+        offtook = 0;
+        flare();
+        // A sealed oven's gas goes by its offtakes (or flares): its flue capped smothers nothing.
+        smothered = burn.phase == Coking.Phase.BURNING && !outlet() && !sealed() ? smothered + 1 : 0;
         if (smothered > SMOTHERS) {
             burn.out();
             smothered = 0;
         }
         burn.settle();
-        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature - 273.15, walls - 273.15, air() * 1000);
+        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature - 273.15, walls - 273.15, air() * 1000, offtaken * 1000);
         setChanged();
     }
 
@@ -191,9 +251,20 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
 
     // ---- in its flue network ----
 
+    /** Raw gas its offtakes couldn't let out flares off their bleeders: a flame over each. */
+    private void flare() {
+        double[] raw = raw();
+        if (raw == null || raw[0] - offtaken < 1e-4 || !(level instanceof ServerLevel sl)) return;
+        for (BlockPos o : Beehives.offtakes(sl, worldPosition)) {
+            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME, o.getX() + 0.5, o.getY() + 1.1, o.getZ() + 0.5, 3, 0.1, 0.2, 0.1, 0.01);
+            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, o.getX() + 0.5, o.getY() + 1.4, o.getZ() + 0.5, 1, 0.1, 0.2, 0.1, 0.01);
+        }
+    }
+
+    /** Up its flue: what burnt and, but sealed, what didn't and its steam (sealed, those go by its offtakes). */
     @Override
     public double flueFuel() {
-        return burn.gas + steam;
+        return sealed() ? Math.max(0, burn.gas - burn.unburnt) : burn.gas + steam;
     }
 
     @Override
