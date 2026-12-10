@@ -141,7 +141,8 @@ Coke Ovens: Charcoal Kilns and Mining). A by-product oven (tar, ammonia and gas 
   days), so give it more doors or a taller flue.
 - The collier (`CollierWork.pickAtOven`): while it cokes, nothing to do; done, quench it if its
   doors hold water, draw the coke and carry it off; kept going, lay coal from the stockpiles where the
-  beds were, up to the depth they were lit at; light it if its walls haven't.
+  beds were, up to the depth they were lit at (never lit yet: across its whole floor, full beds);
+  light it if its walls haven't.
 - The screen: the top line and a bar while it cokes; Charge, Inside, Walls ("relights itself" while
   they're hot enough), Door, Flue, Air, Quench, Expect, and the "Keep it going" toggle; a chart of
   inside, walls and air; colliers; sharing.

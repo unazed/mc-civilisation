@@ -193,15 +193,30 @@ public final class Beehives {
         });
     }
 
-    /** The beds' cells as marked when it was last lit (the top's own box left out). */
+    /**
+     * The beds' cells as marked when it was last lit (the top's own box left out); never lit yet, its
+     * whole floor (once it's a closed chamber), so a collier can lay its first charge.
+     */
     public static List<BlockPos> charge(ServerLevel level, ConcordData data, BlockPos top) {
         List<BlockPos> out = new ArrayList<>();
         List<Box> marks = data.marks(SettlementService.dimensionId(level), top);
-        if (marks == null) return out;
-        for (Box b : marks) {
-            BlockPos p = new BlockPos(b.minX(), b.minY(), b.minZ());
-            if (!p.equals(top)) out.add(p);
+        if (marks != null) {
+            for (Box b : marks) {
+                BlockPos p = new BlockPos(b.minX(), b.minY(), b.minZ());
+                if (!p.equals(top)) out.add(p);
+            }
         }
+        return out.isEmpty() ? floor(level, top) : out;
+    }
+
+    /** Its chamber's floor: the cells with no chamber cell under them (none unless it's closed). */
+    private static List<BlockPos> floor(ServerLevel level, BlockPos top) {
+        Kiln.Scan scan = scan(level, top);
+        List<BlockPos> out = new ArrayList<>();
+        if (!scan.sealed()) return out;
+        java.util.Set<BlockPos> inside = new java.util.HashSet<>();
+        for (List<int[]> l : List.of(scan.open(), scan.logs(), scan.chars())) for (int[] o : l) inside.add(top.offset(o[0], o[1], o[2]));
+        for (BlockPos p : inside) if (!inside.contains(p.below())) out.add(p);
         return out;
     }
 
