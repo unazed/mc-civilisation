@@ -165,6 +165,30 @@ ends "All N required tests passed". In the game, `/test runall`.
   at its end, and clears what an earlier run left before it starts.
 - Not for anything seen (overlays, screens) or real terrain (the room is in a flat world).
 
+## Structures in JEI (`structure/Examples`, `compat/jei/StructureCategory`)
+
+- The owner's ask, 2026-12-11, after GTNH's and Create's structure views. Every shaped structure has
+  an `Example` or more (a size each) in `structure/Examples`: its blocks and states from its low
+  corner, the block a player thinks of as it, and a check that asks the game's own rules about it
+  once it stands in a world (a kiln's `Kilns.state` "ready", a boiler's `shape()`, an engine's
+  `Engines.at(...).shape`, a wheel's `assemble`, a rope's `Ropes.tie`...). `sim/forecast` has a
+  `Blueprint` of its own, hence the name.
+- `gametest/ExampleTests` makes a test of each (`@GameTestGenerator`): set down in the room at
+  (0, 1, 0), asked two seconds on. An example the game wouldn't take fails the build, so the pages
+  can't drift from the rules. An example must fit the room, 7 × 8 × 7. The room's floor isn't ground
+  to a clamp: its example carries its own.
+- The page: the blocks drawn in the round with `BlockRenderDispatcher.renderSingleBlock` (drag turns,
+  the wheel zooms; the turn and scale as vanilla draws an entity in the inventory, z flipped and half
+  round about z), cut to the view's box; the layer line peels it from the top; what it's built of in
+  slots beside it (a coal bed counts as its sixteen coal). A block hovered is named (the nearest the
+  eye of those whose middle the mouse is near); clicked, its recipe opens. One structure's sizes are
+  JEI's own pages. Uses of any part lead there, and so does the recipe of its controller. Parts with
+  a renderer of their own (a rope, a wheel's turning) show as their block model only.
+- Not there: the formless (farm, workshop, house, stockpile, Library, mine, lodge) and the well,
+  whose depth is the ground's.
+- **A new structure with a shape gets an example**, and a changed rule that breaks one shows in
+  `ExampleTests`.
+
 ## Commands for testing (operators)
 
 - `/concord market clear [item]`: the Market page's history; the live economy is untouched.

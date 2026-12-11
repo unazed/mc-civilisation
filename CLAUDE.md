@@ -116,6 +116,8 @@ for a system before working on it**, and keep it up to date as you change that s
   Hall rooms, calendar, research, settlements, heat, liquids, power), and every cadence is named
   there with its offset spread over the pass. A system that ticks adds a step and a cadence there,
   never its own `LevelTickEvent` listener or `% N`.
+- **A structure with a shape has an example** in `structure/Examples`: JEI's Structures pages show
+  it, and `gametest/ExampleTests` asks the game's own rules whether it stands (dev.md).
 - **Never scan stockpiles on a hot path**: read stock through `Economy.stock`'s cache.
 - **Screens refresh every second** (`RefreshPayload`); market history and reading charts are
   fetched on demand, never pushed in a snapshot.

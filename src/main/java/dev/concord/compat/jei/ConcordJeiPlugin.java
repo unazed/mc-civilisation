@@ -17,7 +17,8 @@ import java.util.Optional;
 
 /**
  * JEI support: drag an item from JEI onto a free container in the stockpile screen to assign
- * that container to it. Only loaded by JEI, so Concord runs fine without it.
+ * that container to it; and the structures as pages (StructureCategory). Only loaded by JEI, so
+ * Concord runs fine without it.
  */
 @JeiPlugin
 public class ConcordJeiPlugin implements IModPlugin {
@@ -25,6 +26,26 @@ public class ConcordJeiPlugin implements IModPlugin {
     @Override
     public ResourceLocation getPluginUid() {
         return ResourceLocation.fromNamespaceAndPath(Concord.MODID, "jei");
+    }
+
+    @Override
+    public void registerCategories(mezz.jei.api.registration.IRecipeCategoryRegistration registration) {
+        registration.addRecipeCategories(new StructureCategory(registration.getJeiHelpers().getGuiHelper()));
+    }
+
+    @Override
+    public void registerRecipes(mezz.jei.api.registration.IRecipeRegistration registration) {
+        registration.addRecipes(StructureCategory.TYPE, dev.concord.structure.Examples.all());
+    }
+
+    @Override
+    public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        StructureCategory.runtime = runtime;
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        StructureCategory.runtime = null;
     }
 
     @Override
