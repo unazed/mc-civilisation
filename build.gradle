@@ -200,7 +200,10 @@ tasks.register('devMods', Sync) {
         include '**'
         exclude 'sodium-*.jar', 'iris-*.jar', 'connected_-*.jar', 'serene-seasons-*.jar', 'glitchcore-*.jar', 'biomes-o-plenty-*.jar',
                 'terrablender-*.jar', 'tectonic-*.jar', 'lithostitched-*.jar', 'sound-physics-remastered-*.jar', 'xaeros-minimap-*.jar',
-                'ambientsounds-*.jar', 'creativecore-*.jar', 'distanthorizons-*.jar', 'jade-*.jar'
+                'ambientsounds-*.jar', 'creativecore-*.jar', 'distanthorizons-*.jar', 'jade-*.jar',
+                'appleskin-*.jar', 'mouse-tweaks-*.jar', 'xaeros-world-map-*.jar', 'controlling-*.jar', 'searchables-*.jar', 'chat-heads-*.jar',
+                'better-third-person-*.jar', 'ferrite-core-*.jar', 'modernfix-*.jar', 'entityculling-*.jar', 'immediatelyfast-*.jar',
+                'lithium-*.jar', 'fallingleavesforge-*.jar', 'not-enough-animations-*.jar'
     }
 }
 tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
@@ -279,6 +282,25 @@ dependencies {
         devMods "maven.modrinth:ambientsounds:pqik1GuX"           // 6.3.12
         devMods "maven.modrinth:creativecore:7vkRUaIC"            // 2.13.58 (AmbientSounds needs it)
         devMods "maven.modrinth:jade:j3kLnyzH"                    // 15.11.0: what's looked at, and with JEI its recipes and uses by key
+        // The interface: what food gives, moving stacks, the full map, a keybinds search, small niceties.
+        devMods "maven.modrinth:appleskin:uAKA6Laj"               // 3.0.9
+        devMods "maven.modrinth:mouse-tweaks:9I21YYxf"            // 2.26.1
+        devMods "maven.modrinth:xaeros-world-map:SnQ4SoDe"        // 1.47.0
+        devMods "maven.modrinth:controlling:oxEkNE0l"             // 19.0.7
+        devMods "maven.modrinth:searchables:iEE85X0w"             // 1.0.2 (Controlling needs it)
+        devMods "maven.modrinth:chat-heads:ZPylso9i"              // 0.15.7
+        devMods "maven.modrinth:better-third-person:aG5y4JUQ"     // 1.9.0
+        // Performance: memory and startup, nothing drawn that's hidden, a faster interface.
+        devMods "maven.modrinth:ferrite-core:x7kQWVju"            // 7.0.3
+        devMods "maven.modrinth:modernfix:bxqTIGhS"               // 5.28.0
+        devMods "maven.modrinth:entityculling:pp9lpd91"           // 1.12.3
+        devMods "maven.modrinth:immediatelyfast:EJzmEPZV"         // 1.6.15
+        // Lithium changes how the server ticks (paths, block updates), where Concord does work of its own:
+        // -Plithium=false leaves it out, the first thing to try if villagers or networks act oddly.
+        if (providers.gradleProperty('lithium').getOrElse('true') != 'false') devMods "maven.modrinth:lithium:DDUrRVCA" // 0.15.4
+        // Atmosphere.
+        devMods "maven.modrinth:fallingleavesforge:ZTfOTZtM"      // 2.6.0
+        devMods "maven.modrinth:not-enough-animations:wu7rqD9A"   // 1.12.8
         // Far terrain drawn simply, past the chunks loaded (-Pdh=false leaves it out: it's the one most likely to quarrel with Iris).
         if (providers.gradleProperty('dh').getOrElse('true') != 'false') devMods "maven.modrinth:distanthorizons:BoqqUsRP" // 3.4.1
     }

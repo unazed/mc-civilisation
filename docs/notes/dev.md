@@ -308,7 +308,10 @@ checkout the game was launched from). Assets: `processResources` then F3+T; data
 `gradlew runClient` puts the owner's pack in `run/mods` (`devMods`, `build.gradle`): Serene
 Seasons, Biomes O' Plenty, Tectonic, Sound Physics Remastered, AmbientSounds, Xaero's Minimap, Jade,
 Distant Horizons and their libraries, beside Sodium and Iris. `-Ppack=false` leaves the pack out,
-`-Pdh=false` just Distant Horizons. The game test server has none of them (`run/gametest`).
+`-Pdh=false` just Distant Horizons. Also in it: interface mods (AppleSkin, Mouse Tweaks, Xaero's World Map,
+Controlling, Chat Heads, Better Third Person), performance (FerriteCore, ModernFix, Entity Culling,
+ImmediatelyFast, and Lithium: `-Plithium=false` leaves that out, the first thing to try if villagers
+or networks act oddly) and atmosphere (Falling Leaves, Not Enough Animations). The game test server has none of them (`run/gametest`).
 
 - `tools/pack/config` holds the pack's settings as the owner has them (Distant Horizons: grass
   sides green, a 64-chunk radius, 4 threads, no fog); `packConfig` copies a file into `run/config`
