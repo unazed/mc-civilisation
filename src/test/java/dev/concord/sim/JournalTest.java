@@ -37,6 +37,24 @@ class JournalTest {
         assertTrue(Journal.shown(topic("settling"), Set.of()), "the first topic is there from the start");
     }
 
+    /** The owner's rule: an entry never holds a number of the game's, only the name of a figure worked out from its rule. */
+    @Test
+    void noEntryWritesOutANumberOfTheGames() throws Exception {
+        String lang;
+        try (var in = JournalTest.class.getResourceAsStream("/assets/concord/lang/en_us.json")) {
+            lang = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        var line = java.util.regex.Pattern.compile("\"(concord\\.journal\\.entry\\.[a-z_.0-9]+)\": \"((?:[^\"\\\\]|\\\\.)*)\"").matcher(lang);
+        int seen = 0;
+        while (line.find()) {
+            if (!line.group(1).contains(".why") && !line.group(1).contains(".todo.")) continue;
+            seen++;
+            assertEquals(null, JournalFigures.problem(line.group(2)), line.group(1));
+        }
+        assertTrue(seen > 20, "the entries' words were found (" + seen + ")");
+        assertEquals("a {=50} mm pipe keeps 40%".replace("{=50}", "50"), JournalFigures.fill("a {=50} mm pipe keeps {kiln.yield.cool}"));
+    }
+
     @Test
     void anEntryIsNewThenUnderwayThenDone() {
         Journal.Topic coke = topic("coke");

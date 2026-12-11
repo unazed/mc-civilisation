@@ -168,7 +168,7 @@ public class JournalScreen extends ShellScreen {
 
         /** An entry's words as written: a "40%" in them is no format. */
         private static String raw(String key) {
-            return net.minecraft.locale.Language.getInstance().getOrDefault(key);
+            return dev.concord.sim.JournalFigures.fill(net.minecraft.locale.Language.getInstance().getOrDefault(key));
         }
 
         private Component name(Journal.Task t) {

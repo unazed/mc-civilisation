@@ -1,0 +1,78 @@
+package dev.concord.sim;
+
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The numbers a journal entry quotes (the owner's rule, 2026-12-11: nothing in the journal runs out of
+ * date). An entry's words never hold a number of the game's: they name a figure, "{kiln.yield.cool}",
+ * and it's worked out here from the rule it comes from, each time it's shown. A number that's a name
+ * and not a measure (a "50 mm" pipe, "350 °C" as an example) is written "{=50}". JournalTest holds
+ * every entry to that: no bare digit, no figure that isn't here. Pure.
+ */
+public final class JournalFigures {
+    private JournalFigures() {
+    }
+
+    private static final Map<String, Supplier<String>> FIGURES = new LinkedHashMap<>();
+
+    private static String whole(double v) {
+        return String.valueOf(Math.round(v));
+    }
+
+    private static String percent(double share) {
+        return Math.round(share * 100) + "%";
+    }
+
+    private static String celsius(double kelvin) {
+        return Math.round(kelvin - 273.15) + " °C";
+    }
+
+    static {
+        // Charcoal: logs to the charcoal in a clamp, watched and not; a kiln's yield cool and hot.
+        FIGURES.put("clamp.logs.tended", () -> whole(1 / Charring.TENDED));
+        FIGURES.put("clamp.logs.untended", () -> whole(1 / Charring.UNTENDED));
+        FIGURES.put("kiln.yield.cool", () -> percent(Kiln.yield(350 + 273.15)));
+        FIGURES.put("kiln.yield.hot", () -> percent(Kiln.yield(550 + 273.15)));
+        // Coke: the coal in a full bed; the heat pitch runs at.
+        FIGURES.put("coke.bed", () -> whole(Coking.FULL));
+        FIGURES.put("pitch.runs", () -> celsius(TarStill.PITCH_RUNS));
+    }
+
+    public static boolean has(String name) {
+        return FIGURES.containsKey(name);
+    }
+
+    private static final Pattern MARK = Pattern.compile("\\{([^{}]*)}");
+
+    /** An entry's words with its figures worked out ("{=50}" as written; a figure not known as "?"). */
+    public static String fill(String text) {
+        Matcher m = MARK.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            String name = m.group(1);
+            Supplier<String> f = FIGURES.get(name);
+            m.appendReplacement(out, Matcher.quoteReplacement(name.startsWith("=") ? name.substring(1) : f == null ? "?" : f.get()));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    /** What's wrong with an entry's words, or null: a number of the game's written out, or a figure there isn't. */
+    public static String problem(String text) {
+        Matcher m = MARK.matcher(text);
+        while (m.find()) {
+            String name = m.group(1);
+            if (!name.startsWith("=") && !FIGURES.containsKey(name)) return "no figure \"" + name + "\"";
+        }
+        String bare = MARK.matcher(text).replaceAll("");
+        for (int i = 0; i < bare.length(); i++) {
+            if (Character.isDigit(bare.charAt(i))) return "a number written out: \"" + bare.substring(Math.max(0, i - 20), Math.min(bare.length(), i + 12)).toLowerCase(Locale.ROOT) + "\"";
+        }
+        return null;
+    }
+}
