@@ -47,9 +47,9 @@ import java.util.Map;
  */
 public class StructureCategory implements IRecipeCategory<Example> {
     public static final RecipeType<Example> TYPE = RecipeType.create(Concord.MODID, "structure", Example.class);
-    private static final int W = 176, H = 126;
-    /** The view's box, and where the parts' slots start (three across). */
-    private static final int VIEW_X = 0, VIEW_Y = 12, VIEW_W = 118, VIEW_H = 100, SLOTS_X = 121, SLOTS_Y = 13, ACROSS = 3;
+    private static final int W = 180, H = 196;
+    /** The view's box, and where the parts' slots start (ten across, two rows under the view). */
+    private static final int VIEW_X = 0, VIEW_Y = 12, VIEW_W = 180, VIEW_H = 134, SLOTS_X = 0, SLOTS_Y = 148, ACROSS = 10;
     private static final int INK = 0xFF404040, FAINT = 0xFF808080, LINK = 0xFF2A5BA8;
 
     /** How one example's being looked at: kept while the game runs. */
@@ -57,6 +57,8 @@ public class StructureCategory implements IRecipeCategory<Example> {
         float yaw = 215, pitch = 28, zoom = 1;
         /** The top layer shown (-1: all of it). */
         int layer = -1;
+        /** How far the mouse has been dragged since it was pressed (px): a drag let go over a block is no click on it. */
+        double dragged;
     }
 
     private static final Map<Example, View> VIEWS = new IdentityHashMap<>();
@@ -138,6 +140,13 @@ public class StructureCategory implements IRecipeCategory<Example> {
             @Override
             public boolean handleInput(double mouseX, double mouseY, IJeiUserInput input) {
                 if (input.getKey().getType() != InputConstants.Type.MOUSE || input.getKey().getValue() != 0) return false;
+                // Pressed (asked whether it would be taken), then let go: a turn of the view between the two isn't a click.
+                boolean turned = v.dragged > 3;
+                if (input.isSimulate()) v.dragged = 0;
+                else if (turned) {
+                    v.dragged = 0;
+                    return true;
+                }
                 int layers = e.reach()[1];
                 int[] xs = layerXs(layers, v);
                 if (mouseY >= H - 11 && mouseY < H) {
@@ -160,6 +169,12 @@ public class StructureCategory implements IRecipeCategory<Example> {
                 return true;
             }
 
+            /** Moved with no button down: any drag is over (one let go off the page never came back as a click). */
+            @Override
+            public void handleMouseMoved(double mouseX, double mouseY) {
+                if (org.lwjgl.glfw.GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(), 0) == org.lwjgl.glfw.GLFW.GLFW_RELEASE) v.dragged = 0;
+            }
+
             @Override
             public boolean handleMouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
                 if (!inView(mouseX, mouseY)) return false;
@@ -170,6 +185,7 @@ public class StructureCategory implements IRecipeCategory<Example> {
             @Override
             public boolean handleMouseDragged(double mouseX, double mouseY, InputConstants.Key key, double dragX, double dragY) {
                 if (!inView(mouseX, mouseY)) return false;
+                v.dragged += Math.abs(dragX) + Math.abs(dragY);
                 v.yaw = (float) ((v.yaw + dragX * 1.5) % 360);
                 v.pitch = (float) Math.max(-90, Math.min(90, v.pitch + dragY * 1.5));
                 return true;
