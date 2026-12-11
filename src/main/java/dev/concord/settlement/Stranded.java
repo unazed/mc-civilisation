@@ -55,8 +55,20 @@ public final class Stranded {
     private static final int STILL = 3;
     private static final long RECHECK = 3000;
 
+    /**
+     * A body's walk back being looked for, from where it stood when asked: a slice a tick
+     * (SlicedSearch), one body's at a time, as one that can't get back is the dearest search there is
+     * (24 ms in one go, every {@link #CHECK_EVERY} ticks for as long as it's stuck).
+     */
+    private record Pending(SlicedSearch search, BlockPos at, Access.Destination hall) {
+    }
+
+    private static final Map<UUID, Pending> PENDING = new java.util.LinkedHashMap<>();
+    private static long sliced = Long.MIN_VALUE;
+
     /** What's kept here belongs to one world (Concord clears it when the server stops). */
     public static void clear() {
+        PENDING.clear();
         FAILS.clear();
         STRANDED.clear();
         SEEN.clear();
@@ -83,6 +95,28 @@ public final class Stranded {
         long now = level.getGameTime();
         BlockPos stand = null;
         Access.Destination hall = null;
+        if (!PENDING.isEmpty() && sliced != now) {
+            // The first under way that's this settlement's, when the tick has searching to spare (it always has by the pass's allowance, bar a crowd).
+            for (var it = PENDING.entrySet().iterator(); it.hasNext(); ) {
+                var en = it.next();
+                VillagerRecord v = data.villager(en.getKey()).orElse(null);
+                if (v == null || !(v.entity() != null && level.getEntity(v.entity()) instanceof ConcordVillager mob)) {
+                    it.remove();
+                    continue;
+                }
+                if (!v.settlementId().equals(s.id())) continue;
+                if (!Access.spare(level)) break;
+                sliced = now;
+                Pending p = en.getValue();
+                if (p.search().step(Access.SLICE_NS)) {
+                    it.remove();
+                    boolean ok = p.search().path() != null;
+                    Access.answered(mob, mob.getUUID(), p.hall(), ok);
+                    answer(level, data, s, v, mob, p.at(), ok, now);
+                }
+                break;
+            }
+        }
         for (VillagerRecord v : data.villagersOf(s)) {
             if (Math.floorMod(v.id().hashCode() + now, CHECK_EVERY) != 0) continue; // not this one's tick
             if (hall == null) {
@@ -91,7 +125,7 @@ public final class Stranded {
                 hall = new Access.Destination(s.townHall(), List.of(s.townHall()), List.of(stand));
             }
             if (v.entity() == null || !(level.getEntity(v.entity()) instanceof ConcordVillager mob) || mob.isSleeping()) continue;
-            if (!Access.canPlan(mob) || !Access.spare(level)) continue; // mid-step, or the tick's searches are spent: ask next time
+            if (!Access.canPlan(mob) || PENDING.containsKey(v.id())) continue; // mid-step, or still being looked for: ask next time
             State st = STRANDED.get(v.id());
             if (st != null && now - st.since() >= ConcordConfig.STRANDED_GRACE.get()) {
                 mob.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
@@ -106,8 +140,17 @@ public final class Stranded {
             Seen seen = SEEN.get(v.id());
             if (st == null && seen != null && now - seen.when() < RECHECK
                     && mob.blockPosition().distSqr(seen.at()) <= STILL * STILL) continue; // still where it could walk back from
-            boolean ok = Boolean.TRUE.equals(Access.check(mob, mob.getUUID(), hall));
-            if (ok) SEEN.put(v.id(), new Seen(mob.blockPosition(), now));
+            net.minecraft.world.entity.PathfinderMob probe = Access.standIn(level, mob.getX(), mob.getY(), mob.getZ());
+            if (probe != null) PENDING.put(v.id(), new Pending(new SlicedSearch(probe, java.util.Set.of(stand)), mob.blockPosition(), hall));
+        }
+    }
+
+    /** What a finished look for a body's walk back means for it. */
+    private static void answer(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, ConcordVillager mob, BlockPos from,
+                               boolean ok, long now) {
+        State st = STRANDED.get(v.id());
+        {
+            if (ok) SEEN.put(v.id(), new Seen(from, now));
             else SEEN.remove(v.id());
             if (ok) {
                 FAILS.remove(v.id());

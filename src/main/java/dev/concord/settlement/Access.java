@@ -279,6 +279,22 @@ public final class Access {
 
     private static final double PROBE_RANGE = 128;
 
+    /** The most nodes one of a mob's searches visits: vanilla's 16 a block of the follow range it was made with, times its navigation's multiplier. */
+    static int nodes(PathfinderMob mob) {
+        var range = mob.getAttribute(Attributes.FOLLOW_RANGE);
+        double made = dev.concord.entity.ConcordVillager.createAttributes().build().getBaseValue(Attributes.FOLLOW_RANGE);
+        float times = range != null && range.getBaseValue() == PROBE_RANGE ? (float) (PROBE_RANGE / made) : 2.5f;
+        return (int) (net.minecraft.util.Mth.floor(made * 16.0) * times);
+    }
+
+    /** How long a background search (SlicedSearch) carries on in one tick. */
+    public static final long SLICE_NS = 1_000_000;
+
+    /** Writes down a reach answer found some other way than {@link #check} (a search done over several ticks). */
+    public static void answered(PathfinderMob mob, UUID key, Destination d, boolean ok) {
+        record(mob, key, d, ok);
+    }
+
     /**
      * The level's stand-in, moved to x, y, z: for a search planned there and now, never kept (it's
      * shared). Making a villager for each search (Walking measured walks that way) cost more than many searches.

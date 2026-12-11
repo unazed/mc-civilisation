@@ -20,9 +20,39 @@ import java.util.function.BiFunction;
  * opened, and that answer is worked out whole, so it's new at once.
  */
 final class Reaches {
-    /** Searches a stale check does a tick at most, however often it's asked; and how long it waits for a tick with searching to spare (Access.spare) before doing one anyway. */
-    private static final int SEARCHES_A_TICK = 2;
+    /** How long a check under way waits for a tick with searching to spare (Access.spare) before carrying on anyway. */
     private static final long WAITS = 40;
+    /** Every one made, for {@link #tick}. */
+    private static final java.util.List<Reaches> ALL = new java.util.ArrayList<>();
+    private static long stepped = Long.MIN_VALUE;
+
+    /**
+     * Every tick (TickSchedule): one check under way in this level carries on for a slice of a
+     * millisecond (SlicedSearch), so a stale farm costs no tick more than that however many of its
+     * plots can't be got to.
+     */
+    static void tick(ServerLevel level) {
+        long now = level.getGameTime();
+        if (!Access.spare(level) && now >= stepped && now - stepped <= WAITS) return;
+        String dim = SettlementService.dimensionId(level) + "@";
+        for (Reaches r : ALL) {
+            for (var en : r.kept.entrySet()) {
+                Entry e = en.getValue();
+                if (e.pending == null || !en.getKey().startsWith(dim)) continue;
+                stepped = now;
+                if (e.pending.step(Access.SLICE_NS)) {
+                    Set<Long> before = e.first ? null : e.unreachable;
+                    e.unreachable = e.pending.bad();
+                    e.pending = null;
+                    e.stale = false;
+                    e.first = false;
+                    e.at = now;
+                    r.report(level, e.controller, before, e.unreachable, e.of);
+                }
+                return;
+            }
+        }
+    }
 
     interface Places {
         Set<Long> of(ServerLevel level, ConcordData data, BlockPos controller);
@@ -31,8 +61,10 @@ final class Reaches {
     private static final class Entry {
         final BlockPos controller;
         Set<Long> unreachable;
-        long at, stepped = Long.MIN_VALUE;
-        boolean stale;
+        long at;
+        boolean stale, first;
+        /** How many places the check under way is of. */
+        int of;
         Farms.Search pending;
 
         Entry(BlockPos controller, Set<Long> unreachable, long at) {
@@ -55,6 +87,7 @@ final class Reaches {
         this.fresh = fresh;
         this.places = places;
         this.destination = destination;
+        ALL.add(this);
     }
 
     private static String key(ServerLevel level, BlockPos c) {
@@ -68,6 +101,7 @@ final class Reaches {
         if ((e == null || now < e.at) && !whole.remove(k)) { // never checked (or another world's answer): a few searches a tick
             e = new Entry(controller.immutable(), Set.of(), now);
             e.stale = true;
+            e.first = true;
             kept.put(k, e);
         }
         if (e == null || now < e.at) { // forgotten on purpose: all of it now
@@ -77,23 +111,10 @@ final class Reaches {
             report(level, controller, null, e.unreachable, all.size());
             return e.unreachable;
         }
-        if ((e.stale || now - e.at > fresh) && e.stepped != now && (Access.spare(level) || now - e.stepped > WAITS)) {
-            e.stepped = now;
-            Set<Long> all = null;
-            if (e.pending == null) {
-                all = places.of(level, data, controller);
-                e.pending = Farms.search(level, controller, all, destination);
-            }
-            boolean done = false;
-            for (int i = 0; i < SEARCHES_A_TICK && !done && (i == 0 || Access.spare(level)); i++) done = e.pending.step();
-            if (done) {
-                Set<Long> before = e.unreachable;
-                e.unreachable = e.pending.bad();
-                e.pending = null;
-                e.stale = false;
-                e.at = now;
-                report(level, controller, before, e.unreachable, all == null ? -1 : all.size());
-            }
+        if ((e.stale || now - e.at > fresh) && e.pending == null) { // carried on by tick()
+            Set<Long> all = places.of(level, data, controller);
+            e.of = all.size();
+            e.pending = Farms.search(level, controller, all, destination);
         }
         return e.unreachable;
     }

@@ -168,6 +168,11 @@ public final class Farms {
         return s.bad();
     }
 
+    /** Every tick (TickSchedule): a farm's or lodge's reach check under way carries on a little. */
+    public static void reachChecks(ServerLevel level) {
+        Reaches.tick(level);
+    }
+
     /** A reach check set up to be done a search at a time (Reaches spreads one over ticks). */
     public static Search search(ServerLevel level, BlockPos controller, Set<Long> plots,
                                 java.util.function.BiFunction<Level, BlockPos, Access.Destination> destinationOf) {
@@ -206,17 +211,36 @@ public final class Farms {
         private final List<Long> left = new ArrayList<>();
         private final Set<Long> bad = new HashSet<>();
 
-        /** One search more, for the nearest BATCH plots not reached yet; true once every plot is answered. */
+        /** The search under way and the plots it's for. */
+        private SlicedSearch now;
+        private List<Long> batch;
+
+        /** One search more, whole. */
         public boolean step() {
-            left.removeIf(p -> spotsOf.get(p).stream().anyMatch(reached::contains));
-            if (left.isEmpty() || probe == null) return true;
-            List<Long> batch = new ArrayList<>(left.subList(0, Math.min(BATCH, left.size())));
-            Set<BlockPos> targets = new HashSet<>();
-            for (long p : batch) {
-                List<BlockPos> spots = spotsOf.get(p);
-                targets.addAll(spots.subList(0, Math.min(SPOTS_TRIED, spots.size())));
+            boolean done = step(Long.MAX_VALUE);
+            while (!done && now != null) done = step(Long.MAX_VALUE);
+            return done;
+        }
+
+        /**
+         * Carries on for about this long: the search under way, or a new one for the nearest BATCH plots
+         * not reached yet. True once every plot is answered.
+         */
+        public boolean step(long nanos) {
+            if (now == null) {
+                left.removeIf(p -> spotsOf.get(p).stream().anyMatch(reached::contains));
+                if (left.isEmpty() || probe == null) return true;
+                batch = new ArrayList<>(left.subList(0, Math.min(BATCH, left.size())));
+                Set<BlockPos> targets = new HashSet<>();
+                for (long p : batch) {
+                    List<BlockPos> spots = spotsOf.get(p);
+                    targets.addAll(spots.subList(0, Math.min(SPOTS_TRIED, spots.size())));
+                }
+                now = new SlicedSearch(probe, targets);
             }
-            Path path = probe.getNavigation().createPath(targets, 0);
+            if (!now.step(nanos)) return false;
+            Path path = now.path();
+            now = null;
             if (path != null && path.canReach()) {
                 for (int n = 0; n < path.getNodeCount(); n++) reached.add(path.getNode(n).asBlockPos());
                 reached.add(path.getTarget()); // the spot got to: its plot is done, so every round gets somewhere

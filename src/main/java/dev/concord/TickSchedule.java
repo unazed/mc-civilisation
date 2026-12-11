@@ -215,6 +215,7 @@ public final class TickSchedule {
             if (stage != HOMES_STAGE && Homes.takeTouched(s.id())) Homes.refresh(level, data, s); // a bed was placed or broken
             Economy.tick(level, data, s, stage == 0);
         }
+        timed("reach checks", () -> dev.concord.settlement.Farms.reachChecks(level));
     }
 
     /**
