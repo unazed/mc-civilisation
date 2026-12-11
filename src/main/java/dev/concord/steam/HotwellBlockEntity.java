@@ -12,10 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * so water comes out only as the pipes on it draw. It notes what was drawn.
  */
 public class HotwellBlockEntity extends BlockEntity {
-    /** Not yet told: long enough ago to be stale, and not so far back that "now less then" runs over (it read as fresh). */
-    private static final long NEVER = Long.MIN_VALUE / 2;
     private double drawn;
-    private long at = NEVER;
+    private final dev.concord.sim.Since at = new dev.concord.sim.Since();
 
     public HotwellBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.HOTWELL_ENTITY.get(), pos, state);
@@ -28,11 +26,11 @@ public class HotwellBlockEntity extends BlockEntity {
     /** After a network's step: the water drawn off this tick (kg/s). */
     public void drew(double kgPerSecond, long now) {
         drawn = Math.max(0, kgPerSecond);
-        at = now;
+        at.mark(now);
     }
 
     double drawn(long now) {
-        return now - at <= 1 ? drawn : 0;
+        return at.within(now, 1) ? drawn : 0;
     }
 
     @Override

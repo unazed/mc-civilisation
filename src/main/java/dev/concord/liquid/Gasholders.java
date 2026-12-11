@@ -51,8 +51,8 @@ public final class Gasholders {
         double flowIn, flowOut, main = Double.NaN;
         int idle;
         long ticked = Long.MIN_VALUE;
-        private double in, out, sumIn, sumOut;
-        private int ticks;
+        private double in, out;
+        private final dev.concord.sim.Mean meanIn = new dev.concord.sim.Mean(), meanOut = new dev.concord.sim.Mean();
 
         Holder(List<GasholderBlockEntity> blocks) {
             this.blocks = blocks;
@@ -116,16 +116,14 @@ public final class Gasholders {
 
         /** A tick's end: its flows kept for its readout; turned if the main's gone past it with nothing moving. */
         void ticked() {
-            sumIn += flowIn;
-            sumOut += flowOut;
-            if (++ticks >= 20) {
+            meanIn.add(flowIn);
+            meanOut.add(flowOut);
+            if (meanIn.count() >= 20) {
                 // Under its bell the gas cools to the air's, as a machine's water does (what it carries stays in it).
                 Parcel all = held();
                 if (all.kg() > 0 && Math.abs(all.kelvin() - dev.concord.sim.flows.Fluid.AMBIENT) > 0.5) hold(all.stood(dev.concord.sim.flows.Fluid.AMBIENT, 1, COOLS));
-                in = sumIn / ticks;
-                out = sumOut / ticks;
-                sumIn = sumOut = 0;
-                ticks = 0;
+                in = meanIn.take();
+                out = meanOut.take();
             }
             idle = flowIn + flowOut > 1e-5 ? 0 : idle + 1;
             if (idle >= IDLE && !Double.isNaN(main)) {

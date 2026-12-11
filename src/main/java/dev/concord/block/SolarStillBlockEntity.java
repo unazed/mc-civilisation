@@ -34,7 +34,8 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
     /** What it's giving now (kg/s), and why not if it isn't ("" while it is). */
     private double giving;
     private String idle = "no_water";
-    private long steppedAt = -1, lookedAt = -1;
+    private long steppedAt = -1;
+    private final dev.concord.sim.Since lookedAt = new dev.concord.sim.Since();
     private List<BlockPos> tanks = List.of();
 
     public SolarStillBlockEntity(BlockPos pos, BlockState state) {
@@ -49,8 +50,8 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
         SolarStill.State was = pan;
         boolean crusted = salt >= HOLDS && pan.crust() >= SALT_KG;
         // The pan topped up from the tanks beside it, looked for every ten seconds.
-        if (lookedAt < 0 || now < lookedAt || now - lookedAt >= 200) {
-            lookedAt = now;
+        if (lookedAt.due(now, 200)) {
+            lookedAt.mark(now);
             List<BlockPos> found = new ArrayList<>();
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos q = worldPosition.relative(d);
@@ -154,24 +155,11 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
         return giving * SolarStill.LATENT;
     }
 
-    private static long[] bits(dev.concord.sim.flows.Parcel p) {
-        double[] kept = p.kept();
-        long[] out = new long[kept.length];
-        for (int i = 0; i < out.length; i++) out[i] = Double.doubleToLongBits(kept[i]);
-        return out;
-    }
-
-    private static dev.concord.sim.flows.Parcel parcel(long[] bits) {
-        double[] kept = new double[bits.length];
-        for (int i = 0; i < kept.length; i++) kept[i] = Double.longBitsToDouble(bits[i]);
-        return dev.concord.sim.flows.Parcel.kept("water", kept);
-    }
-
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.putLongArray("pan", bits(pan.pan()));
-        tag.putLongArray("kept", bits(pan.kept()));
+        dev.concord.liquid.ParcelTags.put(tag, "pan", pan.pan());
+        dev.concord.liquid.ParcelTags.put(tag, "kept", pan.kept());
         tag.putDouble("crust", pan.crust());
         tag.putInt("salt", salt);
     }
@@ -180,7 +168,7 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         // Before the pan was a parcel it was kept as kilograms of water and of salt.
-        pan = tag.contains("pan") ? new SolarStill.State(parcel(tag.getLongArray("pan")), tag.getDouble("crust"), parcel(tag.getLongArray("kept")))
+        pan = tag.contains("pan") ? new SolarStill.State(dev.concord.liquid.ParcelTags.get(tag, "pan", "water"), tag.getDouble("crust"), dev.concord.liquid.ParcelTags.get(tag, "kept", "water"))
                 : new SolarStill.State(tag.getDouble("water"), tag.getDouble("dissolved"), tag.getDouble("crust"), tag.getDouble("fresh"));
         salt = tag.getInt("salt");
     }

@@ -75,20 +75,15 @@ public final class TarStills {
                        List<PitchBayBlockEntity> bays, long at) {
     }
 
-    private static final Map<String, Seen> SEEN = new HashMap<>();
-    private static final long FRESH = 40;
-
-    private static String key(Level level, BlockPos pos) {
-        return SettlementService.dimensionId(level) + "@" + pos.asLong();
-    }
+    private static final dev.concord.sim.Timed<Seen> SEEN = new dev.concord.sim.Timed<>(40);
 
     /** Its parts, looked at every two seconds at most (or after one beside it changed). */
     public static Seen seen(ServerLevel level, BlockPos pos) {
-        String k = key(level, pos);
         long now = level.getGameTime();
-        Seen s = SEEN.get(k);
-        if (s != null && now >= s.at() && now - s.at() < FRESH) return s;
-        SEEN.values().removeIf(old -> now < old.at() || now - old.at() > 20 * 60); // none kept for a still long gone
+        return SEEN.get(SettlementService.dimensionId(level), pos.asLong(), now, was -> look(level, pos, now));
+    }
+
+    private static Seen look(ServerLevel level, BlockPos pos, long now) {
         BlockPos below = pos.below();
         var under = level.isLoaded(below) ? level.getBlockEntity(below) : null;
         String heats = under instanceof FireboxBlockEntity ? "firebox" : under instanceof dev.concord.block.GasBurnerBlockEntity ? "gas_burner"
@@ -119,9 +114,7 @@ public final class TarStills {
                 }
             }
         }
-        Seen fresh = new Seen(heats.isEmpty() ? null : below.immutable(), heats, List.copyOf(worms), List.copyOf(receivers), List.copyOf(bays), now);
-        SEEN.put(k, fresh);
-        return fresh;
+        return new Seen(heats.isEmpty() ? null : below.immutable(), heats, List.copyOf(worms), List.copyOf(receivers), List.copyOf(bays), now);
     }
 
     /** Whether a firebox (or another in its grate) has a still on it: it's the still's to stoke, not a workshop's. */
@@ -136,12 +129,11 @@ public final class TarStills {
     /** A part beside a still was set down or taken away: look again. */
     public static void touched(Level level, BlockPos pos) {
         if (level.isClientSide) return;
-        String dim = SettlementService.dimensionId(level) + "@";
-        SEEN.keySet().removeIf(k -> k.startsWith(dim));
+        SEEN.forgetIf(SettlementService.dimensionId(level), p -> true);
     }
 
     public static void forget(Level level, BlockPos pos) {
-        SEEN.remove(key(level, pos));
+        SEEN.forget(SettlementService.dimensionId(level), pos.asLong());
     }
 
     /** The server's stopped: what's remembered was that world's. */

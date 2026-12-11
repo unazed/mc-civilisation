@@ -110,41 +110,26 @@ public final class Kilns {
         return Kiln.Cell.WALL;
     }
 
-    private record Seen(Kiln.Scan scan, long at) {
-    }
-
-    private static final Map<String, Seen> SCANS = new HashMap<>();
-    private static final long FRESH = 40;
+    private static final dev.concord.sim.Timed<Kiln.Scan> SCANS = new dev.concord.sim.Timed<>(40);
     private static final Kiln.Scan NONE = new Kiln.Scan(List.of(), List.of(), List.of(), List.of(), 0, 0, false);
-
-    private static String key(Level level, BlockPos crown) {
-        return SettlementService.dimensionId(level) + "@" + crown.asLong();
-    }
 
     /** The chamber under the crown, looked at every two seconds at most (or after a block in it or its walls changed). */
     public static Kiln.Scan scan(ServerLevel level, BlockPos crown) {
-        String k = key(level, crown);
-        long now = level.getGameTime();
-        Seen s = SCANS.get(k);
-        if (s != null && now >= s.at() && now - s.at() < FRESH) return s.scan();
-        Kiln.Scan scan = Kiln.scan((dx, dy, dz, side) -> cell(level, crown.offset(dx, dy, dz), side));
-        if (scan == null) scan = s != null ? s.scan() : NONE;
-        SCANS.put(k, new Seen(scan, now));
-        return scan;
+        return SCANS.get(SettlementService.dimensionId(level), crown.asLong(), level.getGameTime(), was -> {
+            Kiln.Scan scan = Kiln.scan((dx, dy, dz, side) -> cell(level, crown.offset(dx, dy, dz), side));
+            return scan != null ? scan : was != null ? was : NONE;
+        });
     }
 
     public static void forget(Level level, BlockPos crown) {
-        SCANS.remove(key(level, crown));
+        SCANS.forget(SettlementService.dimensionId(level), crown.asLong());
     }
 
     /** A block changed: any kiln near enough to have it in its chamber or walls looks again. */
     public static void touched(Level level, BlockPos pos) {
-        if (SCANS.isEmpty()) return;
-        String dim = SettlementService.dimensionId(level) + "@";
         int r = Kiln.REACH + 1;
-        SCANS.keySet().removeIf(k -> {
-            if (!k.startsWith(dim)) return false;
-            BlockPos c = BlockPos.of(Long.parseLong(k.substring(dim.length())));
+        SCANS.forgetIf(SettlementService.dimensionId(level), p -> {
+            BlockPos c = BlockPos.of(p);
             return Math.abs(c.getX() - pos.getX()) <= r && Math.abs(c.getZ() - pos.getZ()) <= r
                     && pos.getY() <= c.getY() && pos.getY() >= c.getY() - Kiln.DEEP - 1;
         });

@@ -121,6 +121,12 @@ for a system before working on it**, and keep it up to date as you change that s
 - **Never scan stockpiles on a hot path**: read stock through `Economy.stock`'s cache.
 - **Screens refresh every second** (`RefreshPayload`); market history and reading charts are
   fetched on demand, never pushed in a snapshot.
+- **Small things already written once, to use and not write again**: `sim/Since` (when something
+  was last told or looked at: `within`, `due`; hand-written ones got "never yet" wrong three times),
+  `sim/Mean` (a readout's mean over a second's ticks, by weight too), `sim/Timed` (what was found
+  looking at a place, by dimension and position, looked at again when stale or when a block near it
+  changes; all cleared when the server stops), `liquid/ParcelTags` (a parcel or a list of numbers
+  in a block entity's tag).
 - **Golden traces only guard the paths play went through** (economy.md, before moving economy logic).
 
 ## Code map (`src/main/java/dev/concord/`)

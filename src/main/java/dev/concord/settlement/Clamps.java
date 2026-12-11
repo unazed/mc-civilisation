@@ -82,40 +82,25 @@ public final class Clamps {
         return Charring.Cell.SEAL;
     }
 
-    private record Seen(Charring.Scan scan, long at) {
-    }
-
-    private static final Map<String, Seen> SCANS = new HashMap<>();
-    private static final long FRESH = 40;
-
-    private static String key(Level level, BlockPos stake) {
-        return SettlementService.dimensionId(level) + "@" + stake.asLong();
-    }
+    private static final dev.concord.sim.Timed<Charring.Scan> SCANS = new dev.concord.sim.Timed<>(40);
 
     /** The logs joined to the stake and where the earth's open, looked at every two seconds at most (or after a block near it changed). */
     public static Charring.Scan scan(ServerLevel level, BlockPos stake) {
-        String k = key(level, stake);
-        long now = level.getGameTime();
-        Seen s = SCANS.get(k);
-        if (s != null && now >= s.at() && now - s.at() < FRESH) return s.scan();
-        Charring.Scan scan = Charring.scan((dx, dy, dz) -> cell(level, stake.offset(dx, dy, dz)), Charring.Cell.LOG);
-        if (scan == null) scan = new Charring.Scan(List.of(), List.of());
-        SCANS.put(k, new Seen(scan, now));
-        return scan;
+        return SCANS.get(SettlementService.dimensionId(level), stake.asLong(), level.getGameTime(), was -> {
+            Charring.Scan scan = Charring.scan((dx, dy, dz) -> cell(level, stake.offset(dx, dy, dz)), Charring.Cell.LOG);
+            return scan != null ? scan : new Charring.Scan(List.of(), List.of());
+        });
     }
 
     public static void forget(Level level, BlockPos stake) {
-        SCANS.remove(key(level, stake));
+        SCANS.forget(SettlementService.dimensionId(level), stake.asLong());
     }
 
     /** A block changed: any clamp near enough to have it in its stack looks again. */
     public static void touched(Level level, BlockPos pos) {
-        if (SCANS.isEmpty()) return;
-        String dim = SettlementService.dimensionId(level) + "@";
         int r = Charring.RADIUS + 1;
-        SCANS.keySet().removeIf(k -> {
-            if (!k.startsWith(dim)) return false;
-            BlockPos s = BlockPos.of(Long.parseLong(k.substring(dim.length())));
+        SCANS.forgetIf(SettlementService.dimensionId(level), p -> {
+            BlockPos s = BlockPos.of(p);
             return Math.abs(s.getX() - pos.getX()) <= r && Math.abs(s.getZ() - pos.getZ()) <= r
                     && pos.getY() >= s.getY() - 2 && pos.getY() <= s.getY() + r;
         });

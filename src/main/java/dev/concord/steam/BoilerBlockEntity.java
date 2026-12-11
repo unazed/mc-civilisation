@@ -501,12 +501,8 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         tag.putDouble("heat", drum.heat);
         tag.putDouble("crown", drum.crown);
         tag.putBoolean("plug", plug);
-        long[] bits = new long[drum.carried.length];
-        for (int i = 0; i < bits.length; i++) bits[i] = Double.doubleToLongBits(drum.carried[i]);
-        tag.putLongArray("carried", bits);
-        long[] vb = new long[drum.vapours.length];
-        for (int i = 0; i < vb.length; i++) vb[i] = Double.doubleToLongBits(drum.vapours[i]);
-        tag.putLongArray("vapours", vb);
+        dev.concord.liquid.ParcelTags.doubles(tag, "carried", drum.carried);
+        dev.concord.liquid.ParcelTags.doubles(tag, "vapours", drum.vapours);
     }
 
     @Override
@@ -519,11 +515,7 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         drum.settle();
         drum.crown = tag.contains("crown") ? tag.getDouble("crown") : drum.kelvin();
         plug = tag.getBoolean("plug");
-        long[] bits = tag.getLongArray("carried");
-        drum.carried = new double[bits.length];
-        for (int i = 0; i < bits.length; i++) drum.carried[i] = Double.longBitsToDouble(bits[i]);
-        long[] vb = tag.getLongArray("vapours");
-        drum.vapours = new double[vb.length];
-        for (int i = 0; i < vb.length; i++) drum.vapours[i] = Double.longBitsToDouble(vb[i]);
+        drum.carried = dev.concord.liquid.ParcelTags.doubles(tag, "carried");
+        drum.vapours = dev.concord.liquid.ParcelTags.doubles(tag, "vapours");
     }
 }

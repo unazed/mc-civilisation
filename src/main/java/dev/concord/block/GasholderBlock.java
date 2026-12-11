@@ -72,7 +72,7 @@ public class GasholderBlock extends Block implements EntityBlock {
         if (level instanceof ServerLevel sl) {
             var g = dev.concord.liquid.Gasholders.of(sl, pos);
             if (g != null) {
-                player.displayClientMessage(Component.translatable("concord.gasholder.status", String.format("%.1f", g.kg()), String.format("%.1f", g.holds()),
+                player.displayClientMessage(Component.translatable("concord.gasholder.status", String.format(java.util.Locale.ROOT, "%.1f", g.kg()), String.format(java.util.Locale.ROOT, "%.1f", g.holds()),
                         Math.round(g.in() * 1000), Math.round(g.out() * 1000)), true);
             }
         }

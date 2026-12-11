@@ -84,20 +84,15 @@ public class GasholderBlockEntity extends BlockEntity implements dev.concord.liq
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putDouble("kg", lot.kg());
-        long[] bits = new long[lot.kept().length];
-        for (int i = 0; i < bits.length; i++) bits[i] = Double.doubleToLongBits(lot.kept()[i]);
-        tag.putLongArray("lot", bits);
+        dev.concord.liquid.ParcelTags.put(tag, "lot", lot);
         tag.putBoolean("giving", giving);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        long[] bits = tag.getLongArray("lot");
-        double[] kept = new double[bits.length];
-        for (int i = 0; i < bits.length; i++) kept[i] = Double.longBitsToDouble(bits[i]);
         // Before it kept a parcel it kept kilograms: clean gas, as warm as outside.
-        lot = bits.length >= 2 ? Parcel.kept(Fluid.COAL_GAS.name(), kept) : Parcel.of(Fluid.COAL_GAS.name(), Math.max(0, tag.getDouble("kg")), Fluid.AMBIENT);
+        lot = dev.concord.liquid.ParcelTags.has(tag, "lot") ? dev.concord.liquid.ParcelTags.get(tag, "lot", Fluid.COAL_GAS.name()) : Parcel.of(Fluid.COAL_GAS.name(), Math.max(0, tag.getDouble("kg")), Fluid.AMBIENT);
         giving = tag.getBoolean("giving");
     }
 }

@@ -33,7 +33,7 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
     /** Its air register's loss coefficient. */
     private double register = Coking.AIR_PORT_LOSS;
     private BlockPos oven;
-    private long ovenAt = -1;
+    private final dev.concord.sim.Since ovenAt = new dev.concord.sim.Since();
     private final Readings readings = new Readings(2);
 
     public HeatingWallBlockEntity(BlockPos pos, BlockState state) {
@@ -73,9 +73,9 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
         if (!(level instanceof ServerLevel sl)) return null;
         long now = sl.getGameTime();
         // (Never `now - Long.MIN_VALUE`: it overflows to less than nothing, and no wall ever looked for its oven.)
-        if (ovenAt < 0 || now - ovenAt >= 40 || now < ovenAt) {
+        if (ovenAt.due(now, 40)) {
             oven = dev.concord.settlement.Beehives.heaterOf(sl, worldPosition);
-            ovenAt = now;
+            ovenAt.mark(now);
         }
         return oven == null ? null : dev.concord.settlement.Beehives.entity(sl, oven);
     }

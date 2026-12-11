@@ -15,10 +15,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * It notes what came in. The lead's also keeps its condenser's state through saving.
  */
 public class CondenserBlockEntity extends BlockEntity {
-    /** Not yet told: long enough ago to be stale, and not so far back that "now less then" runs over (it read as fresh). */
-    private static final long NEVER = Long.MIN_VALUE / 2;
     private double took, seen;
-    private long at = NEVER;
+    private final dev.concord.sim.Since at = new dev.concord.sim.Since();
     /** A condenser's state as saved here (its lead), until Condensers takes it up. */
     Condenser.State kept;
 
@@ -35,7 +33,7 @@ public class CondenserBlockEntity extends BlockEntity {
     public void took(double kgPerSecond, double ammonia, long now) {
         took = Math.max(0, kgPerSecond);
         steamAmmonia = Math.max(0, Math.min(1, ammonia));
-        at = now;
+        at.mark(now);
     }
 
     private double steamAmmonia;
@@ -47,12 +45,12 @@ public class CondenserBlockEntity extends BlockEntity {
 
     /** The steam in this tick or the last (kg/s). */
     double took(long now) {
-        return now - at <= 1 ? took : 0;
+        return at.within(now, 1) ? took : 0;
     }
 
     private double gasTook, gasKelvin;
     private final double[] gasShares = new double[3];
-    private long gasAt = NEVER;
+    private final dev.concord.sim.Since gasAt = new dev.concord.sim.Since();
 
     /** After a coal gas network's step: the raw gas that came in this tick (kg/s), its temperature (K) and shares of tar, ammonia and water. */
     public void tookGas(double kgPerSecond, double kelvin, double tar, double ammonia, double water, long now) {
@@ -61,12 +59,12 @@ public class CondenserBlockEntity extends BlockEntity {
         gasShares[0] = tar;
         gasShares[1] = ammonia;
         gasShares[2] = water;
-        gasAt = now;
+        gasAt.mark(now);
     }
 
     /** The raw gas in this tick or the last (kg/s). */
     double tookGas(long now) {
-        return now - gasAt <= 1 ? gasTook : 0;
+        return gasAt.within(now, 1) ? gasTook : 0;
     }
 
     double gasKelvin() {
@@ -108,9 +106,7 @@ public class CondenserBlockEntity extends BlockEntity {
         tag.putDouble("tar", s.tar);
         tag.putDouble("ammonia", s.ammonia);
         // What the gas it holds carries (it was left out: a cooler's gas came back clean).
-        long[] clean = new long[s.clean.length];
-        for (int i = 0; i < clean.length; i++) clean[i] = Double.doubleToLongBits(s.clean[i]);
-        tag.putLongArray("clean", clean);
+        dev.concord.liquid.ParcelTags.doubles(tag, "clean", s.clean);
     }
 
     @Override
@@ -125,7 +121,7 @@ public class CondenserBlockEntity extends BlockEntity {
         if (tag.contains("gas_kelvin")) kept.gasKelvin = tag.getDouble("gas_kelvin");
         kept.tar = tag.getDouble("tar");
         kept.ammonia = tag.getDouble("ammonia");
-        long[] clean = tag.getLongArray("clean");
-        for (int i = 0; i < clean.length && i < kept.clean.length; i++) kept.clean[i] = Double.longBitsToDouble(clean[i]);
+        double[] clean = dev.concord.liquid.ParcelTags.doubles(tag, "clean");
+        System.arraycopy(clean, 0, kept.clean, 0, Math.min(clean.length, kept.clean.length));
     }
 }

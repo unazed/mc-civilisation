@@ -93,7 +93,7 @@ public class ClampScreen extends KitScreen {
         ClampViewPayload.Charge c = view.body().charge();
         String key = "concord.screen.clamp.state." + state();
         return switch (state()) {
-            case "burning" -> Component.translatable(key, (int) Math.floor(b.days()) + 1, String.format("%.1f", b.length()));
+            case "burning" -> Component.translatable(key, (int) Math.floor(b.days()) + 1, String.format(java.util.Locale.ROOT, "%.1f", b.length()));
             case "open", "out" -> Component.translatable(key, c.leaks().size());
             case "to_open" -> Component.translatable(key, c.charred());
             case "restacking" -> Component.translatable(key, c.cells() - c.missing(), c.cells());

@@ -52,7 +52,7 @@ public final class Engines {
         public double rpm, kw, torque, steam, gauge;
         public double[] cylTorque = new double[0], cylSteam = new double[0];
         final Readings readings;
-        private double sumW, sumE, sumT, sumS, sumG;
+        private final dev.concord.sim.Mean mW = new dev.concord.sim.Mean(), mE = new dev.concord.sim.Mean(), mT = new dev.concord.sim.Mean(), mS = new dev.concord.sim.Mean(), mG = new dev.concord.sim.Mean();
         private double[] sumCT = new double[0], sumCS = new double[0];
         private int ticks;
         private int[] stroke = new int[0];
@@ -247,24 +247,23 @@ public final class Engines {
             e.drag = drag;
             dev.concord.power.Power.update(level, e.lead, part(level, e.lead));
         }
-        e.sumW += Math.abs(w);
-        e.sumE += Math.max(0, (drive - drag * Math.abs(w)) * Math.abs(w)) * DT;
-        e.sumT += formed ? Math.max(0, mean - losses * ahead) : 0; // what reaches the shaft
-        e.sumS += steam;
-        e.sumG += n == 0 ? 0 : gauge / n;
+        e.mW.add(Math.abs(w));
+        e.mE.add(Math.max(0, (drive - drag * Math.abs(w)) * Math.abs(w))); // W
+        e.mT.add(formed ? Math.max(0, mean - losses * ahead) : 0); // what reaches the shaft
+        e.mS.add(steam);
+        e.mG.add(n == 0 ? 0 : gauge / n);
         if (++e.ticks >= 20) {
-            e.rpm = e.sumW / e.ticks * 60 / (2 * Math.PI);
-            e.kw = e.sumE / (e.ticks * DT) / 1000;
-            e.torque = e.sumT / e.ticks;
-            e.steam = e.sumS / e.ticks;
-            e.gauge = e.sumG / e.ticks;
+            e.rpm = e.mW.take() * 60 / (2 * Math.PI);
+            e.kw = e.mE.take() / 1000;
+            e.torque = e.mT.take();
+            e.steam = e.mS.take();
+            e.gauge = e.mG.take();
             for (int i = 0; i < n; i++) {
                 e.cylTorque[i] = e.sumCT[i] / e.ticks;
                 e.cylSteam[i] = e.sumCS[i] / e.ticks;
                 e.sumCT[i] = 0;
                 e.sumCS[i] = 0;
             }
-            e.sumW = e.sumE = e.sumT = e.sumS = e.sumG = 0;
             e.ticks = 0;
             e.readings.add(now / 1000.0, e.rpm, e.kw);
         }

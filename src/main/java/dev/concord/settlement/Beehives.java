@@ -124,29 +124,19 @@ public final class Beehives {
         return Kiln.Cell.WALL;
     }
 
-    private record Seen(Kiln.Scan scan, List<BlockPos> doors, List<BlockPos> offtakes, List<BlockPos> heaters, long at) {
+    private record Seen(Kiln.Scan scan, List<BlockPos> doors, List<BlockPos> offtakes, List<BlockPos> heaters) {
     }
 
-    private static final Map<String, Seen> SCANS = new HashMap<>();
-    private static final long FRESH = 40;
+    private static final dev.concord.sim.Timed<Seen> SCANS = new dev.concord.sim.Timed<>(40);
     private static final Kiln.Scan NONE = new Kiln.Scan(List.of(), List.of(), List.of(), List.of(), 0, 0, false);
 
-    private static String key(Level level, BlockPos top) {
-        return SettlementService.dimensionId(level) + "@" + top.asLong();
-    }
-
     private static Seen seen(ServerLevel level, BlockPos top) {
-        String k = key(level, top);
-        long now = level.getGameTime();
-        Seen s = SCANS.get(k);
-        if (s != null && now >= s.at() && now - s.at() < FRESH) return s;
-        List<BlockPos> doors = new ArrayList<>(), offtakes = new ArrayList<>(), heaters = new ArrayList<>();
-        Kiln.Scan scan = Kiln.scan((dx, dy, dz, side) -> cell(level, top.offset(dx, dy, dz), side, doors, offtakes, heaters));
-        Seen fresh = scan == null ? new Seen(s != null ? s.scan() : NONE, s != null ? s.doors() : List.of(), s != null ? s.offtakes() : List.of(),
-                s != null ? s.heaters() : List.of(), now)
-                : new Seen(scan, List.copyOf(doors), List.copyOf(offtakes), List.copyOf(heaters), now);
-        SCANS.put(k, fresh);
-        return fresh;
+        return SCANS.get(SettlementService.dimensionId(level), top.asLong(), level.getGameTime(), was -> {
+            List<BlockPos> doors = new ArrayList<>(), offtakes = new ArrayList<>(), heaters = new ArrayList<>();
+            Kiln.Scan scan = Kiln.scan((dx, dy, dz, side) -> cell(level, top.offset(dx, dy, dz), side, doors, offtakes, heaters));
+            if (scan != null) return new Seen(scan, List.copyOf(doors), List.copyOf(offtakes), List.copyOf(heaters));
+            return was != null ? was : new Seen(NONE, List.of(), List.of(), List.of());
+        });
     }
 
     /** The chamber under the top, looked at every two seconds at most (or after a block in it or its walls changed). */
@@ -218,17 +208,14 @@ public final class Beehives {
     }
 
     public static void forget(Level level, BlockPos top) {
-        SCANS.remove(key(level, top));
+        SCANS.forget(SettlementService.dimensionId(level), top.asLong());
     }
 
     /** A block changed: any oven near enough to have it in its chamber or walls looks again. */
     public static void touched(Level level, BlockPos pos) {
-        if (SCANS.isEmpty()) return;
-        String dim = SettlementService.dimensionId(level) + "@";
         int r = Kiln.REACH + 1;
-        SCANS.keySet().removeIf(k -> {
-            if (!k.startsWith(dim)) return false;
-            BlockPos c = BlockPos.of(Long.parseLong(k.substring(dim.length())));
+        SCANS.forgetIf(SettlementService.dimensionId(level), p -> {
+            BlockPos c = BlockPos.of(p);
             return Math.abs(c.getX() - pos.getX()) <= r && Math.abs(c.getZ() - pos.getZ()) <= r
                     && pos.getY() <= c.getY() && pos.getY() >= c.getY() - Kiln.DEEP - 1;
         });

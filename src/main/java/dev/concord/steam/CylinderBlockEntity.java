@@ -13,10 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * from what's there.
  */
 public class CylinderBlockEntity extends BlockEntity {
-    /** Not yet told: long enough ago to be stale, and not so far back that "now less then" runs over (it read as fresh). */
-    private static final long NEVER = Long.MIN_VALUE / 2;
     private double demand, gauge, kelvin = dev.concord.sim.flows.Fluid.AMBIENT, back, taken;
-    private long seen = NEVER, asked = NEVER;
+    private final dev.concord.sim.Since seen = new dev.concord.sim.Since(), asked = new dev.concord.sim.Since();
 
     public CylinderBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.CYLINDER_ENTITY.get(), pos, state);
@@ -24,12 +22,12 @@ public class CylinderBlockEntity extends BlockEntity {
 
     /** What its strokes want (kg/s): nothing unless an engine asked this tick or the last (one it's left lets nothing through). */
     public double demand() {
-        return level != null && level.getGameTime() - asked <= 1 ? demand : 0;
+        return level != null && asked.within(level.getGameTime(), 1) ? demand : 0;
     }
 
     void demand(double kgPerSecond) {
         demand = Math.max(0, kgPerSecond);
-        if (level != null) asked = level.getGameTime();
+        if (level != null) asked.mark(level.getGameTime());
     }
 
     /** After a steam network's step: the inlet's gauge pressure (Pa) and temperature (K), the exhaust's gauge pressure (Pa), and what went through (kg/s). */
@@ -38,7 +36,7 @@ public class CylinderBlockEntity extends BlockEntity {
         this.kelvin = kelvin;
         this.back = back;
         this.taken = Math.max(0, taken);
-        this.seen = now;
+        this.seen.mark(now);
     }
 
     /** The work its strokes take from the steam (W), as its engine last said; and how its steam left it: how warm (K) and how much of it water. */
@@ -54,12 +52,12 @@ public class CylinderBlockEntity extends BlockEntity {
      * {@link #exhaust} the pressure it's pushed out against (Pa, absolute).
      */
     public dev.concord.sim.flows.Parcel admitted(double seconds, double ammonia) {
-        if (level == null || level.getGameTime() - seen > 1 || taken <= 1e-9) return null;
+        if (level == null || !seen.within(level.getGameTime(), 1) || taken <= 1e-9) return null;
         return new dev.concord.sim.flows.Parcel("steam", taken * seconds, kelvin, Math.max(0, gauge) + dev.concord.sim.flows.Fluid.ATMOSPHERE, new double[]{ammonia});
     }
 
     public double work() {
-        return level != null && level.getGameTime() - asked <= 1 ? work : 0;
+        return level != null && asked.within(level.getGameTime(), 1) ? work : 0;
     }
 
     public double exhaust() {
@@ -82,7 +80,7 @@ public class CylinderBlockEntity extends BlockEntity {
 
     /** Whether a steam pipe fed it this tick (or the last). */
     boolean fed(long now) {
-        return now - seen <= 1;
+        return seen.within(now, 1);
     }
 
     double gauge() {
@@ -99,7 +97,7 @@ public class CylinderBlockEntity extends BlockEntity {
     }
 
     double taken() {
-        return seen == NEVER ? 0 : taken;
+        return seen.never() ? 0 : taken;
     }
 
     @Override

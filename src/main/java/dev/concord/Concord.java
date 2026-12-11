@@ -66,6 +66,7 @@ public final class Concord {
             dev.concord.settlement.WorkPlan.clear();
             dev.concord.settlement.Stranded.clear();
             dev.concord.settlement.TarStills.clear();
+            dev.concord.sim.Timed.clearAll(); // what's been seen of kilns, clamps and ovens (they were never cleared)
             dev.concord.liquid.Gasholders.clear();
         });
         dev.concord.command.ConcordCommands.register(NeoForge.EVENT_BUS);

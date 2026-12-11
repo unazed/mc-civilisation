@@ -10,10 +10,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * and how warm it came in; its condenser says what heat goes into it before the next.
  */
 public class WaterBoxBlockEntity extends BlockEntity {
-    /** Not yet told: long enough ago to be stale, and not so far back that "now less then" runs over (it read as fresh). */
-    private static final long NEVER = Long.MIN_VALUE / 2;
     private double flow, kelvin = dev.concord.sim.flows.Fluid.AMBIENT, watts, out = dev.concord.sim.flows.Fluid.AMBIENT;
-    private long at = NEVER, heated = NEVER;
+    private final dev.concord.sim.Since at = new dev.concord.sim.Since(), heated = new dev.concord.sim.Since();
 
     public WaterBoxBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.WATER_BOX_ENTITY.get(), pos, state);
@@ -23,12 +21,12 @@ public class WaterBoxBlockEntity extends BlockEntity {
     public void read(double kgPerSecond, double inKelvin, long now) {
         flow = Math.max(0, kgPerSecond);
         kelvin = inKelvin;
-        at = now;
+        at.mark(now);
     }
 
     /** Its water (kg/s, nothing unless a water network ran through it this tick or the last) and how warm it comes in (K). */
     double flow(long now) {
-        return now - at <= 1 ? flow : 0;
+        return at.within(now, 1) ? flow : 0;
     }
 
     double inKelvin() {
@@ -39,12 +37,12 @@ public class WaterBoxBlockEntity extends BlockEntity {
     void heat(double w, double outKelvin, long now) {
         watts = Math.max(0, w);
         out = outKelvin;
-        heated = now;
+        heated.mark(now);
     }
 
     /** The heat put into its outlet (W): none unless its condenser stepped this tick or the last. */
     public double watts() {
-        return level != null && level.getGameTime() - heated <= 1 ? watts : 0;
+        return level != null && heated.within(level.getGameTime(), 1) ? watts : 0;
     }
 
     double outKelvin() {
