@@ -278,7 +278,8 @@ public class TarStillScreen extends KitScreen {
         double tarL = view.num(1) * 1000 / dev.concord.sim.flows.Fluid.TAR.density();
         out.add(new FluidTray.Entry(Component.translatable("concord.screen.still.tray.pot"), FluidTray.colour("tar"), Math.max(0, tarL),
                 TarStill.POT * 1000 / dev.concord.sim.flows.Fluid.TAR.density(), 0,
-                List.of(Component.literal(t("tray.pot.tip", Math.round(view.num(1)), Math.round(view.num(2)))).withColor(GREY))));
+                FluidTray.formula("tar", List.of(), List.of(FluidTray.temperature(view.num(3)),
+                        Component.literal(t("tray.pot.tip", Math.round(view.num(1)), Math.round(view.num(2)))).withColor(GREY)))));
         for (int i = 0; i < TarStill.CUTS.size(); i++) {
             String f = TarStill.CUTS.get(i);
             dev.concord.sim.flows.Fluid fl = dev.concord.liquid.Fluids.get(f);

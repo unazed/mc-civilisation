@@ -47,6 +47,11 @@ public final class FluidTray {
         return out;
     }
 
+    /** A tray tooltip's line for how warm a fluid is: every tray says it (a parcel has a temperature wherever it is). */
+    public static Component temperature(double celsius) {
+        return Component.translatable("concord.tank.temperature", String.format(java.util.Locale.ROOT, "%.0f", celsius));
+    }
+
     /** A fluid's colour by its id. */
     public static int colour(String fluid) {
         return switch (fluid) {

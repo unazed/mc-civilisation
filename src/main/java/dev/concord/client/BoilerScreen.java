@@ -131,9 +131,10 @@ public class BoilerScreen extends KitScreen {
         double ceiling = setting > 0 ? setting : Boiler.RATING / 1000;
         List<FluidTray.Entry> entries = List.of(
                 new FluidTray.Entry(Component.translatable("concord.fluid.water"), FluidTray.colour("water"), r.num(0), r.num(2), r.num(1),
-                        FluidTray.formula("water", List.of(), List.of(Component.translatable("concord.boiler.tray.crown", FluidTray.litres(r.num(1)))))),
+                        FluidTray.formula("water", List.of(), List.of(FluidTray.temperature(r.num(4)),
+                                Component.translatable("concord.boiler.tray.crown", FluidTray.litres(r.num(1)))))),
                 new FluidTray.Entry(Component.translatable("concord.fluid.steam"), FluidTray.colour("steam"), kPa, ceiling, 0,
-                        FluidTray.formula("steam", List.of(), List.of(setting > 0 ? Component.translatable("concord.boiler.tray.valve", f("%.0f", kPa), f("%.0f", setting))
+                        FluidTray.formula("steam", List.of(), List.of(FluidTray.temperature(r.num(4)), setting > 0 ? Component.translatable("concord.boiler.tray.valve", f("%.0f", kPa), f("%.0f", setting))
                                 : Component.translatable("concord.boiler.tray.no_valve", f("%.0f", ceiling)))), f("%.0f kPa", kPa)));
         List<Component> tip = FluidTray.render(g, font, tray(), entries, mouseX(), mouseY());
         if (tip != null) tooltip(tip);

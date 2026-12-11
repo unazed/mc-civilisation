@@ -50,7 +50,8 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int index) {
-            // 0 progress (‰), 1 the water it holds (mL), 2 a batch's (mL), 3 the most it holds (mL), 4 its tailings (mL), 5 the most of them (mL).
+            // 0 progress (‰), 1 the water it holds (mL), 2 a batch's (mL), 3 the most it holds (mL), 4 its tailings (mL), 5 the most of them (mL),
+            // 6 its water's temperature and 7 its tailings' (tenths of a °C).
             Recipe r = current(powered());
             return switch (index) {
                 case 1 -> (int) Math.round(water.held() * 1000);
@@ -58,6 +59,8 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
                 case 3 -> (int) Math.round(WATER_HOLDS * 1000);
                 case 4 -> (int) Math.round(tailings.held() * 1000);
                 case 5 -> (int) Math.round(tailings.holds() * 1000);
+                case 6 -> (int) Math.round((water.lot().kelvin() - 273.15) * 10);
+                case 7 -> (int) Math.round((tailings.lot().kelvin() - 273.15) * 10);
                 default -> r == null ? 0 : (int) Math.round(1000 * progress / Yields.Spec.of(r, "water").time());
             };
         }
@@ -68,7 +71,7 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
 
         @Override
         public int getCount() {
-            return 6;
+            return 8;
         }
     };
 

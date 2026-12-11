@@ -167,8 +167,9 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     private java.util.List<dev.concord.client.ui.FluidTray.Entry> fluids() {
         if (menu.kind() != MachineMenu.Kind.TROUGH && menu.kind() != MachineMenu.Kind.WASHING) return java.util.List.of();
         int ml = menu.reading(1), per = menu.reading(2), holds = Math.max(1, menu.reading(3));
-        java.util.List<Component> tip = per <= 0 ? java.util.List.of()
-                : java.util.List.of(Component.translatable("concord.trough.batches", ml / per, dev.concord.client.ui.FluidTray.litres(per / 1000.0)));
+        java.util.List<Component> tip = new java.util.ArrayList<>();
+        if (ml > 0) tip.add(dev.concord.client.ui.FluidTray.temperature(menu.reading(menu.kind() == MachineMenu.Kind.WASHING ? 6 : 4) / 10.0));
+        if (per > 0) tip.add(Component.translatable("concord.trough.batches", ml / per, dev.concord.client.ui.FluidTray.litres(per / 1000.0)));
         var water = new dev.concord.client.ui.FluidTray.Entry(Component.translatable("concord.fluid.water"),
                 dev.concord.client.ui.FluidTray.colour("water"), ml / 1000.0, holds / 1000.0, per / 1000.0,
                 dev.concord.client.ui.FluidTray.formula("water", java.util.List.of(), tip));
@@ -176,8 +177,9 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         // A washing table's tailings beside its water: what's waiting to run off.
         return java.util.List.of(water, new dev.concord.client.ui.FluidTray.Entry(Component.translatable("concord.fluid.tailings"),
                 dev.concord.client.ui.FluidTray.colour("tailings"), menu.reading(4) / 1000.0, Math.max(1, menu.reading(5)) / 1000.0, 0,
-                dev.concord.client.ui.FluidTray.formula("water", java.util.List.of("silt"),
-                        java.util.List.of(Component.translatable("concord.washing_table.tailings")))));
+                dev.concord.client.ui.FluidTray.formula("water", java.util.List.of("silt"), menu.reading(4) > 0
+                        ? java.util.List.of(dev.concord.client.ui.FluidTray.temperature(menu.reading(7) / 10.0), Component.translatable("concord.washing_table.tailings"))
+                        : java.util.List.of(Component.translatable("concord.washing_table.tailings")))));
     }
 
     /** Where the tray sits, or null with no fluids: beside the panel, which stays centred. */

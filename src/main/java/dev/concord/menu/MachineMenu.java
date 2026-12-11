@@ -111,7 +111,7 @@ public class MachineMenu extends AbstractContainerMenu {
     /** The client's side: opened from what {@link #open} wrote. */
     public MachineMenu(Kind kind, int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
         this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.WASHING ? 3 : 2),
-                new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.WASHING ? 6 : kind == Kind.TROUGH ? 4 : kind == Kind.OVEN ? 3 : 1), null,
+                new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.WASHING ? 8 : kind == Kind.TROUGH ? 5 : kind == Kind.OVEN ? 3 : 1), null,
                 listed(kind) ? extra.readCollection(java.util.ArrayList::new, b -> b.readUtf()) : List.of());
     }
 
