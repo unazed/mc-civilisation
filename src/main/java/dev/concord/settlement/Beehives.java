@@ -658,4 +658,22 @@ public final class Beehives {
                 new dev.concord.network.BeehiveViewPayload.Quench(piped(level, top), (float) water(level, top), (float) needs, b.quenched), gas,
                 new dev.concord.network.StaffView.Staff(workers, 1)), Logistics.sharing(level, data, s, top), chart);
     }
+
+    /** What a coke oven takes in and gives out (settlement/Freight). */
+    public static final Freight FREIGHT = new Freight() {
+        @Override
+        public java.util.List<String> imports(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Beehives.imports(level, data, at);
+        }
+
+        @Override
+        public java.util.List<String> goods(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Beehives.goods(level, data, at);
+        }
+
+        @Override
+        public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
+            return java.util.Map.of(COALS.get(0), (double) short_(level, data, at));
+        }
+    };
 }

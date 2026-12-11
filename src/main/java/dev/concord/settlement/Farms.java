@@ -382,4 +382,53 @@ public final class Farms {
         out.sort(Comparator.comparingInt((List<Long> f) -> -f.size()));
         return out;
     }
+
+    /** What a farm takes in and gives out (settlement/Freight): what's in its mix to plant, kept for itself where structures supply themselves. */
+    public static final Freight FREIGHT = new Freight() {
+        @Override
+        public java.util.List<String> imports(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            Planting.mix(level, data, at).forEach((seed, pct) -> {
+                if (pct > 0) out.add(seed);
+            });
+            return out;
+        }
+
+        @Override
+        public String importOf(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at, String item) {
+            return Planting.isSeed(item) ? item : null;
+        }
+
+        @Override
+        public java.util.List<String> goods(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Logistics.farmGoods(level, data, at);
+        }
+
+        @Override
+        public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
+            java.util.Map<String, Double> out = new java.util.HashMap<>();
+            Planting.wanted(level, data, at, new java.util.HashSet<>(Planting.mix(level, data, at).keySet())).forEach((seed, n) -> out.put(seed, (double) n));
+            return out;
+        }
+
+        @Override
+        public boolean sows() {
+            return true;
+        }
+
+        @Override
+        public boolean plants(String good) {
+            return Planting.isSeed(good);
+        }
+
+        @Override
+        public java.util.Map<String, Long> planted(java.util.List<net.minecraft.world.item.ItemStack> load) {
+            return Planting.seedsIn(load);
+        }
+
+        @Override
+        public java.util.Map<String, Long> seeds(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at, java.util.Set<String> have) {
+            return Planting.wanted(level, data, at, have);
+        }
+    };
 }

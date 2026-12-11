@@ -363,4 +363,23 @@ public final class Clamps {
         String st = state(level, data, stake);
         return st.equals("open") || st.equals("no_charge") ? Optional.of(st) : Optional.empty();
     }
+
+    /** What a clamp takes in and gives out (settlement/Freight): short of the first of its logs by the places still empty. */
+    public static final Freight FREIGHT = new Freight() {
+        @Override
+        public java.util.List<String> imports(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Clamps.imports(level, data, at);
+        }
+
+        @Override
+        public java.util.List<String> goods(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Clamps.goods(level, data, at);
+        }
+
+        @Override
+        public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
+            java.util.List<String> in = Clamps.imports(level, data, at);
+            return in.isEmpty() ? java.util.Map.of() : java.util.Map.of(in.get(0), (double) missing(level, data, at).size());
+        }
+    };
 }

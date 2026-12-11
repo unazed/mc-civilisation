@@ -383,4 +383,24 @@ public final class Mines {
         ResourceLocation id = ResourceLocation.tryParse(mineral);
         return id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
     }
+
+    /** What a mine gives (settlement/Freight): the minerals it digs (those with a share), most of it first; it takes nothing. */
+    public static final Freight FREIGHT = new Freight() {
+        @Override
+        public java.util.List<String> goods(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            String dim = SettlementService.dimensionId(level);
+            ChunkPos chunk = new ChunkPos(at);
+            java.util.List<java.util.Map.Entry<String, Double>> shares = new java.util.ArrayList<>(shares(level, data, at, lodes(level, chunk)).entrySet());
+            shares.sort(java.util.Map.Entry.<String, Double>comparingByValue().reversed());
+            // Only what the colony knows is down there: an unsurveyed mine doesn't say what it digs.
+            java.util.Set<String> seen = data.claimOwner(dim, ChunkPos.asLong(at)).flatMap(o -> data.colony(o.colonyId()))
+                    .flatMap(c -> known(level, c, chunk)).map(sv -> sv.abundance().keySet()).orElse(java.util.Set.of());
+            java.util.Set<String> dug = new java.util.LinkedHashSet<>();
+            for (java.util.Map.Entry<String, Double> e : shares) {
+                if (e.getValue() > 0 && seen.contains(e.getKey()) && item(e.getKey()) != null) dug.add(e.getKey());
+            }
+            dug.addAll(new java.util.TreeSet<>(data.rulesOf(dim, at).keySet()));
+            return new java.util.ArrayList<>(dug);
+        }
+    };
 }

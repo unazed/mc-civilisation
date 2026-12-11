@@ -852,4 +852,56 @@ public final class Workshops {
         }
         return Access.destination(level, machine, blocks, working);
     }
+
+    /** What a workshop takes in and gives out (settlement/Freight): its flow's imports go into its machines. */
+    public static final Freight FREIGHT = new Freight() {
+        @Override
+        public java.util.List<String> imports(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Workshops.imports(level, at);
+        }
+
+        /** An import by name, or as one of its allowed fuels, or as one of a group it takes. */
+        @Override
+        public String importOf(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at, String item) {
+            java.util.List<String> in = Workshops.imports(level, at);
+            if (in.contains(item)) return item;
+            if (in.contains(Logistics.FUEL) && Fuels.allowed(level, data, at).contains(item)) return Logistics.FUEL;
+            String g = Groups.groupOf(item);
+            return g != null && in.contains(g) && Groups.allowed(level, data, at, g).contains(item) ? g : null;
+        }
+
+        @Override
+        public java.util.List<String> goods(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            java.util.Set<String> made = new java.util.LinkedHashSet<>(exports(level, at));
+            made.addAll(new java.util.TreeSet<>(data.rulesOf(SettlementService.dimensionId(level), at).keySet()));
+            return new java.util.ArrayList<>(made);
+        }
+
+        @Override
+        public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
+            java.util.Map<String, Double> out = new java.util.HashMap<>();
+            for (String good : Workshops.imports(level, at)) out.put(good, (double) importRoom(level, data, at, good));
+            return out;
+        }
+
+        @Override
+        public boolean holds() {
+            return true;
+        }
+
+        @Override
+        public long roomFor(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at, String item) {
+            return Workshops.roomFor(level, at, item);
+        }
+
+        @Override
+        public net.minecraft.world.item.ItemStack putIn(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at, net.minecraft.world.item.ItemStack stack) {
+            return Workshops.putIn(level, at, stack);
+        }
+
+        @Override
+        public Access.Destination dropAt(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
+            return Workshops.dropAt(level, at);
+        }
+    };
 }

@@ -459,4 +459,22 @@ public final class TarStills {
         }
         send(player, level, p.pos(), true);
     }
+
+    /** What a tar still takes in and gives out (settlement/Freight). */
+    public static final Freight FREIGHT = new Freight() {
+        @Override
+        public java.util.List<String> imports(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return TarStills.imports(level, data, at);
+        }
+
+        @Override
+        public java.util.List<String> goods(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return TarStills.goods(level, data, at);
+        }
+
+        @Override
+        public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
+            return java.util.Map.of(FUELS.get(0), (double) short_(level, at));
+        }
+    };
 }

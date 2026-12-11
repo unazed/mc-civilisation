@@ -57,6 +57,17 @@ Distribution list and the popup were approved in chat.
 - A worked structure's goods (`Logistics.goods`): a farm's are what its mix's and plots' crops
   drop; a mine's only the minerals its colony's survey knows; a workshop's its flow's exports.
 
+## What a kind takes and gives (`settlement/Freight`)
+
+Hauling asks a structure the same few questions: what it imports, which import an item counts as,
+what goods it gives, how much it's short of, whether goods go into it (a workshop's machines), and
+what it plants and keeps for itself (a farm's seed, a lodge's sapling). Each kind answers them in
+one `Freight` of its own, in its system's class (`Farms.FREIGHT`, `Kilns.FREIGHT`, ...; the Town
+Hall's is `Freight.HALL`), and `Freight.of` is the one list of them. `Logistics` asks
+`Freight.at(level, pos)` and names no kind. A new kind that carries writes one `Freight` and adds
+its line to `Freight.of`; a kind with none takes and gives nothing. `Logistics.worked` is every
+kind with a profession, in `StructureKinds.ALL`'s order.
+
 ## Stock
 
 A settlement's stockpiles are found one way: `Stockpile.places` (the working ones' controllers, in

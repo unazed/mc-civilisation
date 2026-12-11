@@ -429,4 +429,23 @@ public final class Kilns {
                         k == null ? 0 : (float) (k.air() * 1000), k == null || !k.outlet() ? Float.NaN : (float) k.draught()),
                 new dev.concord.network.StaffView.Staff(workers, 1)), Logistics.sharing(level, data, s, crown), chart);
     }
+
+    /** What a kiln takes in and gives out (settlement/Freight): short of the first of its logs by the places still empty. */
+    public static final Freight FREIGHT = new Freight() {
+        @Override
+        public java.util.List<String> imports(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Kilns.imports(level, data, at);
+        }
+
+        @Override
+        public java.util.List<String> goods(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Kilns.goods(level, data, at);
+        }
+
+        @Override
+        public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
+            java.util.List<String> in = Kilns.imports(level, data, at);
+            return in.isEmpty() ? java.util.Map.of() : java.util.Map.of(in.get(0), (double) missing(level, data, at).size());
+        }
+    };
 }
