@@ -103,7 +103,7 @@ through the heat model, honest yield, a burn-at stepper the only control.
 `sim/Coking` (pure, tested), `settlement/Beehives`, `block/BeehiveOvenBlock` (the top, the
 controller), `block/BeehiveOvenBlockEntity` (the burn as a heat body), `block/BeehiveDoorBlock` and
 its entity (the door, and its quench water), `block/CoalBedBlock`, `block/CokeBedBlock`,
-`liquid/BeehivePorts`, `client/BeehiveScreen`. The owner's design, 2026-12-10, after the kiln (tech
+`liquid/FluidPorts`, `client/BeehiveScreen`. The owner's design, 2026-12-10, after the kiln (tech
 Coke Ovens: Charcoal Kilns and Mining). The by-product oven is below.
 
 - Built as a kiln is (`Kiln.scan`: the same chamber, coal beds where its logs are, coke beds where its
@@ -113,7 +113,7 @@ Coke Ovens: Charcoal Kilns and Mining). The by-product oven is below.
 - The door: shut, a slot along its top is its air while it cokes (`Coking.GAP_LOSS`, twice a kiln
   vent), luted once it's done; used, it opens right up (`OPEN_LOSS`), to draw the coke through, and
   lets in all the air the flue will draw (hot coke burns). A water pipe joined on its sides (not front
-  or back) fills its spray (200 L at most, `BeehivePorts`: a sink with no pull of its own, so the
+  or back) fills its spray (200 L at most, `FluidPorts`: a sink with no pull of its own, so the
   water has to be pushed: a pump or a tank above). Open on a chamber over 525 °C (red heat), it glows
   (light 11). The top and the door are built of firebricks (fireclay smelted to a firebrick, four to
   the block); the walls can be any full block that won't burn, firebricks the look of it.
@@ -169,7 +169,7 @@ same oven with an `offtake` in its roof or walls, its opening facing out (`block
 placed facing whoever set it, turned with the wrench; found by the oven's scan as a wall cell facing
 out, as a door is; not its floor: a one-cell oven's roof is all its top; a pipe joins its opening only) and `heating_wall`s in its walls, roof or floor (touching the chamber face to face) (`block/HeatingWallBlock`, a `FlueFire` of its own):
 `Beehives.offtakes`/`heaters`, `offtakeOf`/`heaterOf`. Its gas through a condenser (steam.md: a
-gas cooler) and back to its heating walls is the loop; `liquid/ByProductPorts` puts the parts in the
+gas cooler) and back to its heating walls is the loop; `liquid/FluidPorts` puts the parts in the
 pipes (`liquid/PipeFeed`). Game test: `ByProductTests`.
 
 - Sealed (its doors shut, `sealed()`): no air at its charge (the door's gap 0), so nothing burns and

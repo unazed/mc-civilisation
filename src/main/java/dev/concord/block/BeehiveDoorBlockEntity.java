@@ -11,9 +11,14 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * A beehive oven's door in the liquid networks: a sink of water (sim/flows/Feed) with no pull of its
  * own, joined on its sides (BeehiveDoorBlock.sides), taking what the pipes on it push in until its
- * spray's tank is full (liquid/BeehivePorts). The oven's collier quenches the coke with it.
+ * spray's tank is full (liquid/FluidPorts). The oven's collier quenches the coke with it.
  */
-public class BeehiveDoorBlockEntity extends BlockEntity {
+public class BeehiveDoorBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed, dev.concord.liquid.FluidPort {
+    @Override
+    public dev.concord.sim.flows.PipeFlood.At at() {
+        return dev.concord.sim.flows.PipeFlood.At.feed("water", sides());
+    }
+
     /** What its spray holds at most (kg of water), and the most it takes (kg/s). */
     public static final double HOLDS = 200, MOST = 2;
     private double water, kelvin = dev.concord.sim.flows.Fluid.AMBIENT;
@@ -22,6 +27,7 @@ public class BeehiveDoorBlockEntity extends BlockEntity {
         super(ConcordRegistry.BEEHIVE_DOOR_ENTITY.get(), pos, state);
     }
 
+    @Override
     public Feed feed() {
         return new Feed(false, MOST, 0, dev.concord.sim.flows.Fluid.AMBIENT, null);
     }
@@ -85,5 +91,16 @@ public class BeehiveDoorBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         water = tag.getDouble("water");
         if (tag.contains("kelvin")) kelvin = tag.getDouble("kelvin");
+    }
+
+    /** Open while its spray has room, on water only. */
+    @Override
+    public Take takes(String fluid, java.util.function.Supplier<dev.concord.sim.flows.Parcel> line) {
+        return "water".equals(fluid) && wants() ? Take.open() : Take.SHUT;
+    }
+
+    @Override
+    public void took(dev.concord.sim.flows.Parcel water) {
+        if (!water.empty()) filled(water);
     }
 }

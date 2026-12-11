@@ -249,7 +249,7 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         return water;
     }
 
-    /** Pipes join it on any side but underneath (its shaft's) and its low end (its outlet): a sink of fresh water while its slot has room (liquid/MachinePorts). */
+    /** Pipes join it on any side but underneath (its shaft's) and its low end (its outlet): a sink of fresh water while its slot has room (liquid/FluidPorts). */
     @Override
     public dev.concord.sim.flows.PipeFlood.At at() {
         return dev.concord.sim.flows.PipeFlood.At.feed("water", dev.concord.sim.flows.Cells.ALL & ~(1 << net.minecraft.core.Direction.DOWN.ordinal())

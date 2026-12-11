@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * liquid on every face, its reservoir held at the foot of what it holds (StillPorts) so it drains only
  * as the pipes draw.
  */
-public class StillReceiverBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed {
+public class StillReceiverBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed, dev.concord.liquid.FluidPort {
     /** What it holds at most (kg). */
     public static final double HOLDS = 120;
     private double held, kelvin = 288.15, drawn;
@@ -99,5 +99,18 @@ public class StillReceiverBlockEntity extends BlockEntity implements dev.concord
         super.loadAdditional(tag, registries);
         held = tag.getDouble("held");
         kelvin = tag.contains("kelvin") ? tag.getDouble("kelvin") : 288.15;
+    }
+
+    /** Its cut at the foot of what it holds (a receiver's a metre square), no more than there is. */
+    @Override
+    public Offer offers(String netFluid) {
+        if (!fluid().equals(netFluid) || held() <= 0.01) return null;
+        double most = Math.min(dev.concord.steam.BoilerPortBlockEntity.MOST * dev.concord.liquid.FluidPort.TICK, held());
+        return Offer.at(dev.concord.sim.flows.Parcel.of(netFluid, most, kelvin()), held() * dev.concord.sim.flows.Fluid.G);
+    }
+
+    @Override
+    public void gave(dev.concord.sim.flows.Parcel cut) {
+        drew(cut.kg() / dev.concord.liquid.FluidPort.TICK);
     }
 }

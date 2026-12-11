@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * it takes a full barrel (of what it last emptied, else the first it finds), lets it into the pipes
  * (a source, at the foot of what's in it) and puts the empty back. It runs by itself: no one's work.
  */
-public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed {
+public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed, dev.concord.liquid.FluidPort {
     /**
      * At most (kg/s): filling through its bung from a pumped line, 4 (a barrel in about 40 s, if the
      * pipes push that hard); emptying through its tap, 2, driven by what's in the barrel standing over
@@ -275,5 +275,31 @@ public class BarrelStandBlockEntity extends BlockEntity implements dev.concord.l
     @Override
     public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
         return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** Emptying: its barrel's liquid at the foot of what's in it, no more than there is. */
+    @Override
+    public Offer offers(String netFluid) {
+        network(netFluid);
+        if (!gives(netFluid)) return null;
+        double most = Math.min(EMPTIES * dev.concord.liquid.FluidPort.TICK, kg());
+        return Offer.at(dev.concord.sim.flows.Parcel.of(netFluid, most, dev.concord.sim.flows.Fluid.AMBIENT), head());
+    }
+
+    /** Filling: what the pipes carry, while its barrel has room. */
+    @Override
+    public Take takes(String netFluid, java.util.function.Supplier<dev.concord.sim.flows.Parcel> line) {
+        network(netFluid);
+        return Take.of(takes(netFluid));
+    }
+
+    @Override
+    public void gave(dev.concord.sim.flows.Parcel out) {
+        flowed(out.fluid(), out.kg() / dev.concord.liquid.FluidPort.TICK);
+    }
+
+    @Override
+    public void took(dev.concord.sim.flows.Parcel in) {
+        flowed(in.fluid(), in.kg() / dev.concord.liquid.FluidPort.TICK);
     }
 }

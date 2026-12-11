@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A gas burner's flame (GasBurnerBlock): a heating wall's burning (its gas, its air register, its
- * flue, its pipes: ByProductPorts takes it as one), but its heat goes by contact into what touches it,
+ * flue, its pipes: it's the same FluidPort), but its heat goes by contact into what touches it,
  * as a firebox's does, and it's never part of an oven.
  */
 public class GasBurnerBlockEntity extends HeatingWallBlockEntity {

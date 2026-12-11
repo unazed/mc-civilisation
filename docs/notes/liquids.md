@@ -289,7 +289,7 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   pump moves none.
 - `liquid/PipeFeed`: a block that joins the pipes as a feed of its own says how the flood sees it
   and what it's built as (offtake, heating wall, gas outlet, tar tap; a tar still's pot, worm and
-  receivers); `ByProductPorts` and `StillPorts` set them each tick (charcoal.md, steam.md). A
+  receivers); each is a `FluidPort`, set each tick by `FluidPorts` (charcoal.md, steam.md). A
   receiver gives its cut at the foot of what it holds (a metre square).
 
 ## Barrels (2026-12-10)
@@ -312,7 +312,7 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   scan a stockpile) and opens only that one between (`Barrels.store`). A stop valve left open to the
   air pours from either end.
 - The barrel stand (`BarrelStandBlock(Entity)`, Plumbing): set against a container (`facing`), a
-  feed on its other sides (`BarrelPorts`). Filling (`filling`), it takes an empty barrel from the
+  feed on its other sides (`FluidPorts`). Filling (`filling`), it takes an empty barrel from the
   store, is a sink of what the pipes carry until the barrel's full, then puts the full one back.
   Emptying, it takes a full barrel (of what it last emptied, else the network's liquid; any only while its pipes carry nothing yet)
   and is a source of it at the foot of what's in it (0.28 m²), then puts the empty back. At most
@@ -356,6 +356,26 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   and its liquids carry nothing), drinking (only the kilograms matter), and the sources a network
   holds at a set state (an oven's offtake, a condenser's hotwell and outlet, a trap: the machine's
   own temperature and shares, set each tick).
+
+## A block on the pipes is a port
+
+A block that gives fluid to the pipes or takes it is a `liquid/FluidPort` (and a `PipeFeed`, which
+says what the flood sees it as and what the network builds it as). It does one of two things, with
+a parcel: it **offers** one (`offers`: the parcel as it leaves, its mass the most there is this
+tick, and the pressure it stands at) or it **takes** one (`takes`: the most a second, and the
+pressure of its far side if it has one). `liquid/FluidPorts` does the rest in one pass before a
+network's step and one after, handing the block the parcel that crossed (`gave`, `took`: none of
+it when nothing did, still as the line's fluid stands there). There was a class a machine doing
+this (nine, each walking every feed every tick) and the list of them written twice in
+`Liquids.step`.
+
+- A new block on the pipes implements the two interfaces and nothing else: no line in
+  `LiquidGraphs`, none in `Liquids.step`.
+- Not ports: a way through (a condenser's water box, a still's worm, a cylinder: they're built as
+  pumps, `CondenserPorts`, `StillPorts`, `EnginePorts`), and a gasholder, which turns itself from
+  sink to source (`GasholderPorts`).
+- Which way a port faces is as it was built (`PipeFeed.feed`): a source that's asked to take, or
+  a sink to give, is shut.
 
 ## The parcel is where a fluid's physics is done (the owner's rule, 2026-12-11)
 
@@ -493,10 +513,10 @@ it's in; a machine says what it does to a parcel and takes what comes back, and 
 - A drained store takes real-world days to refill at these numbers.
 - A pipe's burst can pick no block when the over-pressure sits beside a pump, tank or port.
 - A boiler's feed and steam valves are feeds whose reservoir is held at the drum's pressure each tick
-  (`BoilerPorts`; steam.md).
+  (`FluidPorts`; steam.md).
 - Steam networks share these pipes (steam.md: gas junctions, walls condensing).
 - Fluid slots in machines are `block/FluidSlot` (workshops.md): the kneading trough's and the washing
-  table's water, from tanks or piped (`MachinePorts`; game test `LiquidTests.aKneadingTroughFillsFromAPipe`). Rain doesn't fill channels, and an open tank loses nothing to the sun.
+  table's water, from tanks or piped (`FluidPorts`; game test `LiquidTests.aKneadingTroughFillsFromAPipe`). Rain doesn't fill channels, and an open tank loses nothing to the sun.
 
 ## Discussed but not built
 

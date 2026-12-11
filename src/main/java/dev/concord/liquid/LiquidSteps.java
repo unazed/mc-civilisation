@@ -18,7 +18,7 @@ final class LiquidSteps {
     private LiquidSteps() {
     }
 
-    static final double DT = 0.05;
+    static final double DT = FluidPort.TICK;
 
     /** Each pump is set to what its shaft turns it at, less what its suction can't lift. */
     static void pump(ServerLevel level, LiquidNet n) {

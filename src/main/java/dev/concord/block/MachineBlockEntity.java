@@ -22,7 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * it) it's one of that workshop's machines: its workers fill and empty it, as its flow says. It
  * isn't a Container itself, so hoppers leave it alone.
  */
-public abstract class MachineBlockEntity extends BlockEntity {
+public abstract class MachineBlockEntity extends BlockEntity implements dev.concord.liquid.FluidPort {
     /** The most a slot holds. */
     public static final int HOLDS = 64;
     private static final long LOOK_EVERY = 40;
@@ -234,5 +234,24 @@ public abstract class MachineBlockEntity extends BlockEntity {
             items.clear();
             ContainerHelper.loadAllItems(tag, items, registries);
         }
+    }
+
+    /** A pipe run to it fills its fluid slot: what the pipes carry while the slot has room, if that's its fluid (water: fresh only). */
+    @Override
+    public Take takes(String fluid, java.util.function.Supplier<dev.concord.sim.flows.Parcel> line) {
+        FluidSlot slot = fluidSlot();
+        if (slot == null || !slot.fluid().equals(fluid)) return Take.SHUT;
+        if (!dev.concord.liquid.LiquidStores.clean(line.get(), dev.concord.sim.Thirst.FRESH)) return Take.SHUT;
+        dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(fluid);
+        double density = f == null ? 1000 : f.density();
+        return Take.of(Math.min(FluidSlot.PIPED, Math.max(0, slot.holds() - slot.held()) * density / 1000 / dev.concord.liquid.FluidPort.TICK));
+    }
+
+    @Override
+    public void took(dev.concord.sim.flows.Parcel came) {
+        FluidSlot slot = fluidSlot();
+        if (slot == null || came.empty() || !slot.fluid().equals(came.fluid())) return;
+        slot.add(came);
+        setChanged();
     }
 }

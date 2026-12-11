@@ -27,7 +27,7 @@ import java.util.Map;
  * (BoilerShape). To Heat it's one body over every block of its shell, held at the drum's temperature:
  * what fires and flues touching it give comes into the water, or onto the crown where the water's
  * gone from a heated plate. Its feed valves fill it and its steam valves draw it through the liquid
- * networks (BoilerPorts). Once a second the drum steps on; past what its plates hold it bursts.
+ * networks (FluidPorts). Once a second the drum steps on; past what its plates hold it bursts.
  */
 public class BoilerBlockEntity extends BlockEntity implements HeatBody {
     /** W/K each lagged shell face open to the air loses. */

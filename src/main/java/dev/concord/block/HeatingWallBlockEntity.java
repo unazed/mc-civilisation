@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * burns (a fifth over what it takes), as its heater would. In the pipes, a sink taking what the gas
  * main pushes in, up to what its air can burn.
  */
-public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev.concord.liquid.PipeFeed {
+public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev.concord.liquid.PipeFeed, dev.concord.liquid.FluidPort {
     private double temperature = Double.NaN;
     /** The flue's last reading: air through its register (kg/s; NaN: no flue), draught (Pa), what its gas takes (W/K). */
     private double flueAir = Double.NaN, draught, flueLoss;
@@ -265,5 +265,16 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
         super.loadAdditional(tag, registries);
         if (tag.contains("temperature")) temperature = tag.getDouble("temperature");
         if (tag.contains("register")) register = Math.max(Coking.AIR_PORT_LOSS, tag.getDouble("register"));
+    }
+
+    /** What the gas main gives it, up to what its air can burn. */
+    @Override
+    public Take takes(String fluid, java.util.function.Supplier<dev.concord.sim.flows.Parcel> line) {
+        return Take.of(dev.concord.sim.flows.Fluid.COAL_GAS.name().equals(fluid) ? most() : 0);
+    }
+
+    @Override
+    public void took(dev.concord.sim.flows.Parcel gas) {
+        if (!gas.empty()) fed(gas);
     }
 }

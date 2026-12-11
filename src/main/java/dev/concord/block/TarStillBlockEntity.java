@@ -28,7 +28,7 @@ import java.util.Map;
  * hot into its pitch bay. Run by itself or by its stillman (settlement/TarStills). In the pipes, a sink
  * of tar on its sides and top while it's charging.
  */
-public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.concord.liquid.PipeFeed {
+public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.concord.liquid.PipeFeed, dev.concord.liquid.FluidPort {
     /** Tar it takes in at most (kg/s). */
     public static final double CHARGES = 0.5;
     /** Run by itself, a run starts with no less than this in it (kg) once the tar stops coming; worked, its stillman shuts the cock on whatever came. */
@@ -332,5 +332,16 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         batch.kelvin = tag.contains("kelvin") ? tag.getDouble("kelvin") : 288.15;
         runoff = tag.getInt("runoff");
         charging = tag.getBoolean("charging");
+    }
+
+    /** Its pot takes tar while its charging cock's open. */
+    @Override
+    public Take takes(String fluid, java.util.function.Supplier<Parcel> line) {
+        return Take.of(dev.concord.sim.flows.Fluid.TAR.name().equals(fluid) ? takesTar() : 0);
+    }
+
+    @Override
+    public void took(Parcel tar) {
+        if (!tar.empty() && dev.concord.sim.flows.Fluid.TAR.name().equals(tar.fluid())) fedTar(tar);
     }
 }

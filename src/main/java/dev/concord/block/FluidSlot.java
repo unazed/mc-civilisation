@@ -13,7 +13,7 @@ import java.util.Set;
 /**
  * A machine's fluid slot: a few litres of one fluid its recipes take, kept in the machine. Plumbed, it
  * fills itself: from a tank of that fluid against the machine (water: fresh only), when it's short of
- * what's asked and at most once a second, or by a pipe run to the machine (liquid/MachinePorts: the
+ * what's asked and at most once a second, or by a pipe run to the machine (liquid/FluidPorts: the
  * machine is a sink on the network while its slot has room). Whether it's plumbed (a tank against it,
  * or a pipe open toward it) is looked at again every ten seconds. Not plumbed, its water has to be
  * carried to it: a workshop's workers bring it by the pail from the workshop's tanks

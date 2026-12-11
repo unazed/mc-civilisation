@@ -102,7 +102,7 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
         return water;
     }
 
-    /** Pipes join it on any side: a sink of fresh water while its slot has room (liquid/MachinePorts). */
+    /** Pipes join it on any side: a sink of fresh water while its slot has room (liquid/FluidPorts). */
     @Override
     public dev.concord.sim.flows.PipeFlood.At at() {
         return dev.concord.sim.flows.PipeFlood.At.feed("water", dev.concord.sim.flows.Cells.ALL);

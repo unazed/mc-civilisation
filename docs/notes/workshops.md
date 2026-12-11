@@ -55,7 +55,7 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   litres it holds, filled from tanks of it as above; `LiquidStores.draw`). A pipe run to the machine
   fills it too (the owner's ask, 2026-12-11, for the same choice as shaft or hand): the machine is a
   `PipeFeed`, a sink of up to 0.5 kg/s while its slot has room and the pipes carry its fluid (water:
-  fresh), set each tick by `liquid/MachinePorts`; the trough on any side, the washing table on any but
+  fresh), set each tick by `liquid/FluidPorts`; the trough on any side, the washing table on any but
   underneath. A pipe set against one opens toward it (`PipeBlock.joins`). And `Machine.dry()` is how
   the workshop hears of it. The workshop screen's problems say so ("dry"). Its own screen shows its water in a `FluidTray`
   (data 1 to 3: held, a batch's and the most it holds, mL), the batch marked, outlined red when short of one.

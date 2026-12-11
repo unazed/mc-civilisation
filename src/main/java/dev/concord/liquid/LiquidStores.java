@@ -174,6 +174,14 @@ public final class LiquidStores {
     }
 
     /** Whether what a node holds is fit to use: not water, or water with no more salt than `fresh` and no more than a trace of silt. */
+    /** Whether a parcel of water is fresh enough (and clear of silt); anything else always is. */
+    public static boolean clean(Parcel p, double fresh) {
+        Fluid f = Fluids.get(p.fluid());
+        if (f == null || !p.fluid().equals("water") || fresh >= 1) return true;
+        int salt = f.share("salt"), silt = f.share("silt");
+        return (salt < 0 || p.share(salt) <= fresh) && (silt < 0 || p.share(silt) <= dev.concord.sim.flows.Silt.CLEAR);
+    }
+
     static boolean clean(LiquidNet n, int node, double fresh) {
         Fluid f = Fluids.get(n.fluid);
         if (f == null || !n.fluid.equals("water") || fresh >= 1) return true;

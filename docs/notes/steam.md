@@ -72,7 +72,7 @@ optional protection. Numbers are placeholders.
   stays hotter and its heat goes up the flue: nothing's lost from the sums. Never a burst. Sea water
   (3.5%) tells once a third has boiled away. Not scaled yet: flues against the shell.
 - The blowdown valve (`BlowdownValveBlock`, plate; optional, Steam tech; the wrench opens and shuts
-  it): open and under the water (`wet`) it's a source of water in the pipes (`BoilerPorts`), up to
+  it): open and under the water (`wet`) it's a source of water in the pipes (`FluidPorts`), up to
   0.5 kg/s at the drum's pressure there, into a pipe or over the ground. What leaves is no hotter
   than the boil: the share that flashes (the parcel's own sum, a tenth at 150 °C) is gone as steam, and the
   water carries the drum's solids, stronger for it. The drum loses that water, its heat and its share
@@ -92,7 +92,7 @@ optional protection. Numbers are placeholders.
   giving heat to the drum's water at 25 W/m²K instead of to the room (Lancashire boilers ran their
   flues round the shell). A boiler's shape changing rebuilds the flues beside it.
 - Feed valves and steam valves are feeds in the liquid networks (`BoilerPortBlockEntity`,
-  `liquid/BoilerPorts`): a reservoir standing for the drum, held each tick at the pressure at the
+  `liquid/FluidPorts`): a reservoir standing for the drum, held each tick at the pressure at the
   valve (the drum's and the water over it), so no rebuild as the pressure changes. A feed valve is
   a check valve into it, its float shut at 75% of the shell's height (counting the water fed since the
   drum's last step); a steam valve is a source of steam at the drum's temperature, open while there's

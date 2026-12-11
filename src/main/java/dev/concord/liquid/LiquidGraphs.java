@@ -90,12 +90,6 @@ final class LiquidGraphs {
         if (be instanceof TankBlockEntity t) return PipeFlood.At.tank(t.fluid());
         if (be instanceof IntakeBlockEntity) return PipeFlood.At.INTAKE;
         if (be instanceof dev.concord.block.FeedBlockEntity f && f.kind().liquid) return PipeFlood.At.source(f.kind().source ? f.fluid() : "");
-        if (be instanceof dev.concord.steam.BoilerPortBlockEntity bp) return PipeFlood.At.feed(bp.fluid());
-        // A condenser's shell takes steam; its hotwell and a steam trap give water (a trap never on the side it drains).
-        if (be instanceof dev.concord.steam.CondenserBlockEntity) return PipeFlood.At.feed("");
-        if (be instanceof dev.concord.steam.HotwellBlockEntity) return PipeFlood.At.feed("water");
-        if (be instanceof dev.concord.steam.SteamTrapBlockEntity t) return PipeFlood.At.feed("water", t.sides());
-        if (be instanceof dev.concord.block.BeehiveDoorBlockEntity d) return PipeFlood.At.feed("water", d.sides());
         if (be instanceof PipeFeed f) return f.at();
         if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(level, p, s));
         if (pipe(s)) return PipeFlood.At.PIPE;
@@ -249,11 +243,6 @@ final class LiquidGraphs {
             Map<Long, dev.concord.sim.flows.Feed> feeds = new java.util.TreeMap<>();
             for (long c : found.intakes()) {
                 if (level.getBlockEntity(pos(c)) instanceof dev.concord.block.FeedBlockEntity f) feeds.put(c, f.feed());
-                else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.BoilerPortBlockEntity bp) feeds.put(c, bp.feed());
-                else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.CondenserBlockEntity cb) feeds.put(c, cb.feed());
-                else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.HotwellBlockEntity hb) feeds.put(c, hb.feed());
-                else if (level.getBlockEntity(pos(c)) instanceof dev.concord.steam.SteamTrapBlockEntity tb) feeds.put(c, tb.feed());
-                else if (level.getBlockEntity(pos(c)) instanceof dev.concord.block.BeehiveDoorBlockEntity db) feeds.put(c, db.feed());
                 else if (level.getBlockEntity(pos(c)) instanceof PipeFeed pf) feeds.put(c, pf.feed());
                 else intakeBlocks.put(c, pos(c));
             }

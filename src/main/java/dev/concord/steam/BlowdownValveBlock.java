@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 /**
  * A boiler's blowdown valve: plate with a cock in it, set low in the shell. Open, and under the
- * drum's water, it lets that out (BoilerPorts): into a water pipe against it, or over the ground
+ * drum's water, it lets that out (FluidPorts): into a water pipe against it, or over the ground
  * with none, and what the water carries goes with it. Steam leaves salt and silt behind in the drum,
  * so a boiler fed anything but clean water scales up until it's blown down (Boiler.scale). A boiler
  * needn't have one. The wrench opens and shuts it.

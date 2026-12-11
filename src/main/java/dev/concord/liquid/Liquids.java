@@ -198,14 +198,10 @@ public final class Liquids {
         boolean timing = dev.concord.TickSchedule.measuring();
         for (LiquidNet n : nets) {
             long t0 = timing ? System.nanoTime() : 0;
-            BoilerPorts.before(level, n);
+            FluidPorts.before(level, n);
             EnginePorts.before(level, n);
             CondenserPorts.before(level, n);
-            BeehivePorts.before(level, n);
-            ByProductPorts.before(level, n);
             StillPorts.before(level, n);
-            BarrelPorts.before(level, n);
-            MachinePorts.before(level, n);
             GasholderPorts.before(level, n);
             SteamWalls.before(level, n);
             LiquidSteps.pump(level, n);
@@ -213,14 +209,10 @@ public final class Liquids {
             n.b.net.step(LiquidSteps.DT);
             long t2 = timing ? System.nanoTime() : 0;
             LiquidSteps.pushed(level, n);
-            BoilerPorts.after(level, n);
+            FluidPorts.after(level, n);
             EnginePorts.after(level, n);
             CondenserPorts.after(level, n);
-            BeehivePorts.after(level, n);
-            ByProductPorts.after(level, n);
             StillPorts.after(level, n);
-            BarrelPorts.after(level, n);
-            MachinePorts.after(level, n);
             GasholderPorts.after(level, n);
             // What seeps into each well, less what runs back: water rocking in its pipe isn't drawn.
             // (Every well has a seep: the ground always resists, Aquifer.seep is never 0.)
