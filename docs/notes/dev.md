@@ -69,7 +69,7 @@ ends "All N required tests passed". In the game, `/test runall`.
 **The tests' world** (`.\gradlew.bat runTestClient --offline -q`): a client in a flat world of its own
 ("concord-tests", made new each launch; `-PkeepTests` keeps it), apart from the owner's world on
 `runClient`. There `/test run <name>` (the test method's name in lower case, no `concord:` in front: `akilnoflogsburnsthroughitsfluetocharcoal`; tab lists them) sets a test's build down by the player and runs it, and it
-stays standing to walk round; `/test clearall` wipes them; `/tick sprint` hurries a long burn. When a
+stays standing to walk round (on joining, a player with no colony is given a hall six blocks off, a settlement founded in it and every tech, so a build nearby is in a claim and its screens open: `DevTweaks.testGround`); `/test clearall` wipes them; `/tick sprint` hurries a long burn. When a
 feature's finished, name its test for the owner to run there.
 
 - A test is a static method in a `@GameTestHolder(Concord.MODID)` class, with
