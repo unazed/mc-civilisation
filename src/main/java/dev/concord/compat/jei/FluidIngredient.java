@@ -159,7 +159,7 @@ public record FluidIngredient(String id, long millilitres) {
             return 0xFF000000 | r << 16 | gr << 8 | b;
         }
 
-        /** Its name, formula and what it's like: liquid or gas and how heavy, where it boils and freezes, its heat and thickness, what it can carry. */
+        /** Its name and formula: the rest is on its page (SubstanceCategory). */
         @SuppressWarnings("removal")
         @Override
         public List<Component> getTooltip(FluidIngredient f, TooltipFlag flag) {
@@ -167,34 +167,8 @@ public record FluidIngredient(String id, long millilitres) {
             out.add(name(f.id()));
             String formula = dev.concord.sim.Formulas.fluid(f.id()) != null ? dev.concord.sim.Formulas.fluid(f.id()) : dev.concord.sim.Formulas.carried(f.id());
             if (formula != null) out.add(Component.literal(formula).withStyle(ChatFormatting.YELLOW));
-            Fluid fluid = Fluids.get(f.id());
             if (f.millilitres() > 0) out.add(Component.literal(FluidTray.litres(f.millilitres() / 1000.0)).withStyle(ChatFormatting.GRAY));
-            if (fluid == null) return out;
-            out.add(grey(fluid.gas() ? "concord.jei.fluid.gas" : "concord.jei.fluid.liquid",
-                    figure(fluid.density(Fluid.ATMOSPHERE, Fluid.AMBIENT))));
-            if (!Double.isNaN(fluid.boilsK())) out.add(grey("concord.jei.fluid.boils", Math.round(fluid.boilsK() - 273.15)));
-            if (!Double.isNaN(fluid.freezesK())) out.add(grey("concord.jei.fluid.freezes", Math.round(fluid.freezesK() - 273.15)));
-            out.add(grey("concord.jei.fluid.heat", figure(fluid.specificHeat() / 1000)));
-            out.add(grey("concord.jei.fluid.viscosity", figure(fluid.viscosity() * 1000)));
-            if (!fluid.carries().isEmpty()) {
-                List<String> names = new ArrayList<>();
-                for (String c : fluid.carries()) {
-                    String n = I18n.exists("concord.carried." + c) ? I18n.get("concord.carried." + c) : c, cf = dev.concord.sim.Formulas.carried(c);
-                    names.add(cf == null ? n : n + " (" + cf + ")");
-                }
-                out.add(grey("concord.jei.fluid.carries", String.join(", ", names)));
-            }
             return out;
-        }
-
-        private static Component grey(String key, Object... args) {
-            return Component.translatable(key, args).withStyle(ChatFormatting.GRAY);
-        }
-
-        /** A number to three figures or so: 1000, 1.23, 0.018. */
-        private static String figure(double v) {
-            if (v >= 100) return String.valueOf(Math.round(v));
-            return new java.math.BigDecimal(v).round(new java.math.MathContext(3)).stripTrailingZeros().toPlainString();
         }
     };
 }

@@ -338,9 +338,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 ## Fluids in JEI (2026-12-11)
 
 - `compat/jei/FluidIngredient`: every fluid in `Fluids` (liquids, then gases) is a JEI ingredient of
-  its own type, drawn as a square of `FluidTray.colour` (a gas as a loose cloud). Its tooltip is what
-  it's like, not what it's for (the owner's ask): formula, liquid or gas and density, boiling and
-  freezing points, heat capacity, viscosity, what it can carry (each with its formula). A new fluid
+  its own type, drawn as a square of `FluidTray.colour` (a gas as a loose cloud). Its tooltip is its name and
+  formula; the rest is on its page. A new fluid
   wants a colour in `FluidTray.colour`, a name, and a formula. What a fluid carries that's neither a
   fluid nor an item (ammonia, silt, smoke) is listed the same way, drawn as grains.
 - **Substance pages** (`compat/jei/SubstanceCategory`, the owner's layout): clicking a fluid, a
