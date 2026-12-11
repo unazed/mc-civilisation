@@ -341,8 +341,15 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   its own type, drawn as a square of `FluidTray.colour` (a gas as a loose cloud). Its tooltip is what
   it's like, not what it's for (the owner's ask): formula, liquid or gas and density, boiling and
   freezing points, heat capacity, viscosity, what it can carry (each with its formula). A new fluid
-  wants a colour in `FluidTray.colour`, a name, and a formula if it has an honest one. No recipe
-  pages show them yet (machines' recipes aren't in JEI at all).
+  wants a colour in `FluidTray.colour`, a name, and a formula. What a fluid carries that's neither a
+  fluid nor an item (ammonia, silt, smoke) is listed the same way, drawn as grains.
+- **Substance pages** (`compat/jei/SubstanceCategory`, the owner's layout): clicking a fluid, a
+  carried thing, a mineral or anything with a formula opens its page: name and formula, what it's
+  like (a fluid's figures; the deposit families a mineral is found in), then up to five rows of
+  slots to click through (carries, carried in, boils or distils to, used at, and a row a machine
+  for what an item is made into and from, out of `Processes.all()`). A mineral not yet read shows
+  only itself. Recipes and families are the server's data, so the rows are there in single player
+  only until they're sent to clients. Machines' own recipe pages aren't in JEI yet.
 - **Formulas** (`sim/Formulas`, tested): fluids, things carried (silt is ground gangue, SiO₂), and
   items by id (minerals, a few made things and vanilla metals). `mixed` joins a fluid's with what it
   carries ("H₂O + NaCl"). Items show theirs in yellow under the name (`ConcordClient.onItemTooltip`),

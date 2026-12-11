@@ -47,6 +47,11 @@ public final class Formulas {
             Map.entry("minecraft:charcoal", "C"), Map.entry("minecraft:iron_ingot", "Fe"), Map.entry("minecraft:copper_ingot", "Cu"),
             Map.entry("minecraft:gold_ingot", "Au"));
 
+    /** Every item with a formula, by full id. */
+    public static java.util.Set<String> items() {
+        return ITEMS.keySet();
+    }
+
     /** A fluid's formula by its id, or null. */
     public static String fluid(String id) {
         return FLUIDS.get(id);

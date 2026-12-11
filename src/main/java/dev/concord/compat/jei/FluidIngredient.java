@@ -23,6 +23,8 @@ import java.util.List;
  * One of the mod's fluids as a JEI ingredient (the owner's ask, 2026-12-11: liquids and gases listed
  * beside the items, as GregTech's are): its id in Fluids, and for a recipe's slot the millilitres a
  * batch takes or gives (0 in the list). They're not vanilla fluids: nothing places them as blocks.
+ * The things a fluid carries that are neither a fluid nor an item (ammonia, silt, smoke) are listed
+ * too, under their own names, so a page can link to them (SubstanceCategory).
  */
 public record FluidIngredient(String id, long millilitres) {
     public static final IIngredientType<FluidIngredient> TYPE = () -> FluidIngredient.class;
@@ -40,12 +42,22 @@ public record FluidIngredient(String id, long millilitres) {
         for (String id : Fluids.ids()) if (Fluids.get(id).gas()) gases.add(id);
         java.util.Collections.sort(gases);
         for (String id : gases) out.add(of(id));
+        java.util.Set<String> carried = new java.util.TreeSet<>();
+        for (String id : Fluids.ids()) carried.addAll(Fluids.get(id).carries());
+        for (String c : carried) {
+            if (Fluids.get(c) == null && !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(
+                    ResourceLocation.fromNamespaceAndPath(Concord.MODID, c))) out.add(of(c));
+        }
         return out;
     }
 
     public static Component name(String id) {
         String key = "concord.fluid." + id;
-        return I18n.exists(key) ? Component.translatable(key) : Component.literal(id);
+        if (I18n.exists(key)) return Component.translatable(key);
+        String carried = "concord.carried." + id;
+        if (!I18n.exists(carried)) return Component.literal(id);
+        String n = I18n.get(carried);
+        return Component.literal(n.isEmpty() ? n : n.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + n.substring(1));
     }
 
     public static final IIngredientHelper<FluidIngredient> HELPER = new IIngredientHelper<>() {
@@ -118,7 +130,13 @@ public record FluidIngredient(String id, long millilitres) {
         public void render(GuiGraphics g, FluidIngredient f) {
             int c = FluidTray.colour(f.id());
             Fluid fluid = Fluids.get(f.id());
-            if (fluid != null && fluid.gas()) {
+            if (fluid == null) {
+                // Something carried: grains of it.
+                for (int i = 0; i < 40; i++) {
+                    int x = 2 + (i * 7 + i / 3) % 12, y = 3 + (i * 5 + i * i) % 11;
+                    g.fill(x, y, x + 1, y + 1, c);
+                }
+            } else if (fluid.gas()) {
                 for (int y = 1; y < 15; y++) {
                     for (int x = 1; x < 15; x++) {
                         int dx = 2 * x - 15, dy = 2 * y - 15;
@@ -145,7 +163,7 @@ public record FluidIngredient(String id, long millilitres) {
         public List<Component> getTooltip(FluidIngredient f, TooltipFlag flag) {
             List<Component> out = new ArrayList<>();
             out.add(name(f.id()));
-            String formula = dev.concord.sim.Formulas.fluid(f.id());
+            String formula = dev.concord.sim.Formulas.fluid(f.id()) != null ? dev.concord.sim.Formulas.fluid(f.id()) : dev.concord.sim.Formulas.carried(f.id());
             if (formula != null) out.add(Component.literal(formula).withStyle(ChatFormatting.YELLOW));
             Fluid fluid = Fluids.get(f.id());
             if (f.millilitres() > 0) out.add(Component.literal(FluidTray.litres(f.millilitres() / 1000.0)).withStyle(ChatFormatting.GRAY));

@@ -37,13 +37,15 @@ public class ConcordJeiPlugin implements IModPlugin {
     @Override
     public void registerCategories(mezz.jei.api.registration.IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(new StructureCategory(registration.getJeiHelpers().getGuiHelper()),
-                new WorkbenchCategory(registration.getJeiHelpers().getGuiHelper()));
+                new WorkbenchCategory(registration.getJeiHelpers().getGuiHelper()),
+                new SubstanceCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
     @Override
     public void registerRecipes(mezz.jei.api.registration.IRecipeRegistration registration) {
         registration.addRecipes(StructureCategory.TYPE, dev.concord.structure.Examples.all());
         registration.addRecipes(WorkbenchCategory.TYPE, dev.concord.settlement.Construction.RECIPES);
+        registration.addRecipes(SubstanceCategory.TYPE, SubstanceCategory.all());
     }
 
     @Override
