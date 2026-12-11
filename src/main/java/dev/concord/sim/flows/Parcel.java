@@ -162,6 +162,33 @@ public record Parcel(String fluid, double kg, double kelvin, double pascals, dou
     }
 
     /**
+     * It under the pressure at which it boils or condenses as warm as it is: a liquid drying off
+     * under the boil (a pan in the sun: heat put in then all goes to vapour, at its own
+     * temperature), a vapour on a surface as cold as itself.
+     */
+    public Parcel saturated() {
+        Phase ph = known().phase();
+        return ph == null ? this : at(ph.saturation(kelvin));
+    }
+
+    /** The heat (J) that boils a kilogram of it as warm as it is (a vapour: that condenses it); 0 if its fluid does neither. */
+    public double latent() {
+        Fluid f = known();
+        Phase ph = f.phase();
+        return ph == null ? 0 : ph.latent(kelvin, Fluid.of(ph.liquid()), Fluid.of(ph.vapour()));
+    }
+
+    /** The heat (J) to take out of a vapour to bring all of it down as liquid where it condenses under its pressure; 0 for anything else. */
+    public double toCondense() {
+        Fluid f = known();
+        Phase ph = f.phase();
+        if (ph == null || !f.gas()) return 0;
+        Fluid l = Fluid.of(ph.liquid());
+        double condenses = ph.boiling(pascals, l);
+        return kg * (f.specificHeat() * (kelvin - condenses) + ph.latent(condenses, l, f));
+    }
+
+    /**
      * It with so much heat put in (J; less than none: taken out, {@link #cooled}). A liquid warms to
      * where it boils under its pressure, and the rest boils it: the vapour takes with it what boils
      * off (stronger in that than the liquid was, by its phase's volatility), and what doesn't stays
@@ -256,6 +283,76 @@ public record Parcel(String fluid, double kg, double kelvin, double pascals, dou
         }
         double liquidK = came > 1e-12 ? Math.max(1, condenses - over / (came * l.specificHeat())) : condenses;
         return new Change(new Parcel(ph.liquid(), came, liquidK, pascals, carried), new Parcel(fluid, kg - came, condenses, pascals, shares));
+    }
+
+    /** What a gas cooled gave: the gas left, what fell out of it (each a liquid, as cold as the gas), and the heat it all gave up (J). */
+    public record Shed(Parcel gas, java.util.List<Parcel> fell, double joules) {
+    }
+
+    /**
+     * A gas brought down to a temperature (K) under its pressure, by its fluid's rules for what
+     * falls out of it ({@link Falls}): a fog that settles by a range of temperature, a vapour down
+     * to what the gas holds saturated, and what goes down dissolved in either. The heat given up is
+     * the gas's own cooling and what each thing gave falling. Cooling in two steps sheds what one
+     * does. Warmed, or with no such rules, nothing falls.
+     */
+    public Shed shed(double kelvin) {
+        Fluid f = known();
+        double to = Math.min(this.kelvin, kelvin);
+        int n = f.carries().size();
+        double[] had = new double[n];
+        double dry = kg;
+        for (int i = 0; i < n; i++) {
+            had[i] = kg * share(i);
+            dry -= had[i];
+        }
+        dry = Math.max(0, dry);
+        double[] left = had.clone();
+        double joules = kg * f.specificHeat() * (this.kelvin - to);
+        java.util.List<Parcel> fell = new java.util.ArrayList<>();
+        for (Falls r : f.sheds()) {
+            int i = f.share(r.carried());
+            Fluid into = Fluid.of(r.into());
+            if (i < 0 || had[i] <= 0 || into == null) continue;
+            double gone, latent;
+            if (r.saturated()) {
+                Phase ph = into.phase();
+                if (ph == null) continue;
+                Fluid v = Fluid.of(ph.vapour());
+                // What the rest of the gas holds of it as vapour: by its vapour pressure's share of the pressure, and the two's weights.
+                double y = Math.min(0.95, ph.saturation(to) / Math.max(1000, pascals)), taken = 0;
+                for (String t : r.takes()) if (f.share(t) >= 0) taken += had[f.share(t)];
+                // The rest is the gas and what it takes down still in it, which goes as this does: so cooled
+                // again to where it is, no more falls.
+                double holds = y / (1 - y) * f.gasConstant() / v.gasConstant(), over = had[i] - holds * (dry + taken);
+                gone = over <= 0 ? 0 : Math.min(had[i], over / (1 - holds * taken / had[i]));
+                latent = ph.latent(to, into, v);
+            } else {
+                double was = r.left(this.kelvin);
+                gone = was <= 0 ? had[i] : had[i] * (1 - r.left(to) / was);
+                latent = r.latent();
+            }
+            if (gone <= 1e-12 * kg) continue; // nothing, or a crumb of rounding
+            double total = gone;
+            double[] with = new double[into.shares()];
+            for (String t : r.takes()) {
+                int j = f.share(t), k = into.share(t);
+                if (j < 0) continue;
+                double went = had[j] * gone / had[i];
+                left[j] -= went;
+                total += went;
+                if (k >= 0) with[k] = went;
+            }
+            left[i] -= gone;
+            for (int k = 0; k < with.length; k++) with[k] /= total;
+            fell.add(new Parcel(r.into(), total, to, pascals, with));
+            joules += gone * latent;
+        }
+        double all = dry;
+        for (double l : left) all += Math.max(0, l);
+        double[] shares = new double[n];
+        for (int i = 0; i < n; i++) shares[i] = all > 1e-12 ? Math.max(0, left[i]) / all : 0;
+        return new Shed(new Parcel(fluid, all, to, pascals, shares), fell, joules);
     }
 
     /**

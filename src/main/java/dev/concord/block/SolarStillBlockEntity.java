@@ -62,22 +62,23 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
             // The pan's room is for water: sea water's salt comes along with it.
             // Whatever salt it carries (fresh = 1): the pan takes the parcel's water and its salt apart.
             dev.concord.sim.flows.Parcel got = dev.concord.liquid.LiquidStores.draw(sl, tanks, "water", 1, SolarStill.room(pan) * 1.04);
-            double salty = got.kg() * got.share(dev.concord.sim.flows.Fluid.WATER.share("salt"));
-            pan = SolarStill.fill(pan, got.kg() - salty, salty);
+            pan = SolarStill.fill(pan, got);
         }
         BlockPos above = worldPosition.above();
         boolean sky = sl.canSeeSky(above);
         double sun = SolarStill.sun(sl.getDayTime(), sl.isRaining() && sl.isRainingAt(above), sky);
         double warmth = SolarStill.warmth(dev.concord.settlement.Soils.climate(sl, worldPosition).heat());
         double before = pan.fresh();
+        // Pan and distillate come to the air's warmth over ten minutes.
+        double air = dev.concord.heat.Heat.ambient(sl, worldPosition);
+        pan = new SolarStill.State(pan.pan().stood(air, seconds, 600), pan.crust(), pan.kept().stood(air, seconds, 600));
         if (!crusted) pan = SolarStill.step(pan, sun, warmth, seconds);
         giving = (pan.fresh() - before) / seconds;
         // The distillate into the tank under it.
         BlockPos under = worldPosition.below();
         if (pan.fresh() > 0 && sl.getBlockEntity(under) instanceof TankBlockEntity) {
-            double went = dev.concord.liquid.LiquidStores.pour(sl, under,
-                    dev.concord.sim.flows.Parcel.of("water", pan.fresh(), dev.concord.heat.Heat.ambient(sl, worldPosition)));
-            pan = new SolarStill.State(pan.water(), pan.salt(), pan.crust(), pan.fresh() - went);
+            double went = dev.concord.liquid.LiquidStores.pour(sl, under, pan.kept());
+            pan = new SolarStill.State(pan.pan(), pan.crust(), pan.kept().less(went));
         }
         // The crust, a kilogram an item.
         int made = 0;
@@ -88,7 +89,7 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
         }
         if (made > 0) {
             salt += made;
-            pan = new SolarStill.State(pan.water(), pan.salt(), crust, pan.fresh());
+            pan = new SolarStill.State(pan.pan(), crust, pan.kept());
             dev.concord.settlement.Workshops.counted(sl, worldPosition, SALT, false, made);
             BlockPos shop = dev.concord.settlement.Workshops.stationOf(sl, worldPosition);
             if (shop != null) dev.concord.settlement.Workshops.made(sl, shop, ConcordRegistry.SALT.get(), made, 0);
@@ -153,20 +154,34 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
         return giving * SolarStill.LATENT;
     }
 
+    private static long[] bits(dev.concord.sim.flows.Parcel p) {
+        double[] kept = p.kept();
+        long[] out = new long[kept.length];
+        for (int i = 0; i < out.length; i++) out[i] = Double.doubleToLongBits(kept[i]);
+        return out;
+    }
+
+    private static dev.concord.sim.flows.Parcel parcel(long[] bits) {
+        double[] kept = new double[bits.length];
+        for (int i = 0; i < kept.length; i++) kept[i] = Double.longBitsToDouble(bits[i]);
+        return dev.concord.sim.flows.Parcel.kept("water", kept);
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.putDouble("water", pan.water());
-        tag.putDouble("dissolved", pan.salt());
+        tag.putLongArray("pan", bits(pan.pan()));
+        tag.putLongArray("kept", bits(pan.kept()));
         tag.putDouble("crust", pan.crust());
-        tag.putDouble("fresh", pan.fresh());
         tag.putInt("salt", salt);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        pan = new SolarStill.State(tag.getDouble("water"), tag.getDouble("dissolved"), tag.getDouble("crust"), tag.getDouble("fresh"));
+        // Before the pan was a parcel it was kept as kilograms of water and of salt.
+        pan = tag.contains("pan") ? new SolarStill.State(parcel(tag.getLongArray("pan")), tag.getDouble("crust"), parcel(tag.getLongArray("kept")))
+                : new SolarStill.State(tag.getDouble("water"), tag.getDouble("dissolved"), tag.getDouble("crust"), tag.getDouble("fresh"));
         salt = tag.getInt("salt");
     }
 }

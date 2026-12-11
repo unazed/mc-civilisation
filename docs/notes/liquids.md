@@ -385,8 +385,7 @@ it's in; a machine says what it does to a parcel and takes what comes back, and 
   - `stood`: left standing (cooling to its surroundings; silt's settling is to move here).
 - Heat is counted so it's the same whichever way a state was reached: the heat of boiling at a
   temperature is the one-atmosphere figure less what the liquid's greater heat took getting there
-  (Kirchhoff). 2148 kJ/kg at 150 °C against the tables' 2114 and the drum's own Watson fit's 2090:
-  the drum moving onto parcels will shift its numbers a few per cent.
+  (Kirchhoff). 2148 kJ/kg at 150 °C against the tables' 2114.
 - On it so far: a blowdown valve's flash (`BoilerBlockEntity.blown`), and ammonia from a drum's
   water to its steam (`Drum.vapours`, `steamShares`, the phase's volatility), along the pipes (steam
   carries ammonia), into a condenser's hotwell and a steam trap's water.
@@ -397,9 +396,34 @@ it's in; a machine says what it does to a parcel and takes what comes back, and 
   `LiquidNet.refused`), the pressure gauge aimed at that line says so ("not joined to the tar it
   reaches"), and the log says it once for each. A rule between two fluids in the data could later
   make that a reaction: nothing that calls `plus` would change.
-- To come, agreed: `react`; then,
-  one at a time with before-and-after numbers, the solar still, the worm, the gas cooler, and last
-  the boiler's drum. Solids stay items.
+- What a gas carries falling out of it as it cools is a rule of the gas too (`sim/flows/Falls`,
+  `Fluid.sheds`; coal gas: tar a fog settling between 400 °C and 30 °C at 300 kJ/kg, water down to
+  what the gas holds saturated, by water's own curve and heat, ammonia down with the water).
+  `Parcel.shed(K)` gives `Shed(gas, fell, J)`: the gas left, each liquid that fell, the heat given
+  up. Cooled again to where it is, nothing more falls; in two steps what falls is what one gives.
+- `saturated()` puts a parcel under the pressure it boils at as warm as it is (a pan drying in the
+  sun: `heated` then goes all to vapour at its own temperature); `toCondense()` is the heat to
+  bring a vapour all down as liquid; `latent()` a kilogram's at its temperature.
+- Moved onto it (2026-12-11, each with what changed):
+  - The solar still: the pan is a parcel, the sun's heat dries it (`saturated().heated`), the glass
+    takes it back (`cooled(toCondense())`). Its rate is unchanged at 15 °C (the sun's heat a
+    kilogram is water's at 15 °C, 2431 kJ, was 2260: the recipe's joules a salt count 7.5% more for
+    the same salt), a pan at 30 °C gives 1.4% more. New: ammonia in the pan goes over with the
+    distillate, silt stays in the pan (both were counted as water), and the distillate keeps its
+    own temperature.
+  - The tar still's worm: its water's side (`TarStill.worm`). No number changed. Tar's own
+    distilling stays `sim/TarStill`'s: its vapour isn't a fluid.
+  - The gas cooler (steam.md): `GasCooler` asks `shed` for what falls and the heat. Coal gas's heat
+    is the fluid's 2800 J/kgK (the cooler had its own 2500) and water's heat of condensing its own
+    at the outlet (2.40 MJ/kg at 30 °C, was a flat 2.44). On 60 g/s at 800 °C and 1.5 kg/s of water:
+    three shells 24 → 27 °C out, 161 → 173 kW, liquor 64.6 → 63.2 kg/h, tar the same 23.6 kg/h;
+    one shell 114 → 138 °C out, tar 18.3 → 16.7 kg/h.
+  - The boiler's drum, the condenser and the pipes' walls: `Boiler.latent` is the phase's (was
+    Watson's rule), so steam leaving a drum takes exactly what a parcel of it holds (`BoilerTest`).
+    At 150 °C a kilogram of steam costs 2148 kJ where it cost 2090 (2.8% less steam from the same
+    fire; the tables say 2114), and gives the same back condensing. The drum still finds its own
+    temperature from its mass and heat (`settle`): that's a vessel's sum, by the phase's rules.
+- Not built: `react` (no two fluids have a rule between them yet). Solids stay items.
 
 ## Silt (2026-12-11)
 
@@ -447,7 +471,7 @@ it's in; a machine says what it does to a parcel and takes what comes back, and 
 - `SolarStillBlock(Entity)`, Plumbing; rules in `sim/flows/SolarStill` (tested). A square metre of pan
   under glass, a second at a time: it tops its pan (20 L) up from the water tanks against its four
   sides, salt and all (`LiquidStores.draw`, any salt: a parcel); the sun moves water from the pan to its distillate
-  (it keeps 10 L); the distillate runs into the tank under it (`LiquidStores.pour`, which thins
+  (it keeps 10 L; pan and distillate are parcels and the parcel does the sums, see the parcel's physics above); the distillate runs into the tank under it (`LiquidStores.pour`, which thins
   what that tank carries). No pipes join it: tanks beside and under it do the plumbing.
 - It gives 2 L a game hour at noon in a temperate place, by the sun's height (a sine over the day),
   the place's warmth (half in the cold to 1.75 in a desert) and the sky: a fifth under rain, nothing

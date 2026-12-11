@@ -19,11 +19,47 @@ public final class SolarStill {
     public static final double SATURATED = 0.36;
     /** The sun under rain cloud, as a share of a clear sky's. */
     public static final double OVERCAST = 0.2;
-    /** Water's latent heat (J/kg): what the sun puts in for each kilogram given. */
-    public static final double LATENT = 2.26e6;
+    /**
+     * What the sun puts in for each kilogram given (J/kg): water's heat of drying off at the air's
+     * usual warmth, so a pan that warm gives exactly its rate (a warmer one a little more).
+     */
+    public static final double LATENT = Parcel.of("water", 1, Fluid.AMBIENT).latent();
 
-    /** What's in it (kg): the pan's water, the salt dissolved in it, the salt crusted out, and the distillate kept. */
-    public record State(double water, double salt, double crust, double fresh) {
+    /**
+     * What's in it: the pan's water with all it carries, the salt crusted out (kg), and the
+     * distillate kept. The parcels do the sums ({@link Parcel}): the sun's heat dries water off the
+     * pan under the boil, what stays stays and what boils off goes with the vapour, and the glass
+     * takes that heat back out of it.
+     */
+    public record State(Parcel pan, double crust, Parcel kept) {
+        /** From kilograms: water, the salt dissolved in it, the crust, the distillate. */
+        public State(double water, double salt, double crust, double fresh) {
+            this(brine(water, salt), crust, Parcel.of("water", fresh, Fluid.AMBIENT));
+        }
+
+        /** The pan's water itself (kg), without what it carries. */
+        public double water() {
+            double carried = 0;
+            for (double s : pan.shares()) carried += s;
+            return pan.kg() * Math.max(0, 1 - carried);
+        }
+
+        /** The salt dissolved in it (kg). */
+        public double salt() {
+            return pan.kg() * pan.share(SALT);
+        }
+
+        /** The distillate kept (kg). */
+        public double fresh() {
+            return kept.kg();
+        }
+    }
+
+    private static final int SALT = Fluid.WATER.share("salt");
+
+    private static Parcel brine(double water, double salt) {
+        double kg = Math.max(0, water) + Math.max(0, salt);
+        return Parcel.of("water", kg, Fluid.AMBIENT).carrying(SALT, kg <= 0 ? 0 : Math.max(0, salt) / kg, Fluid.WATER.shares());
     }
 
     /** The sun's strength, 0 to 1, by the time of day (ticks: 0 sunrise, 6000 noon, 12000 sunset) and the sky. */
@@ -45,19 +81,43 @@ public final class SolarStill {
 
     /** Some seconds of sun: water leaves the pan for the distillate, as far as either goes, and salt past what's left can hold crusts out. */
     public static State step(State s, double sun, double warmth, double seconds) {
-        double gone = Math.max(0, Math.min(rate(sun, warmth) * Math.max(0, seconds), Math.min(s.water(), HOLDS - s.fresh())));
-        double water = s.water() - gone, salt = s.salt(), crust = s.crust();
-        double over = salt - SATURATED * water;
-        if (over > 0) {
-            salt -= over;
-            crust += over;
+        double room = HOLDS - s.fresh();
+        double joules = rate(sun, warmth) * Math.max(0, seconds) * LATENT;
+        Parcel pan = s.pan(), kept = s.kept();
+        if (joules > 0 && room > 0 && s.water() > 0) {
+            // Drying off under the boil: the pan under the pressure its own vapour stands at.
+            Parcel wet = pan.saturated();
+            joules = Math.min(joules, s.water() * wet.latent()); // a pan dries: the sun on a dry one does nothing
+            Parcel.Change dried = wet.heated(joules);
+            if (dried.vapour().kg() > room) { // nowhere for more to go: only the sun that much takes
+                joules *= room / dried.vapour().kg();
+                dried = wet.heated(joules);
+            }
+            // The glass takes the same heat back out: the vapour runs down it as water, carrying what went over with it.
+            Parcel.Change ran = dried.vapour().cooled(dried.vapour().toCondense());
+            pan = dried.liquid().at(pan.pascals());
+            kept = kept.plus(ran.liquid().at(kept.pascals()));
         }
-        return new State(water, salt, crust, s.fresh() + gone);
+        // Salt past what the water left can hold crusts out.
+        State now = new State(pan, s.crust(), kept);
+        double over = now.salt() - SATURATED * now.water();
+        if (over > 1e-15) {
+            double kg = pan.kg() - over;
+            double[] shares = java.util.Arrays.copyOf(pan.shares(), Fluid.WATER.shares());
+            for (int i = 0; i < shares.length; i++) shares[i] = kg <= 1e-12 ? 0 : (pan.kg() * shares[i] - (i == SALT ? over : 0)) / kg;
+            now = new State(new Parcel("water", kg <= 1e-12 ? 0 : kg, pan.kelvin(), pan.pascals(), shares), s.crust() + over, kept);
+        }
+        return now;
     }
 
     /** Water poured into the pan (kg, with so much salt in it): as much as fits; the state after. */
     public static State fill(State s, double water, double salt) {
-        return new State(s.water() + Math.max(0, water), s.salt() + Math.max(0, salt), s.crust(), s.fresh());
+        return fill(s, brine(water, salt));
+    }
+
+    /** Water poured into the pan, with all it carries. */
+    public static State fill(State s, Parcel water) {
+        return new State(s.pan().plus(water.at(s.pan().pascals())), s.crust(), s.kept());
     }
 
     /** The room its pan has for more water (kg). */

@@ -186,6 +186,8 @@ public final class TarStill {
         double most = water * WATER_CP * Math.max(0, WORM_HOTTEST - waterK);
         double condensed = Math.min(vapour, perKg <= 0 ? vapour : most / perKg);
         double watts = condensed * perKg;
-        return new Worm(condensed, vapour - condensed, water > 0 ? waterK + watts / (water * WATER_CP) : waterK, watts);
+        // The water's side is its parcel's sum: a second's worth of it, with that heat put in.
+        double out = water > 0 ? dev.concord.sim.flows.Parcel.of("water", water, waterK).heated(watts).liquid().kelvin() : waterK;
+        return new Worm(condensed, vapour - condensed, out, watts);
     }
 }

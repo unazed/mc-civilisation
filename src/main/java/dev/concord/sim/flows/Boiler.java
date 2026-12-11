@@ -67,10 +67,16 @@ public final class Boiler {
         return Math.max(ZERO + 1, Math.min(CRITICAL, c + ZERO));
     }
 
-    /** Water's heat of boiling (J/kg) at a temperature (K): Watson's rule from 2257 kJ/kg at 100 °C. */
+    /**
+     * Water's heat of boiling (J/kg) at a temperature (K): its phase's own ({@link Phase#latent}:
+     * 2257 kJ/kg at 100 °C, less what water's greater heat took getting there), so a drum, a
+     * condenser and a pipe's wall count a kilogram of steam's heat exactly as a {@link Parcel} does,
+     * and what one puts into steam another gets back out of it. 2148 kJ/kg at 150 °C against the
+     * steam tables' 2114 (it was Watson's rule, 2090, which no parcel agreed with).
+     */
     public static double latent(double kelvin) {
         double t = Math.min(CRITICAL - 1e-6, Math.max(ZERO, kelvin));
-        return 2.257e6 * Math.pow((CRITICAL - t) / (CRITICAL - BOILS), 0.38);
+        return Phase.WATER.latent(t, Fluid.WATER, Fluid.STEAM);
     }
 
     /** How much of a cold shell's rating a plate this hot (K) still holds: all to 250 °C, a fifth by 500 °C. */

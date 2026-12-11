@@ -69,4 +69,19 @@ class SolarStillTest {
         assertEquals(fed, s.salt() + s.crust(), 1e-6);
         assertTrue(s.crust() > 10);
     }
+
+    @Test
+    void ammoniaGoesOverWithTheDistillateAndSaltDoesNotAndNothingIsLost() {
+        Parcel sea = Parcel.of("water", 20, Fluid.AMBIENT).carrying(Fluid.WATER.share("salt"), 0.035, Fluid.WATER.shares())
+                .carrying(Fluid.WATER.share("ammonia"), 0.01, Fluid.WATER.shares());
+        SolarStill.State s = SolarStill.fill(new SolarStill.State(0, 0, 0, 0), sea);
+        s = SolarStill.step(s, 1, 1, 100);
+        int nh3 = Fluid.WATER.share("ammonia"), salt = Fluid.WATER.share("salt");
+        assertEquals(20, s.pan().kg() + s.kept().kg() + s.crust(), 1e-9);
+        assertEquals(0.7, s.salt() + s.crust(), 1e-9);
+        assertEquals(0, s.kept().share(salt), 1e-12);
+        assertEquals(0.2, s.pan().kg() * s.pan().share(nh3) + s.kept().kg() * s.kept().share(nh3), 1e-9);
+        assertTrue(s.kept().share(nh3) > 5 * s.pan().share(nh3), "the distillate is the stronger in it");
+        assertEquals(Fluid.AMBIENT, s.kept().kelvin(), 1e-6); // the glass took back what the sun put in
+    }
 }

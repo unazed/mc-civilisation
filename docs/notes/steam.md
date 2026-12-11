@@ -32,7 +32,8 @@ optional protection. Numbers are placeholders.
 - Under 100 °C it only warms (the steam room is air at the outside's pressure, gauge 0). At 100 °C
   heat drives the air out with steam; past it the water boils on the saturation curve (Antoine with
   NIST's constants: 476 kPa at 150 °C against IAPWS-IF97's 476.2), so its temperature says its
-  pressure. Latent heat by Watson's rule from 2257 kJ/kg.
+  pressure. Latent heat is water's phase's (`Phase.latent`, 2257 kJ/kg at 100 °C; liquids.md), the
+  same a parcel of steam counts, so what a drum puts into steam a condenser gets back out of it.
 - Each block of hollow is 1 m³ of room, each block of plate 40 kJ/K of iron (11 mm wrought iron, 85 kg a m²); water fills the
   hollow's layers bottom up (`Boiler.level`).
 - Steam drawn leaves with its heat (so holding a draw steady takes its latent heat back, not more).
@@ -217,9 +218,13 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   puts it in gas mode (`Condensers.Unit.gas`: gas within two minutes, or some still held), which
   steps `sim/flows/GasCooler` (tested) instead of the vacuum. Counterflow at U 80 W/m²K over the
   shell's 4 m², the outlet temperature where the heat the gas gives up (its own, the water's and
-  tar's latent) is what the tubes pass at the log-mean difference. Tar falls out between 400 °C and
-  30 °C; water down to what the gas holds saturated; ammonia with the water (the liquor). On 60 g/s
-  at 800 °C, one shell leaves it over 60 °C, three under 45 °C on 1.5 kg/s of water.
+  tar's latent) is what the tubes pass at the log-mean difference. What falls and the heat it gives
+  up are the gas parcel's sums by coal gas's own rules (`Parcel.shed`, `Falls`; liquids.md): tar
+  between 400 °C and 30 °C; water down to what the gas holds saturated; ammonia with the water (the
+  liquor). On 60 g/s at 800 °C and 1.5 kg/s of water, one shell leaves it at 138 °C, three at 27 °C.
+  The gas it holds is mixed with what comes (it took the new gas's temperature and shares whole),
+  and all that falls is kept (it was cut off at the hotwells' brim; drowned tubes cool nothing, so
+  it stops by itself).
 - No vacuum: the gas it holds over the outside (`State.gas`, 0.6 m³ a shell) is its pressure, and
   its relief valve lets go past 5 kPa (an offtake stops pushing at 3 kPa, so it flares first).
   The valve never takes the shell below where it shuts (`Condenser.relieved`). It used to let go

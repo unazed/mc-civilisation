@@ -163,4 +163,44 @@ class ParcelTest {
         // More than an ideal engine could take isn't given.
         assertEquals(steam.expanded(Fluid.ATMOSPHERE, 1).joules(), steam.worked(Fluid.ATMOSPHERE, 1e9).joules(), 1e-6);
     }
+
+    @Test
+    void rawGasCooledShedsItsTarAndItsWaterWithTheAmmoniaInIt() {
+        Fluid g = Fluid.COAL_GAS;
+        double[] shares = new double[g.shares()];
+        shares[g.share("tar")] = 0.08;
+        shares[g.share("ammonia")] = 0.01;
+        shares[g.share("water")] = 0.2;
+        Parcel raw = new Parcel("coal_gas", 1, 1073.15, Fluid.ATMOSPHERE, shares);
+        Parcel.Shed cool = raw.shed(308.15);
+        // Mass, and each thing it carried, is in the gas left or in what fell.
+        double kg = cool.gas().kg(), tar = cool.gas().kg() * cool.gas().share(g.share("tar")), nh3 = cool.gas().kg() * cool.gas().share(g.share("ammonia")),
+                water = cool.gas().kg() * cool.gas().share(g.share("water")), fellTar = 0, fellWater = 0;
+        for (Parcel p : cool.fell()) {
+            kg += p.kg();
+            assertEquals(308.15, p.kelvin(), 1e-9);
+            if (p.fluid().equals("tar")) {
+                tar += p.kg();
+                fellTar = p.kg();
+            } else {
+                double a = p.kg() * p.share(Fluid.WATER.share("ammonia"));
+                nh3 += a;
+                water += p.kg() - a;
+                fellWater = p.kg() - a;
+            }
+        }
+        assertEquals(1, kg, 1e-12);
+        assertEquals(0.08, tar, 1e-12);
+        assertEquals(0.01, nh3, 1e-12);
+        assertEquals(0.2, water, 1e-12);
+        assertTrue(fellTar > 0.07 && fellWater > 0.1, "tar " + fellTar + ", water " + fellWater);
+        // The heat given up: the gas's own cooling, the tar's, and the water's at what it condenses with there.
+        assertEquals(1 * g.specificHeat() * (1073.15 - 308.15) + fellTar * 3e5 + fellWater * Phase.WATER.latent(308.15, Fluid.WATER, Fluid.STEAM), cool.joules(), 1e-6);
+        // In two steps it sheds what it does in one; the tar that fell half way is still as hot as it fell, and holds the difference.
+        Parcel.Shed half = raw.shed(500), rest = half.gas().shed(308.15);
+        assertEquals(cool.gas().kg(), rest.gas().kg(), 1e-12);
+        assertEquals(cool.joules(), half.joules() + rest.joules() + half.fell().get(0).kg() * g.specificHeat() * (500 - 308.15), 1e-6);
+        // Warmed, nothing falls.
+        assertTrue(cool.gas().shed(600).fell().isEmpty());
+    }
 }

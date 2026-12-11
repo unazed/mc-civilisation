@@ -11,11 +11,12 @@ import java.util.List;
  * freezing points (K; NaN where it doesn't matter). Fluids beyond the built-in ones come from data.
  */
 public record Fluid(String name, boolean gas, double density, double gasConstant, double viscosity, double specificHeat, double bulkModulus,
-                    List<String> carries, double boilsK, double freezesK, Phase phase) {
+                    List<String> carries, double boilsK, double freezesK, Phase phase, List<Falls> sheds) {
     public static final double G = 9.80665, ATMOSPHERE = 101_325, AIR_R = 287.05, AMBIENT = 288.15;
 
     public Fluid {
         carries = List.copyOf(carries);
+        sheds = sheds == null ? List.of() : List.copyOf(sheds);
     }
 
     public static Fluid liquid(String name, double density, double viscosity, double specificHeat, double bulkModulus) {
@@ -24,7 +25,7 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
 
     public static Fluid liquid(String name, double density, double viscosity, double specificHeat, double bulkModulus,
                                List<String> carries, double boilsK, double freezesK) {
-        return new Fluid(name, false, density, 0, viscosity, specificHeat, bulkModulus, carries, boilsK, freezesK, null);
+        return new Fluid(name, false, density, 0, viscosity, specificHeat, bulkModulus, carries, boilsK, freezesK, null, List.of());
     }
 
     public static Fluid gas(String name, double gasConstant, double viscosity, double specificHeat) {
@@ -32,12 +33,17 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
     }
 
     public static Fluid gas(String name, double gasConstant, double viscosity, double specificHeat, List<String> carries) {
-        return new Fluid(name, true, 0, gasConstant, viscosity, specificHeat, 0, carries, Double.NaN, Double.NaN, null);
+        return new Fluid(name, true, 0, gasConstant, viscosity, specificHeat, 0, carries, Double.NaN, Double.NaN, null, List.of());
     }
 
     /** It, changing into its vapour or its liquid by this (null: it doesn't). */
     public Fluid with(Phase phase) {
-        return new Fluid(name, gas, density, gasConstant, viscosity, specificHeat, bulkModulus, carries, boilsK, freezesK, phase);
+        return new Fluid(name, gas, density, gasConstant, viscosity, specificHeat, bulkModulus, carries, boilsK, freezesK, phase, sheds);
+    }
+
+    /** It, a gas what it carries falls out of as it cools, by these. */
+    public Fluid shedding(List<Falls> sheds) {
+        return new Fluid(name, gas, density, gasConstant, viscosity, specificHeat, bulkModulus, carries, boilsK, freezesK, phase, sheds);
     }
 
     /**
@@ -81,7 +87,8 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
      * 11 g a mole), about 2.8 kJ/(kg·K). Raw off an oven it carries tar fog, ammonia and water vapour,
      * which a condenser takes out of it.
      */
-    public static final Fluid COAL_GAS = gas("coal_gas", 777, 1.2e-5, 2800, List.of("tar", "ammonia", "water"));
+    public static final Fluid COAL_GAS = gas("coal_gas", 777, 1.2e-5, 2800, List.of("tar", "ammonia", "water"))
+            .shedding(List.of(Falls.between("tar", "tar", 673.15, 303.15, 3e5), Falls.saturated("water", "water", List.of("ammonia"))));
     /** Coal tar: thick and black, 1180 kg/m³ (its viscosity softened from a warm tar's tenth of a Pa·s to a twentieth). */
     public static final Fluid TAR = liquid("tar", 1180, 0.05, 1600, 1.5e9);
     /**

@@ -27,6 +27,11 @@ public record Phase(String liquid, String vapour, String curve, double latent, L
         return "water".equals(curve) ? Boiler.boiling(pascals) : liquid.boilsK();
     }
 
+    /** The pressure (Pa, absolute) under which it boils at a temperature (K): what its vapour stands at over the liquid. */
+    public double saturation(double kelvin) {
+        return "water".equals(curve) ? Boiler.saturation(kelvin) : Fluid.ATMOSPHERE;
+    }
+
     /**
      * The heat of boiling (J/kg) where it boils at this temperature (K): what it is at one
      * atmosphere, less what the liquid's greater heat took getting there (Kirchhoff's rule). So a

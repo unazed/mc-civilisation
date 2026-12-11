@@ -296,12 +296,16 @@ public final class Condensers {
         }
         double cap = Condenser.capacity(u.shells(), u.hotwells()), liq = o.liquorOut() * DT;
         if (s.water + liq > 0) s.kelvin = (s.kelvin * s.water + o.kelvin() * liq) / (s.water + liq);
-        s.water = Math.min(cap, s.water + liq);
+        // All of what fell is kept (a shell drowned to its top cools nothing, so no more falls: it was cut off at the brim, and lost).
+        s.water += liq;
         s.ammonia = Math.min(s.water, s.ammonia + o.liquorOut() * o.liquorAmmonia() * DT);
-        s.tar = Math.min(cap, s.tar + o.tarOut() * DT);
+        s.tar += o.tarOut() * DT;
         if (o.gas() > 0) {
-            s.gasKelvin = o.kelvin();
-            s.clean = new double[]{o.tar(), o.ammonia(), o.water()};
+            // Mixed into the gas it holds (it took the new gas's temperature and shares whole).
+            dev.concord.sim.flows.Parcel held = new dev.concord.sim.flows.Parcel("coal_gas", s.gas, s.gasKelvin, s.clean)
+                    .plus(new dev.concord.sim.flows.Parcel("coal_gas", o.gas() * DT, o.kelvin(), new double[]{o.tar(), o.ammonia(), o.water()}));
+            s.gasKelvin = held.kelvin();
+            s.clean = held.shares();
         }
         s.gas += o.gas() * DT;
         s.pascals = Condenser.gasPascals(u.shells(), s);

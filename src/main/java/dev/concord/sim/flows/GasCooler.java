@@ -18,13 +18,7 @@ public final class GasCooler {
 
     /** Gas side of the tubes (W/m²K: a gas past tubes, helped by the water condensing on them), over Condenser.AREA a shell. */
     public static final double U = 80;
-    /** The raw gas's heat (J/kgK: coal gas with its water vapour) and its molar mass (kg/mol: hydrogen and methane mostly). */
-    public static final double CP = 2500, MOLAR = 0.0107;
-    /** Where tar starts to fall out of the gas, and where it's all out (K). */
-    public static final double TAR_FROM = 673.15, TAR_TO = 303.15;
-    /** Tar's latent heat (J/kg) and water's (J/kg, at the outlet's sort of temperature). */
-    public static final double TAR_LATENT = 3e5, WATER_LATENT = 2.44e6;
-    private static final double WATER_HEAT = 4186, WATER_MOLAR = 0.018;
+    private static final double WATER_HEAT = 4186;
 
     /** Raw gas in: kg/s, K, and the shares of it that are tar, ammonia and water vapour. */
     public record In(double kgPerSecond, double kelvin, double tar, double ammonia, double water) {
@@ -39,31 +33,14 @@ public final class GasCooler {
                       double tarOut, double liquorOut, double liquorAmmonia, double[] watts, double[] outKelvin) {
     }
 
-    /** The share of the tar still in the gas at a temperature (K). */
-    public static double tarLeft(double kelvin) {
-        return Math.max(0, Math.min(1, (kelvin - TAR_TO) / (TAR_FROM - TAR_TO)));
-    }
-
-    /** Water vapour the gas holds saturated at a temperature and pressure (kg a kg of the rest of it). */
-    public static double holds(double kelvin, double pascals) {
-        double y = Math.min(0.95, Boiler.saturation(kelvin) / Math.max(1000, pascals));
-        return y / (1 - y) * WATER_MOLAR / MOLAR;
-    }
-
-    /** Tar, water and ammonia condensed (kg/s) from raw gas cooled to a temperature at a pressure. */
-    private static double[] falls(In in, double kelvin, double pascals) {
-        double m = Math.max(0, in.kgPerSecond());
-        double tar = m * in.tar(), nh3 = m * in.ammonia(), water = m * in.water(), dry = m - tar - nh3 - water;
-        double tarOut = tar * (1 - tarLeft(kelvin));
-        double waterOut = Math.max(0, water - holds(kelvin, pascals) * Math.max(0, dry + nh3));
-        double nh3Out = water > 0 ? nh3 * waterOut / water : 0;
-        return new double[]{tarOut, waterOut, nh3Out};
-    }
-
-    /** Heat the gas gives up cooled to a temperature (W). */
-    private static double heat(In in, double kelvin, double pascals) {
-        double[] f = falls(in, kelvin, pascals);
-        return Math.max(0, in.kgPerSecond()) * CP * Math.max(0, in.kelvin() - kelvin) + f[0] * TAR_LATENT + f[1] * WATER_LATENT;
+    /** The raw gas as a parcel (a second's worth): what falls out of it cooled, and the heat it gives up, are the parcel's sums ({@link Parcel#shed}). */
+    private static Parcel raw(In in, double pascals) {
+        Fluid g = Fluid.COAL_GAS;
+        double[] shares = new double[g.shares()];
+        shares[g.share("tar")] = in.tar();
+        shares[g.share("ammonia")] = in.ammonia();
+        shares[g.share("water")] = in.water();
+        return new Parcel(g.name(), Math.max(0, in.kgPerSecond()), in.kelvin(), pascals, shares);
     }
 
     /** Log-mean of two differences (K). */
@@ -85,12 +62,13 @@ public final class GasCooler {
         }
         double ua = U * Condenser.AREA * Math.max(0, shells) * (1 - Math.max(0, Math.min(1, flooded)));
         double tIn = in.kelvin(), out = tIn;
+        Parcel raw = raw(in, pascals);
         if (cw > 0 && ua > 0 && in.kgPerSecond() > 1e-9) {
             double tw = wi / cw;
             if (tIn > tw) {
                 double lo = tw, hi = tIn;
                 for (int i = 0; i < 60; i++) {
-                    double t = (lo + hi) / 2, q = heat(in, t, pascals), two = tw + q / cw;
+                    double t = (lo + hi) / 2, q = raw.shed(t).joules(), two = tw + q / cw;
                     double passes = ua * logMean(tIn - two, t - tw);
                     if (passes >= q) hi = t;
                     else lo = t;
@@ -98,11 +76,19 @@ public final class GasCooler {
                 out = hi;
             }
         }
-        double q = cw > 0 ? heat(in, out, pascals) : 0;
-        double[] f = falls(in, out, pascals);
-        double m = Math.max(0, in.kgPerSecond()), left = m - f[0] - f[1] - f[2];
-        double tar = left > 0 ? (m * in.tar() - f[0]) / left : 0, nh3 = left > 0 ? (m * in.ammonia() - f[2]) / left : 0,
-                water = left > 0 ? (m * in.water() - f[1]) / left : 0;
+        // With no water through its tubes nothing's cooled, and nothing falls.
+        Parcel.Shed shed = raw.shed(cw > 0 ? out : tIn);
+        double q = cw > 0 ? shed.joules() : 0;
+        Parcel gas = shed.gas();
+        Fluid g = Fluid.COAL_GAS;
+        double tarOut = 0, liquor = 0, liquorAmmonia = 0;
+        for (Parcel p : shed.fell()) {
+            if (p.fluid().equals("tar")) tarOut += p.kg();
+            else {
+                liquor += p.kg();
+                liquorAmmonia = p.share(Fluid.WATER.share("ammonia"));
+            }
+        }
         double[] watts = new double[boxes.length], outK = new double[boxes.length];
         for (int i = 0; i < boxes.length; i++) {
             Condenser.Box b = boxes[i];
@@ -110,8 +96,7 @@ public final class GasCooler {
             watts[i] = q * share;
             outK[i] = b.kgPerSecond() > 1e-6 ? b.kelvin() + watts[i] / (b.kgPerSecond() * WATER_HEAT) : b.kelvin();
         }
-        double liquor = f[1] + f[2];
-        return new Out(Math.max(0, left), out, Math.max(0, tar), Math.max(0, nh3), Math.max(0, water),
-                f[0], liquor, liquor > 0 ? f[2] / liquor : 0, watts, outK);
+        return new Out(gas.kg(), out, gas.share(g.share("tar")), gas.share(g.share("ammonia")), gas.share(g.share("water")),
+                tarOut, liquor, liquorAmmonia, watts, outK);
     }
 }
