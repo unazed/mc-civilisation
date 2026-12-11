@@ -169,8 +169,13 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         int ml = menu.reading(1), per = menu.reading(2), holds = Math.max(1, menu.reading(3));
         java.util.List<Component> tip = per <= 0 ? java.util.List.of()
                 : java.util.List.of(Component.translatable("concord.trough.batches", ml / per, dev.concord.client.ui.FluidTray.litres(per / 1000.0)));
-        return java.util.List.of(new dev.concord.client.ui.FluidTray.Entry(Component.translatable("concord.fluid.water"),
-                dev.concord.client.ui.FluidTray.colour("water"), ml / 1000.0, holds / 1000.0, per / 1000.0, tip));
+        var water = new dev.concord.client.ui.FluidTray.Entry(Component.translatable("concord.fluid.water"),
+                dev.concord.client.ui.FluidTray.colour("water"), ml / 1000.0, holds / 1000.0, per / 1000.0, tip);
+        if (menu.kind() != MachineMenu.Kind.WASHING) return java.util.List.of(water);
+        // A washing table's tailings beside its water: what's waiting to run off.
+        return java.util.List.of(water, new dev.concord.client.ui.FluidTray.Entry(Component.translatable("concord.fluid.tailings"),
+                dev.concord.client.ui.FluidTray.colour("tailings"), menu.reading(4) / 1000.0, Math.max(1, menu.reading(5)) / 1000.0, 0,
+                java.util.List.of(Component.translatable("concord.washing_table.tailings"))));
     }
 
     /** Where the tray sits, or null with no fluids: beside the panel, which stays centred. */

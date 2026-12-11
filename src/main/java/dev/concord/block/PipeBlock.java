@@ -163,7 +163,7 @@ public class PipeBlock extends ConduitBlock {
         if (o.getBlock() instanceof dev.concord.steam.CondenserBlock || o.getBlock() instanceof dev.concord.steam.HotwellBlock) return true;
         if (o.getBlock() instanceof WellBlock) return side.getAxis() == Direction.Axis.Y;
         if (o.getBlock() instanceof KneadingTroughBlock) return true;
-        if (o.getBlock() instanceof WashingTableBlock) return side != Direction.UP; // underneath is its shaft's
+        if (o.getBlock() instanceof WashingTableBlock) return side != Direction.UP && o.getValue(WashingTableBlock.FACING) != side.getOpposite(); // underneath is its shaft's, its low end its outlet
         return o.getBlock() instanceof PipeBlock || o.getBlock() instanceof PipePortBlock || o.getBlock() instanceof TankBlock
                 || o.getBlock() instanceof IntakeBlock || o.getBlock() instanceof ChannelBlock;
     }

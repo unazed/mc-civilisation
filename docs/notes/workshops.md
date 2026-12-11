@@ -63,7 +63,12 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   `_powered.json`, 600 J): a crushed cassiterite and 5 L of water to 0.8 of a tin concentrate and
   0.05 of a wolframite. Part items are kept until they make a whole one (`sim/process/Yields`,
   tested), by the recipe they're on. Three slots (in, product, by-product); its water a FluidSlot of
-  20 L, run off with the waste (runoff as pollution isn't built). Its screen is the machine screen
+  20 L. What it used runs off as tailings (the recipe's "fluids_out", `Recipe.Outflow`: 5 L of water
+  carrying 5% silt) into a second FluidSlot, an output one (`fill`, `drain`: any machine can have one),
+  which runs into the tank against its low end (`facing`) once a second; with none there, or the sump
+  full, it runs over the floor and is lost (the table never stops for it; runoff as pollution isn't
+  built). One block is one feed on the pipes, so the low end takes no pipe: a sump tank does the
+  plumbing, and pipes and its own water join on the other sides (not underneath). Its screen is the machine screen
   with the tray (`MachineMenu.Kind.WASHING`). Game test: `LiquidTests.aWashingTableWashesOreWithWaterFromATank`.
 - The solar still is a workshop machine that only gives (liquids.md).
 - Standard numbers: 1 wheat to 1 flour, 3 flour to 1 dough, 1 dough to 1 bread (`milling.json`,

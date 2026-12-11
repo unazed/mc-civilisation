@@ -30,6 +30,31 @@ public final class FluidSlot {
     /** A pail: the most a worker carries to it at once (L). */
     public static final double PAIL = 10;
 
+    /** What it carries (shares of its mass, in its fluid's order): an output slot's, mixed as it fills. */
+    private double[] shares = new double[0];
+
+    /**
+     * Something a machine gives off goes in (an output slot: a washing table's tailings): mixed with what
+     * it holds, as far as it has room. What doesn't fit runs over and is lost; the litres that did.
+     */
+    public double fill(double litres, double[] carried) {
+        double in = Math.max(0, Math.min(litres, holds - held));
+        if (in <= 0) return 0;
+        shares = dev.concord.sim.flows.Silt.mixed(shares, held, carried, in);
+        held += in;
+        return in;
+    }
+
+    /** An output slot runs into the tank column a block is part of, as far as that has room (its fluid's only); the litres that went. */
+    public double drain(ServerLevel sl, BlockPos tank, double kelvin) {
+        if (held <= 0) return 0;
+        dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(fluid);
+        double density = f == null ? 1000 : f.density();
+        double went = dev.concord.liquid.LiquidStores.pour(sl, tank, fluid, held * density / 1000, kelvin, shares) * 1000 / density;
+        held = Math.max(0, held - went);
+        return went;
+    }
+
     /** A slot of a fluid (its id in Fluids) holding so many litres. */
     public FluidSlot(String fluid, double holds) {
         this.fluid = fluid;
@@ -85,7 +110,8 @@ public final class FluidSlot {
         for (Direction d : Direction.values()) {
             BlockPos q = pos.relative(d);
             if (!sl.isLoaded(q)) continue;
-            if (sl.getBlockEntity(q) instanceof TankBlockEntity) found.add(q);
+            // A machine that joins pipes takes water on those sides only (a washing table's low end is its outlet).
+            if (sl.getBlockEntity(q) instanceof TankBlockEntity && (!feed || dev.concord.sim.flows.Cells.open(sides, d.ordinal()))) found.add(q);
             var state = sl.getBlockState(q);
             if (feed && dev.concord.sim.flows.Cells.open(sides, d.ordinal()) && (state.getBlock() instanceof PipePortBlock
                     || state.getBlock() instanceof PipeBlock && dev.concord.sim.flows.Cells.open(PipeBlock.sides(sl, q, state), d.getOpposite().ordinal()))) pipe = true;
@@ -117,9 +143,17 @@ public final class FluidSlot {
 
     public void save(CompoundTag tag, String key) {
         tag.putDouble(key, held);
+        if (shares.length > 0) {
+            long[] bits = new long[shares.length];
+            for (int i = 0; i < bits.length; i++) bits[i] = Double.doubleToLongBits(shares[i]);
+            tag.putLongArray(key + "_shares", bits);
+        }
     }
 
     public void load(CompoundTag tag, String key) {
         held = Math.max(0, Math.min(holds, tag.getDouble(key)));
+        long[] bits = tag.getLongArray(key + "_shares");
+        shares = new double[bits.length];
+        for (int i = 0; i < bits.length; i++) shares[i] = Double.longBitsToDouble(bits[i]);
     }
 }

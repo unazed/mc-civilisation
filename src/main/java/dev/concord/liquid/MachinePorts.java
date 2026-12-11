@@ -26,8 +26,7 @@ final class MachinePorts {
             double most = 0;
             if (slot.fluid().equals(n.fluid)) {
                 Fluid f = Fluids.get(n.fluid);
-                int salt = f == null || !n.fluid.equals("water") ? -1 : f.share("salt");
-                boolean fresh = salt < 0 || net.share(e.getValue()[0], salt) <= dev.concord.sim.Thirst.FRESH;
+                boolean fresh = LiquidStores.clean(n, e.getValue()[0], dev.concord.sim.Thirst.FRESH);
                 double density = f == null ? 1000 : f.density();
                 if (fresh) most = Math.min(FluidSlot.PIPED, Math.max(0, slot.holds() - slot.held()) * density / 1000 / LiquidSteps.DT);
             }

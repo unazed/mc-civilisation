@@ -42,6 +42,7 @@ public final class FluidTray {
         return switch (fluid) {
             case "water" -> 0xFF3F76E4;
             case "brine" -> 0xFF8FA9B8;
+            case "tailings" -> 0xFF8A7A5C;
             case "steam" -> 0xFFD8D8D8;
             case "tar" -> 0xFF2A2420;
             case "light_oil" -> 0xFFE8D890;

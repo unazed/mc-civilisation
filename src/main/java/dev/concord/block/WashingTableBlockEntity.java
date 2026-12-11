@@ -37,6 +37,9 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
     private double progress;
     private final double[] part = new double[2];
     private final FluidSlot water = new FluidSlot("water", WATER_HOLDS);
+    /** What runs off it: the water it used, with the ore's fine waste in it. It runs into a tank at its low end, else over the floor. */
+    private final FluidSlot tailings = new FluidSlot("water", WATER_HOLDS);
+    private long drainedAt = -1;
     /** The recipe the progress and the part items are on: another starts from nothing. */
     private String recipe = "";
     private String worker = "";
@@ -47,12 +50,14 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int index) {
-            // 0 progress (‰), 1 the water it holds (mL), 2 a batch's (mL), 3 the most it holds (mL).
+            // 0 progress (‰), 1 the water it holds (mL), 2 a batch's (mL), 3 the most it holds (mL), 4 its tailings (mL), 5 the most of them (mL).
             Recipe r = current(powered());
             return switch (index) {
                 case 1 -> (int) Math.round(water.held() * 1000);
                 case 2 -> r == null ? 0 : (int) Math.round(r.litres("water") * 1000);
                 case 3 -> (int) Math.round(WATER_HOLDS * 1000);
+                case 4 -> (int) Math.round(tailings.held() * 1000);
+                case 5 -> (int) Math.round(tailings.holds() * 1000);
                 default -> r == null ? 0 : (int) Math.round(1000 * progress / Yields.Spec.of(r, "water").time());
             };
         }
@@ -63,7 +68,7 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
 
         @Override
         public int getCount() {
-            return 4;
+            return 6;
         }
     };
 
@@ -165,6 +170,13 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
 
     void serverTick() {
         if (!(level instanceof ServerLevel sl)) return;
+        // Its tailings into the tank at its low end, once a second.
+        long time = sl.getGameTime();
+        if (tailings.held() > 0 && (drainedAt < 0 || time < drainedAt || time - drainedAt >= 20)) {
+            drainedAt = time;
+            BlockPos sump = worldPosition.relative(getBlockState().getValue(WashingTableBlock.FACING));
+            if (sl.getBlockEntity(sump) instanceof TankBlockEntity && tailings.drain(sl, sump, dev.concord.heat.Heat.ambient(sl, worldPosition)) > 0) setChanged();
+        }
         boolean powered = powered();
         Recipe r = current(powered);
         if (r == null ? !recipe.isEmpty() : !r.id().equals(recipe)) {
@@ -194,6 +206,17 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         String inId = r.inputs().get(0).item();
         int used = was.in() - now.in();
         water.use(was.litres() - now.litres());
+        // What it gives off, a batch's worth each: full, the rest runs over the floor.
+        int batches = spec.in() <= 0 ? 0 : used / spec.in();
+        for (Recipe.Outflow o : r.fluidsOut()) {
+            if (batches <= 0 || !o.fluid().equals(tailings.fluid())) continue;
+            dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(o.fluid());
+            double[] carried = new double[f == null ? 1 : f.shares()];
+            if (f != null) o.carries().forEach((what, share) -> {
+                if (f.share(what) >= 0) carried[f.share(what)] = share;
+            });
+            tailings.fill(o.litres() * batches, carried);
+        }
         hold(IN, Planting.item(inId), now.in());
         BlockPos shop = workshop();
         if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, inId, true, used);
@@ -219,10 +242,11 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         return water;
     }
 
-    /** Pipes join it on any side but underneath (its shaft's): a sink of fresh water while its slot has room (liquid/MachinePorts). */
+    /** Pipes join it on any side but underneath (its shaft's) and its low end (its outlet): a sink of fresh water while its slot has room (liquid/MachinePorts). */
     @Override
     public dev.concord.sim.flows.PipeFlood.At at() {
-        return dev.concord.sim.flows.PipeFlood.At.feed("water", dev.concord.sim.flows.Cells.ALL & ~(1 << net.minecraft.core.Direction.DOWN.ordinal()));
+        return dev.concord.sim.flows.PipeFlood.At.feed("water", dev.concord.sim.flows.Cells.ALL & ~(1 << net.minecraft.core.Direction.DOWN.ordinal())
+                & ~(1 << getBlockState().getValue(WashingTableBlock.FACING).ordinal()));
     }
 
     @Override
@@ -312,6 +336,7 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         tag.putDouble("part1", part[1]);
         tag.putString("recipe", recipe);
         water.save(tag, "water");
+        tailings.save(tag, "tailings");
     }
 
     @Override
@@ -322,6 +347,7 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         part[1] = tag.getDouble("part1");
         if (tag.contains("recipe")) recipe = tag.getString("recipe");
         water.load(tag, "water");
+        tailings.load(tag, "tailings");
         if (tag.contains("worker")) worker = tag.getString("worker");
     }
 

@@ -28,6 +28,12 @@ public class ConcordJeiPlugin implements IModPlugin {
         return ResourceLocation.fromNamespaceAndPath(Concord.MODID, "jei");
     }
 
+    /** The mod's liquids and gases, listed beside the items (FluidIngredient). */
+    @Override
+    public void registerIngredients(mezz.jei.api.registration.IModIngredientRegistration registration) {
+        registration.register(FluidIngredient.TYPE, FluidIngredient.all(), FluidIngredient.HELPER, FluidIngredient.RENDERER, FluidIngredient.CODEC);
+    }
+
     @Override
     public void registerCategories(mezz.jei.api.registration.IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(new StructureCategory(registration.getJeiHelpers().getGuiHelper()),
@@ -38,6 +44,13 @@ public class ConcordJeiPlugin implements IModPlugin {
     public void registerRecipes(mezz.jei.api.registration.IRecipeRegistration registration) {
         registration.addRecipes(StructureCategory.TYPE, dev.concord.structure.Examples.all());
         registration.addRecipes(WorkbenchCategory.TYPE, dev.concord.settlement.Construction.RECIPES);
+        // Where each fluid comes from and what it's for: JEI's own information page.
+        for (FluidIngredient f : FluidIngredient.all()) {
+            String key = "concord.jei.fluid.info." + f.id();
+            if (net.minecraft.client.resources.language.I18n.exists(key)) {
+                registration.addIngredientInfo(f, FluidIngredient.TYPE, net.minecraft.network.chat.Component.translatable(key));
+            }
+        }
     }
 
     @Override

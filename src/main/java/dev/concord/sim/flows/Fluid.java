@@ -35,8 +35,8 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
         return new Fluid(name, true, 0, gasConstant, viscosity, specificHeat, 0, carries, Double.NaN, Double.NaN);
     }
 
-    /** Water: salt in it (sea water), ammonia (a coke oven's liquor). */
-    public static final Fluid WATER = liquid("water", 1000, 1.0e-3, 4186, 2.2e9, List.of("salt", "ammonia"), 373.15, 273.15);
+    /** Water: salt in it (sea water), ammonia (a coke oven's liquor), silt (a washing table's tailings: sim/flows/Silt). */
+    public static final Fluid WATER = liquid("water", 1000, 1.0e-3, 4186, 2.2e9, List.of("salt", "ammonia", "silt"), 373.15, 273.15);
     public static final Fluid AIR = gas("air", AIR_R, 1.8e-5, 1005, List.of("smoke"));
     /**
      * Flue gas: hot air with smoke and the products of burning in it. It's mostly air (about 15 parts

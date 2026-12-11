@@ -325,6 +325,24 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   (`Barrels.stack`, `kgIn`), so it doesn't stack with full ones and is for putting back on a stand by hand. Game test:
   `LiquidTests.aBarrelStandFillsAndEmptiesBarrels`.
 
+## Silt (2026-12-11)
+
+- Water carries silt as it does salt and ammonia (`Fluid.WATER`, `water.json`; rules in
+  `sim/flows/Silt`, tested): a washing table's tailings are 5% of it. Water with more than 0.5% isn't
+  fresh (`LiquidStores.clean`): nobody drinks it, and no machine's slot or pail takes it. In a tank it
+  settles out, falling to 1/e every two minutes (`LiquidStores.settle`, each second; softened from
+  hours); in pipes it stays. So a sump its water waits in gives clean water back. Tanks saved before
+  have two shares, read as no silt: no fresh world.
+- `LiquidStores.pour` puts any fluid into a tank with what it carries (the still's `pourFresh` is it).
+
+## Fluids in JEI (2026-12-11)
+
+- `compat/jei/FluidIngredient`: every fluid in `Fluids` (liquids, then gases) is a JEI ingredient of
+  its own type, drawn as a square of `FluidTray.colour` (a gas as a loose cloud), with a tooltip
+  (liquid and density or gas, what it can carry) and JEI's information page where the lang file has
+  `concord.jei.fluid.info.<id>`. A new fluid wants a colour in `FluidTray.colour`, a name and that
+  line. No recipe pages show them yet (machines' recipes aren't in JEI at all).
+
 ## The solar still (2026-12-11)
 
 - `SolarStillBlock(Entity)`, Plumbing; rules in `sim/flows/SolarStill` (tested). A square metre of pan

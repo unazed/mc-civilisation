@@ -22,6 +22,15 @@
       "count": 0.05
     }
   ],
+  "fluids_out": [
+    {
+      "fluid": "water",
+      "litres": 5,
+      "carries": {
+        "silt": 0.05
+      }
+    }
+  ],
   "effort": {
     "kind": "rotation",
     "amount": 600

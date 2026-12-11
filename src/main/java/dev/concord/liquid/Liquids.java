@@ -232,6 +232,7 @@ public final class Liquids {
             }
             if (second) {
                 LiquidStores.rain(level, n);
+                LiquidStores.settle(n);
                 LiquidStores.writeBack(level, n);
                 LiquidSteps.channels(level, n);
                 LiquidReadouts.record(level, n);

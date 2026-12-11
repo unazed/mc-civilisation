@@ -145,22 +145,54 @@ public final class LiquidStores {
      * (kg). What the tank carries thins by it. A tank of another liquid, or none, takes nothing.
      */
     public static double pourFresh(ServerLevel level, BlockPos tank, double kg, double kelvin) {
+        return pour(level, tank, "water", kg, kelvin, new double[0]);
+    }
+
+    /** As above, of any fluid and carrying what it does (shares of its mass, in the fluid's order): the tank's shares mix with it. */
+    public static double pour(ServerLevel level, BlockPos tank, String fluid, double kg, double kelvin, double[] carried) {
+        Fluid f = Fluids.get(fluid);
+        double full = (f == null ? 1000 : f.density()) * TankBlockEntity.VOLUME;
         for (LiquidNet n : Liquids.nets(level)) {
             Integer node = n.tankNode(tank);
             if (node == null) continue;
-            if (!n.fluid.equals("water")) return 0;
+            if (!n.fluid.equals(fluid)) return 0;
             List<BlockPos> cells = n.columns.get(n.b.cellOf.get(node));
             var net = n.b.net;
-            double held = net.mass(node), add = Math.max(0, Math.min(kg, 1000 * TankBlockEntity.VOLUME * cells.size() - held));
+            double held = net.mass(node), add = Math.max(0, Math.min(kg, full * cells.size() - held));
             if (add <= 0) return 0;
-            double[] sh = new double[Fluid.WATER.shares()];
+            double[] sh = new double[f == null ? 1 : f.shares()];
             for (int i = 0; i < sh.length; i++) sh[i] = net.share(node, i);
-            net.shares(node, dev.concord.sim.flows.Rain.thinned(sh, held, add));
+            net.shares(node, dev.concord.sim.flows.Silt.mixed(sh, held, carried, add));
             net.temperature(node, dev.concord.sim.flows.Rain.mixed(held, net.temperature(node), add, kelvin));
             net.mass(node, held + add);
             return add;
         }
         return 0;
+    }
+
+    /** Whether what a node holds is fit to use: not water, or water with no more salt than `fresh` and no more than a trace of silt. */
+    static boolean clean(LiquidNet n, int node, double fresh) {
+        Fluid f = Fluids.get(n.fluid);
+        if (f == null || !n.fluid.equals("water") || fresh >= 1) return true;
+        int salt = f.share("salt"), silt = f.share("silt");
+        return (salt < 0 || n.b.net.share(node, salt) <= fresh) && (silt < 0 || n.b.net.share(node, silt) <= dev.concord.sim.flows.Silt.CLEAR);
+    }
+
+    /** Silt settles out of its tanks' water, a second's worth (sim/flows/Silt): pipes keep what they carry. */
+    static void settle(LiquidNet n) {
+        if (n.columns.isEmpty() || !n.fluid.equals("water")) return;
+        Fluid f = Fluids.get(n.fluid);
+        int silt = f == null ? -1 : f.share("silt");
+        if (silt < 0) return;
+        var net = n.b.net;
+        for (long key : n.columns.keySet()) {
+            Integer node = n.b.tank.get(key);
+            if (node == null || net.share(node, silt) <= 0) continue;
+            double[] sh = new double[f.shares()];
+            for (int i = 0; i < sh.length; i++) sh[i] = net.share(node, i);
+            sh[silt] = sh[silt] < 1e-6 ? 0 : dev.concord.sim.flows.Silt.settled(sh[silt], 1);
+            net.shares(node, sh);
+        }
     }
 
     /** The tank columns of a fluid among some blocks (water: with no more salt than `fresh`), each once: its network's place in the list and its node. */
@@ -175,8 +207,7 @@ public final class LiquidStores {
                 if (node == null) continue;
                 if (seen.add((long) i << 32 | node) && n.fluid.equals(fluid)) {
                     Fluid f = Fluids.get(n.fluid);
-                    int salt = f == null || !fluid.equals("water") ? -1 : f.share("salt");
-                    if (salt < 0 || n.b.net.share(node, salt) <= fresh) out.add(new int[]{i, node});
+                    if (clean(n, node, fresh)) out.add(new int[]{i, node});
                 }
                 break;
             }

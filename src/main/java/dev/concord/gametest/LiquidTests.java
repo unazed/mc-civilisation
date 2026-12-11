@@ -302,12 +302,16 @@ public final class LiquidTests {
         });
     }
 
-    /** A washing table beside a tank washes crushed cassiterite by itself: four concentrates in five, a wolframite in twenty, 5 L an ore. */
+    /**
+     * A washing table beside a tank, worked by hand, washes crushed cassiterite: four concentrates in five, a
+     * wolframite in twenty, 5 L an ore, which runs off silty into the tank at its low end.
+     */
     @GameTest(template = Build.ROOM, timeoutTicks = 1300)
     public static void aWashingTableWashesOreWithWaterFromATank(GameTestHelper helper) {
-        BlockPos tank = new BlockPos(2, 1, 3), table = new BlockPos(3, 1, 3);
+        BlockPos tank = new BlockPos(2, 1, 3), table = new BlockPos(3, 1, 3), sump = new BlockPos(3, 1, 2);
         Build.tank(helper, tank, 1000);
-        helper.setBlock(table, dev.concord.ConcordRegistry.WASHING_TABLE.get().defaultBlockState());
+        Build.tank(helper, sump, 0);
+        helper.setBlock(table, dev.concord.ConcordRegistry.WASHING_TABLE.get().defaultBlockState()); // facing north: its low end
         dev.concord.block.WashingTableBlockEntity t = helper.getBlockEntity(table);
         t.put(new net.minecraft.world.item.ItemStack(dev.concord.ConcordRegistry.CRUSHED.get("crushed_cassiterite").get(), 20));
         helper.onEachTick(() -> t.tend("somebody")); // stood at its open screen, as MachineMenu says each tick
@@ -318,6 +322,11 @@ public final class LiquidTests {
             helper.assertTrue(holds.getOrDefault("concord:wolframite", 0) == 1, "wolframite: " + holds);
             // 5 L a batch, and what the table keeps in hand (up to 20 L).
             Build.between(helper, "water drawn (L)", 1000 - Build.water(helper, tank), 99.9, 120.1);
+            Build.between(helper, "tailings in the sump (L)", Build.water(helper, sump), 99, 100.1);
+            var water = dev.concord.liquid.Fluids.get("water");
+            double silt = ((dev.concord.block.TankBlockEntity) helper.getBlockEntity(sump)).shares()[water.share("silt")];
+            // 5% as it leaves the table, settling in the sump as it stands.
+            Build.between(helper, "silt in the sump", silt, 0.001, 0.05);
             helper.succeed();
         });
     }

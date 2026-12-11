@@ -18,9 +18,17 @@ import java.util.Map;
  * fluid, by its id in Fluids) are apart from the items: they come from tanks, never stockpiles, so
  * nothing that plans items (Flow, the chains) sees them.
  */
-public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> outputs, Effort effort, List<Liquid> fluids) {
+public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> outputs, Effort effort, List<Liquid> fluids, List<Outflow> fluidsOut) {
     public Recipe(String id, String machine, List<Stack> inputs, List<Stack> outputs, Effort effort) {
-        this(id, machine, inputs, outputs, effort, List.of());
+        this(id, machine, inputs, outputs, effort, List.of(), List.of());
+    }
+
+    public Recipe(String id, String machine, List<Stack> inputs, List<Stack> outputs, Effort effort, List<Liquid> fluids) {
+        this(id, machine, inputs, outputs, effort, fluids, List.of());
+    }
+
+    /** So many litres of a fluid a batch gives off ("fluids_out"), and what it carries (shares of its mass by name: silt in a washing table's water). */
+    public record Outflow(String fluid, double litres, Map<String, Double> carries) {
     }
 
     public record Stack(String item, double count) {
@@ -55,7 +63,21 @@ public record Recipe(String id, String machine, List<Stack> inputs, List<Stack> 
         if (!(amount > 0)) throw new IllegalArgumentException(id + ": effort must be more than 0");
         double temperature = em.containsKey("temperature") ? number(em.get("temperature"), id + ": effort temperature") : Double.NaN;
         return new Recipe(id, machine, stacks(m.get("inputs"), id), stacks(m.get("outputs"), id), new Effort(kind, amount, temperature),
-                liquids(m.get("fluids"), id));
+                liquids(m.get("fluids"), id), outflows(m.get("fluids_out"), id));
+    }
+
+    private static List<Outflow> outflows(Object v, String id) {
+        List<Outflow> out = new ArrayList<>();
+        for (Liquid l : liquids(v, id)) out.add(new Outflow(l.fluid(), l.litres(), Map.of()));
+        if (v instanceof List<?> list) {
+            for (int i = 0; i < list.size(); i++) {
+                if (!(list.get(i) instanceof Map<?, ?> s) || !(s.get("carries") instanceof Map<?, ?> c)) continue;
+                Map<String, Double> carries = new java.util.LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : c.entrySet()) carries.put(String.valueOf(e.getKey()), number(e.getValue(), id + ": carries"));
+                out.set(i, new Outflow(out.get(i).fluid(), out.get(i).litres(), Map.copyOf(carries)));
+            }
+        }
+        return List.copyOf(out);
     }
 
     private static List<Liquid> liquids(Object v, String id) {

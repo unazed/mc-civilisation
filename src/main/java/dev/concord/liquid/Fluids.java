@@ -84,6 +84,11 @@ public final class Fluids {
         return f != null && (!f.gas() || PIPED_GASES.contains(id));
     }
 
+    /** Every fluid's id. */
+    public static java.util.Set<String> ids() {
+        return byId.keySet();
+    }
+
     /** A fluid by id, or null. */
     public static Fluid get(String id) {
         return id == null || id.isEmpty() ? null : byId.get(id);
