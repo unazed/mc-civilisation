@@ -338,10 +338,16 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 ## Fluids in JEI (2026-12-11)
 
 - `compat/jei/FluidIngredient`: every fluid in `Fluids` (liquids, then gases) is a JEI ingredient of
-  its own type, drawn as a square of `FluidTray.colour` (a gas as a loose cloud), with a tooltip
-  (liquid and density or gas, what it can carry) and JEI's information page where the lang file has
-  `concord.jei.fluid.info.<id>`. A new fluid wants a colour in `FluidTray.colour`, a name and that
-  line. No recipe pages show them yet (machines' recipes aren't in JEI at all).
+  its own type, drawn as a square of `FluidTray.colour` (a gas as a loose cloud). Its tooltip is what
+  it's like, not what it's for (the owner's ask): formula, liquid or gas and density, boiling and
+  freezing points, heat capacity, viscosity, what it can carry (each with its formula). A new fluid
+  wants a colour in `FluidTray.colour`, a name, and a formula if it has an honest one. No recipe
+  pages show them yet (machines' recipes aren't in JEI at all).
+- **Formulas** (`sim/Formulas`, tested): fluids, things carried (silt is ground gangue, SiO₂), and
+  items by id (minerals, a few made things and vanilla metals). `mixed` joins a fluid's with what it
+  carries ("H₂O + NaCl"). Items show theirs in yellow under the name (`ConcordClient.onItemTooltip`),
+  a mineral's only once the colony has read it in full (`ClientState.formulaRead`). Mixtures with no
+  honest formula (tar, creosote, peat, rocks) have none.
 
 ## The solar still (2026-12-11)
 

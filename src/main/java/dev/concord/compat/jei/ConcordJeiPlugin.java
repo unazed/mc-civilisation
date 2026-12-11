@@ -44,13 +44,6 @@ public class ConcordJeiPlugin implements IModPlugin {
     public void registerRecipes(mezz.jei.api.registration.IRecipeRegistration registration) {
         registration.addRecipes(StructureCategory.TYPE, dev.concord.structure.Examples.all());
         registration.addRecipes(WorkbenchCategory.TYPE, dev.concord.settlement.Construction.RECIPES);
-        // Where each fluid comes from and what it's for: JEI's own information page.
-        for (FluidIngredient f : FluidIngredient.all()) {
-            String key = "concord.jei.fluid.info." + f.id();
-            if (net.minecraft.client.resources.language.I18n.exists(key)) {
-                registration.addIngredientInfo(f, FluidIngredient.TYPE, net.minecraft.network.chat.Component.translatable(key));
-            }
-        }
     }
 
     @Override

@@ -90,6 +90,19 @@ public final class ClientState {
     }
 
     /**
+     * Whether an item's formula can be shown (sim/Formulas): a mineral's, or that of something made of
+     * one, only once the player's colony has read the mineral in full; anything else always.
+     */
+    public static boolean formulaRead(net.minecraft.resources.ResourceLocation at) {
+        if (!at.getNamespace().equals(dev.concord.Concord.MODID)) return true;
+        String path = at.getPath(), from = dev.concord.ConcordRegistry.CRUSHED_FROM.get(path);
+        if (path.equals("tin_concentrate")) from = "cassiterite";
+        if (from == null && !dev.concord.ConcordRegistry.MINERAL_IDS.contains(path)) return true;
+        Double done = LORE.get(dev.concord.Concord.MODID + ":" + (from == null ? path : from));
+        return done != null && done >= dev.concord.sim.mining.Lore.COST;
+    }
+
+    /**
      * An item's name as the player can read it: a mineral of the mod's in signs as far as their
      * colony hasn't read it (all of it, if it's never been come across); something made of one
      * (crushed ore) all in signs until that mineral is read in full; anything else plain.

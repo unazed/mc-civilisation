@@ -87,6 +87,7 @@ public final class ConcordClient {
             e.register(WindmillRenderer.SAIL);
         });
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(ConcordClient::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(WorldOverlay::onRenderLevel);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onLogout);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClickInput);
@@ -116,6 +117,15 @@ public final class ConcordClient {
         event.register(ConcordRegistry.STAMPS_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.WASHING_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.FIREBOX_MENU.get(), MachineScreen::new);
+    }
+
+    /** An item's chemical formula under its name (sim/Formulas), a mineral's once it's been read. */
+    private static void onItemTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+        var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem());
+        String formula = dev.concord.sim.Formulas.item(id.toString());
+        if (formula == null || !ClientState.formulaRead(id)) return;
+        event.getToolTip().add(Math.min(1, event.getToolTip().size()),
+                net.minecraft.network.chat.Component.literal(formula).withStyle(net.minecraft.ChatFormatting.YELLOW));
     }
 
     private static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
