@@ -536,20 +536,17 @@ public final class Flues {
                 fb.outlet(!n.b.vents.isEmpty() || !n.feeds.isEmpty());
                 // Drawing down: the fire's gas comes out of the grate into the room; pushed past the
                 // outside's pressure (blown harder than the flue carries), out round its door.
-                double out = Math.max(0, -in) + Math.max(0, net.flow(n.b.mouth.get(e.getKey())));
-                if (out > 0) Heat.vent(level, e.getValue(), out * net.smoke(node), out * cp * (net.temperature(node) - Heat.roomTemperature(level, e.getValue())));
+                // All of the second's, however the step was split (a puffing fire's last instant isn't its second).
+                int grate = n.b.grate.get(e.getKey()), mouth = n.b.mouth.get(e.getKey());
+                double[] down = n.b.passed(grate, false), round = n.b.passed(mouth, true);
+                n.b.passed(grate, true);
+                n.b.passed(mouth, false);
+                let(level, e.getValue(), down[0] + round[0], down[1] + round[1], n.b.carried(grate) + n.b.carried(mouth), cp, net.ambient());
             }
             for (var e : n.b.vents.entrySet()) {
-                double out = net.flow(e.getValue());
-                if (out <= 0) continue;
-                int from = -1;
-                for (var a : n.b.at.values()) if (a[1] == e.getValue()) {
-                    from = a[0];
-                    break;
-                }
-                if (from < 0) continue;
-                BlockPos p = pos(e.getKey());
-                Heat.vent(level, p, out * net.smoke(from), out * cp * (net.temperature(from) - Heat.roomTemperature(level, p)));
+                double[] out = n.b.passed(e.getValue(), true);
+                n.b.passed(e.getValue(), false);
+                let(level, pos(e.getKey()), out[0], out[1], n.b.carried(e.getValue()), cp, net.ambient());
             }
             for (int[] a : new HashSet<>(probes(n))) {
                 long key = (long) a[0] << 32 | (a[1] & 0xFFFFFFFFL);
@@ -557,6 +554,15 @@ public final class Flues {
                         a[1] < 0 ? 0 : Math.abs(net.flow(a[1])) * 1000, net.temperature(a[0]) - 273.15, net.smoke(a[0]) * 100);
             }
         }
+    }
+
+    /**
+     * A second's gas let out at a place: kg of it, the smoke in it, and the heat it carried above the
+     * outside's air (J). A room gets it as heat above its own air, which is what the gas gives up there.
+     */
+    private static void let(ServerLevel level, BlockPos p, double kg, double smoke, double joules, double cp, double outside) {
+        if (kg <= 0) return;
+        Heat.vent(level, p, smoke, joules - kg * cp * (Heat.roomTemperature(level, p) - outside));
     }
 
     /** How far the flue view reaches (blocks), and at most how many steps it sends. */

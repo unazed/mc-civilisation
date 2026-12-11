@@ -111,9 +111,10 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   each either way, so the tick makes no odds to the balance (reviewed). Two things it does change: a
   network is looked over for changes on heat's tick only, so a damper shut mid-second can draw for
   one step more; and a fire just given a flue is unflued for heat's one step before its network's first.
-- Open (the same review, older than the spreading): what a vent, a mouth or a grate drawing down puts
-  into a room is the last part's flow and temperature times the whole second (`Flues.stepNet`), not
-  `FlueGraph.Built.carried`, which the tests hold to a millionth and nothing in the game calls.
+- What a vent, a mouth or a grate drawing down puts into a room is the whole second's: the gas that
+  passed and its smoke (`FlueGraph.Built.passed`) and the heat it carried (`carried`), counted part
+  by part, less what that much gas holds at the room's own temperature (`Flues.let`). It used to be
+  the last part's flow and temperature times the second, wrong for a fire that puffs.
 - A flue network's step is split when its gas would leave a cell faster than the cell holds it
   (`FluidNetwork.turnover`, `FlueGraph.Built.step`, up to 128 parts): past that the mixing clamps and
   heat isn't carried exactly. A damper's loss is set against the grate's and the flue's together:

@@ -144,6 +144,7 @@ public final class StillTests {
         var level = helper.getLevel();
         BlockPos top = helper.absolutePos(ByProductTests.TOP), still = helper.absolutePos(pot);
         ConcordData data = ConcordData.get(level.getServer());
+        LOG.info("coal to pitch test: built at tick {} of the second, at {}", level.getGameTime() % 20, top);
         helper.runAfterDelay(60, () -> {
             dev.concord.block.BeehiveOvenBlockEntity k = helper.getBlockEntity(ByProductTests.TOP);
             k.warm(dev.concord.sim.Coking.IGNITES + 300);

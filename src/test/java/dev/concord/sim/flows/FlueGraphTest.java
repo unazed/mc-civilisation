@@ -197,6 +197,8 @@ class FlueGraphTest {
         int fire = b.firebox.get(FIRE);
         int[] ends = {b.vents.values().iterator().next(), b.mouth.get(FIRE), b.grate.get(FIRE)};
         double given = 0, walls = 0, left = 0, grateOnly = 0, start = held(b);
+        double through = 0, smoked = 0, massAtStart = 0;
+        for (int n : b.cellOf.keySet()) massAtStart += b.net.mass(n);
         for (int s = 0; s < 240; s++) {
             double fireK = 600 + s; // a fire coming up to heat
             b.fire(FIRE, fireK, fuel);
@@ -204,11 +206,22 @@ class FlueGraphTest {
             for (int i = 0; i < 4; i++) {
                 b.step(0.25);
                 for (int p : ends) left += b.carried(p); // nothing, when it's the outside's air coming in
+                // What passed each end, counted the same way: in by the grate, out by the vent and the door's gaps.
+                through += b.passed(ends[2], true)[0] - b.passed(ends[2], false)[0];
+                for (int p : new int[]{ends[0], ends[1]}) {
+                    double[] out = b.passed(p, true);
+                    through -= out[0] - b.passed(p, false)[0];
+                    smoked += out[1];
+                }
                 grateOnly += Math.max(0, b.net.flow(b.grate.get(FIRE))) * 0.25 * cp * (fireK - Fluid.AMBIENT);
             }
             given += b.given(FIRE);
         }
-        double gained = held(b) - start;
+        double gained = held(b) - start, mass = -massAtStart;
+        for (int n : b.cellOf.keySet()) mass += b.net.mass(n);
+        // The gas adds up too: what came in and burnt = what's held more than at the start; and the smoke let out is at most the fuel's.
+        assertEquals(mass, through + fuel * 240, 1e-6 * fuel * 240);
+        assertTrue(smoked > 0.9 * fuel * 240 && smoked <= fuel * 240, "" + smoked);
         System.out.println("fire gave " + given + " J: walls " + walls + ", left " + left + ", held " + gained + "; the grate's air alone " + grateOnly);
         assertTrue(given > 1e5, "" + given);
         assertEquals(given, walls + left + gained, 1e-6 * given);

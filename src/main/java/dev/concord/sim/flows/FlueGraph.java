@@ -127,20 +127,44 @@ public final class FlueGraph {
          * down or a door's gaps let out. Counted part by part, so it holds however a step was split.
          */
         public double carried(int pipe) {
-            Double j = carried.remove(pipe);
-            return j == null ? 0 : j;
+            if (carried == null || pipe >= carried.length) return 0;
+            double j = carried[pipe];
+            carried[pipe] = 0;
+            return j;
         }
 
-        private final Map<Integer, Double> carried = new HashMap<>();
+        /**
+         * The gas that went through a pipe since this was last asked, one way (forward: a to b), and
+         * the smoke in it: {kg, kg of smoke}. With carried, what a vent or a mouth let out over the
+         * whole of a second, not at its last instant.
+         */
+        public double[] passed(int pipe, boolean forward) {
+            if (passed == null || pipe >= carried.length) return new double[2];
+            int i = pipe * 4 + (forward ? 0 : 2);
+            double[] out = {passed[i], passed[i + 1]};
+            passed[i] = passed[i + 1] = 0;
+            return out;
+        }
+
+        /** By pipe: joules carried out; and four each of kg forward, its smoke, kg back, its smoke. */
+        private double[] carried, passed;
 
         private void part(double dt) {
             double[] before = new double[net.nodes()];
             for (int i = 0; i < before.length; i++) before[i] = net.temperature(i);
             net.step(dt);
+            if (carried == null || carried.length != net.pipes()) {
+                carried = new double[net.pipes()];
+                passed = new double[net.pipes() * 4];
+            }
             for (int p = 0; p < net.pipes(); p++) {
                 double f = net.flow(p);
                 if (f == 0) continue;
-                carried.merge(p, Math.abs(f) * dt * net.fluid().specificHeat() * (net.leftAt(p) - net.ambient()), Double::sum);
+                double kg = Math.abs(f) * dt;
+                carried[p] += kg * net.fluid().specificHeat() * (net.leftAt(p) - net.ambient());
+                int i = p * 4 + (f > 0 ? 0 : 2);
+                passed[i] += kg;
+                passed[i + 1] += kg * net.smoke(f > 0 ? net.from(p) : net.to(p));
             }
             for (var e : fuel.entrySet()) {
                 int n = firebox.get(e.getKey());
