@@ -166,6 +166,11 @@ public class JournalScreen extends ShellScreen {
             detail(g, ui, right, on);
         }
 
+        /** An entry's words as written: a "40%" in them is no format. */
+        private static String raw(String key) {
+            return net.minecraft.locale.Language.getInstance().getOrDefault(key);
+        }
+
         private Component name(Journal.Task t) {
             Component what = switch (t.kind()) {
                 case RESEARCH -> Component.translatable("concord.tech." + t.what());
@@ -191,7 +196,7 @@ public class JournalScreen extends ShellScreen {
             int y = top - scroll;
             String why = "concord.journal.entry." + e.id() + ".why";
             if (I18n.exists(why)) {
-                for (String para : I18n.get(why).split("\n")) y = Page.wrapped(g, font, Component.literal(para), x, y, w, WHITE) + 5;
+                for (String para : raw(why).split("\n")) y = Page.wrapped(g, font, Component.literal(para), x, y, w, WHITE) + 5;
                 y += 3;
             }
             if (!e.tasks().isEmpty()) {
@@ -210,7 +215,7 @@ public class JournalScreen extends ShellScreen {
                 y += ROW;
                 for (int i = 1; I18n.exists(todo + i); i++) {
                     g.drawString(font, "-", x, y, DIM);
-                    y = Page.wrapped(g, font, Component.translatable(todo + i), x + 10, y, w - 10, WHITE) + 2;
+                    y = Page.wrapped(g, font, Component.literal(raw(todo + i)), x + 10, y, w - 10, WHITE) + 2;
                 }
             }
             g.disableScissor();
