@@ -19,13 +19,4 @@ public final class Silt {
     public static double settled(double share, double seconds) {
         return Math.max(0, share) * Math.exp(-Math.max(0, seconds) / SETTLES);
     }
-
-    /** Two lots of a fluid mixed: what the whole carries, each share by mass. */
-    public static double[] mixed(double[] held, double heldKg, double[] added, double addedKg) {
-        double a = Math.max(0, heldKg), b = Math.max(0, addedKg), total = a + b;
-        double[] out = new double[Math.max(held.length, added.length)];
-        if (total <= 0) return out;
-        for (int i = 0; i < out.length; i++) out[i] = ((i < held.length ? held[i] : 0) * a + (i < added.length ? added[i] : 0) * b) / total;
-        return out;
-    }
 }

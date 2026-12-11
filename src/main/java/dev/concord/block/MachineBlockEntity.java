@@ -125,11 +125,10 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return fluidSlot() != null && !fluidSlot().plumbed(this);
     }
 
-    public double pour(double litres) {
+    public double pour(dev.concord.sim.flows.Parcel water) {
         FluidSlot slot = fluidSlot();
         if (slot == null) return 0;
-        double in = Math.max(0, Math.min(litres, slot.holds() - slot.held()));
-        slot.add(in);
+        double in = slot.add(water);
         if (in > 0) setChanged();
         return in;
     }

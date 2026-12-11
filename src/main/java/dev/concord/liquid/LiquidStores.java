@@ -2,6 +2,7 @@ package dev.concord.liquid;
 
 import dev.concord.block.TankBlockEntity;
 import dev.concord.sim.flows.Fluid;
+import dev.concord.sim.flows.Parcel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -60,14 +61,10 @@ public final class LiquidStores {
             int open = 0;
             for (BlockPos p : tops.values()) if (level.isRainingAt(p.above())) open++;
             if (open == 0) continue;
-            double held = net.mass(node);
-            double add = dev.concord.sim.flows.Rain.caught(open, dev.concord.settlement.Soils.climate(level, key).rainfall(), 1, full * e.getValue().size() - held);
+            Parcel held = held(n, node);
+            double add = dev.concord.sim.flows.Rain.caught(open, dev.concord.settlement.Soils.climate(level, key).rainfall(), 1, full * e.getValue().size() - held.kg());
             if (add <= 0) continue;
-            double[] sh = new double[fluid == null ? 1 : fluid.shares()];
-            for (int i = 0; i < sh.length; i++) sh[i] = net.share(node, i);
-            net.shares(node, dev.concord.sim.flows.Rain.thinned(sh, held, add));
-            net.temperature(node, dev.concord.sim.flows.Rain.mixed(held, net.temperature(node), add, dev.concord.heat.Heat.ambient(level, key)));
-            net.mass(node, held + add);
+            hold(n, node, held.plus(Parcel.of(n.fluid, add, dev.concord.heat.Heat.ambient(level, key))));
         }
     }
 
@@ -99,84 +96,70 @@ public final class LiquidStores {
         return kg;
     }
 
-    /** Takes so much fresh water from those columns, from each by what it holds; what came (kg). */
-    public static double drawFresh(ServerLevel level, Collection<BlockPos> tanks, double fresh, double kg) {
+    /** What a network's node holds, as a parcel: its fluid, mass, temperature and everything it carries. */
+    static Parcel held(LiquidNet n, int node) {
+        Fluid f = Fluids.get(n.fluid);
+        double[] sh = new double[f == null ? 1 : f.shares()];
+        for (int i = 0; i < sh.length; i++) sh[i] = n.b.net.share(node, i);
+        return new Parcel(n.fluid, n.b.net.mass(node), n.b.net.temperature(node), sh);
+    }
+
+    /** So much of what a node holds, as it left it (a pipe's flow into a machine): the node itself isn't changed. */
+    static Parcel of(LiquidNet n, int node, double kg) {
+        return held(n, node).weighing(kg);
+    }
+
+    /** Makes a node hold a parcel. */
+    private static void hold(LiquidNet n, int node, Parcel p) {
+        Fluid f = Fluids.get(n.fluid);
+        double[] sh = new double[f == null ? 1 : f.shares()];
+        for (int i = 0; i < sh.length; i++) sh[i] = p.share(i);
+        n.b.net.shares(node, sh);
+        n.b.net.temperature(node, p.kelvin());
+        n.b.net.mass(node, p.kg());
+    }
+
+    /** Takes so much fresh water from those columns, from each by what it holds: what came. */
+    public static Parcel drawFresh(ServerLevel level, Collection<BlockPos> tanks, double fresh, double kg) {
         return draw(level, tanks, "water", fresh, kg);
     }
 
-    /** How warm a fluid in those columns is (K, by what each holds; the outside's with none): what a draw of it comes at. */
-    public static double temperature(ServerLevel level, Collection<BlockPos> tanks, String fluid, double fresh) {
-        double held = 0, heat = 0;
-        for (int[] at : nodes(level, tanks, fluid, fresh)) {
-            var net = Liquids.nets(level).get(at[0]).b.net;
-            held += net.mass(at[1]);
-            heat += net.mass(at[1]) * net.temperature(at[1]);
-        }
-        return held <= 0 ? Fluid.AMBIENT : heat / held;
-    }
-
-    /** Takes so much of a fluid from those columns (water: with no more salt than `fresh`), from each by what it holds; what came (kg). */
-    public static double draw(ServerLevel level, Collection<BlockPos> tanks, String fluid, double fresh, double kg) {
+    /**
+     * Takes so much of a fluid from those columns (water: with no more salt than `fresh`; 1 for any),
+     * from each by what it holds: what came, as warm as it was and carrying what it did.
+     */
+    public static Parcel draw(ServerLevel level, Collection<BlockPos> tanks, String fluid, double fresh, double kg) {
         List<int[]> nodes = nodes(level, tanks, fluid, fresh);
         double held = 0;
         for (int[] at : nodes) held += Liquids.nets(level).get(at[0]).b.net.mass(at[1]);
         double share = held <= 0 ? 0 : Math.min(1, Math.max(0, kg) / held);
-        if (share <= 0) return 0;
+        Parcel out = Parcel.none(fluid);
+        if (share <= 0) return out;
         for (int[] at : nodes) {
-            var net = Liquids.nets(level).get(at[0]).b.net;
-            net.mass(at[1], net.mass(at[1]) * (1 - share));
+            LiquidNet n = Liquids.nets(level).get(at[0]);
+            Parcel all = held(n, at[1]), took = all.part(all.kg() * share);
+            out = out.plus(took);
+            n.b.net.mass(at[1], all.kg() - took.kg());
         }
-        return held * share;
+        return out;
     }
 
     /**
-     * Takes so much water from those columns whatever salt it carries, from each by what it holds:
-     * what came (kg) and the salt in it (kg).
+     * Pours a parcel into the tank column a block is part of, as far as it has room: what went in
+     * (kg). The tank's own mixes with it. A tank of another fluid, or none, takes nothing.
      */
-    public static double[] drawBrine(ServerLevel level, Collection<BlockPos> tanks, double kg) {
-        List<int[]> nodes = nodes(level, tanks, "water", 1);
-        double held = 0;
-        for (int[] at : nodes) held += Liquids.nets(level).get(at[0]).b.net.mass(at[1]);
-        double share = held <= 0 ? 0 : Math.min(1, Math.max(0, kg) / held);
-        if (share <= 0) return new double[]{0, 0};
-        Fluid f = Fluids.get("water");
-        int salt = f == null ? -1 : f.share("salt");
-        double salty = 0;
-        for (int[] at : nodes) {
-            var net = Liquids.nets(level).get(at[0]).b.net;
-            double took = net.mass(at[1]) * share;
-            if (salt >= 0) salty += took * net.share(at[1], salt);
-            net.mass(at[1], net.mass(at[1]) - took);
-        }
-        return new double[]{held * share, salty};
-    }
-
-    /**
-     * Pours fresh water into the tank column a block is part of, as far as it has room: what went in
-     * (kg). What the tank carries thins by it. A tank of another liquid, or none, takes nothing.
-     */
-    public static double pourFresh(ServerLevel level, BlockPos tank, double kg, double kelvin) {
-        return pour(level, tank, "water", kg, kelvin, new double[0]);
-    }
-
-    /** As above, of any fluid and carrying what it does (shares of its mass, in the fluid's order): the tank's shares mix with it. */
-    public static double pour(ServerLevel level, BlockPos tank, String fluid, double kg, double kelvin, double[] carried) {
-        Fluid f = Fluids.get(fluid);
+    public static double pour(ServerLevel level, BlockPos tank, Parcel p) {
+        Fluid f = Fluids.get(p.fluid());
         double full = (f == null ? 1000 : f.density()) * TankBlockEntity.VOLUME;
         for (LiquidNet n : Liquids.nets(level)) {
             Integer node = n.tankNode(tank);
             if (node == null) continue;
-            if (!n.fluid.equals(fluid)) return 0;
+            if (!n.fluid.equals(p.fluid())) return 0;
             List<BlockPos> cells = n.columns.get(n.b.cellOf.get(node));
-            var net = n.b.net;
-            double held = net.mass(node), add = Math.max(0, Math.min(kg, full * cells.size() - held));
-            if (add <= 0) return 0;
-            double[] sh = new double[f == null ? 1 : f.shares()];
-            for (int i = 0; i < sh.length; i++) sh[i] = net.share(node, i);
-            net.shares(node, dev.concord.sim.flows.Silt.mixed(sh, held, carried, add));
-            net.temperature(node, dev.concord.sim.flows.Rain.mixed(held, net.temperature(node), add, kelvin));
-            net.mass(node, held + add);
-            return add;
+            Parcel held = held(n, node), in = p.part(full * cells.size() - held.kg());
+            if (in.empty()) return 0;
+            hold(n, node, held.plus(in));
+            return in.kg();
         }
         return 0;
     }

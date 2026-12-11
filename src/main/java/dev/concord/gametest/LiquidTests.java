@@ -304,13 +304,16 @@ public final class LiquidTests {
 
     /**
      * A washing table beside a tank, worked by hand, washes crushed cassiterite: four concentrates in five, a
-     * wolframite in twenty, 5 L an ore, which runs off silty into the tank at its low end.
+     * wolframite in twenty, 5 L an ore, which runs off silty into the tank at its low end, as warm as it went in
+     * (a parcel keeps what's true of it across each crossing).
      */
     @GameTest(template = Build.ROOM, timeoutTicks = 1300)
     public static void aWashingTableWashesOreWithWaterFromATank(GameTestHelper helper) {
         BlockPos tank = new BlockPos(2, 1, 3), table = new BlockPos(3, 1, 3), sump = new BlockPos(3, 1, 2);
         Build.tank(helper, tank, 1000);
         Build.tank(helper, sump, 0);
+        ((dev.concord.block.TankBlockEntity) helper.getBlockEntity(tank)).hold("water", 1000, 350, new double[dev.concord.liquid.Fluids.get("water").shares()]);
+        dev.concord.liquid.Liquids.changed(helper.getLevel(), helper.absolutePos(tank));
         helper.setBlock(table, dev.concord.ConcordRegistry.WASHING_TABLE.get().defaultBlockState()); // facing north: its low end
         dev.concord.block.WashingTableBlockEntity t = helper.getBlockEntity(table);
         t.put(new net.minecraft.world.item.ItemStack(dev.concord.ConcordRegistry.CRUSHED.get("crushed_cassiterite").get(), 20));
@@ -327,6 +330,8 @@ public final class LiquidTests {
             double silt = ((dev.concord.block.TankBlockEntity) helper.getBlockEntity(sump)).shares()[water.share("silt")];
             // 5% as it leaves the table, settling in the sump as it stands.
             Build.between(helper, "silt in the sump", silt, 0.001, 0.05);
+            // 77 °C in the tank: the sump's is well over the outside's 15, less what the open table and the tanks lost.
+            Build.between(helper, "the sump's water (K)", ((dev.concord.block.TankBlockEntity) helper.getBlockEntity(sump)).kelvin(), 320, 350);
             helper.succeed();
         });
     }

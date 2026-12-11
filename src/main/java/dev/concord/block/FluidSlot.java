@@ -1,5 +1,6 @@
 package dev.concord.block;
 
+import dev.concord.sim.flows.Parcel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -23,104 +24,90 @@ public final class FluidSlot {
     public static final double PIPED = 0.5;
     private final String fluid;
     private final double holds;
-    private double held;
+    /** What it holds: one parcel, so what's poured in keeps its warmth and what it carries, and what's taken has them. */
+    private Parcel lot;
     private List<BlockPos> tanks = List.of();
-    private long tanksAt = -1, toppedAt = -1;
+    private long tanksAt = -1, toppedAt = -1, stoodAt = -1;
     private boolean piped;
     /** A pail: the most a worker carries to it at once (L). */
     public static final double PAIL = 10;
-
-    /** What it carries (shares of its mass, in its fluid's order): an output slot's, mixed as it fills. */
-    private double[] shares = new double[0];
-
-    /**
-     * Something a machine gives off goes in (an output slot: a washing table's tailings): mixed with what
-     * it holds, as far as it has room. What doesn't fit runs over and is lost; the litres that did.
-     */
-    public double fill(double litres, double[] carried, double atKelvin) {
-        double in = Math.max(0, Math.min(litres, holds - held));
-        if (in <= 0) return 0;
-        warm(in, atKelvin);
-        shares = dev.concord.sim.flows.Silt.mixed(shares, held, carried, in);
-        held += in;
-        return in;
-    }
-
-    /** An output slot runs into the tank column a block is part of, as far as that has room (its fluid's only); the litres that went. */
-    public double drain(ServerLevel sl, BlockPos tank) {
-        if (held <= 0) return 0;
-        dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(fluid);
-        double density = f == null ? 1000 : f.density();
-        double went = dev.concord.liquid.LiquidStores.pour(sl, tank, fluid, held * density / 1000, kelvin, shares) * 1000 / density;
-        held = Math.max(0, held - went);
-        return went;
-    }
-
-    /** How warm what it holds is (K): what's poured in mixes with it, and it comes to its surroundings in time. */
-    private double kelvin = dev.concord.sim.flows.Fluid.AMBIENT;
-    /** The time over which it comes to within 1/e of its surroundings (s): an open trough's ten minutes. */
+    /** The time over which what it holds comes to within 1/e of its surroundings (s): an open trough's ten minutes. */
     private static final double COOLS = 600;
-
-    public double kelvin() {
-        return kelvin;
-    }
-
-    private void warm(double litres, double atKelvin) {
-        kelvin = held + litres <= 0 ? atKelvin : (kelvin * held + atKelvin * litres) / (held + litres);
-    }
-
-    /** So many seconds stood in surroundings this warm. */
-    public void stand(double ambientKelvin, double seconds) {
-        kelvin = ambientKelvin + (kelvin - ambientKelvin) * Math.exp(-Math.max(0, seconds) / COOLS);
-    }
 
     /** A slot of a fluid (its id in Fluids) holding so many litres. */
     public FluidSlot(String fluid, double holds) {
         this.fluid = fluid;
         this.holds = holds;
+        this.lot = Parcel.none(fluid);
     }
 
     public String fluid() {
         return fluid;
     }
 
+    private double density() {
+        dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(fluid);
+        return f == null ? 1000 : f.density();
+    }
+
     /** The litres it holds, and the most it does. */
     public double held() {
-        return held;
+        return lot.litres(density());
     }
 
     public double holds() {
         return holds;
     }
 
+    /** What it holds, as a parcel. */
+    public Parcel lot() {
+        return lot;
+    }
+
+    /** Pours a parcel in, as far as it has room (the rest runs over and is lost): the litres that went in. */
+    public double add(Parcel p) {
+        if (!p.fluid().equals(fluid)) return 0;
+        Parcel in = p.part(Math.max(0, holds - held()) * density() / 1000);
+        lot = lot.plus(in);
+        return in.litres(density());
+    }
+
+    /** Takes so many litres out (all it has, asked for more): what came, as warm as it was and carrying what it did. */
+    public Parcel take(double litres) {
+        Parcel out = lot.part(Math.max(0, litres) * density() / 1000);
+        lot = lot.less(out.kg());
+        return out;
+    }
+
+    /** An output slot runs into the tank column a block is part of, as far as that has room (its fluid's only); the litres that went. */
+    public double drain(ServerLevel sl, BlockPos tank) {
+        if (lot.empty()) return 0;
+        double went = dev.concord.liquid.LiquidStores.pour(sl, tank, lot);
+        lot = lot.less(went);
+        return went * 1000 / density();
+    }
+
+    /** Stood where its machine is: called as often as liked, it comes toward the outside's temperature once a second by the time since. */
+    public void settle(ServerLevel sl, BlockPos pos) {
+        long now = sl.getGameTime();
+        if (stoodAt >= 0 && now >= stoodAt && now - stoodAt < 20) return;
+        if (stoodAt >= 0 && now > stoodAt && !lot.empty()) {
+            lot = lot.stood(dev.concord.heat.Heat.ambient(sl, pos), Math.min(now - stoodAt, 12000) / 20.0, COOLS);
+        }
+        stoodAt = now;
+    }
+
     /** Short of so many litres, even after filling up: its machine can't start what wants them. */
     public boolean shortOf(MachineBlockEntity machine, double litres) {
         if (litres <= 0) return false;
-        if (held < litres - 1e-9 && machine.getLevel() instanceof ServerLevel sl) {
+        if (held() < litres - 1e-9 && machine.getLevel() instanceof ServerLevel sl) {
             long now = sl.getGameTime();
             if (toppedAt < 0 || now < toppedAt || now - toppedAt >= 20) {
                 toppedAt = now;
                 topUp(sl, machine);
             }
         }
-        return held < litres - 1e-9;
-    }
-
-    /** So many litres used. */
-    public void use(double litres) {
-        held = Math.max(0, held - Math.max(0, litres));
-    }
-
-    /** So many litres poured in (by a pail), as far as it has room. */
-    public void add(double litres) {
-        add(litres, dev.concord.sim.flows.Fluid.AMBIENT);
-    }
-
-    /** So many litres poured in this warm (by a pipe, from a tank), as far as it has room. */
-    public void add(double litres, double atKelvin) {
-        double in = Math.max(0, Math.min(litres, holds - held));
-        warm(in, atKelvin);
-        held += in;
+        return held() < litres - 1e-9;
     }
 
     /** Looks at what's against the machine, at most every ten seconds: tanks, and pipes open toward it. */
@@ -154,23 +141,21 @@ public final class FluidSlot {
 
     /** The litres it wants carried to it now: none while it's plumbed, or still over half full. */
     public double thirst(MachineBlockEntity machine) {
-        return plumbed(machine) || held > holds / 2 ? 0 : holds - held;
+        return plumbed(machine) || held() > holds / 2 ? 0 : holds - held();
     }
 
     private void topUp(ServerLevel sl, MachineBlockEntity machine) {
-        if (held >= holds - 0.01) return;
+        if (held() >= holds - 0.01) return;
         look(sl, machine);
         if (tanks.isEmpty()) return;
-        dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(fluid);
-        double density = f == null ? 1000 : f.density();
-        double at = dev.concord.liquid.LiquidStores.temperature(sl, tanks, fluid, dev.concord.sim.Thirst.FRESH);
-        add(dev.concord.liquid.LiquidStores.draw(sl, tanks, fluid, dev.concord.sim.Thirst.FRESH, (holds - held) * density / 1000) * 1000 / density, at);
+        add(dev.concord.liquid.LiquidStores.draw(sl, tanks, fluid, dev.concord.sim.Thirst.FRESH, (holds - held()) * density() / 1000));
         machine.setChanged();
     }
 
     public void save(CompoundTag tag, String key) {
-        tag.putDouble(key, held);
-        tag.putDouble(key + "_k", kelvin);
+        tag.putDouble(key, held());
+        tag.putDouble(key + "_k", lot.kelvin());
+        double[] shares = lot.shares();
         if (shares.length > 0) {
             long[] bits = new long[shares.length];
             for (int i = 0; i < bits.length; i++) bits[i] = Double.doubleToLongBits(shares[i]);
@@ -179,10 +164,10 @@ public final class FluidSlot {
     }
 
     public void load(CompoundTag tag, String key) {
-        held = Math.max(0, Math.min(holds, tag.getDouble(key)));
-        kelvin = tag.contains(key + "_k") ? tag.getDouble(key + "_k") : dev.concord.sim.flows.Fluid.AMBIENT;
         long[] bits = tag.getLongArray(key + "_shares");
-        shares = new double[bits.length];
+        double[] shares = new double[bits.length];
         for (int i = 0; i < bits.length; i++) shares[i] = Double.longBitsToDouble(bits[i]);
+        lot = new Parcel(fluid, Math.max(0, Math.min(holds, tag.getDouble(key))) * density() / 1000,
+                tag.contains(key + "_k") ? tag.getDouble(key + "_k") : dev.concord.sim.flows.Fluid.AMBIENT, shares);
     }
 }

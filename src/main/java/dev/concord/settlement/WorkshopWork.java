@@ -41,9 +41,9 @@ public final class WorkshopWork extends WorkPlan {
     private BlockPos shop;
     private final ArrayDeque<Fetch> fetches = new ArrayDeque<>();
     private int swings;
-    /** A water task's tank, and the water in the pail (L). */
+    /** A water task's tank, and the water in the pail: as warm as the tank's, carrying what it did. */
     private BlockPos tank;
-    private double pail;
+    private dev.concord.sim.flows.Parcel pail = dev.concord.sim.flows.Parcel.none("water");
 
     @Override
     public Professions.Profession profession() {
@@ -95,7 +95,7 @@ public final class WorkshopWork extends WorkPlan {
         task = null;
         fetches.clear();
         tank = null;
-        pail = 0; // a pail set down is spilt
+        pail = dev.concord.sim.flows.Parcel.none("water"); // a pail set down is spilt
     }
 
     @Override
@@ -125,7 +125,7 @@ public final class WorkshopWork extends WorkPlan {
         // A task under way goes on: the fetch's next stop, or what's in hand into its machine.
         if (task != null) {
             if (!fetches.isEmpty()) return go(Step.FETCH, fetches.peek().at());
-            if (task.kind() == Tasks.Kind.WATER && pail > 0) return go(Step.PUT, Workshops.stand(level, house, pos(task.to())));
+            if (task.kind() == Tasks.Kind.WATER && !pail.empty()) return go(Step.PUT, Workshops.stand(level, house, pos(task.to())));
             if ((task.kind() == Tasks.Kind.FETCH || task.kind() == Tasks.Kind.MOVE) && moving != null && holding(hands, moving) > 0) {
                 return go(Step.PUT, Workshops.stand(level, house, pos(task.to())));
             }
@@ -251,9 +251,10 @@ public final class WorkshopWork extends WorkPlan {
             }
             case FETCH -> {
                 if (task != null && task.kind() == Tasks.Kind.WATER) {
-                    pail = tank == null ? 0 : dev.concord.liquid.LiquidStores.drawFresh(level, List.of(tank), dev.concord.sim.Thirst.FRESH, task.amount());
+                    pail = tank == null ? dev.concord.sim.flows.Parcel.none("water")
+                            : dev.concord.liquid.LiquidStores.drawFresh(level, List.of(tank), dev.concord.sim.Thirst.FRESH, task.amount());
                     hands.gesture();
-                    if (pail <= 0) drop(v);
+                    if (pail.empty()) drop(v);
                     return NEXT;
                 }
                 Fetch f = fetches.poll();

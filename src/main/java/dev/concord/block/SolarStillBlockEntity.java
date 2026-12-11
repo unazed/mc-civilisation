@@ -60,8 +60,10 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
         }
         if (!crusted && !tanks.isEmpty() && SolarStill.room(pan) > 0.5) {
             // The pan's room is for water: sea water's salt comes along with it.
-            double[] got = dev.concord.liquid.LiquidStores.drawBrine(sl, tanks, SolarStill.room(pan) * 1.04);
-            pan = SolarStill.fill(pan, got[0] - got[1], got[1]);
+            // Whatever salt it carries (fresh = 1): the pan takes the parcel's water and its salt apart.
+            dev.concord.sim.flows.Parcel got = dev.concord.liquid.LiquidStores.draw(sl, tanks, "water", 1, SolarStill.room(pan) * 1.04);
+            double salty = got.kg() * got.share(dev.concord.sim.flows.Fluid.WATER.share("salt"));
+            pan = SolarStill.fill(pan, got.kg() - salty, salty);
         }
         BlockPos above = worldPosition.above();
         boolean sky = sl.canSeeSky(above);
@@ -73,7 +75,8 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
         // The distillate into the tank under it.
         BlockPos under = worldPosition.below();
         if (pan.fresh() > 0 && sl.getBlockEntity(under) instanceof TankBlockEntity) {
-            double went = dev.concord.liquid.LiquidStores.pourFresh(sl, under, pan.fresh(), dev.concord.heat.Heat.ambient(sl, worldPosition));
+            double went = dev.concord.liquid.LiquidStores.pour(sl, under,
+                    dev.concord.sim.flows.Parcel.of("water", pan.fresh(), dev.concord.heat.Heat.ambient(sl, worldPosition)));
             pan = new SolarStill.State(pan.water(), pan.salt(), pan.crust(), pan.fresh() - went);
         }
         // The crust, a kilogram an item.

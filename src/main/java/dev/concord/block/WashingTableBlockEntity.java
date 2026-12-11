@@ -175,9 +175,8 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         if (drainedAt < 0 || time < drainedAt || time - drainedAt >= 20) {
             drainedAt = time;
             // Its water keeps the warmth it came with, less what an open table loses standing.
-            double ambient = dev.concord.heat.Heat.ambient(sl, worldPosition);
-            water.stand(ambient, 1);
-            tailings.stand(ambient, 1);
+            water.settle(sl, worldPosition);
+            tailings.settle(sl, worldPosition);
             BlockPos sump = worldPosition.relative(getBlockState().getValue(WashingTableBlock.FACING));
             if (tailings.held() > 0 && sl.getBlockEntity(sump) instanceof TankBlockEntity && tailings.drain(sl, sump) > 0) setChanged();
         }
@@ -209,17 +208,18 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         if (now.progress() == was.progress() && now.in() == was.in()) return;
         String inId = r.inputs().get(0).item();
         int used = was.in() - now.in();
-        water.use(was.litres() - now.litres());
-        // What it gives off, a batch's worth each: full, the rest runs over the floor.
+        dev.concord.sim.flows.Parcel spent = water.take(was.litres() - now.litres());
+        if (spent.empty()) spent = water.lot(); // a batch's water was taken as it began: what runs off is like what's in the tray
+        // What it gives off, a batch's worth each: the water it used, with what the washing put in it. Full, the rest runs over the floor.
         int batches = spec.in() <= 0 ? 0 : used / spec.in();
         for (Recipe.Outflow o : r.fluidsOut()) {
             if (batches <= 0 || !o.fluid().equals(tailings.fluid())) continue;
             dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(o.fluid());
-            double[] carried = new double[f == null ? 1 : f.shares()];
-            if (f != null) o.carries().forEach((what, share) -> {
-                if (f.share(what) >= 0) carried[f.share(what)] = share;
-            });
-            tailings.fill(o.litres() * batches, carried, water.kelvin());
+            dev.concord.sim.flows.Parcel off = spent.weighing(o.litres() * batches * (f == null ? 1000 : f.density()) / 1000);
+            if (f != null) for (var c : o.carries().entrySet()) {
+                if (f.share(c.getKey()) >= 0) off = off.carrying(f.share(c.getKey()), c.getValue(), f.shares());
+            }
+            tailings.add(off);
         }
         hold(IN, Planting.item(inId), now.in());
         BlockPos shop = workshop();

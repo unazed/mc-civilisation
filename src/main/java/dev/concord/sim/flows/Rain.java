@@ -20,19 +20,4 @@ public final class Rain {
         double fell = KG_A_SECOND * Math.max(0, squareMetres) * Math.max(0, Math.min(1, rainfall)) * Math.max(0, seconds);
         return Math.max(0, Math.min(fell, room));
     }
-
-    /** What a tank's water carries once so much fresh water is added to what it held: each share thinned alike. */
-    public static double[] thinned(double[] shares, double held, double added) {
-        double[] out = shares.clone();
-        double total = Math.max(0, held) + Math.max(0, added);
-        if (total <= 0) return out;
-        for (int i = 0; i < out.length; i++) out[i] = out[i] * Math.max(0, held) / total;
-        return out;
-    }
-
-    /** Two lots of water mixed: the temperature of the whole (K). */
-    public static double mixed(double held, double kelvin, double added, double addedKelvin) {
-        double total = Math.max(0, held) + Math.max(0, added);
-        return total <= 0 ? addedKelvin : (Math.max(0, held) * kelvin + Math.max(0, added) * addedKelvin) / total;
-    }
 }

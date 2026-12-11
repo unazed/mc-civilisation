@@ -325,6 +325,24 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   (`Barrels.stack`, `kgIn`), so it doesn't stack with full ones and is for putting back on a stand by hand. Game test:
   `LiquidTests.aBarrelStandFillsAndEmptiesBarrels`.
 
+## Parcels: what crosses between systems (the owner's rule, 2026-12-11)
+
+- `sim/flows/Parcel` (tested): so much of a fluid with everything true of it (fluid, kg, K, what it
+  carries), never changed, with `plus` (mix, all by mass), `part` / `less` (split), `weighing`,
+  `carrying`, `stood`. **Anything that takes fluid out of one system or puts it into another passes
+  a Parcel, never a bare number**: a crossing that passes kilograms has dropped the temperature and
+  the shares (a washing table's water once came out at the outside's temperature). A new property
+  of a fluid is a field there.
+- The crossings: `LiquidStores.draw` / `drawFresh` give one and `pour` takes one (the node's own via
+  `held` / `hold`, also how rain mixes in); a machine's `FluidSlot` holds one (`add`, `take`, `lot`,
+  `drain`; it comes to the outside's temperature over ten minutes, `settle`); a pipe run into a slot
+  is `LiquidStores.of` the node; a worker's pail is one (`Machine.pour`); the solar still takes one
+  and reads its salt; a washing table's run-off is the parcel it took, `carrying` its silt.
+- Not parcels, on purpose: a barrel (an item: a good in a stockpile is at the outside's temperature
+  and its liquids carry nothing), drinking (only the kilograms matter), and the ports inside a
+  network's own step (boiler, condenser, still, gasholder: boundary conditions the solver holds, with
+  their own temperature and shares).
+
 ## Silt (2026-12-11)
 
 - Water carries silt as it does salt and ammonia (`Fluid.WATER`, `water.json`; rules in
@@ -333,7 +351,6 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   settles out, falling to 1/e every two minutes (`LiquidStores.settle`, each second; softened from
   hours); in pipes it stays. So a sump its water waits in gives clean water back. Tanks saved before
   have two shares, read as no silt: no fresh world.
-- `LiquidStores.pour` puts any fluid into a tank with what it carries (the still's `pourFresh` is it).
 
 ## Fluids in JEI (2026-12-11)
 
@@ -371,8 +388,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 - `SolarStillBlock(Entity)`, Plumbing; rules in `sim/flows/SolarStill` (tested). A square metre of pan
   under glass, a second at a time: it tops its pan (20 L) up from the water tanks against its four
-  sides, salt and all (`LiquidStores.drawBrine`); the sun moves water from the pan to its distillate
-  (it keeps 10 L); the distillate runs into the tank under it (`LiquidStores.pourFresh`, which thins
+  sides, salt and all (`LiquidStores.draw`, any salt: a parcel); the sun moves water from the pan to its distillate
+  (it keeps 10 L); the distillate runs into the tank under it (`LiquidStores.pour`, which thins
   what that tank carries). No pipes join it: tanks beside and under it do the plumbing.
 - It gives 2 L a game hour at noon in a temperate place, by the sun's height (a sine over the day),
   the place's warmth (half in the cold to 1.75 in a desert) and the sky: a fifth under rain, nothing

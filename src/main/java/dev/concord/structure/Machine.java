@@ -59,8 +59,8 @@ public interface Machine {
         return false;
     }
 
-    /** Pours so many litres of water in by hand; what went in. */
-    default double pour(double litres) {
+    /** Pours a pail of water in by hand; the litres that went in. */
+    default double pour(dev.concord.sim.flows.Parcel water) {
         return 0;
     }
 
