@@ -355,7 +355,10 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   only if it's piped by itself: steam is, so water and steam are two entries joined by "Boils to" /
   "Condenses to" (with the temperature at 1 atm); tar's and the oils' vapours aren't, so they have
   none. What a stream carries is named for what it is, never its state (a gas carries "water", not
-  steam): a page's temperatures say what state it's in.
+  steam): a page's temperatures say what state it's in. And a mixture has no
+  name of its own (no "liquor", "raw gas", "tailings", "brine" in anything the player reads): it's
+  the fluid and what it carries, "water with ammonia", "Water, 3.5% salt". Carrying is mixing, never
+  a reaction: reactions happen in machines, not pipes.
 - **Formulas** (`sim/Formulas`, tested): fluids, things carried (silt is ground gangue, SiO₂), and
   items by id (minerals, a few made things and vanilla metals). `mixed` joins a fluid's with what it
   carries ("H₂O + NaCl"). Items show theirs in yellow under the name (`ConcordClient.onItemTooltip`),
