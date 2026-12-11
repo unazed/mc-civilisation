@@ -101,7 +101,7 @@ public final class LiquidStores {
         Fluid f = Fluids.get(n.fluid);
         double[] sh = new double[f == null ? 1 : f.shares()];
         for (int i = 0; i < sh.length; i++) sh[i] = n.b.net.share(node, i);
-        return new Parcel(n.fluid, n.b.net.mass(node), n.b.net.temperature(node), sh);
+        return new Parcel(n.fluid, n.b.net.mass(node), n.b.net.temperature(node), n.b.net.gauge(node) + Fluid.ATMOSPHERE, sh);
     }
 
     /** What the pipe at a block holds where it reads (its junction: mass, temperature, shares); null if it's in no network. */

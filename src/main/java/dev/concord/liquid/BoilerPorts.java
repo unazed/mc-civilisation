@@ -32,8 +32,9 @@ final class BoilerPorts {
                 if (!on) continue;
                 int from = net.from(out);
                 net.gauge(from, drum.pressureAt(at));
-                net.holdTemperature(from, Math.min(drum.drum().kelvin(), dev.concord.sim.flows.Boiler.BOILS - 1));
-                net.shares(from, drum.blownShares());
+                dev.concord.sim.flows.Parcel leaves = drum.blown();
+                net.holdTemperature(from, leaves.kelvin());
+                net.shares(from, leaves.shares());
                 net.displacement(out, Math.min(dev.concord.steam.BlowdownValveBlock.MOST, drum.blowable() / LiquidSteps.DT), EnginePorts.STIFFNESS, 1e-3);
                 continue;
             }
@@ -51,6 +52,7 @@ final class BoilerPorts {
                 net.valve(link, b.feeding() ? 1 : 0);
             } else {
                 net.holdTemperature(reservoir, b.drum().kelvin());
+                net.shares(reservoir, b.steamShares());
                 net.valve(link, b.drum().gauge() > 0 ? 1 : 0);
                 // No more a tick than the drum still holds: its step is once a second, and the pipes
                 // drawing freely at its pressure all that second made steam it never had. Shut as
@@ -77,7 +79,7 @@ final class BoilerPorts {
             double kg = Math.max(0, net.flow(e.getValue()[1])) * LiquidSteps.DT;
             if (port.feedValve()) {
                 if (kg > 0) b.fed(LiquidStores.of(n, e.getValue()[0], kg));
-            } else b.drew(kg);
+            } else if (kg > 0) b.drew(LiquidStores.of(n, net.from(e.getValue()[1]), kg));
         }
     }
 }

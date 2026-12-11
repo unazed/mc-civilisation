@@ -205,10 +205,11 @@ public final class Condensers {
     }
 
     private static void tick(ServerLevel level, Unit u, long now) {
-        double steam = 0, drained = 0, gas = 0, gasK = 0, tar = 0, nh3 = 0, wv = 0;
+        double steam = 0, steamNh3 = 0, drained = 0, gas = 0, gasK = 0, tar = 0, nh3 = 0, wv = 0;
         for (long c : u.shape.shells()) {
             if (level.getBlockEntity(pos(c)) instanceof CondenserBlockEntity be) {
                 steam += be.took(now);
+                steamNh3 += be.tookAmmonia(now);
                 double g = be.tookGas(now);
                 gas += g;
                 gasK += g * be.gasKelvin();
@@ -237,7 +238,11 @@ public final class Condensers {
                     gas > 0 ? new double[]{tar / gas, nh3 / gas, wv / gas} : new double[3], drained, in, boxes, water, wi);
             return;
         }
+        // What its hotwells gave took its share of the ammonia in the water; what the steam brought comes down into it.
+        double had = u.state.water > 1e-9 ? u.state.ammonia / u.state.water : 0;
+        u.state.ammonia = Math.max(0, u.state.ammonia - Math.min(u.state.water, Math.max(0, drained) * DT) * had);
         Condenser.Step st = Condenser.step(u.shells(), u.hotwells(), u.state, steam, in, drained, DT);
+        u.state.ammonia = Math.min(u.state.water, u.state.ammonia + steamNh3 * DT);
         double wo = 0;
         for (int i = 0; i < in.length; i++) {
             boxes.get(i).heat(st.watts()[i], st.outKelvin()[i], now);

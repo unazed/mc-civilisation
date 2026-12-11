@@ -11,5 +11,12 @@
     "silt"
   ],
   "boils": 100,
-  "freezes": 0
+  "freezes": 0,
+  "boils_into": "steam",
+  "boiling_curve": "water",
+  "latent": 2257000,
+  "boils_off": [
+    "ammonia"
+  ],
+  "volatility": 10
 }

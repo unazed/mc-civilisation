@@ -62,6 +62,8 @@ final class LiquidNet {
     /** Its steam pipes' walls (SteamWalls), worked out once a build; and what they condensed this tick (kg/s), for its traps. */
     SteamWalls.Walls walls;
     double condensing;
+    /** The ammonia in that (kg/s): its traps' water carries it. */
+    double condensingAmmonia;
 
     /** A real tank's node at a block (not a channel run's, which the network keeps as one too), or null. */
     Integer tankNode(BlockPos pos) {

@@ -52,7 +52,7 @@ public final class BoilerView {
         // 13 on: what its water carries (% of it), in the order water's carried things are.
         int carries = dev.concord.sim.flows.Fluid.WATER.carries().size();
         for (int i = 0; i < carries; i++) {
-            nums.add(i < d.carried.length && d.water() > 1e-6 ? (float) (100 * d.carried[i] / (d.water() + d.solids())) : 0f);
+            nums.add((float) (100 * b.water().share(i)));
         }
         float[][] h = b.history();
         List<HeatReadingPayload.Series> series = new ArrayList<>();

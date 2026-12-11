@@ -29,10 +29,18 @@ public class CondenserBlockEntity extends BlockEntity {
         return new Feed(false, BoilerPortBlockEntity.MOST, 0, Boilers.STEAM_FALLBACK, null);
     }
 
-    /** After a network's step: the steam that came in this tick (kg/s). */
-    public void took(double kgPerSecond, long now) {
+    /** After a network's step: the steam that came in this tick (kg/s), and the share of it that's ammonia. */
+    public void took(double kgPerSecond, double ammonia, long now) {
         took = Math.max(0, kgPerSecond);
+        steamAmmonia = Math.max(0, Math.min(1, ammonia));
         at = now;
+    }
+
+    private double steamAmmonia;
+
+    /** The ammonia in that steam (kg/s). */
+    double tookAmmonia(long now) {
+        return took(now) * steamAmmonia;
     }
 
     /** The steam in this tick or the last (kg/s). */

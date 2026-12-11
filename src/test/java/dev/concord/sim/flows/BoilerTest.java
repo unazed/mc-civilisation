@@ -205,8 +205,5 @@ class BoilerTest {
         assertEquals(0.75, Boiler.scale(0.15), 1e-9);
         assertEquals(0.5, Boiler.scale(0.25), 1e-9);
         assertEquals(0.5, Boiler.scale(1), 1e-9);
-        // Water at 150 °C let out to the air: about a tenth flashes.
-        assertEquals(0.093, Boiler.flash(Boiler.ZERO + 150), 0.003);
-        assertEquals(0, Boiler.flash(Boiler.ZERO + 80), 1e-9);
     }
 }

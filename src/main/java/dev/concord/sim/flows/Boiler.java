@@ -45,14 +45,6 @@ public final class Boiler {
         return Math.max(FOULED, 1 - (1 - FOULED) * (share - FOULS) / (FOULEST - FOULS));
     }
 
-    /**
-     * The share of water let out of a drum this hot (K) that flashes to steam at the outside's
-     * pressure: its heat over the boil, over the heat of boiling. The rest leaves as water at the boil.
-     */
-    public static double flash(double kelvin) {
-        return Math.max(0, Math.min(0.9, WATER_HEAT * (kelvin - BOILS) / latent(BOILS)));
-    }
-
     /** The safety valve's settings (Pa over the outside): least, step, most, and where it starts. */
     public static final double VALVE_LEAST = 1e5, VALVE_STEP = 5e4, VALVE_MOST = 6e5, VALVE_SET = 3e5;
 
@@ -115,6 +107,25 @@ public final class Boiler {
          */
         public double[] carried = new double[0];
 
+        /**
+         * What its water carries that boils off with its steam (kg each, in the same order): fed in,
+         * and gone as the steam goes, which is stronger in it than the water (Phase.vapourShare).
+         */
+        public double[] vapours = new double[0];
+
+        /** So much more of what boils off in its water (kg each). */
+        public void absorb(double[] kg) {
+            if (kg.length > vapours.length) vapours = java.util.Arrays.copyOf(vapours, kg.length);
+            for (int i = 0; i < kg.length; i++) vapours[i] += Math.max(0, kg[i]);
+        }
+
+        /** All of that (kg). */
+        public double volatiles() {
+            double all = 0;
+            for (double c : vapours) all += c;
+            return all;
+        }
+
         /** So much more carried in its water (kg each): what its feed brought. */
         public void dissolve(double[] kg) {
             if (kg.length > carried.length) carried = java.util.Arrays.copyOf(carried, kg.length);
@@ -138,6 +149,7 @@ public final class Boiler {
             double water = water(), m = Math.max(0, Math.min(kg, water));
             if (m <= 0) return 0;
             for (int i = 0; i < carried.length; i++) carried[i] *= 1 - m / water;
+            for (int i = 0; i < vapours.length; i++) vapours[i] *= 1 - m / water;
             heat -= m * WATER_HEAT * (kelvin - ZERO);
             mass -= m;
             settle();

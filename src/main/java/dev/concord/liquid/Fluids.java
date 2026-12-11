@@ -45,12 +45,20 @@ public final class Fluids {
                 Fluid f = gas ? Fluid.gas(id, num(m, "gas_constant"), num(m, "viscosity"), num(m, "specific_heat"), carries)
                         : Fluid.liquid(id, num(m, "density"), num(m, "viscosity"), num(m, "specific_heat"), num(m, "bulk_modulus"), carries,
                         opt(m, "boils") + 273.15, opt(m, "freezes") + 273.15);
+                // How it boils (sim/flows/Phase): what into, by which curve, the heat it takes, and what goes over with the vapour.
+                if (m.get("boils_into") instanceof String vapour) {
+                    List<String> off = new java.util.ArrayList<>();
+                    if (m.get("boils_off") instanceof List<?> l) for (Object o : l) off.add(String.valueOf(o));
+                    f = f.with(new dev.concord.sim.flows.Phase(id, vapour, m.get("boiling_curve") instanceof String c ? c : "", num(m, "latent"), off,
+                            m.get("volatility") instanceof Number v ? v.doubleValue() : 1));
+                }
                 out.put(id, f);
             } catch (Exception ex) {
                 LOGGER.warn("Concord: fluid {} can't be read: {}", loc, ex.getMessage());
             }
         });
         byId = Map.copyOf(out);
+        Fluid.know(byId.values());
     }
 
     private static double num(Map<?, ?> m, String key) {

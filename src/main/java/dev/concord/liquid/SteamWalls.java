@@ -54,11 +54,14 @@ final class SteamWalls {
         var net = n.b.net;
         double[] none = new double[1];
         n.condensing = 0;
+        n.condensingAmmonia = 0;
+        int ammonia = Math.max(0, Fluid.STEAM.share("ammonia"));
         w.area.forEach((node, area) -> {
             double t = net.temperature(node);
             double[] l = SteamWall.loss(t, net.gauge(node) + Fluid.ATMOSPHERE, w.air.get(node), area);
             if (l[1] > 0) {
                 n.condensing += l[1];
+                n.condensingAmmonia += l[1] * net.share(node, ammonia);
                 net.heat(node, 0);
                 net.source(node, -l[1], t, none);
             } else {

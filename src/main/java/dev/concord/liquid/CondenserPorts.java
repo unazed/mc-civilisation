@@ -61,6 +61,15 @@ final class CondenserPorts {
                 double rate = water ? share(level, at) : 0;
                 net.valve(link, rate > 0 ? 1 : 0);
                 net.holdTemperature(net.from(link), TRAP_KELVIN);
+                // What the walls condensed carries what that steam did.
+                LiquidNet main = water ? main(level, at) : null;
+                Fluid wf = Fluids.get(n.fluid);
+                int am = wf == null ? -1 : wf.share("ammonia");
+                if (am >= 0) {
+                    double[] sh = new double[wf.shares()];
+                    if (main != null && main.condensing > 0) sh[am] = Math.max(0, Math.min(1, main.condensingAmmonia / main.condensing));
+                    net.shares(net.from(link), sh);
+                }
                 // Pushed out by the steam behind it.
                 net.displacement(link, rate, Pumping.STIFFNESS, Pumping.RELIEF);
             }
@@ -79,7 +88,7 @@ final class CondenserPorts {
         for (var e : n.b.feed.entrySet()) {
             var be = level.getBlockEntity(BlockPos.of(e.getKey()));
             double flow = Math.max(0, net.flow(e.getValue()[1]));
-            if (be instanceof CondenserBlockEntity c && n.steam()) c.took(flow, now);
+            if (be instanceof CondenserBlockEntity c && n.steam()) c.took(flow, net.share(e.getValue()[0], Math.max(0, Fluid.STEAM.share("ammonia"))), now);
             else if (be instanceof CondenserBlockEntity c && Fluid.COAL_GAS.name().equals(n.fluid)) {
                 int node = e.getValue()[0];
                 c.tookGas(flow, net.temperature(node), net.share(node, 0), net.share(node, 1), net.share(node, 2), now);

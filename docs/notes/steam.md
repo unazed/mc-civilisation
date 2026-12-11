@@ -56,13 +56,15 @@ optional protection. Numbers are placeholders.
 
 ## Scale and blowdown (the owner's yes, 2026-12-11)
 
-- One fact for anything a liquid carries: does it go off with the vapour or stay (`Fluid.boilsOff`:
-  ammonia goes; salt, silt and anything not named stay). Every evaporator asks that, so there's no
-  rule a chemical. A new carried thing is a name there or it isn't.
+- One fact for anything a liquid carries: does it go off with the vapour or stay (`Fluid.boilsOff`,
+  from its `Phase`'s data: ammonia goes; salt, silt and anything not named stay). Every evaporator
+  asks that, so there's no rule a chemical.
 - The drum keeps what stays (`Drum.carried`, kg each in the order of water's carried things; saved):
   a feed valve takes a parcel (`BoilerBlockEntity.fed`), its water into the drum's mass and what it
   carries into that. Steam leaves it, so the water gets stronger (`Drum.fouling`, a share of the
-  water with it). What boils off is gone with the steam, which carries nothing.
+  water with it). What boils off is kept apart (`Drum.vapours`) and leaves with the steam, which is ten
+  times as strong in it as the water (`steamShares`; liquids.md, the parcel's physics): out of a steam
+  valve into the pipes, or to the air by the safety valve.
 - Scale (`Boiler.scale`, softened): nothing to 5%, then less of a fire's heat crosses the plate, down
   to half at 25%. It's the shell's contact with what touches it (`HeatBody.contact`), so the fire
   stays hotter and its heat goes up the flue: nothing's lost from the sums. Never a burst. Sea water
@@ -70,7 +72,7 @@ optional protection. Numbers are placeholders.
 - The blowdown valve (`BlowdownValveBlock`, plate; optional, Steam tech; the wrench opens and shuts
   it): open and under the water (`wet`) it's a source of water in the pipes (`BoilerPorts`), up to
   0.5 kg/s at the drum's pressure there, into a pipe or over the ground. What leaves is no hotter
-  than the boil: the share that flashes (`Boiler.flash`, a tenth at 150 °C) is gone as steam, and the
+  than the boil: the share that flashes (the parcel's own sum, a tenth at 150 °C) is gone as steam, and the
   water carries the drum's solids, stronger for it. The drum loses that water, its heat and its share
   of what it carries (`Drum.blow`).
 - Seen: the screen's water gauge names what it carries (its formula, and a line each from 0.05%),

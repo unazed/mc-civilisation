@@ -357,6 +357,45 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   holds at a set state (an oven's offtake, a condenser's hotwell and outlet, a trap: the machine's
   own temperature and shares, set each tick).
 
+## The parcel is where a fluid's physics is done (the owner's rule, 2026-12-11)
+
+Agreed with the owner: **the parcel is the source of truth for reactions and for what the
+simulation conserves.** The rules live in the fluid's data; the parcel enforces them for the state
+it's in; a machine says what it does to a parcel and takes what comes back, and never does the sums.
+
+- A parcel is a whole state: fluid, kg, K, **Pa (absolute)**, what it carries. Pressure is a field
+  because a gas isn't described without it (the owner's point); a liquid's hardly matters.
+- The rules: `sim/flows/Phase` on both fluids of a pair (`Fluid.phase`; water and steam stay two
+  fluids, linked): what it boils into, the curve ("water": the steam tables' fit), the heat of
+  boiling at one atmosphere, what it carries that goes over with the vapour (`boilsOff`: ammonia; the
+  rest stays), and how much stronger the vapour is in that (`volatility`, 10). In `water.json`:
+  `boils_into`, `boiling_curve`, `latent`, `boils_off`, `volatility`. `Fluid.of(name)` finds a fluid
+  for a parcel (built-in, and what `liquid/Fluids` read).
+- The operations, each giving parcels that hold between them the mass, every carried thing and the
+  heat that went in (`Parcel.enthalpy`; `ParcelTest.balanced` checks all three for each):
+  - `plus`, `part`, `less`: mix and split. Two fluids don't mix: an error (see below).
+  - `heated(J)` / `cooled(J)` give a `Change(liquid, vapour)`: a liquid warms to where it boils
+    under its pressure and the rest boils it, the vapour taking what boils off; a vapour cools to
+    there and condenses, the liquid carrying what it did. Boiled dry, what stays is all that's left.
+  - `at(Pa)`: let to another pressure through a valve, nothing done. Hot water let down then
+    `heated(0)` flashes by its own heat: there's no flash of its own (the owner's point).
+  - `expanded(Pa, efficiency)` gives `Worked(left, J)`: a gas through an engine cools by exactly the
+    work it did. Not used yet (the engine's next).
+  - `stood`: left standing (cooling to its surroundings; silt's settling is to move here).
+- Heat is counted so it's the same whichever way a state was reached: the heat of boiling at a
+  temperature is the one-atmosphere figure less what the liquid's greater heat took getting there
+  (Kirchhoff). 2148 kJ/kg at 150 °C against the tables' 2114 and the drum's own Watson fit's 2090:
+  the drum moving onto parcels will shift its numbers a few per cent.
+- On it so far: a blowdown valve's flash (`BoilerBlockEntity.blown`), and ammonia from a drum's
+  water to its steam (`Drum.vapours`, `steamShares`, the phase's volatility), along the pipes (steam
+  carries ammonia), into a condenser's hotwell and a steam trap's water.
+  `SteamTests`: 1% in a drum's water gives steam a tenth ammonia; 2% in 50 kg/h of steam is 5 g in the hotwell in 18 s.
+- To come, agreed: the engine cooling its steam by its work (`expanded`); a pipe refusing another
+  fluid says so on the gauge and in the log (mixing stays an error, but a rule between two fluids in
+  the data could later make it a reaction: nothing that calls `plus` would change); `react`; then,
+  one at a time with before-and-after numbers, the solar still, the worm, the gas cooler, and last
+  the boiler's drum. Solids stay items.
+
 ## Silt (2026-12-11)
 
 - Water carries silt as it does salt and ammonia (`Fluid.WATER`, `water.json`; rules in

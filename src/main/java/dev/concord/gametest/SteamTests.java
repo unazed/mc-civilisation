@@ -58,6 +58,8 @@ public final class SteamTests {
     /**
      * Steam in pipes: a hollow boiler with 300 kg of water at 150 °C, a steam valve in its roof and a
      * pipe up from it open to the air. The drum blows steam out through it, and cools as it does.
+     * Its water has 3 kg of ammonia in it (1%): the steam leaving is far stronger in it, so it goes
+     * out of the drum faster than the water does.
      */
     @GameTest(template = Build.ROOM, timeoutTicks = 400)
     public static void aBoilerBlowsSteamThroughAnOpenPipe(GameTestHelper helper) {
@@ -77,8 +79,14 @@ public final class SteamTests {
             d.fill(300, 273.15 + 100);
             d.heat += (300 * dev.concord.sim.flows.Boiler.WATER_HEAT + d.metal) * 50;
             d.settle();
+            d.absorb(new double[]{0, 3, 0});
             was[0] = d.mass;
             was[1] = d.gauge();
+        });
+        double[] strongest = new double[1];
+        Build.eachTick(helper, () -> {
+            var in = dev.concord.liquid.LiquidStores.at(helper.getLevel(), helper.absolutePos(pipe));
+            if (in != null) strongest[0] = Math.max(strongest[0], in.share(0));
         });
         helper.runAfterDelay(240, () -> {
             if (!b.formed()) helper.fail("not formed: " + (b.shape() == null ? "no shape" : b.shape().problems()));
@@ -86,6 +94,9 @@ public final class SteamTests {
             double gone = was[0] - b.drum().mass;
             Build.between(helper, "steam blown out in 10 s (kg; 14 on 2026-12-05)", gone, 5, 40);
             if (b.drum().gauge() >= was[1]) helper.fail("its pressure didn't fall as it blew: " + b.drum().gauge() + " Pa");
+            // 1% in the water: about a tenth of the steam at first, so a kilogram or two of the 3 has gone with 5 to 40 kg of steam.
+            Build.between(helper, "the ammonia share of the steam in the pipe, at most", strongest[0], 0.04, 0.12);
+            Build.between(helper, "ammonia left in the drum (kg)", b.drum().volatiles(), 0.3, 2.7);
             helper.succeed();
         });
     }
@@ -195,6 +206,7 @@ public final class SteamTests {
         w.set("water", 0.5, 100e3, 15);
         dev.concord.block.FeedBlockEntity s = helper.getBlockEntity(steam);
         s.set("steam", 50 / 3600.0, 600e3, 170);
+        s.carry("ammonia", 0.02); // what it carries comes down into the hotwell with it
         var level = helper.getLevel();
         helper.runAfterDelay(360, () -> {
             var u = dev.concord.steam.Condensers.at(level, helper.absolutePos(shell));
@@ -204,6 +216,8 @@ public final class SteamTests {
             Build.between(helper, "steam condensed (kg/h)", u.condensed * 3600, 45, 55);
             Build.between(helper, "cooling water through (kg/s)", u.water, 0.3, 0.6);
             Build.between(helper, "cooling water warmed (K)", u.waterOut - u.waterIn, 5, 40);
+            // 2% of the steam is ammonia: 18 s at 50 kg/h is a quarter of a kilogram of steam, 5 g of ammonia.
+            Build.between(helper, "ammonia come down into its hotwell (g)", u.state.ammonia * 1000, 4, 6);
             helper.succeed();
         });
     }
