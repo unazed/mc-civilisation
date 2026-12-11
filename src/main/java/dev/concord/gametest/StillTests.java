@@ -156,7 +156,7 @@ public final class StillTests {
         double[] coked = {0};
         int[] seconds = new int[5];
         double[] seen = new double[4];
-        helper.onEachTick(() -> {
+        Build.eachTick(helper, () -> {
             if (level.getGameTime() % 20 != 0 || stage[0] > 3) return;
             seconds[stage[0]]++;
             dev.concord.block.BeehiveOvenBlockEntity k = helper.getBlockEntity(ByProductTests.TOP);
@@ -252,8 +252,9 @@ public final class StillTests {
         BlockPos still = helper.absolutePos(POT);
         double barrel = dev.concord.sim.JournalFigures.BARREL_OF_TAR;
         helper.<TarStillBlockEntity>getBlockEntity(POT).charge(true);
+        TickWatch watch = Boolean.getBoolean("concord.stress") ? TickWatch.start(helper, "tar", 6000) : null;
         int[] stage = {0}, seconds = new int[2]; // 0 charging, 1 running, 2 run; seconds in each
-        helper.onEachTick(() -> {
+        Build.eachTick(helper, () -> {
             if (level.getGameTime() % 20 != 0 || stage[0] > 1) return;
             TarStillBlockEntity t = helper.getBlockEntity(POT);
             dev.concord.block.FireboxBlockEntity box = helper.getBlockEntity(FIRE);
@@ -275,6 +276,7 @@ public final class StillTests {
                 helper.fail(String.format("not yet: stage %d (charging %d s, running %d s), charged %.1f kg, left %.1f kg, pot %.0f °C, head %.0f °C, %.1f kW",
                         stage[0], seconds[0], seconds[1], t.batch().charge, t.batch().left(), t.batch().kelvin - 273.15, t.batch().head(), t.heat() / 1000));
             }
+            if (watch != null) watch.stop();
             LOG.info("barrel run test: {} kg charged in {} s, run in {} s, {} kg of pitch left", String.format("%.1f", t.batch().charge), seconds[0], seconds[1], String.format("%.1f", t.batch().left()));
             Measured.record("still.barrel.seconds", seconds[0] + seconds[1]);
             // About half a charge is pitch (the boiling curve's end).

@@ -135,7 +135,7 @@ public final class ByProductTests {
             String why = Beehives.light(level, data, top);
             if (why != null) helper.fail("it wouldn't light: " + why);
         });
-        helper.onEachTick(() -> {
+        Build.eachTick(helper, () -> {
             BeehiveOvenBlockEntity k = helper.getBlockEntity(TOP);
             if (level.getGameTime() % 20 != 0 || k.burn().phase != Coking.Phase.BURNING) return;
             second[0]++;

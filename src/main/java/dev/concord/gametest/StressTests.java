@@ -562,7 +562,7 @@ public final class StressTests {
         double[] total = {0};
         TickSchedule.measure(true);
         spark(level, ("spark profiler start " + System.getProperty("concord.stressSparkArgs", "")).trim()); // -PstressSparkArgs="--only-ticks-over 10"
-        helper.onEachTick(() -> {
+        Build.eachTick(helper, () -> {
             long now = System.nanoTime();
             if (last[0] != 0 && n[0] < tick.length) tick[n[0]++] = now - last[0];
             last[0] = now;

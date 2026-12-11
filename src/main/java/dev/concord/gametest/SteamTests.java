@@ -113,7 +113,7 @@ public final class SteamTests {
         var level = helper.getLevel();
         BlockPos lead = helper.absolutePos(bed);
         double[] most = new double[1];
-        helper.onEachTick(() -> {
+        Build.eachTick(helper, () -> {
             var n = dev.concord.power.Power.networkAt(level, lead);
             if (n != null) most[0] = Math.max(most[0], Math.abs(n.speed(lead.asLong())) * 60 / (2 * Math.PI));
         });

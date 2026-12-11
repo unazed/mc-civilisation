@@ -98,4 +98,30 @@ final class Build {
             helper.fail(what + " was " + String.format(java.util.Locale.ROOT, "%.1f", value) + ", expected " + low + " to " + high);
         }
     }
+
+    /**
+     * A task run every tick of a test until it's done, in place of the helper's onEachTick: that one
+     * puts the task down once for every tick up to the test's timeout, and the game looks through all of
+     * them every tick, so a test with an hour's timeout made every tick of the tests' server 15 ms slower
+     * (found by spark, 2026-12-11: 92% of a tick). This is one listener on the server's tick.
+     */
+    static void eachTick(GameTestHelper helper, Runnable task) {
+        var info = helper.testInfo;
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        Object[] me = new Object[1];
+        java.util.function.Consumer<net.neoforged.neoforge.event.tick.ServerTickEvent.Post> each = e -> {
+            if (info.isDone()) {
+                bus.unregister(me[0]);
+                return;
+            }
+            if (!info.hasStarted()) return;
+            try {
+                task.run();
+            } catch (Exception ex) {
+                info.fail(ex);
+            }
+        };
+        me[0] = each;
+        bus.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, each);
+    }
 }
