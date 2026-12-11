@@ -29,6 +29,13 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
 - The quern: by hand, or by a shaft from below (never both). Powered, it puts 300 N·m of friction
   on the network while it has milling to do and nobody turns it (`milling_powered.json`, 1200 J a
   wheat). Its flour is then credited no labour.
+- **Recipes in JEI** (`compat/jei/MachineCategory`, the owner's layout, 2026-12-11): a page a recipe
+  of `Processes.all()`: inputs down the left, outputs down the right, each a slot with its amount
+  beside it (items "×3" or a chance "80%", fluids in litres with what they carry), then the machine
+  (a slot: asking a machine's uses brings its pages) and what a batch costs. The structures worked
+  out in code (clamp, kiln, beehive oven open and sealed, condenser, tar still, boiler) have a page
+  each of a typical cycle, from their own numbers (`worked()`): a new one of those wants a page there.
+  The recipes are the server's data, so the pages are there in single player only for now.
 - **Nothing works by itself, and water is plumbed or carried** (the owner's design, 2026-12-11, so
   plumbing saves labour as a shaft does). A hand machine outside a workshop is worked by a player stood
   at its open screen (`MachineMenu.broadcastChanges` → `MachineBlockEntity.tend`, each tick; the quern,
