@@ -20,7 +20,7 @@ final class StrollGoal extends WaterAvoidingRandomStrollGoal {
 
     @Override
     public boolean canUse() {
-        return mob.level().getGameTime() != begun && super.canUse();
+        return mob.level().getGameTime() != begun && dev.concord.settlement.Access.spare(mob) && super.canUse();
     }
 
     @Override

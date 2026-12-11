@@ -114,7 +114,7 @@ public class EatGoal extends Goal implements Described {
         if (!near()) {
             walking++;
             sincePlan++;
-            if (villager.getNavigation().isDone() && sincePlan >= 20 && Access.canPlan(villager)) {
+            if (villager.getNavigation().isDone() && sincePlan >= 20 && Access.canPlan(villager) && Access.spare(villager)) {
                 sincePlan = 0;
                 Path p = Access.path(villager, hall);
                 if (p == null) {

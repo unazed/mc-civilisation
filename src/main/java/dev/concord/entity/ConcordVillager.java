@@ -87,7 +87,12 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
 
         @Override
         protected net.minecraft.world.level.pathfinder.Path createPath(java.util.Set<net.minecraft.core.BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy, float followRange) {
-            return super.createPath(targets, regionOffset, offsetUpward, accuracy, strolling ? Math.min(followRange, STROLL_RANGE) : followRange);
+            long t = System.nanoTime();
+            try {
+                return super.createPath(targets, regionOffset, offsetUpward, accuracy, strolling ? Math.min(followRange, STROLL_RANGE) : followRange);
+            } finally {
+                dev.concord.settlement.Access.searched(level, System.nanoTime() - t);
+            }
         }
 
         /** The end of a path planned elsewhere that it's following (null: one it planned itself). */
@@ -113,6 +118,10 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
          */
         @Override
         public void recomputePath() {
+            if (!dev.concord.settlement.Access.spare(mob)) { // the tick's searches are spent: vanilla asks again next tick
+                hasDelayedRecomputation = true;
+                return;
+            }
             if (followed == null) {
                 super.recomputePath();
                 return;

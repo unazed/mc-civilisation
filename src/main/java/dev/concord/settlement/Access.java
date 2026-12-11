@@ -224,6 +224,44 @@ public final class Access {
         return probe(level, x, y, z);
     }
 
+    /**
+     * Path searches are the dearest thing a tick does (a walk across a settlement is a millisecond or
+     * two, one that can't be made spends its whole node budget: ten and more), and what asks for them
+     * comes in crowds: a shift starting, the day turning, a field's reach check going stale. So a tick's
+     * searches share an allowance: once this much has been spent on them in a tick, whoever would start
+     * another waits for the next (each already plans again later when it can't now). The bodies stop
+     * first, so the settlement's pass after them isn't starved by a crowd setting off.
+     */
+    private static final long BODIES_NS = 2_000_000, PASS_NS = 4_000_000;
+    private static int spentTick = Integer.MIN_VALUE;
+    private static long spentNs;
+
+    private static long spentNow(net.minecraft.server.MinecraftServer server) {
+        if (server == null) return 0;
+        if (server.getTickCount() != spentTick) {
+            spentTick = server.getTickCount();
+            spentNs = 0;
+        }
+        return spentNs;
+    }
+
+    /** Whether a body may start a path search this tick. */
+    public static boolean spare(net.minecraft.world.entity.Mob mob) {
+        return spentNow(mob.level().getServer()) < BODIES_NS;
+    }
+
+    /** Whether the settlement's pass may start a path search this tick. */
+    public static boolean spare(ServerLevel level) {
+        return spentNow(level.getServer()) < PASS_NS;
+    }
+
+    /** A path search took this long (every villager's and stand-in's navigation tells it). */
+    public static void searched(Level level, long nanos) {
+        spentNow(level.getServer());
+        spentNs += nanos;
+        dev.concord.TickSchedule.spent("path searches", nanos);
+    }
+
     /** A stand-in villager (never added to the world) at x, y, z, for planning paths from there. */
     public static PathfinderMob probe(ServerLevel level, double x, double y, double z) {
         dev.concord.entity.ConcordVillager probe = dev.concord.ConcordRegistry.VILLAGER.get().create(level);

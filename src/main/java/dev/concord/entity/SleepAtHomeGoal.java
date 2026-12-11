@@ -127,7 +127,7 @@ public class SleepAtHomeGoal extends Goal implements Described {
         if (d < SLEEP_REACH * SLEEP_REACH) {
             villager.getNavigation().stop();
             villager.startSleeping(bed);
-        } else if (--repath <= 0 && Access.canPlan(villager)) {
+        } else if (--repath <= 0 && Access.canPlan(villager) && Access.spare(villager)) {
             repath = 20;
             Path path = Access.path(villager, home.access());
             if (path == null) {

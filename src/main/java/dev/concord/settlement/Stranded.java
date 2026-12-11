@@ -91,7 +91,7 @@ public final class Stranded {
                 hall = new Access.Destination(s.townHall(), List.of(s.townHall()), List.of(stand));
             }
             if (v.entity() == null || !(level.getEntity(v.entity()) instanceof ConcordVillager mob) || mob.isSleeping()) continue;
-            if (!Access.canPlan(mob)) continue; // mid-step: ask next time
+            if (!Access.canPlan(mob) || !Access.spare(level)) continue; // mid-step, or the tick's searches are spent: ask next time
             State st = STRANDED.get(v.id());
             if (st != null && now - st.since() >= ConcordConfig.STRANDED_GRACE.get()) {
                 mob.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);

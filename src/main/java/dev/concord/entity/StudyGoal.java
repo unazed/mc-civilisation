@@ -94,7 +94,7 @@ public class StudyGoal extends Goal implements Described {
             villager.getNavigation().stop();
             return;
         }
-        if (villager.getNavigation().isDone() && villager.tickCount - plannedAt >= 20 && Access.canPlan(villager)) {
+        if (villager.getNavigation().isDone() && villager.tickCount - plannedAt >= 20 && Access.canPlan(villager) && Access.spare(villager)) {
             plannedAt = villager.tickCount;
             Path p = Access.path(villager, desk);
             if (p == null) {

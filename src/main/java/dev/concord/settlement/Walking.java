@@ -52,14 +52,6 @@ public final class Walking {
 
     private static final Map<UUID, HallSpot> HALLS = new HashMap<>();
     private static final Map<UUID, Plan> PLANS = new HashMap<>();
-    /**
-     * Plans made again in one tick at most, for villagers who have yesterday's: the day turns for
-     * everyone at once, and a pass measuring every villager's walks together took 57 ms. The rest
-     * keep yesterday's plan for a pass or two.
-     */
-    private static final int REPLANS_A_TICK = 4;
-    private static long replanTick = -1;
-    private static int replans;
     /** Walking ticks owed but not yet whole, per villager. */
     private static final Map<UUID, Double> OWED = new HashMap<>();
 
@@ -268,15 +260,9 @@ public final class Walking {
         long day = day(level);
         Plan plan = PLANS.get(v.id());
         if (plan != null && plan.day() == day) return plan.travel();
-        if (plan != null) {
-            long now = level.getGameTime();
-            if (now != replanTick) {
-                replanTick = now;
-                replans = 0;
-            }
-            if (replans >= REPLANS_A_TICK) return plan.travel();
-            replans++;
-        }
+        // The tick's searches are spent (Access.spare): yesterday's plan stands a pass or two more, and
+        // one never planned waits as though without work.
+        if (!Access.spare(level)) return plan == null ? null : plan.travel();
         List<BlockPos> places = Shifts.placesToday(data, v);
         BlockPos hall = hallSpot(level, data, s);
         if (places.isEmpty() || hall == null) {

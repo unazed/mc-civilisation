@@ -19,8 +19,9 @@ import java.util.function.BiFunction;
  * changes or its screen is opened, so that answer is new at once.
  */
 final class Reaches {
-    /** Searches a stale check does a tick, however often it's asked. */
+    /** Searches a stale check does a tick at most, however often it's asked; and how long it waits for a tick with searching to spare (Access.spare) before doing one anyway. */
     private static final int SEARCHES_A_TICK = 2;
+    private static final long WAITS = 40;
 
     interface Places {
         Set<Long> of(ServerLevel level, ConcordData data, BlockPos controller);
@@ -68,7 +69,7 @@ final class Reaches {
             report(level, controller, null, e.unreachable, all.size());
             return e.unreachable;
         }
-        if ((e.stale || now - e.at > fresh) && e.stepped != now) {
+        if ((e.stale || now - e.at > fresh) && e.stepped != now && (Access.spare(level) || now - e.stepped > WAITS)) {
             e.stepped = now;
             Set<Long> all = null;
             if (e.pending == null) {
@@ -76,7 +77,7 @@ final class Reaches {
                 e.pending = Farms.search(level, controller, all, destination);
             }
             boolean done = false;
-            for (int i = 0; i < SEARCHES_A_TICK && !done; i++) done = e.pending.step();
+            for (int i = 0; i < SEARCHES_A_TICK && !done && (i == 0 || Access.spare(level)); i++) done = e.pending.step();
             if (done) {
                 Set<Long> before = e.unreachable;
                 e.unreachable = e.pending.bad();

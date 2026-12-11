@@ -147,7 +147,7 @@ public class WorkGoal extends Goal implements Described {
             }
             if (++walking > WALK_LIMIT) {
                 giveUp(c);
-            } else if (villager.getNavigation().isDone() && sincePlan >= REPLAN && Access.canPlan(villager)) {
+            } else if (villager.getNavigation().isDone() && sincePlan >= REPLAN && Access.canPlan(villager) && Access.spare(villager)) {
                 sincePlan = 0;
                 Path p = Access.path(villager, target);
                 if (p == null) {

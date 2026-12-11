@@ -279,4 +279,15 @@ public final class TickSchedule {
         a[3] += allocated() - b;
         lastTick.merge(name, took, Long::sum);
     }
+
+    /** Time spent on something outside the steps (a villager's path search), counted by name while measuring. */
+    public static void spent(String name, long nanos) {
+        java.util.Map<String, long[]> m = measured;
+        if (m == null) return;
+        long[] a = m.computeIfAbsent(name, k -> new long[4]);
+        a[0] += nanos;
+        a[1]++;
+        a[2] = Math.max(a[2], nanos);
+        lastTick.merge(name, nanos, Long::sum);
+    }
 }
