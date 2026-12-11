@@ -92,6 +92,9 @@ neoForge {
                 if (portFree) jvmArgument "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${debugPort}"
                 else logger.warn("Port ${debugPort} is taken: this client starts without hot swap")
             }
+            // A collector that doesn't stop the game to collect (Distant Horizons asks for one: the default stutters
+            // under what it allocates). -Pzgc=false goes back to the default.
+            if ((project.findProperty('zgc') ?: 'true').toString() != 'false') jvmArguments.addAll('-XX:+UseZGC', '-XX:+ZGenerational')
         }
 
         // The tests' world (`gradlew runTestClient`): a clean flat world of its own, made new each launch, to
@@ -201,6 +204,21 @@ tasks.register('devMods', Sync) {
     }
 }
 tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
+
+// The pack's settings as the owner has them (tools/pack/config), put in run/config where there's none yet:
+// a mod's own config is its own to rewrite once it's there, so what's changed in the game is kept.
+tasks.register('packConfig') {
+    def from = layout.projectDirectory.dir('tools/pack/config').asFile
+    def into = layout.projectDirectory.dir('run/config').asFile
+    doLast {
+        if (!from.exists()) return
+        from.eachFileRecurse(groovy.io.FileType.FILES) { File f ->
+            File to = new File(into, from.toPath().relativize(f.toPath()).toString())
+            if (!to.exists()) { to.parentFile.mkdirs(); to.bytes = f.bytes }
+        }
+    }
+}
+tasks.matching { it.name == 'runClient' }.configureEach { dependsOn 'packConfig' }
 
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare

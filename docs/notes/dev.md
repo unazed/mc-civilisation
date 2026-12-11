@@ -302,3 +302,18 @@ method (a new lambda is a new method), or changed its supertypes, is listed as n
 do registries, statics, payloads and mixins. Running code finishes the old body; the next call runs
 the new one. From a worktree: `gradlew hotswap -PhotswapGame=D:/Projects/mc-civilisation` (the
 checkout the game was launched from). Assets: `processResources` then F3+T; data (recipes): `/reload`.
+
+## The pack in the dev client
+
+`gradlew runClient` puts the owner's pack in `run/mods` (`devMods`, `build.gradle`): Serene
+Seasons, Biomes O' Plenty, Tectonic, Sound Physics Remastered, AmbientSounds, Xaero's Minimap,
+Distant Horizons and their libraries, beside Sodium and Iris. `-Ppack=false` leaves the pack out,
+`-Pdh=false` just Distant Horizons. The game test server has none of them (`run/gametest`).
+
+- `tools/pack/config` holds the pack's settings as the owner has them (Distant Horizons: grass
+  sides green, a 64-chunk radius, 4 threads, no fog); `packConfig` copies a file into `run/config`
+  only where there's none, so what's changed in the game is kept. To change the kept one, copy
+  `run/config/<file>` back over it.
+- The client runs on ZGC (`-Pzgc=false` for the default): Distant Horizons asks for it.
+- With Iris in, Distant Horizons says some of its options are another mod's to set (its fog
+  toggle among them): leave Iris out (`-Piris=false`) to set them.
