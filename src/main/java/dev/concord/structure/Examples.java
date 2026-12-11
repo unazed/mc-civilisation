@@ -345,7 +345,7 @@ public final class Examples {
         });
     }
 
-    /** A boiler: a box of plate round a hollow (so long), its front, a feed, a steam valve and a safety valve in the plate, fire under it. */
+    /** A boiler: a box of plate round a hollow (so long), its front, a feed, a steam valve, a safety valve and a blowdown valve in the plate, fire under it. */
     private static Example boiler(int hollow) {
         B b = new B();
         int far = hollow + 1, mid = far / 2;
@@ -354,6 +354,7 @@ public final class Examples {
         b.set(far, 2, 1, of(ConcordRegistry.BOILER_FEED));
         b.set(mid, 3, 1, of(ConcordRegistry.SAFETY_VALVE));
         b.set(mid, 2, 0, of(ConcordRegistry.STEAM_VALVE));
+        b.set(mid, 2, 2, of(ConcordRegistry.BLOWDOWN_VALVE)); // low in the plate, under the water: what it lets out is the drum's dirtiest
         for (int x = 1; x <= hollow; x++) b.set(x, 0, 1, of(ConcordRegistry.FIREBOX));
         BlockPos front = b.at(0, 2, 1);
         return b.done("boiler", hollow + " m³", ConcordRegistry.BOILER.get(), (level, c) -> {
