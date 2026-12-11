@@ -211,8 +211,10 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
                 for (String c : f.carries()) things.add(carried(c));
                 out.add(new Row(label("carries"), things));
             }
-            if (s.id().equals("water")) out.add(new Row(label("boils_to"), List.of(FluidIngredient.of("steam"))));
-            if (s.id().equals("steam")) out.add(new Row(label("condenses_to"), List.of(FluidIngredient.of("water"))));
+            // The one liquid whose vapour is piped, so the one pair of entries a change of state joins: where, and at what pressure.
+            String boils = label("at_one_atm", Math.round(Fluid.WATER.boilsK() - 273.15)).getString();
+            if (s.id().equals("water")) out.add(new Row(label("boils_to"), List.of(FluidIngredient.of("steam")), List.of(boils)));
+            if (s.id().equals("steam")) out.add(new Row(label("condenses_to"), List.of(FluidIngredient.of("water")), List.of(boils)));
             if (s.id().equals("tar")) {
                 List<Object> cuts = new ArrayList<>();
                 for (String c : TarStill.CUTS) cuts.add(FluidIngredient.of(c));

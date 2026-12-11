@@ -350,6 +350,12 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   one gets a page) adds its heat and what lights it as lines, and rows for what it holds (water, volatiles, sulphur), leaves (ash) and burns in (air), each slot with its share beside it: nothing a page names goes unlinked (the owner's rule), so "volatiles" and "wood gas" are entries of their own, and so is each deposit family (`FluidIngredient.family`: its page has its minerals, depth, size and shape; a mineral's page has a Found in row of them). A row's slots are inputs to JEI, so asking a thing's uses brings every page that names it. A mineral not yet read shows
   only itself. Recipes and families are the server's data, so the rows are there in single player
   only until they're sent to clients. Machines' own recipe pages aren't in JEI yet.
+- **What's an entry, and states** (agreed with the owner, 2026-12-11, so the pages stay consistent):
+  an entry is something a pipe or tank can hold, or a substance with a formula. A vapour is an entry
+  only if it's piped by itself: steam is, so water and steam are two entries joined by "Boils to" /
+  "Condenses to" (with the temperature at 1 atm); tar's and the oils' vapours aren't, so they have
+  none. What a stream carries is named for what it is, never its state (a gas carries "water", not
+  steam): a page's temperatures say what state it's in.
 - **Formulas** (`sim/Formulas`, tested): fluids, things carried (silt is ground gangue, SiO₂), and
   items by id (minerals, a few made things and vanilla metals). `mixed` joins a fluid's with what it
   carries ("H₂O + NaCl"). Items show theirs in yellow under the name (`ConcordClient.onItemTooltip`),

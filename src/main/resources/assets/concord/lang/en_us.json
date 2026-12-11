@@ -1381,6 +1381,7 @@
   "concord.jei.substance": "Substance",
   "concord.jei.substance.carries": "Carries",
   "concord.jei.substance.carried_in": "Carried in",
+  "concord.jei.substance.at_one_atm": "%s °C at 1 atm",
   "concord.jei.substance.boils_to": "Boils to",
   "concord.jei.substance.condenses_to": "Condenses to",
   "concord.jei.substance.distils_to": "Distils to",
