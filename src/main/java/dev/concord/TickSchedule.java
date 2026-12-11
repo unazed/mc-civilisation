@@ -280,6 +280,10 @@ public final class TickSchedule {
         lastTick.merge(name, took, Long::sum);
     }
 
+    public static boolean measuring() {
+        return measured != null;
+    }
+
     /** Time spent on something outside the steps (a villager's path search), counted by name while measuring. */
     public static void spent(String name, long nanos) {
         java.util.Map<String, long[]> m = measured;

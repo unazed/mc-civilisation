@@ -13,10 +13,11 @@ import java.util.function.BiFunction;
 
 /**
  * A reach check's answer kept per controller (a farm's plots, a lodge's stands): what can't be walked
- * to from on top of it (Farms.search). The first is worked out whole; once stale (past fresh ticks, or
- * a block placed or broken near it) it's checked again a few searches a tick while the old answer
- * stands, so a big farm going stale doesn't make one long tick. Dropped outright when its boundary
- * changes or its screen is opened, so that answer is new at once.
+ * to from on top of it (Farms.search). It's checked a few searches a tick: once stale (past fresh
+ * ticks, or a block placed or broken near it) while the old answer stands, and the first time (a world
+ * loaded, with every farm asked in one pass of the jobs: 50 ms) with everything taken as reachable
+ * until it's done, a second or so. Dropped outright when its boundary changes or its screen is
+ * opened, and that answer is worked out whole, so it's new at once.
  */
 final class Reaches {
     /** Searches a stale check does a tick at most, however often it's asked; and how long it waits for a tick with searching to spare (Access.spare) before doing one anyway. */
@@ -46,6 +47,8 @@ final class Reaches {
     private final Places places;
     private final BiFunction<Level, BlockPos, Access.Destination> destination;
     private final Map<String, Entry> kept = new HashMap<>();
+    /** Those forgotten on purpose: their next answer is worked out whole. */
+    private final Set<String> whole = new java.util.HashSet<>();
 
     Reaches(String what, long fresh, Places places, BiFunction<Level, BlockPos, Access.Destination> destination) {
         this.what = what;
@@ -62,7 +65,12 @@ final class Reaches {
         String k = key(level, controller);
         Entry e = kept.get(k);
         long now = level.getGameTime();
-        if (e == null || now < e.at) { // never checked (or another world's answer): all of it now
+        if ((e == null || now < e.at) && !whole.remove(k)) { // never checked (or another world's answer): a few searches a tick
+            e = new Entry(controller.immutable(), Set.of(), now);
+            e.stale = true;
+            kept.put(k, e);
+        }
+        if (e == null || now < e.at) { // forgotten on purpose: all of it now
             Set<Long> all = places.of(level, data, controller);
             e = new Entry(controller.immutable(), Farms.findUnreachable(level, controller, all, destination), now);
             kept.put(k, e);
@@ -91,7 +99,7 @@ final class Reaches {
     }
 
     void forget(ServerLevel level, BlockPos controller) {
-        kept.remove(key(level, controller));
+        if (kept.remove(key(level, controller)) != null) whole.add(key(level, controller));
     }
 
     /** A block placed or broken by a player: checks near it go stale (started again if under way). */

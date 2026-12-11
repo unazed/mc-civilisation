@@ -195,7 +195,9 @@ public final class Liquids {
         List<LiquidNet> nets = g.nets;
         Map<BlockPos, Boolean> burst = new java.util.LinkedHashMap<>(); // where a pipe bursts, and whether it held steam
         if (second) WellDraws.second(level);
+        boolean timing = dev.concord.TickSchedule.measuring();
         for (LiquidNet n : nets) {
+            long t0 = timing ? System.nanoTime() : 0;
             BoilerPorts.before(level, n);
             EnginePorts.before(level, n);
             CondenserPorts.before(level, n);
@@ -206,7 +208,9 @@ public final class Liquids {
             GasholderPorts.before(level, n);
             SteamWalls.before(level, n);
             LiquidSteps.pump(level, n);
+            long t1 = timing ? System.nanoTime() : 0;
             n.b.net.step(LiquidSteps.DT);
+            long t2 = timing ? System.nanoTime() : 0;
             LiquidSteps.pushed(level, n);
             BoilerPorts.after(level, n);
             EnginePorts.after(level, n);
@@ -219,6 +223,11 @@ public final class Liquids {
             // What seeps into each well, less what runs back: water rocking in its pipe isn't drawn.
             // (Every well has a seep: the ground always resists, Aquifer.seep is never 0.)
             for (var e : n.b.seep.entrySet()) n.drawn.merge(e.getKey(), n.b.net.flow(e.getValue()) * LiquidSteps.DT, Double::sum);
+            long t3 = timing ? System.nanoTime() : 0;
+            if (timing) {
+                dev.concord.TickSchedule.spent("liquids: ports", t1 - t0 + t3 - t2);
+                dev.concord.TickSchedule.spent("liquids: solved", t2 - t1);
+            }
             if (second) {
                 LiquidStores.writeBack(level, n);
                 LiquidSteps.channels(level, n);
@@ -230,6 +239,7 @@ public final class Liquids {
                 LiquidSteps.spills(level, n);
                 for (BlockPos p : LiquidSteps.bursts(n)) burst.put(p, n.steam());
             }
+            if (timing && (second || half)) dev.concord.TickSchedule.spent("liquids: the second's", System.nanoTime() - t3);
         }
         if (second) {
             LooseChannels.wet(level);
