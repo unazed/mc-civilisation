@@ -213,8 +213,7 @@ ends "All N required tests passed". In the game, `/test runall`.
   answers it; the physics in plain words, no equations; where a number matters, a suggestion they can
   act on. An entry points back at what came before it ("the charcoal from your kilns", "the coal from
   your mine") and says how a thing's done by hand where a villager also does it. A by-product oven is a
-  beehive oven with an offtake and heating walls, never "sealed" against an open one. Written so far: clamp, kiln, beehive oven, by-product oven, tar still, pipes. The rest have
-  titles and tasks only.
+  beehive oven with an offtake and heating walls, never "sealed" against an open one. Every entry is written. An entry may only lean on parts an earlier entry introduced (Power comes before Mining so the stamp battery can speak of cogwheels and the clutch).
 - **No entry writes out a number of the game's** (the owner's rule, 2026-12-11: nothing runs out of date).
   Its words name a figure, `{kiln.yield.cool}`, worked out in `sim/JournalFigures` from the rule it
   comes from each time it's shown (`Kiln.yield`, `Charring.TENDED`, `Coking.FULL`...). A number that's a

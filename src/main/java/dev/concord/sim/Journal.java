@@ -72,15 +72,18 @@ public final class Journal {
             new Topic("fire", List.of(
                     entry("firebox", "fire", "grate", research("fire"), hold("concord:firebox")),
                     entry("draught", "forced_draught", "", research("forced_draught"), hold("concord:blower")))),
-            new Topic("mining", List.of(
-                    entry("prospecting", "mining", "", research("mining"), hold("concord:prospectors_pick"), hold("concord:mine")),
-                    entry("stamping", "stamping", "", research("stamping"), hold("concord:stamp_battery")))),
             new Topic("power", List.of(
+                    entry("shafts", "millwrighting", "", research("millwrighting"), hold("concord:shaft"), hold("concord:cogwheel"), hold("concord:large_cogwheel")),
                     entry("water_wheel", "millwrighting", "water_wheel", research("millwrighting"), form("water_wheel")),
-                    entry("gearing", "gearing", "", research("gearing"), hold("concord:cogwheel")),
+                    entry("tachometer", "millwrighting", "", hold("concord:tachometer")),
+                    entry("gearing", "gearing", "", research("gearing"), hold("concord:gearbox"), hold("concord:step_up_gearbox")),
+                    entry("couplings", "gearing", "", hold("concord:clutch"), hold("concord:freewheel")),
                     entry("windmill", "windmills", "windmill", research("windmills"), form("windmill")),
                     entry("rope_drive", "rope_drives", "rope_drive", research("rope_drives"), hold("concord:rope_pulley")),
                     entry("joinery", "joinery", "", research("joinery"), hold("concord:joinery_shaft")))),
+            new Topic("mining", List.of(
+                    entry("prospecting", "mining", "", research("mining"), hold("concord:prospectors_pick"), hold("concord:mine")),
+                    entry("stamping", "stamping", "", research("stamping"), hold("concord:stamp_battery")))),
             new Topic("water", List.of(
                     entry("pipes", "plumbing", "tank", research("plumbing"), make("concord:pipe_medium"), hold("concord:tank")),
                     entry("pump", "pumps", "", research("pumps"), hold("concord:pump")),
