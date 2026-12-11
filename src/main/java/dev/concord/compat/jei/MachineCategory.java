@@ -154,14 +154,17 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         double[] y = Coking.yields(charge * Coking.COAL_KG, false);
         long cokes = Math.round(y[0] / Coking.COKE_KG);
         out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes)), List.of()));
-        // An oven's gas leaves as one hot stream carrying its tar, water (as steam) and ammonia; a condenser cools them out of it.
+        // An oven's gas leaves as one hot stream carrying its tar, its water as steam, and ammonia; a condenser cools them out of it.
         double raw = y[1] + y[2] + y[3], ammonia = charge * Coking.COAL_KG * Coking.VOLATILES * Coking.shares(false)[1];
         Part stream = new Part(FluidIngredient.of("coal_gas"), kg(raw), List.of(fluid("tar", share(y[2] / raw)),
-                fluid("water", share((y[3] - ammonia) / raw)), fluid("ammonia", share(ammonia / raw))));
+                fluid("steam", share((y[3] - ammonia) / raw)), fluid("ammonia", share(ammonia / raw))));
         out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes), stream), List.of(), List.of("concord:offtake")));
         out.add(new Page("concord:condenser", List.of(stream), List.of(fluid("coal_gas", kg(y[1])), fluid("tar", kg(y[2])),
                 new Part(FluidIngredient.of("water"), kg(y[3]), List.of(fluid("ammonia", share(ammonia / y[3]))))),
-                List.of(line("from_to", number(Coking.IGNITES - 273.15), number(100)))));
+                List.of(line("from_to", number(Coking.IGNITES - 273.15), number(100))), List.of("concord:tar_tap")));
+        // What a condenser is first for: an engine's steam back to water, in its hotwell.
+        out.add(new Page("concord:condenser", List.of(fluid("steam", "1 kg")), List.of(fluid("water", "1 L")), List.of(),
+                List.of("concord:condenser_water_box", "concord:hotwell")));
         double[] cuts = TarStill.shares(TarStill.DEFAULT_CUTS);
         List<Part> oils = new ArrayList<>();
         for (int i = 0; i < TarStill.CUTS.size(); i++) {
