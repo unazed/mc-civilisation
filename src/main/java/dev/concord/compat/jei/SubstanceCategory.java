@@ -53,7 +53,7 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
     }
 
     public static final RecipeType<Substance> TYPE = RecipeType.create(Concord.MODID, "substance", Substance.class);
-    private static final int W = 170, H = 148, LINE = 10, ROW = 18, ACROSS = 4, ROWS = 5;
+    private static final int W = 170, H = 160, LINE = 10, ROW = 18, ACROSS = 4, ROWS = 5;
     private static final int TEXT = 0xFF404040, FORMULA = 0xFF7A5C00;
     private final IDrawable icon;
 

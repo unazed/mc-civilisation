@@ -1382,7 +1382,7 @@
   "concord.jei.substance.at_from": "%s ←",
   "concord.jei.substance.found_in": "Found in: %s",
   "concord.jei.substance.boils_freezes": "Boils at %s °C, freezes at %s °C",
-  "concord.jei.substance.heat_viscosity": "%s kJ/(kg·K), %s mPa·s",
+  "concord.jei.substance.heat_viscosity": "Heat capacity %s kJ/(kg·K), viscosity %s mPa·s",
   "concord.jei.fluid.boils": "Boils at %s °C",
   "concord.jei.fluid.freezes": "Freezes at %s °C",
   "concord.jei.fluid.heat": "Heat capacity %s kJ/(kg·K)",
