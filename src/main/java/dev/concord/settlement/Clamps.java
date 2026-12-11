@@ -303,11 +303,6 @@ public final class Clamps {
         return spots.isEmpty() ? null : new Access.Destination(stake.immutable(), List.of(stake.immutable()), List.copyOf(spots));
     }
 
-    /** Colliers a clamp wants: one, once it's in a settlement. */
-    public static int wanted(ServerLevel level, ConcordData data, BlockPos stake) {
-        return 1;
-    }
-
     /** What it gives: charcoal, and anything it has rules for. */
     public static List<String> goods(ServerLevel level, ConcordData data, BlockPos stake) {
         java.util.Set<String> out = new java.util.LinkedHashSet<>(List.of(CHARCOAL));
@@ -356,7 +351,7 @@ public final class Clamps {
                 new dev.concord.network.ClampViewPayload.Burn(c.progress(now) / (double) Charring.DAY, Charring.burnTicks(c.logs()) / (double) Charring.DAY,
                         Charring.COOL / (double) Charring.DAY, tended, expect),
                 new dev.concord.network.ClampViewPayload.Charge(logs, charge(level, data, stake).size(), missing, charred, leaks),
-                new dev.concord.network.StaffView.Staff(workers, wanted(level, data, stake))), Logistics.sharing(level, data, s, stake));
+                new dev.concord.network.StaffView.Staff(workers, Crew.ONE.wanted(level, data, stake))), Logistics.sharing(level, data, s, stake));
     }
 
     public static Optional<String> problem(ServerLevel level, ConcordData data, BlockPos stake) {

@@ -63,10 +63,19 @@ Hauling asks a structure the same few questions: what it imports, which import a
 what goods it gives, how much it's short of, whether goods go into it (a workshop's machines), and
 what it plants and keeps for itself (a farm's seed, a lodge's sapling). Each kind answers them in
 one `Freight` of its own, in its system's class (`Farms.FREIGHT`, `Kilns.FREIGHT`, ...; the Town
-Hall's is `Freight.HALL`), and `Freight.of` is the one list of them. `Logistics` asks
-`Freight.at(level, pos)` and names no kind. A new kind that carries writes one `Freight` and adds
-its line to `Freight.of`; a kind with none takes and gives nothing. `Logistics.worked` is every
+Hall's is `Freight.HALL`), listed in `settlement/KindRules` (below). `Logistics` asks
+`Freight.at(level, pos)` and names no kind; a kind with none takes and gives nothing. `Logistics.worked` is every
 kind with a profession, in `StructureKinds.ALL`'s order.
+
+## A kind's rules are one line (`settlement/KindRules`)
+
+`KindRules` is the one list of what the settlement's code asks of a kind, a line a kind: its
+`Freight` (above), its `Crew` (how many workers it could use; `Jobs.wants` loops the kinds), its
+`Standing` (its Buildings row: a status and whether it's sound; `Buildings` has each kind's) and
+its `Marks` (a part of its room; ground chosen by hand, a farm's and a lodge's; or nothing to
+mark, with the message `concord.mark.<kind id>`). A new kind adds its line, and the class won't
+load if a kind in `StructureKinds.ALL` has none. Still asking the kind by name: `Marking`'s saving
+of a farm's and a lodge's boxes (they differ), and what a villager does there (its goals).
 
 ## Stock
 

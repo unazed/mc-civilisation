@@ -118,20 +118,10 @@ public final class Marking {
 
     /** Binding (or re-binding) loads the controller's saved boxes into the draft, dropping unsaved edits. */
     public static void bind(ServerPlayer player, ServerLevel level, BlockPos controller, ItemStack tool) {
-        if (Mines.isMine(level, controller)) { // a mine has no working space to mark: its shaft is all it needs
-            player.displayClientMessage(Component.translatable("concord.mark.mine"), true);
-            return;
-        }
-        if (Kilns.isKiln(level, controller) || Beehives.isOven(level, controller)) { // a kiln is its chamber: what it holds when lit is its charge
-            player.displayClientMessage(Component.translatable(Kilns.isKiln(level, controller) ? "concord.mark.kiln" : "concord.mark.beehive"), true);
-            return;
-        }
-        if (TarStills.isStill(level, controller)) { // a still is its pot and what's set beside it
-            player.displayClientMessage(Component.translatable("concord.mark.still"), true);
-            return;
-        }
-        if (Clamps.isClamp(level, controller)) { // a clamp is its stack of logs: what it holds when lit is its charge
-            player.displayClientMessage(Component.translatable("concord.mark.clamp"), true);
+        dev.concord.structure.StructureKind kind = dev.concord.structure.StructureKinds.at(level, controller);
+        if (kind != null && KindRules.of(kind).marks() == KindRules.Marks.NONE) {
+            // Nothing to mark: a mine is its shaft, a kiln or an oven its chamber, a clamp its stack, a still its pot and what's beside it.
+            player.displayClientMessage(Component.translatable("concord.mark." + kind.id()), true);
             return;
         }
         if (editable(player, level, controller).isEmpty()) {
@@ -145,7 +135,7 @@ public final class Marking {
         List<Box> saved = ConcordData.get(level.getServer()).marks(dim, controller);
         // Nothing saved (e.g. founded before working spaces existed): start from the whole room.
         List<Box> start = !saved.isEmpty() ? saved
-                : Farms.isFarm(level, controller) || Forests.isLodge(level, controller) ? List.of() // a farm's plots and a wood's ground are always chosen by hand
+                : KindRules.at(level, controller).marks() == KindRules.Marks.GROUND ? List.of() // a farm's plots and a wood's ground are always chosen by hand
                 : defaultWorking(level, controller, room.get());
         tool.set(ConcordRegistry.BOUND_CONTROLLER.get(), GlobalPos.of(level.dimension(), controller.immutable()));
         tool.set(ConcordRegistry.MARK_DRAFT.get(), List.copyOf(start));
@@ -325,7 +315,7 @@ public final class Marking {
 
     private static void sync(ServerPlayer player, ServerLevel level, BlockPos controller, Set<Long> room) {
         String dim = SettlementService.dimensionId(level);
-        List<Box> range = Farms.isFarm(level, controller) || Forests.isLodge(level, controller) ? List.of(Farms.range(controller)) : List.of();
+        List<Box> range = KindRules.at(level, controller).marks() == KindRules.Marks.GROUND ? List.of(Farms.range(controller)) : List.of();
         PacketDistributor.sendToPlayer(player, new MarksPayload(dim, controller,
                 ConcordData.get(level.getServer()).marks(dim, controller), new ArrayList<>(room), range));
     }

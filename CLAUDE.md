@@ -103,8 +103,9 @@ for a system before working on it**, and keep it up to date as you change that s
 - **Bodies and no bodies work the same.** A villager without a body does exactly what one in the
   world does, through the same plan.
 - **One list of jobs.** `sim/Professions` and `Jobs.professionAt`; never add a second.
-- **Ask the structure kind**, not block classes (`structure/StructureKinds`). What a kind hauls is its
-  `settlement/Freight` (logistics.md): never a chain of "is it a kiln, is it a farm" in a caller. A settlement's
+- **Ask the structure kind**, not block classes (`structure/StructureKinds`). What the settlement asks of a
+  kind (what it hauls, its crew, its Buildings row, how it's marked) is its line in `settlement/KindRules`
+  (logistics.md): never a chain of "is it a kiln, is it a farm" in a caller. A settlement's
   structures of a kind are `settlement/Structures.of`; its stockpiles `Stockpile.places` / `of`.
 - **Everything is path-based.** Only complete paths to stand spots count.
 - **Pure logic goes in `sim/`** with tests; the game side adapts it.

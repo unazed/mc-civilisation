@@ -17,7 +17,7 @@ import java.util.Set;
  * answered by its kind. Logistics asked them as a chain a question ("a workshop? a clamp? a kiln?
  * ..."), five chains with eight kinds in each, and a new kind had to be written into every one.
  * Now a kind has one of these (its system's own: {@code Kilns.FREIGHT}), listed once in
- * {@link #of}, and Logistics asks whichever stands there. Everything has an answer for a kind
+ * {@link KindRules}, and Logistics asks whichever stands there. Everything has an answer for a kind
  * that carries nothing.
  */
 public interface Freight {
@@ -91,8 +91,6 @@ public interface Freight {
         return Map.of();
     }
 
-    // ---- the one list ----
-
     /** The Town Hall: food for its meals. Its wages, samples and building materials aren't imports (any link gives them). */
     Freight HALL = new Freight() {
         @Override
@@ -117,16 +115,7 @@ public interface Freight {
     };
 
     static Freight of(StructureKind kind) {
-        if (kind == StructureKinds.FARM) return Farms.FREIGHT;
-        if (kind == StructureKinds.MINE) return Mines.FREIGHT;
-        if (kind == StructureKinds.WORKSHOP) return Workshops.FREIGHT;
-        if (kind == StructureKinds.LODGE) return Forests.FREIGHT;
-        if (kind == StructureKinds.CLAMP) return Clamps.FREIGHT;
-        if (kind == StructureKinds.KILN) return Kilns.FREIGHT;
-        if (kind == StructureKinds.BEEHIVE) return Beehives.FREIGHT;
-        if (kind == StructureKinds.STILL) return TarStills.FREIGHT;
-        if (kind == StructureKinds.HALL) return HALL;
-        return NONE;
+        return KindRules.of(kind).freight();
     }
 
     /** That of the structure whose controller stands at a place (none, or not loaded: NONE). */

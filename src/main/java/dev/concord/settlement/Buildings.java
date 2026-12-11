@@ -1,14 +1,11 @@
 package dev.concord.settlement;
 
-import dev.concord.block.HouseBlock;
-import dev.concord.block.StockpileBlock;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.network.AdminSnapshotPayload.BuildingView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,10 +41,7 @@ public final class Buildings {
 
     /** Whether view lists the structure at c (a loaded controller other than the Hall). */
     private static boolean listed(ServerLevel level, BlockPos c) {
-        Block block = level.getBlockState(c).getBlock();
-        return block instanceof HouseBlock || block instanceof StockpileBlock || block instanceof dev.concord.block.LibraryBlock
-                || Workshops.isWorkshop(level, c) || Mines.isMine(level, c) || Farms.isFarm(level, c) || Forests.isLodge(level, c)
-                || Clamps.isClamp(level, c) || Kilns.isKiln(level, c) || Beehives.isOven(level, c) || TarStills.isStill(level, c);
+        return KindRules.at(level, c).standing() != null;
     }
 
     public static List<BuildingView> view(ServerLevel level, ConcordData data, Settlement s, Homes.Result homes) {
@@ -60,54 +54,62 @@ public final class Buildings {
         for (BlockPos c : controllers) {
             if (c.equals(s.townHall()) || !level.isLoaded(c)) continue;
             if (data.claimOwner(dim, ChunkPos.asLong(c)).filter(o -> o.id().equals(s.id())).isEmpty()) continue;
-            Block block = level.getBlockState(c).getBlock();
-            String id = block.getDescriptionId();
-            if (block instanceof HouseBlock) {
-                Homes.House h = homes == null ? null : homes.houses().stream().filter(x -> x.controller().equals(c)).findFirst().orElse(null);
-                if (h == null) out.add(new BuildingView(id, c, "broken", false, data.structureName(dim, c)));
-                else out.add(new BuildingView(id, c, "house|" + h.residents().size() + "|" + h.capacity()
-                        + (h.blocked() > 0 ? "|" + h.blocked() : ""), h.blocked() == 0, data.structureName(dim, c)));
-            } else if (block instanceof StockpileBlock) {
-                boolean ok = Stockpile.open(level, c).isPresent();
-                out.add(new BuildingView(id, c, ok ? "working" : "broken", ok, data.structureName(dim, c)));
-            } else if (block instanceof dev.concord.block.LibraryBlock) {
-                boolean ok = Library.problem(level, c).isEmpty();
-                Library.Contents lc = Library.contents(level, c);
-                out.add(new BuildingView(id, c, !ok ? "broken" : lc.desks().isEmpty() ? "no_desks"
-                        : "library|" + lc.desks().size() + "|" + lc.shelves(), ok && !lc.desks().isEmpty(), data.structureName(dim, c)));
-            } else if (Workshops.isWorkshop(level, c)) {
-                if (Workshops.working(level, c).isEmpty()) {
-                    out.add(new BuildingView(id, c, "broken", false, data.structureName(dim, c)));
-                } else {
-                    int n = Workshops.machines(level, c).size();
-                    out.add(new BuildingView(id, c, n == 0 ? "no_machines" : "workshop|" + n, n > 0, data.structureName(dim, c)));
-                }
-            } else if (Mines.isMine(level, c)) {
-                boolean ok = Mines.problem(level, c).isEmpty();
-                out.add(new BuildingView(id, c, ok ? "mine|" + Mines.wanted(level, data, c) : "shaft_blocked", ok, data.structureName(dim, c)));
-            } else if (Farms.isFarm(level, c)) {
-                Set<Long> plots = Farms.plots(level, data, dim, c);
-                int bad = Farms.unreachable(level, data, c).size();
-                out.add(new BuildingView(id, c, plots.isEmpty() ? "no_plots" : "farm|" + plots.size() + (bad > 0 ? "|" + bad : ""),
-                        !plots.isEmpty() && bad == 0, data.structureName(dim, c)));
-            } else if (Forests.isLodge(level, c)) {
-                Set<Long> stands = Forests.stands(level, data, dim, c);
-                int bad = Forests.unreachable(level, data, c).size();
-                out.add(new BuildingView(id, c, stands.isEmpty() ? "no_stands" : "lodge|" + stands.size() + (bad > 0 ? "|" + bad : ""),
-                        !stands.isEmpty() && bad == 0, data.structureName(dim, c)));
-            } else if (Clamps.isClamp(level, c)) {
-                String st = Clamps.state(level, data, c);
-                out.add(new BuildingView(id, c, "clamp_" + st, Clamps.problem(level, data, c).isEmpty(), data.structureName(dim, c)));
-            } else if (Kilns.isKiln(level, c)) {
-                String st = Kilns.state(level, data, c);
-                out.add(new BuildingView(id, c, "kiln_" + st, Kilns.problem(level, data, c).isEmpty(), data.structureName(dim, c)));
-            } else if (Beehives.isOven(level, c)) {
-                String st = Beehives.state(level, data, c);
-                out.add(new BuildingView(id, c, "beehive_" + st, Beehives.problem(level, data, c).isEmpty(), data.structureName(dim, c)));
-            } else if (TarStills.isStill(level, c)) {
-                out.add(new BuildingView(id, c, "still_" + TarStills.state(level, c), TarStills.problem(level, data, c).isEmpty(), data.structureName(dim, c)));
-            }
+            KindRules.Standing standing = KindRules.at(level, c).standing();
+            if (standing == null) continue;
+            KindRules.Status st = standing.of(level, data, s, c, homes);
+            out.add(new BuildingView(level.getBlockState(c).getBlock().getDescriptionId(), c, st.state(), st.ok(), data.structureName(dim, c)));
         }
         return out;
     }
+
+    // ---- how each kind stands (KindRules) ----
+
+    private static KindRules.Status status(String state, boolean ok) {
+        return new KindRules.Status(state, ok);
+    }
+
+    static final KindRules.Standing HOUSE = (level, data, s, c, homes) -> {
+        Homes.House h = homes == null ? null : homes.houses().stream().filter(x -> x.controller().equals(c)).findFirst().orElse(null);
+        if (h == null) return status("broken", false);
+        return status("house|" + h.residents().size() + "|" + h.capacity() + (h.blocked() > 0 ? "|" + h.blocked() : ""), h.blocked() == 0);
+    };
+
+    static final KindRules.Standing STOCKPILE = (level, data, s, c, homes) -> {
+        boolean ok = Stockpile.open(level, c).isPresent();
+        return status(ok ? "working" : "broken", ok);
+    };
+
+    static final KindRules.Standing LIBRARY = (level, data, s, c, homes) -> {
+        boolean ok = Library.problem(level, c).isEmpty();
+        Library.Contents lc = Library.contents(level, c);
+        return status(!ok ? "broken" : lc.desks().isEmpty() ? "no_desks" : "library|" + lc.desks().size() + "|" + lc.shelves(), ok && !lc.desks().isEmpty());
+    };
+
+    static final KindRules.Standing WORKSHOP = (level, data, s, c, homes) -> {
+        if (Workshops.working(level, c).isEmpty()) return status("broken", false);
+        int n = Workshops.machines(level, c).size();
+        return status(n == 0 ? "no_machines" : "workshop|" + n, n > 0);
+    };
+
+    static final KindRules.Standing MINE = (level, data, s, c, homes) -> {
+        boolean ok = Mines.problem(level, c).isEmpty();
+        return status(ok ? "mine|" + Mines.wanted(level, data, c) : "shaft_blocked", ok);
+    };
+
+    static final KindRules.Standing FARM = (level, data, s, c, homes) -> {
+        Set<Long> plots = Farms.plots(level, data, SettlementService.dimensionId(level), c);
+        int bad = Farms.unreachable(level, data, c).size();
+        return status(plots.isEmpty() ? "no_plots" : "farm|" + plots.size() + (bad > 0 ? "|" + bad : ""), !plots.isEmpty() && bad == 0);
+    };
+
+    static final KindRules.Standing LODGE = (level, data, s, c, homes) -> {
+        Set<Long> stands = Forests.stands(level, data, SettlementService.dimensionId(level), c);
+        int bad = Forests.unreachable(level, data, c).size();
+        return status(stands.isEmpty() ? "no_stands" : "lodge|" + stands.size() + (bad > 0 ? "|" + bad : ""), !stands.isEmpty() && bad == 0);
+    };
+
+    static final KindRules.Standing CLAMP = (level, data, s, c, homes) -> status("clamp_" + Clamps.state(level, data, c), Clamps.problem(level, data, c).isEmpty());
+    static final KindRules.Standing KILN = (level, data, s, c, homes) -> status("kiln_" + Kilns.state(level, data, c), Kilns.problem(level, data, c).isEmpty());
+    static final KindRules.Standing BEEHIVE = (level, data, s, c, homes) -> status("beehive_" + Beehives.state(level, data, c), Beehives.problem(level, data, c).isEmpty());
+    static final KindRules.Standing STILL = (level, data, s, c, homes) -> status("still_" + TarStills.state(level, c), TarStills.problem(level, data, c).isEmpty());
 }

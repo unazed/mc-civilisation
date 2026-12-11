@@ -67,29 +67,18 @@ public final class Jobs {
         return pos == null ? null : KNOWN.getOrDefault(settlement, Map.of()).get(pos);
     }
 
-    /** The settlement's workplaces and how many each could use, before caps: farms, then desks. */
+    /** The settlement's workplaces and how many each could use, before caps: each kind's (Crew), then desks. */
     public static Map<BlockPos, Integer> wants(ServerLevel level, ConcordData data, Settlement s) {
         String dim = SettlementService.dimensionId(level);
         Map<BlockPos, Integer> want = new java.util.LinkedHashMap<>();
-        for (BlockPos f : Farms.farmsOf(level, data, s)) {
-            want.put(f, Labour.wanted(level, data, f));
+        for (dev.concord.structure.StructureKind kind : dev.concord.structure.StructureKinds.ALL) {
+            Crew crew = Crew.of(kind);
+            if (crew == null) continue;
+            for (BlockPos c : Structures.of(level, data, s, kind)) {
+                int n = crew.wanted(level, data, c);
+                if (n > 0 || crew.idle()) want.put(c, n);
+            }
         }
-        for (BlockPos w : Workshops.workshopsOf(level, data, s)) {
-            int n = Workshops.wanted(level, w);
-            if (n > 0) want.put(w, n);
-        }
-        for (BlockPos m : Mines.minesOf(level, data, s)) {
-            int n = Mines.wanted(level, data, m);
-            if (n > 0) want.put(m, n);
-        }
-        for (BlockPos l : Forests.lodgesOf(level, data, s)) {
-            int n = Forests.wanted(level, data, l);
-            if (n > 0) want.put(l, n);
-        }
-        for (BlockPos c : Clamps.clampsOf(level, data, s)) want.put(c, Clamps.wanted(level, data, c));
-        for (BlockPos k : Kilns.kilnsOf(level, data, s)) want.put(k, 1);
-        for (BlockPos o : Beehives.ovensOf(level, data, s)) want.put(o, 1);
-        for (BlockPos t : TarStills.stillsOf(level, data, s)) want.put(t, TarStills.automatic(level, t) ? 0 : 1);
         for (BlockPos d : Research.desks(level, data, s)) want.put(d, 1);
         return want;
     }
@@ -115,15 +104,9 @@ public final class Jobs {
         Map<BlockPos, Professions.Profession> known = new HashMap<>();
         for (BlockPos p : want.keySet()) known.put(p.immutable(), professionAt(level, p));
         KNOWN.put(s.id(), known);
-        // Its farms, mines and workshops (a mine that can't be worked wants nobody, but is still its own).
+        // Every worked structure of its own (a mine that can't be worked wants nobody, but is still its own).
         Set<BlockPos> ours = new java.util.HashSet<>(want.keySet());
-        ours.addAll(Mines.minesOf(level, data, s));
-        ours.addAll(Workshops.workshopsOf(level, data, s));
-        ours.addAll(Forests.lodgesOf(level, data, s));
-        ours.addAll(Clamps.clampsOf(level, data, s));
-        ours.addAll(Kilns.kilnsOf(level, data, s));
-        ours.addAll(Beehives.ovensOf(level, data, s));
-        ours.addAll(TarStills.stillsOf(level, data, s));
+        ours.addAll(Logistics.worked(level, data, s));
         for (VillagerRecord v : data.villagersOf(s)) {
             BlockPos w = Shifts.workingAt(level, v);
             if (w != null && ours.contains(w)) WorkPlan.worked(level, data, s, v, w, dev.concord.TickSchedule.PASS_TICKS);
