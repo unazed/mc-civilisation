@@ -18,11 +18,12 @@ import org.slf4j.Logger;
  * Development only: when the game starts with -Dconcord.devWorld=true (set by gradlew runClient),
  * skips the title screen and opens the dev world, a creative flat world kept between runs. It's
  * created when missing, or replaced with a fresh one when -Dconcord.freshWorld=true
- * (gradlew runClient -PfreshWorld). Does nothing in a normal game.
+ * (gradlew runClient -PfreshWorld). `gradlew runTestClient` opens another, "concord-tests", new each
+ * launch: the tests' world (dev.md). Does nothing in a normal game.
  */
 public final class DevWorld {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String NAME = "concord-dev";
+    private static final String NAME = System.getProperty("concord.devWorldName", "concord-dev");
     private static boolean done = !Boolean.getBoolean("concord.devWorld");
     private static final boolean FRESH = Boolean.getBoolean("concord.freshWorld");
 

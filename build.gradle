@@ -94,6 +94,18 @@ neoForge {
             }
         }
 
+        // The tests' world (`gradlew runTestClient`): a clean flat world of its own, made new each launch, to
+        // run a game test in and walk round what it built (`/test run concord:<name>`). The owner's own world
+        // stays on runClient. Keep it between launches with -PkeepTests.
+        testClient {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'concord.devWorld', 'true'
+            systemProperty 'concord.devWorldName', 'concord-tests'
+            systemProperty 'concord.freshWorld', (!project.hasProperty('keepTests')).toString()
+            systemProperty 'concord.debugChat', (project.findProperty('debugChat') ?: 'true').toString()
+        }
+
         server {
             server()
             gameDirectory = project.file('run/server') // not run/: see gameTestServer
@@ -186,7 +198,7 @@ tasks.register('devMods', Sync) {
         exclude 'sodium-*.jar', 'iris-*.jar', 'connected_-*.jar'
     }
 }
-tasks.matching { it.name == 'runClient' }.configureEach { dependsOn 'devMods' }
+tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
 
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
