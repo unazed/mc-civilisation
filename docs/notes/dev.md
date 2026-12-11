@@ -306,7 +306,7 @@ checkout the game was launched from). Assets: `processResources` then F3+T; data
 ## The pack in the dev client
 
 `gradlew runClient` puts the owner's pack in `run/mods` (`devMods`, `build.gradle`): Serene
-Seasons, Biomes O' Plenty, Tectonic, Sound Physics Remastered, AmbientSounds, Xaero's Minimap,
+Seasons, Biomes O' Plenty, Tectonic, Sound Physics Remastered, AmbientSounds, Xaero's Minimap, Jade,
 Distant Horizons and their libraries, beside Sodium and Iris. `-Ppack=false` leaves the pack out,
 `-Pdh=false` just Distant Horizons. The game test server has none of them (`run/gametest`).
 
