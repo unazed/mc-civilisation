@@ -233,9 +233,10 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         int y = foot(page) + 1;
         g.drawString(font, font.plainSubstrByWidth(item(page.machine()).getDescription().getString(), W - 22), 22, y, TEXT, false);
         y += 10;
-        List<Component> lines = new ArrayList<>(page.lines());
-        Techs.unlocking(page.machine()).ifPresent(t -> lines.add(Component.translatable("concord.journal.locked", Component.translatable("concord.tech." + t.id()))));
-        for (Component c : lines) {
+        // The tech it waits on: bottom left, in bold (the owner's ask).
+        Techs.unlocking(page.machine()).ifPresent(t -> g.drawString(font, Component.translatable("concord.journal.locked",
+                Component.translatable("concord.tech." + t.id())).withStyle(net.minecraft.ChatFormatting.BOLD), 1, H - 9, TEXT, false));
+        for (Component c : page.lines()) {
             for (var part : font.split(c, W - 22)) {
                 g.drawString(font, part, 22, y, FAINT, false);
                 y += 10;

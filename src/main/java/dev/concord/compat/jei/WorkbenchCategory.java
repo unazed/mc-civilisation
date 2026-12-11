@@ -84,6 +84,6 @@ public class WorkbenchCategory implements IRecipeCategory<Construction.Recipe> {
         var font = Minecraft.getInstance().font;
         g.drawString(font, "→", W - 40, 14, 0xFF606060, false);
         Techs.unlocking(recipe.block()).ifPresent(t -> g.drawString(font,
-                Component.translatable("concord.journal.locked", Component.translatable("concord.tech." + t.id())), 1, H - 10, 0xFF606060, false));
+                Component.translatable("concord.journal.locked", Component.translatable("concord.tech." + t.id())).withStyle(net.minecraft.ChatFormatting.BOLD), 1, H - 10, 0xFF404040, false));
     }
 }
