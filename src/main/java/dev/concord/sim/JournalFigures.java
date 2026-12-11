@@ -50,6 +50,9 @@ public final class JournalFigures {
         FIGURES.put("pump.lift.full", () -> whole(dev.concord.sim.flows.Pumping.LIFT_FULL));
         FIGURES.put("pump.lift.none", () -> whole(dev.concord.sim.flows.Pumping.LIFT_NONE));
         FIGURES.put("pump.lift.most", () -> whole(dev.concord.sim.flows.Pumping.RELIEF / (1000 * 9.81)));
+        // A well's headings: how far out one counts, and the wet blocks into a chunk that reach all its ground.
+        FIGURES.put("heading.reach", () -> whole(dev.concord.sim.flows.Headings.REACH));
+        FIGURES.put("heading.full", () -> whole(dev.concord.sim.flows.Headings.FULL));
         // Forestry: a stand every so many blocks, and the stands a forester keeps.
         FIGURES.put("forest.spacing", () -> whole(Forestry.SPACING));
         FIGURES.put("forest.stands", () -> whole(Forestry.STANDS_PER_WORKER));
