@@ -405,11 +405,30 @@ public final class ResearchPage implements Page {
         y += 6;
         g.drawString(font, Component.translatable("concord.screen.research.unlocks"), x, y, GREY);
         y += ROW;
-        for (String id : unlocks) {
-            Page.text(g, font, itemName(id), x, y, w, WHITE);
-            y += ROW;
+        // The list scrolls under its heading when it's longer than the panel (Plumbing's pipes).
+        int rows = Math.max(1, (r.bottom() - y) / ROW);
+        if (!t.id().equals(unlocksOf)) {
+            unlocksOf = t.id();
+            unlocksAt = 0;
+        }
+        unlocksMost = Math.max(0, unlocks.size() - rows);
+        unlocksAt = Math.max(0, Math.min(unlocksMost, unlocksAt));
+        boolean more = unlocksMost > 0;
+        g.enableScissor(x, y - 1, x + w, y + rows * ROW);
+        for (int i = unlocksAt; i < unlocks.size() && i < unlocksAt + rows; i++) {
+            Page.text(g, font, itemName(unlocks.get(i)), x, y + (i - unlocksAt) * ROW, more ? w - 5 : w, WHITE);
+        }
+        g.disableScissor();
+        if (more) {
+            int track = rows * ROW, len = Math.max(8, track * rows / unlocks.size()), at = (track - len) * unlocksAt / unlocksMost;
+            g.fill(x + w - 2, y, x + w, y + track, 0x40FFFFFF);
+            g.fill(x + w - 2, y + at, x + w, y + at + len, 0xFFA0A0A0);
         }
     }
+
+    /** The unlocks list: the tech it's of, its first row shown and the most that can be. */
+    private String unlocksOf = "";
+    private int unlocksAt, unlocksMost;
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
@@ -428,7 +447,12 @@ public final class ResearchPage implements Page {
 
     @Override
     public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
-        return onMinerals() && minerals.scroll(body(a), x, y, amount);
+        if (onMinerals()) return minerals.scroll(body(a), x, y, amount);
+        if (unlocksMost > 0 && split.right(body(a)).contains(x, y)) {
+            unlocksAt = Math.max(0, Math.min(unlocksMost, unlocksAt - (int) Math.signum(amount) * 3));
+            return true;
+        }
+        return false;
     }
 
     @Override
