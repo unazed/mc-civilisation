@@ -133,12 +133,13 @@ public final class OverviewPage implements Page {
 
     /** "Monday 9 March, year 1", or short: "9 Mar y1". */
     static Component date(long dayTime, boolean full) {
-        dev.concord.sim.Calendar.Date d = dev.concord.sim.Calendar.of(dayTime);
+        net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+        dev.concord.sim.Calendar.Date d = level == null ? dev.concord.sim.Calendar.of(dayTime) : dev.concord.compat.Seasons.date(level);
         if (full) {
             return Component.translatable("concord.screen.admin.date", Component.translatable("concord.day." + d.weekday()), d.day(),
-                    Component.translatable("concord.month." + d.month()), d.year());
+                    Component.translatable(dev.concord.compat.Seasons.monthKey(d.month())), d.year());
         }
-        String month = Component.translatable("concord.month." + d.month()).getString();
+        String month = Component.translatable(dev.concord.compat.Seasons.monthKey(d.month())).getString();
         return Component.translatable("concord.screen.admin.date_short", d.day(), month.substring(0, Math.min(3, month.length())), d.year());
     }
 

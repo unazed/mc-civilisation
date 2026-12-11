@@ -27,4 +27,16 @@ class CalendarTest {
     void theWeekdayAgreesWithTimetables() {
         for (long d = 0; d < 800; d += 37) assertEquals(Timetables.day(d * DAY), Calendar.of(d * DAY).weekday());
     }
+
+    @Test
+    void aSeasonsYearGivesItsOwnMonthsAndTurnsTheYearWhenItDoes() {
+        // Eight-day months, twelve of them: a 96-day year that began with the world.
+        assertEquals(new Calendar.Date(0, 1, 0, 1), Calendar.seasonal(0, 0, 0, 8, 12));
+        assertEquals(new Calendar.Date(1, 2, 1, 1), Calendar.seasonal(9, 1, 9, 8, 12));
+        assertEquals(new Calendar.Date(4, 8, 11, 1), Calendar.seasonal(95, 4, 95, 8, 12));
+        assertEquals(new Calendar.Date(5, 1, 0, 2), Calendar.seasonal(96, 5, 0, 8, 12));
+        // A year set forward ten days by hand: the year still turns when its year does, not ten days late.
+        assertEquals(new Calendar.Date(1, 8, 11, 1), Calendar.seasonal(85, 1, 95, 8, 12));
+        assertEquals(new Calendar.Date(2, 1, 0, 2), Calendar.seasonal(86, 2, 0, 8, 12));
+    }
 }

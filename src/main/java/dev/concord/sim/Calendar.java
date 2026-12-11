@@ -26,4 +26,17 @@ public final class Calendar {
         return new Date(Timetables.day(dayTime), inYear % MONTH_DAYS + 1, inYear / MONTH_DAYS,
                 (int) Math.floorDiv(d, (long) YEAR_DAYS) + 1);
     }
+
+    /**
+     * The date in a year that's something else's to count (a seasons mod's): months of its own
+     * length, the day of its year given. The year is how many of its years have gone by since the
+     * first day, to the nearest (its year needn't have started with the world), so the year turns
+     * when its year does.
+     */
+    public static Date seasonal(long days, int weekday, int dayOfYear, int monthDays, int months) {
+        int yearDays = monthDays * months;
+        int inYear = Math.floorMod(dayOfYear, yearDays);
+        long years = Math.round((days - inYear) / (double) yearDays);
+        return new Date(weekday, inYear % monthDays + 1, inYear / monthDays, (int) Math.max(0, years) + 1);
+    }
 }

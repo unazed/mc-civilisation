@@ -151,6 +151,27 @@ public final class Planting {
         return out;
     }
 
+    /**
+     * Of some seeds or saplings (item ids), those that would grow sown at a place now: all of them
+     * unless a seasons mod is in the game (compat/Seasons). Nothing's sown out of its season: what's
+     * already in the ground is the mod's to slow.
+     */
+    public static Set<String> inSeason(Level level, BlockPos at, Set<String> ids) {
+        if (!dev.concord.compat.Seasons.present() || ids.isEmpty()) return ids;
+        Set<String> out = new java.util.LinkedHashSet<>();
+        for (String id : ids) {
+            if (!(item(id) instanceof BlockItem bi) || dev.concord.compat.Seasons.fertile(level, at, bi.getBlock())) out.add(id);
+        }
+        return out;
+    }
+
+    /** Where a farm's season is judged for the whole of it: over its first plot (the controller may be under a roof). */
+    private static BlockPos spot(ServerLevel level, ConcordData data, BlockPos farm) {
+        if (!dev.concord.compat.Seasons.present()) return farm;
+        for (long p : Farms.plots(level, data, SettlementService.dimensionId(level), farm)) return Farms.unpack(p).above();
+        return farm.above();
+    }
+
     /** Whether any crop in the farm's mix has seeds to plant. */
     public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         return canPlant(level, data, s, farm, null);
@@ -158,7 +179,7 @@ public final class Planting {
 
     /** As above, counting what the sower has on them (null: nothing). */
     public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, Hand hand) {
-        Set<String> mix = mix(level, data, farm).keySet();
+        Set<String> mix = inSeason(level, spot(level, data, farm), mix(level, data, farm).keySet());
         if (hand != null && seedsIn(hand.holding()).keySet().stream().anyMatch(mix::contains)) return true;
         // The settlement's cached stock first: with none of the mix anywhere, no stockpile is opened.
         Map<String, Long> stock = Economy.stock(level, data, s);
@@ -173,6 +194,7 @@ public final class Planting {
      */
     public static Map<String, Long> wanted(ServerLevel level, ConcordData data, BlockPos farm, Set<String> have) {
         Map<String, Long> out = new LinkedHashMap<>();
+        have = inSeason(level, spot(level, data, farm), have);
         if (have.isEmpty()) return out;
         Set<Long> plots = Farms.plots(level, data, SettlementService.dimensionId(level), farm);
         Set<Long> bad = Farms.unreachable(level, data, farm);
@@ -228,6 +250,7 @@ public final class Planting {
         String dim = SettlementService.dimensionId(level);
         Set<String> seeds = new HashSet<>(seeds(level, data, s, farm).keySet());
         if (hand != null) seeds.addAll(seedsIn(hand.holding()).keySet());
+        seeds = new HashSet<>(inSeason(level, plot.above(), seeds));
         Set<Long> plots = Farms.plots(level, data, dim, farm);
         String crop = CropMix.choose(mix(level, data, farm), counts(level, plots), plots.size(), seeds, RANDOM);
         if (crop == null) return false;

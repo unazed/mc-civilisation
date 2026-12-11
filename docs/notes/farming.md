@@ -108,3 +108,29 @@ bonus: a well-watered crop grows at normal speed and nothing grows faster.
 Fertility (the owner's someday pile, not designed): nutrients a crop
 uses up, given back by fallow years, rotation or manure; the probe would show it. (Drinking water at the Town Hall
 and water in baking are built: economy.md, workshops.md.) Declined: field crates (stockpiles do that).
+## Seasons (Serene Seasons, if it's in the game)
+
+Concord has no seasons of its own; `compat/Seasons` asks whether Serene Seasons is loaded
+(`ModList`) and, if so, uses it. Everything naming the mod's classes is `compat/SereneSeasons`,
+which loads only with it; without the mod nothing changes.
+
+- **The calendar** is its year: `Seasons.date(level)` (`Calendar.seasonal`), month names from
+  `concord.season.0..11`. The year number is how many of its years have gone by, so it turns when
+  its year does, even after `/season set`.
+- **Nothing's sown out of season.** `Planting.inSeason` drops from what can be sown the seeds and
+  saplings the mod says aren't fertile now at that place (its biome, its tropical seasons, the sky,
+  its greenhouse glass within 16 blocks above); `Planting.canPlant`, `wanted`, `plant` and the
+  lodge's three go by it, so seed isn't hauled for a crop that can't go in. A farm's season is
+  judged over its first plot, a planting at the plot itself. A plant the mod doesn't list is
+  always in season.
+- **What's already growing is the mod's**: it cancels the random tick of an out-of-season crop
+  (slowly, not at all, or breaking it: its `fertility.toml`), and a farmer's tending is a random
+  tick, so it's slowed the same.
+- Its fertility check isn't in its API (`init.ModFertility`): found by name, and if a version
+  moves it everything counts as fertile and the log says so once.
+- By its default tags no field crop is in season in winter: farms wait, and a settlement lives
+  on what it stored.
+- The pack in the dev client (`build.gradle`, `-Ppack=false` leaves it out): Serene Seasons,
+  Biomes O' Plenty, Tectonic, Sound Physics Remastered and what they need.
+- Not done: the farm screen doesn't say a crop is out of season; forecasts know no seasons.
+

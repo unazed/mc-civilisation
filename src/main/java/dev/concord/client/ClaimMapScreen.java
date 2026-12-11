@@ -350,10 +350,10 @@ public class ClaimMapScreen extends Screen {
         g.drawString(font, title, panelX + 10, panelY + 8, 0xFFFFD27F);
         if (minecraft != null && minecraft.level != null) {
             long time = minecraft.level.getDayTime();
-            dev.concord.sim.Calendar.Date date = dev.concord.sim.Calendar.of(time);
+            dev.concord.sim.Calendar.Date date = dev.concord.compat.Seasons.date(minecraft.level);
             g.drawString(font, Component.translatable("concord.screen.map.date", dev.concord.sim.Timetables.clock(time),
                     Component.translatable("concord.day." + date.weekday()), date.day(),
-                    Component.translatable("concord.month." + date.month()), date.year()), panelX + 18 + font.width(title), panelY + 8, 0xFF909090);
+                    Component.translatable(dev.concord.compat.Seasons.monthKey(date.month())), date.year()), panelX + 18 + font.width(title), panelY + 8, 0xFF909090);
         }
 
         ClaimsPayload claims = ClientState.map().payload();

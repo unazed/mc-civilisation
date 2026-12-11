@@ -78,6 +78,9 @@ setting off starts over a few ticks, not one. Something new that plans a path as
 - Job openings come from each workplace's least-covered day of the week.
 - Calendar (`sim/Calendar`): four weeks a month, twelve months a year. Shown on the claim map and
   the Overview; nothing else goes by it yet.
+  With Serene Seasons in the game the date is its year (`compat/Seasons`, farming.md): twelve
+  months that are its sub-seasons, Early Spring first, as long as it makes them (8 days by its
+  default). Weekdays, and so timetables, go on as they did.
 
 ## Fatigue and sleep
 

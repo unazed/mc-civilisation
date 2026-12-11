@@ -340,7 +340,7 @@ public final class Forests {
 
     /** Whether any species in the mix has a sapling to plant, counting what the planter has on them (null: nothing). */
     public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos lodge, Planting.Hand hand) {
-        Set<String> mix = mix(level, data, lodge).keySet();
+        Set<String> mix = Planting.inSeason(level, lodge.above(), mix(level, data, lodge).keySet());
         if (hand != null && saplingsIn(hand.holding()).keySet().stream().anyMatch(mix::contains)) return true;
         // The settlement's cached stock first: with none of the mix anywhere, no stockpile is opened.
         Map<String, Long> stock = Economy.stock(level, data, s);
@@ -352,6 +352,7 @@ public final class Forests {
     /** The saplings a lodge's empty stands are waiting for, per species, out of those there are saplings of. */
     public static Map<String, Long> wanted(ServerLevel level, ConcordData data, BlockPos lodge, Set<String> have) {
         Map<String, Long> out = new LinkedHashMap<>();
+        have = Planting.inSeason(level, lodge.above(), have);
         if (have.isEmpty()) return out;
         Set<Long> stands = stands(level, data, SettlementService.dimensionId(level), lodge);
         Set<Long> bad = unreachable(level, data, lodge);
@@ -377,6 +378,7 @@ public final class Forests {
         String dim = SettlementService.dimensionId(level);
         Set<String> have = new HashSet<>(saplings(level, data, s, lodge).keySet());
         if (hand != null) have.addAll(saplingsIn(hand.holding()).keySet());
+        have = new HashSet<>(Planting.inSeason(level, stand.above(), have));
         Set<Long> stands = stands(level, data, dim, lodge);
         String pick = CropMix.choose(mix(level, data, lodge), counts(level, stands), stands.size(), have, RANDOM);
         if (pick == null) return false;
