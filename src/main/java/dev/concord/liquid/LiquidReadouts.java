@@ -64,6 +64,8 @@ public final class LiquidReadouts {
                 double bore = a[1] < 0 ? 0.05 : n.b.bore.getOrDefault(a[1], 0.05);
                 // A pipe is named by what's in it, and what that carries ("Water, 1.2% ammonia").
                 if (level.getBlockState(pos).getBlock() instanceof dev.concord.block.PipeBlock) name = what(n.fluid, fluid, net, a[0]);
+                Component told = n.refused.isEmpty() ? null : Component.translatable("concord.fluid." + n.refused.values().iterator().next());
+                if (told != null) name = Component.translatable("concord.gauge.refused", name, told);
                 if (n.gas()) return Component.translatable("concord.gauge.steam_pipe", name, String.format(Locale.ROOT, "%.1f", net.gauge(a[0]) / 1000),
                         String.format(Locale.ROOT, "%.1f", a[1] < 0 ? 0 : n.shown(Math.abs(net.flow(a[1])))),
                         String.format(Locale.ROOT, "%.0f", net.temperature(a[0]) - 273.15), Math.round(100 * Math.max(0, net.gauge(a[0])) / (a[1] < 0 ? dev.concord.sim.flows.PipeGraph.rating(bore) : n.b.rating(a[1]))));

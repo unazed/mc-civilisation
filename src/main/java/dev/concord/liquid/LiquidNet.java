@@ -34,6 +34,8 @@ final class LiquidNet {
     final Map<Long, Double> seeped = new HashMap<>();
     /** Each run of irrigation channels by its key (its least cell), and the run each channel cell is in. */
     final Map<Long, List<Long>> channels = new HashMap<>();
+    /** What its pipes reach that holds another fluid (each cell and its fluid): not joined, two fluids don't mix; the gauge says so. */
+    final Map<Long, String> refused = new HashMap<>();
     final Map<Long, Long> channelAt = new HashMap<>();
     /** Every intake it reached, standing in water or not, by its cell. */
     final Map<Long, BlockPos> intakes = new HashMap<>();

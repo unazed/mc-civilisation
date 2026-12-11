@@ -55,6 +55,7 @@ class PipeFloodTest {
         assertEquals(Set.of(c(0, 0, 0)), water.tanks());
         assertEquals(Set.of(c(1, 0, 0), c(2, 0, 0)), water.pipes()); // nothing through the oil
         assertFalse(seen.contains(c(3, 0, 0)));
+        assertEquals(java.util.Map.of(c(3, 0, 0), "oil"), water.refused()); // and it says what it wouldn't take
         // The oil tank's own turn: it takes the pipes nothing else has, and the water tank past them stays out.
         PipeFlood.Found oil = flood(c(3, 0, 0), seen);
         assertEquals("oil", oil.fluid());

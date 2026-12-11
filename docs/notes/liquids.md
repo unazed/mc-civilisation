@@ -392,9 +392,12 @@ it's in; a machine says what it does to a parcel and takes what comes back, and 
   carries ammonia), into a condenser's hotwell and a steam trap's water.
   `SteamTests`: 1% in a drum's water gives steam a tenth ammonia; 2% in 50 kg/h of steam is 5 g in the hotwell in 18 s.
 - An engine's steam (steam.md): each cylinder's work comes out of what went through it.
-- To come, agreed: a pipe refusing another
-  fluid says so on the gauge and in the log (mixing stays an error, but a rule between two fluids in
-  the data could later make it a reaction: nothing that calls `plus` would change); `react`; then,
+- Two fluids don't mix (the owner's call: an error, shown). A line holds the fluid its first tank
+  or source named; what its pipes reach of another is left out (`PipeFlood.Found.refused`,
+  `LiquidNet.refused`), the pressure gauge aimed at that line says so ("not joined to the tar it
+  reaches"), and the log says it once for each. A rule between two fluids in the data could later
+  make that a reaction: nothing that calls `plus` would change.
+- To come, agreed: `react`; then,
   one at a time with before-and-after numbers, the solar still, the worm, the gas cooler, and last
   the boiler's drum. Solids stay items.
 

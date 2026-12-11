@@ -88,8 +88,9 @@ public final class PipeFlood {
         At at(long cell);
     }
 
-    /** What a flood took, each in the order it was met; and its fluid (null: no tank in it holds any). */
-    public record Found(Set<Long> pipes, Set<Long> tanks, Set<Long> intakes, Set<Long> channels, Set<Long> pumps, Set<Long> wells, String fluid) {
+    /** What a flood took, each in the order it was met; its fluid (null: no tank in it holds any); and what it met of another fluid and left out, each with its fluid. */
+    public record Found(Set<Long> pipes, Set<Long> tanks, Set<Long> intakes, Set<Long> channels, Set<Long> pumps, Set<Long> wells, String fluid,
+                        Map<Long, String> refused) {
         public int size() {
             return pipes.size() + tanks.size() + intakes.size() + channels.size() + pumps.size() + wells.size();
         }
@@ -116,6 +117,8 @@ public final class PipeFlood {
         Map<Long, At> known = new HashMap<>();
         World w = c -> known.containsKey(c) ? known.get(c) : remember(known, c, world.at(c));
         String fluid = null;
+        // What it met holding another fluid, and that fluid: left out (two fluids don't mix), and said so on the gauge.
+        Map<Long, String> refused = new HashMap<>();
         ArrayDeque<Long> queue = new ArrayDeque<>();
         queue.add(anchor);
         seen.add(anchor);
@@ -129,6 +132,7 @@ public final class PipeFlood {
                         if (fluid == null) fluid = at.fluid;
                         else if (!at.fluid.equals(fluid)) {
                             seen.remove(p); // another fluid's: a network of its own
+                            refused.put(p, at.fluid);
                             continue;
                         }
                     }
@@ -140,6 +144,7 @@ public final class PipeFlood {
                         if (fluid == null) fluid = at.fluid;
                         else if (!at.fluid.equals(fluid)) {
                             seen.remove(p);
+                            refused.put(p, at.fluid);
                             continue;
                         }
                     }
@@ -156,7 +161,7 @@ public final class PipeFlood {
                 if (link(at, p, w.at(q), q, i) && seen.add(q)) queue.add(q);
             }
         }
-        return new Found(pipes, tanks, intakes, channels, pumps, wells, fluid);
+        return new Found(pipes, tanks, intakes, channels, pumps, wells, fluid, refused);
     }
 
     /**

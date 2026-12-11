@@ -1421,6 +1421,7 @@
   "concord.carried.tar": "tar",
   "concord.carried.water": "water",
   "concord.fluid.carrying_more": "%s, …",
+  "concord.gauge.refused": "%s (not joined to the %s it reaches: a line holds one fluid)",
   "concord.gauge.pipe": "%s: %s kPa, %s L/s (%s%% of its rating)",
   "concord.gauge.liquid_line": "Flow %s L/s · %s%% of its rating",
   "concord.tank.held": "%s of %s L (%s of %s m³)",

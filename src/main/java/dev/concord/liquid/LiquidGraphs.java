@@ -36,6 +36,9 @@ import java.util.TreeSet;
  * each anchor's flood read into a PipeGraph, and what an old network held carried over by place.
  */
 final class LiquidGraphs {
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    /** Refusals already in the log (a level, the cell, the two fluids): each is said once. */
+    private static final Set<String> REFUSALS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private LiquidGraphs() {
     }
 
@@ -265,6 +268,14 @@ final class LiquidGraphs {
             // Tank vessels: a box of tank cells, or else each stack a column, by their key (Vessels).
             LiquidNet n = new LiquidNet();
             n.fluid = fid;
+            // What it reached of another fluid: the fluid a network's first tank or source named holds, the rest are left out.
+            found.refused().forEach((c, other) -> {
+                if (other.equals(fid)) return;
+                n.refused.put(c, other);
+                if (REFUSALS.add(level.dimension().location() + " " + c + " " + fid + " " + other)) {
+                    LOGGER.info("Concord: a {} line didn't join the {} at {}: a line holds one fluid", fid, other, pos(c).toShortString());
+                }
+            });
             n.cells.addAll(found.pipes());
             n.cells.addAll(found.tanks());
             n.cells.addAll(found.intakes());
@@ -423,6 +434,8 @@ final class LiquidGraphs {
                 same.cells.addAll(n.cells);
                 same.opens.clear();
                 same.opens.putAll(n.opens);
+                same.refused.clear();
+                same.refused.putAll(n.refused);
                 out.add(same);
                 continue;
             }
