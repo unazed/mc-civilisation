@@ -224,6 +224,10 @@ ends "All N required tests passed". In the game, `/test runall`.
   no test run quotes the last figures); `JournalFigures` reads it (`kiln.burn`, `beehive.burn`,
   `beehive.yield`). So after a change to a burn, run the game tests and commit the file. Numbers spelt as words ("three
   heating walls") slip the test: keep those to advice that follows from a shape, not a tuned constant.
+- Items are links when JEI's there (`compat/jei/JeiLinks`, touched only then): a task's item, and any
+  item an entry's words name, written `[quern|concord:quern]` (the words shown, then the item). Underlined;
+  clicked, JEI opens on how it's made. Without JEI they're plain words. Link the block meant: a "beehive
+  oven" is `concord:beehive_oven`, not the baking `concord:oven`.
 - "Show structure" opens the entry's example in the full view (`StructureScreen`). No link to the tech
   (the owner wasn't sure of one).
 

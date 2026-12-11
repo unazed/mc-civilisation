@@ -171,11 +171,63 @@ public class JournalScreen extends ShellScreen {
             return dev.concord.sim.JournalFigures.fill(net.minecraft.locale.Language.getInstance().getOrDefault(key));
         }
 
+        /** A line as drawn: where, and its text (for the item under the mouse). */
+        private record Line(net.minecraft.util.FormattedCharSequence text, int x, int y) {
+        }
+
+        private final List<Line> drawn = new ArrayList<>();
+        private int clipTop, clipBottom;
+
+        private static boolean jei() {
+            return net.neoforged.fml.ModList.get().isLoaded("jei");
+        }
+
+        /** An item's name as a link to how it's made (underlined, with JEI there; else plain). */
+        private static MutableComponent link(String label, String item) {
+            MutableComponent c = Component.literal(label);
+            return jei() && BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(item)) ? c.withStyle(s -> s.withUnderlined(true).withInsertion(item)) : c;
+        }
+
+        private static final java.util.regex.Pattern ITEM = java.util.regex.Pattern.compile("\\[([^\\[\\]|]+)\\|([a-z_]+:[a-z_0-9]+)]");
+
+        /** An entry's words with their items as links: "[quern|concord:quern]" reads "quern". */
+        private static Component rich(String text) {
+            MutableComponent out = Component.empty();
+            var m = ITEM.matcher(text);
+            int at = 0;
+            while (m.find()) {
+                out.append(text.substring(at, m.start())).append(link(m.group(1), m.group(2)));
+                at = m.end();
+            }
+            return out.append(text.substring(at));
+        }
+
+        /** Text wrapped to a width, its lines remembered; the y under it. A link under the mouse is lit. */
+        private int lines(GuiGraphics g, UiContext ui, Component text, int x, int y, int w, int colour) {
+            for (var line : ui.font().split(text, w)) {
+                g.drawString(ui.font(), line, x, y, colour);
+                drawn.add(new Line(line, x, y));
+                y += 10;
+            }
+            return y;
+        }
+
+        /** The item whose name is under a point, or null. */
+        private String itemAt(net.minecraft.client.gui.Font font, double mx, double my) {
+            if (my < clipTop || my >= clipBottom) return null;
+            for (Line l : drawn) {
+                if (my < l.y() - 1 || my >= l.y() + 9 || mx < l.x()) continue;
+                var style = font.getSplitter().componentStyleAtWidth(l.text(), (int) (mx - l.x()));
+                return style == null ? null : style.getInsertion();
+            }
+            return null;
+        }
+
         private Component name(Journal.Task t) {
             Component what = switch (t.kind()) {
                 case RESEARCH -> Component.translatable("concord.tech." + t.what());
                 case FORM -> Component.translatable("concord.example." + t.what());
-                default -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.what())).getDescription();
+                default -> link(BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.what())).getDescription().getString(), t.what());
             };
             return Component.translatable("concord.journal.task." + t.kind().name().toLowerCase(java.util.Locale.ROOT), what);
         }
@@ -193,10 +245,13 @@ public class JournalScreen extends ShellScreen {
                 return;
             }
             g.enableScissor(x, top, r.right(), bottom);
+            drawn.clear();
+            clipTop = top;
+            clipBottom = bottom;
             int y = top - scroll;
             String why = "concord.journal.entry." + e.id() + ".why";
             if (I18n.exists(why)) {
-                for (String para : raw(why).split("\n")) y = Page.wrapped(g, font, Component.literal(para), x, y, w, WHITE) + 5;
+                for (String para : raw(why).split("\n")) y = lines(g, ui, rich(para), x, y, w, WHITE) + 5;
                 y += 3;
             }
             if (!e.tasks().isEmpty()) {
@@ -205,7 +260,7 @@ public class JournalScreen extends ShellScreen {
                 for (int i = 0; i < e.tasks().size(); i++) {
                     boolean ok = done.contains(Journal.key(e, i));
                     g.drawString(font, ok ? "✔" : "•", x, y, ok ? GREEN : DIM);
-                    y = Page.wrapped(g, font, name(e.tasks().get(i)), x + 10, y, w - 10, ok ? GREY : WHITE) + 2;
+                    y = lines(g, ui, name(e.tasks().get(i)), x + 10, y, w - 10, ok ? GREY : WHITE) + 2;
                 }
                 y += 6;
             }
@@ -215,10 +270,12 @@ public class JournalScreen extends ShellScreen {
                 y += ROW;
                 for (int i = 1; I18n.exists(todo + i); i++) {
                     g.drawString(font, "-", x, y, DIM);
-                    y = Page.wrapped(g, font, Component.literal(raw(todo + i)), x + 10, y, w - 10, WHITE) + 2;
+                    y = lines(g, ui, rich(raw(todo + i)), x + 10, y, w - 10, WHITE) + 2;
                 }
             }
             g.disableScissor();
+            String over = itemAt(font, ui.mouseX(), ui.mouseY());
+            if (over != null) ui.tooltip(List.of(Component.translatable("concord.journal.recipe")));
             most = Math.max(0, y + scroll - bottom);
             scroll = Math.min(scroll, most);
             if (most > 0) {
@@ -233,6 +290,11 @@ public class JournalScreen extends ShellScreen {
             if (button != 0) return false;
             if (split.press(area, x, y)) {
                 if (!split.dragging()) ui.rebuild();
+                return true;
+            }
+            String item = itemAt(net.minecraft.client.Minecraft.getInstance().font, x, y);
+            if (item != null && jei()) {
+                dev.concord.compat.jei.JeiLinks.recipe(new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(item))));
                 return true;
             }
             Rect left = split.left(area);

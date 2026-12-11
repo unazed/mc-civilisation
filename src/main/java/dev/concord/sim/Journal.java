@@ -63,7 +63,7 @@ public final class Journal {
                     entry("farm", "agriculture", "", research("agriculture"), hold("concord:farm")),
                     entry("granary", "granary", "", research("granary"), hold("concord:granary")),
                     entry("irrigation", "irrigation", "", research("irrigation"), hold("concord:channel")),
-                    entry("baking", "baking", "", research("baking"), hold("concord:quern"), hold("minecraft:bread")),
+                    entry("baking", "baking", "", research("baking"), hold("concord:quern"), hold("concord:kneading_trough"), hold("concord:oven"), hold("concord:firebox"), hold("minecraft:bread")),
                     entry("logistics", "logistics", "", research("logistics")))),
             new Topic("wood", List.of(
                     entry("lodge", "forestry", "", research("forestry"), hold("concord:forester_lodge")),
