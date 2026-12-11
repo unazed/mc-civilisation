@@ -211,7 +211,9 @@ ends "All N required tests passed". In the game, `/test runall`.
   (paragraphs split on newlines) and optional `.todo.1..n` (the suggested list: advice, never checked).
   **Tone (the owner's):** second person; start from what the player's been putting up with, then what
   answers it; the physics in plain words, no equations; where a number matters, a suggestion they can
-  act on. Written so far: clamp, kiln, beehive oven, by-product oven, tar still, pipes. The rest have
+  act on. An entry points back at what came before it ("the charcoal from your kilns", "the coal from
+  your mine") and says how a thing's done by hand where a villager also does it. A by-product oven is a
+  beehive oven with an offtake and heating walls, never "sealed" against an open one. Written so far: clamp, kiln, beehive oven, by-product oven, tar still, pipes. The rest have
   titles and tasks only.
 - "Show structure" opens the entry's example in the full view (`StructureScreen`). No link to the tech
   (the owner wasn't sure of one).
