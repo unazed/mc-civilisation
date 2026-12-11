@@ -311,7 +311,7 @@ Distant Horizons and their libraries, beside Sodium and Iris. `-Ppack=false` lea
 `-Pdh=false` just Distant Horizons. Also in it: interface mods (AppleSkin, Mouse Tweaks, Xaero's World Map,
 Controlling, Chat Heads, Better Third Person), performance (FerriteCore, ModernFix, Entity Culling,
 ImmediatelyFast, and Lithium: `-Plithium=false` leaves that out, the first thing to try if villagers
-or networks act oddly) and atmosphere (Falling Leaves, Not Enough Animations). The game test server has none of them (`run/gametest`).
+or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations) and food (Farmer's Delight). The game test server has none of them (`run/gametest`).
 
 - `tools/pack/config` holds the pack's settings as the owner has them (Distant Horizons: grass
   sides green, a 64-chunk radius, 4 threads, no fog); `packConfig` copies a file into `run/config`

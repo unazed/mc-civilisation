@@ -203,7 +203,7 @@ tasks.register('devMods', Sync) {
                 'ambientsounds-*.jar', 'creativecore-*.jar', 'distanthorizons-*.jar', 'jade-*.jar',
                 'appleskin-*.jar', 'mouse-tweaks-*.jar', 'xaeros-world-map-*.jar', 'controlling-*.jar', 'searchables-*.jar', 'chat-heads-*.jar',
                 'better-third-person-*.jar', 'ferrite-core-*.jar', 'modernfix-*.jar', 'entityculling-*.jar', 'immediatelyfast-*.jar',
-                'lithium-*.jar', 'fallingleavesforge-*.jar', 'not-enough-animations-*.jar'
+                'lithium-*.jar', 'fallingleavesforge-*.jar', 'not-enough-animations-*.jar', 'farmers-delight-*.jar'
     }
 }
 tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
@@ -301,6 +301,8 @@ dependencies {
         // Atmosphere.
         devMods "maven.modrinth:fallingleavesforge:ZTfOTZtM"      // 2.6.0
         devMods "maven.modrinth:not-enough-animations:wu7rqD9A"   // 1.12.8
+        // Food: crops, a cooking pot and a cutting board. It tags its own crops for Serene Seasons.
+        devMods "maven.modrinth:farmers-delight:XTVZDOol"         // 1.3.4
         // Far terrain drawn simply, past the chunks loaded (-Pdh=false leaves it out: it's the one most likely to quarrel with Iris).
         if (providers.gradleProperty('dh').getOrElse('true') != 'false') devMods "maven.modrinth:distanthorizons:BoqqUsRP" // 3.4.1
     }
