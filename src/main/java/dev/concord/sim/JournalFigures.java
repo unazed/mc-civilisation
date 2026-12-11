@@ -41,6 +41,17 @@ public final class JournalFigures {
         // Coke: the coal in a full bed; the heat pitch runs at.
         FIGURES.put("coke.bed", () -> whole(Coking.FULL));
         FIGURES.put("pitch.runs", () -> celsius(TarStill.PITCH_RUNS));
+        // Water: how far a channel waters; a pump's suction (full flow to, none past) and the lift its relief valve allows.
+        FIGURES.put("channel.range", () -> whole(dev.concord.block.ChannelBlock.RANGE));
+        FIGURES.put("pump.lift.full", () -> whole(dev.concord.sim.flows.Pumping.LIFT_FULL));
+        FIGURES.put("pump.lift.none", () -> whole(dev.concord.sim.flows.Pumping.LIFT_NONE));
+        FIGURES.put("pump.lift.most", () -> whole(dev.concord.sim.flows.Pumping.RELIEF / (1000 * 9.81)));
+        // Forestry: a stand every so many blocks, and the stands a forester keeps.
+        FIGURES.put("forest.spacing", () -> whole(Forestry.SPACING));
+        FIGURES.put("forest.stands", () -> whole(Forestry.STANDS_PER_WORKER));
+        // A rope drive: its longest span, and the span a rope item strings.
+        FIGURES.put("rope.span", () -> whole(dev.concord.sim.kinetics.Rope.MAX_SPAN));
+        FIGURES.put("rope.item", () -> whole(dev.concord.sim.kinetics.Rope.PER_ITEM));
     }
 
     public static boolean has(String name) {
