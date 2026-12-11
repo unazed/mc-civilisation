@@ -197,7 +197,7 @@ tasks.register('devMods', Sync) {
         include '**'
         exclude 'sodium-*.jar', 'iris-*.jar', 'connected_-*.jar', 'serene-seasons-*.jar', 'glitchcore-*.jar', 'biomes-o-plenty-*.jar',
                 'terrablender-*.jar', 'tectonic-*.jar', 'lithostitched-*.jar', 'sound-physics-remastered-*.jar', 'xaeros-minimap-*.jar',
-                'ambientsounds-*.jar', 'creativecore-*.jar'
+                'ambientsounds-*.jar', 'creativecore-*.jar', 'distanthorizons-*.jar'
     }
 }
 tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
@@ -260,6 +260,8 @@ dependencies {
         devMods "maven.modrinth:xaeros-minimap:irjR7dHk"          // 26.6.0
         devMods "maven.modrinth:ambientsounds:pqik1GuX"           // 6.3.12
         devMods "maven.modrinth:creativecore:7vkRUaIC"            // 2.13.58 (AmbientSounds needs it)
+        // Far terrain drawn simply, past the chunks loaded (-Pdh=false leaves it out: it's the one most likely to quarrel with Iris).
+        if (providers.gradleProperty('dh').getOrElse('true') != 'false') devMods "maven.modrinth:distanthorizons:BoqqUsRP" // 3.4.1
     }
 
     // Example mod dependency using a mod jar from ./libs with a flat dir repository

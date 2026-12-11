@@ -131,6 +131,6 @@ which loads only with it; without the mod nothing changes.
 - By its default tags no field crop is in season in winter: farms wait, and a settlement lives
   on what it stored.
 - The pack in the dev client (`build.gradle`, `-Ppack=false` leaves it out): Serene Seasons,
-  Biomes O' Plenty, Tectonic, Sound Physics Remastered, AmbientSounds, Xaero's Minimap and what they need.
+  Biomes O' Plenty, Tectonic, Sound Physics Remastered, AmbientSounds, Xaero's Minimap, Distant Horizons (`-Pdh=false` leaves just that out) and what they need.
 - Not done: the farm screen doesn't say a crop is out of season; forecasts know no seasons.
 
