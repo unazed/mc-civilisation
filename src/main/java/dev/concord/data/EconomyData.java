@@ -290,6 +290,28 @@ public final class EconomyData extends SavedData {
         }
     }
 
+    /**
+     * Saved as vanilla saves it, but for NeoForge's copy of the whole tag before it's handed to the
+     * writing thread (for mods that put a tag they keep into it): this one's tag is made afresh each
+     * time and nothing keeps any of it, and the copy was as dear as making it (spark, 2026-12-11: the
+     * two were a fifth of the slow ticks' time, all in the autosave's tick).
+     */
+    @Override
+    public void save(java.io.File file, HolderLookup.Provider registries) {
+        if (!isDirty()) return;
+        CompoundTag whole = new CompoundTag();
+        whole.put("data", save(new CompoundTag(), registries));
+        net.minecraft.nbt.NbtUtils.addCurrentDataVersion(whole);
+        net.neoforged.neoforge.common.IOUtilities.withIOWorker(() -> {
+            try {
+                net.neoforged.neoforge.common.IOUtilities.writeNbtCompressed(whole, file.toPath());
+            } catch (java.io.IOException e) {
+                org.slf4j.LoggerFactory.getLogger("concord").error("Could not save data {}", this, e);
+            }
+        });
+        setDirty(false);
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag vt = new CompoundTag();

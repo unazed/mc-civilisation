@@ -439,8 +439,55 @@ public final class FluidNetwork {
     }
 
     /** What comes into each node less what leaves it at these flows, its source too (kg/s). */
+    // ---- a step's working arrays, kept from step to step ----
+    // (Made afresh they were a hundred and more arrays a step, a step a tick for every network and
+    // hundreds a second for a flue: most of what the garbage collector had to clear, and its pauses
+    // were the slow ticks. Each place that wants one has its own, handed back clean.)
+
+    private final double[][] dScratch = new double[31][];
+    private final int[][] iScratch = new int[5][];
+    private final boolean[][] bScratch = new boolean[4][];
+    private double[] leftA, leftB;
+    private double[][] shares2;
+    private final Spd spd = new Spd();
+
+    private double[] ds(int slot, int size) {
+        double[] a = dScratch[slot];
+        if (a == null || a.length != size) return dScratch[slot] = new double[size];
+        java.util.Arrays.fill(a, 0);
+        return a;
+    }
+
+    private int[] is(int slot, int size) {
+        int[] a = iScratch[slot];
+        if (a == null || a.length != size) return iScratch[slot] = new int[size];
+        java.util.Arrays.fill(a, 0);
+        return a;
+    }
+
+    private boolean[] bs(int slot, int size) {
+        boolean[] a = bScratch[slot];
+        if (a == null || a.length != size) return bScratch[slot] = new boolean[size];
+        java.util.Arrays.fill(a, false);
+        return a;
+    }
+
+    private double[] leftA(int n) {
+        return leftA == null || leftA.length != n ? leftA = new double[n] : leftA;
+    }
+
+    private double[] leftB(int n) {
+        return leftB == null || leftB.length != n ? leftB = new double[n] : leftB;
+    }
+
+    private double[][] shares2(int n, int k) {
+        if (shares2 == null || shares2.length != n || (n > 0 && shares2[0].length != k)) return shares2 = new double[n][k];
+        for (double[] row : shares2) java.util.Arrays.fill(row, 0);
+        return shares2;
+    }
+
     private double[] gains(double[] est) {
-        double[] net = new double[nodes.size()];
+        double[] net = ds(0, nodes.size());
         for (int i = 0; i < net.length; i++) net[i] = nodes.get(i).source;
         for (int j = 0; j < est.length; j++) {
             net[pipes.get(j).a] -= est[j];
@@ -488,10 +535,10 @@ public final class FluidNetwork {
      */
     private double[] leaving(double[] est, double dt) {
         int n = nodes.size();
-        double[] th = new double[n];
+        double[] th = ds(1, n);
         for (int i = 0; i < n; i++) th[i] = temperature(i);
         for (int sweep = 0; sweep < 3; sweep++) {
-            double[] in = new double[n], inHeat = new double[n];
+            double[] in = ds(2, n), inHeat = ds(3, n);
             for (int j = 0; j < pipes.size(); j++) {
                 Pipe q = pipes.get(j);
                 if (est[j] == 0) continue;
@@ -500,7 +547,8 @@ public final class FluidNetwork {
                 in[to] += f;
                 inHeat[to] += f * th[from];
             }
-            double[] next = th.clone();
+            double[] next = sweep % 2 == 0 ? leftA(n) : leftB(n);
+            System.arraycopy(th, 0, next, 0, n);
             for (int i = 0; i < n; i++) {
                 Node node = nodes.get(i);
                 if (node.kind != Kind.JUNCTION || !Double.isNaN(node.held)) continue;
@@ -525,13 +573,13 @@ public final class FluidNetwork {
 
     public void step(double dt) {
         int n = nodes.size(), m = pipes.size();
-        int[] row = new int[n];
-        double[] p = new double[n], rho = new double[n];
+        int[] row = is(0, n);
+        double[] p = ds(4, n), rho = ds(5, n);
         // A closed volume of liquid whose column has broken is held at that pressure, out of the solve
         // like a fixed node, while the gap in it lasts; one being filled past its gap goes back in, with
         // the gap as mass it has to take first. Each is short of full by so much (kg; under 0: over full).
-        boolean[] breaks = new boolean[n], held = new boolean[n];
-        double[] whole = new double[n], shortOf = new double[n];
+        boolean[] breaks = bs(0, n), held = bs(1, n);
+        double[] whole = ds(6, n), shortOf = ds(7, n);
         for (int i = 0; i < n; i++) {
             Node node = nodes.get(i);
             p[i] = whole[i] = pressure(node);
@@ -541,18 +589,18 @@ public final class FluidNetwork {
             shortOf[i] = brimful(node) - node.mass;
             held[i] = shortOf[i] > 1e-12 * node.mass0;
         }
-        double[] alpha = new double[m], beta = new double[m], est = new double[m], resist = new double[m];
+        double[] alpha = ds(8, m), beta = ds(9, m), est = ds(10, m), resist = ds(11, m);
         for (int j = 0; j < m; j++) est[j] = pipes.get(j).flow;
         // A one-way pipe found pushing backwards is shut: taken out of the solve, so the pressures
         // around it are a closed valve's, not those of a backflow that's then thrown away (which left
         // its node far under what it should be). Shut, it opens again if the pressures would push it
         // forwards; a pipe that shuts in the last round gets another round.
-        boolean[] shut = new boolean[m];
-        double[] openAlpha = new double[m], openBeta = new double[m];
+        boolean[] shut = bs(2, m);
+        double[] openAlpha = ds(12, m), openBeta = ds(13, m);
         // Ports over a tank's floor: how much of each the water covers (1: all), the pressure the air
         // there holds over what the tank's water gives at its floor, and which way flow leaves the tank.
-        double[] cover = new double[m], lift = new double[m];
-        int[] leaves = new int[m], only = new int[m];
+        double[] cover = ds(14, m), lift = ds(15, m);
+        int[] leaves = is(1, m), only = is(2, m);
         for (int j = 0; j < m; j++) {
             Pipe q = pipes.get(j);
             cover[j] = 1;
@@ -568,8 +616,8 @@ public final class FluidNetwork {
         }
         // Float valves: how far the one at each end is open to what comes in; shut, the pipe only lets
         // out of that tank, and with nothing it may then do (shut both ways) it's closed for the step.
-        double[] openA = new double[m], openB = new double[m];
-        boolean[] closed = new boolean[m];
+        double[] openA = ds(16, m), openB = ds(17, m);
+        boolean[] closed = bs(3, m);
         for (int j = 0; j < m; j++) {
             Pipe q = pipes.get(j);
             openA[j] = floatOpen(nodes.get(q.a));
@@ -584,7 +632,7 @@ public final class FluidNetwork {
         boolean changed = false, last = false;
         // A gas: the temperature each node's gas leaves at, and each pipe carries its flow at (leaving).
         boolean gas = fluid.gas();
-        double[] theta = null, carried = new double[m];
+        double[] theta = null, carried = ds(18, m);
         for (int round = 0; ; round++) {
             changed = false;
             int free = 0;
@@ -632,9 +680,9 @@ public final class FluidNetwork {
                 alpha[j] = shut[j] ? 0 : openAlpha[j];
                 resist[j] = r;
             }
-            double[] diag = new double[free], rhs = new double[free];
-            int[] la = new int[m], lb = new int[m];
-            double[] lw = new double[m];
+            double[] diag = ds(19, free), rhs = ds(20, free);
+            int[] la = is(3, m), lb = is(4, m);
+            double[] lw = ds(21, m);
             int links = 0;
             if (gas) {
                 theta = leaving(est, dt);
@@ -688,8 +736,9 @@ public final class FluidNetwork {
                     lw[links++] = beta[j] * w;
                 }
             }
-            double[] x = new double[free];
-            new Spd(free, diag, la, lb, lw, links).solve(rhs, x);
+            double[] x = ds(22, free);
+            spd.set(free, diag, la, lb, lw, links);
+            spd.solve(rhs, x);
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
                 double xa = row[q.a] >= 0 ? x[row[q.a]] : 0, xb = row[q.b] >= 0 ? x[row[q.b]] : 0;
@@ -742,7 +791,7 @@ public final class FluidNetwork {
         // A node can't give more than it has: an emptied tank stops feeding its pipes (their flows
         // are cut to what it holds, so nothing is made from nothing). Twice, as one cut can starve the next.
         for (int pass = 0; pass < 2; pass++) {
-            double[] give = new double[n], have = new double[n];
+            double[] give = ds(23, n), have = ds(24, n);
             for (int i = 0; i < n; i++) {
                 Node node = nodes.get(i);
                 have[i] = node.mass + Math.max(0, node.source) * dt;
@@ -764,11 +813,11 @@ public final class FluidNetwork {
         }
         // What came in and went out of each node this step, and what it brought with it.
         int k = fluid.shares();
-        double[] in = new double[n], out = new double[n], inHeat = new double[n], outHeat = new double[n];
+        double[] in = ds(25, n), out = ds(26, n), inHeat = ds(27, n), outHeat = ds(28, n);
         // A gas: the coolest and hottest of what a node holds and takes in, to keep what it's left at between.
-        double[] coolest = new double[n], hottest = new double[n];
+        double[] coolest = ds(29, n), hottest = ds(30, n);
         for (int i = 0; i < n; i++) coolest[i] = hottest[i] = nodes.get(i).temperature;
-        double[][] inShares = new double[n][k];
+        double[][] inShares = shares2(n, k);
         for (int j = 0; j < m; j++) {
             Pipe q = pipes.get(j);
             q.flow = est[j];

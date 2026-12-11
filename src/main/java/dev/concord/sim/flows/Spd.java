@@ -8,25 +8,47 @@ package dev.concord.sim.flows;
  * far each pressure moves in the step.
  */
 final class Spd {
-    private final int n;
-    private final double[] diag;
-    private final int[] start, to;
-    private final double[] weight;
+    private int n;
+    private double[] diag;
+    private int[] start = new int[1], at = new int[1], to = new int[0];
+    private double[] weight = new double[0];
+    private double[] r = new double[0], z = r, p = r, q = r;
+
+    /** One to be set and solved again and again (a network's, kept: its arrays grow to what's asked and stay). */
+    Spd() {
+    }
 
     /** diag: each row's diagonal, links included. a, b, w: the links (each a pair of off-diagonals −w). */
     Spd(int n, double[] diag, int[] a, int[] b, double[] w, int links) {
+        set(n, diag, a, b, w, links);
+    }
+
+    /** The system to solve next (as the constructor's). */
+    void set(int n, double[] diag, int[] a, int[] b, double[] w, int links) {
         this.n = n;
         this.diag = diag;
-        int[] count = new int[n + 1];
+        if (start.length < n + 1) {
+            start = new int[n + 1];
+            at = new int[n + 1];
+        }
+        if (to.length < 2 * links) {
+            to = new int[2 * links];
+            weight = new double[2 * links];
+        }
+        if (r.length < n) {
+            r = new double[n];
+            z = new double[n];
+            p = new double[n];
+            q = new double[n];
+        }
+        int[] count = start;
+        java.util.Arrays.fill(count, 0, n + 1, 0);
         for (int k = 0; k < links; k++) {
             count[a[k] + 1]++;
             count[b[k] + 1]++;
         }
         for (int i = 0; i < n; i++) count[i + 1] += count[i];
-        start = count.clone();
-        to = new int[2 * links];
-        weight = new double[2 * links];
-        int[] at = count.clone();
+        System.arraycopy(count, 0, at, 0, n + 1);
         for (int k = 0; k < links; k++) {
             to[at[a[k]]] = b[k];
             weight[at[a[k]]++] = w[k];
@@ -46,7 +68,6 @@ final class Spd {
     /** x: the first guess, overwritten with the answer. */
     void solve(double[] rhs, double[] x) {
         if (n == 0) return;
-        double[] r = new double[n], z = new double[n], p = new double[n], q = new double[n];
         times(x, q);
         double norm = 0;
         for (int i = 0; i < n; i++) {

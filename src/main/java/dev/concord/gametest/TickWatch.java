@@ -28,6 +28,21 @@ final class TickWatch {
     private int n;
     private long last;
     private boolean stopped;
+    private int slow;
+    private long lastMade = TickSchedule.allocated();
+    /** The JVM's garbage collections so far (how many, ms) at the last tick; and over the watch: how many, their ms, the slow ticks that had one. */
+    private long[] lastGc = gc();
+    int gcs, slowGc;
+    long gcMs;
+
+    private static long[] gc() {
+        long n = 0, ms = 0;
+        for (var b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
+            n += Math.max(0, b.getCollectionCount());
+            ms += Math.max(0, b.getCollectionTime());
+        }
+        return new long[]{n, ms};
+    }
     /** Over the whole watch: ticks, ticks over the budget, the worst (ms), each step's worst run (ms). */
     int ticks, over;
     double worst;
@@ -51,7 +66,28 @@ final class TickWatch {
     private void tick() {
         if (stopped) return;
         long now = System.nanoTime();
-        if (last != 0) tick[n++] = now - last;
+        long[] gc = gc();
+        if (last != 0) {
+            tick[n++] = now - last;
+            long pauses = gc[0] - lastGc[0], paused = gc[1] - lastGc[1];
+            if (pauses > 0) {
+                gcs += (int) pauses;
+                gcMs += paused;
+                if (now - last > BUDGET * 1e6) slowGc++;
+            }
+            if (now - last > BUDGET * 1e6 && slow++ < 400) {
+                // A slow tick: when it fell (over the second, and over the 30 s the networks are looked over again in), and what in it took the time.
+                long t = helper.getLevel().getGameTime();
+                StringBuilder sb = new StringBuilder();
+                double counted = 0;
+                for (var e : TickSchedule.lastTick()) {
+                    counted += e.getValue() / 1e6;
+                    if (e.getValue() > 200_000) sb.append(' ').append(e.getKey()).append(' ').append(f(e.getValue() / 1e6));
+                }
+                LOG.info("tick watch {}: slow tick {} ms at {} (tick {} of the second, {} of 600, {} of 6000): {} collections of garbage {} ms; the steps {} ms:{}", what, f((now - last) / 1e6), t, t % 20, t % 600, t % 6000, pauses, paused, f(counted), sb);
+            }
+        }
+        lastGc = gc;
         last = now;
         if (n == tick.length) log();
     }
@@ -71,10 +107,14 @@ final class TickWatch {
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, long[]> e : es) {
             if (!sb.isEmpty()) sb.append(", ");
-            sb.append(e.getKey()).append(' ').append(f(e.getValue()[0] / 1e6 / n)).append(" (worst ").append(f(e.getValue()[2] / 1e6)).append(')');
+            sb.append(e.getKey()).append(' ').append(f(e.getValue()[0] / 1e6 / n)).append(" (worst ").append(f(e.getValue()[2] / 1e6))
+                    .append(", ").append(Math.round(e.getValue()[3] / 1024.0 / n)).append(" kB)");
             worstStep.merge(e.getKey(), e.getValue()[2] / 1e6, Math::max);
         }
-        LOG.info("tick watch {}: {} ticks: {} ms mean, {} ms 99th, {} ms worst, {} over {} ms; steps {}", what, n, f(mean), f(p99), f(w), o, Math.round(BUDGET), sb);
+        long made = TickSchedule.allocated();
+        LOG.info("tick watch {}: {} ticks: {} ms mean, {} ms 99th, {} ms worst, {} over {} ms, {} kB made a tick; steps (ms a tick, worst run, kB a tick) {}",
+                what, n, f(mean), f(p99), f(w), o, Math.round(BUDGET), Math.round((made - lastMade) / 1024.0 / n), sb);
+        lastMade = made;
         n = 0;
     }
 
@@ -85,7 +125,8 @@ final class TickWatch {
         stopped = true;
         TickSchedule.measure(false);
         spark(helper, "spark profiler stop --save-to-file --comment " + what.replace(' ', '-'));
-        LOG.info("tick watch {}: over all, {} ticks, {} over {} ms, worst {} ms; steps' worst runs {}", what, ticks, over, Math.round(BUDGET), f(worst), worstStep);
+        LOG.info("tick watch {}: over all, {} ticks, {} over {} ms ({} of them with a collection of garbage; {} collections, {} ms), worst {} ms; steps' worst runs {}",
+                what, ticks, over, Math.round(BUDGET), slowGc, gcs, gcMs, f(worst), worstStep);
     }
 
     private static void spark(GameTestHelper helper, String command) {

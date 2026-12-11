@@ -1073,6 +1073,41 @@ public final class ConcordData extends SavedData {
 
     // ---- persistence ----
 
+    /**
+     * A stack as its codec writes it. A plain one (no components of its own: nearly all a villager
+     * carries) is its id and count, written straight: through the codec each took microseconds, and
+     * a settlement's hands were most of this save's time.
+     */
+    private static net.minecraft.nbt.Tag stack(ItemStack it, HolderLookup.Provider registries) {
+        if (!it.getComponentsPatch().isEmpty()) return it.save(registries);
+        CompoundTag t = new CompoundTag();
+        t.putString("id", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem()).toString());
+        t.putInt("count", it.getCount());
+        return t;
+    }
+
+    /**
+     * Saved as vanilla saves it, but for NeoForge's copy of the whole tag before it's handed to the
+     * writing thread (for mods that put a tag they keep into it): this one's tag is made afresh each
+     * time and nothing keeps any of it, and the copy was as dear as making it (spark, 2026-12-11: the
+     * two were a fifth of the slow ticks' time, all in the autosave's tick).
+     */
+    @Override
+    public void save(java.io.File file, HolderLookup.Provider registries) {
+        if (!isDirty()) return;
+        CompoundTag whole = new CompoundTag();
+        whole.put("data", save(new CompoundTag(), registries));
+        net.minecraft.nbt.NbtUtils.addCurrentDataVersion(whole);
+        net.neoforged.neoforge.common.IOUtilities.withIOWorker(() -> {
+            try {
+                net.neoforged.neoforge.common.IOUtilities.writeNbtCompressed(whole, file.toPath());
+            } catch (java.io.IOException e) {
+                org.slf4j.LoggerFactory.getLogger("concord").error("Could not save data {}", this, e);
+            }
+        });
+        setDirty(false);
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag cl = new ListTag();
@@ -1286,7 +1321,7 @@ public final class ConcordData extends SavedData {
                 CompoundTag f = new CompoundTag();
                 f.putString("dimension", dim.getKey());
                 f.putLong("container", e.getKey());
-                f.put("item", e.getValue().save(registries));
+                f.put("item", stack(e.getValue(), registries));
                 fl.add(f);
             }
         }
@@ -1317,7 +1352,7 @@ public final class ConcordData extends SavedData {
             CompoundTag h = new CompoundTag();
             h.putUUID("villager", who);
             ListTag items = new ListTag();
-            for (ItemStack it : load) if (!it.isEmpty()) items.add(it.save(registries));
+            for (ItemStack it : load) if (!it.isEmpty()) items.add(stack(it, registries));
             h.put("items", items);
             hl.add(h);
         });

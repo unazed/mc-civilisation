@@ -133,15 +133,39 @@ public final class TickSchedule {
                 s.run().accept(level);
                 continue;
             }
-            long t = System.nanoTime();
+            long b = allocated(), t = System.nanoTime();
             s.run().accept(level);
             long took = System.nanoTime() - t;
-            long[] a = m.computeIfAbsent(s.name(), k -> new long[3]);
+            long[] a = m.computeIfAbsent(s.name(), k -> new long[4]);
             a[0] += took;
             a[1]++;
             a[2] = Math.max(a[2], took);
+            a[3] += allocated() - b;
+            if (thisTick != now) {
+                thisTick = now;
+                lastTick.clear();
+            }
+            lastTick.merge(s.name(), took, Long::sum);
         }
     }
+
+    /** While measuring: the game time of the tick last run and each step's time in it (ns), for whoever finds that tick slow. */
+    private static long thisTick = Long.MIN_VALUE;
+    private static final java.util.Map<String, Long> lastTick = new java.util.LinkedHashMap<>();
+
+    /** Each step's time in the tick just run (ns), while measuring: step → ns, dearest first. */
+    public static java.util.List<java.util.Map.Entry<String, Long>> lastTick() {
+        java.util.List<java.util.Map.Entry<String, Long>> es = new java.util.ArrayList<>(java.util.Map.copyOf(lastTick).entrySet());
+        es.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        return es;
+    }
+
+    /** The bytes this thread has made so far (what the garbage collector has to clear), where the JVM says. */
+    public static long allocated() {
+        return THREADS instanceof com.sun.management.ThreadMXBean t ? t.getThreadAllocatedBytes(Thread.currentThread().threadId()) : 0;
+    }
+
+    private static final java.lang.management.ThreadMXBean THREADS = java.lang.management.ManagementFactory.getThreadMXBean();
 
     /** Each step's time (ns), runs and worst run while measuring is on (the stress tests); null when off, so nothing is counted. */
     private static volatile java.util.Map<String, long[]> measured;
@@ -239,12 +263,14 @@ public final class TickSchedule {
             run.run();
             return;
         }
-        long t = System.nanoTime();
+        long b = allocated(), t = System.nanoTime();
         run.run();
         long took = System.nanoTime() - t;
-        long[] a = m.computeIfAbsent("pass: " + name, k -> new long[3]);
+        long[] a = m.computeIfAbsent("pass: " + name, k -> new long[4]);
         a[0] += took;
         a[1]++;
         a[2] = Math.max(a[2], took);
+        a[3] += allocated() - b;
+        lastTick.merge("pass: " + name, took, Long::sum);
     }
 }
