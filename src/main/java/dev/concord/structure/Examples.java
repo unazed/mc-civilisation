@@ -328,7 +328,7 @@ public final class Examples {
             chimney(b, 1, 1, 0, 4);
         } else b.set(0, 0, 0, of(ConcordRegistry.FIREBOX));
         b.set(-1, 1, 0, of(ConcordRegistry.STILL_WORM));
-        int[][] receivers = {{-2, 1, 0}, {-1, 1, -1}, {-1, 1, 1}, {-1, 2, 0}};
+        int[][] receivers = {{-2, 1, 0}, {-1, 1, -1}, {-1, 1, 1}, {-2, 2, 0}}; // none over the worm: its water runs out on top
         for (int i = 0; i < receivers.length; i++) {
             b.set(receivers[i][0], receivers[i][1], receivers[i][2], of(ConcordRegistry.STILL_RECEIVER).setValue(dev.concord.block.StillReceiverBlock.CUT, i));
         }

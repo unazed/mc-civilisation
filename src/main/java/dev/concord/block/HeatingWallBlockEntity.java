@@ -104,9 +104,10 @@ public class HeatingWallBlockEntity extends BlockEntity implements FlueFire, dev
         return Math.min(Coking.BURNER, air() / Coking.GAS_AIR);
     }
 
-    /** After a network's step: gas piped in this tick (kg/s). */
-    public void fed(double kgPerSecond) {
-        fed += Math.max(0, kgPerSecond) * 0.05;
+    /** After a network's step: the gas piped in this tick. What burns of it is all but the water it carries. */
+    public void fed(dev.concord.sim.flows.Parcel gas) {
+        int water = dev.concord.sim.flows.Fluid.COAL_GAS.share("water");
+        fed += gas.kg() * (1 - Math.max(0, Math.min(1, gas.share(water))));
     }
 
     public double burnt() {

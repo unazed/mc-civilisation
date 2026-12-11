@@ -126,7 +126,7 @@ public final class Soils {
         double in = level.isRainingAt(pos.above()) ? Soil.rain(c) : 0;
         // A channel puts on what it's fed, wanted or not: the soil takes what it can and the rest runs off.
         BlockPos channel = channel(level, pos, true);
-        if (channel != null) in += dev.concord.liquid.LiquidStores.takeFromChannel(level, channel, CHANNEL_SHARE) / Soil.LITRES_A_LEVEL;
+        if (channel != null) in += dev.concord.liquid.LiquidStores.takeFromChannel(level, channel, CHANNEL_SHARE).kg() / Soil.LITRES_A_LEVEL;
         double out = Soil.drink(thirst(above.getBlock()), growing) + c.evaporation();
         int now = Soil.step(was, new Soil.Flows(in, out), c.held(water(level, pos, c.reach())), random.nextDouble());
         if (now != was) level.setBlock(pos, state.setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, now), 2);

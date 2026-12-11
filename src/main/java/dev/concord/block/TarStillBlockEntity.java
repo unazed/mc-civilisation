@@ -1,5 +1,6 @@
 package dev.concord.block;
 
+import dev.concord.sim.flows.Parcel;
 import dev.concord.ConcordRegistry;
 import dev.concord.heat.Heat;
 import dev.concord.heat.HeatBody;
@@ -43,8 +44,11 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
     /** Its charging cock open; seconds since tar last came while it was. */
     private boolean charging;
     private int dry;
-    /** Tar run in since last second (kg); heat given by a heating wall since last second (W); what Heat told it came and went. */
-    private double tarIn, given, took, lost;
+    /** Tar run in since last second (a parcel: as warm as it came); heat given by a heating wall since last second (W); what Heat told it came and went. */
+    private Parcel tarIn = Parcel.none("tar");
+    private double given, took, lost;
+    /** Last second's cooling water as it came in (K). */
+    private double waterIn = 288.15;
     /** Last second's: heat in (W), what came over (kg/s), condensed (kg/s), lost as vapour (kg/s), spilt with nowhere to go (kg/s), cooling water (kg/s), its outlet (K). */
     private double heat, came, condensed, vapourLost, spilt, water, waterOut = 288.15;
     private final Readings readings = new Readings(3);
@@ -133,9 +137,13 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         given += watts;
     }
 
-    /** After a network's step: tar piped in this tick (kg/s). */
-    public void fedTar(double kgPerSecond) {
-        tarIn += Math.max(0, kgPerSecond) * 0.05;
+    /** After a network's step: the tar piped in this tick. */
+    public void fedTar(Parcel tar) {
+        tarIn = tarIn.plus(tar);
+    }
+
+    public double waterIn() {
+        return waterIn;
     }
 
     /** Tar it'll take this tick at most (kg/s): while charging, as far as there's room. */
@@ -214,13 +222,13 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         double endC = cuts[cuts.length - 1];
         boolean auto = TarStills.automatic(sl, worldPosition);
         double ambient = Heat.ambient(sl, worldPosition);
-        // Tar run in, at the air's temperature.
-        if (tarIn > 0) batch.charge(tarIn, ambient);
+        // Tar run in, as warm as it came.
+        if (tarIn.kg() > 0) batch.charge(tarIn.kg(), tarIn.kelvin());
         if (charging) {
-            dry = tarIn > TRICKLE * seconds ? 0 : dry + 1;
+            dry = tarIn.kg() > TRICKLE * seconds ? 0 : dry + 1;
             if (batch.charge >= TarStill.POT - 0.5 || (dry >= 10 && batch.charge >= (auto ? LEAST : 1e-3))) charging = false;
         }
-        tarIn = 0;
+        tarIn = Parcel.none("tar");
         heat = took - lost + given;
         given = 0;
         double kg = TarStill.step(batch, heat, seconds, endC);
@@ -229,11 +237,19 @@ public class TarStillBlockEntity extends BlockEntity implements HeatBody, dev.co
         // Run by itself, its run-off follows the head's thermometer; its stillman turns it by hand.
         int cut = Double.isNaN(head) ? 0 : Math.min(TarStill.CUTS.size() - 1, TarStill.cut(head, cuts));
         if (auto) runoff = cut;
-        // Through its worm: the water the worms took since last second.
-        double w = 0;
-        for (StillWormBlockEntity worm : seen.worms()) w += worm.take();
-        water = w / seconds;
-        TarStill.Worm out = TarStill.worm(came, Double.isNaN(head) ? 15 : head, water, ambient);
+        // Through its worm: the water that ran through the worms since last second, as warm as it came in.
+        Parcel w = Parcel.of("water", 0, ambient);
+        double[] each = new double[seen.worms().size()];
+        for (int i = 0; i < each.length; i++) {
+            Parcel through = seen.worms().get(i).take();
+            each[i] = through.kg();
+            w = w.plus(through);
+        }
+        water = w.kg() / seconds;
+        waterIn = w.kg() > 0 ? w.kelvin() : ambient;
+        TarStill.Worm out = TarStill.worm(came, Double.isNaN(head) ? 15 : head, water, waterIn);
+        // The heat it took goes into the water leaving each worm, by what ran through it.
+        for (int i = 0; i < each.length; i++) seen.worms().get(i).heat(w.kg() > 0 ? out.watts() * each[i] / w.kg() : 0);
         condensed = out.condensed();
         vapourLost = out.lost();
         waterOut = out.waterOut();

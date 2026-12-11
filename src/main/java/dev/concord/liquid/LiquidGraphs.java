@@ -11,6 +11,7 @@ import dev.concord.sim.flows.Cells;
 import dev.concord.sim.flows.ChannelRuns;
 import dev.concord.sim.flows.Fluid;
 import dev.concord.sim.flows.PipeFlood;
+import dev.concord.sim.flows.Parcel;
 import dev.concord.sim.flows.PipeGraph;
 import dev.concord.sim.flows.Shaft;
 import net.minecraft.core.BlockPos;
@@ -105,13 +106,15 @@ final class LiquidGraphs {
     /**
      * What joins the networks as a pump does, by its inlet and its outlet: a pump, or a steam
      * engine's cylinder (its valve chest's inlet, its exhaust opposite; the engine meters what goes
-     * through, EnginePorts), or a condenser's water box (its tubes between, CondenserPorts), or a check
+     * through, EnginePorts), or a condenser's water box (its tubes between, CondenserPorts), or a still's worm
+     * (its coil's tub, StillPorts), or a check
      * valve (nothing drives its link: it's only one-way). Null: none.
      */
     static Direction[] ports(BlockState s) {
         if (s.getBlock() instanceof dev.concord.block.PumpBlock) return new Direction[]{dev.concord.block.PumpBlock.inlet(s), dev.concord.block.PumpBlock.outlet(s)};
         if (s.getBlock() instanceof dev.concord.steam.CylinderBlock) return new Direction[]{dev.concord.steam.CylinderBlock.inlet(s), dev.concord.steam.CylinderBlock.exhaust(s)};
         if (s.getBlock() instanceof dev.concord.steam.WaterBoxBlock) return new Direction[]{dev.concord.steam.WaterBoxBlock.inlet(s), dev.concord.steam.WaterBoxBlock.outlet(s)};
+        if (s.getBlock() instanceof dev.concord.block.StillWormBlock) return new Direction[]{dev.concord.block.StillWormBlock.inlet(s), dev.concord.block.StillWormBlock.outlet(s)};
         if (s.getBlock() instanceof dev.concord.block.CheckValveBlock) return new Direction[]{dev.concord.block.CheckValveBlock.inlet(s), dev.concord.block.CheckValveBlock.outlet(s)};
         if (s.getBlock() instanceof dev.concord.block.StopValveBlock) return dev.concord.block.StopValveBlock.ends(s);
         return null;
@@ -185,7 +188,9 @@ final class LiquidGraphs {
      * are kept by place. One built from the same as an old one is that one, carrying on.
      */
     static List<LiquidNet> build(ServerLevel level, List<BlockPos> anchors, Collection<BlockPos> allAnchors, Collection<LiquidNet> old) {
-        Map<Long, Double> pipeFilled = new HashMap<>(), channelMass = new HashMap<>(), fromOld = new HashMap<>();
+        Map<Long, Double> pipeFilled = new HashMap<>();
+        // What each key junction and each channel cell held, as parcels: a rebuild keeps how warm it was and what it carried.
+        Map<Long, Parcel> pipeHeld = new HashMap<>(), channelMass = new HashMap<>(), fromOld = new HashMap<>();
         Map<String, LiquidNet> bySig = new HashMap<>();
         Map<String, Double> flows = new HashMap<>();
         Set<Long> wasWet = new HashSet<>();
@@ -201,13 +206,17 @@ final class LiquidGraphs {
             for (var e : n.channels.entrySet()) {
                 Integer node = n.b.tank.get(e.getKey());
                 if (node == null) continue;
-                for (long c : e.getValue()) fromOld.put(c, n.b.net.mass(node) / e.getValue().size());
+                Parcel run = LiquidStores.held(n, node);
+                for (long c : e.getValue()) fromOld.put(c, run.weighing(run.kg() / e.getValue().size()));
             }
             // A key cell reads as its own junction: keep how full it is, not its mass (its volume can change
             // with the layout, and its pressure goes with the one over the other).
             for (var e : n.b.at.entrySet()) {
                 Long c = n.b.cellOf.get(e.getValue()[0]);
-                if (e.getKey().equals(c)) pipeFilled.put(c, n.b.net.filled(e.getValue()[0]));
+                if (e.getKey().equals(c)) {
+                    pipeFilled.put(c, n.b.net.filled(e.getValue()[0]));
+                    pipeHeld.put(c, LiquidStores.held(n, e.getValue()[0]));
+                }
             }
         }
         // Runs no network reached hold their water too (LooseChannels): one that reaches them now takes it in.
@@ -344,10 +353,11 @@ final class LiquidGraphs {
                 for (var r : runs.entrySet()) {
                     long start = r.getKey();
                     List<Long> run = r.getValue();
-                    double mass = 0;
+                    Parcel mass = Parcel.none(fid);
                     for (long c : run) {
                         n.channelAt.put(c, start);
-                        mass += channelMass.getOrDefault(c, 0.0);
+                        Parcel had = channelMass.get(c);
+                        if (had != null) mass = mass.plus(had);
                     }
                     n.channels.put(start, run);
                     for (long c : run) tankCells.put(c, start);
@@ -431,7 +441,17 @@ final class LiquidGraphs {
             }
             for (var e : n.b.at.entrySet()) {
                 Double share = pipeFilled.get(e.getKey());
-                if (share != null && e.getKey().equals(n.b.cellOf.get(e.getValue()[0]))) n.b.net.filled(e.getValue()[0], share);
+                if (share != null && e.getKey().equals(n.b.cellOf.get(e.getValue()[0]))) {
+                    // How full, then how warm: a gas keeps its pressure with both (p goes with mass × temperature), and what it carried.
+                    n.b.net.filled(e.getValue()[0], share);
+                    Parcel had = pipeHeld.get(e.getKey());
+                    if (had != null && had.fluid().equals(n.fluid)) {
+                        n.b.net.temperature(e.getValue()[0], had.kelvin());
+                        double[] sh = new double[fluid.shares()];
+                        for (int i = 0; i < sh.length; i++) sh[i] = had.share(i);
+                        n.b.net.shares(e.getValue()[0], sh);
+                    }
+                }
             }
             // And each pipe's flow, so a changed network doesn't start from still.
             carry(n, flows);

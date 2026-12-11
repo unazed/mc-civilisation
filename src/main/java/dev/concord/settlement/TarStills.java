@@ -401,7 +401,7 @@ public final class TarStills {
         List<Float> nums = new ArrayList<>(List.of(auto ? 1f : 0f, (float) b.charge, (float) b.over, (float) (b.kelvin - 273.15),
                 (float) b.head(), (float) progress, t == null ? 0f : (float) (t.heat() / 1000), t == null ? 0f : (float) t.condensed(),
                 t == null ? 0f : (float) t.vapourLost(), t == null ? 0f : (float) t.spilt(), t == null ? 0f : (float) t.water(),
-                (float) (dev.concord.heat.Heat.ambient(level, pos) - 273.15), t == null ? 0f : (float) (t.waterOut() - 273.15),
+                (float) ((t == null ? dev.concord.heat.Heat.ambient(level, pos) : t.waterIn()) - 273.15), t == null ? 0f : (float) (t.waterOut() - 273.15),
                 t == null ? 0f : (float) t.runoff(), t == null ? 0f : (float) current(t, cuts)));
         for (double c : cuts) nums.add((float) c);
         for (String f : TarStill.CUTS) {

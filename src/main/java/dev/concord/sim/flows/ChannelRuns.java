@@ -52,11 +52,13 @@ public final class ChannelRuns {
 
     /**
      * A run as the network's vessel: a trough of cells holding capacity kg of the liquid each, standing
-     * depth m deep, its floor 0.4 m up its cells; holding what it's given up to full, at 15 °C, carrying
-     * nothing.
+     * depth m deep, its floor 0.4 m up its cells; holding the parcel it's given up to full, as warm as
+     * that is and carrying what it does (so many shares tracked).
      */
-    public static PipeGraph.Tank trough(long key, int cells, double mass, double density, double capacity, double depth, int shares) {
+    public static PipeGraph.Tank trough(long key, int cells, Parcel held, double density, double capacity, double depth, int shares) {
         double area = cells * capacity / (density * depth);
-        return new PipeGraph.Tank(Cells.y(key) + 0.4, depth, Math.min(mass, cells * capacity), 288.15, new double[shares], area);
+        double[] sh = new double[shares];
+        for (int i = 0; i < shares; i++) sh[i] = held.share(i);
+        return new PipeGraph.Tank(Cells.y(key) + 0.4, depth, Math.min(held.kg(), cells * capacity), held.kelvin(), sh, area);
     }
 }

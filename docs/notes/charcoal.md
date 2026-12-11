@@ -226,6 +226,12 @@ stored for now.
   taking 350 kJ plus what raising the rest to the next point costs. The head's °C is where the curve
   stands, and decides the cut: light oil to 170 °C, carbolic to 230, creosote to 270, anthracene oil to
   350 (the screen sets them, 100 to 400 °C, kept in order). Past the last cut what's left is pitch.
+- The worm's water runs through it (2026-12-11): in on one face and out of the opposite one
+  (`StillWormBlock.INLET`, underneath as set down; the wrench turns it), joined as a condenser's
+  water box is (`LiquidGraphs.ports`, `StillPorts`). It cools by the temperature the water came in
+  at, not the air's, and the heat goes into the water leaving: into a pipe, or over the ground with
+  nothing on the outlet. So nothing sits on its inlet or outlet: a still built before with a receiver
+  over its worm wants that moved (the examples have it stacked on the side one).
 - The worm condenses what comes over with the water piped to it (up to 1 kg/s; the water leaves no
   hotter than 90 °C); short of water, the rest is lost as vapour. The distillate runs out at 40 °C
   into the receiver its run-off is turned to (120 kg each, giving it to pipes on any side); with none

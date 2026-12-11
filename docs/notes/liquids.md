@@ -338,10 +338,24 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   `drain`; it comes to the outside's temperature over ten minutes, `settle`); a pipe run into a slot
   is `LiquidStores.of` the node; a worker's pail is one (`Machine.pour`); the solar still takes one
   and reads its salt; a washing table's run-off is the parcel it took, `carrying` its silt.
+- Audited 2026-12-11 (every place fluid is handed over; barrels and drinking left out by the owner):
+  - A rebuild keeps what pipes held: each key junction's parcel goes over by its cell with how full
+    it was (`LiquidGraphs`: before, only how full; a pipe set down wiped a main's heat and what it
+    carried, and a gasholder turning does that every time). A channel run's water is a parcel a cell,
+    in a network or loose (`LooseChannels`), and a plot takes a parcel (`takeFromChannel`).
+  - A gasholder's blocks each hold a parcel (`Holder.held` / `put` / `take`): it gives back gas as it
+    took it, tar and all (it once made raw gas clean), cooling to the air's over ten minutes.
+  - A heating wall is fed a parcel and burns all of it but the water. A still's tar is charged as warm
+    as it came. A beehive door's water keeps its temperature (warmer water, more of it to quench).
+  - A still's worm is a way through (see charcoal.md): its water comes in as a parcel and goes on warmer.
+  - Measured: `LiquidTests.aGasholderTakesGasFromAMainAndGivesItBack` feeds gas a fifth tar, and
+    reads that share in the holder and in the main after the holder's turned.
+- Still dropped, waiting on the owner (what dissolved things should do): a boiler's feed water loses
+  what it carries (its temperature is kept), and a plot ignores what its channel's water carries.
 - Not parcels, on purpose: a barrel (an item: a good in a stockpile is at the outside's temperature
-  and its liquids carry nothing), drinking (only the kilograms matter), and the ports inside a
-  network's own step (boiler, condenser, still, gasholder: boundary conditions the solver holds, with
-  their own temperature and shares).
+  and its liquids carry nothing), drinking (only the kilograms matter), and the sources a network
+  holds at a set state (an oven's offtake, a condenser's hotwell and outlet, a trap: the machine's
+  own temperature and shares, set each tick).
 
 ## Silt (2026-12-11)
 

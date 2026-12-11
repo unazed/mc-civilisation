@@ -204,8 +204,13 @@ public final class Coking {
 
     /** Water it takes to quench a chamber (kg): its heat over the boil, J/K at kelvin, boiled off, the water warmed from outside first. */
     public static double quench(double kelvin, double capacity) {
+        return quench(kelvin, capacity, OUTSIDE);
+    }
+
+    /** As above, with water this warm (K): warmer water takes less heat coming to the boil, so more of it. */
+    public static double quench(double kelvin, double capacity, double waterKelvin) {
         if (kelvin <= BOILS) return 0;
-        return (kelvin - BOILS) * capacity / (LATENT + WATER_CP * (BOILS - OUTSIDE));
+        return (kelvin - BOILS) * capacity / (LATENT + WATER_CP * Math.max(0, BOILS - waterKelvin));
     }
 
     /**

@@ -57,7 +57,7 @@ class ChannelRunsTest {
 
     @Test
     void aTroughHoldsUpToFullAndIsAsWideAsItsCells() {
-        PipeGraph.Tank t = ChannelRuns.trough(Cells.pack(0, 64, 0), 4, 500, 1000, 50, 0.25, 1);
+        PipeGraph.Tank t = ChannelRuns.trough(Cells.pack(0, 64, 0), 4, Parcel.of("water", 500, 288.15), 1000, 50, 0.25, 1);
         assertEquals(64.4, t.floorY(), 1e-9);
         assertEquals(200, t.mass(), 1e-9); // 4 cells of 50 kg
         assertEquals(0.8, t.area(), 1e-9); // 200 kg standing 0.25 m deep

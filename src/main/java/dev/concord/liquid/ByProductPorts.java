@@ -86,7 +86,7 @@ final class ByProductPorts {
                 BeehiveOvenBlockEntity k = Fluid.COAL_GAS.name().equals(n.fluid) ? Beehives.offtakeOf(level, at) : null;
                 if (k != null) k.offtook(flow);
             } else if (be instanceof HeatingWallBlockEntity h) {
-                h.fed(flow);
+                if (flow > 0) h.fed(LiquidStores.of(n, e.getValue()[0], flow * LiquidSteps.DT));
             } else if (be instanceof GasOutletBlockEntity o) {
                 Condensers.Unit u = Condensers.at(level, o.shell());
                 if (u != null) u.gasDrawn += flow;

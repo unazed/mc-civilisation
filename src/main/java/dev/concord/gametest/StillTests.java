@@ -41,7 +41,7 @@ public final class StillTests {
         helper.setBlock(WORM.below(), ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
         dev.concord.block.FeedBlockEntity water = helper.getBlockEntity(WORM.below());
         water.set("water", 1.0, 100e3, 15);
-        BlockPos[] receivers = {WORM.east(), WORM.north(), WORM.south(), WORM.above()};
+        BlockPos[] receivers = {WORM.east(), WORM.north(), WORM.south(), WORM.east().above()};
         for (int i = 0; i < receivers.length; i++) {
             helper.setBlock(receivers[i], ConcordRegistry.STILL_RECEIVER.get().defaultBlockState().setValue(StillReceiverBlock.CUT, i));
         }
@@ -125,7 +125,7 @@ public final class StillTests {
         ByProductTests.build(helper);
         heated(helper);
         BlockPos pot = new BlockPos(6, 1, 1), fire = pot.below(), bay = pot.north(), worm = pot.south();
-        BlockPos[] receivers = {worm.south(), worm.above(), worm.above(2), worm.above(3)};
+        BlockPos[] receivers = {worm.south(), worm.south().above(), worm.south().above(2), worm.south().above(3)};
         // The tar's way: from the tap's east side along the front, round the corner and down onto the pot.
         Build.pipe(helper, new BlockPos(4, 2, 0), net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.EAST);
         Build.pipe(helper, new BlockPos(5, 2, 0), net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.EAST);

@@ -99,7 +99,7 @@ class FeedTest {
         Map<Long, Long> cells = new HashMap<>();
         for (int x = 2; x <= 5; x++) cells.put(c(x, 64, 0), run);
         return PipeGraph.build(Fluid.WATER, Map.of(c(1, 64, 0), new PipeGraph.Cell(0.05, 1)),
-                Map.of(run, ChannelRuns.trough(run, 4, kg, 1000, 50, 0.25, 0)), cells, Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(run, ChannelRuns.trough(run, 4, Parcel.of("water", kg, 288.15), 1000, 50, 0.25, 0)), cells, Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(c(0, 64, 0), feed), p -> false, 288);
     }
 

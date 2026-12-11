@@ -27,7 +27,8 @@ final class BeehivePorts {
         var net = n.b.net;
         for (var e : n.b.feed.entrySet()) {
             if (!(level.getBlockEntity(BlockPos.of(e.getKey())) instanceof BeehiveDoorBlockEntity door)) continue;
-            door.filled(Math.max(0, net.flow(e.getValue()[1])) * LiquidSteps.DT);
+            double flow = Math.max(0, net.flow(e.getValue()[1]));
+            if (flow > 0) door.filled(LiquidStores.of(n, e.getValue()[0], flow * LiquidSteps.DT));
         }
     }
 }

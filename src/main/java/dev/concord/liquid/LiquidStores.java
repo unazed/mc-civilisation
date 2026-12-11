@@ -69,18 +69,18 @@ public final class LiquidStores {
     }
 
     /**
-     * Takes a share of the water in the channel run a block is part of, for a plot it waters (kg; 0 if
+     * Takes a share of the water in the channel run a block is part of, for a plot it waters (a parcel; none if
      * it's dry or fed by nothing). Each plot taking a small share as its turn comes, a run settles
      * holding what it's fed over about a minute, and its plots get what it's fed between them.
      */
-    public static double takeFromChannel(ServerLevel level, BlockPos channel, double share) {
+    public static Parcel takeFromChannel(ServerLevel level, BlockPos channel, double share) {
         long c = channel.asLong();
         for (LiquidNet n : Liquids.nets(level)) {
             Long run = n.channelAt.get(c);
             Integer node = run == null ? null : n.b.tank.get(run);
             if (node == null) continue;
-            double held = n.b.net.mass(node), take = held * Math.max(0, Math.min(1, share));
-            n.b.net.mass(node, held - take);
+            Parcel held = held(n, node), take = held.part(held.kg() * Math.max(0, Math.min(1, share)));
+            n.b.net.mass(node, held.kg() - take.kg());
             return take;
         }
         return LooseChannels.take(level, channel, share); // a run cut off from its supply still has what it held
@@ -102,6 +102,15 @@ public final class LiquidStores {
         double[] sh = new double[f == null ? 1 : f.shares()];
         for (int i = 0; i < sh.length; i++) sh[i] = n.b.net.share(node, i);
         return new Parcel(n.fluid, n.b.net.mass(node), n.b.net.temperature(node), sh);
+    }
+
+    /** What the pipe at a block holds where it reads (its junction: mass, temperature, shares); null if it's in no network. */
+    public static Parcel at(ServerLevel level, BlockPos pipe) {
+        for (LiquidNet n : Liquids.nets(level)) {
+            int[] a = n.b.at.get(pipe.asLong());
+            if (a != null) return held(n, a[0]);
+        }
+        return null;
     }
 
     /** So much of what a node holds, as it left it (a pipe's flow into a machine): the node itself isn't changed. */

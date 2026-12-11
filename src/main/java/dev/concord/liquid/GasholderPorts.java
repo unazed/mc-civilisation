@@ -40,7 +40,14 @@ final class GasholderPorts {
             if (!on) continue;
             int reservoir = giving ? net.from(link) : net.to(link);
             net.gauge(reservoir, Gasholders.PRESSURE);
-            if (giving) net.holdTemperature(reservoir, Fluid.AMBIENT);
+            if (giving) {
+                // What it gives is what it took: as warm, carrying as much.
+                dev.concord.sim.flows.Parcel held = h.held();
+                net.holdTemperature(reservoir, held.kelvin());
+                double[] sh = new double[Fluid.COAL_GAS.shares()];
+                for (int i = 0; i < sh.length; i++) sh[i] = held.share(i);
+                net.shares(reservoir, sh);
+            }
             net.displacement(link, Math.min(Gasholders.MOST, most), Feed.STIFFNESS, 1e-3);
         }
     }
@@ -61,11 +68,11 @@ final class GasholderPorts {
             if (giving) {
                 flow = Math.min(flow, h.kg() / LiquidSteps.DT);
                 h.flowOut += flow;
-                h.add(-flow * LiquidSteps.DT);
+                h.take(flow * LiquidSteps.DT);
             } else {
                 flow = Math.min(flow, (h.holds() - h.kg()) / LiquidSteps.DT);
                 h.flowIn += flow;
-                h.add(flow * LiquidSteps.DT);
+                h.put(LiquidStores.of(n, volume, flow * LiquidSteps.DT));
             }
             double p = net.gauge(volume);
             h.main = Double.isNaN(h.main) ? p : giving ? Math.max(h.main, p) : Math.min(h.main, p);

@@ -76,6 +76,20 @@ public record Parcel(String fluid, double kg, double kelvin, double[] shares) {
         return new Parcel(fluid, kg, kelvin, out);
     }
 
+    /** As numbers to keep (its mass, its temperature, then each share), and back from them. */
+    public double[] kept() {
+        double[] out = new double[2 + shares.length];
+        out[0] = kg;
+        out[1] = kelvin;
+        System.arraycopy(shares, 0, out, 2, shares.length);
+        return out;
+    }
+
+    public static Parcel kept(String fluid, double[] kept) {
+        if (kept == null || kept.length < 2) return none(fluid);
+        return new Parcel(fluid, Math.max(0, kept[0]), kept[1], java.util.Arrays.copyOfRange(kept, 2, kept.length));
+    }
+
     /** Stood so many seconds in surroundings this warm, coming to within 1/e of them over `settles` seconds. */
     public Parcel stood(double ambientKelvin, double seconds, double settles) {
         return new Parcel(fluid, kg, ambientKelvin + (kelvin - ambientKelvin) * Math.exp(-Math.max(0, seconds) / settles), shares);

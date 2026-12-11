@@ -252,13 +252,16 @@ public final class LiquidTests {
     /**
      * A gasholder of two blocks on a gas main, a source pushing 50 g/s at one end and a burner's worth
      * (10 g/s) drawn at the other: it takes what the main has to spare; the source shut off, it turns
-     * and keeps the draw fed from what it holds.
+     * and keeps the draw fed from what it holds. The gas carries a fifth tar: the holder holds it as
+     * it came, and the main still carries it once the holder's turned (which builds the main again).
      */
     @GameTest(template = Build.ROOM, timeoutTicks = 1300)
     public static void aGasholderTakesGasFromAMainAndGivesItBack(GameTestHelper helper) {
         BlockPos source = new BlockPos(1, 2, 2), holder = new BlockPos(3, 3, 2), sink = new BlockPos(5, 2, 2);
         helper.setBlock(source, dev.concord.ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
         ((dev.concord.block.FeedBlockEntity) helper.getBlockEntity(source)).set("coal_gas", 0.05, 2500, 15);
+        ((dev.concord.block.FeedBlockEntity) helper.getBlockEntity(source)).carry("tar", 0.2);
+        int tar = dev.concord.sim.flows.Fluid.COAL_GAS.share("tar");
         Build.pipe(helper, new BlockPos(2, 2, 2), Direction.WEST, Direction.EAST);
         Build.pipe(helper, new BlockPos(3, 2, 2), Direction.WEST, Direction.EAST, Direction.UP);
         Build.pipe(helper, new BlockPos(4, 2, 2), Direction.WEST, Direction.EAST);
@@ -270,6 +273,7 @@ public final class LiquidTests {
         helper.runAfterDelay(400, () -> {
             var h = dev.concord.liquid.Gasholders.of(helper.getLevel(), helper.absolutePos(holder));
             seen[0] = h == null ? -1 : h.kg();
+            if (h != null) Build.between(helper, "the tar share of the gas it holds", h.held().share(tar), 0.17, 0.21);
             ((dev.concord.block.FeedBlockEntity) helper.getBlockEntity(source)).set("coal_gas", 0, 2500, 15);
         });
         helper.runAfterDelay(1000, () -> {
@@ -279,6 +283,8 @@ public final class LiquidTests {
                     String.format("%.2f", seen[0]), String.format("%.2f", seen[1]), String.format("%.2f", h.kg()), String.format("%.1f", h.holds()), h.giving());
             Build.between(helper, "gas it took in 20 s (kg)", seen[0], 0.4, 0.85);
             Build.between(helper, "gas it gave back in 30 s (kg)", seen[0] - seen[1], 0.15, 0.32);
+            var main = dev.concord.liquid.LiquidStores.at(helper.getLevel(), helper.absolutePos(new BlockPos(3, 2, 2)));
+            Build.between(helper, "the tar share in the main once it's fed by the holder", main == null ? -1 : main.share(tar), 0.17, 0.21);
             helper.succeed();
         });
     }

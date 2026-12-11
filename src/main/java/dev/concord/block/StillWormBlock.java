@@ -14,12 +14,66 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 
-/** A tar still's worm tub: a coil in a tub of water, set beside the still's pot; cooling water piped into it, the warm overflow run off. */
-public class StillWormBlock extends Block implements EntityBlock {
+/**
+ * A tar still's worm tub: a coil in a tub of water, set beside the still's pot. Cooling water runs
+ * through it, in on one face (underneath as it's set down) and out of the opposite one, warmer by the
+ * heat the vapour gave up: into a pipe there, or over the ground with none. In the liquid networks it's
+ * joined as a pump is (LiquidGraphs.ports; StillPorts lets through what its still asks for). The
+ * wrench turns the inlet to the side picked (picked again, in and out swap).
+ */
+public class StillWormBlock extends Block implements EntityBlock, Wrenchable {
     public static final MapCodec<StillWormBlock> CODEC = simpleCodec(StillWormBlock::new);
+    public static final net.minecraft.world.level.block.state.properties.DirectionProperty INLET =
+            net.minecraft.world.level.block.state.properties.DirectionProperty.create("inlet");
+    /** Its coil's tub, as one bore (m). */
+    public static final double BORE = 0.05;
 
     public StillWormBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(INLET, net.minecraft.core.Direction.DOWN));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(INLET);
+    }
+
+    public static net.minecraft.core.Direction inlet(BlockState state) {
+        return state.getValue(INLET);
+    }
+
+    public static net.minecraft.core.Direction outlet(BlockState state) {
+        return state.getValue(INLET).getOpposite();
+    }
+
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, net.minecraft.core.Direction side, net.minecraft.world.entity.player.Player player) {
+        net.minecraft.core.Direction now = side == state.getValue(INLET) ? side.getOpposite() : side;
+        level.setBlock(pos, state.setValue(INLET, now), 3);
+        dev.concord.liquid.Liquids.changed(level, pos);
+        player.displayClientMessage(Component.translatable("concord.condenser.inlet_set", Component.translatable("concord.side." + now.getName()),
+                Component.translatable("concord.side." + now.getOpposite().getName())), true);
+        return true;
+    }
+
+    @Override
+    public net.minecraft.core.Direction marked(BlockState state) {
+        return state.getValue(INLET);
+    }
+
+    @Override
+    public Boolean open(BlockState state, net.minecraft.core.Direction side) {
+        return side.getAxis() == state.getValue(INLET).getAxis();
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(INLET, rotation.rotate(state.getValue(INLET)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.setValue(INLET, mirror.mirror(state.getValue(INLET)));
     }
 
     @Override

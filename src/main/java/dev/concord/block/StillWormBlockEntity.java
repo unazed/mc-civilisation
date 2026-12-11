@@ -13,11 +13,13 @@ import net.minecraft.world.level.block.state.BlockState;
  * still asks while it's distilling (StillPorts). What came in is told back each tick; its still reads
  * it once a second.
  */
-public class StillWormBlockEntity extends BlockEntity implements dev.concord.liquid.PipeFeed {
+public class StillWormBlockEntity extends BlockEntity {
     /** Water it takes at most (kg/s). */
     public static final double MOST = 1.0;
-    /** Water it's to take this second (kg/s), and what came in since its still last read it (kg). */
-    private double want, came;
+    /** Water it's to let through this second (kg/s), what ran through since its still last read it, and the heat that takes off (W). */
+    private double want, watts;
+    private dev.concord.sim.flows.Parcel came = dev.concord.sim.flows.Parcel.none("water");
+    private long heated = Long.MIN_VALUE / 2;
 
     public StillWormBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.STILL_WORM_ENTITY.get(), pos, state);
@@ -37,26 +39,27 @@ public class StillWormBlockEntity extends BlockEntity implements dev.concord.liq
     private long asked = Long.MIN_VALUE / 2;
     private static final long STALE = 60;
 
-    /** After a network's step: water piped in this tick (kg/s). */
-    public void fed(double kgPerSecond) {
-        came += Math.max(0, kgPerSecond) * 0.05;
+    /** After a network's step: the water that ran through its coil this tick, as it came in. */
+    public void fed(dev.concord.sim.flows.Parcel water) {
+        came = came.plus(water);
     }
 
-    /** The water that came in since last asked (kg), and none after. */
-    public double take() {
-        double c = came;
-        came = 0;
+    /** The water that ran through since last asked, and none after. */
+    public dev.concord.sim.flows.Parcel take() {
+        dev.concord.sim.flows.Parcel c = came;
+        came = dev.concord.sim.flows.Parcel.none("water");
         return c;
     }
 
-    @Override
-    public PipeFlood.At at() {
-        return PipeFlood.At.feed("water", Cells.ALL);
+    /** The heat its vapour gives the water leaving it (W), told by its still each second. */
+    public void heat(double w) {
+        watts = Math.max(0, w);
+        if (level != null) heated = level.getGameTime();
     }
 
-    @Override
-    public Feed feed() {
-        return new Feed(false, MOST, 0, dev.concord.sim.flows.Fluid.AMBIENT, null);
+    /** None once its still's stopped saying (as its cock). */
+    public double watts() {
+        return level != null && Math.abs(level.getGameTime() - heated) <= STALE ? watts : 0;
     }
 
     @Override

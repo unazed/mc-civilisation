@@ -193,7 +193,7 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
      */
     public boolean quench(BeehiveDoorBlockEntity door) {
         if (burn.phase != Coking.Phase.DONE || burn.quenched) return burn.quenched;
-        double need = Coking.quench(temperature(), capacity());
+        double need = Coking.quench(temperature(), capacity(), door.kelvin());
         double used = door.spray(need);
         if (need <= 0 || used >= need - 1e-6) {
             temperature = Math.min(temperature(), Coking.BOILS);

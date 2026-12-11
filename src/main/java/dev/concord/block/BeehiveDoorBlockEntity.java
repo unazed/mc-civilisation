@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class BeehiveDoorBlockEntity extends BlockEntity {
     /** What its spray holds at most (kg of water), and the most it takes (kg/s). */
     public static final double HOLDS = 200, MOST = 2;
-    private double water;
+    private double water, kelvin = dev.concord.sim.flows.Fluid.AMBIENT;
 
     public BeehiveDoorBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.BEEHIVE_DOOR_ENTITY.get(), pos, state);
@@ -40,10 +40,17 @@ public class BeehiveDoorBlockEntity extends BlockEntity {
     }
 
     /** Water in from its pipes (kg). */
-    public void filled(double kg) {
+    public void filled(dev.concord.sim.flows.Parcel in) {
+        double kg = Math.min(HOLDS - water, in.kg());
         if (kg <= 0) return;
-        water = Math.min(HOLDS, water + kg);
+        kelvin = (kelvin * water + in.kelvin() * kg) / (water + kg);
+        water += kg;
         setChanged();
+    }
+
+    /** How warm its water is (K): what it came in at. */
+    public double kelvin() {
+        return kelvin;
     }
 
     /** Water sprayed into the oven (kg asked): what it had of it. */
@@ -70,11 +77,13 @@ public class BeehiveDoorBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putDouble("water", water);
+        tag.putDouble("kelvin", kelvin);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         water = tag.getDouble("water");
+        if (tag.contains("kelvin")) kelvin = tag.getDouble("kelvin");
     }
 }
