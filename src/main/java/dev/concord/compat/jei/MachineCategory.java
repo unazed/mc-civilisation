@@ -48,7 +48,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
     }
 
     public static final RecipeType<Page> TYPE = RecipeType.create(Concord.MODID, "machine", Page.class);
-    private static final int W = 170, H = 134, ROW = 18, ROWS = 5, RIGHT = 92, FOOT = ROWS * ROW + 6;
+    private static final int W = 170, H = 150, ROW = 18, ROWS = 5, RIGHT = 78;
     private static final int TEXT = 0xFF404040, FAINT = 0xFF606060;
     private final IDrawable icon;
 
@@ -93,7 +93,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
     }
 
     private static String kg(double v) {
-        return number(v) + " kg";
+        return (v >= 10 || Math.abs(v - Math.round(v)) < 1e-9 ? number(Math.round(v)) : String.format(Locale.ROOT, v < 1 ? "%.2f" : "%.1f", v)) + " kg";
     }
 
     private static Component line(String key, Object... args) {
@@ -195,6 +195,11 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         return icon;
     }
 
+    /** Where a page's foot (its machine and lines) starts: right under its rows. */
+    private static int foot(Page page) {
+        return Math.max(1, Math.min(ROWS, Math.max(page.in().size(), page.out().size()))) * ROW + 6;
+    }
+
     @SuppressWarnings("unchecked")
     private static void column(IRecipeLayoutBuilder builder, List<Part> parts, RecipeIngredientRole role, int x) {
         for (int i = 0; i < parts.size() && i < ROWS; i++) {
@@ -211,7 +216,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         column(builder, page.in(), RecipeIngredientRole.INPUT, 0);
         column(builder, page.out(), RecipeIngredientRole.OUTPUT, RIGHT);
         // The machine, so its own pages come up when it's asked what it's used for.
-        builder.addSlot(RecipeIngredientRole.CATALYST, 1, FOOT + 1).setStandardSlotBackground().addItemStack(new ItemStack(item(page.machine())));
+        builder.addSlot(RecipeIngredientRole.CATALYST, 1, foot(page) + 1).setStandardSlotBackground().addItemStack(new ItemStack(item(page.machine())));
     }
 
     @Override
@@ -225,7 +230,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         }
         int rows = Math.max(1, Math.min(ROWS, Math.max(page.in().size(), page.out().size())));
         g.drawString(font, "→", RIGHT - 12, (rows * ROW) / 2 - 4, FAINT, false);
-        int y = FOOT + 1;
+        int y = foot(page) + 1;
         g.drawString(font, font.plainSubstrByWidth(item(page.machine()).getDescription().getString(), W - 22), 22, y, TEXT, false);
         y += 10;
         List<Component> lines = new ArrayList<>(page.lines());
