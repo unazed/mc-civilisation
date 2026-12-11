@@ -94,6 +94,8 @@ public final class TickSchedule {
     public static final Cadence POWER_CHECK = Cadence.of(10, 4);
     /** The soil view goes to players holding the soil probe. */
     public static final Cadence SOIL_VIEW = Cadence.of(20, 11);
+    /** The journal's tasks: each player's open entries looked at (held, researched, a structure standing near them). */
+    public static final Cadence JOURNAL = Cadence.of(40, 23);
 
     // ---- the steps, in order ----
 
@@ -112,7 +114,8 @@ public final class TickSchedule {
             new Step("engines", EVERY_TICK, dev.concord.steam.Engines::step),
             new Step("condensers", EVERY_TICK, dev.concord.steam.Condensers::step),
             new Step("power", EVERY_TICK, dev.concord.power.Power::tick),
-            new Step("soil view", SOIL_VIEW, dev.concord.settlement.Soils::view));
+            new Step("soil view", SOIL_VIEW, dev.concord.settlement.Soils::view),
+            new Step("journals", JOURNAL, dev.concord.settlement.Journals::step));
 
     public static void register(IEventBus bus) {
         bus.addListener(LevelTickEvent.Post.class, e -> {

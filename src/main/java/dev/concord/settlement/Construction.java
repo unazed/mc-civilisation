@@ -319,6 +319,7 @@ public final class Construction {
         }
         ItemStack made = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(block)), recipe.get().count());
         if (!player.getInventory().add(made)) player.drop(made, false);
+        Journals.made(player, block);
         DebugLog.log(level.getServer(), "build", player.getName().getString() + " made " + block + " at the Workbench in " + s.get().name());
         PacketDistributor.sendToPlayer(player, view(level, data, s.get(), bench));
     }

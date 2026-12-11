@@ -94,6 +94,13 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(JournalAskPayload.TYPE, JournalAskPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Journals.ask(player, payload.read());
+                }));
+        registrar.playToClient(JournalPayload.TYPE, JournalPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.journal(payload)));
+
         registrar.playToServer(RefreshPayload.TYPE, RefreshPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (!(ctx.player() instanceof ServerPlayer player)

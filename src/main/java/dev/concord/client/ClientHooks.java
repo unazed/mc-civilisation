@@ -29,6 +29,10 @@ public final class ClientHooks {
         focus = payload;
     }
 
+    public static void journal(dev.concord.network.JournalPayload payload) {
+        JournalScreen.got(payload);
+    }
+
     /** Opens the admin menu, or refreshes it in place (keeping the tab) if it's already open. */
     public static void openAdmin(AdminSnapshotPayload payload) {
         Minecraft mc = Minecraft.getInstance();

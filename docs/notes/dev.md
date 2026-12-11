@@ -193,6 +193,29 @@ ends "All N required tests passed". In the game, `/test runall`.
 - **A new structure with a shape gets an example**, and a changed rule that breaks one shows in
   `ExampleTests`.
 
+## The journal (`sim/Journal`, `settlement/Journals`, `client/JournalScreen`)
+
+- The owner's ask and layout, 2026-12-11, after GTNH's quest book: what each stepping stone is for. Opened
+  with a key (N). Topics by system down the side, grouped by age; a topic is a run of entries, first met
+  first. An entry opens with a tech and has tasks: a tech researched, an item held, an item made, a
+  structure standing. A topic shows only once its first entry's tech is researched; the entries past it
+  are grey ("Needs ...") until theirs are.
+- Marks: a blue "!" open and unread, an orange dot read and underway, a green tick done (all its tasks);
+  a topic wears the first of those its entries have. Shown is read.
+- Tasks are ticked by the game and stay ticked (`Journals`, every two seconds for each player, only for
+  open entries): research is the player's own colony's (`colonyOf`: the owner's; members' journals see
+  nothing researched yet), held is their inventory, made is heard from the Workbench and crafting grids,
+  and a structure is its controller within 8 blocks of the player standing by its own rules (`formed()`:
+  a new structure with a task wants a line there). Kept on the player (persisted data), so no save layout.
+- The words are lang keys: `concord.journal.topic.<id>`, `concord.journal.entry.<id>` and its `.why`
+  (paragraphs split on newlines) and optional `.todo.1..n` (the suggested list: advice, never checked).
+  **Tone (the owner's):** second person; start from what the player's been putting up with, then what
+  answers it; the physics in plain words, no equations; where a number matters, a suggestion they can
+  act on. Written so far: clamp, kiln, beehive oven, by-product oven, tar still, pipes. The rest have
+  titles and tasks only.
+- "Show structure" opens the entry's example in the full view (`StructureScreen`). No link to the tech
+  (the owner wasn't sure of one).
+
 ## Commands for testing (operators)
 
 - `/concord market clear [item]`: the Market page's history; the live economy is untouched.

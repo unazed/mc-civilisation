@@ -32,6 +32,7 @@ public final class ConcordClient {
     private static final String CATEGORY = "key.categories.concord";
     public static final KeyMapping OPEN_ADMIN = new KeyMapping("key.concord.admin", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
     public static final KeyMapping OPEN_MAP = new KeyMapping("key.concord.map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
+    public static final KeyMapping OPEN_JOURNAL = new KeyMapping("key.concord.journal", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY);
     public static final KeyMapping TOGGLE_BORDERS = new KeyMapping("key.concord.borders", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
 
     private static long lastBorderChunk = Long.MIN_VALUE;
@@ -104,6 +105,7 @@ public final class ConcordClient {
         event.register(OPEN_ADMIN);
         event.register(OPEN_MAP);
         event.register(TOGGLE_BORDERS);
+        event.register(OPEN_JOURNAL);
     }
 
     private static void registerScreens(RegisterMenuScreensEvent event) {
@@ -173,6 +175,11 @@ public final class ConcordClient {
 
         while (OPEN_ADMIN.consumeClick()) {
             if (inWorld) PacketDistributor.sendToServer(new RequestAdminPayload(AdminScreen.lastPath()));
+        }
+        while (OPEN_JOURNAL.consumeClick()) {
+            if (!inWorld) continue;
+            PacketDistributor.sendToServer(new dev.concord.network.JournalAskPayload(""));
+            mc.setScreen(new JournalScreen());
         }
         while (OPEN_MAP.consumeClick()) {
             if (inWorld) openMap();

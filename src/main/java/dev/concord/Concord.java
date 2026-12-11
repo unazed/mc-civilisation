@@ -38,6 +38,7 @@ public final class Concord {
         dev.concord.settlement.ChunkLoading.registerGameBus(NeoForge.EVENT_BUS);
         dev.concord.settlement.SettlementService.register(NeoForge.EVENT_BUS);
         TickSchedule.register(NeoForge.EVENT_BUS); // every system's level tick, in its order
+        dev.concord.settlement.Journals.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Meals.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Economy.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Access.register(NeoForge.EVENT_BUS);
