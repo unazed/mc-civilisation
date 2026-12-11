@@ -34,7 +34,9 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   beside it (items "×3" or a chance "80%", fluids in litres with what they carry), then the machine
   (a slot: asking a machine's uses brings its pages) and what a batch costs. The structures worked
   out in code (clamp, kiln, beehive oven open and sealed, condenser, tar still, boiler) have a page
-  each of a typical cycle, from their own numbers (`worked()`): a new one of those wants a page there.
+  each of a typical cycle, from their own numbers (`worked()`): a new one of those wants a page there. No page has
+  prose (the owner's rule): a stream lists what it carries under it with shares (`Part.carrying`), a
+  page gives its temperatures ("At 450 °C", "600 °C → 100 °C"), parts it needs are slots.
   The recipes are the server's data, so the pages are there in single player only for now.
 - **Nothing works by itself, and water is plumbed or carried** (the owner's design, 2026-12-11, so
   plumbing saves labour as a shaft does). A hand machine outside a workshop is worked by a player stood

@@ -36,11 +36,18 @@ import java.util.Locale;
  * the machine (and the parts a page's cycle needs of it, slots under it) and what a batch costs it. A page a recipe of Processes.all(), a hand recipe and its
  * powered twin a page each; and a page each for what the structures worked out in code give of a
  * typical cycle (clamp, kiln, coke ovens, condenser, tar still, boiler), from the same numbers their
- * burns use.
+ * burns use. Nothing on a page is written by hand (the owner's rule): a stream says what it carries,
+ * a page its temperatures, and the rest is slots.
  */
 public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
-    /** One thing on a page (an ItemStacks' list: any of them; or a FluidIngredient) and what's written beside it. */
-    public record Part(Object thing, String amount) {
+    /**
+     * One thing on a page (an ItemStacks' list: any of them; or a FluidIngredient) and what's written beside it;
+     * carrying: what a stream has in it, each a part with its share, drawn under it and set in.
+     */
+    public record Part(Object thing, String amount, List<Part> carrying) {
+        public Part(Object thing, String amount) {
+            this(thing, amount, List.of());
+        }
     }
 
     /** A page: the machine's item id, what goes in and comes out, and the lines under them. */
@@ -51,7 +58,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
     }
 
     public static final RecipeType<Page> TYPE = RecipeType.create(Concord.MODID, "machine", Page.class);
-    private static final int W = 170, H = 150, ROW = 18, ROWS = 5, RIGHT = 78;
+    private static final int W = 170, H = 150, ROW = 18, ROWS = 5, RIGHT = 78, INDENT = 8;
     private static final int TEXT = 0xFF404040, FAINT = 0xFF606060;
     private final IDrawable icon;
 
@@ -139,33 +146,52 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
     private static List<Page> worked() {
         List<Page> out = new ArrayList<>();
         String logs = "#minecraft:logs", coal = "concord:bituminous_coal", coke = "concord:coke", charcoal = "minecraft:charcoal";
-        out.add(new Page("concord:clamp_stake", List.of(items(logs, 6)), List.of(items(charcoal, Charring.yield(6, 1))),
-                List.of(line("clamp", Charring.yield(6, 0)))));
+        out.add(new Page("concord:clamp_stake", List.of(items(logs, 6)), List.of(items(charcoal, Charring.yield(6, 1))), List.of()));
         double dry = 10 * 5 * 0.7; // Kilns' log: 5 kg, three tenths of it water
         out.add(new Page("concord:kiln_crown", List.of(items(logs, 10)),
-                List.of(items(charcoal, Math.round(dry * Kiln.yield(723.15) / Kiln.CHARCOAL_KG))), List.of(line("kiln"))));
+                List.of(items(charcoal, Math.round(dry * Kiln.yield(Kiln.DEFAULT_C + 273.15) / Kiln.CHARCOAL_KG))), List.of(line("at", Kiln.DEFAULT_C))));
         int charge = Coking.FULL;
         double[] y = Coking.yields(charge * Coking.COAL_KG, false);
         long cokes = Math.round(y[0] / Coking.COKE_KG);
-        out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes)), List.of(line("beehive"))));
-        // An oven's raw gas is one hot stream: the gas itself with tar, water (as steam) and ammonia in it. Each is named
-        // with its own weight, so what goes into a condenser is plainly what comes out of it, parted.
-        double ammonia = charge * Coking.COAL_KG * Coking.VOLATILES * Coking.shares(false)[1];
-        List<Part> stream = List.of(fluid("coal_gas", kg(y[1])), fluid("tar", kg(y[2])), fluid("water", kg(y[3] - ammonia)),
-                fluid("ammonia", kg(ammonia)));
-        List<Part> sealed = new ArrayList<>(List.of(items(coke, cokes)));
-        sealed.addAll(stream);
-        out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), sealed, List.of(line("sealed")), List.of("concord:offtake")));
-        out.add(new Page("concord:condenser", stream, stream, List.of(line("condenser"))));
+        out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes)), List.of()));
+        // An oven's gas leaves as one hot stream carrying its tar, water (as steam) and ammonia; a condenser cools them out of it.
+        double raw = y[1] + y[2] + y[3], ammonia = charge * Coking.COAL_KG * Coking.VOLATILES * Coking.shares(false)[1];
+        Part stream = new Part(FluidIngredient.of("coal_gas"), kg(raw), List.of(fluid("tar", share(y[2] / raw)),
+                fluid("water", share((y[3] - ammonia) / raw)), fluid("ammonia", share(ammonia / raw))));
+        out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes), stream), List.of(), List.of("concord:offtake")));
+        out.add(new Page("concord:condenser", List.of(stream), List.of(fluid("coal_gas", kg(y[1])), fluid("tar", kg(y[2])),
+                new Part(FluidIngredient.of("water"), kg(y[3]), List.of(fluid("ammonia", share(ammonia / y[3]))))),
+                List.of(line("from_to", number(Coking.IGNITES - 273.15), number(100)))));
         double[] cuts = TarStill.shares(TarStill.DEFAULT_CUTS);
         List<Part> oils = new ArrayList<>();
-        for (int i = 0; i < TarStill.CUTS.size(); i++) oils.add(fluid(TarStill.CUTS.get(i), kg(cuts[i] * 100)));
+        for (int i = 0; i < TarStill.CUTS.size(); i++) {
+            oils.add(fluid(TarStill.CUTS.get(i), kg(cuts[i] * 100) + ", " + number(TarStill.DEFAULT_CUTS[i]) + " °C"));
+        }
         oils.add(new Part(List.of(new ItemStack(ConcordRegistry.PITCH.get())), kg(cuts[cuts.length - 1] * 100)));
-        out.add(new Page("concord:tar_still", List.of(fluid("tar", kg(100))), oils, List.of(line("still"))));
-        out.add(new Page("concord:boiler", List.of(fluid("water", "1 L")), List.of(fluid("steam", "1 kg")), List.of(line("boiler")),
+        out.add(new Page("concord:tar_still", List.of(fluid("tar", kg(100))), oils, List.of()));
+        out.add(new Page("concord:boiler", List.of(fluid("water", "1 L")), List.of(fluid("steam", "1 kg")), List.of(),
                 List.of("concord:firebox", "concord:safety_valve")));
         out.removeIf(p -> item(p.machine()) == null);
         return out;
+    }
+
+    /** A share of a stream: "9%", "0.7%". */
+    private static String share(double s) {
+        return SubstanceCategory.figure(Math.round(s * 1000) / 10.0) + "%";
+    }
+
+    /** A column's rows as drawn: each part, then what it carries under it, set in. */
+    private static List<Part> flat(List<Part> parts) {
+        List<Part> out = new ArrayList<>();
+        for (Part p : parts) {
+            out.add(p);
+            out.addAll(p.carrying());
+        }
+        return out;
+    }
+
+    private static int indent(List<Part> parts, Part row) {
+        return parts.contains(row) ? 0 : INDENT;
     }
 
     public static List<Page> all() {
@@ -204,14 +230,15 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
 
     /** Where a page's foot (its machine and lines) starts: right under its rows. */
     private static int foot(Page page) {
-        return Math.max(1, Math.min(ROWS, Math.max(page.in().size(), page.out().size()))) * ROW + 6;
+        return Math.max(1, Math.min(ROWS, Math.max(flat(page.in()).size(), flat(page.out()).size()))) * ROW + 6;
     }
 
     @SuppressWarnings("unchecked")
     private static void column(IRecipeLayoutBuilder builder, List<Part> parts, RecipeIngredientRole role, int x) {
-        for (int i = 0; i < parts.size() && i < ROWS; i++) {
-            Part p = parts.get(i);
-            var slot = builder.addSlot(role, x + 1, i * ROW + 1).setStandardSlotBackground();
+        List<Part> rows = flat(parts);
+        for (int i = 0; i < rows.size() && i < ROWS; i++) {
+            Part p = rows.get(i);
+            var slot = builder.addSlot(role, x + indent(parts, p) + 1, i * ROW + 1).setStandardSlotBackground();
             if (p.thing() instanceof FluidIngredient f) slot.addIngredient(FluidIngredient.TYPE, f);
             else slot.addItemStacks((List<ItemStack>) p.thing());
             slot.addRichTooltipCallback((view, tip) -> tip.add(Component.literal(p.amount()).withStyle(net.minecraft.ChatFormatting.GRAY)));
@@ -235,13 +262,16 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
     @Override
     public void draw(Page page, IRecipeSlotsView view, GuiGraphics g, double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
-        for (int i = 0; i < page.in().size() && i < ROWS; i++) {
-            g.drawString(font, font.plainSubstrByWidth(page.in().get(i).amount(), RIGHT - 36), 21, i * ROW + 5, TEXT, false);
+        List<Part> in = flat(page.in()), out = flat(page.out());
+        for (int i = 0; i < in.size() && i < ROWS; i++) {
+            int dx = indent(page.in(), in.get(i));
+            g.drawString(font, font.plainSubstrByWidth(in.get(i).amount(), RIGHT - 36 - dx), 21 + dx, i * ROW + 5, dx > 0 ? FAINT : TEXT, false);
         }
-        for (int i = 0; i < page.out().size() && i < ROWS; i++) {
-            g.drawString(font, font.plainSubstrByWidth(page.out().get(i).amount(), W - RIGHT - 21), RIGHT + 21, i * ROW + 5, TEXT, false);
+        for (int i = 0; i < out.size() && i < ROWS; i++) {
+            int dx = indent(page.out(), out.get(i));
+            g.drawString(font, font.plainSubstrByWidth(out.get(i).amount(), W - RIGHT - 21 - dx), RIGHT + 21 + dx, i * ROW + 5, dx > 0 ? FAINT : TEXT, false);
         }
-        int rows = Math.max(1, Math.min(ROWS, Math.max(page.in().size(), page.out().size())));
+        int rows = Math.max(1, Math.min(ROWS, Math.max(in.size(), out.size())));
         g.drawString(font, "→", RIGHT - 12, (rows * ROW) / 2 - 4, FAINT, false);
         int y = foot(page) + 1;
         g.drawString(font, font.plainSubstrByWidth(item(page.machine()).getDescription().getString(), W - 22), 22, y, TEXT, false);
