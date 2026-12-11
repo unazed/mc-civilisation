@@ -416,6 +416,16 @@ public final class TarStills {
             set += bay.set();
         }
         nums.addAll(List.of(hot, set, (float) seen.bays().size(), (float) seen.worms().size(), t != null && t.charging() ? 1f : 0f));
+        // How warm each cut's receivers are (°C, by what each holds), from 32.
+        for (String f : TarStill.CUTS) {
+            double kg = 0, kgK = 0;
+            for (StillReceiverBlockEntity r : seen.receivers()) {
+                if (!r.fluid().equals(f)) continue;
+                kg += r.held();
+                kgK += r.held() * r.kelvin();
+            }
+            nums.add((float) ((kg > 0 ? kgK / kg : dev.concord.heat.Heat.ambient(level, pos)) - 273.15));
+        }
         List<dev.concord.network.StaffView.Worker> workers = new ArrayList<>();
         for (VillagerRecord v : data.villagersOf(s)) if (Shifts.placesOf(data, v).contains(pos)) workers.add(worker(level, v, pos));
         float[][] h = t == null ? new float[4][0] : t.history();

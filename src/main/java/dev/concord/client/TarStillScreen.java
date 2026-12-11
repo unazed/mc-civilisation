@@ -287,6 +287,7 @@ public class TarStillScreen extends KitScreen {
             int n = Math.round(view.num(23 + i));
             double cap = n * dev.concord.block.StillReceiverBlockEntity.HOLDS * 1000 / density;
             List<Component> tip = new ArrayList<>();
+            if (view.num(19 + i) > 0) tip.add(FluidTray.temperature(view.num(32 + i)));
             tip.add(Component.literal(t("tray.cut", Math.round(i == 0 ? TarStill.LOWEST : view.num(14 + i)), Math.round(view.num(15 + i)))).withColor(GREY));
             if (n == 0) tip.add(Component.literal(t("tray.no_receiver")).withColor(RED));
             out.add(new FluidTray.Entry(Component.translatable("concord.fluid." + f), FluidTray.colour(f), view.num(19 + i) * 1000 / density, cap, 0, FluidTray.formula(f, List.of(), tip)));
