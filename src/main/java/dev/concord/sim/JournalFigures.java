@@ -42,6 +42,11 @@ public final class JournalFigures {
         FIGURES.put("kiln.burn", () -> days(measured("kiln.burn.seconds")));
         FIGURES.put("beehive.burn", () -> days(measured("beehive.burn.seconds")));
         FIGURES.put("beehive.yield", () -> Double.isNaN(measured("beehive.coke")) ? "?" : percent(measured("beehive.coke") / measured("beehive.coal")));
+        // Measured: a small by-product oven's charge, the charges whose tar fills a barrel and how long they take; a barrel of tar through a still.
+        FIGURES.put("byproduct.burn", () -> days(measured("byproduct.burn.seconds")));
+        FIGURES.put("tar.barrel.charges", () -> Double.isNaN(barrelCharges()) ? "?" : whole(barrelCharges()));
+        FIGURES.put("tar.barrel.time", () -> days(barrelCharges() * measured("byproduct.burn.seconds")));
+        FIGURES.put("still.barrel.time", () -> days(measured("still.barrel.seconds")));
         // Coke: the coal in a full bed; the heat pitch runs at.
         FIGURES.put("coke.bed", () -> whole(Coking.FULL));
         FIGURES.put("pitch.runs", () -> celsius(TarStill.PITCH_RUNS));
@@ -59,6 +64,14 @@ public final class JournalFigures {
         // A rope drive: its longest span, and the span a rope item strings.
         FIGURES.put("rope.span", () -> whole(dev.concord.sim.kinetics.Rope.MAX_SPAN));
         FIGURES.put("rope.item", () -> whole(dev.concord.sim.kinetics.Rope.PER_ITEM));
+    }
+
+    /** A barrel of tar (kg): 150 l of it (block/Barrels.LITRES). */
+    public static final double BARREL_OF_TAR = 0.150 * dev.concord.sim.flows.Fluid.TAR.density();
+
+    /** The charges of a small by-product oven whose tar fills a barrel, as measured. */
+    private static double barrelCharges() {
+        return Math.ceil(BARREL_OF_TAR * 1000 / measured("byproduct.tar.grams"));
     }
 
     /** What the game tests last measured (gametest/Measured), read once. */

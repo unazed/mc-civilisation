@@ -44,7 +44,7 @@ class JournalTest {
         try (var in = JournalTest.class.getResourceAsStream("/assets/concord/lang/en_us.json")) {
             lang = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
-        var line = java.util.regex.Pattern.compile("\"(concord\\.journal\\.entry\\.[a-z_.0-9]+)\": \"((?:[^\"\\\\]|\\\\.)*)\"").matcher(lang);
+        var line = java.util.regex.Pattern.compile("\"(concord\\.journal\\.entry\\.[a-z_.0-9]+)\": \"((?:[^\"\\\\]++|\\\\.)*+)\"").matcher(lang); // possessive: an entry as long as the tar still's overflowed the stack without
         int seen = 0;
         while (line.find()) {
             if (!line.group(1).contains(".why") && !line.group(1).contains(".todo.")) continue;

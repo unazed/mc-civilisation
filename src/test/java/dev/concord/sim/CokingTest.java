@@ -252,4 +252,14 @@ class CokingTest {
         assertEquals((0.032 * Coking.FORMED_WATER + 0.008) / 0.04, r[3], 1e-12);
         assertTrue(r[1] + r[2] + r[3] < 1);
     }
+
+    @Test
+    void aChargeThrownIntoAHotOvenDriesOverAMinuteNotInAFlash() {
+        Coking.Burn b = new Coking.Burn();
+        b.light(144, Coking.FULL);
+        double all = b.water, first = b.boil(1300, 1e6)[1], kg = first;
+        assertTrue(first <= all / Coking.DRIES + 1e-9, first + " of " + all);
+        for (int s = 1; s < Coking.DRIES + 5; s++) kg += b.boil(1300, 1e6)[1];
+        assertEquals(all, kg, 1e-6);
+    }
 }

@@ -140,8 +140,7 @@ public final class FlueGraph {
             for (int p = 0; p < net.pipes(); p++) {
                 double f = net.flow(p);
                 if (f == 0) continue;
-                int from = f > 0 ? net.from(p) : net.to(p);
-                carried.merge(p, Math.abs(f) * dt * net.fluid().specificHeat() * (before[from] - net.ambient()), Double::sum);
+                carried.merge(p, Math.abs(f) * dt * net.fluid().specificHeat() * (net.leftAt(p) - net.ambient()), Double::sum);
             }
             for (var e : fuel.entrySet()) {
                 int n = firebox.get(e.getKey());
@@ -149,8 +148,7 @@ public final class FlueGraph {
                 double kgK = Math.max(0, e.getValue()) * dt * (before[n] - outside);
                 for (int p = 0; p < net.pipes(); p++) {
                     double f = net.flow(p);
-                    if (f > 0 && net.to(p) == n) kgK += f * dt * (before[n] - before[net.from(p)]);
-                    else if (f < 0 && net.from(p) == n) kgK -= f * dt * (before[n] - before[net.to(p)]);
+                    if (f > 0 && net.to(p) == n || f < 0 && net.from(p) == n) kgK += Math.abs(f) * dt * (before[n] - net.leftAt(p));
                 }
                 given.merge(e.getKey(), kgK * net.fluid().specificHeat(), Double::sum);
             }

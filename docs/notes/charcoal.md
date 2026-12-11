@@ -266,8 +266,9 @@ stored for now.
   `now - Long.MIN_VALUE >= 40`, which overflows to less than nothing, so no wall ever looked for its
   oven; each burnt its gas (flames at 2400 °C) and the oven coasted on its first heat, stalling cold near
   95%. `ByProductTests` now asks that the wall gives. Shared chimneys starve the walls of air: three on
-  one burnt 12 g/s between them, on two 22 g/s. Open: with 100 mm mains and no gasholder two test ovens
-  passed no gas at all (sealed, hot), where 50 mm did and 100 mm with a holder did.
+  one burnt 12 g/s between them, on two 22 g/s. Found (2026-12-11): with 100 mm mains and no gasholder the clean main burst as the oven lit, and no gas passed after. Two causes, both fixed at the root. The pipes' reckoning weighed a gas's step by mass alone and put its warming in a round late, so warm gas let into a cold main read a false 900 kPa for a tick (`FluidNetwork.leaving`: a gas's step is now solved in heat as well as mass; `GasMainTest`). And a charge thrown into a hot oven boiled off all its water in its first second, 7 kg of steam at once: its water now takes at least a minute (`Coking.DRIES`). The kiln's boil is still at once (it's always lit cold). The coal-to-pitch test's oven has no gasholder for this reason.
+
+A barrel's worth (measured, `measured.properties`): a three by three oven's charge cokes in about 480 s and leaves about 1.3 kg of tar at the tap (it varied 1.3 to 1.65 kg between runs), so a 150 l barrel (177 kg) is about 134 charges, some 18 hours of play from one small oven. A barrel run through a still by hand: 367 s to charge, 3113 s to run, 103 kg of pitch left (`aBarrelOfTarIsRunDownToPitch`). The tar still's journal entry quotes these.
 
 ## Discussed, not built
 

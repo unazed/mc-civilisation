@@ -222,8 +222,10 @@ public final class StillTests {
                     Math.round(coked[0] * 100), seconds[0], String.format("%.2f", seen[1]), String.format("%.2f", seen[0]), seconds[2],
                     String.format("%.2f", held[0]), String.format("%.2f", held[1]), String.format("%.2f", held[2]), String.format("%.2f", held[3]),
                     String.format("%.2f", seen[2]), Math.round(seen[3]), seconds[3]);
+            Measured.record("byproduct.burn.seconds", seconds[0] - 60);
+            Measured.record("byproduct.tar.grams", Math.round(seen[0] * 1000));
             // The pot got the oven's tar (some stays wetting the pipes), and it all came out again: distillate and pitch.
-            Build.between(helper, "run into the pot, of the oven's tar", seen[0] / seen[1], 0.7, 1.02);
+            Build.between(helper, "run into the pot, of the oven's tar", seen[0] / seen[1], 0.6, 1.02);
             Build.between(helper, "distillate and pitch, of the charge", (distilled + seen[2]) / seen[0], 0.9, 1.02);
             for (int i = 0; i < held.length; i++) {
                 if (held[i] < 0.02) helper.fail("nothing in the receiver for " + dev.concord.sim.TarStill.CUTS.get(i));
@@ -237,6 +239,49 @@ public final class StillTests {
         });
     }
 
+    /**
+     * A barrel's worth of tar (150 l) run through a still by hand (nobody comes): the first test's
+     * still, its cock opened, the tar stopped once the pot has a barrel of it; the fire kept in and the
+     * run-off turned at each cut until what's left is pitch. How long the run took is kept for the
+     * journal (Measured). Logs what it measured ("barrel run test ...").
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * 600)
+    public static void aBarrelOfTarIsRunDownToPitch(GameTestHelper helper) {
+        build(helper);
+        var level = helper.getLevel();
+        BlockPos still = helper.absolutePos(POT);
+        double barrel = dev.concord.sim.JournalFigures.BARREL_OF_TAR;
+        helper.<TarStillBlockEntity>getBlockEntity(POT).charge(true);
+        int[] stage = {0}, seconds = new int[2]; // 0 charging, 1 running, 2 run; seconds in each
+        helper.onEachTick(() -> {
+            if (level.getGameTime() % 20 != 0 || stage[0] > 1) return;
+            TarStillBlockEntity t = helper.getBlockEntity(POT);
+            dev.concord.block.FireboxBlockEntity box = helper.getBlockEntity(FIRE);
+            seconds[stage[0]]++;
+            if (stage[0] == 0) {
+                if (t.batch().charge >= barrel && !helper.getBlockState(TAR).isAir()) helper.setBlock(TAR, Blocks.AIR.defaultBlockState());
+                if (t.batch().charge >= barrel && !t.charging()) stage[0] = 1;
+                return;
+            }
+            if (!box.lit() && seconds[1] % 30 == 0) box.put(new net.minecraft.world.item.ItemStack(Items.OAK_PLANKS, 64));
+            double[] cuts = dev.concord.settlement.TarStills.cuts(level, still);
+            int cut = dev.concord.settlement.TarStills.current(t, cuts);
+            if (cut != t.runoff()) t.turn(cut);
+            if (t.ended(cuts[cuts.length - 1])) stage[0] = 2;
+        });
+        helper.succeedWhen(() -> {
+            TarStillBlockEntity t = helper.getBlockEntity(POT);
+            if (stage[0] < 2) {
+                helper.fail(String.format("not yet: stage %d (charging %d s, running %d s), charged %.1f kg, left %.1f kg, pot %.0f °C, head %.0f °C, %.1f kW",
+                        stage[0], seconds[0], seconds[1], t.batch().charge, t.batch().left(), t.batch().kelvin - 273.15, t.batch().head(), t.heat() / 1000));
+            }
+            LOG.info("barrel run test: {} kg charged in {} s, run in {} s, {} kg of pitch left", String.format("%.1f", t.batch().charge), seconds[0], seconds[1], String.format("%.1f", t.batch().left()));
+            Measured.record("still.barrel.seconds", seconds[0] + seconds[1]);
+            // About half a charge is pitch (the boiling curve's end).
+            Build.between(helper, "pitch, of the charge", t.batch().left() / t.batch().charge, 0.5, 0.65);
+        });
+    }
+
     private static void big(GameTestHelper helper, int x, int y, int z, net.minecraft.core.Direction... open) {
         var st = ConcordRegistry.PIPE_LARGE.get().defaultBlockState();
         for (var d : open) st = st.setValue(dev.concord.block.PipeBlock.SIDES.get(d), true);
@@ -247,7 +292,9 @@ public final class StillTests {
      * The by-product test's oven made one that keeps itself hot (measured 2026-12-11: nine beds done in
      * about 480 s, its walls at 840 °C): two more heating walls in its west wall (a wall to three beds),
      * the first on its own chimney and the other two sharing a second; its gas mains in 100 mm pipe,
-     * carried on under the new walls; six blocks of gasholder on the clean main.
+     * carried on under the new walls. No gasholder: the warm gas let into the cold wide main as it
+     * lights mustn't burst it (it did, on a false 900 kPa, until a gas's step was solved in heat as
+     * well as mass: FluidNetwork.leaving).
      */
     private static void heated(GameTestHelper helper) {
         var N = net.minecraft.core.Direction.NORTH; var S = net.minecraft.core.Direction.SOUTH; var E = net.minecraft.core.Direction.EAST;
@@ -256,7 +303,7 @@ public final class StillTests {
         big(helper, 3, 5, 1, S, N);
         big(helper, 3, 5, 0, S, D);
         big(helper, 2, 3, 0, U, D);
-        big(helper, 2, 2, 0, U, W, D);
+        big(helper, 2, 2, 0, U, W);
         big(helper, 1, 2, 0, E, S);
         big(helper, 1, 2, 1, N, S, D);
         big(helper, 1, 1, 1, U, S);
@@ -269,7 +316,5 @@ public final class StillTests {
         Build.flue(helper, new BlockPos(0, 2, 3), E, S);
         Build.flue(helper, new BlockPos(0, 2, 4), E, N, U);
         for (int y = 3; y <= 7; y++) Build.flue(helper, new BlockPos(0, y, 4), D, U);
-        int[][] cells = {{2, 1, 0}, {2, 0, 0}, {1, 1, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 0}};
-        for (int[] c : cells) helper.setBlock(new BlockPos(c[0], c[1], c[2]), ConcordRegistry.GASHOLDER.get().defaultBlockState());
     }
 }

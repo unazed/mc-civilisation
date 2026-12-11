@@ -247,7 +247,7 @@ public class BeehiveOvenBlockEntity extends BlockEntity implements FlueFire {
 
     @Override
     public void heated(double seconds) {
-        double[] r = burn.phase == Coking.Phase.BURNING ? burn.boil(temperature(), capacity()) : new double[]{temperature(), 0};
+        double[] r = burn.phase == Coking.Phase.BURNING ? burn.boil(temperature(), capacity(), seconds) : new double[]{temperature(), 0};
         temperature = r[0];
         steam = r[1] / seconds;
         walls = Coking.walls(faces, walls(), temperature, ambient(), given, seconds);

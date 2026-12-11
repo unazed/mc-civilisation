@@ -38,6 +38,13 @@ public final class Coking {
     private static final double MIXING = 0.8;
     /** Heat water takes to boil off (J/kg), where it boils (K), and what's outside (K). */
     public static final double LATENT = 2.44e6, BOILS = 373.15, OUTSIDE = 288.15;
+    /**
+     * The least a charge's water takes to boil off (s): heat only gets into wet coal so fast, so coal
+     * thrown into an oven already hot dries over a minute, not in a flash (softened: an oven's charge
+     * steams for hours). Without it a hot oven's whole charge of water left in its first second: 7 kg
+     * of steam at once, ninety times the gas it makes after.
+     */
+    public static final double DRIES = 60;
     /** Heat a kg holds a kelvin (J/kgK): coal's volatiles, coke, water. */
     private static final double COAL_CP = 1300, COKE_CP = 1100, WATER_CP = 4186;
     /** Done once the front's this far through (the flame over the bed dies down). */
@@ -311,11 +318,19 @@ public final class Coking {
             heat /= seconds;
         }
 
-        /** Its water boils off while it's over BOILS (as Kiln.Burn's): the temperature it's left at, and the steam (kg). */
+        /** A second of the below. */
         public double[] boil(double kelvin, double capacity) {
+            return boil(kelvin, capacity, 1);
+        }
+
+        /**
+         * Its water boils off while it's over BOILS (as Kiln.Burn's), no faster than DRIES lets it: the
+         * temperature it's left at, and the steam (kg). Heat past what its water can take stays in the oven.
+         */
+        public double[] boil(double kelvin, double capacity, double seconds) {
             if (water <= 0 || kelvin <= BOILS) return new double[]{kelvin, 0};
             double over = (kelvin - BOILS) * capacity;
-            double steam = Math.min(water, over / LATENT);
+            double steam = Math.min(Math.min(water, over / LATENT), water0 / DRIES * Math.max(0, seconds));
             water -= steam;
             return new double[]{BOILS + (over - steam * LATENT) / capacity, steam};
         }

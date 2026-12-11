@@ -50,6 +50,8 @@ public final class FluidNetwork {
         double linear;
         /** A positive-displacement pump's: the flow it's set to (kg/s) and how little it gives way to pressure (Pa a kg/s). */
         double pumpSet, pumpStiff, relief = Double.POSITIVE_INFINITY;
+        /** The temperature its flow left the node it came from at, in the last step (K). */
+        double leftAt = Double.NaN;
         /** Lets flow only from a to b (a check valve, or an open end that spills but can't draw). */
         boolean oneWay;
         /** Where it meets the tank at one of its ends (portAtA: at a, else at b): so far over the tank's floor (m). 0: at the floor. */
@@ -191,6 +193,15 @@ public final class FluidNetwork {
         p.pumpSet = kgPerSecond;
         p.pumpStiff = stiffness;
         p.relief = relief > 0 ? relief : Double.POSITIVE_INFINITY;
+    }
+
+    /**
+     * The temperature a pipe's flow left the node it came from at in the last step (K): a gas leaves
+     * mixed with what came into the node in the step, not as the node was before it.
+     */
+    public double leftAt(int pipe) {
+        Pipe p = pipes.get(pipe);
+        return Double.isNaN(p.leftAt) ? temperature(p.flow >= 0 ? p.a : p.b) : p.leftAt;
     }
 
     /** The pressure a pump puts across its pipe now (Pa): its boost, and a displacement pump's push at its last flow. */
@@ -449,6 +460,11 @@ public final class FluidNetwork {
         return fluid.density(Fluid.ATMOSPHERE, n.kind == Kind.FIXED ? fixedT(n) : n.temperature);
     }
 
+    /** A gas node whose temperature is its own to find: a closed volume not held at one. */
+    private static boolean mixes(Node n) {
+        return n.kind == Kind.JUNCTION && Double.isNaN(n.held);
+    }
+
     /** Mass taken in a Pa more pressure (kg/Pa); 0 for a fixed node. */
     private double compliance(Node n) {
         return switch (n.kind) {
@@ -461,40 +477,39 @@ public final class FluidNetwork {
     // ---- stepping ----
 
     /**
-     * The mass each closed gas volume would have to let out this step to stay at its pressure as its
-     * gas warms (or take in as it cools): the hotter gas flowing in, heat put in, a held temperature.
-     * Taken into the flow solve, so warming gas pushes out what it displaces in the same step rather
-     * than leaving a pressure jump behind after it (which a steadily warming flue built up into tens
-     * of Pa that shouldn't be there).
+     * The temperature a gas leaves each node at over a step with these flows (K): what the node holds
+     * mixed with all that comes in, heat put in too (a fixed or held node: its own). The step is
+     * solved in heat as well as mass with these: a closed volume's pressure goes as its mass times its
+     * temperature, so what each pipe carries is weighed by the temperature it carries it at, leaving
+     * one node and reaching the next alike. Hot gas let into a cold main is then pushed against by
+     * the pressure it makes there in the same step. (Weighed by mass alone, with the warming put in a
+     * round late, a 5 kPa gas cooler's outlet opening into a cold 100 mm main read 900 kPa for a tick
+     * and burst it, 2026-12-11.)
      */
-    private double[] expansion(double[] est, double dt) {
+    private double[] leaving(double[] est, double dt) {
         int n = nodes.size();
-        double[] grow = new double[n];
-        if (!fluid.gas()) return grow;
-        double[] in = new double[n], out = new double[n], inHeat = new double[n];
-        for (int j = 0; j < pipes.size(); j++) {
-            Pipe q = pipes.get(j);
-            if (est[j] == 0) continue;
-            int from = est[j] > 0 ? q.a : q.b, to = est[j] > 0 ? q.b : q.a;
-            double f = Math.abs(est[j]) * dt;
-            out[from] += f;
-            in[to] += f;
-            inHeat[to] += f * temperature(from);
-        }
-        for (int i = 0; i < n; i++) {
-            Node node = nodes.get(i);
-            if (node.kind != Kind.JUNCTION || node.mass <= 0) continue;
-            double s = node.source * dt;
-            if (s > 0) {
-                in[i] += s;
-                inHeat[i] += s * node.sourceT;
+        double[] th = new double[n];
+        for (int i = 0; i < n; i++) th[i] = temperature(i);
+        for (int sweep = 0; sweep < 3; sweep++) {
+            double[] in = new double[n], inHeat = new double[n];
+            for (int j = 0; j < pipes.size(); j++) {
+                Pipe q = pipes.get(j);
+                if (est[j] == 0) continue;
+                int from = est[j] > 0 ? q.a : q.b, to = est[j] > 0 ? q.b : q.a;
+                double f = Math.abs(est[j]) * dt;
+                in[to] += f;
+                inHeat[to] += f * th[from];
             }
-            double stays = Math.max(0, node.mass - out[i]), total = stays + in[i];
-            double t = !Double.isNaN(node.held) ? node.held
-                    : total > 1e-12 ? Math.max(1, (stays * node.temperature + inHeat[i] + node.heat * dt / fluid.specificHeat()) / total) : node.temperature;
-            grow[i] = (node.mass + in[i] - out[i]) * (1 - node.temperature / t);
+            double[] next = th.clone();
+            for (int i = 0; i < n; i++) {
+                Node node = nodes.get(i);
+                if (node.kind != Kind.JUNCTION || !Double.isNaN(node.held)) continue;
+                double s = Math.max(0, node.source) * dt, total = node.mass + in[i] + s;
+                if (total > 1e-12) next[i] = Math.max(1, (node.mass * node.temperature + inHeat[i] + s * node.sourceT + node.heat * dt / fluid.specificHeat()) / total);
+            }
+            th = next;
         }
-        return grow;
+        return th;
     }
 
     /**
@@ -567,6 +582,9 @@ public final class FluidNetwork {
             }
         }
         boolean changed = false, last = false;
+        // A gas: the temperature each node's gas leaves at, and each pipe carries its flow at (leaving).
+        boolean gas = fluid.gas();
+        double[] theta = null, carried = new double[m];
         for (int round = 0; ; round++) {
             changed = false;
             int free = 0;
@@ -618,30 +636,56 @@ public final class FluidNetwork {
             int[] la = new int[m], lb = new int[m];
             double[] lw = new double[m];
             int links = 0;
-            double[] grow = expansion(est, dt);
+            if (gas) {
+                theta = leaving(est, dt);
+                for (int j = 0; j < m; j++) {
+                    Pipe q = pipes.get(j);
+                    double way = est[j] != 0 ? est[j] : alpha[j];
+                    carried[j] = way > 0 ? theta[q.a] : way < 0 ? theta[q.b] : (theta[q.a] + theta[q.b]) / 2;
+                    // Into a node held at a temperature (a fire) it's weighed by that: there it's worth as much.
+                    Node into = way > 0 ? nodes.get(q.b) : way < 0 ? nodes.get(q.a) : null;
+                    if (into != null && into.kind != Kind.FIXED && !mixes(into)) carried[j] = into.temperature;
+                }
+            } else {
+                java.util.Arrays.fill(carried, 1);
+            }
             for (int i = 0; i < n; i++) {
                 Node node = nodes.get(i);
                 if (row[i] < 0) continue;
-                diag[row[i]] += compliance(node) / dt;
-                rhs[row[i]] += node.source + grow[i] / dt; // warming acts as mass put in: its pressure pushes the gas on
-                if (breaks[i] && shortOf[i] > 0) rhs[row[i]] -= shortOf[i] / dt; // its gap fills before its pressure climbs
+                if (!gas) {
+                    diag[row[i]] += compliance(node) / dt;
+                    rhs[row[i]] += node.source;
+                    if (breaks[i] && shortOf[i] > 0) rhs[row[i]] -= shortOf[i] / dt; // its gap fills before its pressure climbs
+                } else if (mixes(node)) {
+                    // Its heat: what comes in at its temperature, what's drawn off at the node's.
+                    diag[row[i]] += compliance(node) * node.temperature / dt;
+                    rhs[row[i]] += (node.source > 0 ? node.source * node.sourceT : node.source * theta[i]) + node.heat / fluid.specificHeat();
+                } else {
+                    // Held at its temperature (a fire): its mass, weighed by that.
+                    diag[row[i]] += compliance(node) * node.temperature / dt;
+                    rhs[row[i]] += node.source * node.temperature;
+                }
             }
             for (int j = 0; j < m; j++) {
                 Pipe q = pipes.get(j);
                 if (beta[j] == 0) continue;
                 int ra = row[q.a], rb = row[q.b];
+                double w = carried[j];
                 if (ra >= 0) {
-                    diag[ra] += beta[j];
-                    rhs[ra] -= alpha[j];
+                    diag[ra] += beta[j] * w;
+                    rhs[ra] -= alpha[j] * w;
+                    // Leaving for a held node it still goes at this one's temperature: the difference, at the flow last found.
+                    if (gas && est[j] > 0) rhs[ra] += (w - theta[q.a]) * est[j];
                 }
                 if (rb >= 0) {
-                    diag[rb] += beta[j];
-                    rhs[rb] += alpha[j];
+                    diag[rb] += beta[j] * w;
+                    rhs[rb] += alpha[j] * w;
+                    if (gas && est[j] < 0) rhs[rb] -= (w - theta[q.b]) * est[j];
                 }
                 if (ra >= 0 && rb >= 0) {
                     la[links] = ra;
                     lb[links] = rb;
-                    lw[links++] = beta[j];
+                    lw[links++] = beta[j] * w;
                 }
             }
             double[] x = new double[free];
@@ -720,7 +764,10 @@ public final class FluidNetwork {
         }
         // What came in and went out of each node this step, and what it brought with it.
         int k = fluid.shares();
-        double[] in = new double[n], out = new double[n], inHeat = new double[n];
+        double[] in = new double[n], out = new double[n], inHeat = new double[n], outHeat = new double[n];
+        // A gas: the coolest and hottest of what a node holds and takes in, to keep what it's left at between.
+        double[] coolest = new double[n], hottest = new double[n];
+        for (int i = 0; i < n; i++) coolest[i] = hottest[i] = nodes.get(i).temperature;
         double[][] inShares = new double[n][k];
         for (int j = 0; j < m; j++) {
             Pipe q = pipes.get(j);
@@ -731,7 +778,12 @@ public final class FluidNetwork {
             double f = Math.abs(est[j]) * dt;
             out[from] += f;
             in[to] += f;
-            inHeat[to] += f * temperature(from);
+            double at = gas ? carried[j] : temperature(from);
+            q.leftAt = gas ? theta[from] : at;
+            inHeat[to] += f * at;
+            outHeat[from] += f * (gas ? theta[from] : at);
+            coolest[to] = Math.min(coolest[to], at);
+            hottest[to] = Math.max(hottest[to], at);
             for (int c = 0; c < k; c++) inShares[to][c] += f * nodes.get(from).shares[c];
         }
         turnover = 0;
@@ -743,15 +795,29 @@ public final class FluidNetwork {
             if (s > 0) {
                 in[i] += s;
                 inHeat[i] += s * node.sourceT;
+                coolest[i] = Math.min(coolest[i], node.sourceT);
+                hottest[i] = Math.max(hottest[i], node.sourceT);
                 for (int c = 0; c < k; c++) inShares[i][c] += s * node.sourceShares[c];
             } else {
                 out[i] -= s;
+                if (gas) outHeat[i] -= s * theta[i];
             }
             double stays = Math.max(0, node.mass - out[i]);
             double total = stays + in[i];
             if (total > 1e-12) {
-                double t = (stays * node.temperature + inHeat[i] + node.heat * dt / fluid.specificHeat()) / total;
-                node.temperature = Math.max(1, t);
+                if (gas) {
+                    // Its heat as the step was solved, so its pressure is the one found; between what it had and
+                    // what came in (the flows may have turned out other than the ones its leaving was reckoned by).
+                    double left = node.mass + in[i] - out[i], warmed = node.heat * dt / fluid.specificHeat();
+                    if (left > 1e-12) {
+                        double t = (node.mass * node.temperature + inHeat[i] - outHeat[i] + warmed) / left;
+                        double lo = coolest[i] + Math.min(0, warmed / left), hi = hottest[i] + Math.max(0, warmed / left);
+                        node.temperature = Math.max(1, Math.max(lo, Math.min(hi, t)));
+                    }
+                } else {
+                    double t = (stays * node.temperature + inHeat[i] + node.heat * dt / fluid.specificHeat()) / total;
+                    node.temperature = Math.max(1, t);
+                }
                 for (int c = 0; c < k; c++) node.shares[c] = Math.max(0, Math.min(1, (stays * node.shares[c] + inShares[i][c]) / total));
             }
             if (!Double.isNaN(node.held)) node.temperature = node.held;
