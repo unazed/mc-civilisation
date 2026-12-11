@@ -53,7 +53,7 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
     }
 
     public static final RecipeType<Substance> TYPE = RecipeType.create(Concord.MODID, "substance", Substance.class);
-    private static final int W = 170, H = 124, LINE = 10, ROW = 18, SLOTS_X = 64, ROWS = 5;
+    private static final int W = 170, H = 148, LINE = 10, ROW = 18, ACROSS = 4, ROWS = 5;
     private static final int TEXT = 0xFF404040, FORMULA = 0xFF7A5C00;
     private final IDrawable icon;
 
@@ -225,6 +225,14 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         return new java.math.BigDecimal(v).round(new java.math.MathContext(3)).stripTrailingZeros().toPlainString();
     }
 
+    /** Where a page's slots start: past its widest label, leaving room for so many slots (a longer label is cut). */
+    private static int slotsX(List<Row> rows) {
+        var font = Minecraft.getInstance().font;
+        int widest = 0;
+        for (Row r : rows) widest = Math.max(widest, font.width(r.label()));
+        return Math.min(widest + 6, W - ACROSS * 18);
+    }
+
     private static int rowsTop(Substance s) {
         var font = Minecraft.getInstance().font;
         int y = 22;
@@ -247,8 +255,10 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         }
         if (!read(s)) return;
         int y = rowsTop(s);
-        for (Row row : rows(s)) {
-            int x = SLOTS_X;
+        List<Row> rows = rows(s);
+        int left = slotsX(rows);
+        for (Row row : rows) {
+            int x = left;
             for (Object thing : row.things()) {
                 if (x + 18 > W) break;
                 var slot = builder.addSlot(RecipeIngredientRole.RENDER_ONLY, x + 1, y + 1).setStandardSlotBackground();
@@ -276,8 +286,10 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
             }
         }
         y += 4;
-        for (Row row : rows(s)) {
-            String label = font.plainSubstrByWidth(row.label().getString(), SLOTS_X - 4);
+        List<Row> rows = rows(s);
+        int left = slotsX(rows);
+        for (Row row : rows) {
+            String label = font.plainSubstrByWidth(row.label().getString(), left - 4);
             g.drawString(font, label, 1, y + 5, TEXT, false);
             y += ROW;
         }

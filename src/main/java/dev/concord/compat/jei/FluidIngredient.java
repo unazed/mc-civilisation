@@ -130,13 +130,15 @@ public record FluidIngredient(String id, long millilitres) {
         public void render(GuiGraphics g, FluidIngredient f) {
             int c = FluidTray.colour(f.id());
             Fluid fluid = Fluids.get(f.id());
-            if (fluid == null) {
-                // Something carried: grains of it.
-                for (int i = 0; i < 40; i++) {
-                    int x = 2 + (i * 7 + i / 3) % 12, y = 3 + (i * 5 + i * i) % 11;
-                    g.fill(x, y, x + 1, y + 1, c);
+            if (fluid == null && !f.id().equals("ammonia")) {
+                // Something solid carried (silt, smoke): the gases' cloud, thinner, as grains hanging in it.
+                for (int y = 1; y < 15; y++) {
+                    for (int x = 1; x < 15; x++) {
+                        int dx = 2 * x - 15, dy = 2 * y - 15;
+                        if (dx * dx + dy * dy <= 196 && (x + 2 * y) % 4 == 0) g.fill(x, y, x + 1, y + 1, c);
+                    }
                 }
-            } else if (fluid.gas()) {
+            } else if (fluid == null || fluid.gas()) {
                 for (int y = 1; y < 15; y++) {
                     for (int x = 1; x < 15; x++) {
                         int dx = 2 * x - 15, dy = 2 * y - 15;
