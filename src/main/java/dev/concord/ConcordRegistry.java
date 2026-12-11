@@ -619,6 +619,11 @@ public final class ConcordRegistry {
         }
     }
 
+    /** A gasholder's tank: those set against each other hold coal gas at a steady pressure (liquid/Gasholders). */
+    public static final DeferredBlock<dev.concord.block.GasholderBlock> GASHOLDER = BLOCKS.register("gasholder",
+            () -> new dev.concord.block.GasholderBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.5f, 6.0f).sound(SoundType.METAL)));
+    public static final DeferredItem<BlockItem> GASHOLDER_ITEM = ITEMS.registerSimpleBlockItem("gasholder", GASHOLDER);
+
     /** A barrel stand: fills barrels from the pipes, or empties them into them, to and from the store it's set against. */
     public static final DeferredBlock<dev.concord.block.BarrelStandBlock> BARREL_STAND = BLOCKS.register("barrel_stand",
             () -> new dev.concord.block.BarrelStandBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f).sound(SoundType.WOOD).noOcclusion()));
@@ -739,6 +744,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.CHECK_VALVE_ITEM);
                         out.accept(ConcordRegistry.STOP_VALVE_ITEM);
                         out.accept(ConcordRegistry.BARREL_STAND_ITEM);
+                        out.accept(ConcordRegistry.GASHOLDER_ITEM);
                         out.accept(ConcordRegistry.WELL_ITEM);
                         out.accept(ConcordRegistry.BOILER_ITEM);
                         out.accept(ConcordRegistry.BOILER_SHELL_ITEM);
@@ -959,6 +965,10 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.StillWormBlockEntity>> STILL_WORM_ENTITY =
             BLOCK_ENTITIES.register("still_worm", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.StillWormBlockEntity::new, STILL_WORM.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.GasholderBlockEntity>> GASHOLDER_ENTITY =
+            BLOCK_ENTITIES.register("gasholder", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.GasholderBlockEntity::new, GASHOLDER.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BarrelStandBlockEntity>> BARREL_STAND_ENTITY =
             BLOCK_ENTITIES.register("barrel_stand", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder

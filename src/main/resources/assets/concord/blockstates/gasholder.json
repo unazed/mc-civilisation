@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "level=0": {
+      "model": "concord:block/gasholder_0"
+    },
+    "level=1": {
+      "model": "concord:block/gasholder_1"
+    },
+    "level=2": {
+      "model": "concord:block/gasholder_2"
+    },
+    "level=3": {
+      "model": "concord:block/gasholder_3"
+    },
+    "level=4": {
+      "model": "concord:block/gasholder_4"
+    }
+  }
+}

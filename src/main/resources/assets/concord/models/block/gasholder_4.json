@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "concord:block/gasholder_top",
+    "side": "concord:block/gasholder_side_4"
+  }
+}

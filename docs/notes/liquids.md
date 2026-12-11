@@ -253,6 +253,20 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 ## Barrels (2026-12-10)
 
+- The gasholder (`GasholderBlock(Entity)`, By-product coking; the owner's ask, 2026-12-11): the
+  blocks set against each other are one holder (`liquid/Gasholders`, up to 256, remembered until one's
+  placed, broken, loaded or unloaded), 1.2 kg of coal gas a block (softened, 2.5 times real), held at
+  1.5 kPa whatever it holds, as a bell's weight does: under an offtake's 3 kPa bleeder, so it fills
+  before anything's bled. Each block is a feed on any face (`GasholderPorts`), its reservoir held at
+  that pressure: a sink while its holder takes, a source while it gives. A feed's link goes one way,
+  so the holder turns (and its network's built again): after a second with nothing moving, to giving
+  once the main's 100 Pa under it, to taking once it's 100 Pa over. Its gas is spread evenly over its
+  blocks (one broken loses its own); `level` (0 to 4) is the gauge strip. Full, it shuts, and the main
+  backs up to the bleeder as before. No screen: used, it says what it holds and its flows. Game test:
+  `LiquidTests.aGasholderTakesGasFromAMainAndGivesItBack`.
+- **A hot gas main wants the wide pipe.** Raw gas at 750 °C is about 0.13 kg/m³: a 50 mm main passes
+  about 32 g/s at the bleeder's 3 kPa, a 100 mm one 80 g/s (measured on the test oven, which peaks
+  near 90: piped 8.6 kg of 41.5 in ten minutes on 50 mm, 32.8 kg on 100 mm). A pump moves no gas.
 - A barrel stand finds the stockpile its container lines once a minute (`Barrels.stockpileOf`, a room
   scan a stockpile) and opens only that one between (`Barrels.store`). A stop valve left open to the
   air pours from either end.

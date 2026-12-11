@@ -238,6 +238,8 @@ changed into `src/main/resources/assets/concord/textures`.
   written model and blockstate: in all six states they point to the outlet and show on all four sides, and
   only the outlet and inlet faces have anything flush with them. The sheet traces every facing from above
   and below, the valve between two medium pipes along z and up a vertical run, and the item.
+- `tools/textures/gasholder.py`: the gasholder's top and its five sides (`gasholder_side_0` to `_4`,
+  the brass gauge strip filled by quarters); its blockstate and `cube_column` models are by hand.
 - `tools/textures/stop_valve.py`: the stop valve, and its two models, blockstate and item model (written by the
   script, so copy them too). A cast iron globe valve in check_valve.py's style and scale (it borrows that
   script's uv and view helpers), pump.py's iron, the boiler's red paint and brass. Built along z with the

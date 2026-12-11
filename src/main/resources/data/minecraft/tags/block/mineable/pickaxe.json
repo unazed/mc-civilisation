@@ -48,6 +48,7 @@
     "concord:still_receiver",
     "concord:pitch_bay",
     "concord:gas_burner",
-    "concord:stop_valve"
+    "concord:stop_valve",
+    "concord:gasholder"
   ]
 }

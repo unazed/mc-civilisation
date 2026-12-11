@@ -165,7 +165,7 @@ public final class Techs {
      */
     public static final Tech BY_PRODUCT = new Tech("by_product_coking", List.of("coke_ovens", "condensing"), 300,
             List.of(new Sample("concord:firebricks", 16), new Sample("concord:coke", 32)),
-            List.of("concord:offtake", "concord:heating_wall", "concord:gas_outlet", "concord:tar_tap", "concord:gas_burner"));
+            List.of("concord:offtake", "concord:heating_wall", "concord:gas_outlet", "concord:tar_tap", "concord:gas_burner", "concord:gasholder"));
 
     /**
      * Tar distilling: the tar from by-product coking run in batches through a pot still, its oils taken

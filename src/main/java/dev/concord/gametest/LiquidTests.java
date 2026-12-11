@@ -216,4 +216,38 @@ public final class LiquidTests {
             helper.succeed();
         });
     }
+
+    /**
+     * A gasholder of two blocks on a gas main, a source pushing 50 g/s at one end and a burner's worth
+     * (10 g/s) drawn at the other: it takes what the main has to spare; the source shut off, it turns
+     * and keeps the draw fed from what it holds.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 1300)
+    public static void aGasholderTakesGasFromAMainAndGivesItBack(GameTestHelper helper) {
+        BlockPos source = new BlockPos(1, 2, 2), holder = new BlockPos(3, 3, 2), sink = new BlockPos(5, 2, 2);
+        helper.setBlock(source, dev.concord.ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
+        ((dev.concord.block.FeedBlockEntity) helper.getBlockEntity(source)).set("coal_gas", 0.05, 2500, 15);
+        Build.pipe(helper, new BlockPos(2, 2, 2), Direction.WEST, Direction.EAST);
+        Build.pipe(helper, new BlockPos(3, 2, 2), Direction.WEST, Direction.EAST, Direction.UP);
+        Build.pipe(helper, new BlockPos(4, 2, 2), Direction.WEST, Direction.EAST);
+        helper.setBlock(sink, dev.concord.ConcordRegistry.LIQUID_SINK.get().defaultBlockState());
+        ((dev.concord.block.FeedBlockEntity) helper.getBlockEntity(sink)).set("coal_gas", 0.01, 0, 15);
+        helper.setBlock(holder, dev.concord.ConcordRegistry.GASHOLDER.get().defaultBlockState());
+        helper.setBlock(holder.above(), dev.concord.ConcordRegistry.GASHOLDER.get().defaultBlockState());
+        double[] seen = new double[2];
+        helper.runAfterDelay(400, () -> {
+            var h = dev.concord.liquid.Gasholders.of(helper.getLevel(), helper.absolutePos(holder));
+            seen[0] = h == null ? -1 : h.kg();
+            ((dev.concord.block.FeedBlockEntity) helper.getBlockEntity(source)).set("coal_gas", 0, 2500, 15);
+        });
+        helper.runAfterDelay(1000, () -> {
+            var h = dev.concord.liquid.Gasholders.of(helper.getLevel(), helper.absolutePos(holder));
+            seen[1] = h == null ? -1 : h.kg();
+            org.slf4j.LoggerFactory.getLogger("concord.gametest").info("gasholder test: {} kg after 20 s on the main, {} kg 30 s after its source shut ({} of {} held, giving {})",
+                    String.format("%.2f", seen[0]), String.format("%.2f", seen[1]), String.format("%.2f", h.kg()), String.format("%.1f", h.holds()), h.giving());
+            Build.between(helper, "gas it took in 20 s (kg)", seen[0], 0.4, 0.85);
+            Build.between(helper, "gas it gave back in 30 s (kg)", seen[0] - seen[1], 0.15, 0.32);
+            helper.succeed();
+        });
+    }
 }
