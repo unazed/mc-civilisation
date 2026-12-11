@@ -59,16 +59,22 @@ final class SteamWalls {
         w.area.forEach((node, area) -> {
             double t = net.temperature(node);
             double[] l = SteamWall.loss(t, net.gauge(node) + Fluid.ATMOSPHERE, w.air.get(node), area);
-            if (l[1] > 0) {
-                n.condensing += l[1];
-                n.condensingAmmonia += l[1] * net.share(node, ammonia);
-                net.heat(node, 0);
-                net.source(node, -l[1], t, none);
-            } else {
-                net.heat(node, -l[0]);
-                net.source(node, 0, t, none);
-            }
+            // An engine's exhaust here: the heat its work took, and the water that came out of its steam.
+            double[] ex = n.exhausts.get(node);
+            double took = ex == null ? 0 : ex[0], came = ex == null ? 0 : ex[1];
+            double wet = Math.max(0, l[1]) + came;
+            n.condensing += wet;
+            n.condensingAmmonia += wet * net.share(node, ammonia);
+            net.heat(node, l[1] > 0 ? -took : -l[0] - took);
+            net.source(node, -wet, t, none);
             if (l[0] > 0) w.given.merge(node, l[0] * LiquidSteps.DT, Double::sum);
+        });
+        // An exhaust with no pipe on it (straight out to the air): no wall, the same sums.
+        n.exhausts.forEach((node, ex) -> {
+            if (w.area.containsKey(node)) return;
+            n.condensing += ex[1];
+            net.heat(node, -ex[0]);
+            net.source(node, -ex[1], net.temperature(node), none);
         });
     }
 

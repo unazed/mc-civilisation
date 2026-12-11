@@ -224,6 +224,7 @@ public final class Engines {
             losses += SteamEngine.viscous(c.size());
             mean += m;
             cy.demand(fed ? SteamEngine.perSecond(c.size(), pipe, back, cy.kelvin(), cutoff, ahead, set) : 0);
+            cy.work(fed ? m * ahead : 0); // what its strokes take from the steam: it leaves colder by that (EnginePorts)
             double taken = fed ? cy.taken() : 0;
             steam += taken;
             gauge += fed ? cy.gauge() : 0;

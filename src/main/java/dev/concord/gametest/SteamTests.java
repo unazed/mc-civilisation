@@ -168,8 +168,14 @@ public final class SteamTests {
         f.set("steam", 1, 600e3, 170);
         var level = helper.getLevel();
         BlockPos lead = helper.absolutePos(bed);
-        double[] most = new double[1];
+        double[] most = new double[1], coldest = {1e9}, wettest = new double[1];
         Build.eachTick(helper, () -> {
+            // Spinning its flywheel up it does work, and its steam leaves colder by it.
+            dev.concord.steam.CylinderBlockEntity cy = helper.getBlockEntity(new BlockPos(2, 3, 3));
+            if (cy.work() > 0) {
+                coldest[0] = Math.min(coldest[0], cy.exhaustKelvin());
+                wettest[0] = Math.max(wettest[0], cy.wet());
+            }
             var n = dev.concord.power.Power.networkAt(level, lead);
             if (n != null) most[0] = Math.max(most[0], Math.abs(n.speed(lead.asLong())) * 60 / (2 * Math.PI));
         });
@@ -183,6 +189,10 @@ public final class SteamTests {
             Build.between(helper, "fastest it went (rpm)", most[0], 60, 126);
             if (n != dev.concord.power.Power.networkAt(level, helper.absolutePos(shaft))) helper.fail("the shaft beyond the flywheel isn't driven");
             Build.between(helper, "steam it takes (kg/h)", e.steam * 3600, 20, 400);
+            org.slf4j.LoggerFactory.getLogger("concord.gametest").info("engine test: its exhaust as cold as {} °C (in at 170), at most {}% of it water",
+                    String.format("%.0f", coldest[0] - 273.15), String.format("%.1f", wettest[0] * 100));
+            Build.between(helper, "its coldest exhaust (°C; in at 170)", coldest[0] - 273.15, 95, 165);
+            Build.between(helper, "the most of its exhaust that was water", wettest[0], 0, 0.15);
             helper.succeed();
         });
     }

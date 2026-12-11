@@ -135,6 +135,13 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   the pressure at its exhaust. At 600 kPa and ⅓ cutoff: about 490 N·m
   small, 1150 large, some 15 kg of steam a kWh. Cutoff (sneak-wrench) ¼ to ¾: earlier saves steam,
   later gives more torque.
+- The work comes out of the steam (2026-12-11; it took none before, so a shaft's energy came from
+  nowhere): each tick a cylinder's last tick of steam is a parcel, `worked` down to its exhaust's
+  pressure by what its strokes took (mean torque × speed), then `cooled(0)` (`EnginePorts`). What
+  leaves is steam at the boil for that pressure, and the rest water: the heat and the water come off
+  its exhaust's node with the walls' own (`LiquidNet.exhausts`, `SteamWalls`), the water counted
+  with what the walls condense, so a trap on the exhaust drains it. Measured (`SteamTests`, two
+  small cylinders spinning a flywheel up on 600 kPa at 170 °C): out at 100 °C, 7% of it water.
 - The crank: each cylinder's torque goes with |sin θ| (nothing at the dead centres), cylinders set
   π/n apart. The engine keeps its crank angle, so one cylinder with no flywheel surges and can stop
   dead; two or more start by themselves.

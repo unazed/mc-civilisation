@@ -31,6 +31,22 @@ final class EnginePorts {
             if (at == null || !(level.getBlockEntity(at) instanceof CylinderBlockEntity cy)) continue;
             // A relief of a millipascal: it pushes nothing of its own, only lets through what comes.
             net.displacement(e.getValue(), n.steam() ? cy.demand() : 0, STIFFNESS, 1e-3);
+            if (!n.steam()) continue;
+            // The work its strokes took comes out of the steam (the parcel's sums): it leaves colder by
+            // that, and what that's cooled below where steam condenses comes out as water, the rest at
+            // the boil for its exhaust's pressure. The walls' step puts both on its exhaust's node.
+            int in = net.from(e.getValue()), out = net.to(e.getValue());
+            int am = Math.max(0, dev.concord.sim.flows.Fluid.STEAM.share("ammonia"));
+            dev.concord.sim.flows.Parcel steam = cy.admitted(LiquidSteps.DT, net.share(in, am));
+            double watts = 0, wet = 0;
+            if (steam != null) {
+                var left = steam.worked(cy.exhaust(), cy.work() * LiquidSteps.DT).left().cooled(0);
+                double leaves = left.vapour().kg() > 1e-12 ? left.vapour().kelvin() : left.liquid().kelvin();
+                watts = steam.kg() / LiquidSteps.DT * dev.concord.sim.flows.Fluid.STEAM.specificHeat() * (steam.kelvin() - leaves);
+                wet = left.liquid().kg() / LiquidSteps.DT;
+                cy.exhausted(leaves, left.liquid().kg() / steam.kg());
+            }
+            n.exhausts.put(out, new double[]{watts, wet});
         }
     }
 

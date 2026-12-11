@@ -259,9 +259,21 @@ public record Parcel(String fluid, double kg, double kelvin, double pascals, dou
     }
 
     /**
-     * A gas let down to a lower pressure doing work on the way (an engine's cylinder): it cools by
-     * the work it did, which is so much (0 to 1) of what an ideal expansion gives. With none it's
-     * {@link #at}. A liquid does no work to speak of.
+     * A gas let down to a lower pressure having done so much work on the way (J: an engine's
+     * cylinder says what its strokes took): it cools by exactly that, and never by more than an ideal
+     * expansion gives (what's asked past that isn't given: the work that came back is what it did).
+     * With none it's {@link #at}. A liquid does no work to speak of. Steam left colder than it
+     * condenses at is wet: {@link #cooled} with no heat taken says how much of it is water.
+     */
+    public Worked worked(double pascals, double joules) {
+        double most = expanded(pascals, 1).joules(), work = Math.max(0, Math.min(most, joules));
+        if (work <= 0) return new Worked(at(pascals), 0);
+        return new Worked(new Parcel(fluid, kg, kelvin - work / (kg * known().specificHeat()), pascals, shares), work);
+    }
+
+    /**
+     * A gas let down to a lower pressure doing work on the way, by how well it's done: so much (0 to
+     * 1) of what an ideal expansion gives.
      */
     public Worked expanded(double pascals, double efficiency) {
         Fluid f = known();

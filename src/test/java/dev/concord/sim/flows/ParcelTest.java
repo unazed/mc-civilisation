@@ -146,4 +146,21 @@ class ParcelTest {
         assertTrue(w.left().kelvin() < steam.kelvin());
         assertEquals(0, steam.expanded(700e3, 0.8).joules(), 1e-12);
     }
+
+    @Test
+    void steamThatDidWorkLeavesWetAndHoldsTheRest() {
+        // A kilogram at 600 kPa and 170 °C through a cylinder that took 240 kJ from it (15 kg a kWh), out to the air.
+        Parcel steam = new Parcel("steam", 1, 443.15, 701e3, new double[1]);
+        Parcel.Worked w = steam.worked(Fluid.ATMOSPHERE, 240e3);
+        assertEquals(240e3, w.joules(), 1e-6);
+        assertEquals(steam.enthalpy(), w.left().enthalpy() + 240e3, 1e-6);
+        // That leaves it colder than steam can be at the air's pressure: some of it's water, the rest at the boil.
+        assertTrue(w.left().kelvin() < 373);
+        Parcel.Change wet = w.left().cooled(0);
+        balanced(w.left(), 0, wet);
+        assertEquals(Boiler.boiling(Fluid.ATMOSPHERE), wet.vapour().kelvin(), 1e-9);
+        assertTrue(wet.liquid().kg() > 0.02 && wet.liquid().kg() < 0.08, "wet " + wet.liquid().kg());
+        // More than an ideal engine could take isn't given.
+        assertEquals(steam.expanded(Fluid.ATMOSPHERE, 1).joules(), steam.worked(Fluid.ATMOSPHERE, 1e9).joules(), 1e-6);
+    }
 }

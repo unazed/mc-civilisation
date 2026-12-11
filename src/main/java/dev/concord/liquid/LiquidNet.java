@@ -61,6 +61,11 @@ final class LiquidNet {
 
     /** Its steam pipes' walls (SteamWalls), worked out once a build; and what they condensed this tick (kg/s), for its traps. */
     SteamWalls.Walls walls;
+    /**
+     * What each engine's exhaust takes out of the steam at its node (EnginePorts, each tick): heat (W)
+     * and what came out of it as water (kg/s). The walls' step applies it with their own.
+     */
+    final java.util.Map<Integer, double[]> exhausts = new java.util.HashMap<>();
     double condensing;
     /** The ammonia in that (kg/s): its traps' water carries it. */
     double condensingAmmonia;

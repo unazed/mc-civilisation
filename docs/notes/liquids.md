@@ -379,8 +379,9 @@ it's in; a machine says what it does to a parcel and takes what comes back, and 
     there and condenses, the liquid carrying what it did. Boiled dry, what stays is all that's left.
   - `at(Pa)`: let to another pressure through a valve, nothing done. Hot water let down then
     `heated(0)` flashes by its own heat: there's no flash of its own (the owner's point).
-  - `expanded(Pa, efficiency)` gives `Worked(left, J)`: a gas through an engine cools by exactly the
-    work it did. Not used yet (the engine's next).
+  - `worked(Pa, J)` gives `Worked(left, J)`: a gas let down having done so much work cools by
+    exactly that, and never by more than an ideal expansion gives (`expanded(Pa, efficiency)`).
+    Steam left colder than it condenses at is wet: `cooled(0)` says how much of it is water.
   - `stood`: left standing (cooling to its surroundings; silt's settling is to move here).
 - Heat is counted so it's the same whichever way a state was reached: the heat of boiling at a
   temperature is the one-atmosphere figure less what the liquid's greater heat took getting there
@@ -390,7 +391,8 @@ it's in; a machine says what it does to a parcel and takes what comes back, and 
   water to its steam (`Drum.vapours`, `steamShares`, the phase's volatility), along the pipes (steam
   carries ammonia), into a condenser's hotwell and a steam trap's water.
   `SteamTests`: 1% in a drum's water gives steam a tenth ammonia; 2% in 50 kg/h of steam is 5 g in the hotwell in 18 s.
-- To come, agreed: the engine cooling its steam by its work (`expanded`); a pipe refusing another
+- An engine's steam (steam.md): each cylinder's work comes out of what went through it.
+- To come, agreed: a pipe refusing another
   fluid says so on the gauge and in the log (mixing stays an error, but a rule between two fluids in
   the data could later make it a reaction: nothing that calls `plus` would change); `react`; then,
   one at a time with before-and-after numbers, the solar still, the worm, the gas cooler, and last
