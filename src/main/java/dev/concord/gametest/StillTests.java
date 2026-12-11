@@ -119,8 +119,8 @@ public final class StillTests {
      * at each cut as the head climbs (the screen's Turn); the pitch is drawn hot into the bay (Draw),
      * sets, and is broken out. Every cut has something in its receiver, and what went into the pot
      * came out as distillate and pitch. Logs what it measured ("coal to pitch test ...").
+     * One of the long two (see {@link #longOnes}).
      */
-    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * 80)
     public static void anOvensTarIsDistilledThroughEveryCutDownToPitch(GameTestHelper helper) {
         ByProductTests.build(helper);
         heated(helper);
@@ -244,8 +244,8 @@ public final class StillTests {
      * still, its cock opened, the tar stopped once the pot has a barrel of it; the fire kept in and the
      * run-off turned at each cut until what's left is pitch. How long the run took is kept for the
      * journal (Measured). Logs what it measured ("barrel run test ...").
+     * One of the long two (see {@link #longOnes}).
      */
-    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * 600)
     public static void aBarrelOfTarIsRunDownToPitch(GameTestHelper helper) {
         build(helper);
         var level = helper.getLevel();
@@ -280,6 +280,26 @@ public final class StillTests {
             // About half a charge is pitch (the boiling curve's end).
             Build.between(helper, "pitch, of the charge", t.batch().left() / t.batch().charge, 0.5, 0.65);
         });
+    }
+
+    /**
+     * The long two (coal to pitch, a barrel's run: most of an hour of the game each), only run with the
+     * load tests (-PstressTest on runGameTestServer; -PstressOnly=tar for these alone), so the everyday
+     * run stays short. They're what measures the journal's tar figures. In a client (the tests' world)
+     * they're always there to run by name.
+     */
+    @net.minecraft.gametest.framework.GameTestGenerator
+    public static java.util.List<net.minecraft.gametest.framework.TestFunction> longOnes() {
+        boolean client = net.neoforged.fml.loading.FMLEnvironment.dist.isClient();
+        String only = System.getProperty("concord.stressOnly", "");
+        boolean asked = Boolean.getBoolean("concord.stress") && (only.isBlank() || java.util.Arrays.asList(only.split(",")).contains("tar"));
+        if (!client && !asked) return java.util.List.of();
+        String structure = Concord.MODID + ":" + Build.ROOM;
+        return java.util.List.of(
+                new net.minecraft.gametest.framework.TestFunction("stress_tar", "anovenstarisdistilledthrougheverycutdowntopitch", structure, 20 * 60 * 80, 0, true,
+                        StillTests::anOvensTarIsDistilledThroughEveryCutDownToPitch),
+                new net.minecraft.gametest.framework.TestFunction("stress_tar", "abarreloftarisrundowntopitch", structure, 20 * 60 * 600, 0, true,
+                        StillTests::aBarrelOfTarIsRunDownToPitch));
     }
 
     private static void big(GameTestHelper helper, int x, int y, int z, net.minecraft.core.Direction... open) {
