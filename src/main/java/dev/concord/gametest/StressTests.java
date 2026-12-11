@@ -561,6 +561,7 @@ public final class StressTests {
         long[] last = {0};
         double[] total = {0};
         TickSchedule.measure(true);
+        TickWatch slow = TickWatch.slowOnly(helper, what);
         spark(level, ("spark profiler start " + System.getProperty("concord.stressSparkArgs", "")).trim()); // -PstressSparkArgs="--only-ticks-over 10"
         Build.eachTick(helper, () -> {
             long now = System.nanoTime();
@@ -582,6 +583,7 @@ public final class StressTests {
                         what, d, heads(data, founded), bodies(data, founded), f(mean), f(p99), f(worst), over, steps(TickSchedule.takeMeasured()));
                 if (works) LOG.info("stress test {}: day {}: {}; {}", what, d, plant(level, halls.get(0)), wood(level, halls.get(0)));
                 if (d < days) return;
+                slow.stop();
                 TickSchedule.measure(false);
                 spark(level, "spark profiler stop --save-to-file --comment stress-" + what.replace(' ', '-'));
                 boolean there = founded.stream().allMatch(s -> data.settlement(s.id()).isPresent());

@@ -259,6 +259,11 @@ public final class TickSchedule {
 
     /** One part of a settlement's pass, counted as "pass: name" while measuring (the parts are in the settlements step). */
     private static void part(String name, Runnable run) {
+        timed("pass: " + name, run);
+    }
+
+    /** A part of a step, counted by its own name while measuring (it's in its step's time too). */
+    public static void timed(String name, Runnable run) {
         java.util.Map<String, long[]> m = measured;
         if (m == null) {
             run.run();
@@ -267,11 +272,11 @@ public final class TickSchedule {
         long b = allocated(), t = System.nanoTime();
         run.run();
         long took = System.nanoTime() - t;
-        long[] a = m.computeIfAbsent("pass: " + name, k -> new long[4]);
+        long[] a = m.computeIfAbsent(name, k -> new long[4]);
         a[0] += took;
         a[1]++;
         a[2] = Math.max(a[2], took);
         a[3] += allocated() - b;
-        lastTick.merge("pass: " + name, took, Long::sum);
+        lastTick.merge(name, took, Long::sum);
     }
 }

@@ -20,7 +20,6 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -81,6 +80,16 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
             return super.shouldRecomputePath(pos);
         }
 
+        /** How far a wander's walk is planned (blocks): it goes ten at most (StrollGoal). */
+        static final float STROLL_RANGE = 14;
+        /** Set while a wander's walk is planned. */
+        boolean strolling;
+
+        @Override
+        protected net.minecraft.world.level.pathfinder.Path createPath(java.util.Set<net.minecraft.core.BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy, float followRange) {
+            return super.createPath(targets, regionOffset, offsetUpward, accuracy, strolling ? Math.min(followRange, STROLL_RANGE) : followRange);
+        }
+
         /** The end of a path planned elsewhere that it's following (null: one it planned itself). */
         private net.minecraft.core.BlockPos followed;
 
@@ -135,7 +144,7 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         goalSelector.addGoal(2, new WorkGoal(this));
         goalSelector.addGoal(2, new StudyGoal(this));
         goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 0.6));
-        goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 0.5));
+        goalSelector.addGoal(4, new StrollGoal(this, 0.5));
         goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 6f));
         goalSelector.addGoal(6, new RandomLookAroundGoal(this));
     }

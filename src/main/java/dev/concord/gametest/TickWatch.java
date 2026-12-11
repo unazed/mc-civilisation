@@ -48,15 +48,26 @@ final class TickWatch {
     double worst;
     final Map<String, Double> worstStep = new java.util.TreeMap<>();
 
-    private TickWatch(GameTestHelper helper, String what, int every) {
+    /** Whether it takes the steps' times itself (a test that reads them its own way has only its slow ticks logged). */
+    private final boolean steps;
+
+    private TickWatch(GameTestHelper helper, String what, int every, boolean steps) {
         this.helper = helper;
         this.what = what;
         this.tick = new long[every];
+        this.steps = steps;
+    }
+
+    /** Only the slow ticks logged, for a test that measures the rest itself (it turns TickSchedule's measuring on, and profiles). */
+    static TickWatch slowOnly(GameTestHelper helper, String what) {
+        TickWatch w = new TickWatch(helper, what, 6000, false);
+        Build.eachTick(helper, w::tick);
+        return w;
     }
 
     /** Starts watching, logging every so many ticks. */
     static TickWatch start(GameTestHelper helper, String what, int every) {
-        TickWatch w = new TickWatch(helper, what, every);
+        TickWatch w = new TickWatch(helper, what, every, true);
         TickSchedule.measure(true);
         spark(helper, ("spark profiler start " + System.getProperty("concord.stressSparkArgs", "")).trim());
         Build.eachTick(helper, w::tick);
@@ -101,6 +112,10 @@ final class TickWatch {
         ticks += n;
         over += (int) o;
         worst = Math.max(worst, w);
+        if (!steps) {
+            n = 0;
+            return;
+        }
         Map<String, long[]> m = TickSchedule.takeMeasured();
         List<Map.Entry<String, long[]>> es = new ArrayList<>(m.entrySet());
         es.sort((a, b) -> Long.compare(b.getValue()[0], a.getValue()[0]));
@@ -123,8 +138,10 @@ final class TickWatch {
         if (stopped) return;
         log();
         stopped = true;
-        TickSchedule.measure(false);
-        spark(helper, "spark profiler stop --save-to-file --comment " + what.replace(' ', '-'));
+        if (steps) {
+            TickSchedule.measure(false);
+            spark(helper, "spark profiler stop --save-to-file --comment " + what.replace(' ', '-'));
+        }
         LOG.info("tick watch {}: over all, {} ticks, {} over {} ms ({} of them with a collection of garbage; {} collections, {} ms), worst {} ms; steps' worst runs {}",
                 what, ticks, over, Math.round(BUDGET), slowGc, gcs, gcMs, f(worst), worstStep);
     }

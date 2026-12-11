@@ -470,8 +470,8 @@ public final class Flues {
 
     private static void stepNets(ServerLevel level) {
         Grid g = grid(level);
-        if (g.nets == null || level.getGameTime() - g.built > REBUILD) rebuildAll(level, g);
-        else if (!g.dirty.isEmpty() || !g.stale.isEmpty()) rebuildChanged(level, g);
+        if (g.nets == null || level.getGameTime() - g.built > REBUILD) dev.concord.TickSchedule.timed("flues: all built again", () -> rebuildAll(level, g));
+        else if (!g.dirty.isEmpty() || !g.stale.isEmpty()) dev.concord.TickSchedule.timed("flues: some built again", () -> rebuildChanged(level, g));
         List<Net> nets = g.nets;
         Set<BlockPos> flued = new HashSet<>();
         for (Net n : nets) flued.addAll(n.fireboxes.values());

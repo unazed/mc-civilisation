@@ -181,7 +181,7 @@ public final class Engines {
     public static void step(ServerLevel level) {
         Grid g = GRIDS.get(level.dimension());
         if (g == null) return;
-        if (g.dirty) find(level, g);
+        if (g.dirty) dev.concord.TickSchedule.timed("engines: found", () -> find(level, g));
         long now = level.getGameTime();
         for (Engine e : g.engines.values()) {
             if (!level.isLoaded(e.lead)) continue;

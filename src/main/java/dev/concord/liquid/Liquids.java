@@ -190,8 +190,8 @@ public final class Liquids {
         Grid g = grid(level);
         long now = level.getGameTime();
         boolean second = dev.concord.TickSchedule.LIQUID_SECOND.due(now), half = dev.concord.TickSchedule.LIQUID_HALF.due(now);
-        if (g.nets == null || now - g.built > REBUILD) rebuildAll(level, g);
-        else if (!g.dirty.isEmpty() || !g.stale.isEmpty()) rebuildChanged(level, g);
+        if (g.nets == null || now - g.built > REBUILD) dev.concord.TickSchedule.timed("liquids: all built again", () -> rebuildAll(level, g));
+        else if (!g.dirty.isEmpty() || !g.stale.isEmpty()) dev.concord.TickSchedule.timed("liquids: some built again", () -> rebuildChanged(level, g));
         List<LiquidNet> nets = g.nets;
         Map<BlockPos, Boolean> burst = new java.util.LinkedHashMap<>(); // where a pipe bursts, and whether it held steam
         if (second) WellDraws.second(level);
