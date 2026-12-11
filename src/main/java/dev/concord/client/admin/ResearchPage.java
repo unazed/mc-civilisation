@@ -254,6 +254,15 @@ public final class ResearchPage implements Page {
             }
             nodes.add(new Graph.Node(t.id(), c.col(), c.row(), techName(t.id()), sub, v.state() == 0, null, hidden.contains(t.id())));
         }
+        // Boxes as wide as their longest line (a name is never cut; a long list of needs is, past 180 px), columns apart to suit.
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        int wide = 72;
+        for (Graph.Node n : nodes) {
+            if (n.hidden()) continue;
+            wide = Math.max(wide, font.width(n.title()) + 8);
+            wide = Math.max(wide, Math.min(180, font.width(n.sub()) + 8));
+        }
+        graph.width(wide).spacing(wide / 2 + 20);
         graph.set(nodes, edges);
         if (!picked) {
             // Start on something being researched in this age, so the page opens with its controls showing.
@@ -373,7 +382,7 @@ public final class ResearchPage implements Page {
             g.disableScissor();
             return;
         }
-        Page.text(g, font, techName(t.id()), x, y, w, GOLD);
+        ui.text(g, Component.literal(techName(t.id())), x, y, w, GOLD);
         y += ROW;
         if (t.state() == 0) {
             g.drawString(font, Component.translatable("concord.screen.research.researched"), x, y, GREEN);
@@ -416,7 +425,7 @@ public final class ResearchPage implements Page {
         boolean more = unlocksMost > 0;
         g.enableScissor(x, y - 1, x + w, y + rows * ROW);
         for (int i = unlocksAt; i < unlocks.size() && i < unlocksAt + rows; i++) {
-            Page.text(g, font, unlocks.get(i), x, y + (i - unlocksAt) * ROW, more ? w - 5 : w, WHITE);
+            ui.text(g, Component.literal(unlocks.get(i)), x, y + (i - unlocksAt) * ROW, more ? w - 5 : w, WHITE);
         }
         g.disableScissor();
         if (more) {
