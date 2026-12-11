@@ -1,8 +1,8 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/copper_block",
-    "t": "minecraft:block/copper_block"
+    "particle": "concord:block/pipe_wrought_iron",
+    "t": "concord:block/pipe_wrought_iron"
   },
   "display": {
     "gui": {

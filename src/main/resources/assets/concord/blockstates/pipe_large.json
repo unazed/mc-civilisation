@@ -2,7 +2,7 @@
   "multipart": [
     {
       "apply": {
-        "model": "concord:block/pipe_large_core"
+        "model": "concord:block/pipes/pipe_large_core"
       }
     },
     {
@@ -10,7 +10,7 @@
         "north": "true"
       },
       "apply": {
-        "model": "concord:block/pipe_large_arm"
+        "model": "concord:block/pipes/pipe_large_arm"
       }
     },
     {
@@ -18,7 +18,7 @@
         "south": "true"
       },
       "apply": {
-        "model": "concord:block/pipe_large_arm",
+        "model": "concord:block/pipes/pipe_large_arm",
         "y": 180
       }
     },
@@ -27,7 +27,7 @@
         "east": "true"
       },
       "apply": {
-        "model": "concord:block/pipe_large_arm",
+        "model": "concord:block/pipes/pipe_large_arm",
         "y": 90
       }
     },
@@ -36,7 +36,7 @@
         "west": "true"
       },
       "apply": {
-        "model": "concord:block/pipe_large_arm",
+        "model": "concord:block/pipes/pipe_large_arm",
         "y": 270
       }
     },
@@ -45,7 +45,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "concord:block/pipe_large_arm",
+        "model": "concord:block/pipes/pipe_large_arm",
         "x": 270
       }
     },
@@ -54,7 +54,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "concord:block/pipe_large_arm",
+        "model": "concord:block/pipes/pipe_large_arm",
         "x": 90
       }
     },
@@ -63,7 +63,7 @@
         "valve": "3"
       },
       "apply": {
-        "model": "concord:block/pipe_large_valve_3"
+        "model": "concord:block/pipes/valve_6_3"
       }
     },
     {
@@ -71,7 +71,7 @@
         "valve": "2"
       },
       "apply": {
-        "model": "concord:block/pipe_large_valve_2"
+        "model": "concord:block/pipes/valve_6_2"
       }
     },
     {
@@ -79,7 +79,7 @@
         "valve": "1"
       },
       "apply": {
-        "model": "concord:block/pipe_large_valve_1"
+        "model": "concord:block/pipes/valve_6_1"
       }
     },
     {
@@ -87,7 +87,7 @@
         "valve": "0"
       },
       "apply": {
-        "model": "concord:block/pipe_large_valve_0"
+        "model": "concord:block/pipes/valve_6_0"
       }
     },
     {
@@ -95,7 +95,7 @@
         "spout": "north"
       },
       "apply": {
-        "model": "concord:block/pipe_large_spout"
+        "model": "concord:block/pipes/pipe_large_spout"
       }
     },
     {
@@ -103,7 +103,7 @@
         "spout": "east"
       },
       "apply": {
-        "model": "concord:block/pipe_large_spout",
+        "model": "concord:block/pipes/pipe_large_spout",
         "y": 90
       }
     },
@@ -112,7 +112,7 @@
         "spout": "south"
       },
       "apply": {
-        "model": "concord:block/pipe_large_spout",
+        "model": "concord:block/pipes/pipe_large_spout",
         "y": 180
       }
     },
@@ -121,7 +121,7 @@
         "spout": "west"
       },
       "apply": {
-        "model": "concord:block/pipe_large_spout",
+        "model": "concord:block/pipes/pipe_large_spout",
         "y": 270
       }
     }

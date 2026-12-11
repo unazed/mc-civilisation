@@ -66,7 +66,7 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
     protected abstract void neighbour(Level level, BlockPos pos, BlockState state);
 
     /** Its outside, in pixels across (wider than its bore, to be seen). */
-    protected abstract int width();
+    protected abstract double width();
 
     /** Its bore (m). */
     public double bore() {
@@ -140,7 +140,12 @@ public abstract class ConduitBlock extends Block implements SimpleWaterloggedBlo
         BlockPos at = pos.relative(side);
         BlockState o = level.getBlockState(at);
         BooleanProperty back = SIDES.get(side.getOpposite());
-        if (o.getBlock().getClass() == getClass() && o.getValue(back) != open) level.setBlock(at, shaped(o.setValue(back, open), level, at), 3);
+        if (mates(o) && o.getValue(back) != open) level.setBlock(at, shaped(o.setValue(back, open), level, at), 3);
+    }
+
+    /** Whether another block is one of its own kind that it joins end to end (so opens and shuts with it). */
+    protected boolean mates(BlockState other) {
+        return other.getBlock().getClass() == getClass();
     }
 
     /** The wrench: opens or shuts a side, and the one on it to match. */

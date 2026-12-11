@@ -94,11 +94,17 @@ public final class Techs {
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:bread", 2)),
             List.of("concord:quern", "concord:kneading_trough", "concord:oven"));
 
-    /** Plumbing: liquid pipes, pipe ports, tanks, intakes, wells, the pressure gauge. */
+    /** Plumbing: liquid pipes in every material and bore, the reducer, pipe ports, tanks, intakes, wells, the pressure gauge. */
     public static final Tech PLUMBING = new Tech("plumbing", List.of("workbench"), 150,
             List.of(new Sample("minecraft:bucket", 2), new Sample("minecraft:iron_ingot", 4)),
-            List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank", "concord:intake",
-                    "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:well", "concord:pressure_gauge"));
+            plumbing());
+
+    private static List<String> plumbing() {
+        List<String> out = new java.util.ArrayList<>(dev.concord.sim.flows.PipeMaterial.blocks());
+        out.addAll(List.of("concord:pipe_reducer", "concord:pipe_port", "concord:tank", "concord:intake",
+                "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:well", "concord:pressure_gauge"));
+        return List.copyOf(out);
+    }
 
     /** Pumps: a shaft driving water up a pipe. */
     public static final Tech PUMPS = new Tech("pumps", List.of("plumbing", "millwrighting"), 200,

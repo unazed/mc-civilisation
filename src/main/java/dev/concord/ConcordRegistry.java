@@ -399,15 +399,29 @@ public final class ConcordRegistry {
                 .mapColor(MapColor.METAL).strength(2.0f, 6.0f).sound(SoundType.METAL).noOcclusion(), bore));
     }
 
-    /** Liquid pipe in three bores of the same iron (slice 4 of heat). */
-    public static final DeferredBlock<dev.concord.block.PipeBlock> PIPE_SMALL = pipe("pipe_small", 0.025);
-    public static final DeferredBlock<dev.concord.block.PipeBlock> PIPE_MEDIUM = pipe("pipe_medium", 0.05);
-    public static final DeferredBlock<dev.concord.block.PipeBlock> PIPE_LARGE = pipe("pipe_large", 0.1);
+    /**
+     * Liquid pipes: every material's ladder of bores (sim/flows/PipeMaterial), by their names. The three
+     * there were first (slice 4 of heat) keep theirs: wrought iron 25 and 50 mm, cast iron 100 mm.
+     */
+    public static final java.util.Map<String, DeferredBlock<dev.concord.block.PipeBlock>> PIPES = pipes();
+    public static final DeferredBlock<dev.concord.block.PipeBlock> PIPE_SMALL = PIPES.get("pipe_small");
+    public static final DeferredBlock<dev.concord.block.PipeBlock> PIPE_MEDIUM = PIPES.get("pipe_medium");
+    public static final DeferredBlock<dev.concord.block.PipeBlock> PIPE_LARGE = PIPES.get("pipe_large");
 
-    private static DeferredBlock<dev.concord.block.PipeBlock> pipe(String id, double bore) {
-        return BLOCKS.register(id, () -> new dev.concord.block.PipeBlock(BlockBehaviour.Properties.of()
-                .mapColor(MapColor.METAL).strength(2.0f, 6.0f).sound(SoundType.METAL).noOcclusion(), bore));
+    private static java.util.Map<String, DeferredBlock<dev.concord.block.PipeBlock>> pipes() {
+        java.util.Map<String, DeferredBlock<dev.concord.block.PipeBlock>> out = new java.util.LinkedHashMap<>();
+        for (var s : dev.concord.sim.flows.PipeMaterial.sizes()) {
+            boolean wood = s.material() == dev.concord.sim.flows.PipeMaterial.WOOD;
+            out.put(s.id(), BLOCKS.register(s.id(), () -> new dev.concord.block.PipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(wood ? MapColor.WOOD : MapColor.METAL).strength(2.0f, wood ? 3.0f : 6.0f)
+                    .sound(wood ? SoundType.WOOD : SoundType.METAL).noOcclusion(), s.bore(), s.material())));
+        }
+        return out;
     }
+
+    /** The fitting two bores of pipe meet through. */
+    public static final DeferredBlock<dev.concord.block.PipeReducerBlock> PIPE_REDUCER = BLOCKS.register("pipe_reducer",
+            () -> new dev.concord.block.PipeReducerBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f, 6.0f).sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredBlock<dev.concord.block.PipePortBlock> PIPE_PORT = BLOCKS.register("pipe_port",
             () -> new dev.concord.block.PipePortBlock(BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(2.0f, 6.0f).sound(SoundType.STONE)));
@@ -571,9 +585,24 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> FLUE_MEDIUM_ITEM = ITEMS.registerSimpleBlockItem("flue_medium", FLUE_MEDIUM);
     public static final DeferredItem<BlockItem> FLUE_LARGE_ITEM = ITEMS.registerSimpleBlockItem("flue_large", FLUE_LARGE);
     public static final DeferredItem<BlockItem> FLUE_PORT_ITEM = ITEMS.registerSimpleBlockItem("flue_port", FLUE_PORT);
-    public static final DeferredItem<BlockItem> PIPE_SMALL_ITEM = ITEMS.registerSimpleBlockItem("pipe_small", PIPE_SMALL);
-    public static final DeferredItem<BlockItem> PIPE_MEDIUM_ITEM = ITEMS.registerSimpleBlockItem("pipe_medium", PIPE_MEDIUM);
-    public static final DeferredItem<BlockItem> PIPE_LARGE_ITEM = ITEMS.registerSimpleBlockItem("pipe_large", PIPE_LARGE);
+    public static final java.util.Map<String, DeferredItem<BlockItem>> PIPE_ITEMS = pipeItems();
+
+    private static java.util.Map<String, DeferredItem<BlockItem>> pipeItems() {
+        java.util.Map<String, DeferredItem<BlockItem>> out = new java.util.LinkedHashMap<>();
+        PIPES.forEach((id, block) -> out.put(id, ITEMS.registerSimpleBlockItem(id, block)));
+        return out;
+    }
+
+    public static final DeferredItem<BlockItem> PIPE_REDUCER_ITEM = ITEMS.registerSimpleBlockItem("pipe_reducer", PIPE_REDUCER);
+    /**
+     * The metals pipes are made of (the owner's ask, 2026-12-11), ahead of the works that make them: pig
+     * iron as it's tapped and cast, wrought iron puddled from it, lead, and copper refined. Until those
+     * works exist the Workbench makes them from what there is (Construction).
+     */
+    public static final DeferredItem<Item> PIG_IRON = ITEMS.register("pig_iron", () -> new Item(new Item.Properties()));
+    public static final DeferredItem<Item> WROUGHT_IRON = ITEMS.register("wrought_iron", () -> new Item(new Item.Properties()));
+    public static final DeferredItem<Item> LEAD_INGOT = ITEMS.register("lead_ingot", () -> new Item(new Item.Properties()));
+    public static final DeferredItem<Item> COPPER_INGOT = ITEMS.register("copper_ingot", () -> new Item(new Item.Properties()));
     public static final DeferredItem<BlockItem> PIPE_PORT_ITEM = ITEMS.registerSimpleBlockItem("pipe_port", PIPE_PORT);
     public static final DeferredItem<BlockItem> TANK_ITEM = ITEMS.registerSimpleBlockItem("tank", TANK);
     public static final DeferredItem<BlockItem> INTAKE_ITEM = ITEMS.registerSimpleBlockItem("intake", INTAKE);
@@ -733,9 +762,8 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.FLUE_LARGE_ITEM);
                         out.accept(ConcordRegistry.FLUE_PORT_ITEM);
                         out.accept(ConcordRegistry.BLOWER_ITEM);
-                        out.accept(ConcordRegistry.PIPE_SMALL_ITEM);
-                        out.accept(ConcordRegistry.PIPE_MEDIUM_ITEM);
-                        out.accept(ConcordRegistry.PIPE_LARGE_ITEM);
+                        PIPE_ITEMS.values().forEach(out::accept);
+                        out.accept(PIPE_REDUCER_ITEM);
                         out.accept(ConcordRegistry.PIPE_PORT_ITEM);
                         out.accept(ConcordRegistry.TANK_ITEM);
                         out.accept(ConcordRegistry.INTAKE_ITEM);
@@ -812,6 +840,10 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.WRENCH);
                         MINERALS.values().forEach(out::accept);
                         out.accept(COKE);
+                        out.accept(PIG_IRON);
+                        out.accept(WROUGHT_IRON);
+                        out.accept(LEAD_INGOT);
+                        out.accept(COPPER_INGOT);
                         out.accept(PITCH);
                         out.accept(BARREL);
                         FULL_BARRELS.values().forEach(out::accept);

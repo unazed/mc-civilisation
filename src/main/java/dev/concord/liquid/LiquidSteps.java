@@ -107,14 +107,21 @@ final class LiquidSteps {
         }
     }
 
-    /** Pipes past their rating: a cell of each to break. */
+    /** Pipes past their rating, or hotter than their material stands: a cell of each to break. */
     static List<BlockPos> bursts(LiquidNet n) {
         var net = n.b.net;
         List<BlockPos> out = new ArrayList<>();
         for (var e : n.b.bore.entrySet()) {
             int p = e.getKey();
             double worst = Math.max(net.gauge(net.from(p)), net.gauge(net.to(p)));
-            if (worst <= Liquids.rating(e.getValue())) continue;
+            double limit = n.b.limit(p);
+            boolean hot = limit < Double.POSITIVE_INFINITY && Math.max(net.temperature(net.from(p)), net.temperature(net.to(p))) > limit;
+            if (worst <= n.b.rating(p) && !hot) continue;
+            Long gives = hot ? n.b.soft.get(p) : n.b.weak.get(p);
+            if (gives != null) {
+                out.add(BlockPos.of(gives));
+                continue;
+            }
             List<Long> path = n.b.path.get(p);
             for (int i = path.size() / 2; i < path.size(); i++) {
                 out.add(BlockPos.of(path.get(i)));

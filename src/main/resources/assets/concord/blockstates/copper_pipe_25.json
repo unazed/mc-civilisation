@@ -1,0 +1,129 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_core"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_arm"
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_arm",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_arm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "3"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_3_3"
+      }
+    },
+    {
+      "when": {
+        "valve": "2"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_3_2"
+      }
+    },
+    {
+      "when": {
+        "valve": "1"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_3_1"
+      }
+    },
+    {
+      "when": {
+        "valve": "0"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_3_0"
+      }
+    },
+    {
+      "when": {
+        "spout": "north"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_spout"
+      }
+    },
+    {
+      "when": {
+        "spout": "east"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_spout",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "spout": "south"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_spout",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "spout": "west"
+      },
+      "apply": {
+        "model": "concord:block/pipes/copper_pipe_25_spout",
+        "y": 270
+      }
+    }
+  ]
+}

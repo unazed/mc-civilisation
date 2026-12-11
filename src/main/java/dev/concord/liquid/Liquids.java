@@ -43,11 +43,6 @@ public final class Liquids {
     /** A stretch of joined cells bigger than this is left to a level-wide rebuild. */
     private static final int MAX_REACH = 16384;
 
-    /** A pipe's rating (Pa above outside) by bore: thin iron walls, the wider the weaker. */
-    public static double rating(double bore) {
-        return bore >= 0.1 ? 6e5 : bore >= 0.05 ? 1e6 : 1.6e6;
-    }
-
     /** A level's networks, and what's to be found again. */
     private static final class Grid {
         final Set<BlockPos> anchors = new HashSet<>();

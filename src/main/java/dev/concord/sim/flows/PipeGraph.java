@@ -27,18 +27,31 @@ public final class PipeGraph {
      * to each other), and an open side with nothing on it is an open end: it spills there. AUTO (a
      * port, a riser): open to whatever joins it, and with one thing only on it, on the far side from that.
      */
-    public record Cell(double bore, double open, boolean vertical, int sides) {
+    public record Cell(double bore, double open, boolean vertical, int sides, PipeMaterial material) {
         public Cell(double bore, double open) {
-            this(bore, open, false, AUTO);
+            this(bore, open, false, AUTO, null);
         }
 
         public Cell(double bore, double open, boolean vertical) {
-            this(bore, open, vertical, AUTO);
+            this(bore, open, vertical, AUTO, null);
         }
 
         public Cell(double bore, double open, int sides) {
-            this(bore, open, false, sides);
+            this(bore, open, false, sides, null);
         }
+
+        /** A pipe of a material: its run is as rough, bursts and fails at heat as its weakest cell does. */
+        public Cell(double bore, double open, int sides, PipeMaterial material) {
+            this(bore, open, false, sides, material);
+        }
+    }
+
+    /** What isn't a pipe of a material (a port, a riser, a pump's faces) is taken as this for its rating, and as cast iron for its roughness. */
+    public static final PipeMaterial PLAIN = PipeMaterial.WROUGHT_IRON;
+
+    /** What a pipe of a bore bursts at with no material said (Pa). */
+    public static double rating(double bore) {
+        return PLAIN.rating(bore);
     }
 
     /**
@@ -149,10 +162,25 @@ public final class PipeGraph {
         /** Each pipe's cells in order from its first end to its second, and each pipe's bore. */
         public final Map<Integer, List<Long>> path = new HashMap<>();
         public final Map<Integer, Double> bore = new HashMap<>();
+        /** A pipe of a material: what it bursts at (Pa above outside) and the heat it stands (K), its weakest cell's. The rest: {@link #rating(int)}. */
+        public final Map<Integer, Double> rating = new HashMap<>(), limit = new HashMap<>();
+        /** The cell of a pipe that bursts first, and the one the heat finds first. */
+        public final Map<Integer, Long> weak = new HashMap<>(), soft = new HashMap<>();
         public final Map<Integer, Long> cellOf = new HashMap<>();
 
         Built(FluidNetwork net) {
             this.net = net;
+        }
+
+        /** What a pipe bursts at (Pa above outside). */
+        public double rating(int pipe) {
+            Double r = rating.get(pipe);
+            return r != null ? r : PipeGraph.rating(bore.getOrDefault(pipe, 0.05));
+        }
+
+        /** The heat a pipe stands (K). */
+        public double limit(int pipe) {
+            return limit.getOrDefault(pipe, Double.POSITIVE_INFINITY);
         }
     }
 
@@ -346,7 +374,29 @@ public final class PipeGraph {
         for (Runs.Run r : runs) {
             long a = endOf.getOrDefault(r.a(), r.a()), b = endOf.getOrDefault(r.b(), r.b());
             int p = net.pipe(node.get(a), node.get(b), r.length(), r.bore());
-            net.roughness(p, 2.6e-4); // cast iron
+            // As rough as its roughest cell, as weak as its weakest.
+            double rough = 0, rating = Double.POSITIVE_INFINITY, limit = Double.POSITIVE_INFINITY;
+            List<Long> through = new ArrayList<>(r.inner());
+            through.add(r.a());
+            through.add(r.b());
+            for (long c : through) {
+                Cell cell = pipes.get(c);
+                if (cell == null) continue;
+                PipeMaterial m = cell.material();
+                rough = Math.max(rough, m == null ? 2.6e-4 : m.roughness());
+                if (m == null) continue;
+                if (m.rating(cell.bore()) < rating) {
+                    rating = m.rating(cell.bore());
+                    out.weak.put(p, c);
+                }
+                if (m.limit() < limit) {
+                    limit = m.limit();
+                    out.soft.put(p, c);
+                }
+            }
+            net.roughness(p, rough > 0 ? rough : 2.6e-4);
+            if (rating < Double.POSITIVE_INFINITY) out.rating.put(p, rating);
+            if (limit < Double.POSITIVE_INFINITY) out.limit.put(p, limit);
             // Into a tank: at the height the pipe meets it, not its floor.
             if (tankCells.containsKey(r.b()) && endOf.containsKey(r.b())) net.port(p, node.get(b), port(tanks, tankCells, r.a(), r.b()));
             if (r.loss() > 0) net.valve(p, opening(r.loss())); // valves in series: their losses add up

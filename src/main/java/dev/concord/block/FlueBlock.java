@@ -71,7 +71,7 @@ public class FlueBlock extends ConduitBlock {
     }
 
     @Override
-    protected int width() {
+    protected double width() {
         return bore() >= 0.4 ? 8 : bore() >= 0.2 ? 6 : 4;
     }
 }

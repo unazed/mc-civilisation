@@ -93,7 +93,7 @@ final class LiquidGraphs {
         if (be instanceof dev.concord.steam.SteamTrapBlockEntity t) return PipeFlood.At.feed("water", t.sides());
         if (be instanceof dev.concord.block.BeehiveDoorBlockEntity d) return PipeFlood.At.feed("water", d.sides());
         if (be instanceof PipeFeed f) return f.at();
-        if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(s));
+        if (s.getBlock() instanceof PipeBlock) return PipeFlood.At.pipe(PipeBlock.sides(level, p, s));
         if (pipe(s)) return PipeFlood.At.PIPE;
         if (s.getBlock() instanceof ChannelBlock) return PipeFlood.At.channel(ChannelBlock.sides(s));
         Direction[] faces = ports(s);
@@ -228,7 +228,7 @@ final class LiquidGraphs {
             for (long c : found.pipes()) {
                 BlockPos p = pos(c);
                 BlockState s = level.getBlockState(p);
-                pipes.put(c, s.getBlock() instanceof PipeBlock pb ? new PipeGraph.Cell(pb.bore(), s.getValue(PipeBlock.VALVE) / 4.0, PipeBlock.sides(s))
+                pipes.put(c, s.getBlock() instanceof PipeBlock pb ? new PipeGraph.Cell(pb.bore(level, p, s), s.getValue(PipeBlock.VALVE) / 4.0, PipeBlock.sides(level, p, s), pb.material())
                         : new PipeGraph.Cell(PipePortBlock.bore(level, p), 1));
             }
             // A well head's riser: the pipe up its shaft passes through it, to whatever's on top.

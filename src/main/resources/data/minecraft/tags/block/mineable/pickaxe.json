@@ -49,6 +49,23 @@
     "concord:pitch_bay",
     "concord:gas_burner",
     "concord:stop_valve",
-    "concord:gasholder"
+    "concord:gasholder",
+    "concord:lead_pipe_15",
+    "concord:lead_pipe_25",
+    "concord:lead_pipe_40",
+    "concord:lead_pipe_50",
+    "concord:wrought_iron_pipe_15",
+    "concord:wrought_iron_pipe_40",
+    "concord:wrought_iron_pipe_80",
+    "concord:wrought_iron_pipe_100",
+    "concord:cast_iron_pipe_80",
+    "concord:cast_iron_pipe_150",
+    "concord:cast_iron_pipe_200",
+    "concord:cast_iron_pipe_300",
+    "concord:copper_pipe_15",
+    "concord:copper_pipe_25",
+    "concord:copper_pipe_40",
+    "concord:copper_pipe_50",
+    "concord:pipe_reducer"
   ]
 }

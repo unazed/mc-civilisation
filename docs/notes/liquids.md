@@ -111,8 +111,41 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - Valves in series add up: a run's loss is each part-open valve's 1/open² − 1 added together, each
   counted once (`PipeGraph`, through `sim/flows/Runs`, as flues' dampers). Before, a run took only
   its tightest valve, so two half-open valves in a row passed as much as one.
-- A pipe past its rating bursts: 100 mm 0.6 MPa, 50 mm 1 MPa, 25 mm 1.6 MPa (`Liquids.rating`). Named
-  for what they'd be: the 25 and 50 mm drawn wrought-iron tube, the 100 mm a cast-iron main (weaker).
+- **Pipes are a material and a bore** (`sim/flows/PipeMaterial`, the owner's ask, 2026-12-11: the three
+  there were felt few and arbitrary). Each material has a ladder of bores, and its numbers come from a
+  rule, not a pipe at a time: a working stress, a wall (a base and so much of the bore), a density, a
+  roughness, the heat it stands.
+  | material | bores (mm) | bursts (MPa) | stands | made of |
+  | --- | --- | --- | --- | --- |
+  | bored log | 50, 75, 100, 150 | 0.24 to 0.08 | 100 °C | a log each |
+  | lead | 15, 25, 40, 50 | 0.52 to 0.24 | 250 °C | lead ingots |
+  | wrought iron | 15, 25, 40, 50, 80, 100 | 2.4 to 0.68 | anything | wrought iron |
+  | cast iron | 80, 100, 150, 200, 300 | 0.69 to 0.36 | anything | pig iron |
+  | copper | 15, 25, 40, 50 | 2.1 to 0.96 | 400 °C | refined copper |
+  - Burst is the hoop stress of a thin tube, 2 σ t / D: so the wider, the weaker. The stresses are working
+    figures far under the metal's own (seams, threads, rust), set so the first three pipes kept their
+    ratings (wrought 25 mm 1.6 MPa, 50 mm 1 MPa; cast 100 mm 0.6 MPa). Those three keep their block names
+    (`pipe_small`, `pipe_medium`, `pipe_large`); the rest are `<material>_pipe_<mm>`. No fresh world.
+  - Friction takes the material's roughness (bored log 0.5 mm, cast iron 0.26 mm, wrought iron 0.045 mm,
+    lead and copper drawn smooth). A run (`PipeGraph`) is as rough, bursts as soon and fails at heat as
+    soon as its weakest cell, and that cell is the one that breaks (`Built.weak`, `soft`). The first two
+    wrought pipes were cast iron's roughness before, so they pass a little more now.
+  - Past the heat it stands a pipe fails as a burst does (`LiquidSteps.bursts`): lead and a log on a
+    steam line, copper's soldered joints on raw oven gas.
+  - Cost is the metal in a metre of it (wall's ring × density) against an 8 kg ingot: thin tube comes
+    several to the ingot (eight at most), a 300 mm main is sixteen pig iron a block (`made`).
+  - **The metals are items ahead of their works**: pig iron, wrought iron, lead ingot, refined copper
+    (`ConcordRegistry`). Until a blast furnace, puddling and lead and copper smelting exist, the
+    Workbench makes each from what there is (a vanilla iron ingot, two galena, a vanilla copper ingot:
+    its "Metals" group). Those stand-in recipes go when the works come.
+  - **Two bores meet only through a reducer** (`PipeReducerBlock`, two from a wrought iron): a pipe in
+    every way, as wide inside as the narrowest pipe on its open sides. A pipe won't open onto one of
+    another bore (placing, or the wrench, which says what's wanted), and where two already stand open
+    to each other the network takes that side as shut: nothing passes, nothing spills
+    (`PipeBlock.sides(level, pos, state)`). Any materials of one bore join. Ports, tanks, pumps and
+    valves take any bore as before.
+  - All of a pipe's files (blockstate, models under `models/block/pipes`, loot, tags, names) are written
+    by `tools/textures/pipes.py` from the enum: a new bore is a number there and a run of the script.
 - A network carried on unchanged now takes the intakes its flood found afresh: an intake set down
   dry beside one used to be missed for good (dry intakes aren't in the signature), and never joined
   when the water came.
@@ -295,9 +328,12 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 
 ## Discussed but not built
 
-- Pipes of any bore and wall, set at a draw bench or pipe mill rather than three fixed sizes. The
-  solver already takes any bore; the burst rating and the iron would follow from bore and wall
-  thickness (iron ∝ circumference × wall; wider bursts sooner at the same wall), so a bigger pipe is
-  a trade-off, not just better. A free bore can't be a block state (pipes are already ~3200 states),
-  so each pipe would keep its bore and wall in a block entity, with a model that reads its width from
-  it (NeoForge `ModelData`); different pipes no longer stack.
+- Pipes of truly any bore and wall, set at a draw bench or pipe mill (a ladder of bores a material is
+  built: above). A free bore can't be a block state (pipes are already ~3200 states), so each pipe
+  would keep its bore and wall in a block entity, with a model that reads its width from it (NeoForge
+  `ModelData`); different pipes no longer stack. Judged to buy little over the ladder.
+- The works behind the pipe metals (the owner, 2026-12-11: "backfill their processing later"): coke to a
+  blast furnace for pig iron, a cupola to cast it, puddling for wrought iron; galena roasted and
+  reduced for lead (silver with it); copper by its ore: malachite reduces straight to metal, chalcopyrite
+  wants roasting, matte and blister copper, then fire refining, and all of it ends as the one refined
+  copper. Whether vanilla's iron and copper ingots stay as stand-ins is the owner's to say.

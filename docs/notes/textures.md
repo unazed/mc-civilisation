@@ -333,12 +333,19 @@ changed into `src/main/resources/assets/concord/textures`.
   drum with a wooden block clamped on each side (green, in). Those two are their shaft face only
   (`north` in the model, turned by `facing` in the blockstate); their other faces are `*_side`, a
   shut plate with an orange or green band.
+- `tools/textures/pipes.py` (run from the repo root, no argument: it writes into `src/main/resources`):
+  every liquid pipe's blockstate, models, loot, tags and names from `sim/flows/PipeMaterial`, the
+  reducer's, and the textures: `block/pipe_<material>.png` (a plain noisy metal from a five-step ramp:
+  wrought iron the boiler's blue plate, cast iron near black, lead a dull blue-grey, copper; a bored log
+  wears vanilla's oak log) and the four metals' icons (`item/pig_iron`, `wrought_iron`, `lead_ingot`,
+  `copper_ingot`: one bar from a pixel map, lit top left, a ramp each). Plain on purpose: placeholders
+  a step up from the copper block the pipes wore.
 - `tools/textures/wrench.py`: the wrench's icon, a plain iron spanner (a placeholder: drawn from a pixel map).
 - `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
 
 Still vanilla placeholders: the plain kinetic parts (shaft, cogwheels, gearbox, and the plain step-up
-gearbox's casing, which reads the gearbox's textures), flues, pipes, the well head, the
+gearbox's casing, which reads the gearbox's textures), flues, the well head, the
 mine, the stamp battery, the irrigation channel, table legs. Farmland's in-between looks are
 vanilla's own texture tinted (farming.md).

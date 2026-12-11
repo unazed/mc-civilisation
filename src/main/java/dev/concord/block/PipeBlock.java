@@ -2,6 +2,7 @@ package dev.concord.block;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import dev.concord.sim.flows.PipeMaterial;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -12,14 +13,15 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 /**
- * A liquid pipe (slice 4 of heat, gas and liquids): one of three bores (25, 50, 100 mm) of the same
- * iron pipe, joining any pipe, pipe port, tank or intake beside it, on the sides it's open on
- * ({@link ConduitBlock}). An open side with nothing on it spills (it can't draw: an end in the air
+ * A liquid pipe (slice 4 of heat, gas and liquids): a material and a bore of its ladder
+ * ({@link PipeMaterial}), joining a pipe of its own bore (any material), a reducer, a pipe port, tank
+ * or intake beside it, on the sides it's open on ({@link ConduitBlock}). Two bores meet only through
+ * a reducer ({@link PipeReducerBlock}): set against each other they stay shut. An open side with nothing on it spills (it can't draw: an end in the air
  * lets nothing in). The wrench, sneaking, steps its valve (open, ¾, ½, ¼, shut); shutting a fast
  * flow hits back (water hammer). Past its rating it bursts. Liquids works the flow.
  */
 public class PipeBlock extends ConduitBlock {
-    public static final MapCodec<PipeBlock> CODEC = simpleCodec(p -> new PipeBlock(p, 0.05));
+    public static final MapCodec<PipeBlock> CODEC = simpleCodec(p -> new PipeBlock(p, 0.05, PipeMaterial.WROUGHT_IRON));
     /** How far the valve is open, in quarters. */
     public static final IntegerProperty VALVE = IntegerProperty.create("valve", 0, 4);
 
@@ -39,19 +41,78 @@ public class PipeBlock extends ConduitBlock {
 
     public static final EnumProperty<Spout> SPOUT = EnumProperty.create("spout", Spout.class);
 
-    public PipeBlock(Properties properties, double bore) {
+    private final PipeMaterial material;
+
+    public PipeBlock(Properties properties, double bore, PipeMaterial material) {
         super(properties, bore);
+        this.material = material;
         registerDefaultState(defaultBlockState().setValue(SPOUT, Spout.NONE));
     }
 
-    /** Bore, where it bursts, what it carries at a brisk 2 m/s, its valve. */
+    public PipeMaterial material() {
+        return material;
+    }
+
+    /** A fitting between bores: it joins any pipe, and is as wide inside as the narrowest on it. */
+    public boolean reducer() {
+        return false;
+    }
+
+    /** Whether two pipes join end to end: the same bore, or either a reducer. */
+    public static boolean fits(PipeBlock a, PipeBlock b) {
+        return a.reducer() || b.reducer() || a.bore() == b.bore();
+    }
+
+    /**
+     * Its open sides as the network takes them: one open onto a pipe of another bore is shut (nothing
+     * passes, nothing spills) until a reducer's put between.
+     */
+    public static int sides(BlockGetter level, BlockPos pos, BlockState state) {
+        int mask = sides(state);
+        PipeBlock me = (PipeBlock) state.getBlock();
+        for (Direction d : Direction.values()) {
+            if ((mask & 1 << d.ordinal()) == 0) continue;
+            if (level.getBlockState(pos.relative(d)).getBlock() instanceof PipeBlock o && !fits(me, o)) mask &= ~(1 << d.ordinal());
+        }
+        return mask;
+    }
+
+    /** Its bore where it stands (m): its own, or for a reducer the narrowest pipe on its open sides (50 mm with none). */
+    public double bore(BlockGetter level, BlockPos pos, BlockState state) {
+        if (!reducer()) return bore();
+        double b = Double.MAX_VALUE;
+        for (Direction d : Direction.values()) {
+            if (!state.getValue(SIDES.get(d))) continue;
+            if (level.getBlockState(pos.relative(d)).getBlock() instanceof PipeBlock o && !o.reducer()) b = Math.min(b, o.bore());
+        }
+        return b == Double.MAX_VALUE ? 0.05 : b;
+    }
+
+    /** Bore and material, where it bursts, the heat it stands, what it carries at a brisk 2 m/s, its valve. */
     @Override
     protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
         double area = Math.PI * bore() * bore() / 4;
-        out.add(tip("pipe_bore", bore() * 1000));
-        out.add(tip("bursts", dev.concord.liquid.Liquids.rating(bore()) / 1000));
+        out.add(tip("pipe_bore", bore() * 1000, net.minecraft.network.chat.Component.translatable("concord.liquid.material." + material.key())));
+        out.add(tip("bursts", Math.round(material.rating(bore()) / 1000)));
+        if (material.limit() < Double.POSITIVE_INFINITY) out.add(tip("fails", Math.round(material.limit() - 273.15)));
         out.add(tip("carries", Math.round(area * 2 * 1000 * 10) / 10.0));
         out.add(tip("valve"));
+    }
+
+    @Override
+    protected boolean mates(BlockState other) {
+        return other.getBlock() instanceof PipeBlock o && fits(this, o);
+    }
+
+    /** The wrench won't open a side onto a pipe of another bore: it says what's wanted. */
+    @Override
+    public boolean turn(Level level, BlockPos pos, BlockState state, Direction side, net.minecraft.world.entity.player.Player player) {
+        if (!state.getValue(SIDES.get(side)) && level.getBlockState(pos.relative(side)).getBlock() instanceof PipeBlock o && !fits(this, o)) {
+            if (player != null) player.displayClientMessage(net.minecraft.network.chat.Component.translatable("concord.pipe.reducer",
+                    Math.round(bore() * 1000), Math.round(o.bore() * 1000)), true);
+            return true;
+        }
+        return super.turn(level, pos, state, side, player);
     }
 
     @Override
@@ -107,6 +168,7 @@ public class PipeBlock extends ConduitBlock {
 
     @Override
     protected boolean joinsAt(BlockGetter level, BlockPos pos, Direction side) {
+        if (level.getBlockState(pos.relative(side)).getBlock() instanceof PipeBlock o && !fits(this, o)) return false;
         return joins(level, pos, side);
     }
 
@@ -121,7 +183,16 @@ public class PipeBlock extends ConduitBlock {
     }
 
     @Override
-    protected int width() {
-        return bore() >= 0.1 ? 6 : bore() >= 0.05 ? 4 : 3;
+    protected double width() {
+        return across(material, (int) Math.round(bore() * 1000));
+    }
+
+    /**
+     * A pipe's outside as drawn (px): wider than its bore, to be seen, and a bored log two more for its
+     * wall. tools/textures/pipes.py has the same table for the models.
+     */
+    public static double across(PipeMaterial material, int mm) {
+        double px = mm <= 15 ? 2 : mm <= 25 ? 3 : mm <= 40 ? 3.5 : mm <= 50 ? 4 : mm <= 80 ? 5 : mm <= 100 ? 6 : mm <= 150 ? 7.5 : mm <= 200 ? 9 : 11;
+        return material == PipeMaterial.WOOD ? px + 2 : px;
     }
 }

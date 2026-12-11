@@ -1,0 +1,38 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "concord:block/pipe_wrought_iron",
+    "t": "concord:block/pipe_wrought_iron"
+  },
+  "elements": [
+    {
+      "from": [
+        6.25,
+        6.25,
+        0
+      ],
+      "to": [
+        9.75,
+        9.75,
+        6.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#t"
+        },
+        "east": {
+          "texture": "#t"
+        },
+        "west": {
+          "texture": "#t"
+        },
+        "up": {
+          "texture": "#t"
+        },
+        "down": {
+          "texture": "#t"
+        }
+      }
+    }
+  ]
+}

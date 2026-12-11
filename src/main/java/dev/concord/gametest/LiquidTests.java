@@ -3,6 +3,7 @@ package dev.concord.gametest;
 import dev.concord.Concord;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -142,6 +143,36 @@ public final class LiquidTests {
             Build.between(helper, "the low tank's water", down, 50, 1000);
             // What's in the pipes isn't in either tank: a few kilograms.
             Build.between(helper, "the water in both tanks", up + down, 985, 1001);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Two bores of pipe meet only through a reducer. A full tank up high piped down to an empty one, twice:
+     * a 50 mm pipe set straight onto a 100 mm main passes nothing (and spills nothing); with a reducer
+     * between them the water goes down.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 400)
+    public static void twoBoresMeetOnlyThroughAReducer(GameTestHelper helper) {
+        for (int z : new int[]{1, 5}) {
+            BlockPos high = new BlockPos(1, 6, z), low = new BlockPos(1, 2, z);
+            Build.tank(helper, high, 1000);
+            Build.tank(helper, low, 0);
+            Build.pipe(helper, high.east(), Direction.WEST, Direction.DOWN);
+            Build.pipe(helper, new BlockPos(2, 5, z), Direction.UP, Direction.DOWN);
+            BlockState between = (z == 1 ? dev.concord.ConcordRegistry.PIPE_MEDIUM : dev.concord.ConcordRegistry.PIPE_REDUCER).get().defaultBlockState();
+            helper.setBlock(new BlockPos(2, 4, z), between.setValue(dev.concord.block.PipeBlock.SIDES.get(Direction.UP), true)
+                    .setValue(dev.concord.block.PipeBlock.SIDES.get(Direction.DOWN), true));
+            BlockState main = dev.concord.ConcordRegistry.PIPE_LARGE.get().defaultBlockState();
+            helper.setBlock(new BlockPos(2, 3, z), main.setValue(dev.concord.block.PipeBlock.SIDES.get(Direction.UP), true)
+                    .setValue(dev.concord.block.PipeBlock.SIDES.get(Direction.DOWN), true));
+            helper.setBlock(low.east(), main.setValue(dev.concord.block.PipeBlock.SIDES.get(Direction.UP), true)
+                    .setValue(dev.concord.block.PipeBlock.SIDES.get(Direction.WEST), true));
+        }
+        helper.runAfterDelay(300, () -> {
+            Build.between(helper, "the low tank's water past a bare join of 50 and 100 mm", Build.water(helper, new BlockPos(1, 2, 1)), 0, 0.001);
+            Build.between(helper, "the high tank's water over a bare join", Build.water(helper, new BlockPos(1, 6, 1)), 985, 1001);
+            Build.between(helper, "the low tank's water past a reducer", Build.water(helper, new BlockPos(1, 2, 5)), 50, 1000);
             helper.succeed();
         });
     }

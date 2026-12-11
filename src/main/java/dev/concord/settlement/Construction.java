@@ -53,7 +53,7 @@ public final class Construction {
         }
     }
 
-    public static final List<Recipe> RECIPES = List.of(
+    public static final List<Recipe> RECIPES = withPipes(List.of(
             new Recipe("concord:house", List.of(new Cost("#minecraft:planks", 7), new Cost("#minecraft:wooden_doors", 1),
                     new Cost("#minecraft:beds", 1))),
             new Recipe("concord:farm", List.of(new Cost("#minecraft:planks", 7), new Cost("#minecraft:hoes", 1),
@@ -85,9 +85,12 @@ public final class Construction {
             new Recipe("concord:flue_large", List.of(new Cost("minecraft:iron_ingot", 4))),
             new Recipe("concord:flue_port", List.of(new Cost("minecraft:bricks", 2))),
             new Recipe("concord:blower", List.of(new Cost("#minecraft:planks", 4), new Cost("minecraft:leather", 3), new Cost("minecraft:iron_ingot", 1))),
-            new Recipe("concord:pipe_small", List.of(new Cost("minecraft:iron_ingot", 1))),
-            new Recipe("concord:pipe_medium", List.of(new Cost("minecraft:iron_ingot", 2))),
-            new Recipe("concord:pipe_large", List.of(new Cost("minecraft:iron_ingot", 4))),
+            new Recipe("concord:pipe_reducer", 2, List.of(new Cost("concord:wrought_iron", 1))),
+            // Stand-ins until the works that make them exist (a blast furnace, puddling, lead and copper smelting).
+            new Recipe("concord:pig_iron", List.of(new Cost("minecraft:iron_ingot", 1))),
+            new Recipe("concord:wrought_iron", List.of(new Cost("minecraft:iron_ingot", 1))),
+            new Recipe("concord:lead_ingot", List.of(new Cost("concord:galena", 2))),
+            new Recipe("concord:copper_ingot", List.of(new Cost("minecraft:copper_ingot", 1))),
             new Recipe("concord:pipe_port", List.of(new Cost("minecraft:stone", 2), new Cost("minecraft:iron_ingot", 1))),
             new Recipe("concord:tank", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:intake", List.of(new Cost("minecraft:iron_bars", 2), new Cost("minecraft:iron_ingot", 2))),
@@ -173,17 +176,28 @@ public final class Construction {
             new Recipe("concord:clutch", List.of(new Cost("#minecraft:planks", 10), new Cost("#minecraft:logs", 2),
                     new Cost("minecraft:lever", 1))),
             new Recipe("concord:freewheel", List.of(new Cost("#minecraft:planks", 10), new Cost("#minecraft:logs", 2),
-                    new Cost("minecraft:iron_ingot", 1))));
+                    new Cost("minecraft:iron_ingot", 1)))));
 
     /** The Workbench's groups, in the order it lists them: by the system a thing belongs to, instruments with theirs. */
-    public static final List<String> GROUPS = List.of("buildings", "machines", "power", "heat", "water", "steam", "tools");
+    public static final List<String> GROUPS = List.of("buildings", "machines", "power", "heat", "water", "steam", "metals", "tools");
+
+    /** Every pipe's recipe, by the metal in it (PipeMaterial.made), after the rest. */
+    private static List<Recipe> withPipes(List<Recipe> rest) {
+        List<Recipe> out = new java.util.ArrayList<>(rest);
+        for (var s : dev.concord.sim.flows.PipeMaterial.sizes()) {
+            int[] made = s.material().made(s.bore());
+            out.add(new Recipe("concord:" + s.id(), made[1], List.of(new Cost(s.material().metal(), made[0]))));
+        }
+        return List.copyOf(out);
+    }
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
             "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:tar_still", "concord:still_worm", "concord:still_receiver", "concord:pitch_bay", "concord:granary", "concord:workshop", "concord:mine"),
             "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery"),
             "heat", List.of("concord:firebox", "concord:gas_burner", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),
-            "water", List.of("concord:pipe_small", "concord:pipe_medium", "concord:pipe_large", "concord:pipe_port", "concord:tank",
+            "metals", List.of("concord:pig_iron", "concord:wrought_iron", "concord:lead_ingot", "concord:copper_ingot"),
+            "water", List.of("concord:pipe_port", "concord:tank",
                     "concord:intake", "concord:pump", "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:gasholder", "concord:well", "concord:channel", "concord:pressure_gauge"),
             "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
                     "concord:fusible_plug", "concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel",
@@ -192,6 +206,7 @@ public final class Construction {
 
     /** The group a recipe is listed under: kinetic parts, and anything not named, under power. */
     public static String group(String block) {
+        if (block.equals("concord:pipe_reducer") || dev.concord.sim.flows.PipeMaterial.blocks().contains(block)) return "water";
         for (var e : IN_GROUP.entrySet()) if (e.getValue().contains(block)) return e.getKey();
         return "power";
     }

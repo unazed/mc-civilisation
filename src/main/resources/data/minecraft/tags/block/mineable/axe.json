@@ -24,6 +24,10 @@
     "concord:clamp_stake",
     "concord:charred_stack",
     "concord:coppice_stool",
-    "concord:barrel_stand"
+    "concord:barrel_stand",
+    "concord:log_pipe_50",
+    "concord:log_pipe_75",
+    "concord:log_pipe_100",
+    "concord:log_pipe_150"
   ]
 }
