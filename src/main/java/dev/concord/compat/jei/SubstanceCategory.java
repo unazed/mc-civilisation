@@ -53,7 +53,7 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
     }
 
     public static final RecipeType<Substance> TYPE = RecipeType.create(Concord.MODID, "substance", Substance.class);
-    private static final int W = 170, H = 160, LINE = 10, ROW = 18, ACROSS = 4, ROWS = 5;
+    private static final int W = 170, H = 170, LINE = 10, ROW = 18, ACROSS = 4, ROWS = 5;
     private static final int TEXT = 0xFF404040, FORMULA = 0xFF7A5C00;
     private final IDrawable icon;
 
@@ -233,9 +233,19 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         return Math.min(widest + 6, W - ACROSS * 18);
     }
 
+    private static String formula(Substance s) {
+        return s.item() ? Formulas.item(s.id()) : Formulas.fluid(s.id()) != null ? Formulas.fluid(s.id()) : Formulas.carried(s.id());
+    }
+
+    /** Where the lines start: under the icon, or a line lower when the formula is too long to sit beside it under the name. */
+    private static int linesTop(Substance s) {
+        String f = read(s) ? formula(s) : null;
+        return f != null && Minecraft.getInstance().font.width(f) > W - 23 ? 22 + LINE : 22;
+    }
+
     private static int rowsTop(Substance s) {
         var font = Minecraft.getInstance().font;
-        int y = 22;
+        int y = linesTop(s);
         for (Component c : lines(s)) y += font.split(c, W - 2).size() * LINE;
         return y + 4;
     }
@@ -274,11 +284,12 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
     public void draw(Substance s, IRecipeSlotsView view, GuiGraphics g, double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
         Component name = s.item() ? new ItemStack(item(s.id())).getHoverName() : FluidIngredient.name(s.id());
-        g.drawString(font, name, 22, 5, TEXT, false);
+        // The name beside the icon and the formula under it; a formula too long for that has the line below to itself.
+        String formula = read(s) ? formula(s) : null;
+        g.drawString(font, font.plainSubstrByWidth(name.getString(), W - 23), 22, formula == null ? 5 : 1, TEXT, false);
         if (!read(s)) return;
-        String formula = s.item() ? Formulas.item(s.id()) : Formulas.fluid(s.id()) != null ? Formulas.fluid(s.id()) : Formulas.carried(s.id());
-        if (formula != null) g.drawString(font, formula, W - 1 - font.width(formula), 5, FORMULA, false);
-        int y = 22;
+        int y = linesTop(s);
+        if (formula != null) g.drawString(font, font.plainSubstrByWidth(formula, W - 2), y > 22 ? 1 : 22, y > 22 ? 22 : 11, FORMULA, false);
         for (Component c : lines(s)) {
             for (var part : font.split(c, W - 2)) {
                 g.drawString(font, part, 1, y, TEXT, false);
