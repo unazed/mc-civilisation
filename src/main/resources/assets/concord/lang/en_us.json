@@ -2044,5 +2044,11 @@
   "concord.liquid.tip.fails": "Fails above %s °C",
   "concord.liquid.tip.reducer": "Joins pipes of two bores: as wide inside as the narrower",
   "concord.pipe.reducer": "A %s mm pipe meets a %s mm one through a reducer",
-  "concord.screen.workbench.group.metals": "Metals"
+  "concord.screen.workbench.group.metals": "Metals",
+  "concord.screen.research.pipes": "%s, %s–%s mm",
+  "concord.pipe.name.log": "Bored-Log Pipe",
+  "concord.pipe.name.lead": "Lead Pipe",
+  "concord.pipe.name.wrought_iron": "Wrought-Iron Pipe",
+  "concord.pipe.name.cast_iron": "Cast-Iron Main",
+  "concord.pipe.name.copper": "Copper Pipe"
 }

@@ -395,7 +395,7 @@ public final class ResearchPage implements Page {
             y = Page.wrapped(g, font, Component.literal(t.samples().text()), x, y, w,
                     t.samples().available() || t.samples().taken() ? GREY : 0xFFB07070);
         }
-        List<String> unlocks = Techs.get(t.id()).map(Techs.Tech::unlocks).orElse(List.of());
+        List<String> unlocks = folded(Techs.get(t.id()).map(Techs.Tech::unlocks).orElse(List.of()));
         // A tech that unlocks a way of doing something rather than a block says what.
         String does = "concord.tech." + t.id() + ".does";
         if (net.minecraft.client.resources.language.I18n.exists(does)) {
@@ -416,7 +416,7 @@ public final class ResearchPage implements Page {
         boolean more = unlocksMost > 0;
         g.enableScissor(x, y - 1, x + w, y + rows * ROW);
         for (int i = unlocksAt; i < unlocks.size() && i < unlocksAt + rows; i++) {
-            Page.text(g, font, itemName(unlocks.get(i)), x, y + (i - unlocksAt) * ROW, more ? w - 5 : w, WHITE);
+            Page.text(g, font, unlocks.get(i), x, y + (i - unlocksAt) * ROW, more ? w - 5 : w, WHITE);
         }
         g.disableScissor();
         if (more) {
@@ -424,6 +424,24 @@ public final class ResearchPage implements Page {
             g.fill(x + w - 2, y, x + w, y + track, 0x40FFFFFF);
             g.fill(x + w - 2, y + at, x + w, y + at + len, 0xFFA0A0A0);
         }
+    }
+
+    /** What a tech unlocks, by name: a material's pipes as one line with its bores ("Lead Pipe, 15–50 mm"). */
+    private static List<String> folded(List<String> unlocks) {
+        List<String> out = new java.util.ArrayList<>();
+        java.util.Set<dev.concord.sim.flows.PipeMaterial> said = new java.util.HashSet<>();
+        java.util.Map<String, dev.concord.sim.flows.PipeMaterial> pipes = new java.util.HashMap<>();
+        for (var s : dev.concord.sim.flows.PipeMaterial.sizes()) pipes.put("concord:" + s.id(), s.material());
+        for (String id : unlocks) {
+            var m = pipes.get(id);
+            if (m == null) out.add(itemName(id));
+            else if (said.add(m)) {
+                int[] bores = m.bores();
+                out.add(Component.translatable("concord.screen.research.pipes", Component.translatable("concord.pipe.name." + m.key()),
+                        bores[0], bores[bores.length - 1]).getString());
+            }
+        }
+        return out;
     }
 
     /** The unlocks list: the tech it's of, its first row shown and the most that can be. */

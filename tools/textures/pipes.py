@@ -220,7 +220,10 @@ def main():
         'concord.liquid.tip.reducer': 'Joins pipes of two bores: as wide inside as the narrower',
         'concord.pipe.reducer': 'A %s mm pipe meets a %s mm one through a reducer',
         'concord.screen.workbench.group.metals': 'Metals',
+        'concord.screen.research.pipes': '%s, %s–%s mm',
     })
+    for key, name in NAMES.items():
+        names['concord.pipe.name.' + key] = name
     path = os.path.join(ASSETS, 'lang', 'en_us.json')
     lang = json.load(open(path, encoding='utf-8'), object_pairs_hook=collections.OrderedDict)
     lang.update(names)
