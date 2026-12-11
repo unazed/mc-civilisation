@@ -88,6 +88,15 @@ public class BlowerBlockEntity extends BlockEntity implements dev.concord.struct
 
     private double charged = -1;
 
+    /**
+     * What its blowing takes as last put on its network (N·m per rad/s): a steady number for a
+     * rebuild, which asks with the old network already gone (it read no speed there, and built the
+     * blower in with no load until its speed had moved a twentieth).
+     */
+    public double charge() {
+        return Math.max(0, charged);
+    }
+
     /** Once a second off a shaft: what its blowing takes is put on the network again, if it's moved. */
     void serverTick() {
         if (!(level instanceof net.minecraft.server.level.ServerLevel sl) || sl.getGameTime() % 20 != 3 || !powered()) return;

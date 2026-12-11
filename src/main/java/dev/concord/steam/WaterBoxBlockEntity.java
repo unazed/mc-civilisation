@@ -10,8 +10,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * and how warm it came in; its condenser says what heat goes into it before the next.
  */
 public class WaterBoxBlockEntity extends BlockEntity {
+    /** Not yet told: long enough ago to be stale, and not so far back that "now less then" runs over (it read as fresh). */
+    private static final long NEVER = Long.MIN_VALUE / 2;
     private double flow, kelvin = dev.concord.sim.flows.Fluid.AMBIENT, watts, out = dev.concord.sim.flows.Fluid.AMBIENT;
-    private long at = Long.MIN_VALUE, heated = Long.MIN_VALUE;
+    private long at = NEVER, heated = NEVER;
 
     public WaterBoxBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.WATER_BOX_ENTITY.get(), pos, state);

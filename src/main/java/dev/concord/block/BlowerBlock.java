@@ -82,11 +82,7 @@ public class BlowerBlock extends dev.concord.power.KineticBlock {
 
     @Override
     public dev.concord.sim.kinetics.Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
-        double blowing = 0;
-        if (level.getBlockEntity(pos) instanceof BlowerBlockEntity b) {
-            var n = dev.concord.power.Power.networkAt(level, pos);
-            blowing = n == null ? 0 : b.load(n.speed(pos.asLong()));
-        }
+        double blowing = level.getBlockEntity(pos) instanceof BlowerBlockEntity b ? b.charge() : 0;
         return new dev.concord.sim.kinetics.Kinetics.Part(pos.asLong(), INERTIA, RATING, 0, 0, IDLE + blowing);
     }
 

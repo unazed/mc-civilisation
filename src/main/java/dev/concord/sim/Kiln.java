@@ -170,8 +170,12 @@ public final class Kiln {
     private static final double WOOD_HEAT = 19e6, WOOD_AIR = 6, CHAR_HEAT = 29e6, CHAR_AIR = 11;
     /** Air never all meets what it could burn in a packed charge: the share of it that does. */
     private static final double MIXING = 0.67;
-    /** Heat water takes to boil off (J/kg), and where it boils (K). */
-    public static final double LATENT = 2.44e6, BOILS = 373.15;
+    /**
+     * Heat water takes to boil off (J/kg), and where it boils (K): water's own at the boil
+     * (2257 kJ/kg; it was 2440, which is what it takes at the air's warmth, and the charge's water is
+     * already warmed to the boil by then).
+     */
+    public static final double LATENT = dev.concord.sim.flows.Phase.WATER.latent(), BOILS = 373.15;
     /** Heat a kg holds a kelvin (J/kgK): dry wood, water, charcoal. */
     private static final double WOOD_CP = 1500, WATER_CP = 4186, CHAR_CP = 1000;
     /** Sealed when what's left of the wood falls under this share of it (the smoke's thin and blue). */

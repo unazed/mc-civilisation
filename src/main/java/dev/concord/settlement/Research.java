@@ -170,9 +170,14 @@ public final class Research {
     /** Takes a tech's samples from the colony's stockpiles, all or nothing. */
     private static boolean takeSamples(MinecraftServer server, ConcordData data, Colony c, Techs.Tech tech) {
         List<Stockpile> stockpiles = new ArrayList<>();
+        List<Settlement> owners = new ArrayList<>(); // each stockpile's settlement, in step
         for (Settlement s : data.settlementsOf(c)) {
             ServerLevel level = Villagers.levelOf(server, s.dimension());
-            if (level != null && level.isLoaded(s.townHall())) stockpiles.addAll(Logistics.sources(level, data, s, s.townHall()));
+            if (level == null || !level.isLoaded(s.townHall())) continue;
+            for (Stockpile sp : Logistics.sources(level, data, s, s.townHall())) {
+                stockpiles.add(sp);
+                owners.add(s);
+            }
         }
         for (Techs.Sample sm : tech.samples()) {
             if (count(stockpiles, sm) < sm.count()) return false;
@@ -180,9 +185,11 @@ public final class Research {
         for (Techs.Sample sm : tech.samples()) {
             int left = sm.count();
             ItemStack item = stack(sm);
-            for (Stockpile sp : stockpiles) {
-                if (left <= 0) break;
-                left -= sp.extract(item, left).getCount();
+            for (int i = 0; i < stockpiles.size() && left > 0; i++) {
+                ItemStack took = stockpiles.get(i).extract(item, left);
+                left -= took.getCount();
+                // Told to the stock, as every other taker does: it read stale until the next count, and the samples were no one's use.
+                Economy.drew(server, owners.get(i), took, took.getCount(), dev.concord.data.EconomyData.USE);
             }
         }
         return true;

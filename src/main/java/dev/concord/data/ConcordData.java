@@ -576,6 +576,7 @@ public final class ConcordData extends SavedData {
         Map<String, Double> m = k.plans;
         if (rate == null) m.remove(item);
         else m.put(item, Math.max(0, rate));
+        tidy(dimension, workshop);
         setDirty();
     }
 
@@ -591,6 +592,7 @@ public final class ConcordData extends SavedData {
         if (k.recipes == null) k.recipes = new HashMap<>();
         if (recipe == null) k.recipes.remove(machine.asLong());
         else k.recipes.put(machine.asLong(), recipe);
+        tidy(dimension, workshop);
         setDirty();
     }
 
@@ -604,6 +606,7 @@ public final class ConcordData extends SavedData {
     public void setFlowLines(String dimension, BlockPos workshop, List<dev.concord.sim.process.Flow.Line> lines) {
         Kept k = keep(dimension, workshop);
         k.flowLines = lines == null ? null : new ArrayList<>(lines);
+        tidy(dimension, workshop);
         setDirty();
     }
 
@@ -658,6 +661,7 @@ public final class ConcordData extends SavedData {
     public void setAutomatic(String dimension, BlockPos pos, boolean on) {
         if (!on && !automatic(dimension, pos)) return;
         keep(dimension, pos).automatic = on ? Boolean.TRUE : null;
+        tidy(dimension, pos);
         setDirty();
     }
 

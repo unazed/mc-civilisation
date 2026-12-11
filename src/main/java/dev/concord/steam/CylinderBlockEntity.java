@@ -13,8 +13,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * from what's there.
  */
 public class CylinderBlockEntity extends BlockEntity {
+    /** Not yet told: long enough ago to be stale, and not so far back that "now less then" runs over (it read as fresh). */
+    private static final long NEVER = Long.MIN_VALUE / 2;
     private double demand, gauge, kelvin = dev.concord.sim.flows.Fluid.AMBIENT, back, taken;
-    private long seen = Long.MIN_VALUE, asked = Long.MIN_VALUE;
+    private long seen = NEVER, asked = NEVER;
 
     public CylinderBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.CYLINDER_ENTITY.get(), pos, state);
@@ -61,7 +63,7 @@ public class CylinderBlockEntity extends BlockEntity {
     }
 
     public double exhaust() {
-        return Math.max(1000, back + dev.concord.sim.flows.Fluid.ATMOSPHERE);
+        return Math.max(Engines.MIN_BACK, back + dev.concord.sim.flows.Fluid.ATMOSPHERE); // the one floor its torque is worked out against
     }
 
     /** How its steam left it (EnginePorts, from the parcel's sums): how warm (K), and the share that came out as water. */
@@ -97,7 +99,7 @@ public class CylinderBlockEntity extends BlockEntity {
     }
 
     double taken() {
-        return seen == Long.MIN_VALUE ? 0 : taken;
+        return seen == NEVER ? 0 : taken;
     }
 
     @Override

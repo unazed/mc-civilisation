@@ -40,7 +40,7 @@ public final class Engines {
     public static final double BED_INERTIA = 4, BED_RATING = 8000, BED_FRICTION = 15;
     private static final double DT = 0.05;
     /** The least an exhaust is taken to stand at (Pa, absolute): no condenser gets below this. */
-    private static final double MIN_BACK = 2000;
+    static final double MIN_BACK = 2000;
 
     /** One engine: its shape, its crank's angle, and what it did. */
     public static final class Engine {

@@ -90,7 +90,7 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
     public static final Fluid COAL_GAS = gas("coal_gas", 777, 1.2e-5, 2800, List.of("tar", "ammonia", "water"))
             .shedding(List.of(Falls.between("tar", "tar", 673.15, 303.15, 3e5), Falls.saturated("water", "water", List.of("ammonia"))));
     /** Coal tar: thick and black, 1180 kg/m³ (its viscosity softened from a warm tar's tenth of a Pa·s to a twentieth). */
-    public static final Fluid TAR = liquid("tar", 1180, 0.05, 1600, 1.5e9);
+    public static final Fluid TAR = liquid("tar", 1180, 0.05, 1800, 1.5e9);
     /**
      * A tar still's cuts (sim/TarStill), lightest first: light oil (benzene, toluene) a little lighter
      * than water and thin; carbolic oil (phenol, naphthalene), creosote and anthracene oil heavier and

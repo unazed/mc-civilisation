@@ -15,8 +15,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * It notes what came in. The lead's also keeps its condenser's state through saving.
  */
 public class CondenserBlockEntity extends BlockEntity {
+    /** Not yet told: long enough ago to be stale, and not so far back that "now less then" runs over (it read as fresh). */
+    private static final long NEVER = Long.MIN_VALUE / 2;
     private double took, seen;
-    private long at = Long.MIN_VALUE;
+    private long at = NEVER;
     /** A condenser's state as saved here (its lead), until Condensers takes it up. */
     Condenser.State kept;
 
@@ -50,7 +52,7 @@ public class CondenserBlockEntity extends BlockEntity {
 
     private double gasTook, gasKelvin;
     private final double[] gasShares = new double[3];
-    private long gasAt = Long.MIN_VALUE;
+    private long gasAt = NEVER;
 
     /** After a coal gas network's step: the raw gas that came in this tick (kg/s), its temperature (K) and shares of tar, ammonia and water. */
     public void tookGas(double kgPerSecond, double kelvin, double tar, double ammonia, double water, long now) {
@@ -105,6 +107,10 @@ public class CondenserBlockEntity extends BlockEntity {
         tag.putDouble("gas_kelvin", s.gasKelvin);
         tag.putDouble("tar", s.tar);
         tag.putDouble("ammonia", s.ammonia);
+        // What the gas it holds carries (it was left out: a cooler's gas came back clean).
+        long[] clean = new long[s.clean.length];
+        for (int i = 0; i < clean.length; i++) clean[i] = Double.doubleToLongBits(s.clean[i]);
+        tag.putLongArray("clean", clean);
     }
 
     @Override
@@ -119,5 +125,7 @@ public class CondenserBlockEntity extends BlockEntity {
         if (tag.contains("gas_kelvin")) kept.gasKelvin = tag.getDouble("gas_kelvin");
         kept.tar = tag.getDouble("tar");
         kept.ammonia = tag.getDouble("ammonia");
+        long[] clean = tag.getLongArray("clean");
+        for (int i = 0; i < clean.length && i < kept.clean.length; i++) kept.clean[i] = Double.longBitsToDouble(clean[i]);
     }
 }

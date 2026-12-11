@@ -29,7 +29,7 @@ public final class TarStill {
     private static final double[][] CURVE = {{80, 0}, {170, 0.03}, {230, 0.13}, {270, 0.23}, {350, 0.42}, {400, 0.50}};
 
     /** J/(kg·K) of tar and its oils; J/kg to boil an oil off; J/K of an empty pot (some 300 kg of iron). */
-    public static final double TAR_CP = 1800, LATENT = 350e3, POT_HEAT = 150e3;
+    public static final double TAR_CP = dev.concord.sim.flows.Fluid.TAR.specificHeat(), LATENT = 350e3, POT_HEAT = 150e3;
     /** A pot's charge at most (kg: 250 L of tar). */
     public static final double POT = 295;
     /** Pitch runs from the pot above this (K, 150 °C); colder, it's too stiff to draw until it's heated again. */

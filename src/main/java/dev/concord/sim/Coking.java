@@ -37,7 +37,7 @@ public final class Coking {
     /** The share of the door's air that meets the gas in the dome (an open dome mixes better than a packed kiln). */
     private static final double MIXING = 0.8;
     /** Heat water takes to boil off (J/kg), where it boils (K), and what's outside (K). */
-    public static final double LATENT = 2.44e6, BOILS = 373.15, OUTSIDE = 288.15;
+    public static final double LATENT = Kiln.LATENT, BOILS = 373.15, OUTSIDE = 288.15;
     /**
      * The least a charge's water takes to boil off (s): heat only gets into wet coal so fast, so coal
      * thrown into an oven already hot dries over a minute, not in a flash (softened: an oven's charge
@@ -115,7 +115,7 @@ public final class Coking {
     /** Coal gas burning: J/kg (about 17 MJ a cubic metre) and the kg of air a kg takes. */
     public static final double GAS_HEAT = 32e6, GAS_AIR = 10;
     /** Raw gas's heat (J/kgK), carried off out of the chamber by the offtake. */
-    public static final double RAW_CP = 2500;
+    public static final double RAW_CP = dev.concord.sim.flows.Fluid.COAL_GAS.specificHeat(); // the one the pipes carry it at (it was its own 2500)
     /**
      * A heating wall: the most gas its burner passes (kg/s: some 300 kW), its flame's J/K, the W/K
      * between its flame and the oven's walls it's set in, and what lets the air in to its burner (as
