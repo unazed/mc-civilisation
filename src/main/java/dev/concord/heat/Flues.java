@@ -77,6 +77,17 @@ public final class Flues {
         final Map<Long, Boolean> opens = new HashMap<>();
         /** Readings by node and pipe: game hours, Pa, g/s, °C, smoke %. */
         final Map<Long, Readings> readings = new HashMap<>();
+        /** Which tick of the second it's stepped on, counted from heat's (from where it stands, so it keeps it); −1 until asked. */
+        int phase = -1;
+
+        int phase() {
+            if (phase < 0) {
+                long least = Long.MAX_VALUE;
+                for (long c : cells) least = Math.min(least, c);
+                phase = (int) Math.floorMod((least * 0x9E3779B97F4A7C15L) >>> 32, 20L);
+            }
+            return phase;
+        }
     }
 
     /** A level's networks, and what's to be found again. */
@@ -324,10 +335,29 @@ public final class Flues {
         return b.toString();
     }
 
-    /** Steps every network a second, then shows them to whoever holds the gauge; called by Heat before its own step. */
+    /**
+     * Once a second, called by Heat before its own step: the networks looked over (built again where
+     * something changed), then shown to whoever holds the gauge. Their second's flow is worked out by
+     * {@link #spread}, each on its own tick of the second since heat's last step.
+     */
     static void step(ServerLevel level) {
         stepNets(level);
         sendPlumes(level);
+    }
+
+    /**
+     * Every tick (TickSchedule, before heat): the networks whose tick of the second this is are stepped
+     * their second. A network reads its fires as heat's last step left them and what it gives is taken
+     * up by heat's next, so which tick of the second it's stepped on makes no odds to either: all of
+     * them on heat's own tick was 6 to 9 ms of it with twenty fires burning, and 19 at its worst.
+     */
+    public static void spread(ServerLevel level) {
+        Grid g = GRIDS.get(level.dimension());
+        if (g == null || g.nets == null || g.nets.isEmpty()) return;
+        if (Heat.bodies(level).isEmpty() && !hasFeeds(level)) return;
+        int tick = (int) Math.floorMod(level.getGameTime() - dev.concord.TickSchedule.HEAT.offset(), 20L);
+        double hours = level.getGameTime() / 1000.0;
+        for (Net n : List.copyOf(g.nets)) if (n.phase() == tick) stepNet(level, g, n, hours);
     }
 
     /** Players whose client has the visuals addon: they're sent the vents near them each second. */
@@ -443,17 +473,20 @@ public final class Flues {
         if (g.nets == null || level.getGameTime() - g.built > REBUILD) rebuildAll(level, g);
         else if (!g.dirty.isEmpty() || !g.stale.isEmpty()) rebuildChanged(level, g);
         List<Net> nets = g.nets;
-        double hours = level.getGameTime() / 1000.0;
         Set<BlockPos> flued = new HashSet<>();
         for (Net n : nets) flued.addAll(n.fireboxes.values());
         for (BlockPos f : Heat.bodies(level)) {
             if (!flued.contains(f) && level.isLoaded(f) && level.getBlockEntity(f) instanceof FlueFire fb) fb.noFlue();
         }
-        for (Net n : nets) {
+    }
+
+    /** A network's second: its fires set, its gas stepped, what it carried told to its fires, the rooms and the outside. */
+    private static void stepNet(ServerLevel level, Grid g, Net n, double hours) {
+        {
             var net = n.b.net;
             double cp = net.fluid().specificHeat();
             // Any of it unloaded: it waits as it is (asking an unloaded chunk for a block loads it).
-            if (!loaded(level, n)) continue;
+            if (!loaded(level, n)) return;
             boolean gone = false;
             for (var e : n.fireboxes.entrySet()) {
                 if (!(level.getBlockEntity(e.getValue()) instanceof FlueFire fb)) {

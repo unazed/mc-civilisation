@@ -109,6 +109,7 @@ public final class TickSchedule {
             new Step("research", RESEARCH, TickSchedule::research),
             new Step("economy prune", PRUNE, TickSchedule::prune),
             new Step("settlements", EVERY_TICK, TickSchedule::settlements),
+            new Step("flues", EVERY_TICK, dev.concord.heat.Flues::spread),
             new Step("heat", HEAT, dev.concord.heat.Heat::step),
             new Step("liquids", EVERY_TICK, dev.concord.liquid.Liquids::step),
             new Step("engines", EVERY_TICK, dev.concord.steam.Engines::step),
