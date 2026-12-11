@@ -95,7 +95,7 @@ neoForge {
         }
 
         // The tests' world (`gradlew runTestClient`): a clean flat world of its own, made new each launch, to
-        // run a game test in and walk round what it built (`/test run concord:<name>`). The owner's own world
+        // run a game test in and walk round what it built (`/test run <name>`). The owner's own world
         // stays on runClient. Keep it between launches with -PkeepTests.
         testClient {
             client()
