@@ -48,6 +48,7 @@ public record FluidIngredient(String id, long millilitres) {
             if (Fluids.get(c) == null && !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(
                     ResourceLocation.fromNamespaceAndPath(Concord.MODID, c))) out.add(of(c));
         }
+        out.add(of("volatiles")); // what heat drives off a fuel: a fuel's page links it
         return out;
     }
 
@@ -130,7 +131,7 @@ public record FluidIngredient(String id, long millilitres) {
         public void render(GuiGraphics g, FluidIngredient f) {
             int c = FluidTray.colour(f.id());
             Fluid fluid = Fluids.get(f.id());
-            if (fluid == null && !f.id().equals("ammonia")) {
+            if (fluid == null && !f.id().equals("ammonia") && !f.id().equals("volatiles")) {
                 // Something solid carried (silt, smoke): the gases' cloud, thinner, as grains hanging in it.
                 for (int y = 1; y < 15; y++) {
                     for (int x = 1; x < 15; x++) {

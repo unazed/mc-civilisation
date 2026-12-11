@@ -20,7 +20,8 @@ public final class Formulas {
 
     /** Silt is ground gangue, the rock an ore sat in: quartz mostly. Smoke is soot. */
     private static final Map<String, String> CARRIED = Map.of(
-            "salt", "NaCl", "ammonia", "NH₃", "silt", "SiO₂?", "smoke", "C?", "water", "H₂O", "tar", "C₁₀H₈?");
+            "salt", "NaCl", "ammonia", "NH₃", "silt", "SiO₂?", "smoke", "C?", "water", "H₂O", "tar", "C₁₀H₈?",
+            "volatiles", "H₂ + CH₄ + CO?");
 
     private static final Map<String, String> ITEMS = Map.ofEntries(
             Map.entry("concord:hematite", "Fe₂O₃"), Map.entry("concord:magnetite", "Fe₃O₄"), Map.entry("concord:limonite", "FeO(OH)·nH₂O"),

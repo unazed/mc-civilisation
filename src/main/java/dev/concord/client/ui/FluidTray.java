@@ -54,6 +54,7 @@ public final class FluidTray {
             case "brine" -> 0xFF8FA9B8;
             case "tailings", "silt" -> 0xFF8A7A5C;
             case "ammonia" -> 0xFF9FD8E8;
+            case "volatiles" -> 0xFFC8D89A;
             case "smoke" -> 0xFF4A4A4A;
             case "steam" -> 0xFFD8D8D8;
             case "tar" -> 0xFF2A2420;

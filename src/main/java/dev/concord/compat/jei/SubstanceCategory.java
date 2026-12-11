@@ -49,7 +49,15 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
     }
 
     /** A row: its label (a lang key and its argument), and the things in it (FluidIngredients and ItemStacks). */
-    private record Row(Component label, List<Object> things) {
+    private record Row(Component label, List<Object> things, List<String> captions) {
+        Row(Component label, List<Object> things) {
+            this(label, things, null);
+        }
+
+        /** What's written after a thing's slot ("5%"), or null. */
+        String caption(int i) {
+            return captions == null || i >= captions.size() ? null : captions.get(i);
+        }
     }
 
     public static final RecipeType<Substance> TYPE = RecipeType.create(Concord.MODID, "substance", Substance.class);
@@ -142,6 +150,29 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
     private static List<Row> rows(Substance s) {
         List<Row> out = new ArrayList<>();
         List<Recipe> recipes = dev.concord.settlement.Processes.all();
+        if (s.id().equals("volatiles")) out.add(new Row(label("driven_off_as"), List.of(FluidIngredient.of("coal_gas"))));
+        // A fuel: what's in it and what it leaves, each with its share, and the air it burns in.
+        dev.concord.sim.flows.Fuel fuel = s.item() && item(s.id()) != null ? dev.concord.settlement.Fuels.listed(item(s.id())) : null;
+        if (fuel != null) {
+            List<Object> holds = new ArrayList<>();
+            List<String> shares = new ArrayList<>();
+            if (fuel.moisture() > 0) {
+                holds.add(FluidIngredient.of("water"));
+                shares.add(percent(fuel.moisture()) + "%");
+            }
+            if (fuel.volatiles() > 0) {
+                holds.add(FluidIngredient.of("volatiles"));
+                shares.add(percent(fuel.volatiles()) + "%");
+            }
+            Item sulphur = item(Concord.MODID + ":sulfur"), ash = item(Concord.MODID + ":ash");
+            if (fuel.sulphur() > 0 && sulphur != null) {
+                holds.add(new ItemStack(sulphur));
+                shares.add(percent(fuel.sulphur()) + "%");
+            }
+            if (!holds.isEmpty()) out.add(new Row(label("holds"), holds, shares));
+            if (fuel.ash() > 0 && ash != null) out.add(new Row(label("leaves"), List.of(new ItemStack(ash)), List.of(percent(fuel.ash()) + "%")));
+            out.add(new Row(label("burns_in"), List.of(FluidIngredient.of("air")), List.of(label("air_a_kg", figure(fuel.airPerKg())).getString())));
+        }
         if (!s.item()) {
             Fluid f = Fluids.get(s.id());
             if (f != null && !f.carries().isEmpty()) {
@@ -223,8 +254,7 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         dev.concord.sim.flows.Fuel fuel = it == null ? null : dev.concord.settlement.Fuels.listed(it);
         if (fuel != null) {
             out.add(label("fuel_heat", figure(fuel.mjPerKg()), figure(fuel.mass()), figure(fuel.mjPerKg() * fuel.mass())));
-            out.add(label("fuel_lights", Math.round(fuel.ignitionC()), figure(fuel.airPerKg())));
-            out.add(label("fuel_made_of", percent(fuel.moisture()), percent(fuel.volatiles()), percent(fuel.ash()), percent(fuel.sulphur())));
+            out.add(label("fuel_lights", Math.round(fuel.ignitionC())));
         }
         return out;
     }
@@ -257,6 +287,11 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         return f != null && Minecraft.getInstance().font.width(f) > W - 23 ? 22 + LINE : 22;
     }
 
+    /** The room a slot's caption takes after it. */
+    private static int captionWidth(String caption) {
+        return caption == null ? 0 : Minecraft.getInstance().font.width(caption) + 6;
+    }
+
     private static int rowsTop(Substance s) {
         var font = Minecraft.getInstance().font;
         int y = linesTop(s);
@@ -283,12 +318,13 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         int left = slotsX(rows);
         for (Row row : rows) {
             int x = left;
-            for (Object thing : row.things()) {
+            for (int i = 0; i < row.things().size(); i++) {
+                Object thing = row.things().get(i);
                 if (x + 18 > W) break;
                 var slot = builder.addSlot(RecipeIngredientRole.RENDER_ONLY, x + 1, y + 1).setStandardSlotBackground();
                 if (thing instanceof ItemStack stack) slot.addItemStack(stack);
                 else slot.addIngredient(FluidIngredient.TYPE, (FluidIngredient) thing);
-                x += 18;
+                x += 18 + captionWidth(row.caption(i));
             }
             y += ROW;
         }
@@ -316,6 +352,11 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         for (Row row : rows) {
             String label = font.plainSubstrByWidth(row.label().getString(), left - 4);
             g.drawString(font, label, 1, y + 5, TEXT, false);
+            int x = left;
+            for (int i = 0; i < row.things().size() && x + 18 <= W; i++) {
+                if (row.caption(i) != null) g.drawString(font, row.caption(i), x + 20, y + 5, TEXT, false);
+                x += 18 + captionWidth(row.caption(i));
+            }
             y += ROW;
         }
     }
