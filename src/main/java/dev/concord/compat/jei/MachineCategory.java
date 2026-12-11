@@ -148,12 +148,15 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         double[] y = Coking.yields(charge * Coking.COAL_KG, false);
         long cokes = Math.round(y[0] / Coking.COKE_KG);
         out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes)), List.of(line("beehive"))));
-        double raw = y[1] + y[2] + y[3];
-        out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes), fluid("coal_gas", kg(raw) + line("raw").getString())),
-                List.of(line("sealed")), List.of("concord:offtake")));
-        out.add(new Page("concord:condenser", List.of(fluid("coal_gas", kg(raw) + line("raw").getString())),
-                List.of(fluid("coal_gas", kg(y[1])), fluid("tar", kg(y[2])), fluid("water", kg(y[3]) + line("liquor").getString())),
-                List.of(line("condenser"))));
+        // An oven's raw gas is one hot stream: the gas itself with tar, water (as steam) and ammonia in it. Each is named
+        // with its own weight, so what goes into a condenser is plainly what comes out of it, parted.
+        double ammonia = charge * Coking.COAL_KG * Coking.VOLATILES * Coking.shares(false)[1];
+        List<Part> stream = List.of(fluid("coal_gas", kg(y[1])), fluid("tar", kg(y[2])), fluid("water", kg(y[3] - ammonia)),
+                fluid("ammonia", kg(ammonia)));
+        List<Part> sealed = new ArrayList<>(List.of(items(coke, cokes)));
+        sealed.addAll(stream);
+        out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), sealed, List.of(line("sealed")), List.of("concord:offtake")));
+        out.add(new Page("concord:condenser", stream, stream, List.of(line("condenser"))));
         double[] cuts = TarStill.shares(TarStill.DEFAULT_CUTS);
         List<Part> oils = new ArrayList<>();
         for (int i = 0; i < TarStill.CUTS.size(); i++) oils.add(fluid(TarStill.CUTS.get(i), kg(cuts[i] * 100)));
