@@ -57,6 +57,7 @@ optional protection. Numbers are placeholders.
 
 ## Scale and blowdown (the owner's yes, 2026-12-11)
 
+- Scale keeps a flue's heat out too: a flue against the shell passes by the same share as the fire's plate (`Flues`, `BOILER_U` × the scale's).
 - One fact for anything a liquid carries: does it go off with the vapour or stay (`Fluid.boilsOff`,
   from its `Phase`'s data: ammonia goes; salt, silt and anything not named stay). Every evaporator
   asks that, so there's no rule a chemical.
@@ -225,6 +226,8 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   The gas it holds is mixed with what comes (it took the new gas's temperature and shares whole),
   and all that falls is kept (it was cut off at the hotwells' brim; drowned tubes cool nothing, so
   it stops by itself).
+  Its water takes no more than brings it to the boil: short of water the gas goes on hot (the
+  water used to leave at 600 °C).
 - No vacuum: the gas it holds over the outside (`State.gas`, 0.6 m³ a shell) is its pressure, and
   its relief valve lets go past 5 kPa (an offtake stops pushing at 3 kPa, so it flares first).
   The valve never takes the shell below where it shuts (`Condenser.relieved`). It used to let go

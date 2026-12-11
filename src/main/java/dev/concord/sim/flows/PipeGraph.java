@@ -296,6 +296,7 @@ public final class PipeGraph {
             Intake in = e.getValue();
             int n = net.fixed(y(e.getKey()) + 0.5, in.pascals());
             if (in.shares() != null) net.shares(n, in.shares());
+            if (!Double.isNaN(in.kelvin()) && in.kelvin() > 0) net.holdTemperature(n, in.kelvin()); // the water it stands in, as warm as it is there
             node.put(e.getKey(), n);
             out.intake.put(e.getKey(), n);
             out.cellOf.put(n, e.getKey());

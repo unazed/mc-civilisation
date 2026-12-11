@@ -423,6 +423,7 @@ it's in; a machine says what it does to a parcel and takes what comes back, and 
     At 150 °C a kilogram of steam costs 2148 kJ where it cost 2090 (2.8% less steam from the same
     fire; the tables say 2114), and gives the same back condensing. The drum still finds its own
     temperature from its mass and heat (`settle`): that's a vessel's sum, by the phase's rules.
+- An intake's water comes in as warm as it stands there (`PipeGraph.Intake.kelvin`, held on its node; it was read and never used, so it came in at the network's own).
 - Not built: `react` (no two fluids have a rule between them yet). Solids stay items.
 
 ## Silt (2026-12-11)

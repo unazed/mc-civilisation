@@ -18,7 +18,7 @@ public final class GasCooler {
 
     /** Gas side of the tubes (W/m²K: a gas past tubes, helped by the water condensing on them), over Condenser.AREA a shell. */
     public static final double U = 80;
-    private static final double WATER_HEAT = 4186;
+    private static final double WATER_HEAT = 4186, WATER_BOILS = Boiler.BOILS;
 
     /** Raw gas in: kg/s, K, and the shares of it that are tar, ammonia and water vapour. */
     public record In(double kgPerSecond, double kelvin, double tar, double ammonia, double water) {
@@ -69,7 +69,8 @@ public final class GasCooler {
                 double lo = tw, hi = tIn;
                 for (int i = 0; i < 60; i++) {
                     double t = (lo + hi) / 2, q = raw.shed(t).joules(), two = tw + q / cw;
-                    double passes = ua * logMean(tIn - two, t - tw);
+                    // The water takes no more than brings it to the boil: short of water, the gas goes on hot.
+                    double passes = two > WATER_BOILS ? 0 : ua * logMean(tIn - two, t - tw);
                     if (passes >= q) hi = t;
                     else lo = t;
                 }

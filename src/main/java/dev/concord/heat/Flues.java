@@ -508,7 +508,8 @@ public final class Flues {
                 var b = againstBoiler(level, e.getValue());
                 if (b != null) boilers.put(e.getKey(), b);
             }
-            Map<Integer, Double> lost = n.b.walls(node -> boilers.containsKey(node) ? BOILER_U : WALL_U,
+            // Scale on a boiler's plates keeps a flue's heat out of its water as it does a fire's.
+            Map<Integer, Double> lost = n.b.walls(node -> boilers.containsKey(node) ? BOILER_U * boilers.get(node).contact() / Heat.CONTACT : WALL_U,
                     node -> boilers.containsKey(node) ? boilers.get(node).drum().kelvin() : Heat.roomTemperature(level, pos(n.b.cellOf.get(node))));
             long t1 = timing ? System.nanoTime() : 0;
             for (int i = 0; i < SUBSTEPS; i++) n.b.step(1.0 / SUBSTEPS);

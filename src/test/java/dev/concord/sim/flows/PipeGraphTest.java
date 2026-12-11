@@ -45,13 +45,14 @@ class PipeGraphTest {
         Map<Long, PipeGraph.Tank> tanks = Map.of(c(5, 64, 0), new PipeGraph.Tank(64, 4, 0, 288, null));
         Map<Long, Long> cells = new HashMap<>();
         for (int y = 64; y < 68; y++) cells.put(c(5, y, 0), c(5, 64, 0));
-        Map<Long, PipeGraph.Intake> intakes = Map.of(c(0, 64, 0), new PipeGraph.Intake(2 * 9806.65, new double[]{0.035}, 288));
+        Map<Long, PipeGraph.Intake> intakes = Map.of(c(0, 64, 0), new PipeGraph.Intake(2 * 9806.65, new double[]{0.035}, 278));
         PipeGraph.Built b = PipeGraph.build(Fluid.WATER, pipes, tanks, cells, intakes, p -> false, 288);
         int t = b.tank.get(c(5, 64, 0));
         run(b.net, 900);
         // It fills to about the sea's level over the intake (plus the half-block the intake sits above the floor).
         assertTrue(b.net.level(t) > 2.2 && b.net.level(t) < 2.8, "" + b.net.level(t));
         assertEquals(0.035, b.net.share(t, Fluid.WATER.share("salt")), 5e-4); // the pipes' first fresh water dilutes it a hair
+        assertTrue(b.net.temperature(t) < 281, "sea at 5 °C comes in cold, not as warm as the air: " + b.net.temperature(t));
     }
 
     @Test

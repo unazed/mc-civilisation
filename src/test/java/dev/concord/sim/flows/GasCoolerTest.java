@@ -43,7 +43,8 @@ class GasCoolerTest {
     @Test
     void tooLittleWaterWarmsThroughAndLetsTheGasOutHot() {
         GasCooler.Out o = cool(3, 0.05);
-        assertTrue(o.outKelvin()[0] > 60 + C, "water out at " + (o.outKelvin()[0] - C));
+        assertTrue(o.outKelvin()[0] > 60 + C && o.outKelvin()[0] <= 100 + C + 1e-6, "water out at " + (o.outKelvin()[0] - C)); // never past the boil
+        assertEquals(o.watts()[0], 0.05 * 4186 * (o.outKelvin()[0] - (15 + C)), 1e-6);
         assertTrue(o.kelvin() > 60 + C, "gas out at " + (o.kelvin() - C));
     }
 
