@@ -248,6 +248,7 @@ public final class WorkshopWork extends WorkPlan {
         return switch (type) {
             case "quern" -> Works.MILLING;
             case "kneading_trough" -> Works.BAKING;
+            case "washing_table" -> Works.WASHING;
             default -> Works.CARRYING;
         };
     }

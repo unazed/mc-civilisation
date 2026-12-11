@@ -26,6 +26,7 @@ public class TankBlock extends Block implements EntityBlock, Wrenchable {
         java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
         out.add(ConduitBlock.tip("tank", TankBlockEntity.VOLUME * 1000));
         out.add(ConduitBlock.tip("tank_column"));
+        out.add(ConduitBlock.tip("tank_open"));
         for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 

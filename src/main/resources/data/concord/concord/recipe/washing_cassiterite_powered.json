@@ -1,0 +1,29 @@
+{
+  "machine": "concord:washing_table",
+  "inputs": [
+    {
+      "item": "concord:crushed_cassiterite",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "water",
+      "litres": 5
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:tin_concentrate",
+      "count": 0.8
+    },
+    {
+      "item": "concord:wolframite",
+      "count": 0.05
+    }
+  ],
+  "effort": {
+    "kind": "rotation",
+    "amount": 600
+  }
+}

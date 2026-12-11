@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/washing_table"
+    },
+    "facing=east": {
+      "model": "concord:block/washing_table",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/washing_table",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "concord:block/washing_table",
+      "y": 270
+    }
+  }
+}

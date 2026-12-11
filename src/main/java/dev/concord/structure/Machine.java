@@ -44,6 +44,11 @@ public interface Machine {
         return Double.NaN;
     }
 
+    /** Short of a liquid its batch takes, even after filling up from its tanks: it can't start one. */
+    default boolean dry() {
+        return false;
+    }
+
     /** Worked by hand for so many ticks of effort (skill and productivity in), by who. */
     default void work(double ticks, String who) {
     }

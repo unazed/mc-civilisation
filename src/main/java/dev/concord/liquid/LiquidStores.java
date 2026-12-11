@@ -4,6 +4,7 @@ import dev.concord.block.TankBlockEntity;
 import dev.concord.sim.flows.Fluid;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -42,6 +43,35 @@ public final class LiquidStores {
     }
 
     /**
+     * Rain into its open tanks, a second's worth: a water tank set to run over catches what falls on each
+     * of its top blocks the rain reaches (sim/flows/Rain), by the place's rainfall, up to full.
+     */
+    static void rain(ServerLevel level, LiquidNet n) {
+        if (!level.isRaining() || n.columns.isEmpty() || !n.fluid.equals("water")) return;
+        Fluid fluid = Fluids.get(n.fluid);
+        double full = fluid == null ? 1000 : fluid.density() * TankBlockEntity.VOLUME;
+        var net = n.b.net;
+        for (var e : n.columns.entrySet()) {
+            Integer node = n.b.tank.get(e.getKey());
+            BlockPos key = BlockPos.of(e.getKey());
+            if (node == null || !(level.getBlockEntity(key) instanceof TankBlockEntity t) || !t.overflows()) continue;
+            java.util.Map<Long, BlockPos> tops = new java.util.HashMap<>();
+            for (BlockPos p : e.getValue()) tops.merge(ChunkPos.asLong(p.getX(), p.getZ()), p, (a, b) -> a.getY() >= b.getY() ? a : b);
+            int open = 0;
+            for (BlockPos p : tops.values()) if (level.isRainingAt(p.above())) open++;
+            if (open == 0) continue;
+            double held = net.mass(node);
+            double add = dev.concord.sim.flows.Rain.caught(open, dev.concord.settlement.Soils.climate(level, key).rainfall(), 1, full * e.getValue().size() - held);
+            if (add <= 0) continue;
+            double[] sh = new double[fluid == null ? 1 : fluid.shares()];
+            for (int i = 0; i < sh.length; i++) sh[i] = net.share(node, i);
+            net.shares(node, dev.concord.sim.flows.Rain.thinned(sh, held, add));
+            net.temperature(node, dev.concord.sim.flows.Rain.mixed(held, net.temperature(node), add, dev.concord.heat.Heat.ambient(level, key)));
+            net.mass(node, held + add);
+        }
+    }
+
+    /**
      * Takes a share of the water in the channel run a block is part of, for a plot it waters (kg; 0 if
      * it's dry or fed by nothing). Each plot taking a small share as its turn comes, a run settles
      * holding what it's fed over about a minute, and its plots get what it's fed between them.
@@ -65,13 +95,18 @@ public final class LiquidStores {
      */
     public static double freshIn(ServerLevel level, Collection<BlockPos> tanks, double fresh) {
         double kg = 0;
-        for (int[] at : freshNodes(level, tanks, fresh)) kg += Liquids.nets(level).get(at[0]).b.net.mass(at[1]);
+        for (int[] at : nodes(level, tanks, "water", fresh)) kg += Liquids.nets(level).get(at[0]).b.net.mass(at[1]);
         return kg;
     }
 
     /** Takes so much fresh water from those columns, from each by what it holds; what came (kg). */
     public static double drawFresh(ServerLevel level, Collection<BlockPos> tanks, double fresh, double kg) {
-        List<int[]> nodes = freshNodes(level, tanks, fresh);
+        return draw(level, tanks, "water", fresh, kg);
+    }
+
+    /** Takes so much of a fluid from those columns (water: with no more salt than `fresh`), from each by what it holds; what came (kg). */
+    public static double draw(ServerLevel level, Collection<BlockPos> tanks, String fluid, double fresh, double kg) {
+        List<int[]> nodes = nodes(level, tanks, fluid, fresh);
         double held = 0;
         for (int[] at : nodes) held += Liquids.nets(level).get(at[0]).b.net.mass(at[1]);
         double share = held <= 0 ? 0 : Math.min(1, Math.max(0, kg) / held);
@@ -83,8 +118,53 @@ public final class LiquidStores {
         return held * share;
     }
 
-    /** The fresh-water tank columns among some blocks, each once: its network's place in the list and its node. */
-    private static List<int[]> freshNodes(ServerLevel level, Collection<BlockPos> tanks, double fresh) {
+    /**
+     * Takes so much water from those columns whatever salt it carries, from each by what it holds:
+     * what came (kg) and the salt in it (kg).
+     */
+    public static double[] drawBrine(ServerLevel level, Collection<BlockPos> tanks, double kg) {
+        List<int[]> nodes = nodes(level, tanks, "water", 1);
+        double held = 0;
+        for (int[] at : nodes) held += Liquids.nets(level).get(at[0]).b.net.mass(at[1]);
+        double share = held <= 0 ? 0 : Math.min(1, Math.max(0, kg) / held);
+        if (share <= 0) return new double[]{0, 0};
+        Fluid f = Fluids.get("water");
+        int salt = f == null ? -1 : f.share("salt");
+        double salty = 0;
+        for (int[] at : nodes) {
+            var net = Liquids.nets(level).get(at[0]).b.net;
+            double took = net.mass(at[1]) * share;
+            if (salt >= 0) salty += took * net.share(at[1], salt);
+            net.mass(at[1], net.mass(at[1]) - took);
+        }
+        return new double[]{held * share, salty};
+    }
+
+    /**
+     * Pours fresh water into the tank column a block is part of, as far as it has room: what went in
+     * (kg). What the tank carries thins by it. A tank of another liquid, or none, takes nothing.
+     */
+    public static double pourFresh(ServerLevel level, BlockPos tank, double kg, double kelvin) {
+        for (LiquidNet n : Liquids.nets(level)) {
+            Integer node = n.tankNode(tank);
+            if (node == null) continue;
+            if (!n.fluid.equals("water")) return 0;
+            List<BlockPos> cells = n.columns.get(n.b.cellOf.get(node));
+            var net = n.b.net;
+            double held = net.mass(node), add = Math.max(0, Math.min(kg, 1000 * TankBlockEntity.VOLUME * cells.size() - held));
+            if (add <= 0) return 0;
+            double[] sh = new double[Fluid.WATER.shares()];
+            for (int i = 0; i < sh.length; i++) sh[i] = net.share(node, i);
+            net.shares(node, dev.concord.sim.flows.Rain.thinned(sh, held, add));
+            net.temperature(node, dev.concord.sim.flows.Rain.mixed(held, net.temperature(node), add, kelvin));
+            net.mass(node, held + add);
+            return add;
+        }
+        return 0;
+    }
+
+    /** The tank columns of a fluid among some blocks (water: with no more salt than `fresh`), each once: its network's place in the list and its node. */
+    private static List<int[]> nodes(ServerLevel level, Collection<BlockPos> tanks, String fluid, double fresh) {
         List<int[]> out = new ArrayList<>();
         List<LiquidNet> nets = Liquids.nets(level);
         Set<Long> seen = new HashSet<>();
@@ -93,9 +173,9 @@ public final class LiquidStores {
                 LiquidNet n = nets.get(i);
                 Integer node = n.tankNode(p);
                 if (node == null) continue;
-                if (seen.add((long) i << 32 | node) && n.fluid.equals("water")) {
+                if (seen.add((long) i << 32 | node) && n.fluid.equals(fluid)) {
                     Fluid f = Fluids.get(n.fluid);
-                    int salt = f == null ? -1 : f.share("salt");
+                    int salt = f == null || !fluid.equals("water") ? -1 : f.share("salt");
                     if (salt < 0 || n.b.net.share(node, salt) <= fresh) out.add(new int[]{i, node});
                 }
                 break;

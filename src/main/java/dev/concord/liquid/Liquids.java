@@ -229,6 +229,7 @@ public final class Liquids {
                 dev.concord.TickSchedule.spent("liquids: solved", t2 - t1);
             }
             if (second) {
+                LiquidStores.rain(level, n);
                 LiquidStores.writeBack(level, n);
                 LiquidSteps.channels(level, n);
                 LiquidReadouts.record(level, n);

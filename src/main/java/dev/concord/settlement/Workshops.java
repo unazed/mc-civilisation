@@ -354,8 +354,8 @@ public final class Workshops {
         }
         List<String> problems = new ArrayList<>(flow.problems());
         for (BlockPos p : at) {
-            if (level.getBlockEntity(p) instanceof dev.concord.block.KneadingTroughBlockEntity t && t.dry()) {
-                problems.add("dry:" + dev.concord.block.KneadingTroughBlockEntity.ID);
+            if (level.getBlockEntity(p) instanceof dev.concord.structure.Machine t && t.dry()) {
+                problems.add("dry:" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()));
                 break;
             }
         }

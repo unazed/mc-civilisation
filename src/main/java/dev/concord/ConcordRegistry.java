@@ -382,6 +382,22 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .noOcclusion()));
 
+    /** A washing table: crushed ore washed to its concentrate under running water, by hand or off a shaft. */
+    public static final DeferredBlock<dev.concord.block.WashingTableBlock> WASHING_TABLE = BLOCKS.register("washing_table",
+            () -> new dev.concord.block.WashingTableBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.0f, 3.0f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()));
+
+    /** A solar still: salty water in from a tank beside it, fresh water out into the tank under it, salt left behind. */
+    public static final DeferredBlock<dev.concord.block.SolarStillBlock> SOLAR_STILL = BLOCKS.register("solar_still",
+            () -> new dev.concord.block.SolarStillBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.5f, 2.0f)
+                    .sound(SoundType.GLASS)
+                    .noOcclusion()));
+
     public static final DeferredBlock<dev.concord.block.FireboxBlock> FIREBOX = BLOCKS.register("firebox",
             () -> new dev.concord.block.FireboxBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_GRAY)
@@ -579,6 +595,8 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> KNEADING_TROUGH_ITEM = ITEMS.registerSimpleBlockItem("kneading_trough", KNEADING_TROUGH);
 
     public static final DeferredItem<BlockItem> STAMP_BATTERY_ITEM = ITEMS.registerSimpleBlockItem("stamp_battery", STAMP_BATTERY);
+    public static final DeferredItem<BlockItem> WASHING_TABLE_ITEM = ITEMS.registerSimpleBlockItem("washing_table", WASHING_TABLE);
+    public static final DeferredItem<BlockItem> SOLAR_STILL_ITEM = ITEMS.registerSimpleBlockItem("solar_still", SOLAR_STILL);
 
     public static final DeferredItem<BlockItem> FIREBOX_ITEM = ITEMS.registerSimpleBlockItem("firebox", FIREBOX);
     public static final DeferredItem<BlockItem> FLUE_SMALL_ITEM = ITEMS.registerSimpleBlockItem("flue_small", FLUE_SMALL);
@@ -693,6 +711,12 @@ public final class ConcordRegistry {
 
     public static final java.util.Map<String, DeferredItem<Item>> CRUSHED = crushed();
 
+    /** Washed cassiterite: what a Washing Table leaves of the crushed ore, for the smelter to come. */
+    public static final DeferredItem<Item> TIN_CONCENTRATE = ITEMS.register("tin_concentrate", () -> new dev.concord.item.MineralItem(new Item.Properties()));
+
+    /** Salt: what a Solar Still's pan is left with, a kilogram an item. */
+    public static final DeferredItem<Item> SALT = ITEMS.registerSimpleItem("salt");
+
     private static java.util.Map<String, DeferredItem<Item>> crushed() {
         java.util.Map<String, DeferredItem<Item>> items = new java.util.LinkedHashMap<>();
         for (String id : CRUSHED_IDS) items.put(id, ITEMS.register(id, () -> new dev.concord.item.MineralItem(new Item.Properties())));
@@ -756,6 +780,7 @@ public final class ConcordRegistry {
                         out.accept(KNEADING_TROUGH_ITEM);
                         out.accept(OVEN_ITEM);
                         out.accept(STAMP_BATTERY_ITEM);
+                        out.accept(WASHING_TABLE_ITEM);
                         out.accept(FIREBOX_ITEM);
                         out.accept(ConcordRegistry.FLUE_SMALL_ITEM);
                         out.accept(ConcordRegistry.FLUE_MEDIUM_ITEM);
@@ -772,6 +797,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.CHECK_VALVE_ITEM);
                         out.accept(ConcordRegistry.STOP_VALVE_ITEM);
                         out.accept(ConcordRegistry.BARREL_STAND_ITEM);
+                        out.accept(ConcordRegistry.SOLAR_STILL_ITEM);
                         out.accept(ConcordRegistry.GASHOLDER_ITEM);
                         out.accept(ConcordRegistry.WELL_ITEM);
                         out.accept(ConcordRegistry.BOILER_ITEM);
@@ -849,6 +875,8 @@ public final class ConcordRegistry {
                         FULL_BARRELS.values().forEach(out::accept);
                         out.accept(FIREBRICK);
                         CRUSHED.values().forEach(out::accept);
+                        out.accept(TIN_CONCENTRATE);
+                        out.accept(SALT);
                     })
                     .build());
 
@@ -884,6 +912,9 @@ public final class ConcordRegistry {
 
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> STAMPS_MENU = MENUS.register("stamp_battery",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.STAMPS, id, inv, extra)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> WASHING_MENU = MENUS.register("washing_table",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.WASHING, id, inv, extra)));
 
     // ---- block entities ----
 
@@ -1001,6 +1032,14 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.GasholderBlockEntity>> GASHOLDER_ENTITY =
             BLOCK_ENTITIES.register("gasholder", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.GasholderBlockEntity::new, GASHOLDER.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.WashingTableBlockEntity>> WASHING_TABLE_ENTITY =
+            BLOCK_ENTITIES.register("washing_table", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.WashingTableBlockEntity::new, WASHING_TABLE.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.SolarStillBlockEntity>> SOLAR_STILL_ENTITY =
+            BLOCK_ENTITIES.register("solar_still", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.SolarStillBlockEntity::new, SOLAR_STILL.get()).build(null));
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BarrelStandBlockEntity>> BARREL_STAND_ENTITY =
             BLOCK_ENTITIES.register("barrel_stand", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder

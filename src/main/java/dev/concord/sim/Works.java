@@ -28,7 +28,9 @@ public final class Works {
     public static final Work CHARRING = new Work("charring", true);
     /** Tar distilling: charging a still, stoking it, turning its run-off at each cut, drawing and breaking out its pitch. */
     public static final Work DISTILLING = new Work("distilling", true);
-    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING);
+    /** Ore dressing: raking crushed ore over a washing table. */
+    public static final Work WASHING = new Work("washing", true);
+    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING);
 
     public static Work of(String id) {
         for (Work w : ALL) if (w.id().equals(id)) return w;

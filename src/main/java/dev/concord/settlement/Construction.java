@@ -77,6 +77,8 @@ public final class Construction {
                     new Cost("minecraft:stone_pickaxe", 1))),
             new Recipe("concord:stamp_battery", List.of(new Cost("#minecraft:logs", 4), new Cost("minecraft:iron_ingot", 6),
                     new Cost("minecraft:cobblestone", 8))),
+            new Recipe("concord:washing_table", List.of(new Cost("#minecraft:planks", 6), new Cost("#minecraft:logs", 2), new Cost("minecraft:iron_ingot", 1))),
+            new Recipe("concord:solar_still", List.of(new Cost("minecraft:glass", 3), new Cost("#minecraft:planks", 4), new Cost("minecraft:clay_ball", 2))),
             new Recipe("concord:thermometer", List.of(new Cost("minecraft:glass_pane", 1), new Cost("minecraft:copper_ingot", 1),
                     new Cost("minecraft:redstone", 1))),
             new Recipe("concord:pressure_gauge", List.of(new Cost("minecraft:copper_ingot", 2), new Cost("minecraft:glass_pane", 1))),
@@ -193,12 +195,12 @@ public final class Construction {
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
             "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:tar_still", "concord:still_worm", "concord:still_receiver", "concord:pitch_bay", "concord:granary", "concord:workshop", "concord:mine"),
-            "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery"),
+            "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery", "concord:washing_table"),
             "heat", List.of("concord:firebox", "concord:gas_burner", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),
             "metals", List.of("concord:pig_iron", "concord:wrought_iron", "concord:lead_ingot", "concord:copper_ingot"),
             "water", List.of("concord:pipe_port", "concord:tank",
-                    "concord:intake", "concord:pump", "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:gasholder", "concord:well", "concord:channel", "concord:pressure_gauge"),
+                    "concord:intake", "concord:pump", "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:solar_still", "concord:gasholder", "concord:well", "concord:channel", "concord:pressure_gauge"),
             "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
                     "concord:fusible_plug", "concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel",
                     "concord:condenser", "concord:condenser_water_box", "concord:hotwell", "concord:steam_trap", "concord:gas_outlet", "concord:tar_tap"),

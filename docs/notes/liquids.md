@@ -98,6 +98,14 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - A tank can be set to run over instead (the wrench on it; `TankBlockEntity.overflows`,
   kept by its key tank, `TankBlock.key`; `PipeGraph.Tank.overflowing`): then it has no float valve, and what it's
   fed past full is lost.
+- **An open tank catches rain** (the owner's call, 2026-12-11: no cistern block, "a tank that's in open
+  mode"): a water tank set to run over gains what falls on each of its top blocks the rain reaches
+  (`level.isRainingAt` over it), once a second (`LiquidStores.rain`, `sim/flows/Rain`, tested): 50 g a
+  second a square metre where the rainfall is 1 (2.5 mm a game hour, 60 L a square metre over a game
+  day of rain), times the place's rainfall (`Soils.climate`), up to full. Rain is fresh, so the tank's
+  salt thins by it, and it comes at the outside's temperature. The dev worlds have no weather cycle:
+  `/weather rain`. Game test: `LiquidTests.anOpenTankCatchesTheRain` (batch "sky": its `@BeforeBatch`
+  sets noon and rain for the sky tests alone).
 - An end in the air spills, one way: it can't draw. So does a pump's outlet with nothing on it.
 - The check valve (`CheckValveBlock`, Plumbing; the owner's ask, 2026-12-06): a swing flap inline in
   a run, `facing` its outlet. Joined as a pump is (`LiquidGraphs.ports`) with nothing driving the
@@ -317,6 +325,27 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   (`Barrels.stack`, `kgIn`), so it doesn't stack with full ones and is for putting back on a stand by hand. Game test:
   `LiquidTests.aBarrelStandFillsAndEmptiesBarrels`.
 
+## The solar still (2026-12-11)
+
+- `SolarStillBlock(Entity)`, Plumbing; rules in `sim/flows/SolarStill` (tested). A square metre of pan
+  under glass, a second at a time: it tops its pan (20 L) up from the water tanks against its four
+  sides, salt and all (`LiquidStores.drawBrine`); the sun moves water from the pan to its distillate
+  (it keeps 10 L); the distillate runs into the tank under it (`LiquidStores.pourFresh`, which thins
+  what that tank carries). No pipes join it: tanks beside and under it do the plumbing.
+- It gives 2 L a game hour at noon in a temperate place, by the sun's height (a sine over the day),
+  the place's warmth (half in the cold to 1.75 in a desert) and the sky: a fifth under rain, nothing
+  by night or with no sky over it (`canSeeSky`: glass passes). About 15 L a day, softened about
+  three times over a real still.
+- The salt stays in the pan. Past what the brine holds (0.36 kg a kg of water) it crusts out, and each
+  kilogram of crust is a salt item (`concord:salt`), up to 64; full and still crusting, it stops
+  ("crusted up") until the salt's taken. Sea water (3.5%) leaves a salt about every 28 L.
+- No screen. Used, it hands over its salt and says how it's doing (pan, % salt, L/h or why not).
+- As a workshop's machine (`solar_salt.json`: no inputs, a salt for 62.3 MJ of heat, its `drive()` the
+  latent heat of what it's giving) its workers haul the salt; the workshop wants a glass roof. The
+  workshop's map doesn't show the water it takes (it isn't the workshop's fresh water).
+- The salt tank and the fresh tank mustn't touch: tanks set against each other are one vessel.
+- Game test: `LiquidTests.aSolarStillGivesFreshWaterFromSeaWater`.
+
 ## Known gaps
 
 - A drained store takes real-world days to refill at these numbers.
@@ -324,7 +353,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - A boiler's feed and steam valves are feeds whose reservoir is held at the drum's pressure each tick
   (`BoilerPorts`; steam.md).
 - Steam networks share these pipes (steam.md: gas junctions, walls condensing).
-- Still to come: cisterns, the solar still, fluid slots in machines, the washing table.
+- Fluid slots in machines are `block/FluidSlot` (workshops.md): the kneading trough's and the washing
+  table's water. Rain doesn't fill channels, and an open tank loses nothing to the sun.
 
 ## Discussed but not built
 

@@ -30,22 +30,19 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
     /** The most water it keeps (L). */
     private static final double WATER_HOLDS = 4;
 
-    private double progress, water;
+    private double progress;
+    private final FluidSlot water = new FluidSlot("water", WATER_HOLDS);
     private String worker = "";
     private long workedAt;
-    /** The tanks it draws from, looked for again every ten seconds. */
-    private java.util.List<BlockPos> tanks = java.util.List.of();
-    private long tanksAt = -1;
-    /** When it last tried to fill up (game time): at most once a second. */
-    private long toppedAt = -1;
 
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int index) {
-            // 0 progress (‰), 1 the water it holds (mL), 2 a batch's (mL).
+            // 0 progress (‰), 1 the water it holds (mL), 2 a batch's (mL), 3 the most it holds (mL).
             return switch (index) {
-                case 1 -> (int) Math.round(water * 1000);
+                case 1 -> (int) Math.round(water.held() * 1000);
                 case 2 -> (int) Math.round(perBatch() * 1000);
+                case 3 -> (int) Math.round(WATER_HOLDS * 1000);
                 default -> (int) Math.round(1000 * progress / spec().time());
             };
         }
@@ -56,7 +53,7 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
 
         @Override
         public int getCount() {
-            return 3;
+            return 4;
         }
     };
 
@@ -79,49 +76,20 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
     }
 
     /** Short of a batch's water, even after filling up: it can't knead. */
+    @Override
     public boolean dry() {
-        double need = perBatch();
-        if (need <= 0) return false;
-        if (water < need - 1e-9 && level instanceof ServerLevel sl) {
-            long now = sl.getGameTime();
-            if (toppedAt < 0 || now < toppedAt || now - toppedAt >= 20) {
-                toppedAt = now;
-                topUp(sl);
-            }
-        }
-        return water < need - 1e-9;
+        return water.shortOf(this, perBatch());
     }
 
     /** The water it holds (L). */
     public double water() {
-        return water;
+        return water.held();
     }
 
     void serverTick() {
         if (!(level instanceof ServerLevel sl)) return;
         if (workshop() == null) work(1, "");
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
-    }
-
-    /** Fills up from the tanks it draws from (fresh water only): when it's short of a batch's. */
-    private void topUp(ServerLevel sl) {
-        if (perBatch() <= 0 || water >= WATER_HOLDS - 0.01) return;
-        long now = sl.getGameTime();
-        if (tanksAt < 0 || now < tanksAt || now - tanksAt >= 200) {
-            tanksAt = now;
-            java.util.Set<BlockPos> found = new java.util.LinkedHashSet<>();
-            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
-                BlockPos q = worldPosition.relative(d);
-                if (sl.isLoaded(q) && sl.getBlockEntity(q) instanceof TankBlockEntity) found.add(q);
-            }
-            BlockPos shop = workshop();
-            if (shop != null) found.addAll(dev.concord.settlement.Workshops.tanks(sl, shop));
-            tanks = java.util.List.copyOf(found);
-        }
-        if (tanks.isEmpty()) return;
-        // Fresh water's a kilogram a litre near enough.
-        water += dev.concord.liquid.LiquidStores.drawFresh(sl, tanks, dev.concord.sim.Thirst.FRESH, WATER_HOLDS - water);
-        setChanged();
     }
 
     // ---- as a workshop machine ----
@@ -170,11 +138,11 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
         Batches.Spec spec = spec();
         var was = new Batches.State(new int[]{count(FLOUR)}, new int[]{count(DOUGH)}, 0, 0, progress);
         // No further than the water lets it: a batch at a time past what it holds.
-        int room = perBatch() <= 0 ? HOLDS : Math.min(HOLDS, count(DOUGH) + (int) Math.floor(water / perBatch() + 1e-9));
+        int room = perBatch() <= 0 ? HOLDS : Math.min(HOLDS, count(DOUGH) + (int) Math.floor(water.held() / perBatch() + 1e-9));
         var now = Batches.run(was, spec, room, ticks, 0);
         int made = now.out()[0] - was.out()[0];
         if (made == 0 && now.progress() == was.progress() && now.in()[0] == was.in()[0]) return;
-        water = Math.max(0, water - made * perBatch());
+        water.use(made * perBatch());
         if (level != null) {
             dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:flour", true, was.in()[0] - now.in()[0]);
             dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:dough", false, made);
@@ -204,14 +172,14 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putDouble("progress", progress);
-        tag.putDouble("water", water);
+        water.save(tag, "water");
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         if (tag.contains("progress")) progress = tag.getDouble("progress");
-        water = tag.getDouble("water");
+        water.load(tag, "water");
         if (tag.contains("worker")) worker = tag.getString("worker");
     }
 

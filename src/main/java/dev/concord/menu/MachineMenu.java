@@ -34,7 +34,7 @@ import java.util.function.Predicate;
  */
 public class MachineMenu extends AbstractContainerMenu {
     /** A quern, an oven or a stamp battery (one in, one out), or a firebox (fuel in, ash out, beside its readings). */
-    public enum Kind { QUERN, TROUGH, OVEN, STAMPS, FIREBOX }
+    public enum Kind { QUERN, TROUGH, OVEN, STAMPS, FIREBOX, WASHING }
 
     /**
      * Where a machine's middle row sits (an oven's flour and fuel either side of it), and the
@@ -102,18 +102,24 @@ public class MachineMenu extends AbstractContainerMenu {
             case TROUGH -> ConcordRegistry.TROUGH_MENU.get();
             case OVEN -> ConcordRegistry.OVEN_MENU.get();
             case STAMPS -> ConcordRegistry.STAMPS_MENU.get();
+            case WASHING -> ConcordRegistry.WASHING_MENU.get();
             case FIREBOX -> ConcordRegistry.FIREBOX_MENU.get();
         };
     }
 
     /** The client's side: opened from what {@link #open} wrote. */
     public MachineMenu(Kind kind, int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
-        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(2),
-                new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.OVEN || kind == Kind.TROUGH ? 3 : 1), null,
-                kind == Kind.STAMPS ? extra.readCollection(java.util.ArrayList::new, b -> b.readUtf()) : List.of());
+        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.WASHING ? 3 : 2),
+                new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.TROUGH || kind == Kind.WASHING ? 4 : kind == Kind.OVEN ? 3 : 1), null,
+                listed(kind) ? extra.readCollection(java.util.ArrayList::new, b -> b.readUtf()) : List.of());
     }
 
-    /** takes: the item ids a stamp battery's input slot takes (its recipes are the server's, so they come with the menu). */
+    /** Whether a kind's input slot takes what its recipes say (sent with the menu) rather than one fixed item. */
+    private static boolean listed(Kind kind) {
+        return kind == Kind.STAMPS || kind == Kind.WASHING;
+    }
+
+    /** takes: the item ids a stamp battery's or a washing table's input slot takes (its recipes are the server's, so they come with the menu). */
     private MachineMenu(Kind kind, int id, Inventory inventory, BlockPos pos, boolean locked, Container slots, ContainerData data,
                         MachineBlockEntity machine, List<String> takes) {
         super(type(kind), id);
@@ -124,13 +130,18 @@ public class MachineMenu extends AbstractContainerMenu {
         this.machine = machine;
         switch (kind) {
             case QUERN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(Items.WHEAT)));
-            case STAMPS -> addSlot(new MachineSlot(slots, 0, 56, middle(kind),
+            case STAMPS, WASHING -> addSlot(new MachineSlot(slots, 0, 56, middle(kind),
                     st -> takes.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString())));
             case TROUGH -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(ConcordRegistry.FLOUR.get())));
             case OVEN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(ConcordRegistry.DOUGH.get())));
             case FIREBOX -> addSlot(new MachineSlot(slots, 0, 17, middle(kind) - 22, st -> dev.concord.settlement.Fuels.burn(st.getItem()) > 0));
         }
         if (kind == Kind.FIREBOX) addSlot(new MachineSlot(slots, 1, 17, middle(kind) + 20, st -> false));
+        else if (kind == Kind.WASHING) {
+            // Its product and its by-product, side by side.
+            addSlot(new MachineSlot(slots, 1, 112, middle(kind), st -> false));
+            addSlot(new MachineSlot(slots, 2, 134, middle(kind), st -> false));
+        }
         else addSlot(new MachineSlot(slots, 1, 116, middle(kind), st -> false));
         machineSlots = this.slots.size();
         if (!locked) {
@@ -164,14 +175,15 @@ public class MachineMenu extends AbstractContainerMenu {
                 return;
             }
         }
-        List<String> takes = kind == Kind.STAMPS ? dev.concord.block.ShaftMachineBlockEntity.takes(dev.concord.block.StampBatteryBlock.MACHINE) : List.of();
+        List<String> takes = kind == Kind.STAMPS ? dev.concord.block.ShaftMachineBlockEntity.takes(dev.concord.block.StampBatteryBlock.MACHINE)
+                : kind == Kind.WASHING ? dev.concord.block.WashingTableBlockEntity.takes() : List.of();
         player.openMenu(new SimpleMenuProvider(
                         (id, inventory, p) -> new MachineMenu(kind, id, inventory, pos, locked, machine.slots(), machine.data(), machine, takes),
                         machine.getBlockState().getBlock().getName()),
                 buf -> {
                     buf.writeBlockPos(pos);
                     buf.writeBoolean(locked);
-                    if (kind == Kind.STAMPS) buf.writeCollection(takes, (o, item) -> o.writeUtf(item));
+                    if (listed(kind)) buf.writeCollection(takes, (o, item) -> o.writeUtf(item));
                 });
     }
 
@@ -188,9 +200,9 @@ public class MachineMenu extends AbstractContainerMenu {
         return locked;
     }
 
-    /** The slot the machine's product comes out of. */
+    /** The slot the machine's product comes out of (drawn large), or null where its outputs are plain slots (a washing table's two). */
     public Slot output() {
-        return slots.get(machineSlots - 1);
+        return kind == Kind.WASHING ? null : slots.get(machineSlots - 1);
     }
 
     public int machineSlots() {
@@ -209,7 +221,7 @@ public class MachineMenu extends AbstractContainerMenu {
         return 0f;
     }
 
-    /** A reading from the machine's data (a trough: 1 its water in mL, 2 a batch's; an oven: 1 °C, 2 its least °C; a firebox: 1 °C, 2 g/h, 3 air in 0.1 g/s, 4 choke %, 5 the direction it heats, 6 lit, 7 what it heats in °C). */
+    /** A reading from the machine's data (a trough or a washing table: 1 its water in mL, 2 a batch's, 3 the most it holds; an oven: 1 °C, 2 its least °C; a firebox: 1 °C, 2 g/h, 3 air in 0.1 g/s, 4 choke %, 5 the direction it heats, 6 lit, 7 what it heats in °C). */
     public int reading(int i) {
         return data.get(i);
     }

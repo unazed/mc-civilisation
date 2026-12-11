@@ -281,4 +281,75 @@ public final class LiquidTests {
             helper.succeed();
         });
     }
+
+    /** A washing table beside a tank washes crushed cassiterite by itself: four concentrates in five, a wolframite in twenty, 5 L an ore. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 1300)
+    public static void aWashingTableWashesOreWithWaterFromATank(GameTestHelper helper) {
+        BlockPos tank = new BlockPos(2, 1, 3), table = new BlockPos(3, 1, 3);
+        Build.tank(helper, tank, 1000);
+        helper.setBlock(table, dev.concord.ConcordRegistry.WASHING_TABLE.get().defaultBlockState());
+        dev.concord.block.WashingTableBlockEntity t = helper.getBlockEntity(table);
+        t.put(new net.minecraft.world.item.ItemStack(dev.concord.ConcordRegistry.CRUSHED.get("crushed_cassiterite").get(), 20));
+        helper.runAfterDelay(1200, () -> {
+            var holds = t.holds();
+            helper.assertTrue(holds.getOrDefault("concord:crushed_cassiterite", 0) == 0, "ore left: " + holds);
+            helper.assertTrue(holds.getOrDefault("concord:tin_concentrate", 0) == 16, "concentrate: " + holds);
+            helper.assertTrue(holds.getOrDefault("concord:wolframite", 0) == 1, "wolframite: " + holds);
+            // 5 L a batch, and what the table keeps in hand (up to 20 L).
+            Build.between(helper, "water drawn (L)", 1000 - Build.water(helper, tank), 99.9, 120.1);
+            helper.succeed();
+        });
+    }
+
+    /** The sky tests' weather: noon, raining (a still works at a fifth under cloud). Set for their batch alone. */
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "sky")
+    public static void rain(net.minecraft.server.level.ServerLevel level) {
+        level.setDayTime(6000);
+        level.setWeatherParameters(0, 6000, true, false);
+    }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "sky")
+    public static void clear(net.minecraft.server.level.ServerLevel level) {
+        level.setWeatherParameters(6000, 0, false, false);
+    }
+
+    /** Under rain a tank set open fills by what falls on its top; one left shut beside it stays empty. (Open to the sky: a test's room is otherwise roofed with barriers, which keep rain off.) */
+    @GameTest(template = Build.ROOM, batch = "sky", skyAccess = true, timeoutTicks = 800)
+    public static void anOpenTankCatchesTheRain(GameTestHelper helper) {
+        BlockPos open = new BlockPos(1, 1, 1), shut = new BlockPos(5, 1, 5);
+        Build.tank(helper, open, 0);
+        Build.tank(helper, shut, 0);
+        ((dev.concord.block.TankBlockEntity) helper.getBlockEntity(open)).overflows(true);
+        dev.concord.liquid.Liquids.changed(helper.getLevel(), helper.absolutePos(open));
+        helper.runAfterDelay(700, () -> {
+            // 50 g a second a square metre where the rainfall is 1, over half a minute of it.
+            Build.between(helper, "rain caught (kg)", Build.water(helper, open), 0.05, 2);
+            Build.between(helper, "rain in the shut tank (kg)", Build.water(helper, shut), 0, 0);
+            helper.succeed();
+        });
+    }
+
+    /** A solar still between a tank of sea water and an empty one under it: its pan fills, salt and all, and fresh water drips below. */
+    @GameTest(template = Build.ROOM, batch = "sky", skyAccess = true, timeoutTicks = 800)
+    public static void aSolarStillGivesFreshWaterFromSeaWater(GameTestHelper helper) {
+        BlockPos sea = new BlockPos(2, 2, 3), still = new BlockPos(3, 2, 3), fresh = new BlockPos(3, 1, 3);
+        Build.tank(helper, fresh, 0);
+        Build.tank(helper, sea, 0);
+        var water = dev.concord.liquid.Fluids.get("water");
+        double[] salty = new double[water.shares()];
+        salty[water.share("salt")] = 0.035;
+        ((dev.concord.block.TankBlockEntity) helper.getBlockEntity(sea)).hold("water", 500, 288.15, salty);
+        dev.concord.liquid.Liquids.changed(helper.getLevel(), helper.absolutePos(sea));
+        helper.setBlock(still, dev.concord.ConcordRegistry.SOLAR_STILL.get().defaultBlockState());
+        helper.runAfterDelay(700, () -> {
+            dev.concord.block.SolarStillBlockEntity s = helper.getBlockEntity(still);
+            Build.between(helper, "sea water drawn (kg)", 500 - Build.water(helper, sea), 19, 23);
+            Build.between(helper, "salt in the pan (kg)", s.pan().salt() + s.pan().crust(), 0.6, 0.8);
+            double given = Build.water(helper, fresh);
+            Build.between(helper, "fresh water given (kg)", given, 0.05, 3);
+            double[] carried = ((dev.concord.block.TankBlockEntity) helper.getBlockEntity(fresh)).shares();
+            Build.between(helper, "salt in the fresh water", carried[water.share("salt")], 0, 0);
+            helper.succeed();
+        });
+    }
 }

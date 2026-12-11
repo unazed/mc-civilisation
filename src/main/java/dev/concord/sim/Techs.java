@@ -102,7 +102,7 @@ public final class Techs {
     private static List<String> plumbing() {
         List<String> out = new java.util.ArrayList<>(dev.concord.sim.flows.PipeMaterial.blocks());
         out.addAll(List.of("concord:pipe_reducer", "concord:pipe_port", "concord:tank", "concord:intake",
-                "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:well", "concord:pressure_gauge"));
+                "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:solar_still", "concord:well", "concord:pressure_gauge"));
         return List.copyOf(out);
     }
 
@@ -143,7 +143,7 @@ public final class Techs {
     /** Stamping: the Stamp Battery, crushing ore off a shaft. */
     public static final Tech STAMPING = new Tech("stamping", List.of("mining", "millwrighting"), 200,
             List.of(new Sample("minecraft:raw_iron", 4), new Sample("minecraft:iron_ingot", 4)),
-            List.of("concord:stamp_battery"));
+            List.of("concord:stamp_battery", "concord:washing_table"));
 
     /** Forestry: the Forester's Lodge, its stands, felling and coppicing (woodwards and coppice woods: medieval, beside farming). */
     public static final Tech FORESTRY = new Tech("forestry", List.of("workbench"), 150,

@@ -1,0 +1,14 @@
+{
+  "machine": "concord:solar_still",
+  "inputs": [],
+  "outputs": [
+    {
+      "item": "concord:salt",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "heat",
+    "amount": 62300000
+  }
+}

@@ -33,14 +33,26 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   0.03 h (`kneading.json`). It holds up to 4 L, filled when it's short of a batch's (at most once a
   second) from fresh water (`Thirst.FRESH`) in tanks against it or in its workshop's working space or
   against that (`Workshops.tanks`, looked for every 10 s); short of a batch's water it doesn't start
-  one. The workshop screen's problems say so ("dry"). Its own screen shows its water in a `FluidTray`
-  (data 1 and 2: held and a batch's, mL), the batch marked, outlined red when short of one.
+  one. That water is a `block/FluidSlot` (the fluid slot any machine can have: a fluid by id, the
+  litres it holds, filled from tanks of it as above; `LiquidStores.draw`), and `Machine.dry()` is how
+  the workshop hears of it. The workshop screen's problems say so ("dry"). Its own screen shows its water in a `FluidTray`
+  (data 1 to 3: held, a batch's and the most it holds, mL), the batch marked, outlined red when short of one.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
   things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.
 - The stamp battery (`StampBatteryBlock`, after Mining): a horizontal camshaft, 750 N·m while
   crushing, shaft only. Six crushing recipes (`crushing_*.json`) and their products
   (`ConcordRegistry.CRUSHED`); its input is the tagged group `#concord:crushables`.
+- The washing table (`WashingTableBlock(Entity)`, with Stamping; the owner's calls, 2026-12-11: by
+  hand or by a shaft, its two outputs side by side): crushed ore raked under running water. By hand
+  (trains washing, `Works.WASHING`) or shaken by a shaft from below as a quern is turned (150 N·m
+  while it washes; never both), a recipe for each (`washing_cassiterite.json`, 0.05 h;
+  `_powered.json`, 600 J): a crushed cassiterite and 5 L of water to 0.8 of a tin concentrate and
+  0.05 of a wolframite. Part items are kept until they make a whole one (`sim/process/Yields`,
+  tested), by the recipe they're on. Three slots (in, product, by-product); its water a FluidSlot of
+  20 L, run off with the waste (runoff as pollution isn't built). Its screen is the machine screen
+  with the tray (`MachineMenu.Kind.WASHING`). Game test: `LiquidTests.aWashingTableWashesOreWithWaterFromATank`.
+- The solar still is a workshop machine that only gives (liquids.md).
 - Standard numbers: 1 wheat to 1 flour, 3 flour to 1 dough, 1 dough to 1 bread (`milling.json`,
   `kneading.json`, `baking.json`; a loaf's labour is its dough's, the dough's its flour and kneading;
   `sim/Baking` holds the reference the tests check against).

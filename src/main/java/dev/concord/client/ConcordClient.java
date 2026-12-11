@@ -114,6 +114,7 @@ public final class ConcordClient {
         event.register(ConcordRegistry.OVEN_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.TROUGH_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.STAMPS_MENU.get(), MachineScreen::new);
+        event.register(ConcordRegistry.WASHING_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.FIREBOX_MENU.get(), MachineScreen::new);
     }
 

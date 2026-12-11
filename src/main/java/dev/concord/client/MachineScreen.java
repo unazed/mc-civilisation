@@ -163,17 +163,14 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         }
     }
 
-    /** What a full trough holds (mL). */
-    private static final int WATER_ML = 4000;
-
-    /** The fluids beside the screen (the FluidTray): a trough's water; none for the rest. */
+    /** The fluids beside the screen (the FluidTray): a trough's or a washing table's water; none for the rest. */
     private java.util.List<dev.concord.client.ui.FluidTray.Entry> fluids() {
-        if (menu.kind() != MachineMenu.Kind.TROUGH) return java.util.List.of();
-        int ml = menu.reading(1), per = menu.reading(2);
+        if (menu.kind() != MachineMenu.Kind.TROUGH && menu.kind() != MachineMenu.Kind.WASHING) return java.util.List.of();
+        int ml = menu.reading(1), per = menu.reading(2), holds = Math.max(1, menu.reading(3));
         java.util.List<Component> tip = per <= 0 ? java.util.List.of()
                 : java.util.List.of(Component.translatable("concord.trough.batches", ml / per, dev.concord.client.ui.FluidTray.litres(per / 1000.0)));
         return java.util.List.of(new dev.concord.client.ui.FluidTray.Entry(Component.translatable("concord.fluid.water"),
-                dev.concord.client.ui.FluidTray.colour("water"), ml / 1000.0, WATER_ML / 1000.0, per / 1000.0, tip));
+                dev.concord.client.ui.FluidTray.colour("water"), ml / 1000.0, holds / 1000.0, per / 1000.0, tip));
     }
 
     /** Where the tray sits, or null with no fluids: beside the panel, which stays centred. */
@@ -227,6 +224,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         String worker = minecraft == null || minecraft.level == null ? "" : switch (minecraft.level.getBlockEntity(menu.pos())) {
             case QuernBlockEntity q -> q.worker();
             case dev.concord.block.KneadingTroughBlockEntity t -> t.worker();
+            case dev.concord.block.WashingTableBlockEntity t -> t.worker();
             case null, default -> "";
         };
         if (!worker.isEmpty()) {

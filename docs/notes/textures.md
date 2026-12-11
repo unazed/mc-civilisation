@@ -161,6 +161,34 @@ changed into `src/main/resources/assets/concord/textures`.
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the 46 minerals, 16 × 16.
 - `tools/textures/crushed.py`: the stamp battery's products.
+- `tools/textures/washing.py`: the washing table and the tin concentrate, with their models, blockstate and item
+  models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
+  - The washing table is built with its low (spill) end north and the blockstate turns north to `facing`. Two
+    dark oak sills (blocks.py's DARKWOOD) along it with a cross sill between, an iron boss (pump.py's iron) in
+    the middle of the floor with a socket under it for the shaft and a crank rod up to the deck; four legs,
+    3 px at the low end and 7 under the launder; an oak beam each side, 1 px wide and stepped in three, its top
+    2 px over the deck as the side rail. The deck is x 2 to 14 in three steps of 4 px along z, their tops at
+    y 7, 8 and 9 (`STEPS`: elements can't lie at so shallow a slope, so the steps are the slope), with a riffle
+    1 px proud across the low edge of the upper two. The launder is across the high end (z 12 to 16, y 9 to
+    13): walls on three sides, a lip toward the deck 1 px lower, and water (barrel.py's blue) level with the
+    lip. The table is 13 px tall at the high end and 9 at the low; x 0 and 15 are empty.
+  - Its six main textures are check_valve.py's kind: the table seen from outside each face (`_spill` north,
+    `_feed` south, `_east`, `_west`, `_top`, `_bottom`), drawn from the boxes (the nearest at each texel, edges
+    lit top left), every face reading vanilla's default uv for where it sits. On top of that: the deck wet
+    (`WET`, oak a fifth of the way to blue) with three streams (`STREAMS`, x 4, 8 and 11) that foam where they
+    land and carry on down the steps', riffles' and lip's north faces; dark ore sand (`ORE`) in the row against
+    each riffle's upstream side and thinning in the next; pale tailings (`TAIL`) trailing off the low step; iron
+    bolts through the beams and the launder's ends.
+  - A face that isn't the nearest thing in its view and has another material over it (a sill's top under the
+    deck, the deck's underside over the sills) reads its own material's plain texture, a tone down:
+    `washing_table_frame`, `_wood` (board joints every 4 px), `_iron`. `face_source` decides, and the script
+    prints which faces those are. Faces flush with the block's edge are culled.
+  - `tin_concentrate` is crushed.py's heap, 12 px wide and 6 tall, in cassiterite's dark browns alone (`CONC`,
+    no quartz), four glints placed by hand.
+  - `check()` asserts the spill end meets `facing` and the launder is opposite in all four states, the height,
+    every texture and uv, nothing green or orange, and the icon clear of the slot's edge. The sheet
+    `_washing.png` has every texture, the table traced from both ends, above, level and below, all four
+    facings, two side by side against a stone block, the item, and the icon beside `crushed_cassiterite`.
 - `tools/textures/gears.py`: the shaft's and cogwheels' flat item icons (their spruce ramp is shared by `rope_drive.py`).
 - `tools/textures/joinery.py`: the joinery tier of the kinetic parts, and its models (rotors, block and item
   models, all written by the script, so copy them too). The rotors copy the plain rotors' tooth bars box for
@@ -344,6 +372,32 @@ changed into `src/main/resources/assets/concord/textures`.
 - `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
+- `tools/textures/solar_still.py`: the solar still and the salt, with the still's model, blockstate and both
+  item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
+  - The still is a basin still, the block's footprint and 10 px tall, with no facing: a pan of oak boards
+    (blocks.py's WOOD) lined with pitch, its low wall north (3 px) and its high wall south (10 px), the west
+    and east walls 3 px with a gable above. The pane is one box 0.5 px thick turned 22.5 degrees about x at
+    [8, 3, 0] (the only shallow angle a model may turn by), rising from the low wall to the high one. Inside,
+    from the north: the gutter of fresh water (z 1 to 3, blue), its lip (z 3 to 4), then brine (z 4 to 15,
+    grey with a little green, kept clear of the inlet's green) with a pale salt crust round its edge and
+    along the lining at the waterline.
+  - Faces read their textures by where they sit: `solar_still_side` (north and south walls, rows heights),
+    `_end` (west and east from outside, north on the left; the east faces read it mirrored), `_inside` (the
+    south wall's lining, its row 6 the bare rail above the pane), `_end_inside`, `_top` (from above),
+    `_bottom`, and `_glass` (the pane: a frame, two glazing bars, three lights, condensation streaks each
+    running down to a bead at the low edge). `_end` and `_end_inside` are cut to the slope (clear above
+    it), each gable being two flat faces, so the model is `minecraft:translucent`, which draws the cut and
+    the glass.
+  - The item is the block model raised 1.5 px in the gui, as it is low. The gui shows the low wall and
+    gutter on the right and the east gable on the left.
+  - `salt` is a low stepped heap of 2 x 2 crystals, white with grey-blue shadows and a few glints, in a
+    grey-blue outline (flour is a sack, so the two tell apart by shape as well).
+  - `check()` asserts the turned model stays in the block and under 10 px, every uv is in its texture and
+    names something written, the glass is translucent, the solid textures have no holes, each gable column
+    is solid up to the cut, and the salt keeps clear of the slot's edge. The script prints the bounds. The
+    sheet `_solar_still.png` has the textures on a chequer, the model traced five ways (its own tracer:
+    blocks.py's with turned elements and faces laid over one another far to near), and the salt on light
+    and dark grounds and beside the flour at 4x, 2x and 1x.
 
 Still vanilla placeholders: the plain kinetic parts (shaft, cogwheels, gearbox, and the plain step-up
 gearbox's casing, which reads the gearbox's textures), flues, the well head, the
