@@ -335,17 +335,13 @@ public final class Beehives {
         if (st.equals("charging")) st = ready(level, top);
         if (!st.equals("ready") && !st.equals("out")) return st.matches("coking|catching|warming|to_seal|too_cold") ? "lit" : st;
         Map<BlockPos, Integer> beds = beds(level, top);
-        List<Box> marks = new ArrayList<>();
-        marks.add(Box.of(top.getX(), top.getY(), top.getZ(), top.getX(), top.getY(), top.getZ()));
         int coal = 0, most = 0;
-        for (Map.Entry<BlockPos, Integer> e : beds.entrySet()) {
-            BlockPos p = e.getKey();
-            marks.add(Box.of(p.getX(), p.getY(), p.getZ(), p.getX(), p.getY(), p.getZ()));
-            coal += e.getValue();
-            most = Math.max(most, e.getValue());
+        for (int n : beds.values()) {
+            coal += n;
+            most = Math.max(most, n);
         }
         String dim = SettlementService.dimensionId(level);
-        data.setMarks(dim, top, marks);
+        Charge.mark(level, data, top, beds.keySet());
         data.setOven(dim, top, data.oven(dim, top).with(most));
         // Coked low only sealed: a beehive burns its gas in its dome, however hot.
         // A fresh charge's books start empty: what a burn raked out by hand piped off isn't this one's.
@@ -539,16 +535,7 @@ public final class Beehives {
 
     /** The coking coal its stockpiles have now, item id to count. */
     public static Map<String, Long> coals(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
-        Map<String, Long> out = new LinkedHashMap<>();
-        for (BlockPos c : Logistics.sourcePlaces(level, data, s, top)) {
-            Stockpile.open(level, c).ifPresent(sp -> {
-                for (dev.concord.network.StockpileViewPayload.Entry e : sp.view().entries()) {
-                    String id = Planting.id(e.item().getItem());
-                    if (e.count() > 0 && COALS.contains(id) && Logistics.provides(level, data, top, c, id)) out.merge(id, e.count(), Long::sum);
-                }
-            });
-        }
-        return out;
+        return Charge.stocked(level, data, s, top, COALS);
     }
 
     /** Lays coal from the stockpiles into a cell of its charge, up to its bed: false if there's none to be had (or no room). */
@@ -585,9 +572,7 @@ public final class Beehives {
 
     /** What it gives: coke, and anything it has rules for. */
     public static List<String> goods(ServerLevel level, ConcordData data, BlockPos top) {
-        java.util.Set<String> out = new java.util.LinkedHashSet<>(List.of(COKE));
-        out.addAll(new java.util.TreeSet<>(data.rulesOf(SettlementService.dimensionId(level), top).keySet()));
-        return new ArrayList<>(out);
+        return Charge.goods(level, data, top, COKE);
     }
 
     /** What it draws: coking coal. */
@@ -674,6 +659,59 @@ public final class Beehives {
         @Override
         public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
             return java.util.Map.of(COALS.get(0), (double) short_(level, data, at));
+        }
+    };
+
+    /** A coke oven's charge, as a collier works it (settlement/Charge). */
+    public static final Charge CHARGE = new Charge() {
+        @Override
+        public java.util.List<net.minecraft.core.BlockPos> ready(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return coked(level, at);
+        }
+
+        @Override
+        public int nextShare(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
+            return Beehives.nextShare(level, at);
+        }
+
+        @Override
+        public java.util.List<net.minecraft.world.item.ItemStack> take(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at, net.minecraft.core.BlockPos cell, double ticks) {
+            return draw(level, s, at, cell, ticks);
+        }
+
+        @Override
+        public java.util.List<net.minecraft.core.BlockPos> missing(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Beehives.missing(level, data, at);
+        }
+
+        @Override
+        public boolean put(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at, net.minecraft.core.BlockPos cell) {
+            return lay(level, data, s, at, cell);
+        }
+
+        @Override
+        public String light(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
+            return Beehives.light(level, data, at);
+        }
+
+        @Override
+        public Access.Destination destination(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
+            return Beehives.destination(level, at);
+        }
+
+        @Override
+        public double reach() {
+            return Kilns.REACH;
+        }
+
+        @Override
+        public String taking() {
+            return "drawing";
+        }
+
+        @Override
+        public String filling() {
+            return "charging";
         }
     };
 }

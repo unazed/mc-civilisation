@@ -176,19 +176,10 @@ public final class Clamps {
         Charring.Scan scan = scan(level, stake);
         if (scan.charge().isEmpty()) return "no_charge";
         if (!scan.sealed()) return "open";
-        Map<String, Integer> kinds = new LinkedHashMap<>();
-        List<Box> marks = new ArrayList<>();
-        marks.add(Box.of(stake.getX(), stake.getY(), stake.getZ(), stake.getX(), stake.getY(), stake.getZ()));
-        for (int[] o : scan.charge()) {
-            BlockPos p = stake.offset(o[0], o[1], o[2]);
-            kinds.merge(Planting.id(level.getBlockState(p).getBlock().asItem()), 1, Integer::sum);
-            marks.add(Box.of(p.getX(), p.getY(), p.getZ(), p.getX(), p.getY(), p.getZ()));
-        }
-        List<String> built = new ArrayList<>(kinds.keySet());
-        built.sort(Comparator.comparingInt((String k) -> -kinds.get(k)));
-        String dim = SettlementService.dimensionId(level);
-        data.setMarks(dim, stake, marks);
-        data.setClamp(dim, stake, c.light(now, scan.charge().size(), List.copyOf(built)));
+        List<BlockPos> cells = new ArrayList<>();
+        for (int[] o : scan.charge()) cells.add(stake.offset(o[0], o[1], o[2]));
+        Charge.mark(level, data, stake, cells);
+        data.setClamp(SettlementService.dimensionId(level), stake, c.light(now, scan.charge().size(), Charge.kinds(level, cells)));
         lit(level, stake, true);
         return null;
     }
@@ -253,18 +244,7 @@ public final class Clamps {
 
     /** The logs a clamp is built of that its stockpiles have now, item id to count. */
     public static Map<String, Long> logs(ServerLevel level, ConcordData data, Settlement s, BlockPos stake) {
-        Map<String, Long> out = new LinkedHashMap<>();
-        List<String> kinds = burn(level, data, stake).kinds();
-        if (kinds.isEmpty()) return out;
-        for (BlockPos c : Logistics.sourcePlaces(level, data, s, stake)) {
-            Stockpile.open(level, c).ifPresent(sp -> {
-                for (dev.concord.network.StockpileViewPayload.Entry e : sp.view().entries()) {
-                    String id = Planting.id(e.item().getItem());
-                    if (e.count() > 0 && kinds.contains(id) && Logistics.provides(level, data, stake, c, id)) out.merge(id, e.count(), Long::sum);
-                }
-            });
-        }
-        return out;
+        return Charge.stocked(level, data, s, stake, burn(level, data, stake).kinds());
     }
 
     /** Stacks a log from the stockpiles into an empty cell of the charge: false if there's none to be had. */
@@ -305,9 +285,7 @@ public final class Clamps {
 
     /** What it gives: charcoal, and anything it has rules for. */
     public static List<String> goods(ServerLevel level, ConcordData data, BlockPos stake) {
-        java.util.Set<String> out = new java.util.LinkedHashSet<>(List.of(CHARCOAL));
-        out.addAll(new java.util.TreeSet<>(data.rulesOf(SettlementService.dimensionId(level), stake).keySet()));
-        return new ArrayList<>(out);
+        return Charge.goods(level, data, stake, CHARCOAL);
     }
 
     /** What it draws: the logs it's built of (none until it was first lit). */
@@ -375,6 +353,55 @@ public final class Clamps {
         public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
             java.util.List<String> in = Clamps.imports(level, data, at);
             return in.isEmpty() ? java.util.Map.of() : java.util.Map.of(in.get(0), (double) missing(level, data, at).size());
+        }
+    };
+
+    /** A clamp's charge, as a collier works it (settlement/Charge). */
+    public static final Charge CHARGE = new Charge() {
+        @Override
+        public java.util.List<net.minecraft.core.BlockPos> ready(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return charred(level, data, at);
+        }
+
+        @Override
+        public java.util.List<net.minecraft.world.item.ItemStack> take(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at, net.minecraft.core.BlockPos cell, double ticks) {
+            return open(level, data, s, at, cell, ticks);
+        }
+
+        @Override
+        public java.util.List<net.minecraft.core.BlockPos> missing(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return Clamps.missing(level, data, at);
+        }
+
+        @Override
+        public boolean put(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at, net.minecraft.core.BlockPos cell) {
+            return stack(level, data, s, at, cell);
+        }
+
+        @Override
+        public String light(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
+            return Clamps.light(level, data, s, at);
+        }
+
+        @Override
+        public Access.Destination destination(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
+            return Clamps.destination(level, at);
+        }
+
+        @Override
+        public boolean burning(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
+            return burn(level, data, at).phase(level.getGameTime()) == Charring.Phase.BURNING;
+        }
+
+        @Override
+        public void watch(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at, double ticks) {
+            Clamps.watch(level, data, at, ticks);
+        }
+
+        /** Anywhere round the stack. */
+        @Override
+        public double reach() {
+            return Charring.RADIUS + 3.5;
         }
     };
 }

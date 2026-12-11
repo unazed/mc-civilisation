@@ -20,8 +20,6 @@ import java.util.List;
  * stockpiles where the charge was and light it again. Every visit is from the spots round the stack.
  */
 public final class CollierWork extends WorkPlan {
-    /** How near a body comes to the stake: anywhere round the stack (Clamps.destination). */
-    private static final double REACH = Charring.RADIUS + 3.5;
     /** A watch, before a breather. */
     private static final double WATCH_TICKS = 600;
 
@@ -29,8 +27,8 @@ public final class CollierWork extends WorkPlan {
 
     private Task task;
     private double spent;
-    /** Working a kiln (Kilns), or a beehive oven (Beehives), not a clamp. */
-    private boolean kiln, oven;
+    /** The charge they're working: a clamp's, a kiln's or a coke oven's. What's done to it is the same at each. */
+    private Charge charge = Clamps.CHARGE;
 
     @Override
     public Professions.Profession profession() {
@@ -50,11 +48,11 @@ public final class CollierWork extends WorkPlan {
     protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos clamp) {
         spent = 0;
         task = null;
-        kiln = Kilns.isKiln(level, clamp);
-        oven = Beehives.isOven(level, clamp);
+        Charge of = KindRules.at(level, clamp).charge();
+        charge = of == null ? Clamps.CHARGE : of;
         if (haulOn(level, data, s, v, hands, at)) return true;
-        if (kiln) return pickAtKiln(level, data, s, v, hands, at, clamp);
-        if (oven) return pickAtOven(level, data, s, v, hands, at, clamp);
+        if (charge == Kilns.CHARGE) return pickAtKiln(level, data, s, v, hands, at, clamp);
+        if (charge == Beehives.CHARGE) return pickAtOven(level, data, s, v, hands, at, clamp);
         boolean carrying = hands.carriedCount() > 0;
         Charring.Phase ph = Clamps.burn(level, data, clamp).phase(level.getGameTime());
         boolean lit = ph == Charring.Phase.BURNING || ph == Charring.Phase.COOLING || ph == Charring.Phase.DONE;
@@ -122,7 +120,7 @@ public final class CollierWork extends WorkPlan {
 
     private boolean at(ServerLevel level, BlockPos clamp, Task t) {
         if (skipped(level, clamp)) return wait("unreachable");
-        target = kiln ? Kilns.destination(level, clamp) : oven ? Beehives.destination(level, clamp) : Clamps.destination(level, clamp);
+        target = charge.destination(level, clamp);
         if (target == null) return wait("unreachable");
         task = t;
         return go(t == Task.WATCH ? Step.TEND : Step.WORK);
@@ -133,19 +131,17 @@ public final class CollierWork extends WorkPlan {
         BlockPos clamp = onShiftAt(level, v);
         if (clamp == null || task == null) return NEXT;
         double skill = Math.max(0.25, Techs.skill(v.worked(Professions.COLLIER.work().id())).multiplier);
-        if (kiln) return workKiln(level, data, s, hands, clamp, ticks, skill);
-        if (oven) return workOven(level, data, s, hands, clamp, ticks, skill);
         switch (task) {
             case WATCH -> {
-                if (Clamps.burn(level, data, clamp).phase(level.getGameTime()) != Charring.Phase.BURNING) return NEXT;
+                if (!charge.burning(level, data, clamp)) return NEXT;
                 double used = Math.min(ticks, WATCH_TICKS - spent);
                 if (used <= 0) return BREATHER;
                 spent += used;
-                Clamps.watch(level, data, clamp, used);
+                charge.watch(level, data, clamp, used);
                 return used;
             }
             case LIGHT -> {
-                if (Clamps.light(level, data, s, clamp) == null) hands.gesture();
+                if (charge.light(level, data, s, clamp) == null) hands.gesture();
                 return NEXT;
             }
             case OPEN -> {
@@ -153,9 +149,9 @@ public final class CollierWork extends WorkPlan {
                 double per = Clamps.OPEN_TICKS / skill;
                 while (spent >= per) {
                     spent -= per;
-                    List<BlockPos> left = Clamps.charred(level, data, clamp);
-                    if (left.isEmpty()) return NEXT;
-                    List<ItemStack> got = Clamps.open(level, data, s, clamp, left.get(0), per);
+                    List<BlockPos> left = charge.ready(level, data, clamp);
+                    if (left.isEmpty() || !fits(hands, charge.nextShare(level, clamp))) return NEXT;
+                    List<ItemStack> got = charge.take(level, data, s, clamp, left.get(0), per);
                     if (got != null && !got.isEmpty()) hands.carry(got);
                     hands.gesture();
                     if (full(hands) || left.size() == 1) return NEXT;
@@ -167,110 +163,28 @@ public final class CollierWork extends WorkPlan {
                 double per = Clamps.STACK_TICKS / skill;
                 while (spent >= per) {
                     spent -= per;
-                    List<BlockPos> left = Clamps.missing(level, data, clamp);
-                    if (left.isEmpty() || !Clamps.stack(level, data, s, clamp, left.get(0))) return NEXT;
+                    List<BlockPos> left = charge.missing(level, data, clamp);
+                    if (left.isEmpty() || !charge.put(level, data, s, clamp, left.get(0))) return NEXT;
                     hands.gesture();
                     if (left.size() == 1) return NEXT;
                 }
                 return ticks;
             }
-        }
-        return NEXT;
-    }
-
-    private double workKiln(ServerLevel level, ConcordData data, Settlement s, Carrier hands, BlockPos crown, double ticks, double skill) {
-        switch (task) {
-            case WATCH -> {
-                String st = Kilns.state(level, data, crown);
-                if (!st.equals("drying") && !st.equals("charring")) return NEXT;
-                double used = Math.min(ticks, WATCH_TICKS - spent);
-                if (used <= 0) return BREATHER;
-                spent += used;
-                Kilns.watch(level, crown, used);
-                return used;
-            }
-            case LIGHT -> {
-                if (Kilns.light(level, data, crown) == null) hands.gesture();
-                return NEXT;
-            }
-            case OPEN -> {
-                spent += ticks;
-                double per = Clamps.OPEN_TICKS / skill;
-                while (spent >= per) {
-                    spent -= per;
-                    List<BlockPos> left = Kilns.charred(level, crown);
-                    if (left.isEmpty() || !fits(hands, Kilns.nextShare(level, crown))) return NEXT;
-                    List<ItemStack> got = Kilns.open(level, s, crown, left.get(0), per);
-                    if (got != null && !got.isEmpty()) hands.carry(got);
-                    hands.gesture();
-                    if (full(hands) || left.size() == 1) return NEXT;
-                }
-                return ticks;
-            }
-            case STACK -> {
-                spent += ticks;
-                double per = Clamps.STACK_TICKS / skill;
-                while (spent >= per) {
-                    spent -= per;
-                    List<BlockPos> left = Kilns.missing(level, data, crown);
-                    if (left.isEmpty() || !Kilns.stack(level, data, s, crown, left.get(0))) return NEXT;
-                    hands.gesture();
-                    if (left.size() == 1) return NEXT;
-                }
-                return ticks;
-            }
-        }
-        return NEXT;
-    }
-
-    private double workOven(ServerLevel level, ConcordData data, Settlement s, Carrier hands, BlockPos top, double ticks, double skill) {
-        switch (task) {
+            // An oven's own: quenched with the water at its doors, its doors shut or opened.
             case QUENCH -> {
                 spent += ticks;
                 if (spent < Clamps.OPEN_TICKS / skill) return ticks;
-                Beehives.quench(level, top);
+                Beehives.quench(level, clamp);
                 hands.gesture();
-                return NEXT;
-            }
-            case LIGHT -> {
-                if (Beehives.light(level, data, top) == null) hands.gesture();
                 return NEXT;
             }
             case SEAL, UNSEAL -> {
-                Beehives.doors(level, top, task == Task.UNSEAL);
+                Beehives.doors(level, clamp, task == Task.UNSEAL);
                 hands.gesture();
                 return NEXT;
             }
-            case OPEN -> {
-                spent += ticks;
-                double per = Clamps.OPEN_TICKS / skill;
-                while (spent >= per) {
-                    spent -= per;
-                    List<BlockPos> left = Beehives.coked(level, top);
-                    if (left.isEmpty() || !fits(hands, Beehives.nextShare(level, top))) return NEXT;
-                    List<ItemStack> got = Beehives.draw(level, s, top, left.get(0), per);
-                    if (got != null && !got.isEmpty()) hands.carry(got);
-                    hands.gesture();
-                    if (full(hands) || left.size() == 1) return NEXT;
-                }
-                return ticks;
-            }
-            case STACK -> {
-                spent += ticks;
-                double per = Clamps.STACK_TICKS / skill;
-                while (spent >= per) {
-                    spent -= per;
-                    List<BlockPos> left = Beehives.missing(level, data, top);
-                    if (left.isEmpty() || !Beehives.lay(level, data, s, top, left.get(0))) return NEXT;
-                    hands.gesture();
-                    if (left.size() == 1) return NEXT;
-                }
-                return ticks;
-            }
-            default -> {
-                return NEXT;
-            }
         }
+        return NEXT;
     }
 
     /** opening, stacking, lighting, watching or quenching. */
@@ -278,10 +192,10 @@ public final class CollierWork extends WorkPlan {
     protected String doing(ServerLevel level) {
         if (task == null) return "waiting";
         return switch (task) {
-            case OPEN -> kiln ? "opening_kiln" : oven ? "drawing" : "opening";
-            case STACK -> oven ? "charging" : "stacking";
+            case OPEN -> charge.taking();
+            case STACK -> charge.filling();
             case LIGHT -> "lighting";
-            case WATCH -> kiln ? "tending" : "watching";
+            case WATCH -> charge.watching();
             case QUENCH -> "quenching";
             case SEAL -> "sealing";
             case UNSEAL -> "unsealing";
@@ -290,6 +204,6 @@ public final class CollierWork extends WorkPlan {
 
     @Override
     public double reach() {
-        return hauling() ? super.reach() : kiln || oven ? Kilns.REACH : REACH;
+        return hauling() ? super.reach() : charge.reach();
     }
 }

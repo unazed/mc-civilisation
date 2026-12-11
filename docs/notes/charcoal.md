@@ -41,6 +41,14 @@ charge empty, stack logs from the stockpiles (`STACK_TICKS` ÷ skill; "no logs" 
 sealed and stacked, light it. The earth stays: opening leaves a hollow under it that's stacked
 again. They work from any standable spot within 6 blocks of the stake, nearest first.
 
+What a collier does to a charge is the same at a clamp, a kiln and a coke oven, so each answers
+for its own through `settlement/Charge` (`Clamps.CHARGE`, `Kilns.CHARGE`, `Beehives.CHARGE`, a
+kind's in `KindRules`): the cells ready to take out, taking one, the cells empty, filling one,
+lighting, watching, where to stand. `CollierWork.work` is one loop over that; choosing what to do
+next (`pickAt`, `pickAtKiln`, `pickAtOven`) stays apart, as their burns and states do (a clamp's
+burn is a clock, the others' are fires). `Charge` also has what all three did alike: marking the
+charge's cells, what it's built of, what the stockpiles have of it, a product with its rules.
+
 ## The screen
 
 The top line is the state (burning with a bar and its day, cooling, open to the air at n places with
