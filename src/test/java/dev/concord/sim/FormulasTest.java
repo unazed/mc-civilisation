@@ -11,15 +11,16 @@ class FormulasTest {
     @Test
     void aFluidCarryingThingsAddsTheirs() {
         assertEquals("H₂O", Formulas.mixed("water", List.of()));
-        assertEquals("H₂O + NaCl + SiO₂", Formulas.mixed("water", List.of("salt", "silt")));
-        assertEquals("H₂ + CH₄ + CO + NH₃ + H₂O", Formulas.mixed("coal_gas", List.of("tar", "ammonia", "water")));
-        assertNull(Formulas.mixed("tar", List.of()));
+        assertEquals("H₂O + NaCl + SiO₂?", Formulas.mixed("water", List.of("salt", "silt")));
+        assertEquals("H₂ + CH₄ + CO + NH₃ + H₂O", Formulas.mixed("coal_gas", List.of("ammonia", "water")));
+        assertNull(Formulas.mixed("brine", List.of()));
     }
 
     @Test
-    void aMixtureWithNoHonestFormulaHasNone() {
+    void aMixtureIsMarkedWithAQuery() {
         assertEquals("SnO₂", Formulas.item("concord:cassiterite"));
-        assertNull(Formulas.item("concord:peat"));
-        assertNull(Formulas.fluid("creosote"));
+        assertEquals("C₂H₂O?", Formulas.item("concord:peat"));
+        assertEquals("C₇H₈O?", Formulas.fluid("creosote"));
+        assertNull(Formulas.item("minecraft:stick"));
     }
 }

@@ -288,7 +288,7 @@ public class TarStillScreen extends KitScreen {
             List<Component> tip = new ArrayList<>();
             tip.add(Component.literal(t("tray.cut", Math.round(i == 0 ? TarStill.LOWEST : view.num(14 + i)), Math.round(view.num(15 + i)))).withColor(GREY));
             if (n == 0) tip.add(Component.literal(t("tray.no_receiver")).withColor(RED));
-            out.add(new FluidTray.Entry(Component.translatable("concord.fluid." + f), FluidTray.colour(f), view.num(19 + i) * 1000 / density, cap, 0, tip));
+            out.add(new FluidTray.Entry(Component.translatable("concord.fluid." + f), FluidTray.colour(f), view.num(19 + i) * 1000 / density, cap, 0, FluidTray.formula(f, List.of(), tip)));
         }
         return out;
     }

@@ -346,8 +346,10 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
 - **Formulas** (`sim/Formulas`, tested): fluids, things carried (silt is ground gangue, SiO₂), and
   items by id (minerals, a few made things and vanilla metals). `mixed` joins a fluid's with what it
   carries ("H₂O + NaCl"). Items show theirs in yellow under the name (`ConcordClient.onItemTooltip`),
-  a mineral's only once the colony has read it in full (`ClientState.formulaRead`). Mixtures with no
-  honest formula (tar, creosote, peat, rocks) have none.
+  a mineral's only once the colony has read it in full (`ClientState.formulaRead`; the tests' world
+  starts with every mineral read). A mixture (tar, the oils, coals, rocks, silt) gets its chief part
+  and a "?" for the rest, as GregTech does. Fluid trays' tooltips open with the formula
+  (`FluidTray.formula`), a tank's with what it's carrying on the end.
 
 ## The solar still (2026-12-11)
 

@@ -28,7 +28,7 @@ public final class DevTweaks {
     /**
      * The tests' world (gradlew runTestClient): a player with no colony is given one, so a test's build
      * set down nearby stands in a claim and its screens open. A plank hall is put up six blocks off, a
-     * settlement founded in it, and everything researched.
+     * settlement founded in it, everything researched and every mineral read.
      */
     private static void testGround(Player p) {
         if (!(p instanceof net.minecraft.server.level.ServerPlayer player)) return;
@@ -52,6 +52,8 @@ public final class DevTweaks {
         dev.concord.settlement.SettlementService.found(player, hall, "Tests", "Test ground", java.util.List.of());
         data.colonyOf(player.getUUID()).ifPresent(c -> {
             for (dev.concord.sim.Techs.Tech t : dev.concord.sim.Techs.ALL) dev.concord.settlement.Research.grant(level.getServer(), c, t);
+            for (String m : dev.concord.settlement.Mines.all()) data.readMineral(c, m);
+            dev.concord.settlement.Mines.sendLore(level.getServer(), c);
         });
     }
 

@@ -37,6 +37,16 @@ public final class FluidTray {
     private static final int LABEL = 0x404040, EMPTY = 0xFF8B8B8B, FRAME = 0xFF373737, LIGHT = 0xFFFFFFFF, SHORT = 0xFFB02020,
             TICK = 0xFF202020, PANEL = 0xFFC6C6C6, SHADOW = 0xFF555555;
 
+    /** A tray tooltip's lines with the fluid's formula first (sim/Formulas: with what it's carrying, "H₂O + NaCl"), where it has one. */
+    public static List<Component> formula(String fluid, List<String> carrying, List<Component> tip) {
+        String f = dev.concord.sim.Formulas.mixed(fluid, carrying);
+        if (f == null) return tip;
+        List<Component> out = new ArrayList<>();
+        out.add(Component.literal(f).withStyle(net.minecraft.ChatFormatting.YELLOW));
+        out.addAll(tip);
+        return out;
+    }
+
     /** A fluid's colour by its id. */
     public static int colour(String fluid) {
         return switch (fluid) {
