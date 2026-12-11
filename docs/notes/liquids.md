@@ -346,7 +346,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   carried thing, a mineral or anything with a formula opens its page: name and formula, what it's
   like (a fluid's figures; the deposit families a mineral is found in), then up to five rows of
   slots to click through (carries, carried in, boils or distils to, used at, and a row a machine
-  for what an item is made into and from, out of `Processes.all()`). A mineral not yet read shows
+  for what an item is made into and from, out of `Processes.all()`). A fuel of the fuel table (`Fuels.listed`: every
+  one gets a page) adds its heat, what lights it and what's in it. A mineral not yet read shows
   only itself. Recipes and families are the server's data, so the rows are there in single player
   only until they're sent to clients. Machines' own recipe pages aren't in JEI yet.
 - **Formulas** (`sim/Formulas`, tested): fluids, things carried (silt is ground gangue, SiO₂), and

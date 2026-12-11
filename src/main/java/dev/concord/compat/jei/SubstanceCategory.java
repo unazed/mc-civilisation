@@ -39,7 +39,7 @@ import java.util.Set;
 /**
  * What a thing is, as a JEI page (the owner's design, 2026-12-11): clicking a fluid, something carried
  * in one, or a mineral shows its name and formula, what it's like, and rows of the things it has to do
- * with, each a slot to click through to that thing's own page. A fluid: what it carries, what it
+ * with, each a slot to click through to that thing's own page. A fuel (the fuel table's): its heat, what lights it, what's in it. A fluid: what it carries, what it
  * becomes, where it's used. A mineral or a made thing: the deposits it's found in, what it's made
  * into and from. A mineral the colony hasn't read shows nothing but itself.
  */
@@ -71,6 +71,7 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         List<String> rest = new ArrayList<>(Formulas.items());
         java.util.Collections.sort(rest);
         items.addAll(rest);
+        items.addAll(dev.concord.settlement.Fuels.listed());
         for (String id : items) if (BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(id))) out.add(new Substance(id, true));
         return out;
     }
@@ -217,10 +218,23 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
             families.add(I18n.exists(key) ? I18n.get(key) : id);
         }
         if (!families.isEmpty()) out.add(label("found_in", String.join(", ", families)));
+        // A fuel: what it gives burning, what it takes to light and burn, what's in it.
+        Item it = item(s.id());
+        dev.concord.sim.flows.Fuel fuel = it == null ? null : dev.concord.settlement.Fuels.listed(it);
+        if (fuel != null) {
+            out.add(label("fuel_heat", figure(fuel.mjPerKg()), figure(fuel.mass()), figure(fuel.mjPerKg() * fuel.mass())));
+            out.add(label("fuel_lights", Math.round(fuel.ignitionC()), figure(fuel.airPerKg())));
+            out.add(label("fuel_made_of", percent(fuel.moisture()), percent(fuel.volatiles()), percent(fuel.ash()), percent(fuel.sulphur())));
+        }
         return out;
     }
 
+    private static String percent(double share) {
+        return figure(share * 100);
+    }
+
     static String figure(double v) {
+        if (v == 0) return "0";
         if (v >= 100) return String.valueOf(Math.round(v));
         return new java.math.BigDecimal(v).round(new java.math.MathContext(3)).stripTrailingZeros().toPlainString();
     }

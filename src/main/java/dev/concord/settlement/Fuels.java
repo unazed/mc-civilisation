@@ -56,6 +56,26 @@ public final class Fuels {
         return n.doubleValue();
     }
 
+    /** A fuel's properties from the table alone (the item's own, else a tag it's in); null if it isn't in it. */
+    public static dev.concord.sim.flows.Fuel listed(Item item) {
+        dev.concord.sim.flows.Fuel f = byItem.get(Planting.id(item));
+        if (f != null) return f;
+        for (var e : byTag) if (item.builtInRegistryHolder().is(e.getKey())) return e.getValue();
+        return null;
+    }
+
+    /** Every item the table names, by id: its own entries, then its tags' members. */
+    public static java.util.List<String> listed() {
+        java.util.List<String> out = new java.util.ArrayList<>(new java.util.TreeSet<>(byItem.keySet()));
+        for (var e : byTag) {
+            net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(e.getKey()).forEach(h -> {
+                String id = Planting.id(h.value());
+                if (!out.contains(id)) out.add(id);
+            });
+        }
+        return out;
+    }
+
     /** A fuel's properties: its data (the item's own, else a tag it's in), else from its burn time; null if it doesn't burn. */
     public static dev.concord.sim.flows.Fuel spec(Item item) {
         String id = Planting.id(item);
