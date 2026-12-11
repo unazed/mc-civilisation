@@ -33,7 +33,7 @@ import java.util.Locale;
 /**
  * What the machines make, as JEI pages (the owner's layout, 2026-12-11): what goes in down the left,
  * what comes out down the right, each a slot with its amount beside it (items and fluids alike), then
- * the machine and what a batch costs it. A page a recipe of Processes.all(), a hand recipe and its
+ * the machine (and the parts a page's cycle needs of it, slots under it) and what a batch costs it. A page a recipe of Processes.all(), a hand recipe and its
  * powered twin a page each; and a page each for what the structures worked out in code give of a
  * typical cycle (clamp, kiln, coke ovens, condenser, tar still, boiler), from the same numbers their
  * burns use.
@@ -44,7 +44,10 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
     }
 
     /** A page: the machine's item id, what goes in and comes out, and the lines under them. */
-    public record Page(String machine, List<Part> in, List<Part> out, List<Component> lines) {
+    public record Page(String machine, List<Part> in, List<Part> out, List<Component> lines, List<String> with) {
+        public Page(String machine, List<Part> in, List<Part> out, List<Component> lines) {
+            this(machine, in, out, lines, List.of());
+        }
     }
 
     public static final RecipeType<Page> TYPE = RecipeType.create(Concord.MODID, "machine", Page.class);
@@ -147,7 +150,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes)), List.of(line("beehive"))));
         double raw = y[1] + y[2] + y[3];
         out.add(new Page("concord:beehive_oven", List.of(items(coal, charge)), List.of(items(coke, cokes), fluid("coal_gas", kg(raw) + line("raw").getString())),
-                List.of(line("sealed"))));
+                List.of(line("sealed")), List.of("concord:offtake")));
         out.add(new Page("concord:condenser", List.of(fluid("coal_gas", kg(raw) + line("raw").getString())),
                 List.of(fluid("coal_gas", kg(y[1])), fluid("tar", kg(y[2])), fluid("water", kg(y[3]) + line("liquor").getString())),
                 List.of(line("condenser"))));
@@ -156,7 +159,8 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         for (int i = 0; i < TarStill.CUTS.size(); i++) oils.add(fluid(TarStill.CUTS.get(i), kg(cuts[i] * 100)));
         oils.add(new Part(List.of(new ItemStack(ConcordRegistry.PITCH.get())), kg(cuts[cuts.length - 1] * 100)));
         out.add(new Page("concord:tar_still", List.of(fluid("tar", kg(100))), oils, List.of(line("still"))));
-        out.add(new Page("concord:boiler", List.of(fluid("water", "1 L")), List.of(fluid("steam", "1 kg")), List.of(line("boiler"))));
+        out.add(new Page("concord:boiler", List.of(fluid("water", "1 L")), List.of(fluid("steam", "1 kg")), List.of(line("boiler")),
+                List.of("concord:firebox", "concord:safety_valve")));
         out.removeIf(p -> item(p.machine()) == null);
         return out;
     }
@@ -217,6 +221,12 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         column(builder, page.out(), RecipeIngredientRole.OUTPUT, RIGHT);
         // The machine, so its own pages come up when it's asked what it's used for.
         builder.addSlot(RecipeIngredientRole.CATALYST, 1, foot(page) + 1).setStandardSlotBackground().addItemStack(new ItemStack(item(page.machine())));
+        int y = foot(page) + 1 + ROW;
+        for (String id : page.with()) {
+            if (item(id) == null) continue;
+            builder.addSlot(RecipeIngredientRole.CATALYST, 1, y).setStandardSlotBackground().addItemStack(new ItemStack(item(id)));
+            y += ROW;
+        }
     }
 
     @Override

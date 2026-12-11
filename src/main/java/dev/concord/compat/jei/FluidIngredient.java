@@ -49,10 +49,33 @@ public record FluidIngredient(String id, long millilitres) {
                     ResourceLocation.fromNamespaceAndPath(Concord.MODID, c))) out.add(of(c));
         }
         out.add(of("volatiles")); // what heat drives off a fuel: a fuel's page links it
+        out.add(of("wood_gas")); // wood's volatiles: nothing pipes it, a kiln burns its own
+        for (dev.concord.world.Family f : dev.concord.settlement.Deposits.families()) out.add(family(f.id()));
         return out;
     }
 
+    /** A deposit family as an entry, so a mineral's page can link where it's found. */
+    public static FluidIngredient family(String familyId) {
+        return of("family/" + familyId.replace(':', '/'));
+    }
+
+    /** The deposit family an entry is ("concord:banded_iron"), or null. */
+    public String familyId() {
+        if (!id.startsWith("family/")) return null;
+        String rest = id.substring("family/".length());
+        int cut = rest.indexOf('/');
+        return cut < 0 ? rest : rest.substring(0, cut) + ":" + rest.substring(cut + 1);
+    }
+
+    private static boolean cloud(String id) {
+        return id.equals("ammonia") || id.equals("volatiles") || id.equals("wood_gas");
+    }
+
     public static Component name(String id) {
+        if (id.startsWith("family/")) {
+            String fk = "concord.family." + id.substring("family/".length()).replace('/', '.');
+            return I18n.exists(fk) ? Component.translatable(fk) : Component.literal(id);
+        }
         String key = "concord.fluid." + id;
         if (I18n.exists(key)) return Component.translatable(key);
         String carried = "concord.carried." + id;
@@ -131,7 +154,17 @@ public record FluidIngredient(String id, long millilitres) {
         public void render(GuiGraphics g, FluidIngredient f) {
             int c = FluidTray.colour(f.id());
             Fluid fluid = Fluids.get(f.id());
-            if (fluid == null && !f.id().equals("ammonia") && !f.id().equals("volatiles")) {
+            if (f.id().startsWith("family/")) {
+                // A deposit family: ground in beds, a seam through it.
+                g.fill(1, 1, 15, 15, 0xFF7A7A7A);
+                g.fill(1, 1, 15, 4, 0xFF6B8E4E);
+                g.fill(1, 4, 15, 6, 0xFF8B6B47);
+                g.fill(1, 9, 15, 11, 0xFF5A5A5A);
+                int h = f.id().hashCode();
+                int seam = 0xFF000000 | (0x808080 | h & 0x7F7F7F);
+                g.fill(3, 11, 9, 13, seam);
+                g.fill(8, 12, 13, 14, seam);
+            } else if (fluid == null && !cloud(f.id())) {
                 // Something solid carried (silt, smoke): the gases' cloud, thinner, as grains hanging in it.
                 for (int y = 1; y < 15; y++) {
                     for (int x = 1; x < 15; x++) {

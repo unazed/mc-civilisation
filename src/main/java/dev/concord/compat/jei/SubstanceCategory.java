@@ -41,7 +41,9 @@ import java.util.Set;
  * in one, or a mineral shows its name and formula, what it's like, and rows of the things it has to do
  * with, each a slot to click through to that thing's own page. A fuel (the fuel table's): its heat, what lights it, what's in it. A fluid: what it carries, what it
  * becomes, where it's used. A mineral or a made thing: the deposits it's found in, what it's made
- * into and from. A mineral the colony hasn't read shows nothing but itself.
+ * into and from. A deposit family: its minerals, how deep and how big. Nothing a page names goes
+ * unlinked (the owner's rule), and a row's slots count as uses: asking what a thing is used for
+ * brings every page that names it. A mineral the colony hasn't read shows nothing but itself.
  */
 public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Substance> {
     /** A page's subject: a fluid or carried thing (by FluidIngredient's id), or an item (by its full id). */
@@ -125,6 +127,14 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
         return i != null ? new ItemStack(i) : FluidIngredient.of(what);
     }
 
+    /** The deposit family a page is about, or null. */
+    private static dev.concord.world.Family family(Substance s) {
+        String id = s.item() ? null : FluidIngredient.of(s.id()).familyId();
+        if (id == null) return null;
+        for (dev.concord.world.Family f : dev.concord.settlement.Deposits.families()) if (f.id().equals(id)) return f;
+        return null;
+    }
+
     private static Component label(String key, Object... args) {
         return Component.translatable("concord.jei.substance." + key, args);
     }
@@ -150,7 +160,28 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
     private static List<Row> rows(Substance s) {
         List<Row> out = new ArrayList<>();
         List<Recipe> recipes = dev.concord.settlement.Processes.all();
-        if (s.id().equals("volatiles")) out.add(new Row(label("driven_off_as"), List.of(FluidIngredient.of("coal_gas"))));
+        if (s.id().equals("volatiles")) {
+            out.add(new Row(label("of_coal"), List.of(FluidIngredient.of("coal_gas"))));
+            out.add(new Row(label("of_wood"), List.of(FluidIngredient.of("wood_gas"))));
+        }
+        if (s.id().equals("wood_gas")) out.add(new Row(label("part_of"), List.of(FluidIngredient.of("volatiles"))));
+        dev.concord.world.Family family = family(s);
+        if (family != null) {
+            if (item(family.main()) != null) out.add(new Row(label("chiefly"), List.of(new ItemStack(item(family.main())))));
+            List<Object> with = new ArrayList<>();
+            List<String> shares = new ArrayList<>();
+            family.companions().forEach((m, share) -> {
+                if (item(m) == null) return;
+                with.add(new ItemStack(item(m)));
+                shares.add(percent(share) + "%");
+            });
+            if (!with.isEmpty()) out.add(new Row(label("with"), with, shares));
+        }
+        if (s.item()) {
+            List<Object> found = new ArrayList<>();
+            for (String id : dev.concord.settlement.Mines.familiesOf(s.id())) found.add(FluidIngredient.family(id));
+            if (!found.isEmpty()) out.add(new Row(label("found_in"), found));
+        }
         // A fuel: what's in it and what it leaves, each with its share, and the air it burns in.
         dev.concord.sim.flows.Fuel fuel = s.item() && item(s.id()) != null ? dev.concord.settlement.Fuels.listed(item(s.id())) : null;
         if (fuel != null) {
@@ -233,6 +264,13 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
     /** What it's like, a line each: a fluid's state and weight, where it boils and freezes, its heat and thickness; a mineral's deposits. */
     private static List<Component> lines(Substance s) {
         List<Component> out = new ArrayList<>();
+        dev.concord.world.Family family = family(s);
+        if (family != null) {
+            out.add(label("family_depth", family.depth()[0], family.depth()[1]));
+            out.add(label("family_size", Component.translatable("concord.jei.substance.shape." + family.shape().name().toLowerCase(Locale.ROOT)),
+                    figure(family.size()[0]), figure(family.size()[1])));
+            return out;
+        }
         if (!s.item()) {
             Fluid f = Fluids.get(s.id());
             if (f == null) return out;
@@ -243,12 +281,6 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
             out.add(label("heat_viscosity", figure(f.specificHeat() / 1000), figure(f.viscosity() * 1000)));
             return out;
         }
-        List<String> families = new ArrayList<>();
-        for (String id : dev.concord.settlement.Mines.familiesOf(s.id())) {
-            String key = "concord.family." + id.replace(':', '.');
-            families.add(I18n.exists(key) ? I18n.get(key) : id);
-        }
-        if (!families.isEmpty()) out.add(label("found_in", String.join(", ", families)));
         // A fuel: what it gives burning, what it takes to light and burn, what's in it.
         Item it = item(s.id());
         dev.concord.sim.flows.Fuel fuel = it == null ? null : dev.concord.settlement.Fuels.listed(it);
@@ -321,7 +353,7 @@ public class SubstanceCategory implements IRecipeCategory<SubstanceCategory.Subs
             for (int i = 0; i < row.things().size(); i++) {
                 Object thing = row.things().get(i);
                 if (x + 18 > W) break;
-                var slot = builder.addSlot(RecipeIngredientRole.RENDER_ONLY, x + 1, y + 1).setStandardSlotBackground();
+                var slot = builder.addSlot(RecipeIngredientRole.INPUT, x + 1, y + 1).setStandardSlotBackground();
                 if (thing instanceof ItemStack stack) slot.addItemStack(stack);
                 else slot.addIngredient(FluidIngredient.TYPE, (FluidIngredient) thing);
                 x += 18 + captionWidth(row.caption(i));
