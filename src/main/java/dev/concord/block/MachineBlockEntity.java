@@ -94,6 +94,24 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return slots;
     }
 
+    /** Its fluid slot, or null: a liquid its recipes take, filled from tanks or by a pipe run to it. */
+    public FluidSlot fluidSlot() {
+        return null;
+    }
+
+    /** One with a fluid slot anchors a liquid network, as any feed does. */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide && fluidSlot() != null) dev.concord.liquid.Liquids.add(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide && fluidSlot() != null) dev.concord.liquid.Liquids.remove(level, worldPosition);
+    }
+
     /** What its screen's bars show. */
     public abstract ContainerData data();
 

@@ -34,7 +34,11 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   second) from fresh water (`Thirst.FRESH`) in tanks against it or in its workshop's working space or
   against that (`Workshops.tanks`, looked for every 10 s); short of a batch's water it doesn't start
   one. That water is a `block/FluidSlot` (the fluid slot any machine can have: a fluid by id, the
-  litres it holds, filled from tanks of it as above; `LiquidStores.draw`), and `Machine.dry()` is how
+  litres it holds, filled from tanks of it as above; `LiquidStores.draw`). A pipe run to the machine
+  fills it too (the owner's ask, 2026-12-11, for the same choice as shaft or hand): the machine is a
+  `PipeFeed`, a sink of up to 0.5 kg/s while its slot has room and the pipes carry its fluid (water:
+  fresh), set each tick by `liquid/MachinePorts`; the trough on any side, the washing table on any but
+  underneath. A pipe set against one opens toward it (`PipeBlock.joins`). And `Machine.dry()` is how
   the workshop hears of it. The workshop screen's problems say so ("dry"). Its own screen shows its water in a `FluidTray`
   (data 1 to 3: held, a batch's and the most it holds, mL), the batch marked, outlined red when short of one.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each

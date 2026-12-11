@@ -354,7 +354,7 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   (`BoilerPorts`; steam.md).
 - Steam networks share these pipes (steam.md: gas junctions, walls condensing).
 - Fluid slots in machines are `block/FluidSlot` (workshops.md): the kneading trough's and the washing
-  table's water. Rain doesn't fill channels, and an open tank loses nothing to the sun.
+  table's water, from tanks or piped (`MachinePorts`; game test `LiquidTests.aKneadingTroughFillsFromAPipe`). Rain doesn't fill channels, and an open tank loses nothing to the sun.
 
 ## Discussed but not built
 

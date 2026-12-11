@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * topped up each second, and without a batch's worth it can't start one. On its own it works by
  * itself (as a quern does); in a workshop only while a worker kneads at it.
  */
-public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
+public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine, dev.concord.liquid.PipeFeed {
     public static final int FLOUR = 0, DOUGH = 1;
     public static final String ID = "concord:kneading_trough";
     /** A dough's flour and work if the recipes don't say: three flour in 0.03 h. */
@@ -90,6 +90,24 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
         if (!(level instanceof ServerLevel sl)) return;
         if (workshop() == null) work(1, "");
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
+    }
+
+    // ---- in the pipes ----
+
+    @Override
+    public FluidSlot fluidSlot() {
+        return water;
+    }
+
+    /** Pipes join it on any side: a sink of fresh water while its slot has room (liquid/MachinePorts). */
+    @Override
+    public dev.concord.sim.flows.PipeFlood.At at() {
+        return dev.concord.sim.flows.PipeFlood.At.feed("water", dev.concord.sim.flows.Cells.ALL);
+    }
+
+    @Override
+    public dev.concord.sim.flows.Feed feed() {
+        return new dev.concord.sim.flows.Feed(false, FluidSlot.PIPED, 0, dev.concord.sim.flows.Fluid.AMBIENT, null);
     }
 
     // ---- as a workshop machine ----

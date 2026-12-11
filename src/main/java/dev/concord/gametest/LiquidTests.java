@@ -282,6 +282,24 @@ public final class LiquidTests {
         });
     }
 
+    /** A kneading trough with a pipe run to it from a tank it doesn't touch fills by the pipe: it kneads, and the tank goes down. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 1200)
+    public static void aKneadingTroughFillsFromAPipe(GameTestHelper helper) {
+        BlockPos tank = new BlockPos(1, 2, 3), trough = new BlockPos(3, 1, 3);
+        Build.tank(helper, tank, 1000);
+        Build.pipe(helper, new BlockPos(2, 2, 3), Direction.WEST, Direction.EAST);
+        Build.pipe(helper, new BlockPos(3, 2, 3), Direction.WEST, Direction.DOWN);
+        helper.setBlock(trough, dev.concord.ConcordRegistry.KNEADING_TROUGH.get().defaultBlockState());
+        dev.concord.block.KneadingTroughBlockEntity t = helper.getBlockEntity(trough);
+        t.put(new net.minecraft.world.item.ItemStack(dev.concord.ConcordRegistry.FLOUR.get(), 48));
+        helper.runAfterDelay(1100, () -> {
+            int dough = t.holds().getOrDefault("concord:dough", 0);
+            if (dough < 4) helper.fail("only " + dough + " dough kneaded");
+            Build.between(helper, "water piped (L) for " + dough + " dough", 1000 - Build.water(helper, tank), dough * 0.5 - 0.1, dough * 0.5 + 4.1);
+            helper.succeed();
+        });
+    }
+
     /** A washing table beside a tank washes crushed cassiterite by itself: four concentrates in five, a wolframite in twenty, 5 L an ore. */
     @GameTest(template = Build.ROOM, timeoutTicks = 1300)
     public static void aWashingTableWashesOreWithWaterFromATank(GameTestHelper helper) {

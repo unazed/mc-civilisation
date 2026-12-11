@@ -205,6 +205,7 @@ public final class Liquids {
             ByProductPorts.before(level, n);
             StillPorts.before(level, n);
             BarrelPorts.before(level, n);
+            MachinePorts.before(level, n);
             GasholderPorts.before(level, n);
             SteamWalls.before(level, n);
             LiquidSteps.pump(level, n);
@@ -219,6 +220,7 @@ public final class Liquids {
             ByProductPorts.after(level, n);
             StillPorts.after(level, n);
             BarrelPorts.after(level, n);
+            MachinePorts.after(level, n);
             GasholderPorts.after(level, n);
             // What seeps into each well, less what runs back: water rocking in its pipe isn't drawn.
             // (Every well has a seep: the ground always resists, Aquifer.seep is never 0.)

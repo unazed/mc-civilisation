@@ -13,9 +13,12 @@ import java.util.Set;
  * A machine's fluid slot: a few litres of one fluid its recipes take, kept in the machine. It fills
  * from tanks of that fluid against the machine, or in its workshop's working space or against that
  * (water: fresh only), when it's short of what's asked and at most once a second; the tanks are looked
- * for again every ten seconds. Liquids never come from stockpiles.
+ * for again every ten seconds. A pipe run to the machine fills it too (liquid/MachinePorts: the machine
+ * is a sink on the network while its slot has room). Liquids never come from stockpiles.
  */
 public final class FluidSlot {
+    /** The most a pipe run to a machine pours into its slot (kg/s). */
+    public static final double PIPED = 0.5;
     private final String fluid;
     private final double holds;
     private double held;
@@ -57,6 +60,11 @@ public final class FluidSlot {
     /** So many litres used. */
     public void use(double litres) {
         held = Math.max(0, held - Math.max(0, litres));
+    }
+
+    /** So many litres poured in (by a pipe), as far as it has room. */
+    public void add(double litres) {
+        held = Math.min(holds, held + Math.max(0, litres));
     }
 
     private void topUp(ServerLevel sl, MachineBlockEntity machine) {

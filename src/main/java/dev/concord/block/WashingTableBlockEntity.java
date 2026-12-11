@@ -27,7 +27,7 @@ import java.util.Map;
  * batch's it can't start one. On its own it works by itself; in a workshop only while a worker
  * rakes it, or a shaft shakes it.
  */
-public class WashingTableBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
+public class WashingTableBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine, dev.concord.liquid.PipeFeed {
     public static final int IN = 0, OUT = 1, BY = 2;
     /** How long a worker's name stays up after they last worked it (ticks). */
     private static final long IDLE = 20;
@@ -210,6 +210,24 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         }
         progress = now.progress();
         setChanged();
+    }
+
+    // ---- in the pipes ----
+
+    @Override
+    public FluidSlot fluidSlot() {
+        return water;
+    }
+
+    /** Pipes join it on any side but underneath (its shaft's): a sink of fresh water while its slot has room (liquid/MachinePorts). */
+    @Override
+    public dev.concord.sim.flows.PipeFlood.At at() {
+        return dev.concord.sim.flows.PipeFlood.At.feed("water", dev.concord.sim.flows.Cells.ALL & ~(1 << net.minecraft.core.Direction.DOWN.ordinal()));
+    }
+
+    @Override
+    public dev.concord.sim.flows.Feed feed() {
+        return new dev.concord.sim.flows.Feed(false, FluidSlot.PIPED, 0, dev.concord.sim.flows.Fluid.AMBIENT, null);
     }
 
     // ---- as a workshop machine ----
