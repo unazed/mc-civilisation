@@ -196,7 +196,8 @@ tasks.register('devMods', Sync) {
     preserve {
         include '**'
         exclude 'sodium-*.jar', 'iris-*.jar', 'connected_-*.jar', 'serene-seasons-*.jar', 'glitchcore-*.jar', 'biomes-o-plenty-*.jar',
-                'terrablender-*.jar', 'tectonic-*.jar', 'lithostitched-*.jar', 'sound-physics-remastered-*.jar', 'xaeros-minimap-*.jar'
+                'terrablender-*.jar', 'tectonic-*.jar', 'lithostitched-*.jar', 'sound-physics-remastered-*.jar', 'xaeros-minimap-*.jar',
+                'ambientsounds-*.jar', 'creativecore-*.jar'
     }
 }
 tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
@@ -246,7 +247,7 @@ dependencies {
 
     // The pack the owner plays with, in the dev client only (-Ppack=false leaves it out): terrain
     // (Tectonic, on Lithostitched), biomes (Biomes O' Plenty, on TerraBlender), seasons (Serene
-    // Seasons; both on GlitchCore), sound (Sound Physics Remastered) and a minimap (Xaero's). By version id where a
+    // Seasons; both on GlitchCore), sound (Sound Physics Remastered for how it carries, AmbientSounds for what's heard) and a minimap (Xaero's). By version id where a
     // version number is shared between loaders.
     if (providers.gradleProperty('pack').getOrElse('true') != 'false') {
         devMods "maven.modrinth:serene-seasons:${serene_seasons_version}"
@@ -257,6 +258,8 @@ dependencies {
         devMods "maven.modrinth:lithostitched:cZu4cHY3"           // 1.8.1
         devMods "maven.modrinth:sound-physics-remastered:FzWntP3D" // 1.5.5
         devMods "maven.modrinth:xaeros-minimap:irjR7dHk"          // 26.6.0
+        devMods "maven.modrinth:ambientsounds:pqik1GuX"           // 6.3.12
+        devMods "maven.modrinth:creativecore:7vkRUaIC"            // 2.13.58 (AmbientSounds needs it)
     }
 
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
