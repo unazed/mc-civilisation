@@ -256,6 +256,13 @@ stored for now.
   Cuts (each typed), Pitch, Mode; what's wrong, worst first; a chart of pot and head °C and L/h
   distilled; its stillmen; a tray of the pot and each cut's receivers. Firing (a damper setting) was
   dropped: heat is what its heater gives. Game test: `StillTests`.
+- Coal to pitch in one test (`StillTests.anOvensTarIsDistilledThroughEveryCutDownToPitch`, by hand): the
+  by-product test's oven with three heating walls, its tar tap piped down into a still beside it. Measured
+  2026-12-11: 144 coal gives off its gas for 1700 s and 2.0 kg of tar reaches the tap (the rest is flared
+  with the gas its one main can't take); the pot's run takes 1100 s on planks; cuts 0.06 / 0.20 / 0.20 /
+  0.38 kg and 1.17 kg of pitch. **A lone sealed oven stalls**: its gas stops at about 95% coked (shown as
+  98%), short of `DONE_AT`, its walls cold, still "burning" for good; the test goes by the gas stopping.
+  Open: a gasholder, or the tail's rule.
 
 ## Discussed, not built
 

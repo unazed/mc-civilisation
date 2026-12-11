@@ -110,4 +110,135 @@ public final class StillTests {
                     String.format("%.1f", still.batch().charge), Math.round(burnt[0] * 1000), Math.round(b.temperature() - 273.15), Math.round(c));
         });
     }
+
+    /**
+     * The whole of it, coal to pitch, by hand (nobody comes): the by-product test's oven and condenser,
+     * its tar tap piped along and down into a still's pot beside the oven, the still's worm, a receiver
+     * for each cut and a pitch bay round it. The charge cokes till its gas stops; its tar, held at the tap, is run
+     * into the pot when the cock's opened; the firebox is stoked then and kept in; the run-off is turned
+     * at each cut as the head climbs (the screen's Turn); the pitch is drawn hot into the bay (Draw),
+     * sets, and is broken out. Every cut has something in its receiver, and what went into the pot
+     * came out as distillate and pitch. Logs what it measured ("coal to pitch test ...").
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * 80)
+    public static void anOvensTarIsDistilledThroughEveryCutDownToPitch(GameTestHelper helper) {
+        ByProductTests.build(helper);
+        // Heated as nine beds want (a heating wall to three beds: one alone stalls short of done): two more in
+        // the west wall, the gas main carried on under them, their flues into the first's chimney.
+        Build.pipe(helper, new BlockPos(1, 2, 1), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.DOWN);
+        Build.pipe(helper, new BlockPos(1, 1, 1), net.minecraft.core.Direction.UP, net.minecraft.core.Direction.SOUTH);
+        Build.pipe(helper, new BlockPos(1, 1, 2), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH);
+        Build.pipe(helper, new BlockPos(1, 1, 3), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.UP);
+        Build.pipe(helper, new BlockPos(1, 1, 4), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.UP);
+        helper.setBlock(new BlockPos(1, 2, 3), ConcordRegistry.HEATING_WALL.get().defaultBlockState());
+        helper.setBlock(new BlockPos(1, 2, 4), ConcordRegistry.HEATING_WALL.get().defaultBlockState());
+        Build.flue(helper, new BlockPos(0, 2, 2), net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.UP, net.minecraft.core.Direction.SOUTH);
+        Build.flue(helper, new BlockPos(0, 2, 3), net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH);
+        Build.flue(helper, new BlockPos(0, 2, 4), net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.NORTH);
+        BlockPos pot = new BlockPos(6, 1, 1), fire = pot.below(), bay = pot.north(), worm = pot.south();
+        BlockPos[] receivers = {worm.south(), worm.above(), worm.above(2), worm.above(3)};
+        // The tar's way: from the tap's east side along the front, round the corner and down onto the pot.
+        Build.pipe(helper, new BlockPos(4, 2, 0), net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.EAST);
+        Build.pipe(helper, new BlockPos(5, 2, 0), net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.EAST);
+        Build.pipe(helper, new BlockPos(6, 2, 0), net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.SOUTH);
+        Build.pipe(helper, new BlockPos(6, 2, 1), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.DOWN);
+        helper.setBlock(fire, ConcordRegistry.FIREBOX.get().defaultBlockState());
+        helper.setBlock(pot, ConcordRegistry.TAR_STILL.get().defaultBlockState());
+        helper.setBlock(bay, ConcordRegistry.PITCH_BAY.get().defaultBlockState());
+        helper.setBlock(worm, ConcordRegistry.STILL_WORM.get().defaultBlockState());
+        helper.setBlock(worm.below(), ConcordRegistry.LIQUID_SOURCE.get().defaultBlockState());
+        dev.concord.block.FeedBlockEntity water = helper.getBlockEntity(worm.below());
+        water.set("water", 1.0, 100e3, 15);
+        for (int i = 0; i < receivers.length; i++) {
+            helper.setBlock(receivers[i], ConcordRegistry.STILL_RECEIVER.get().defaultBlockState().setValue(StillReceiverBlock.CUT, i));
+        }
+        var level = helper.getLevel();
+        BlockPos top = helper.absolutePos(ByProductTests.TOP), still = helper.absolutePos(pot);
+        ConcordData data = ConcordData.get(level.getServer());
+        helper.runAfterDelay(60, () -> {
+            dev.concord.block.BeehiveOvenBlockEntity k = helper.getBlockEntity(ByProductTests.TOP);
+            k.warm(dev.concord.sim.Coking.IGNITES + 300);
+            dev.concord.settlement.Beehives.forget(level, top);
+            String why = dev.concord.settlement.Beehives.light(level, data, top);
+            if (why != null) helper.fail("it wouldn't light: " + why);
+        });
+        // 0 coking, 1 charging, 2 running, 3 drawn and setting, 4 done; seconds in each; the charge (kg), the oven's tar (kg), pitch drawn (kg), pitch broken out
+        int[] stage = {0}, quiet = {0};
+        double[] coked = {0};
+        int[] seconds = new int[5];
+        double[] seen = new double[4];
+        helper.onEachTick(() -> {
+            if (level.getGameTime() % 20 != 0 || stage[0] > 3) return;
+            seconds[stage[0]]++;
+            dev.concord.block.BeehiveOvenBlockEntity k = helper.getBlockEntity(ByProductTests.TOP);
+            TarStillBlockEntity t = helper.getBlockEntity(pot);
+            dev.concord.block.FireboxBlockEntity box = helper.getBlockEntity(fire);
+            double[] cuts = dev.concord.settlement.TarStills.cuts(level, still);
+            switch (stage[0]) {
+                case 0 -> {
+                    // The charge's gas has stopped for a minute (coked through, or the last of it too cool to
+                    // give any more): the cock opened on what the tap holds, the firebox stoked.
+                    quiet[0] = k.piped()[0] > 0.5 && k.offtaken() < 1e-3 ? quiet[0] + 1 : 0;
+                    if (k.burn().phase != dev.concord.sim.Coking.Phase.DONE && quiet[0] < 60) return;
+                    seen[1] = k.piped()[0];
+                    coked[0] = k.burn().progress();
+                    t.charge(true);
+                    box.put(new net.minecraft.world.item.ItemStack(Items.OAK_PLANKS, 64));
+                    dev.concord.heat.Flues.changed(level, helper.absolutePos(fire));
+                    stage[0] = 1;
+                }
+                case 1 -> {
+                    if (t.charging()) return;
+                    seen[0] = t.batch().charge;
+                    stage[0] = 2;
+                }
+                case 2 -> {
+                    // The hand at the still: the fire kept in, the run-off turned to the cut the head's in, the pitch drawn at the end.
+                    if (!box.lit() && seconds[2] % 30 == 0) box.put(new net.minecraft.world.item.ItemStack(Items.OAK_PLANKS, 64));
+                    int cut = dev.concord.settlement.TarStills.current(t, cuts);
+                    if (cut != t.runoff()) t.turn(cut);
+                    if (t.ended(cuts[cuts.length - 1])) {
+                        double left = t.batch().left();
+                        if (dev.concord.settlement.TarStills.draw(level, still)) {
+                            seen[2] = left;
+                            stage[0] = 3;
+                        }
+                    }
+                }
+                default -> {
+                    for (var stack : dev.concord.settlement.TarStills.breakOut(level, still, 64)) seen[3] += stack.getCount();
+                    dev.concord.block.PitchBayBlockEntity b = helper.getBlockEntity(bay);
+                    if (seen[3] > 0 && b.hot() < 0.5) stage[0] = 4;
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            TarStillBlockEntity t = helper.getBlockEntity(pot);
+            double[] held = new double[receivers.length];
+            double distilled = 0;
+            for (int i = 0; i < receivers.length; i++) {
+                held[i] = helper.<StillReceiverBlockEntity>getBlockEntity(receivers[i]).held();
+                distilled += held[i];
+            }
+            if (stage[0] < 4) {
+                dev.concord.block.BeehiveOvenBlockEntity k = helper.getBlockEntity(ByProductTests.TOP);
+                helper.fail(String.format("not yet: oven %s %.0f%% at %.0f °C, walls %.0f °C, %d heating walls, raw %.1f g/s; stage %d (coked %d s, charging %d s, running %d s, setting %d s), oven's tar %.2f kg, charged %.2f kg, pot %.0f °C, head %.0f °C, %.1f kW, cuts %.2f %.2f %.2f %.2f kg, spilt %.1f g/s, pitch drawn %.2f kg, broken out %.0f",
+                        k.burn().phase, k.burn().progress() * 100, k.temperature() - 273.15, k.walls() - 273.15, k.heaters(), k.offtaken() * 1000,
+                        stage[0], seconds[0], seconds[1], seconds[2], seconds[3], seen[1], seen[0], t.batch().kelvin - 273.15, t.batch().head(), t.heat() / 1000,
+                        held[0], held[1], held[2], held[3], t.spilt() * 1000, seen[2], seen[3]));
+            }
+            LOG.info("coal to pitch test: {}% coked when its gas stopped; coked in {} s, {} kg of tar off the charge, {} kg run into the pot, run {} s, cuts {} / {} / {} / {} kg, pitch {} kg drawn, {} broken out after {} s",
+                    Math.round(coked[0] * 100), seconds[0], String.format("%.2f", seen[1]), String.format("%.2f", seen[0]), seconds[2],
+                    String.format("%.2f", held[0]), String.format("%.2f", held[1]), String.format("%.2f", held[2]), String.format("%.2f", held[3]),
+                    String.format("%.2f", seen[2]), Math.round(seen[3]), seconds[3]);
+            // The pot got the oven's tar (some stays wetting the pipes), and it all came out again: distillate and pitch.
+            Build.between(helper, "run into the pot, of the oven's tar", seen[0] / seen[1], 0.7, 1.02);
+            Build.between(helper, "distillate and pitch, of the charge", (distilled + seen[2]) / seen[0], 0.9, 1.02);
+            for (int i = 0; i < held.length; i++) {
+                if (held[i] < 0.02) helper.fail("nothing in the receiver for " + dev.concord.sim.TarStill.CUTS.get(i));
+            }
+            // About half a charge is pitch (the boiling curve's end).
+            Build.between(helper, "pitch, of the charge", seen[2] / seen[0], 0.5, 0.65);
+        });
+    }
 }

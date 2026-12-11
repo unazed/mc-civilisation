@@ -32,10 +32,10 @@ public final class ByProductTests {
     }
 
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("concord.gametest");
-    private static final BlockPos TOP = new BlockPos(3, 4, 3), OFFTAKE = new BlockPos(3, 4, 2), HEATER = new BlockPos(1, 2, 2),
-            SHELL = new BlockPos(3, 4, 0), BOX = new BlockPos(4, 4, 0), OUTLET = new BlockPos(2, 4, 0);
+    static final BlockPos TOP = new BlockPos(3, 4, 3), OFFTAKE = new BlockPos(3, 4, 2), HEATER = new BlockPos(1, 2, 2),
+            SHELL = new BlockPos(3, 4, 0), TAP = SHELL.below(2), BOX = new BlockPos(4, 4, 0), OUTLET = new BlockPos(2, 4, 0);
 
-    private static void build(GameTestHelper helper) {
+    static void build(GameTestHelper helper) {
         for (int x = 1; x <= 5; x++) for (int y = 1; y <= 4; y++) for (int z = 1; z <= 5; z++) {
             boolean inside = x >= 2 && x <= 4 && z >= 2 && z <= 4 && y >= 2 && y <= 3;
             helper.setBlock(new BlockPos(x, y, z), !inside ? ConcordRegistry.FIREBRICKS.get().defaultBlockState()
