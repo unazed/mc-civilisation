@@ -13,7 +13,9 @@ plots.
   makes a patch grow 1.5× while its farmer is there by day.
 - Which plots can be walked to (`Farms.findUnreachable`) is looked for 16 at a time and trusted for
   5 minutes; a block placed or broken by a player near the farm, a new marking and opening the Farm
-  screen drop it sooner.
+  screen drop it sooner. A check gone stale, and a farm's first (a world loaded), is carried on a
+  millisecond a tick (`Reaches.tick`, `SlicedSearch`) with the old answer standing, or everything
+  taken as reachable the first time; one dropped on purpose is worked out whole at once.
 - A farmer's order of work (`FarmerWork`, its part of `WorkPlan`): field work (harvest and resow,
   sow), tending, hauling last (hands full or the shift over). With a body or without, the same
   steps (villagers.md). A plot is stood at from `Farms.destination`'s spots (over farmland too);

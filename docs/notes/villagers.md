@@ -49,6 +49,14 @@ Stranded (`Stranded`): every 300 ticks, each on its own tick (spread by id), a b
 day) it's put back at the Hall. A body still within 3 blocks of where it last could walk back from
 isn't asked again for 3000 ticks (a path is the dear part: asking all of them every time was the
 biggest share of the mod's tick with ten settlements); one that moved is asked every time.
+The search is a millisecond a tick (`SlicedSearch`), one body's at a time, its answer a few ticks
+after it was asked for where the body stood then: one that can't get back is the dearest search there is.
+
+Path searches share a tick's allowance (`Access.spare`: the bodies stop starting them once 2 ms has
+gone on searching in a tick, the settlement's pass at 4 ms). Every goal that plans a walk, the idle
+wander (`StrollGoal`: vanilla's, planned no further than the ten blocks it goes, one villager a tick),
+vanilla's re-plan and the day's walking plan ask first and wait a tick when it's spent: a crowd
+setting off starts over a few ticks, not one. Something new that plans a path asks too.
 
 ## Professions and jobs
 

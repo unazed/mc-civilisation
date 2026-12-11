@@ -167,6 +167,47 @@ feature's finished, name its test for the owner to run there.
     server thread to 5.3% (spark). The rest of the pathfinding there is vanilla's: idle strolls and
     paths recomputed (about 36 s of 183 in that run, which was slower all round than the one
     before: compare runs from one sitting).
+  - 2026-12-11, the ticks over 10 ms hunted down (the owner's line: no 10 ms tick from anything of
+    the mod's). Ticks over 10 ms in a game day of each test, before and after (the tar pair is about
+    three days; a third to a half of what's left has a collection of garbage in it or is the autosave):
+
+    | test | before | after | the mod's own doing |
+    | --- | --- | --- | --- |
+    | at work | 82 | 18 | 1 |
+    | ten of 100 | 49 | 12 | 0 |
+    | rough ground | 21 | 8 | 0 |
+    | one of 1,000 | 8 | 6 | 0 |
+    | the tar pair | 53 | 30 | 1 |
+
+    What they were, dearest first, and what was done:
+    - The tests' own harness: vanilla's `GameTestHelper.onEachTick` adds its task once for every tick
+      to the timeout and scans them all each tick, 92% of the server's tick under a ten-hour test.
+      `Build.eachTick` is one listener. Nothing to do with play, but nothing could be measured through it.
+    - Idle wanders (35 to 39% of the slow ticks' time with 64 to 160 bodies): vanilla plans a stroll of
+      ten blocks with the mob's whole reach. `StrollGoal`: planned no further than it goes, one a tick.
+    - Path searches in crowds (a shift starting, the day turning): a tick's searches share an allowance
+      (`Access.spare`: bodies stop at 2 ms spent, the pass at 4), and whoever would start one waits a tick.
+    - A search that can't get there, 10 to 25 ms in one go for a stand-in's: `SlicedSearch`, vanilla's
+      search with our loop, a millisecond a tick, for the stranded check and the reach checks
+      (`Reaches.tick`, the first check of a world loaded included: it was a 50 ms pass of the jobs).
+    - Every flue network on heat's tick (6 to 9 ms, 19 at worst): one a tick (`Flues.spread`, heat.md).
+    - Every settlement sitting down on the tick the hour turns (8 ms for ten): each asks who's due on
+      its own tick of the second. One settlement's sitting is still whole (rationing is across those sat).
+    - Garbage: a liquid network's step made 200 kB a tick (now 40; the thread's 440 to 250), and the
+      autosave copied the whole of the mod's saved tag (`ConcordData.save` hands it over uncopied).
+    - A day's walking plan, three to five searches: only with searching to spare, keeping those done.
+    Left, known: the autosave tick (11 to 25 ms, about a third of it the mod's data, mostly villager
+    records; vanilla's chunks the rest); collections of garbage (rarer, no shorter: 10 to 30 ms); a
+    day's close with a thousand villagers in one settlement (8 to 11 ms, once a day); the first sitting,
+    jobs pass and network builds after a scene is made (code run for the first time); a body's own walk
+    planned to somewhere it can't reach (vanilla's search, up to its whole budget, about 8 ms); and
+    one-offs not caught twice: a flue network's step of 20 ms, a liquids' build of 23, an engines' of 19.
+  - What a slow tick was is in the log: `TickWatch` writes a "slow tick" line for each over 10 ms (when
+    in the second, the 30 s and the autosave's 5 minutes it fell, collections of garbage in it, and each
+    step and timed part over 0.2 ms: `TickSchedule.timed` and `spent` name parts of a step), and counts
+    those where one thing of the mod's took over 10 ms by itself with no collection to blame, after the
+    first 600 ticks. A load test fails past four of those a day (`StressTests.OURS_A_DAY`). Slow ticks
+    alone profiled: `-PstressSpark "-PstressSparkArgs=--only-ticks-over 10 --interval 1"`.
   - `-PstressSpark` (spark in `run/gametest/mods`) profiles each to `run/gametest/config/spark`.
     `tools/profile/profile_report.py html OUT.html PROFILE...` makes a page to read them in a
     browser (set up a local venv first: the script's own help).

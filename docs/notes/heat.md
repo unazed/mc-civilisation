@@ -16,8 +16,17 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   linearised and refined twice; masses are carried exactly. Solved by `Spd` (conjugate gradients).
 - A one-way pipe pushing backwards is shut inside the solve (and gets another round if it shuts in
   the last one), never zeroed afterwards: zeroing left the node behind it at −1 MPa.
-- A warming gas volume's expansion goes into the flow solve as mass put in (`expansion`), or it
-  leaves pressure jumps behind.
+- A gas step is solved by energy, not mass: each pipe's flow is weighed by the temperature it's
+  carried at (`leaving`, the sender's as it'll leave; into a node held at a temperature, a fire, by
+  that), so hot gas let into a small cold volume reads the pressure that pushes it and no more
+  (weighed by mass with the warming a round late, a 5 kPa source read 4.5 MPa: charcoal.md). A node's
+  final temperature is its solved energy over its new mass, kept between the coolest and hottest of
+  what it held and took in. `leftAt(pipe)` is the temperature a pipe's flow left at, for the flue's
+  heat bookkeeping. Open (physics review, 2026-12-11, from reading): that clamp makes or loses heat
+  when it bites and nothing counts how much (it should be idle while a step's turnover is under 1);
+  a count like `spilled` would let a test hold it to nothing.
+- A network's step keeps its working arrays (`ds`, `is`, `bs`, the one `Spd`): 200 kB a tick of
+  garbage otherwise, and a collection is a 10 to 30 ms tick.
 - `ThermalNetwork`: bodies, fixed temperatures, conductances; implicit. Nothing goes under 1 K
   (`FLOOR`): heat taken at a set rate stops at what the body has.
 - `Fluid`: water, air, flue gas, more from data; a fluid lists what it carries. SI units, a block
@@ -96,8 +105,17 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   coal fireboxes under a boiler with no chimney give its water 400 kW. Before (2026-12-04) a
   firebox drew 9 g/s and sat at 450 °C, and a boiler took days to raise steam. Set by `AIR`, the
   grate (`FlueGraph.GRATE_BORE`, `GRATE_LOSS`), the lining, `Fluid.FLUE`'s heat and `Fuel.EXCESS_AIR`.
+- Each flue network is stepped its second on its own tick of the second (`Flues.spread`, the "flues"
+  step, a phase from its lowest cell), not all on heat's: twenty fires on one tick was 6 to 9 ms. A
+  network reads its fires as heat's last step left them and heat's next takes what it gives, once
+  each either way, so the tick makes no odds to the balance (reviewed). Two things it does change: a
+  network is looked over for changes on heat's tick only, so a damper shut mid-second can draw for
+  one step more; and a fire just given a flue is unflued for heat's one step before its network's first.
+- Open (the same review, older than the spreading): what a vent, a mouth or a grate drawing down puts
+  into a room is the last part's flow and temperature times the whole second (`Flues.stepNet`), not
+  `FlueGraph.Built.carried`, which the tests hold to a millionth and nothing in the game calls.
 - A flue network's step is split when its gas would leave a cell faster than the cell holds it
-  (`FluidNetwork.turnover`, `FlueGraph.Built.step`, up to 32 parts): past that the mixing clamps and
+  (`FluidNetwork.turnover`, `FlueGraph.Built.step`, up to 128 parts): past that the mixing clamps and
   heat isn't carried exactly. A damper's loss is set against the grate's and the flue's together:
   half open gives about 87% of the air, a quarter 50%.
 - A gas burner (`block/GasBurnerBlockEntity`, the owner's call 2026-12-10) is a firebox for piped
