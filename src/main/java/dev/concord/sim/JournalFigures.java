@@ -38,6 +38,10 @@ public final class JournalFigures {
         FIGURES.put("clamp.logs.untended", () -> whole(1 / Charring.UNTENDED));
         FIGURES.put("kiln.yield.cool", () -> percent(Kiln.yield(350 + 273.15)));
         FIGURES.put("kiln.yield.hot", () -> percent(Kiln.yield(550 + 273.15)));
+        // Measured by the game tests: a small kiln's burn and a small oven's, and what the oven's coal left as coke.
+        FIGURES.put("kiln.burn", () -> days(measured("kiln.burn.seconds")));
+        FIGURES.put("beehive.burn", () -> days(measured("beehive.burn.seconds")));
+        FIGURES.put("beehive.yield", () -> Double.isNaN(measured("beehive.coke")) ? "?" : percent(measured("beehive.coke") / measured("beehive.coal")));
         // Coke: the coal in a full bed; the heat pitch runs at.
         FIGURES.put("coke.bed", () -> whole(Coking.FULL));
         FIGURES.put("pitch.runs", () -> celsius(TarStill.PITCH_RUNS));
@@ -52,6 +56,35 @@ public final class JournalFigures {
         // A rope drive: its longest span, and the span a rope item strings.
         FIGURES.put("rope.span", () -> whole(dev.concord.sim.kinetics.Rope.MAX_SPAN));
         FIGURES.put("rope.item", () -> whole(dev.concord.sim.kinetics.Rope.PER_ITEM));
+    }
+
+    /** What the game tests last measured (gametest/Measured), read once. */
+    private static java.util.Properties measured;
+
+    private static double measured(String key) {
+        if (measured == null) {
+            java.util.Properties p = new java.util.Properties();
+            try (var in = JournalFigures.class.getResourceAsStream("/assets/concord/journal/measured.properties")) {
+                if (in != null) p.load(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException | RuntimeException e) {
+                // none to quote
+            }
+            measured = p;
+        }
+        try {
+            return Double.parseDouble(measured.getProperty(key, "NaN"));
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    /** A length of time in the game's days (1200 s), to the half day: "half a day", "a day", "1.5 days", "2 days". */
+    static String days(double seconds) {
+        if (Double.isNaN(seconds)) return "?";
+        double halves = Math.max(1, Math.round(seconds / 600));
+        if (halves == 1) return "half a day";
+        if (halves == 2) return "a day";
+        return (halves % 2 == 0 ? String.valueOf((long) (halves / 2)) : String.valueOf(halves / 2)) + " days";
     }
 
     public static boolean has(String name) {

@@ -219,8 +219,10 @@ ends "All N required tests passed". In the game, `/test runall`.
   Its words name a figure, `{kiln.yield.cool}`, worked out in `sim/JournalFigures` from the rule it
   comes from each time it's shown (`Kiln.yield`, `Charring.TENDED`, `Coking.FULL`...). A number that's a
   name or an example and not a measure is written `{=50}`. `JournalTest` fails on a bare digit or an
-  unknown figure in any entry. A duration only a game test measures has no figure: say it in words
-  ("days where a kiln takes one") or add a pure rule that gives it. Numbers spelt as words ("three
+  unknown figure in any entry. What only a game test can measure (a burn's length, a charge's yield) the test records with
+  `gametest/Measured.record`, into `assets/concord/journal/measured.properties` (committed: a build with
+  no test run quotes the last figures); `JournalFigures` reads it (`kiln.burn`, `beehive.burn`,
+  `beehive.yield`). So after a change to a burn, run the game tests and commit the file. Numbers spelt as words ("three
   heating walls") slip the test: keep those to advice that follows from a shape, not a tuned constant.
 - "Show structure" opens the entry's example in the full view (`StructureScreen`). No link to the tech
   (the owner wasn't sure of one).

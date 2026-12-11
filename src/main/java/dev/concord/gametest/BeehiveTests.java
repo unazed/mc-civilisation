@@ -68,6 +68,9 @@ public final class BeehiveTests {
             }
             if (b.phase != Coking.Phase.DONE) helper.fail("not done yet: " + b.phase + " at " + Math.round(k.temperature() - 273.15) + " °C");
             int items = b.items();
+            Measured.record("beehive.burn.seconds", second[0]);
+            Measured.record("beehive.coal", 144);
+            Measured.record("beehive.coke", items);
             LOG.info("beehive test: 144 coal, hottest {} °C, done after {} s, walls {} °C, most air {} g/s, {} coke",
                     Math.round(seen[0]), second[0], Math.round(k.walls() - 273.15), Math.round(seen[1] * 1000), items);
             // As hot as its flue draws (measured 2026-12-10, at 1/1500 a second at 1000 °C: 800 °C at most,

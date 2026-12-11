@@ -69,6 +69,7 @@ public final class KilnTests {
             }
             if (b.phase != Kiln.Phase.DONE) helper.fail("not done yet: " + b.phase + " at " + Math.round(k.temperature() - 273.15) + " °C");
             int items = b.items();
+            Measured.record("kiln.burn.seconds", second[0]);
             LOG.info("kiln test: 18 logs at {} °C, hottest {} °C, sealed after {} s, done after {} s, most air {} g/s, {} charcoal",
                     BURN_AT, Math.round(seen[0]), (int) seen[1], second[0], Math.round(seen[2] * 1000), items);
             // A kiln this small is carbonised before it climbs all the way: it chars hot, and never overshoots.
