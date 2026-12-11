@@ -1856,6 +1856,8 @@
   "concord.example.gasholder": "Gasholder",
   "concord.jei.structure.layer": "Layer",
   "concord.jei.structure.all": "All",
+  "concord.jei.structure.full": "Full view",
+  "concord.jei.structure.back": "Back",
   "concord.jei.structure.count": "× %s",
   "concord.jei.structure.recipe": "Click for its recipe",
   "block.concord.gasholder": "Gasholder",

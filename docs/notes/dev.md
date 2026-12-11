@@ -184,6 +184,10 @@ ends "All N required tests passed". In the game, `/test runall`.
   eye of those whose middle the mouse is near); clicked, its recipe opens. One structure's sizes are
   JEI's own pages. Uses of any part lead there, and so does the recipe of its controller. Parts with
   a renderer of their own (a rope, a wheel's turning) show as their block model only.
+- The drawing is `client/StructureView`, shared with `client/StructureScreen`: the page's "Full view"
+  opens the same example over the whole window (Escape or "Back" returns). A block that draws itself
+  in the world (`ENTITYBLOCK_ANIMATED`: shafts, pulleys, hubs, flywheels) is drawn as its block model,
+  since `renderSingleBlock` draws nothing for those (the rope drive's pulleys were missing).
 - Not there: the formless (farm, workshop, house, stockpile, Library, mine, lodge) and the well,
   whose depth is the ground's.
 - **A new structure with a shape gets an example**, and a changed rule that breaks one shows in
