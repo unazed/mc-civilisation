@@ -60,11 +60,12 @@ public final class Sittings {
             }
         }
         if (!clock.daylight()) {
+            Set<V> already = new HashSet<>(out);
             for (V v : villagers) {
                 HungerState h = a.hunger(v);
                 if (h.lastSitting() < 0 || h.lastSitting() > now) {
                     h.setLastSitting(now);
-                } else if (now - h.lastSitting() >= clock.every() && !out.contains(v)) {
+                } else if (now - h.lastSitting() >= clock.every() && already.add(v)) {
                     out.add(v);
                 }
             }
@@ -219,11 +220,12 @@ public final class Sittings {
     /** Everyone due, with what they wanted and (eaters) what they got. */
     private static <V> List<Trace.Diner> diners(List<V> due, List<double[]> before, List<V> eaters, double[] share, double[] meals,
                                                 double[] scores, double[] fed, long now, VillagerAccess<V> a) {
-        List<Trace.Diner> out = new ArrayList<>();
+        List<Trace.Diner> out = new ArrayList<>(due.size());
+        int next = 0; // the eaters are those due who wanted something, in the same order: no looking each up (a thousand due was half a million compares)
         for (int i = 0; i < due.size(); i++) {
             V v = due.get(i);
             double[] b = before.get(i);
-            int e = eaters.indexOf(v);
+            int e = next < eaters.size() && eaters.get(next) == v ? next++ : -1;
             long tenure = now - a.arrived(v);
             if (e < 0) {
                 out.add(new Trace.Diner(a.id(v), b[0], b[1], b[2], tenure, Loyalty.foodFactor(a.meals(v)), b[3], 0, 0, Double.NaN, b[3]));

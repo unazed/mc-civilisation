@@ -76,7 +76,7 @@ public final class Water {
             wants[i] = Thirst.wanted(now, due.get(i).drank());
             total += wants[i];
         }
-        List<BlockPos> tanks = tanks(level, data, s);
+        List<BlockPos> tanks = total <= 0 ? List.of() : tanks(level, data, s); // nobody thirsty: the Hall isn't looked over for tanks
         double got = total <= 0 || tanks.isEmpty() ? 0 : dev.concord.liquid.LiquidStores.drawFresh(level, tanks, Thirst.FRESH, total);
         double[] each = Thirst.pour(wants, got);
         for (int i = 0; i < wants.length; i++) {

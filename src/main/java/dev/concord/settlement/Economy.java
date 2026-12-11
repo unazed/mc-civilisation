@@ -290,20 +290,24 @@ public final class Economy {
         data.colony(s.colonyId()).ifPresent(c -> {
             ColonyEcon ce = eco.colony(c.id());
             long cday = Math.floorDiv(now - colonyOffset(c.id()), 24000L);
-            if (ce.day != cday) closeColonyDay(level.getServer(), data, eco, c, ce, cday);
+            if (ce.day != cday) dev.concord.TickSchedule.timed("economy: colony's day", () -> closeColonyDay(level.getServer(), data, eco, c, ce, cday));
         });
         long offset = settlementOffset(s);
         long day = Math.floorDiv(now - offset, 24000L);
         if (se.day != day) {
-            closeDay(level, data, eco, s, se, se.day >= 0);
+            boolean real = se.day >= 0;
+            dev.concord.TickSchedule.timed("economy: day closed", () -> closeDay(level, data, eco, s, se, real));
             se.day = day;
             eco.setDirty();
         }
         long hour = Math.floorDiv(now - offset, 1000L);
-        if (se.history.startHour(hour)) sampleHour(level, data, eco, s, se);
-        if (pass) accrue(level, data, eco, s);
+        if (se.history.startHour(hour)) dev.concord.TickSchedule.timed("economy: hour sampled", () -> sampleHour(level, data, eco, s, se));
+        if (pass) dev.concord.TickSchedule.timed("economy: hunger", () -> accrue(level, data, eco, s));
+        // Who's due is asked once a second, each settlement on its own tick of it: the hour turns for all
+        // of them at once, and ten sitting down on one tick was 8 ms of it (a sitting's a second late at most).
+        if (Math.floorMod(now - Math.floorMod(s.id().hashCode(), 20), 20L) != 0) return;
         List<VillagerRecord> due = due(level, data, eco, s, se, now);
-        if (!due.isEmpty()) sitting(level, data, eco, s, se, due);
+        if (!due.isEmpty()) dev.concord.TickSchedule.timed("economy: sitting", () -> sitting(level, data, eco, s, se, due));
     }
 
     // ---- hunger ----

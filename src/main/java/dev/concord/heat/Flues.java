@@ -501,6 +501,8 @@ public final class Flues {
             for (BlockPos f : n.feeds.values()) if (!gasFeed(level, f)) gone = true;
             if (gone) g.stale.add(n);
             // Pipe walls lose heat to the room they're in, or the outside; against a boiler, to its water.
+            boolean timing = dev.concord.TickSchedule.measuring();
+            long t0 = timing ? System.nanoTime() : 0;
             Map<Integer, dev.concord.steam.BoilerBlockEntity> boilers = new HashMap<>();
             for (var e : n.b.cellOf.entrySet()) {
                 var b = againstBoiler(level, e.getValue());
@@ -508,7 +510,12 @@ public final class Flues {
             }
             Map<Integer, Double> lost = n.b.walls(node -> boilers.containsKey(node) ? BOILER_U : WALL_U,
                     node -> boilers.containsKey(node) ? boilers.get(node).drum().kelvin() : Heat.roomTemperature(level, pos(n.b.cellOf.get(node))));
+            long t1 = timing ? System.nanoTime() : 0;
             for (int i = 0; i < SUBSTEPS; i++) n.b.step(1.0 / SUBSTEPS);
+            if (timing) {
+                dev.concord.TickSchedule.spent("flues: walls", t1 - t0);
+                dev.concord.TickSchedule.spent("flues: solved", System.nanoTime() - t1);
+            }
             lost.forEach((node, w) -> {
                 var b = boilers.get(node);
                 if (b != null) b.flue(w);

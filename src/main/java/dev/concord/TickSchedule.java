@@ -212,7 +212,7 @@ public final class TickSchedule {
             int stage = (int) Math.floorMod(now - passOffset(s.id()), (long) PASS_TICKS);
             if (stage < STAGES) pass(level, data, s, stage);
             part("stranded", () -> Stranded.tick(level, data, s)); // a body or two a tick, each on its own tick
-            if (stage != HOMES_STAGE && Homes.takeTouched(s.id())) Homes.refresh(level, data, s); // a bed was placed or broken
+            if (stage != HOMES_STAGE && Homes.takeTouched(s.id())) timed("homes: a bed touched", () -> Homes.refresh(level, data, s)); // a bed was placed or broken
             Economy.tick(level, data, s, stage == 0);
         }
         timed("reach checks", () -> dev.concord.settlement.Farms.reachChecks(level));
