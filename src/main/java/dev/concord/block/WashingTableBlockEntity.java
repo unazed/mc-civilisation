@@ -172,10 +172,14 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         if (!(level instanceof ServerLevel sl)) return;
         // Its tailings into the tank at its low end, once a second.
         long time = sl.getGameTime();
-        if (tailings.held() > 0 && (drainedAt < 0 || time < drainedAt || time - drainedAt >= 20)) {
+        if (drainedAt < 0 || time < drainedAt || time - drainedAt >= 20) {
             drainedAt = time;
+            // Its water keeps the warmth it came with, less what an open table loses standing.
+            double ambient = dev.concord.heat.Heat.ambient(sl, worldPosition);
+            water.stand(ambient, 1);
+            tailings.stand(ambient, 1);
             BlockPos sump = worldPosition.relative(getBlockState().getValue(WashingTableBlock.FACING));
-            if (sl.getBlockEntity(sump) instanceof TankBlockEntity && tailings.drain(sl, sump, dev.concord.heat.Heat.ambient(sl, worldPosition)) > 0) setChanged();
+            if (tailings.held() > 0 && sl.getBlockEntity(sump) instanceof TankBlockEntity && tailings.drain(sl, sump) > 0) setChanged();
         }
         boolean powered = powered();
         Recipe r = current(powered);
@@ -215,7 +219,7 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
             if (f != null) o.carries().forEach((what, share) -> {
                 if (f.share(what) >= 0) carried[f.share(what)] = share;
             });
-            tailings.fill(o.litres() * batches, carried);
+            tailings.fill(o.litres() * batches, carried, water.kelvin());
         }
         hold(IN, Planting.item(inId), now.in());
         BlockPos shop = workshop();

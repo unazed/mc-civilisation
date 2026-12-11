@@ -74,7 +74,9 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   tested), by the recipe they're on. Three slots (in, product, by-product); its water a FluidSlot of
   20 L. What it used runs off as tailings (the recipe's "fluids_out", `Recipe.Outflow`: 5 L of water
   carrying 5% silt) into a second FluidSlot, an output one (`fill`, `drain`: any machine can have one),
-  which runs into the tank against its low end (`facing`) once a second; with none there, or the sump
+  which runs into the tank against its low end (`facing`) once a second, as warm as the water that
+  went in (a FluidSlot keeps its water's temperature, mixing what's poured in and coming to its
+  surroundings over ten minutes: `kelvin`, `stand`); with none there, or the sump
   full, it runs over the floor and is lost (the table never stops for it; runoff as pollution isn't
   built). One block is one feed on the pipes, so the low end takes no pipe: a sump tank does the
   plumbing, and pipes and its own water join on the other sides (not underneath). Its screen is the machine screen

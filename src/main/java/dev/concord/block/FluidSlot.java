@@ -37,22 +37,41 @@ public final class FluidSlot {
      * Something a machine gives off goes in (an output slot: a washing table's tailings): mixed with what
      * it holds, as far as it has room. What doesn't fit runs over and is lost; the litres that did.
      */
-    public double fill(double litres, double[] carried) {
+    public double fill(double litres, double[] carried, double atKelvin) {
         double in = Math.max(0, Math.min(litres, holds - held));
         if (in <= 0) return 0;
+        warm(in, atKelvin);
         shares = dev.concord.sim.flows.Silt.mixed(shares, held, carried, in);
         held += in;
         return in;
     }
 
     /** An output slot runs into the tank column a block is part of, as far as that has room (its fluid's only); the litres that went. */
-    public double drain(ServerLevel sl, BlockPos tank, double kelvin) {
+    public double drain(ServerLevel sl, BlockPos tank) {
         if (held <= 0) return 0;
         dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(fluid);
         double density = f == null ? 1000 : f.density();
         double went = dev.concord.liquid.LiquidStores.pour(sl, tank, fluid, held * density / 1000, kelvin, shares) * 1000 / density;
         held = Math.max(0, held - went);
         return went;
+    }
+
+    /** How warm what it holds is (K): what's poured in mixes with it, and it comes to its surroundings in time. */
+    private double kelvin = dev.concord.sim.flows.Fluid.AMBIENT;
+    /** The time over which it comes to within 1/e of its surroundings (s): an open trough's ten minutes. */
+    private static final double COOLS = 600;
+
+    public double kelvin() {
+        return kelvin;
+    }
+
+    private void warm(double litres, double atKelvin) {
+        kelvin = held + litres <= 0 ? atKelvin : (kelvin * held + atKelvin * litres) / (held + litres);
+    }
+
+    /** So many seconds stood in surroundings this warm. */
+    public void stand(double ambientKelvin, double seconds) {
+        kelvin = ambientKelvin + (kelvin - ambientKelvin) * Math.exp(-Math.max(0, seconds) / COOLS);
     }
 
     /** A slot of a fluid (its id in Fluids) holding so many litres. */
@@ -92,9 +111,16 @@ public final class FluidSlot {
         held = Math.max(0, held - Math.max(0, litres));
     }
 
-    /** So many litres poured in (by a pipe), as far as it has room. */
+    /** So many litres poured in (by a pail), as far as it has room. */
     public void add(double litres) {
-        held = Math.min(holds, held + Math.max(0, litres));
+        add(litres, dev.concord.sim.flows.Fluid.AMBIENT);
+    }
+
+    /** So many litres poured in this warm (by a pipe, from a tank), as far as it has room. */
+    public void add(double litres, double atKelvin) {
+        double in = Math.max(0, Math.min(litres, holds - held));
+        warm(in, atKelvin);
+        held += in;
     }
 
     /** Looks at what's against the machine, at most every ten seconds: tanks, and pipes open toward it. */
@@ -137,12 +163,14 @@ public final class FluidSlot {
         if (tanks.isEmpty()) return;
         dev.concord.sim.flows.Fluid f = dev.concord.liquid.Fluids.get(fluid);
         double density = f == null ? 1000 : f.density();
-        held += dev.concord.liquid.LiquidStores.draw(sl, tanks, fluid, dev.concord.sim.Thirst.FRESH, (holds - held) * density / 1000) * 1000 / density;
+        double at = dev.concord.liquid.LiquidStores.temperature(sl, tanks, fluid, dev.concord.sim.Thirst.FRESH);
+        add(dev.concord.liquid.LiquidStores.draw(sl, tanks, fluid, dev.concord.sim.Thirst.FRESH, (holds - held) * density / 1000) * 1000 / density, at);
         machine.setChanged();
     }
 
     public void save(CompoundTag tag, String key) {
         tag.putDouble(key, held);
+        tag.putDouble(key + "_k", kelvin);
         if (shares.length > 0) {
             long[] bits = new long[shares.length];
             for (int i = 0; i < bits.length; i++) bits[i] = Double.doubleToLongBits(shares[i]);
@@ -152,6 +180,7 @@ public final class FluidSlot {
 
     public void load(CompoundTag tag, String key) {
         held = Math.max(0, Math.min(holds, tag.getDouble(key)));
+        kelvin = tag.contains(key + "_k") ? tag.getDouble(key + "_k") : dev.concord.sim.flows.Fluid.AMBIENT;
         long[] bits = tag.getLongArray(key + "_shares");
         shares = new double[bits.length];
         for (int i = 0; i < bits.length; i++) shares[i] = Double.longBitsToDouble(bits[i]);

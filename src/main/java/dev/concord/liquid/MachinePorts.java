@@ -44,7 +44,7 @@ final class MachinePorts {
             if (!(level.getBlockEntity(BlockPos.of(e.getKey())) instanceof MachineBlockEntity m) || m.fluidSlot() == null) continue;
             double kg = Math.max(0, net.flow(e.getValue()[1])) * LiquidSteps.DT;
             if (kg > 0 && m.fluidSlot().fluid().equals(n.fluid)) {
-                m.fluidSlot().add(kg * 1000 / density);
+                m.fluidSlot().add(kg * 1000 / density, net.temperature(e.getValue()[0]));
                 m.setChanged();
             }
         }

@@ -104,6 +104,17 @@ public final class LiquidStores {
         return draw(level, tanks, "water", fresh, kg);
     }
 
+    /** How warm a fluid in those columns is (K, by what each holds; the outside's with none): what a draw of it comes at. */
+    public static double temperature(ServerLevel level, Collection<BlockPos> tanks, String fluid, double fresh) {
+        double held = 0, heat = 0;
+        for (int[] at : nodes(level, tanks, fluid, fresh)) {
+            var net = Liquids.nets(level).get(at[0]).b.net;
+            held += net.mass(at[1]);
+            heat += net.mass(at[1]) * net.temperature(at[1]);
+        }
+        return held <= 0 ? Fluid.AMBIENT : heat / held;
+    }
+
     /** Takes so much of a fluid from those columns (water: with no more salt than `fresh`), from each by what it holds; what came (kg). */
     public static double draw(ServerLevel level, Collection<BlockPos> tanks, String fluid, double fresh, double kg) {
         List<int[]> nodes = nodes(level, tanks, fluid, fresh);
