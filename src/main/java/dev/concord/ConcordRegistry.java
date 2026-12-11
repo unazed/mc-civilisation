@@ -464,6 +464,8 @@ public final class ConcordRegistry {
             () -> new dev.concord.steam.BoilerPortBlock(plate(), false));
     public static final DeferredBlock<dev.concord.steam.SafetyValveBlock> SAFETY_VALVE = BLOCKS.register("safety_valve",
             () -> new dev.concord.steam.SafetyValveBlock(plate()));
+    public static final DeferredBlock<dev.concord.steam.BlowdownValveBlock> BLOWDOWN_VALVE = BLOCKS.register("blowdown_valve",
+            () -> new dev.concord.steam.BlowdownValveBlock(plate()));
 
     // Steam engines: beds, cylinders, guides, the governor and the flywheel (steam/, power/FlywheelBlock).
     private static BlockBehaviour.Properties castIron() {
@@ -634,6 +636,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> BOILER_SHELL_ITEM = ITEMS.registerSimpleBlockItem("boiler_shell", BOILER_SHELL);
     public static final DeferredItem<BlockItem> BOILER_FEED_ITEM = ITEMS.registerSimpleBlockItem("boiler_feed", BOILER_FEED);
     public static final DeferredItem<BlockItem> STEAM_VALVE_ITEM = ITEMS.registerSimpleBlockItem("steam_valve", STEAM_VALVE);
+    public static final DeferredItem<BlockItem> BLOWDOWN_VALVE_ITEM = ITEMS.registerSimpleBlockItem("blowdown_valve", BLOWDOWN_VALVE);
     public static final DeferredItem<BlockItem> SAFETY_VALVE_ITEM = ITEMS.registerSimpleBlockItem("safety_valve", SAFETY_VALVE);
     public static final DeferredItem<BlockItem> ENGINE_BED_ITEM = ITEMS.registerSimpleBlockItem("engine_bed", ENGINE_BED);
     public static final DeferredItem<BlockItem> SMALL_CYLINDER_ITEM = ITEMS.registerSimpleBlockItem("small_cylinder", SMALL_CYLINDER);
@@ -804,6 +807,7 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.BOILER_SHELL_ITEM);
                         out.accept(ConcordRegistry.BOILER_FEED_ITEM);
                         out.accept(ConcordRegistry.STEAM_VALVE_ITEM);
+                        out.accept(ConcordRegistry.BLOWDOWN_VALVE_ITEM);
                         out.accept(ConcordRegistry.SAFETY_VALVE_ITEM);
                         out.accept(ConcordRegistry.ENGINE_BED_ITEM);
                         out.accept(ConcordRegistry.SMALL_CYLINDER_ITEM);
@@ -930,6 +934,11 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.BoilerPortBlockEntity>> BOILER_PORT_ENTITY =
             BLOCK_ENTITIES.register("boiler_port", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.steam.BoilerPortBlockEntity::new, BOILER_FEED.get(), STEAM_VALVE.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.BlowdownValveBlockEntity>> BLOWDOWN_VALVE_ENTITY =
+            BLOCK_ENTITIES.register("blowdown_valve", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.steam.BlowdownValveBlockEntity::new, BLOWDOWN_VALVE.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.steam.EngineBedBlockEntity>> ENGINE_BED_ENTITY =

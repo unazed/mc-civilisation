@@ -107,6 +107,7 @@ public final class Construction {
             new Recipe("concord:boiler_shell", List.of(new Cost("minecraft:iron_ingot", 4))),
             new Recipe("concord:boiler_feed", List.of(new Cost("minecraft:iron_ingot", 4), new Cost("minecraft:copper_ingot", 1))),
             new Recipe("concord:steam_valve", List.of(new Cost("minecraft:iron_ingot", 4), new Cost("minecraft:copper_ingot", 1))),
+            new Recipe("concord:blowdown_valve", List.of(new Cost("minecraft:iron_ingot", 4), new Cost("minecraft:copper_ingot", 1))),
             new Recipe("concord:safety_valve", List.of(new Cost("minecraft:iron_ingot", 5), new Cost("minecraft:copper_ingot", 1))),
             new Recipe("concord:fusible_plug", List.of(new Cost("minecraft:copper_ingot", 1))),
             // Engines: cast iron (iron stands in), brass fittings, a wooden-lagged cylinder.
@@ -201,7 +202,7 @@ public final class Construction {
             "metals", List.of("concord:pig_iron", "concord:wrought_iron", "concord:lead_ingot", "concord:copper_ingot"),
             "water", List.of("concord:pipe_port", "concord:tank",
                     "concord:intake", "concord:pump", "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:solar_still", "concord:gasholder", "concord:well", "concord:channel", "concord:pressure_gauge"),
-            "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
+            "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve", "concord:blowdown_valve",
                     "concord:fusible_plug", "concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel",
                     "concord:condenser", "concord:condenser_water_box", "concord:hotwell", "concord:steam_trap", "concord:gas_outlet", "concord:tar_tap"),
             "tools", List.of("concord:prospectors_pick", "concord:soil_probe"));

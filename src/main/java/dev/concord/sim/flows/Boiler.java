@@ -31,6 +31,28 @@ public final class Boiler {
     public static final double CROWN_HEAT = 20e3, CROWN_LOSS = 100;
     /** A fusible plug (tin) melts at this (K: 232 °C). */
     public static final double PLUG_MELTS = 505.15;
+    /**
+     * Scale: what the drum's water holds dissolved or stirred up in it (a share of the water's mass)
+     * before it tells, where it's at its worst, and how much of the fire's heat still gets through
+     * then. Softened: sea water (3.5%) is fine as fed and tells once a third of it has boiled away;
+     * the worst is a little under where salt comes out of water by itself (26%).
+     */
+    public static final double FOULS = 0.05, FOULEST = 0.25, FOULED = 0.5;
+
+    /** How much of the heat onto its plates gets through water this strong in what it carries (1 clean, FOULED at worst). */
+    public static double scale(double share) {
+        if (share <= FOULS) return 1;
+        return Math.max(FOULED, 1 - (1 - FOULED) * (share - FOULS) / (FOULEST - FOULS));
+    }
+
+    /**
+     * The share of water let out of a drum this hot (K) that flashes to steam at the outside's
+     * pressure: its heat over the boil, over the heat of boiling. The rest leaves as water at the boil.
+     */
+    public static double flash(double kelvin) {
+        return Math.max(0, Math.min(0.9, WATER_HEAT * (kelvin - BOILS) / latent(BOILS)));
+    }
+
     /** The safety valve's settings (Pa over the outside): least, step, most, and where it starts. */
     public static final double VALVE_LEAST = 1e5, VALVE_STEP = 5e4, VALVE_MOST = 6e5, VALVE_SET = 3e5;
 
@@ -87,6 +109,40 @@ public final class Boiler {
         public final double room, metal;
         /** What it holds (kg of water and steam), its heat (J over 0 °C water) and its crown plate's temperature (K). */
         public double mass, heat, crown;
+        /**
+         * What its water carries that doesn't boil off (kg each, in the order the game keeps them:
+         * its water's carried things). Steam leaves it behind, so it's only fed in and blown down.
+         */
+        public double[] carried = new double[0];
+
+        /** So much more carried in its water (kg each): what its feed brought. */
+        public void dissolve(double[] kg) {
+            if (kg.length > carried.length) carried = java.util.Arrays.copyOf(carried, kg.length);
+            for (int i = 0; i < kg.length; i++) carried[i] += Math.max(0, kg[i]);
+        }
+
+        /** All its water carries (kg), and that as a share of the water (the worst, with no water). */
+        public double solids() {
+            double all = 0;
+            for (double c : carried) all += c;
+            return all;
+        }
+
+        public double fouling() {
+            double all = solids();
+            return all <= 0 ? 0 : water() <= 1e-6 ? 1 : all / (water() + all);
+        }
+
+        /** Lets so much of its water out (kg, as far as there's any) with its heat and its share of what it carries; the water that went. */
+        public double blow(double kg) {
+            double water = water(), m = Math.max(0, Math.min(kg, water));
+            if (m <= 0) return 0;
+            for (int i = 0; i < carried.length; i++) carried[i] *= 1 - m / water;
+            heat -= m * WATER_HEAT * (kelvin - ZERO);
+            mass -= m;
+            settle();
+            return m;
+        }
         // Worked out from mass and heat by settle().
         private double kelvin, steam;
 
@@ -214,9 +270,14 @@ public final class Boiler {
      * A second's (or a step's) worth going on round a drum: heat into its water (W) and onto its dry
      * crown (W: the fire's heat on plates the water's gone from), steam its pipes take (kg/s) and water
      * fed in (kg/s) at a temperature (K), its safety valve's setting (Pa over the outside; 0 or less:
-     * none), whether it has a fusible plug, and whether its crown is out of the water.
+     * none), whether it has a fusible plug, whether its crown is out of the water, and the water its
+     * blowdown valves let out (kg/s).
      */
-    public record Inputs(double heat, double dry, double drawn, double fed, double feedKelvin, double valve, boolean plug, boolean exposed) {
+    public record Inputs(double heat, double dry, double drawn, double fed, double feedKelvin, double valve, boolean plug, boolean exposed, double blown) {
+        /** With nothing blown down. */
+        public Inputs(double heat, double dry, double drawn, double fed, double feedKelvin, double valve, boolean plug, boolean exposed) {
+            this(heat, dry, drawn, fed, feedKelvin, valve, plug, exposed, 0);
+        }
     }
 
     /**
@@ -238,6 +299,7 @@ public final class Boiler {
         d.heat += in.heat() * dt;
         d.settle();
         double drawn = d.take(Math.max(0, in.drawn()) * dt);
+        d.blow(Math.max(0, in.blown()) * dt);
         // The safety valve lets go what puts it over its setting.
         double vented = 0;
         if (in.valve() > 0) vented += vent(d, in.valve());

@@ -302,7 +302,7 @@ changed into `src/main/resources/assets/concord/textures`.
 - `tools/textures/boiler.py`: the steam boiler. `boiler_shell` is wrought plate (the iron ramp shifted
   blue and a step darker, so the cast iron and brass fittings stand off it), faintly streaked as rolled,
   its edges lap seams (lit lip top and left, shadow bottom and right) with a rivet row inside each, so a
-  wall of them reads as riveted plates. The fittings sit on that plate: `boiler_front` (the controller's
+  wall of them reads as riveted plates. The fittings sit on that plate: `blowdown_valve` (a brass plug cock, an iron lever across it), `boiler_front` (the controller's
   face, the rest of it shell; `orientable`, the blockstate uvlocked so its top matches the shell beside it)
   a brass-bezelled pressure gauge with a red line on a pipe with a gauge cock, and a gauge glass half full
   of water; `boiler_feed` a cast flange with a brass check valve's hex cap; `steam_valve` the flange under

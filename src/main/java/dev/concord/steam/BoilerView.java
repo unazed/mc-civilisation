@@ -37,6 +37,7 @@ public final class BoilerView {
         }
         if (b.formed() && !b.plugged()) problems.add("no_plug");
         if (b.formed() && d.water() < b.crownWater() && b.crown() > 0) problems.add("low_water");
+        if (b.formed() && Boiler.scale(d.fouling()) < 1) problems.add("scaled");
         double setting = 0;
         if (b.shape() != null) {
             for (long c : b.shape().safety()) {
@@ -44,10 +45,15 @@ public final class BoilerView {
                 if (s.getBlock() instanceof SafetyValveBlock) setting = setting == 0 ? SafetyValveBlock.setting(s) : Math.min(setting, SafetyValveBlock.setting(s));
             }
         }
-        List<Float> nums = List.of((float) d.water(), (float) b.crownWater(), (float) (d.room * Boiler.WATER_DENSITY),
+        List<Float> nums = new ArrayList<>(List.of((float) d.water(), (float) b.crownWater(), (float) (d.room * Boiler.WATER_DENSITY),
                 (float) (d.gauge() / 1000), (float) (d.kelvin() - Boiler.ZERO), (float) (setting / 1000), (float) (b.heatTaken() / 1000),
                 (float) (b.steamOut() * 3600), (float) (b.fedRate() * 3600), (float) (b.vented() * 3600),
-                (float) (b.shape() == null ? 0 : b.shape().inside().size()), b.plugged() ? 1f : 0f, b.formed() ? 1f : 0f);
+                (float) (b.shape() == null ? 0 : b.shape().inside().size()), b.plugged() ? 1f : 0f, b.formed() ? 1f : 0f));
+        // 13 on: what its water carries (% of it), in the order water's carried things are.
+        int carries = dev.concord.sim.flows.Fluid.WATER.carries().size();
+        for (int i = 0; i < carries; i++) {
+            nums.add(i < d.carried.length && d.water() > 1e-6 ? (float) (100 * d.carried[i] / (d.water() + d.solids())) : 0f);
+        }
         float[][] h = b.history();
         List<HeatReadingPayload.Series> series = new ArrayList<>();
         series.add(Heat.line("boiler_pressure", 0xFFE8742A, "kPa", h[0], h[2]));

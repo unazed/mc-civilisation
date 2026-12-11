@@ -50,6 +50,9 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
     private double lost, flueHeat;
     /** Water fed (kg, and kg·K for its temperature) and steam drawn (kg) since the last second. */
     private double fedKg, fedKgK, drawnKg;
+    /** What the water fed since the last second carried that stays in the drum (kg each, as the drum keeps them), and the drum's water its blowdown valves let out since then (kg). */
+    private double[] fedCarried = new double[0];
+    private double blownKg;
     /** The last second's: heat in (W), steam out and vented (kg/s), water fed (kg/s). */
     private double heatIn, steamOut, vented, fedRate;
     private int openFaces;
@@ -134,11 +137,65 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         return drum.gauge() + Math.max(0, over) * Boiler.WATER_DENSITY * dev.concord.sim.flows.Fluid.G;
     }
 
-    /** A feed valve took this much water (kg) at a temperature (K), or a steam valve gave this much steam (kg), this tick. */
-    public void fed(double kg, double kelvin) {
-        if (kg <= 0) return;
-        fedKg += kg;
-        fedKgK += kg * kelvin;
+    /**
+     * A feed valve took this water this tick: its temperature goes into the drum's heat, and what it
+     * carries stays in the drum's water unless it boils off with the steam (Fluid.boilsOff: that's
+     * gone with it, the steam carrying nothing).
+     */
+    public void fed(dev.concord.sim.flows.Parcel in) {
+        if (in.kg() <= 0) return;
+        var carries = dev.concord.sim.flows.Fluid.WATER.carries();
+        if (fedCarried.length < carries.size()) fedCarried = java.util.Arrays.copyOf(fedCarried, carries.size());
+        double stays = 0;
+        for (int i = 0; i < carries.size(); i++) {
+            if (dev.concord.sim.flows.Fluid.boilsOff(carries.get(i))) continue;
+            double kg = in.kg() * in.share(i);
+            fedCarried[i] += kg;
+            stays += kg;
+        }
+        fedKg += in.kg() - stays;
+        fedKgK += (in.kg() - stays) * in.kelvin();
+    }
+
+    /** Whether a valve in its shell is under its water. */
+    public boolean wet(BlockPos valve) {
+        if (shape == null) return false;
+        double rel = valve.getY() - shape.lowest();
+        return rel < 0 ? drum.water() > 0.5 : level() > rel + 0.1;
+    }
+
+    /**
+     * What leaves a blowdown valve for each kilogram of the drum's water let go: the water that
+     * doesn't flash to steam at the outside's pressure, and what that water carried.
+     */
+    private double blownYield() {
+        double water = drum.water();
+        return 1 - Boiler.flash(drum.kelvin()) + (water > 1e-6 ? drum.solids() / water : 0);
+    }
+
+    /** What its blowdown valves may still let out before its next step (kg of what leaves them). */
+    public double blowable() {
+        return Math.max(0, drum.water() - blownKg) * blownYield();
+    }
+
+    /** A blowdown valve let this much out (kg, as it left) this tick. */
+    public void blew(double kg) {
+        if (kg > 0) blownKg += kg / blownYield();
+    }
+
+    /** What the water leaving a blowdown valve carries (shares, as water's): the drum's, stronger by what flashed off. */
+    public double[] blownShares() {
+        double[] out = new double[dev.concord.sim.flows.Fluid.WATER.shares()];
+        double water = drum.water(), yield = blownYield();
+        if (water <= 1e-6) return out;
+        for (int i = 0; i < out.length && i < drum.carried.length; i++) out[i] = drum.carried[i] / water / yield;
+        return out;
+    }
+
+    /** Scale on its plates: less of a fire's heat crosses into water thick with what steam left behind. */
+    @Override
+    public double contact() {
+        return dev.concord.heat.Heat.CONTACT * Boiler.scale(drum.fouling());
     }
 
     /** The steam its valves may still draw before its next step (kg): what's in the drum, less what's gone this second. */
@@ -217,6 +274,7 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
             d.settle();
         }
         d.crown = drum.crown;
+        d.carried = drum.carried;
         drum = d;
         setChanged();
     }
@@ -326,7 +384,10 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         flueHeat = 0;
         double valve = formed() ? safety(sl) : 0;
         double feedK = fedKg > 0 ? fedKgK / fedKg : Boiler.ZERO + 15;
-        Boiler.Step s = Boiler.step(drum, new Boiler.Inputs(wet, dry, drawnKg / seconds, fedKg / seconds, feedK, valve, plug, exposed), seconds);
+        drum.dissolve(fedCarried);
+        java.util.Arrays.fill(fedCarried, 0);
+        Boiler.Step s = Boiler.step(drum, new Boiler.Inputs(wet, dry, drawnKg / seconds, fedKg / seconds, feedK, valve, plug, exposed, blownKg / seconds), seconds);
+        blownKg = 0;
         fedRate = fedKg / seconds;
         steamOut = s.drawn() / seconds;
         vented = s.vented() / seconds;
@@ -389,6 +450,9 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         tag.putDouble("heat", drum.heat);
         tag.putDouble("crown", drum.crown);
         tag.putBoolean("plug", plug);
+        long[] bits = new long[drum.carried.length];
+        for (int i = 0; i < bits.length; i++) bits[i] = Double.doubleToLongBits(drum.carried[i]);
+        tag.putLongArray("carried", bits);
     }
 
     @Override
@@ -401,5 +465,8 @@ public class BoilerBlockEntity extends BlockEntity implements HeatBody {
         drum.settle();
         drum.crown = tag.contains("crown") ? tag.getDouble("crown") : drum.kelvin();
         plug = tag.getBoolean("plug");
+        long[] bits = tag.getLongArray("carried");
+        drum.carried = new double[bits.length];
+        for (int i = 0; i < bits.length; i++) drum.carried[i] = Double.longBitsToDouble(bits[i]);
     }
 }

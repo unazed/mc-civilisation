@@ -71,6 +71,18 @@ public record Fluid(String name, boolean gas, double density, double gasConstant
     }
 
     /** Which share a carried thing is (−1: it doesn't carry it). */
+    /**
+     * Whether something a liquid carries goes off with its vapour when it boils (ammonia), or stays in
+     * what's left, which gets stronger in it (salt, silt: anything that isn't named here). The one
+     * fact every evaporator asks (a boiler's drum, the solar still): a new thing carried is a name
+     * here or it isn't.
+     */
+    public static boolean boilsOff(String what) {
+        return BOILS_OFF.contains(what);
+    }
+
+    private static final java.util.Set<String> BOILS_OFF = java.util.Set.of("ammonia");
+
     public int share(String what) {
         return carries.indexOf(what);
     }

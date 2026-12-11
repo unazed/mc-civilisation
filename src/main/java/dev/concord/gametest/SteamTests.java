@@ -89,6 +89,51 @@ public final class SteamTests {
             helper.succeed();
         });
     }
+
+    /**
+     * Blowdown: a hollow boiler with 300 kg of water at 150 °C, 30 kg of salt in it (what steam left
+     * behind), an open blowdown valve in its wall under the water and a pipe from it up to a tank. Scaled,
+     * less of a fire's heat crosses its plate; the valve lets its water out with the salt in it, no
+     * hotter than the boil.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 500)
+    public static void aBlowdownValveLetsABoilersSaltOut(GameTestHelper helper) {
+        BlockPos front = new BlockPos(2, 3, 3), cock = new BlockPos(4, 3, 3), tank = new BlockPos(5, 5, 3);
+        for (int x = 2; x <= 4; x++) for (int y = 2; y <= 4; y++) for (int z = 2; z <= 4; z++) {
+            if (x == 3 && y == 3 && z == 3) continue;
+            helper.setBlock(new BlockPos(x, y, z), ConcordRegistry.BOILER_SHELL.get().defaultBlockState());
+        }
+        helper.setBlock(front, ConcordRegistry.BOILER.get().defaultBlockState());
+        helper.setBlock(cock, ConcordRegistry.BLOWDOWN_VALVE.get().defaultBlockState().setValue(dev.concord.steam.BlowdownValveBlock.OPEN, true));
+        Build.pipe(helper, new BlockPos(5, 3, 3), Direction.WEST, Direction.UP);
+        Build.pipe(helper, new BlockPos(5, 4, 3), Direction.DOWN, Direction.UP);
+        Build.tank(helper, tank, 0);
+        BoilerBlockEntity b = helper.getBlockEntity(front);
+        helper.runAfterDelay(40, () -> {
+            var d = b.drum();
+            d.fill(300, 273.15 + 100);
+            d.heat += (300 * dev.concord.sim.flows.Boiler.WATER_HEAT + d.metal) * 50;
+            d.settle();
+            d.dissolve(new double[]{30});
+            Build.between(helper, "its plate's contact, scaled (of clean)", b.contact() / dev.concord.heat.Heat.CONTACT, 0.8, 0.95);
+        });
+        helper.runAfterDelay(440, () -> {
+            if (!b.formed()) helper.fail("not formed: " + (b.shape() == null ? "no shape" : b.shape().problems()));
+            var pipe = dev.concord.liquid.LiquidStores.at(helper.getLevel(), helper.absolutePos(new BlockPos(5, 4, 3)));
+            double out = Build.water(helper, tank);
+            org.slf4j.LoggerFactory.getLogger("concord.gametest").info("blowdown test: {} kg in the tank, {} kg of salt left in the drum, the pipe {} °C with {}% salt",
+                    String.format("%.1f", out), String.format("%.2f", b.drum().solids()), pipe == null ? "?" : String.format("%.0f", pipe.kelvin() - 273.15),
+                    pipe == null ? "?" : String.format("%.1f", pipe.share(0) * 100));
+            // Half a kilogram a second at most, 20 s: its water, a tenth salt (9% in the drum, stronger for what flashed off).
+            Build.between(helper, "water blown into the tank (kg)", out, 3, 11);
+            Build.between(helper, "salt left in the drum (kg)", b.drum().solids(), 28.5, 29.8);
+            if (pipe == null) helper.fail("the pipe's in no network");
+            Build.between(helper, "the salt share of what left", pipe.share(0), 0.09, 0.12);
+            Build.between(helper, "how warm it left (°C)", pipe.kelvin() - 273.15, 40, 100);
+            helper.succeed();
+        });
+    }
+
     /**
      * A steam engine: two beds along x with a small cylinder standing on each, a governor at 120 rpm
      * on the first, a flywheel at the end and a shaft beyond it; steam at 600 kPa and 170 °C from a

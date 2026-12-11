@@ -129,10 +129,19 @@ public class BoilerScreen extends KitScreen {
         chart.render(g, this, plot(), HeatChart.panes(r), HeatChart.CLOCK);
         // The tray: water against its crown, steam against its safety valve.
         double ceiling = setting > 0 ? setting : Boiler.RATING / 1000;
+        // What the water carries (salt and silt its steam left behind), from 0.05%.
+        List<String> carrying = new ArrayList<>();
+        List<Component> water = new ArrayList<>(List.of(FluidTray.temperature(r.num(4))));
+        var carries = dev.concord.sim.flows.Fluid.WATER.carries();
+        for (int i = 0; i < carries.size() && 13 + i < r.nums().size(); i++) {
+            if (r.num(13 + i) < 0.05f) continue;
+            carrying.add(carries.get(i));
+            water.add(Component.translatable("concord.tray.carrying", f("%.1f", r.num(13 + i)), Component.translatable("concord.carried." + carries.get(i))));
+        }
+        water.add(Component.translatable("concord.boiler.tray.crown", FluidTray.litres(r.num(1))));
         List<FluidTray.Entry> entries = List.of(
                 new FluidTray.Entry(Component.translatable("concord.fluid.water"), FluidTray.colour("water"), r.num(0), r.num(2), r.num(1),
-                        FluidTray.formula("water", List.of(), List.of(FluidTray.temperature(r.num(4)),
-                                Component.translatable("concord.boiler.tray.crown", FluidTray.litres(r.num(1)))))),
+                        FluidTray.formula("water", carrying, water)),
                 new FluidTray.Entry(Component.translatable("concord.fluid.steam"), FluidTray.colour("steam"), kPa, ceiling, 0,
                         FluidTray.formula("steam", List.of(), List.of(FluidTray.temperature(r.num(4)), setting > 0 ? Component.translatable("concord.boiler.tray.valve", f("%.0f", kPa), f("%.0f", setting))
                                 : Component.translatable("concord.boiler.tray.no_valve", f("%.0f", ceiling)))), f("%.0f kPa", kPa)));

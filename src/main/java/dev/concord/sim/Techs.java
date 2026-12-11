@@ -120,7 +120,7 @@ public final class Techs {
     public static final Tech STEAM = new Tech("steam", List.of("pumps", "fire"), 300,
             List.of(new Sample("minecraft:iron_ingot", 8), new Sample("minecraft:copper_ingot", 4)),
             List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve",
-                    "concord:fusible_plug"));
+                    "concord:blowdown_valve", "concord:fusible_plug"));
 
     /** Steam engines: the bed, small and large cylinders, the crosshead guide, the governor and the flywheel. */
     public static final Tech STEAM_ENGINES = new Tech("steam_engines", List.of("steam", "gearing"), 300,

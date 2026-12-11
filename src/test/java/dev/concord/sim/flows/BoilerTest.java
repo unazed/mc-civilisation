@@ -178,4 +178,35 @@ class BoilerTest {
         assertEquals(before + dry * seconds, d.heat + d.crown * Boiler.CROWN_HEAT, 1);
         assertTrue(d.kelvin() > Boiler.ZERO + 15 + 1, "the drum never warmed: " + (d.kelvin() - Boiler.ZERO));
     }
+
+    @Test
+    void steamLeavesWhatTheWaterCarriesAndBlowingDownTakesItOut() {
+        // 500 kg of sea water (3.5% salt) boiled down: the salt stays, so the water's stronger in it.
+        Boiler.Drum d = Boiler.Drum.of(4, 500 * 0.965, Boiler.BOILS);
+        d.dissolve(new double[]{17.5});
+        assertEquals(0.035, d.fouling(), 1e-4);
+        assertEquals(1, Boiler.scale(d.fouling()), 1e-9);
+        for (int i = 0; i < 1500; i++) Boiler.step(d, new Boiler.Inputs(400e3, 0, 1, 0, 288.15, 3e5, false, false), 1);
+        assertEquals(17.5, d.solids(), 1e-9);
+        assertTrue(d.fouling() > 0.05, "fouling " + d.fouling());
+        assertTrue(Boiler.scale(d.fouling()) < 1);
+        // A tenth of its water blown down takes a tenth of the salt, and that water's heat.
+        double water = d.water(), heat = d.heat, k = d.kelvin();
+        double went = d.blow(water / 10);
+        assertEquals(water / 10, went, 1e-6);
+        assertEquals(15.75, d.solids(), 1e-6);
+        assertEquals(heat - went * Boiler.WATER_HEAT * (k - Boiler.ZERO), d.heat, 1);
+    }
+
+    @Test
+    void scaleTellsPastFivePercentAndNoWorseThanHalf() {
+        assertEquals(1, Boiler.scale(0), 1e-9);
+        assertEquals(1, Boiler.scale(0.05), 1e-9);
+        assertEquals(0.75, Boiler.scale(0.15), 1e-9);
+        assertEquals(0.5, Boiler.scale(0.25), 1e-9);
+        assertEquals(0.5, Boiler.scale(1), 1e-9);
+        // Water at 150 °C let out to the air: about a tenth flashes.
+        assertEquals(0.093, Boiler.flash(Boiler.ZERO + 150), 0.003);
+        assertEquals(0, Boiler.flash(Boiler.ZERO + 80), 1e-9);
+    }
 }

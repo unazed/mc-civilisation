@@ -202,6 +202,21 @@ def feed():
     return px
 
 
+def blowdown():
+    """A blowdown cock: the flange with a brass plug cock in it, an iron lever across it to the right."""
+    px = shell()
+    flange(px)
+    ring(px, 7.5, 7.5, 0, 2.6, BRASS)
+    for x in range(6, 14):
+        put(px, x, 7, IRON[3] if x < 13 else IRON[4])
+        put(px, x, 8, IRON[1])
+    put(px, 7, 7, BRASS[4])
+    put(px, 7, 8, BRASS[2])
+    put(px, 13, 6, IRON[3])
+    put(px, 13, 9, IRON[1])
+    return px
+
+
 def valve():
     """A stop valve: the flange under a handwheel, a red rim on four iron spokes round an iron hub."""
     px = shell()
@@ -334,7 +349,7 @@ if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '.'
     os.makedirs(out, exist_ok=True)
     tex = {'boiler_shell': image(shell()), 'boiler_front': image(front()), 'boiler_feed': image(feed()),
-           'steam_valve': image(valve()), 'safety_valve': image(safety())}
+           'steam_valve': image(valve()), 'safety_valve': image(safety()), 'blowdown_valve': image(blowdown())}
     item = plug()
     for name, im in tex.items():
         im.save(os.path.join(out, name + '.png'))
