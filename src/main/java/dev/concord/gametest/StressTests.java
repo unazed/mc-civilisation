@@ -80,6 +80,12 @@ public final class StressTests {
     private StressTests() {
     }
 
+    /**
+     * Ticks a day in which one thing of the mod's may take over 10 ms by itself (TickWatch.ours). After the
+     * profiling of December 2026 a day has none to two (a day's close with a thousand villagers, a first sitting);
+     * more than this and something has started doing a second's work in a tick again.
+     */
+    private static final int OURS_A_DAY = 4;
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("concord.gametest");
     private static final int DAY = 24000, PEOPLE = 1000, SETTLEMENTS = 10;
     private static final BlockPos HALL = new BlockPos(3, 1, 3);
@@ -608,6 +614,8 @@ public final class StressTests {
                 if (!there) helper.fail("a settlement was gone after " + days + " days");
                 else if (endHeads < startHeads) helper.fail((startHeads - endHeads) + " villagers died (nothing here should kill anyone in " + days + " days)");
                 else if (stillStuck > 0) helper.fail(stillStuck + " of the " + startedStuck.size() + " that started stuck still can't walk to the Town Hall");
+                else if (slow.ours > OURS_A_DAY * days) helper.fail(slow.ours + " ticks had something of the mod's take over " + Math.round(TickWatch.BUDGET)
+                        + " ms by itself (the log's \"slow tick\" lines say what), over the " + OURS_A_DAY + " a day allowed");
                 else if (overall > budget) helper.fail("a tick took " + f(overall) + " ms on average, over the " + f(budget) + " ms budget");
                 else helper.succeed();
             });

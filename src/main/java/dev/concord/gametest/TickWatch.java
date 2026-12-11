@@ -46,6 +46,14 @@ final class TickWatch {
     /** Over the whole watch: ticks, ticks over the budget, the worst (ms), each step's worst run (ms). */
     int ticks, over;
     double worst;
+    /**
+     * Ticks in which one thing of the mod's (a step, a part of one, the path searches) took over the
+     * budget by itself, with no collection of garbage in the tick to blame, after the first
+     * {@link #WARM} ticks (code run for the first time is slow once). What the load tests hold to.
+     */
+    int ours;
+    static final int WARM = 600;
+    private int seen;
     final Map<String, Double> worstStep = new java.util.TreeMap<>();
 
     /** Whether it takes the steps' times itself (a test that reads them its own way has only its slow ticks logged). */
@@ -91,6 +99,9 @@ final class TickWatch {
                 long t = helper.getLevel().getGameTime();
                 StringBuilder sb = new StringBuilder();
                 double counted = 0;
+                long most = 0;
+                for (var e : TickSchedule.lastTick()) most = Math.max(most, e.getValue());
+                if (most > BUDGET * 1e6 && pauses == 0 && seen >= WARM) ours++;
                 for (var e : TickSchedule.lastTick()) {
                     counted += e.getValue() / 1e6;
                     if (e.getValue() > 200_000) sb.append(' ').append(e.getKey()).append(' ').append(f(e.getValue() / 1e6));
@@ -98,6 +109,7 @@ final class TickWatch {
                 LOG.info("tick watch {}: slow tick {} ms at {} (tick {} of the second, {} of 600, {} of 6000): {} collections of garbage {} ms; the steps {} ms:{}", what, f((now - last) / 1e6), t, t % 20, t % 600, t % 6000, pauses, paused, f(counted), sb);
             }
         }
+        seen++;
         lastGc = gc;
         last = now;
         if (n == tick.length) log();
@@ -142,8 +154,8 @@ final class TickWatch {
             TickSchedule.measure(false);
             spark(helper, "spark profiler stop --save-to-file --comment " + what.replace(' ', '-'));
         }
-        LOG.info("tick watch {}: over all, {} ticks, {} over {} ms ({} of them with a collection of garbage; {} collections, {} ms), worst {} ms; steps' worst runs {}",
-                what, ticks, over, Math.round(BUDGET), slowGc, gcs, gcMs, f(worst), worstStep);
+        LOG.info("tick watch {}: over all, {} ticks, {} over {} ms ({} of them with a collection of garbage; {} collections, {} ms; {} the mod's own doing), worst {} ms; steps' worst runs {}",
+                what, ticks, over, Math.round(BUDGET), slowGc, gcs, gcMs, ours, f(worst), worstStep);
     }
 
     private static void spark(GameTestHelper helper, String command) {

@@ -91,6 +91,10 @@ public final class Walking {
         long now = level.getGameTime();
         Known k = LENGTHS.get(key);
         if (k != null && now >= k.at() && now - k.at() < FRESH) return k.blocks();
+        if (sparing && !Access.spare(level)) { // a day's plan being made: its other walks wait for a tick with searching to spare
+            starved = true;
+            return Double.NaN;
+        }
         Path p = plan(level, from, to);
         double blocks = p == null ? Double.NaN : length(p);
         LENGTHS.put(key, new Known(blocks, now));
@@ -263,6 +267,19 @@ public final class Walking {
         // The tick's searches are spent (Access.spare): yesterday's plan stands a pass or two more, and
         // one never planned waits as though without work.
         if (!Access.spare(level)) return plan == null ? null : plan.travel();
+        sparing = true;
+        starved = false;
+        try {
+            return planned(level, data, s, v, day, plan);
+        } finally {
+            sparing = false;
+        }
+    }
+
+    /** Set while a day's plan is made: a walk not measured yet is only measured with searching to spare, and says so here when it wasn't. */
+    private static boolean sparing, starved;
+
+    private static Trace.TravelDay planned(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, long day, Plan plan) {
         List<BlockPos> places = Shifts.placesToday(data, v);
         BlockPos hall = hallSpot(level, data, s);
         if (places.isEmpty() || hall == null) {
@@ -280,6 +297,9 @@ public final class Walking {
             BlockPos stock = stockpileFor(level, data, s, work);
             if (stock != null) toStock = length(level, atWork, stock);
         }
+        // Some walk went unmeasured (a plan is three to five of them, 10 ms and more together when none is
+        // known yet): those measured are kept, and the plan is made a tick or two on.
+        if (starved) return plan == null ? null : plan.travel();
         TravelModule.Legs legs = new TravelModule.Legs(homeToHall, hallToWork, workToHall, homeToHall, toStock);
         EconomyData.SettlementEcon se = EconomyData.get(level.getServer()).settlement(s.id());
         Trace.TravelDay t = TravelModule.day(legs, rules(), se.walking, level.random::nextDouble, level.getGameTime(), s.id().toString(),

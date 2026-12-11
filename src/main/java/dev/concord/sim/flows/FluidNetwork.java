@@ -827,7 +827,11 @@ public final class FluidNetwork {
             double f = Math.abs(est[j]) * dt;
             out[from] += f;
             in[to] += f;
-            double at = gas ? carried[j] : temperature(from);
+            // What it's worth where it arrives, by the way it went in the end (the solve may have turned it
+            // from the way its weight was chosen by: taken at that weight it came in at the receiver's own
+            // temperature, heat from nothing). Into a node held at a temperature, by that.
+            Node into = nodes.get(to);
+            double at = !gas ? temperature(from) : into.kind != Kind.FIXED && !mixes(into) ? into.temperature : theta[from];
             q.leftAt = gas ? theta[from] : at;
             inHeat[to] += f * at;
             outHeat[from] += f * (gas ? theta[from] : at);
