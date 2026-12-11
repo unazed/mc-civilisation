@@ -44,5 +44,6 @@ class GasHeatTest {
         assertTrue(turned > 3, "the flows turned " + turned + " times: not the case meant");
         assertEquals(mass, net.mass(a) + net.mass(b) + net.mass(c), mass * 1e-9);
         assertEquals(before, held(net), before * 1e-9);
+        assertEquals(0, net.trimmed(), before * 1e-9, "the keeping of temperatures between bounds made or lost heat");
     }
 }

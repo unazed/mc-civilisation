@@ -22,9 +22,9 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   (weighed by mass with the warming a round late, a 5 kPa source read 4.5 MPa: charcoal.md). A node's
   final temperature is its solved energy over its new mass, kept between the coolest and hottest of
   what it held and took in. `leftAt(pipe)` is the temperature a pipe's flow left at, for the flue's
-  heat bookkeeping. Open (physics review, 2026-12-11, from reading): that clamp makes or loses heat
-  when it bites and nothing counts how much (it should be idle while a step's turnover is under 1);
-  a count like `spilled` would let a test hold it to nothing.
+  heat bookkeeping. That keeping-between makes or loses heat when it bites: `trimmed()` counts it, and it's under a
+  part in a million of what a gas main holds through its outlet opening (`GasMainTest`), nothing in a
+  closed ring sloshing (`GasHeatTest`).
 - A network's step keeps its working arrays (`ds`, `is`, `bs`, the one `Spd`): 200 kB a tick of
   garbage otherwise, and a collection is a 10 to 30 ms tick.
 - `ThermalNetwork`: bodies, fixed temperatures, conductances; implicit. Nothing goes under 1 K

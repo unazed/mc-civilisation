@@ -339,6 +339,17 @@ public final class FluidNetwork {
         return nodes.size();
     }
 
+    /**
+     * Heat the gas steps' keeping of a node's temperature between what it held and took in has made or
+     * lost so far (kg K, the size of it either way): nothing while a step's flows are the ones its
+     * leaving temperatures were reckoned by, which a test can hold it to.
+     */
+    public double trimmed() {
+        return trimmed;
+    }
+
+    private double trimmed;
+
     public int pipes() {
         return pipes.size();
     }
@@ -866,6 +877,7 @@ public final class FluidNetwork {
                         double t = (node.mass * node.temperature + inHeat[i] - outHeat[i] + warmed) / left;
                         double lo = coolest[i] + Math.min(0, warmed / left), hi = hottest[i] + Math.max(0, warmed / left);
                         node.temperature = Math.max(1, Math.max(lo, Math.min(hi, t)));
+                        trimmed += Math.abs(left * (node.temperature - t));
                     }
                 } else {
                     double t = (stays * node.temperature + inHeat[i] + node.heat * dt / fluid.specificHeat()) / total;

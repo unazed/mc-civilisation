@@ -44,6 +44,10 @@ class GasMainTest {
             net.step(0.05);
             for (int i = 0; i < net.nodes(); i++) worst = Math.max(worst, Math.abs(net.gauge(i)));
         }
+        double held = 0;
+        for (int i = 0; i < net.nodes(); i++) held += net.mass(i) * net.temperature(i);
+        // Keeping each node's temperature between what it held and took in made or lost next to nothing (measured: under a part in a million).
+        assertTrue(net.trimmed() < held * 1e-5, bore + " m at " + kelvin + " K: " + net.trimmed() + " kg K trimmed of " + held);
         return worst;
     }
 
