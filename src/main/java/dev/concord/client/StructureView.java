@@ -108,6 +108,8 @@ public final class StructureView {
         g.flush();
         pose.popPose();
         g.disableScissor();
+        // Its depth forgotten: zoomed in, its near blocks stand nearer the eye than a tooltip is drawn, and hid it.
+        com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
     }
 
     /** The block under the mouse: of those whose middle it's near, the one nearest the eye. */
