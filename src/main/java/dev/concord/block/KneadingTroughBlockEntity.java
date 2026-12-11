@@ -17,8 +17,9 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * A kneading trough's stock and work: flour and water in, dough out, by hand. The water comes from
  * fresh water in tanks against it, or in its workshop's space or against that: it keeps a few litres,
- * topped up each second, and without a batch's worth it can't start one. On its own it works by
- * itself (as a quern does); in a workshop only while a worker kneads at it.
+ * and without a batch's worth it can't start one (FluidSlot: piped or from a tank against it, else
+ * carried to it). It's kneaded by hand: by a worker in a workshop, on its own by a player stood at
+ * its open screen.
  */
 public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine, dev.concord.liquid.PipeFeed {
     public static final int FLOUR = 0, DOUGH = 1;
@@ -88,7 +89,7 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
 
     void serverTick() {
         if (!(level instanceof ServerLevel sl)) return;
-        if (workshop() == null) work(1, "");
+        if (workshop() == null && tended()) work(1, tender());
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
     }
 

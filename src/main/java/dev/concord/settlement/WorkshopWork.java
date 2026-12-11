@@ -29,7 +29,8 @@ import java.util.Set;
  * workshop's board (Tasks) and do it. WORK: stand at a hand machine and turn it while it has a batch
  * to work (training that work's skill). MOVE: take an output out of one machine and put it into
  * another. FETCH: walk the stockpiles the workshop draws from (several in one trip) and put what was
- * fetched into the machine. HAUL: take an output out and carry it by the workshop's rules. Where to
+ * fetched into the machine. HAUL: take an output out and carry it by the workshop's rules. WATER: a
+ * pail drawn at one of the workshop's tanks and poured into a machine nothing plumbs. Where to
  * stand at a machine is Workshops#stand. A task's claims keep others off it while it's under way. A
  * haul's end isn't followed by a breather: outputs come off the machines all shift.
  */
@@ -40,6 +41,9 @@ public final class WorkshopWork extends WorkPlan {
     private BlockPos shop;
     private final ArrayDeque<Fetch> fetches = new ArrayDeque<>();
     private int swings;
+    /** A water task's tank, and the water in the pail (L). */
+    private BlockPos tank;
+    private double pail;
 
     @Override
     public Professions.Profession profession() {
@@ -90,6 +94,8 @@ public final class WorkshopWork extends WorkPlan {
         if (shop != null) Workshops.release(shop, v.id());
         task = null;
         fetches.clear();
+        tank = null;
+        pail = 0; // a pail set down is spilt
     }
 
     @Override
@@ -100,6 +106,11 @@ public final class WorkshopWork extends WorkPlan {
     @Override
     protected String doing(ServerLevel level) {
         return step == Step.WORK ? "working" : step == Step.FETCH ? "fetching" : "carrying";
+    }
+
+    /** The fresh water in the workshop's tanks (L). */
+    private static double tankWater(ServerLevel level, BlockPos house) {
+        return dev.concord.liquid.LiquidStores.freshIn(level, Workshops.tanks(level, house), dev.concord.sim.Thirst.FRESH);
     }
 
     private boolean go(Step p, Access.Destination to) {
@@ -114,6 +125,7 @@ public final class WorkshopWork extends WorkPlan {
         // A task under way goes on: the fetch's next stop, or what's in hand into its machine.
         if (task != null) {
             if (!fetches.isEmpty()) return go(Step.FETCH, fetches.peek().at());
+            if (task.kind() == Tasks.Kind.WATER && pail > 0) return go(Step.PUT, Workshops.stand(level, house, pos(task.to())));
             if ((task.kind() == Tasks.Kind.FETCH || task.kind() == Tasks.Kind.MOVE) && moving != null && holding(hands, moving) > 0) {
                 return go(Step.PUT, Workshops.stand(level, house, pos(task.to())));
             }
@@ -126,6 +138,7 @@ public final class WorkshopWork extends WorkPlan {
         List<Tasks.Machine> ms = new ArrayList<>();
         Set<String> others = Workshops.claimedByOthers(level, house, v.id());
         Set<BlockPos> skipped = skipped(level);
+        boolean thirsty = false;
         // A grouped import (fuel, crushables) is fetched as its first allowed member the stores have.
         Map<String, String> fetch = new HashMap<>();
         for (var e : plan.flow().edges()) {
@@ -143,8 +156,10 @@ public final class WorkshopWork extends WorkPlan {
                 String item = Groups.isGroup(e.item()) ? fetch.get(e.item()) : e.item();
                 room.put(e.item(), item == null ? 0 : m.room(item));
             }
+            double thirst = m.thirst();
+            thirsty |= thirst > 0;
             ms.add(new Tasks.Machine(mid, plan.flow().machineGroups().get(i), m.holds(), room, m.size(), m.hand(), m.ready(),
-                    others.contains("work|" + mid)));
+                    others.contains("work|" + mid), thirst, thirst + 1e-9));
         }
         Map<String, Long> stores = new HashMap<>();
         for (var e : plan.flow().edges()) {
@@ -152,7 +167,8 @@ public final class WorkshopWork extends WorkPlan {
             String item = Groups.isGroup(e.item()) ? fetch.get(e.item()) : e.item();
             stores.put(e.item(), item == null ? 0 : Workshops.stored(level, data, s, house, item));
         }
-        List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Workshops.carryLimit(), others);
+        List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Workshops.carryLimit(), others,
+                thirsty ? tankWater(level, house) : 0, dev.concord.block.FluidSlot.PAIL);
         for (Tasks.Task t : board) {
             moving = Groups.isGroup(t.item()) ? fetch.get(t.item()) : t.item();
             if (moving != null && start(level, data, s, house, hands, t)) {
@@ -167,6 +183,20 @@ public final class WorkshopWork extends WorkPlan {
     private boolean start(ServerLevel level, ConcordData data, Settlement s, BlockPos house, Carrier hands, Tasks.Task t) {
         return switch (t.kind()) {
             case WORK -> go(Step.WORK, Workshops.stand(level, house, pos(t.to())));
+            case WATER -> {
+                // The first of the workshop's tanks with fresh water in it that can be stood by.
+                tank = null;
+                Access.Destination by = null;
+                for (BlockPos p : Workshops.tanks(level, house)) {
+                    if (dev.concord.liquid.LiquidStores.freshIn(level, List.of(p), dev.concord.sim.Thirst.FRESH) < 1) continue;
+                    by = Workshops.stand(level, house, p);
+                    if (by != null) {
+                        tank = p;
+                        break;
+                    }
+                }
+                yield tank != null && go(Step.FETCH, by);
+            }
             case MOVE, HAUL -> go(Step.TAKE, Workshops.stand(level, house, pos(t.from())));
             case FETCH -> {
                 fetches.clear();
@@ -220,13 +250,22 @@ public final class WorkshopWork extends WorkPlan {
                 }
             }
             case FETCH -> {
+                if (task != null && task.kind() == Tasks.Kind.WATER) {
+                    pail = tank == null ? 0 : dev.concord.liquid.LiquidStores.drawFresh(level, List.of(tank), dev.concord.sim.Thirst.FRESH, task.amount());
+                    hands.gesture();
+                    if (pail <= 0) drop(v);
+                    return NEXT;
+                }
                 Fetch f = fetches.poll();
                 if (f != null) pickUp(level, s, hands, f);
                 hands.gesture();
             }
             case PUT -> {
                 Machine m = task == null ? null : machine(level, task.to());
-                if (m != null) {
+                if (m != null && task.kind() == Tasks.Kind.WATER) {
+                    m.pour(pail);
+                    hands.gesture();
+                } else if (m != null) {
                     int have = moving == null ? 0 : holding(hands, moving);
                     int in = have <= 0 ? 0 : m.put(new ItemStack(item(moving), have));
                     if (in > 0) {

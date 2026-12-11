@@ -14,7 +14,8 @@ import java.util.Set;
  * <li>WORK: a hand machine with a batch it can start (its inputs in, room for its outputs) and nobody at it;</li>
  * <li>MOVE: an internal edge, a maker holding the item and a taker with room for it;</li>
  * <li>FETCH: an import edge, a taker with room and some of it in the stores;</li>
- * <li>HAUL: an export edge, a maker holding the item, past what the takers inside have room for.</li>
+ * <li>HAUL: an export edge, a maker holding the item, past what the takers inside have room for;</li>
+ * <li>WATER: a machine wanting water carried to it (nothing plumbs it), and some in the workshop's tanks: a pail.</li>
  * </ul>
  * Pressing: a taker that's emptier, a maker that's fuller (a machine about to stop either way); work
  * at a hand machine counts as half pressing. Amounts are what one load can be: at most carry.
@@ -25,7 +26,13 @@ public final class Tasks {
 
     /** A machine as the board sees it: its group in the flow, what it holds and has room for by item, whether it's a hand machine. */
     public record Machine(String id, String group, Map<String, Integer> holds, Map<String, Integer> room, int size,
-                          boolean hand, boolean ready, boolean manned) {
+                          boolean hand, boolean ready, boolean manned, double thirst, double waterHolds) {
+        /** One that wants no water carried. */
+        public Machine(String id, String group, Map<String, Integer> holds, Map<String, Integer> room, int size,
+                       boolean hand, boolean ready, boolean manned) {
+            this(id, group, holds, room, size, hand, ready, manned, 0, 0);
+        }
+
         int held(String item) {
             return holds.getOrDefault(item, 0);
         }
@@ -35,14 +42,25 @@ public final class Tasks {
         }
     }
 
-    public enum Kind { WORK, MOVE, FETCH, HAUL }
+    public enum Kind { WORK, MOVE, FETCH, HAUL, WATER }
 
-    /** from/to: machine ids; FETCH has no from (the stores), HAUL no to (the rules). */
+    /** from/to: machine ids; FETCH has no from (the stores), HAUL no to (the rules); WATER's amount is litres, from the tanks. */
     public record Task(Kind kind, String from, String to, String item, int amount, double pressing) {
     }
 
     public static List<Task> board(List<Machine> machines, List<Flow.Edge> edges, Map<String, Long> stores, int carry, Set<String> claimed) {
+        return board(machines, edges, stores, carry, claimed, 0, 0);
+    }
+
+    /** As above, with water to carry: what the workshop's tanks hold (L) and a pail's worth. A machine dry of it is as pressing as an empty taker. */
+    public static List<Task> board(List<Machine> machines, List<Flow.Edge> edges, Map<String, Long> stores, int carry, Set<String> claimed,
+                                   double tankLitres, double pail) {
         List<Task> out = new ArrayList<>();
+        for (Machine m : machines) {
+            int litres = (int) Math.floor(Math.min(Math.min(m.thirst(), pail), tankLitres) + 1e-9);
+            if (litres <= 0 || claimed.contains("water|" + m.id())) continue;
+            out.add(new Task(Kind.WATER, null, m.id(), "", litres, m.waterHolds() <= 0 ? 1 : Math.min(1, m.thirst() / m.waterHolds())));
+        }
         for (Machine m : machines) {
             if (m.hand() && m.ready() && !m.manned() && !claimed.contains("work|" + m.id())) out.add(new Task(Kind.WORK, null, m.id(), "", 0, 0.5));
         }
@@ -91,6 +109,7 @@ public final class Tasks {
     public static List<String> claims(Task t) {
         return switch (t.kind()) {
             case WORK -> List.of("work|" + t.to());
+            case WATER -> List.of("water|" + t.to());
             case FETCH -> List.of("in|" + t.to() + "|" + t.item());
             case HAUL -> List.of("out|" + t.from() + "|" + t.item());
             case MOVE -> List.of("out|" + t.from() + "|" + t.item(), "in|" + t.to() + "|" + t.item());

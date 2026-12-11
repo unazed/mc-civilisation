@@ -24,8 +24,8 @@ import java.util.Map;
  * out, by its recipes (one for a worker's hours, one for a shaft's joules, by the ore in its input
  * slot). A batch gives part items (sim/process/Yields), kept until they make a whole one. The water
  * runs off with the waste: it keeps a few litres, filled from tanks (FluidSlot), and without a
- * batch's it can't start one. On its own it works by itself; in a workshop only while a worker
- * rakes it, or a shaft shakes it.
+ * batch's it can't start one. A shaft shakes it; without one it's raked by hand, by a worker in a
+ * workshop or on its own by a player stood at its open screen.
  */
 public class WashingTableBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine, dev.concord.liquid.PipeFeed {
     public static final int IN = 0, OUT = 1, BY = 2;
@@ -181,7 +181,7 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
             dev.concord.sim.kinetics.Network n = dev.concord.power.Power.networkAt(level, worldPosition);
             double w = n == null ? 0 : Math.abs(n.speed(worldPosition.asLong()));
             if (shaking && w > 0) run(r, WashingTableBlock.WASH * w * dev.concord.power.Power.DT, false);
-        } else if (workshop() == null) work(1, "");
+        } else if (workshop() == null && tended()) work(1, tender());
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
     }
 

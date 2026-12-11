@@ -15,8 +15,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A quern's stock and work: wheat in, flour out. On its own it turns by itself; in a workshop it
- * only turns while a worker works it, or a shaft turns it.
+ * A quern's stock and work: wheat in, flour out. A shaft turns it; without one it's turned by hand,
+ * by a worker in a workshop or on its own by a player stood at its open screen.
  */
 public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
     public static final int WHEAT = 0, FLOUR = 1;
@@ -99,7 +99,7 @@ public class QuernBlockEntity extends MachineBlockEntity implements dev.concord.
             double w = n == null ? 0 : Math.abs(n.speed(worldPosition.asLong()));
             if (grinding && w > 0) turn(QuernBlock.GRIND * w * dev.concord.power.Power.DT,
                     dev.concord.settlement.Processes.spec("concord:quern", dev.concord.sim.process.Recipe.Kind.ROTATION, POWERED), 0);
-        } else if (workshop() == null) work(1, "");
+        } else if (workshop() == null && tended()) work(1, tender());
         else if (!worker.isEmpty() && sl.getGameTime() - workedAt > IDLE) name("");
         boolean turning = sl.getGameTime() - turnedAt < TURNING;
         BlockState state = getBlockState();

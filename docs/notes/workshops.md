@@ -29,11 +29,20 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
 - The quern: by hand, or by a shaft from below (never both). Powered, it puts 300 N·m of friction
   on the network while it has milling to do and nobody turns it (`milling_powered.json`, 1200 J a
   wheat). Its flour is then credited no labour.
+- **Nothing works by itself, and water is plumbed or carried** (the owner's design, 2026-12-11, so
+  plumbing saves labour as a shaft does). A hand machine outside a workshop is worked by a player stood
+  at its open screen (`MachineMenu.broadcastChanges` → `MachineBlockEntity.tend`, each tick; the quern,
+  trough and washing table); in a workshop by its workers. A machine's water is *plumbed* when a pipe is
+  open toward it or a tank stands against it (`FluidSlot.plumbed`, looked at every 10 s): then it fills
+  itself. Not plumbed, in a workshop, its workers carry it: the board's WATER task (`Tasks`, a pail of
+  10 L, `FluidSlot.PAIL`) when a slot is down to half, drawn at one of the workshop's tanks
+  (`Workshops.tanks`) and poured in (`Machine.thirst`, `carried`, `pour`); a pail an hour counts as an
+  item carried in `Workshops.wanted`. Not plumbed outside a workshop, it gets no water. The "dry"
+  problem shows only when nothing can be done (plumbed and still short, or no water in the workshop's
+  tanks). Game tests: `WorkshopTests.aWorkshopCarriesWaterToItsTrough…`.
 - The kneading trough: a hand machine (trains baking), 3 flour and 0.5 L of water to a dough in
-  0.03 h (`kneading.json`). It holds up to 4 L, filled when it's short of a batch's (at most once a
-  second) from fresh water (`Thirst.FRESH`) in tanks against it or in its workshop's working space or
-  against that (`Workshops.tanks`, looked for every 10 s); short of a batch's water it doesn't start
-  one. That water is a `block/FluidSlot` (the fluid slot any machine can have: a fluid by id, the
+  0.03 h (`kneading.json`). It holds up to 4 L of fresh water (`Thirst.FRESH`); short of a batch's
+  water it doesn't start one. That water is a `block/FluidSlot` (the fluid slot any machine can have: a fluid by id, the
   litres it holds, filled from tanks of it as above; `LiquidStores.draw`). A pipe run to the machine
   fills it too (the owner's ask, 2026-12-11, for the same choice as shaft or hand): the machine is a
   `PipeFeed`, a sink of up to 0.5 kg/s while its slot has room and the pipes carry its fluid (water:

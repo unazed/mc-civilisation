@@ -102,6 +102,42 @@ public final class WorkshopTests {
         mills(helper, false, "shop mill, unseen");
     }
 
+    // ---- water by the pail ----
+
+    /**
+     * A kneading trough in the workshop with nothing plumbing it, a tank of water across the room, six
+     * flour stocked: the worker carries water from the tank to the trough, kneads, and two dough come back.
+     */
+    private static void carriesWater(GameTestHelper helper, boolean bodies, String name) {
+        Shop w = shop(helper, bodies, name, 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos tank = new BlockPos(14, 0, 3);
+        helper.setBlock(QUERN, ConcordRegistry.KNEADING_TROUGH.get());
+        Build.tank(helper, tank, 1000);
+        Workshops.changed();
+        y.stock(ConcordRegistry.FLOUR.get(), 6);
+        y.run(until("kneaded with carried water", 3000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            double left = Build.water(helper, tank);
+            boolean done = y.stocked(ConcordRegistry.DOUGH.get()) == 2 && left < 999 && left > 980 && y.hands(w.v()).carriedCount() == 0;
+            return done ? null : "tank " + left + ", stocked dough " + y.stocked(ConcordRegistry.DOUGH.get()) + ", flour " + y.stocked(ConcordRegistry.FLOUR.get())
+                    + ", trough " + ((dev.concord.block.KneadingTroughBlockEntity) helper.getBlockEntity(QUERN)).holds() + " water "
+                    + ((dev.concord.block.KneadingTroughBlockEntity) helper.getBlockEntity(QUERN)).water() + ", status " + Workshops.status(w.v().id());
+        }).then(() -> y.log("kneaded: tank %s", Build.water(helper, tank))));
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_water_body", timeoutTicks = 3200)
+    public static void aWorkshopCarriesWaterToItsTroughWithABody(GameTestHelper helper) {
+        carriesWater(helper, true, "shop water, body");
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_water_unseen", timeoutTicks = 3200)
+    public static void aWorkshopCarriesWaterToItsTroughWithoutABody(GameTestHelper helper) {
+        carriesWater(helper, false, "shop water, unseen");
+    }
+
     // ---- no input ----
 
     /** No wheat anywhere: the worker waits and nothing is made. Then four wheat are stocked, and four flour come back. */

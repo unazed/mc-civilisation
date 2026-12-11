@@ -25,6 +25,20 @@ class TasksTest {
     }
 
     @Test
+    void aMachineWantingWaterGetsAPailWhileTheTanksHaveSome() {
+        Tasks.Machine trough = new Tasks.Machine("t1", "t", Map.of(), Map.of(), 64, true, false, false, 4, 4);
+        List<Tasks.Task> b = Tasks.board(List.of(trough), List.of(), Map.of(), 32, Set.of(), 500, 10);
+        assertEquals(1, b.size());
+        assertEquals(Tasks.Kind.WATER, b.get(0).kind());
+        assertEquals(4, b.get(0).amount()); // no more than it wants
+        assertEquals(List.of("water|t1"), Tasks.claims(b.get(0)));
+        assertTrue(Tasks.board(List.of(trough), List.of(), Map.of(), 32, Set.of(), 0, 10).isEmpty()); // dry tanks
+        assertTrue(Tasks.board(List.of(trough), List.of(), Map.of(), 32, Set.of("water|t1"), 500, 10).isEmpty()); // somebody's on it
+        Tasks.Machine plumbed = new Tasks.Machine("t1", "t", Map.of(), Map.of(), 64, true, false, false);
+        assertTrue(Tasks.board(List.of(plumbed), List.of(), Map.of(), 32, Set.of(), 500, 10).isEmpty());
+    }
+
+    @Test
     void flourWaitingAndAnOvenWithRoomIsTheJob() {
         List<Tasks.Task> b = Tasks.board(List.of(quern(10, 20, true), oven(0, 0)), EDGES, Map.of("wheat", 100L), 32, Set.of());
         assertEquals(Tasks.Kind.MOVE, b.get(0).kind()); // an empty oven is the most pressing

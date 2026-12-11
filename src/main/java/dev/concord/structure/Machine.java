@@ -49,6 +49,21 @@ public interface Machine {
         return false;
     }
 
+    /** The litres of fresh water it wants carried to it now (0: none, or it's plumbed: a pipe or a tank against it fills it). */
+    default double thirst() {
+        return 0;
+    }
+
+    /** Whether its water has to be carried to it: it takes some, and nothing against it fills it. */
+    default boolean carried() {
+        return false;
+    }
+
+    /** Pours so many litres of water in by hand; what went in. */
+    default double pour(double litres) {
+        return 0;
+    }
+
     /** Worked by hand for so many ticks of effort (skill and productivity in), by who. */
     default void work(double ticks, String who) {
     }

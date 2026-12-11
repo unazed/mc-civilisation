@@ -354,7 +354,9 @@ public final class Workshops {
         }
         List<String> problems = new ArrayList<>(flow.problems());
         for (BlockPos p : at) {
-            if (level.getBlockEntity(p) instanceof dev.concord.structure.Machine t && t.dry()) {
+            // Dry with nothing to be done about it: plumbed and still short, or carried with no water in the workshop's tanks.
+            if (level.getBlockEntity(p) instanceof dev.concord.structure.Machine t && t.dry()
+                    && (!t.carried() || dev.concord.liquid.LiquidStores.freshIn(level, tanks(level, controller), dev.concord.sim.Thirst.FRESH) < 1)) {
                 problems.add("dry:" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()));
                 break;
             }
@@ -705,7 +707,10 @@ public final class Workshops {
         return plan;
     }
 
-    /** Workers it could use: one for each hand machine, and carriers for what flows through it (a placeholder: one for every 60 items a game hour). */
+    /**
+     * Workers it could use: one for each hand machine, and carriers for what flows through it (a placeholder:
+     * one for every 60 items a game hour), a pail of water carried to a machine nothing plumbs counting as an item.
+     */
     public static int wanted(ServerLevel level, BlockPos controller) {
         Plan p = plan(level, controller);
         if (p.machines().isEmpty()) return 0;
@@ -713,6 +718,14 @@ public final class Workshops {
         for (BlockPos m : p.machines()) if (level.getBlockEntity(m) instanceof dev.concord.structure.Machine mm && mm.hand()) hand++;
         double flow = 0;
         for (var e : p.flow().edges()) flow += e.rate();
+        for (int i = 0; i < p.machines().size(); i++) {
+            if (!(level.getBlockEntity(p.machines().get(i)) instanceof dev.concord.structure.Machine mm) || !mm.carried()) continue;
+            String group = p.flow().machineGroups().get(i);
+            for (var g : p.flow().groups()) {
+                if (!g.id().equals(group) || g.recipe() == null || g.count() <= 0) continue;
+                flow += g.running() / g.count() * g.recipe().litres("water") / dev.concord.block.FluidSlot.PAIL;
+            }
+        }
         return hand + Math.max(1, (int) Math.ceil(flow / CARRIED_AN_HOUR));
     }
 

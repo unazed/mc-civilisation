@@ -76,6 +76,7 @@ public class MachineMenu extends AbstractContainerMenu {
     private final ContainerData data;
     private final MachineBlockEntity machine;
     private final int machineSlots;
+    private final Player viewer;
 
     private class MachineSlot extends Slot {
         private final Predicate<ItemStack> takes;
@@ -128,6 +129,7 @@ public class MachineMenu extends AbstractContainerMenu {
         this.locked = locked;
         this.data = data;
         this.machine = machine;
+        this.viewer = inventory.player;
         switch (kind) {
             case QUERN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(Items.WHEAT)));
             case STAMPS, WASHING -> addSlot(new MachineSlot(slots, 0, 56, middle(kind),
@@ -237,6 +239,13 @@ public class MachineMenu extends AbstractContainerMenu {
             return true;
         }
         return super.clickMenuButton(player, id);
+    }
+
+    /** Each tick it's open on the server: the player's stood at the machine, which is what works a hand machine on its own. */
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (machine != null && !locked && viewer != null) machine.tend(viewer.getName().getString());
     }
 
     @Override

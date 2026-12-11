@@ -238,6 +238,7 @@ public final class LiquidTests {
         helper.setBlock(trough, dev.concord.ConcordRegistry.KNEADING_TROUGH.get().defaultBlockState());
         dev.concord.block.KneadingTroughBlockEntity t = helper.getBlockEntity(trough);
         t.put(new net.minecraft.world.item.ItemStack(dev.concord.ConcordRegistry.FLOUR.get(), 48));
+        helper.onEachTick(() -> t.tend("somebody")); // stood at its open screen, as MachineMenu says each tick
         helper.runAfterDelay(1100, () -> {
             int dough = t.holds().getOrDefault("concord:dough", 0);
             double left = Build.water(helper, tank);
@@ -292,6 +293,7 @@ public final class LiquidTests {
         helper.setBlock(trough, dev.concord.ConcordRegistry.KNEADING_TROUGH.get().defaultBlockState());
         dev.concord.block.KneadingTroughBlockEntity t = helper.getBlockEntity(trough);
         t.put(new net.minecraft.world.item.ItemStack(dev.concord.ConcordRegistry.FLOUR.get(), 48));
+        helper.onEachTick(() -> t.tend("somebody")); // stood at its open screen, as MachineMenu says each tick
         helper.runAfterDelay(1100, () -> {
             int dough = t.holds().getOrDefault("concord:dough", 0);
             if (dough < 4) helper.fail("only " + dough + " dough kneaded");
@@ -308,6 +310,7 @@ public final class LiquidTests {
         helper.setBlock(table, dev.concord.ConcordRegistry.WASHING_TABLE.get().defaultBlockState());
         dev.concord.block.WashingTableBlockEntity t = helper.getBlockEntity(table);
         t.put(new net.minecraft.world.item.ItemStack(dev.concord.ConcordRegistry.CRUSHED.get("crushed_cassiterite").get(), 20));
+        helper.onEachTick(() -> t.tend("somebody")); // stood at its open screen, as MachineMenu says each tick
         helper.runAfterDelay(1200, () -> {
             var holds = t.holds();
             helper.assertTrue(holds.getOrDefault("concord:crushed_cassiterite", 0) == 0, "ore left: " + holds);

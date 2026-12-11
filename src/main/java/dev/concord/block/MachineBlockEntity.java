@@ -94,6 +94,46 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return slots;
     }
 
+    /** Who last tended it on its own (a player with its screen open), and when. */
+    private String tender = "";
+    private long tendedAt = Long.MIN_VALUE / 2;
+
+    /**
+     * A player stands at it with its screen open (MachineMenu, each tick): outside a workshop that's
+     * what works a hand machine, as a worker stood at it does inside one. Nothing works by itself.
+     */
+    public void tend(String who) {
+        tender = who;
+        if (level != null) tendedAt = level.getGameTime();
+    }
+
+    /** Somebody's at it right now. */
+    protected boolean tended() {
+        return level != null && level.getGameTime() - tendedAt <= 2;
+    }
+
+    protected String tender() {
+        return tender;
+    }
+
+    /** Water carried to its fluid slot by hand: what it wants, whether it has to be, and pouring it in. */
+    public double thirst() {
+        return fluidSlot() == null ? 0 : fluidSlot().thirst(this);
+    }
+
+    public boolean carried() {
+        return fluidSlot() != null && !fluidSlot().plumbed(this);
+    }
+
+    public double pour(double litres) {
+        FluidSlot slot = fluidSlot();
+        if (slot == null) return 0;
+        double in = Math.max(0, Math.min(litres, slot.holds() - slot.held()));
+        slot.add(in);
+        if (in > 0) setChanged();
+        return in;
+    }
+
     /** Its fluid slot, or null: a liquid its recipes take, filled from tanks or by a pipe run to it. */
     public FluidSlot fluidSlot() {
         return null;
