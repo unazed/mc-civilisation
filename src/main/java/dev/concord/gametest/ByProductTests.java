@@ -77,6 +77,7 @@ public final class ByProductTests {
         var level = helper.getLevel();
         BlockPos top = helper.absolutePos(TOP);
         ConcordData data = ConcordData.get(level.getServer());
+        double[] given = {0}; // the most its heating wall gave the oven's walls (W)
         double[] seen = new double[5]; // most raw gas out (kg/s), tar and liquor held (kg), clean gas out (kg/s), most burnt (kg/s)
         helper.runAfterDelay(60, () -> {
             BeehiveOvenBlockEntity k = helper.getBlockEntity(TOP);
@@ -97,6 +98,7 @@ public final class ByProductTests {
                 seen[3] = Math.max(seen[3], u.gasOut);
             }
             seen[4] = Math.max(seen[4], h.burnt());
+            given[0] = Math.max(given[0], h.giving());
             if (seen[0] < 1e-3 || seen[1] < 0.2 || seen[2] < 0.5 || seen[3] < 1e-3 || seen[4] < 1e-3) {
                 helper.fail(String.format("not yet: raw %.1f g/s, tar %.2f kg, liquor %.2f kg, clean %.1f g/s, burnt %.1f g/s, cooling water %.2f kg/s",
                         seen[0] * 1000, seen[1], seen[2], seen[3] * 1000, seen[4] * 1000, u == null ? 0 : u.water));
@@ -104,6 +106,9 @@ public final class ByProductTests {
             LOG.info("by-product test: raw gas {} g/s, tar {} kg, liquor {} kg, clean gas {} g/s at {} °C, heating wall burnt {} g/s, inside {} °C",
                     Math.round(seen[0] * 1000), String.format("%.1f", seen[1]), String.format("%.1f", seen[2]), Math.round(seen[3] * 1000),
                     Math.round(u.state.gasKelvin - 273.15), Math.round(seen[4] * 1000), Math.round(k.temperature() - 273.15));
+            // What the heating wall burns heats the oven: it knows whose wall it's in. (Until 2026-12-11 none
+            // ever looked, a check that overflowed: every wall burnt its gas and gave its oven nothing.)
+            Build.between(helper, "its heating wall gives the oven (kW)", given[0] / 1000, 20, 400);
             // The clean gas comes out cold: the shell's tubes took its heat.
             Build.between(helper, "clean gas (°C)", u.state.gasKelvin - 273.15, 10, 120);
         });
@@ -145,7 +150,7 @@ public final class ByProductTests {
             LOG.info("sealed charge test: after {} s {}% coked, {} kg given off: {} piped (tar {}), {} bled",
                     second[0], Math.round(b.progress() * 100), String.format("%.1f", gone), String.format("%.1f", piped), String.format("%.1f", p[0]), String.format("%.1f", bled[0]));
             Build.between(helper, "piped and bled, of what it gave off", (piped + bled[0]) / gone, 0.93, 1.07);
-            Build.between(helper, "coked after ten minutes (%)", b.progress() * 100, 60, 90);
+            Build.between(helper, "coked after ten minutes (%)", b.progress() * 100, 90, 100);
             helper.succeed();
         });
     }

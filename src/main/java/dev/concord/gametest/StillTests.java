@@ -114,7 +114,7 @@ public final class StillTests {
     /**
      * The whole of it, coal to pitch, by hand (nobody comes): the by-product test's oven and condenser,
      * its tar tap piped along and down into a still's pot beside the oven, the still's worm, a receiver
-     * for each cut and a pitch bay round it. The charge cokes till its gas stops; its tar, held at the tap, is run
+     * for each cut and a pitch bay round it (the oven as `heated` makes it). The charge cokes through; its tar, held at the tap, is run
      * into the pot when the cock's opened; the firebox is stoked then and kept in; the run-off is turned
      * at each cut as the head climbs (the screen's Turn); the pitch is drawn hot into the bay (Draw),
      * sets, and is broken out. Every cut has something in its receiver, and what went into the pot
@@ -123,18 +123,7 @@ public final class StillTests {
     @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * 80)
     public static void anOvensTarIsDistilledThroughEveryCutDownToPitch(GameTestHelper helper) {
         ByProductTests.build(helper);
-        // Heated as nine beds want (a heating wall to three beds: one alone stalls short of done): two more in
-        // the west wall, the gas main carried on under them, their flues into the first's chimney.
-        Build.pipe(helper, new BlockPos(1, 2, 1), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.DOWN);
-        Build.pipe(helper, new BlockPos(1, 1, 1), net.minecraft.core.Direction.UP, net.minecraft.core.Direction.SOUTH);
-        Build.pipe(helper, new BlockPos(1, 1, 2), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH);
-        Build.pipe(helper, new BlockPos(1, 1, 3), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.UP);
-        Build.pipe(helper, new BlockPos(1, 1, 4), net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.UP);
-        helper.setBlock(new BlockPos(1, 2, 3), ConcordRegistry.HEATING_WALL.get().defaultBlockState());
-        helper.setBlock(new BlockPos(1, 2, 4), ConcordRegistry.HEATING_WALL.get().defaultBlockState());
-        Build.flue(helper, new BlockPos(0, 2, 2), net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.UP, net.minecraft.core.Direction.SOUTH);
-        Build.flue(helper, new BlockPos(0, 2, 3), net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH);
-        Build.flue(helper, new BlockPos(0, 2, 4), net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.NORTH);
+        heated(helper);
         BlockPos pot = new BlockPos(6, 1, 1), fire = pot.below(), bay = pot.north(), worm = pot.south();
         BlockPos[] receivers = {worm.south(), worm.above(), worm.above(2), worm.above(3)};
         // The tar's way: from the tap's east side along the front, round the corner and down onto the pot.
@@ -178,8 +167,9 @@ public final class StillTests {
                 case 0 -> {
                     // The charge's gas has stopped for a minute (coked through, or the last of it too cool to
                     // give any more): the cock opened on what the tap holds, the firebox stoked.
-                    quiet[0] = k.piped()[0] > 0.5 && k.offtaken() < 1e-3 ? quiet[0] + 1 : 0;
-                    if (k.burn().phase != dev.concord.sim.Coking.Phase.DONE && quiet[0] < 60) return;
+                    // (A minute after: the last of the tar's still settling out in the condenser.)
+                    quiet[0] = k.burn().phase == dev.concord.sim.Coking.Phase.DONE || (k.piped()[0] > 0.5 && k.offtaken() < 1e-3) ? quiet[0] + 1 : 0;
+                    if (quiet[0] < 60) return;
                     seen[1] = k.piped()[0];
                     coked[0] = k.burn().progress();
                     t.charge(true);
@@ -208,7 +198,8 @@ public final class StillTests {
                 default -> {
                     for (var stack : dev.concord.settlement.TarStills.breakOut(level, still, 64)) seen[3] += stack.getCount();
                     dev.concord.block.PitchBayBlockEntity b = helper.getBlockEntity(bay);
-                    if (seen[3] > 0 && b.hot() < 0.5) stage[0] = 4;
+                    // All of it set, and broken out as far as it makes whole pieces.
+                    if (b.hot() < 0.01 && b.set() == 0 && seen[3] >= Math.floor(seen[2])) stage[0] = 4;
                 }
             }
         });
@@ -237,8 +228,48 @@ public final class StillTests {
             for (int i = 0; i < held.length; i++) {
                 if (held[i] < 0.02) helper.fail("nothing in the receiver for " + dev.concord.sim.TarStill.CUTS.get(i));
             }
+            // The oven coked right through on its own gas, its walls still hot.
+            Build.between(helper, "coked when the still was charged (%)", coked[0] * 100, 99, 100);
+            // None of the pitch is thrown away: whole pieces broken out, what's short of one kept in the bay.
+            Build.between(helper, "pitch broken out and kept, of what was drawn", (seen[3] + helper.<dev.concord.block.PitchBayBlockEntity>getBlockEntity(bay).scrap()) / seen[2], 0.99, 1.01);
             // About half a charge is pitch (the boiling curve's end).
             Build.between(helper, "pitch, of the charge", seen[2] / seen[0], 0.5, 0.65);
         });
+    }
+
+    private static void big(GameTestHelper helper, int x, int y, int z, net.minecraft.core.Direction... open) {
+        var st = ConcordRegistry.PIPE_LARGE.get().defaultBlockState();
+        for (var d : open) st = st.setValue(dev.concord.block.PipeBlock.SIDES.get(d), true);
+        helper.setBlock(new BlockPos(x, y, z), st);
+    }
+
+    /**
+     * The by-product test's oven made one that keeps itself hot (measured 2026-12-11: nine beds done in
+     * about 480 s, its walls at 840 °C): two more heating walls in its west wall (a wall to three beds),
+     * the first on its own chimney and the other two sharing a second; its gas mains in 100 mm pipe,
+     * carried on under the new walls; six blocks of gasholder on the clean main.
+     */
+    private static void heated(GameTestHelper helper) {
+        var N = net.minecraft.core.Direction.NORTH; var S = net.minecraft.core.Direction.SOUTH; var E = net.minecraft.core.Direction.EAST;
+        var W = net.minecraft.core.Direction.WEST; var U = net.minecraft.core.Direction.UP; var D = net.minecraft.core.Direction.DOWN;
+        big(helper, 3, 5, 2, D, N);
+        big(helper, 3, 5, 1, S, N);
+        big(helper, 3, 5, 0, S, D);
+        big(helper, 2, 3, 0, U, D);
+        big(helper, 2, 2, 0, U, W, D);
+        big(helper, 1, 2, 0, E, S);
+        big(helper, 1, 2, 1, N, S, D);
+        big(helper, 1, 1, 1, U, S);
+        big(helper, 1, 1, 2, N, S);
+        big(helper, 1, 1, 3, N, S, U);
+        big(helper, 1, 1, 4, N, U);
+        helper.setBlock(new BlockPos(1, 2, 3), ConcordRegistry.HEATING_WALL.get().defaultBlockState());
+        helper.setBlock(new BlockPos(1, 2, 4), ConcordRegistry.HEATING_WALL.get().defaultBlockState());
+        Build.flue(helper, new BlockPos(0, 2, 2), E, U);
+        Build.flue(helper, new BlockPos(0, 2, 3), E, S);
+        Build.flue(helper, new BlockPos(0, 2, 4), E, N, U);
+        for (int y = 3; y <= 7; y++) Build.flue(helper, new BlockPos(0, y, 4), D, U);
+        int[][] cells = {{2, 1, 0}, {2, 0, 0}, {1, 1, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 0}};
+        for (int[] c : cells) helper.setBlock(new BlockPos(c[0], c[1], c[2]), ConcordRegistry.GASHOLDER.get().defaultBlockState());
     }
 }

@@ -160,8 +160,7 @@ Coke Ovens: Charcoal Kilns and Mining). The by-product oven is below.
   holds the books: piped + bled = given off.
 - What a sealed oven's offtake can't pass on is bled there (`OfftakeBlockEntity.BLEEDS`), tar and
   all: the test oven (one offtake, one condenser, one heating wall burning 8 g/s) pipes about a fifth
-  of what it gives off, since nothing else takes its clean gas. And one heating wall doesn't hold
-  nine beds hot (as `CokingTest` says): it cools and stalls near 97%.
+  of what it gives off, since nothing else takes its clean gas. (That oven was coked 77% after ten minutes with its heating wall giving nothing; 97% since the wall's heat arrives.)
 
 ## The by-product oven
 
@@ -231,7 +230,7 @@ stored for now.
   hotter than 90 °C); short of water, the rest is lost as vapour. The distillate runs out at 40 °C
   into the receiver its run-off is turned to (120 kg each, giving it to pipes on any side); with none
   of that cut, or it full, it spills.
-- Pitch is drawn hot (150 °C or more) into the bay (200 kg), sets in ten minutes once under 60 °C,
+- Pitch is drawn hot (150 °C or more) into the bay (200 kg), sets in ten minutes once under 60 °C (what's short of a whole piece is kept and made up by the next draw),
   and is broken out as items (a hopper under the bay takes them, or the stillman, or a hand). Drawn
   cold it can't run: "pitch set in the pot" until it's heated again: with a bay to draw it into, the
   pot asks for heat again (`wantsHeat`: a gas burner relights, the stillman stokes) till 25 K over
@@ -257,12 +256,18 @@ stored for now.
   distilled; its stillmen; a tray of the pot and each cut's receivers. Firing (a damper setting) was
   dropped: heat is what its heater gives. Game test: `StillTests`.
 - Coal to pitch in one test (`StillTests.anOvensTarIsDistilledThroughEveryCutDownToPitch`, by hand): the
-  by-product test's oven with three heating walls, its tar tap piped down into a still beside it. Measured
-  2026-12-11: 144 coal gives off its gas for 1700 s and 2.0 kg of tar reaches the tap (the rest is flared
-  with the gas its one main can't take); the pot's run takes 1100 s on planks; cuts 0.06 / 0.20 / 0.20 /
-  0.38 kg and 1.17 kg of pitch. **A lone sealed oven stalls**: its gas stops at about 95% coked (shown as
-  98%), short of `DONE_AT`, its walls cold, still "burning" for good; the test goes by the gas stopping.
-  Open: a gasholder, or the tail's rule.
+  by-product test's oven as `StillTests.heated` makes it (three heating walls on two chimneys, 100 mm gas
+  mains, six blocks of gasholder), its tar tap piped down into a still beside it. Measured 2026-12-11: 144
+  coal coked through in 480 to 540 s, its walls about 840 °C after; 2.2 kg of tar leaves in the gas and
+  1.65 kg settles at the tap (the condenser drops three quarters); the pot's run takes 1100 s on planks;
+  cuts 0.05 / 0.17 / 0.17 / 0.31 kg and 0.96 kg of pitch: a charge is just short of a piece, which the
+  bay keeps.
+- **Heating walls gave their oven nothing until 2026-12-11**: `HeatingWallBlockEntity.oven()` asked
+  `now - Long.MIN_VALUE >= 40`, which overflows to less than nothing, so no wall ever looked for its
+  oven; each burnt its gas (flames at 2400 °C) and the oven coasted on its first heat, stalling cold near
+  95%. `ByProductTests` now asks that the wall gives. Shared chimneys starve the walls of air: three on
+  one burnt 12 g/s between them, on two 22 g/s. Open: with 100 mm mains and no gasholder two test ovens
+  passed no gas at all (sealed, hot), where 50 mm did and 100 mm with a holder did.
 
 ## Discussed, not built
 

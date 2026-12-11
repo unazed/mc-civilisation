@@ -25,12 +25,20 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
     public static final double COOLS = 600;
     private double hot, kelvin = 288.15;
     private int set;
+    /** Set pitch short of a whole piece (kg): kept for the next draw to make up (the owner's call, 2026-12-11: it was thrown away). */
+    private double scrap;
     /** When it last cooled (game time; -1, not since it loaded), and the air it cools to (K). */
     private long cooled = -1;
     private double ambient = 288.15;
 
     public PitchBayBlockEntity(BlockPos pos, BlockState state) {
         super(ConcordRegistry.PITCH_BAY_ENTITY.get(), pos, state);
+    }
+
+    /** Set pitch short of a whole piece (kg), kept for the next draw. */
+    public double scrap() {
+        settle();
+        return scrap;
     }
 
     public double hot() {
@@ -47,7 +55,7 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
     }
 
     public double room() {
-        return Math.max(0, HOLDS - hot - set);
+        return Math.max(0, HOLDS - hot - set - scrap);
     }
 
     /**
@@ -62,10 +70,10 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
         if (hot <= 0 || seconds <= 0) return;
         kelvin = ambient + (kelvin - ambient) * Math.exp(-seconds / COOLS);
         if (kelvin <= SETS) {
-            int pieces = (int) Math.floor(hot + 1e-9);
+            int pieces = (int) Math.floor(hot + scrap + 1e-9);
             set += pieces;
-            hot -= pieces;
-            if (hot < 1) hot = 0;
+            scrap = Math.max(0, hot + scrap - pieces);
+            hot = 0;
         }
         setChanged();
     }
@@ -167,6 +175,7 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putDouble("hot", hot);
+        tag.putDouble("scrap", scrap);
         tag.putDouble("kelvin", kelvin);
         tag.putInt("set", set);
     }
@@ -175,6 +184,7 @@ public class PitchBayBlockEntity extends BlockEntity implements WorldlyContainer
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         hot = tag.getDouble("hot");
+        scrap = tag.getDouble("scrap");
         kelvin = tag.contains("kelvin") ? tag.getDouble("kelvin") : 288.15;
         set = tag.getInt("set");
     }
