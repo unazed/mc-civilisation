@@ -144,7 +144,6 @@ public final class StillTests {
         var level = helper.getLevel();
         BlockPos top = helper.absolutePos(ByProductTests.TOP), still = helper.absolutePos(pot);
         ConcordData data = ConcordData.get(level.getServer());
-        LOG.info("coal to pitch test: built at tick {} of the second, at {}", level.getGameTime() % 20, top);
         helper.runAfterDelay(60, () -> {
             dev.concord.block.BeehiveOvenBlockEntity k = helper.getBlockEntity(ByProductTests.TOP);
             k.warm(dev.concord.sim.Coking.IGNITES + 300);
@@ -295,9 +294,14 @@ public final class StillTests {
     public static java.util.List<net.minecraft.gametest.framework.TestFunction> longOnes() {
         boolean client = net.neoforged.fml.loading.FMLEnvironment.dist.isClient();
         String only = System.getProperty("concord.stressOnly", "");
-        boolean asked = Boolean.getBoolean("concord.stress") && (only.isBlank() || java.util.Arrays.asList(only.split(",")).contains("tar"));
+        java.util.List<String> which = java.util.Arrays.asList(only.split(","));
+        boolean asked = Boolean.getBoolean("concord.stress") && (only.isBlank() || which.contains("tar") || which.contains("pitch"));
         if (!client && !asked) return java.util.List.of();
         String structure = Concord.MODID + ":" + Build.ROOM;
+        // -PstressOnly=pitch: coal to pitch alone (the barrel's run is most of the wait).
+        if (!client && which.contains("pitch") && !which.contains("tar")) return java.util.List.of(
+                new net.minecraft.gametest.framework.TestFunction("stress_tar", "anovenstarisdistilledthrougheverycutdowntopitch", structure, 20 * 60 * 80, 0, true,
+                        StillTests::anOvensTarIsDistilledThroughEveryCutDownToPitch));
         return java.util.List.of(
                 new net.minecraft.gametest.framework.TestFunction("stress_tar", "anovenstarisdistilledthrougheverycutdowntopitch", structure, 20 * 60 * 80, 0, true,
                         StillTests::anOvensTarIsDistilledThroughEveryCutDownToPitch),

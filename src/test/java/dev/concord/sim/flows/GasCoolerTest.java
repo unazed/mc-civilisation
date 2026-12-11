@@ -60,4 +60,22 @@ class GasCoolerTest {
         GasCooler.Out o = GasCooler.step(3, 1, raw(), new Condenser.Box[]{new Condenser.Box(1.5, 15 + C)}, Fluid.ATMOSPHERE);
         assertEquals(800 + C, o.kelvin(), 1e-9);
     }
+
+    @Test
+    void theReliefValveShutsAtItsPressureHoweverBigTheSlug() {
+        // A tick's worth of hot raw gas at an oven's first minute (9 g at 1,100 K into one shell): well past
+        // the valve. It lets go down to where it shuts, not the whole shell.
+        Condenser.State s = new Condenser.State();
+        s.gas = 0.009;
+        s.gasKelvin = 1100;
+        assertTrue(Condenser.gasPascals(1, s) > Condenser.RELIEF + 5000, "" + Condenser.gasPascals(1, s));
+        s.gas -= Condenser.relieved(1, s, 0.05);
+        assertEquals(Condenser.RELIEF, Condenser.gasPascals(1, s), 1e-6);
+        // Just over, it lets go only what its flow passes; under, nothing.
+        s.gas *= 1.0001;
+        double over = Condenser.gasPascals(1, s) - Condenser.RELIEF;
+        assertEquals(Math.min(over * Condenser.RELIEF_FLOW * 0.05, s.gas * (1 - 1 / 1.0001)), Condenser.relieved(1, s, 0.05), 1e-12);
+        s.gas *= 0.5;
+        assertEquals(0, Condenser.relieved(1, s, 0.05), 0);
+    }
 }

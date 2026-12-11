@@ -190,6 +190,13 @@ sums) and `sim/kinetics/EngineShape` (which blocks make one), both tested; game:
   at 800 °C, one shell leaves it over 60 °C, three under 45 °C on 1.5 kg/s of water.
 - No vacuum: the gas it holds over the outside (`State.gas`, 0.6 m³ a shell) is its pressure, and
   its relief valve lets go past 5 kPa (an offtake stops pushing at 3 kPa, so it flares first).
+  The valve never takes the shell below where it shuts (`Condenser.relieved`). It used to let go
+  the flow at the pressure before for the whole tick: a tick's slug of an oven's first, steamy gas
+  (9 g at 1,100 K is 13 kPa in one shell) emptied the shell to the outside's pressure every tick,
+  the main met no pressure and ran at 190 g/s out through the valve, tar and all, for the minute
+  the charge dried. Whether a cooler fell into that or held its 2 to 3 kPa hung on the tick it was
+  built on: the coal to pitch test gave 589 s and 2.08 kg of tar on sixteen ticks of the second,
+  539 s and 1.42 kg on four. Now 538 s and 1.42 kg on all twenty.
 - `gas_outlet` (`steam/GasOutletBlock`): set against a shell (the wrench turns that side), the clean
   gas out into pipes on its other faces at the shell's pressure, no push of its own. Nothing taking
   it is a problem ("gas_held").

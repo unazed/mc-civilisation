@@ -126,7 +126,7 @@ feature's finished, name its test for the owner to run there.
   Built off the world, on an empty `ConcordData`. A new per-structure setting goes in it.
 - The whole run is about a minute and a half (34 tests).
 - The long two (`StillTests.longOnes`: coal to pitch, and a barrel of tar through a still; they measure
-  the journal's tar figures) only run with `-PstressTest` too (`-PstressOnly=tar` for them alone). In
+  the journal's tar figures) only run with `-PstressTest` too (`-PstressOnly=tar` for them alone, `pitch` for coal to pitch without the barrel). In
   the tests' world they're always there to run by name.
 - Load tests (`StressTests`), only with `-PstressTest` (`-PstressDays`, 3; `-PstressBudget`, 10 ms):
   a thousand villagers as one settlement, and as ten of a hundred (founded as the game does: a

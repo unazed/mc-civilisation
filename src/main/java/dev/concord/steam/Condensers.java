@@ -300,7 +300,7 @@ public final class Condensers {
         }
         s.gas += o.gas() * DT;
         s.pascals = Condenser.gasPascals(u.shells(), s);
-        double vented = Condenser.relief(s.pascals);
+        double vented = Condenser.relieved(u.shells(), s, DT) / DT;
         if (vented > 0) {
             s.gas = Math.max(0, s.gas - vented * DT);
             s.pascals = Condenser.gasPascals(u.shells(), s);

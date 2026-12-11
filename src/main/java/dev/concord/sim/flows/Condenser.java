@@ -94,6 +94,20 @@ public final class Condenser {
         return w / Boiler.latent(steamKelvin(pascals));
     }
 
+    /**
+     * The clean gas a gas cooler's relief valve lets go in dt (kg): what it passes at the shell's
+     * pressure, and never more than brings the shell down to where it shuts. (Taken as the flow at
+     * the pressure before, a tick's slug of hot gas emptied the shell to the outside's pressure every
+     * tick: the main behind it then met no pressure at all, and whether a cooler ran that way or
+     * held its pressure hung on which came first.)
+     */
+    public static double relieved(int shells, State s, double dt) {
+        double p = gasPascals(shells, s);
+        if (p <= RELIEF) return 0;
+        double shut = (RELIEF - Fluid.ATMOSPHERE) * SPACE * Math.max(1, shells) / (Fluid.COAL_GAS.gasConstant() * s.gasKelvin);
+        return Math.max(0, Math.min(relief(p) * dt, s.gas - shut));
+    }
+
     /** What its relief valve lets go at a shell pressure (kg/s). */
     public static double relief(double pascals) {
         return Math.max(0, pascals - RELIEF) * RELIEF_FLOW;
