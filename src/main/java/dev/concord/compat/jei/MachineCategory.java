@@ -199,7 +199,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
 
     public static List<Page> all() {
         List<Page> out = new ArrayList<>();
-        for (Recipe r : dev.concord.settlement.Processes.all()) out.add(of(r));
+        for (Recipe r : dev.concord.settlement.Processes.own()) out.add(of(r));
         out.addAll(worked());
         return out;
     }

@@ -118,7 +118,7 @@ public final class Workshops {
         String type = BuiltInRegistries.BLOCK.getKey(b).toString();
         double power = 0;
         boolean shaft = false;
-        if (level.getBlockEntity(pos) instanceof dev.concord.structure.Machine m) {
+        if (dev.concord.structure.Machine.at(level, pos) instanceof dev.concord.structure.Machine m) {
             if (!Double.isNaN(m.shaftPower())) {
                 shaft = true;
                 power = m.shaftPower();
@@ -355,7 +355,7 @@ public final class Workshops {
         List<String> problems = new ArrayList<>(flow.problems());
         for (BlockPos p : at) {
             // Dry with nothing to be done about it: plumbed and still short, or carried with no water in the workshop's tanks.
-            if (level.getBlockEntity(p) instanceof dev.concord.structure.Machine t && t.dry()
+            if (dev.concord.structure.Machine.at(level, p) instanceof dev.concord.structure.Machine t && t.dry()
                     && (!t.carried() || dev.concord.liquid.LiquidStores.freshIn(level, tanks(level, controller), dev.concord.sim.Thirst.FRESH) < 1)) {
                 problems.add("dry:" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()));
                 break;
@@ -703,6 +703,13 @@ public final class Workshops {
         markGroups(level, data, controller, stock);
         List<dev.concord.sim.process.Flow.Machine> ms = machines(level, data, dim, controller, at, stock);
         Plan plan = new Plan(at, dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller), data.flowLines(dim, controller)));
+        // A machine that has to know its recipe (another mod's pot, stocked by the batch) is told it.
+        Map<String, Recipe> on = new java.util.HashMap<>();
+        for (var g : plan.flow().groups()) on.put(g.id(), g.recipe());
+        for (int i = 0; i < at.size(); i++) {
+            var m = dev.concord.structure.Machine.at(level, at.get(i));
+            if (m != null) m.recipe(on.get(plan.flow().machineGroups().get(i)));
+        }
         PLANS.put(key, new Known(plan, now));
         return plan;
     }
@@ -715,11 +722,11 @@ public final class Workshops {
         Plan p = plan(level, controller);
         if (p.machines().isEmpty()) return 0;
         int hand = 0;
-        for (BlockPos m : p.machines()) if (level.getBlockEntity(m) instanceof dev.concord.structure.Machine mm && mm.hand()) hand++;
+        for (BlockPos m : p.machines()) if (dev.concord.structure.Machine.at(level, m) instanceof dev.concord.structure.Machine mm && mm.hand()) hand++;
         double flow = 0;
         for (var e : p.flow().edges()) flow += e.rate();
         for (int i = 0; i < p.machines().size(); i++) {
-            if (!(level.getBlockEntity(p.machines().get(i)) instanceof dev.concord.structure.Machine mm) || !mm.carried()) continue;
+            if (!(dev.concord.structure.Machine.at(level, p.machines().get(i)) instanceof dev.concord.structure.Machine mm) || !mm.carried()) continue;
             String group = p.flow().machineGroups().get(i);
             for (var g : p.flow().groups()) {
                 if (!g.id().equals(group) || g.recipe() == null || g.count() <= 0) continue;
@@ -752,7 +759,7 @@ public final class Workshops {
     private static List<dev.concord.structure.Machine> inside(ServerLevel level, BlockPos controller) {
         List<dev.concord.structure.Machine> out = new ArrayList<>();
         for (BlockPos p : plan(level, controller).machines()) {
-            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof dev.concord.structure.Machine m) out.add(m);
+            if (level.isLoaded(p) && dev.concord.structure.Machine.at(level, p) instanceof dev.concord.structure.Machine m) out.add(m);
         }
         return out;
     }

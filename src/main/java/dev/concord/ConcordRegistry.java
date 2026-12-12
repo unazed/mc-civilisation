@@ -886,6 +886,13 @@ public final class ConcordRegistry {
 
     // ---- entities ----
 
+    /** Things of Concord's kept on another mod's block entity. */
+    public static final DeferredRegister<net.neoforged.neoforge.attachment.AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.ATTACHMENT_TYPES, Concord.MODID);
+    /** What a workshop's workers have brought to a Farmer's Delight station and it hasn't taken in yet (compat/FarmersDelight). */
+    public static final java.util.function.Supplier<net.neoforged.neoforge.attachment.AttachmentType<net.neoforged.neoforge.items.ItemStackHandler>> LARDER =
+            ATTACHMENTS.register("larder", () -> net.neoforged.neoforge.attachment.AttachmentType.serializable(() -> new net.neoforged.neoforge.items.ItemStackHandler(9)).build());
+
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Concord.MODID);
 
     public static final DeferredHolder<EntityType<?>, EntityType<ConcordVillager>> VILLAGER = ENTITIES.register("villager",
@@ -1161,6 +1168,7 @@ public final class ConcordRegistry {
         MENUS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         ENTITIES.register(modBus);
+        ATTACHMENTS.register(modBus);
         modBus.addListener(EntityAttributeCreationEvent.class,
                 e -> e.put(VILLAGER.get(), ConcordVillager.createAttributes().build()));
     }

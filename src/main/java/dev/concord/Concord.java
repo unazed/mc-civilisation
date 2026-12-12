@@ -46,6 +46,7 @@ public final class Concord {
         dev.concord.settlement.Forecasts.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Deposits.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Processes.register(NeoForge.EVENT_BUS);
+        dev.concord.compat.Kitchen.register(NeoForge.EVENT_BUS);
         dev.concord.settlement.Fuels.register(NeoForge.EVENT_BUS);
         dev.concord.heat.Heat.register(NeoForge.EVENT_BUS);
         dev.concord.liquid.Fluids.register(NeoForge.EVENT_BUS);

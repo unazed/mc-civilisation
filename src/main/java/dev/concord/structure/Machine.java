@@ -10,6 +10,16 @@ import java.util.Map;
  * worker turns: a quern without a shaft) whether a batch can start and being worked.
  */
 public interface Machine {
+    /** The machine at a place: one of Concord's, or another mod's station that counts as one (compat/Kitchen); null if none. */
+    static Machine at(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof Machine m) return m;
+        return dev.concord.compat.Kitchen.machine(level, pos);
+    }
+
+    /** The recipe its workshop has it on now (told when the flow is worked out), for one that has to know: most don't. */
+    default void recipe(dev.concord.sim.process.Recipe recipe) {
+    }
+
     Map<String, Integer> holds();
 
     /** How many more of an item it can take (0: none, or not something it takes). */

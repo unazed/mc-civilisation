@@ -86,6 +86,34 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   `kneading.json`, `baking.json`; a loaf's labour is its dough's, the dough's its flour and kneading;
   `sim/Baking` holds the reference the tests check against).
 
+## Farmer's Delight's stations (if it's in the game)
+
+The owner's calls (2026-12-11): its stations are Concord machines; a kitchen needs a firebox; nothing
+of it gives heat for nothing. `compat/Kitchen` is the facade (as `Seasons` is), `compat/FarmersDelight`
+the only class naming the mod's.
+
+- **Heat**: Concord's data is laid over the mod's (`neoforge.mods.toml`: after it). Its
+  `heat_sources` tag is replaced by `concord:firebox` alone (the tag asks for `LIT`, which a firebox
+  has), so a pot or skillet heats only over a burning firebox: no stove, campfire, fire, lava or
+  magma. The stove's recipe is switched off (`data/farmersdelight/recipe/stove.json`).
+- **A machine that isn't ours**: `Machine.at(level, pos)` is how anything gets a machine (never
+  `getBlockEntity instanceof Machine`): one of Concord's, or `Kitchen.machine`.
+- **Recipes** come from the server's own (`Processes.all()` adds `Kitchen.recipes`, worked out on the
+  server's thread the first time after a reload, since their ingredients are tags; `Processes.own()`
+  is Concord's files alone, what JEI's pages show). Each ingredient is one item (a vanilla one if it
+  takes any, else its first: the alternatives aren't groups yet), the container (a bowl a serving) an
+  input too, the effort heat: the recipe's cooking time at `POT_WATTS`. A recipe whose ingredient
+  leaves a bucket behind is left out.
+- **The pot** cooks by the mod's own rules, and whatever its slots match: rice put in ahead of the
+  rest of a fried rice would boil as plain rice. So what workers bring is kept in its *larder*
+  (`ConcordRegistry.LARDER`, an attachment on the pot's block entity; dropped when the pot's broken by
+  hand) and goes into the pot only as whole batches of the recipe the workshop has it on
+  (`Machine.recipe`, told by `Workshops.plan`; forgotten when the server stops, so a pot takes
+  nothing until its workshop's flow is next worked out). It's stocked for 16 batches.
+- Not built: the cutting board (hand work; its outputs want the larder too); a bowl back when a
+  villager eats a stew; ingredient alternatives as grouped imports; rice (a paddy) and tomatoes
+  (picked, not reaped) on farms.
+
 ## The workshop
 
 One generic machine-room controller (`WorkshopBlock`, unlocked at the Workbench; that unlock is

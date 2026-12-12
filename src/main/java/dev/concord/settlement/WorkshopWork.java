@@ -70,7 +70,7 @@ public final class WorkshopWork extends WorkPlan {
 
     private static Machine machine(ServerLevel level, String id) {
         if (id == null) return null;
-        return level.getBlockEntity(pos(id)) instanceof Machine m ? m : null;
+        return Machine.at(level, pos(id)) instanceof Machine m ? m : null;
     }
 
     private static BlockPos pos(String id) {
@@ -146,7 +146,7 @@ public final class WorkshopWork extends WorkPlan {
         }
         for (int i = 0; i < plan.machines().size(); i++) {
             BlockPos p = plan.machines().get(i);
-            if (skipped.contains(p) || !(level.getBlockEntity(p) instanceof Machine m)) continue;
+            if (skipped.contains(p) || !(Machine.at(level, p) instanceof Machine m)) continue;
             // Nowhere to stand by it: nothing can be brought to it or taken (the workshop screen says so).
             if (Workshops.stand(level, house, p) == null) continue;
             String mid = String.valueOf(p.asLong());

@@ -265,6 +265,7 @@ dependencies {
     // Serene Seasons: its API to compile against (compat/Seasons: its year is the calendar, and
     // nothing's sown out of season). Concord doesn't need it: the classes that name it load only with it.
     compileOnly "maven.modrinth:serene-seasons:${serene_seasons_version}"
+    compileOnly "maven.modrinth:farmers-delight:XTVZDOol" // compat/FarmersDelight: its pot as a workshop machine
 
     // The pack the owner plays with, in the dev client only (-Ppack=false leaves it out): terrain
     // (Tectonic, on Lithostitched), biomes (Biomes O' Plenty, on TerraBlender), seasons (Serene

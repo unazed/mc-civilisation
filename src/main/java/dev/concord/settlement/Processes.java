@@ -21,6 +21,8 @@ public final class Processes {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DIR = "concord/recipe";
     private static List<Recipe> recipes = List.of();
+    /** The above with another mod's stations' recipes (compat/Kitchen); null until first asked for on the server's thread after a reload. */
+    private static volatile List<Recipe> withOthers;
     private static Baking.Rules baking = Baking.STANDARD;
 
     private Processes() {
@@ -31,7 +33,9 @@ public final class Processes {
         bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
             Workshops.clear();
             Workshops.clearCaches();
+            withOthers = null;
         });
+        bus.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, e -> withOthers = null);
     }
 
     private static void reload(ResourceManager rm) {
@@ -50,11 +54,34 @@ public final class Processes {
         }
         out.sort(java.util.Comparator.comparing(Recipe::id));
         recipes = List.copyOf(out);
+        withOthers = null;
         baking = Recipe.baking(recipes, "concord:quern", dev.concord.block.KneadingTroughBlockEntity.ID, "concord:flour");
         LOGGER.info("Concord: {} machine recipes", recipes.size());
     }
 
+    /**
+     * Every machine recipe: Concord's own, and another mod's stations' read from the server's recipes
+     * (their ingredients are tags, so they can only be read once the server has them: on its thread,
+     * the first time after a reload; before that, and with no server, Concord's own alone).
+     */
     public static List<Recipe> all() {
+        List<Recipe> all = withOthers;
+        if (all != null) return all;
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || !server.isSameThread() || !dev.concord.compat.Kitchen.present()) return recipes;
+        List<Recipe> out = new ArrayList<>(recipes);
+        try {
+            out.addAll(dev.concord.compat.Kitchen.recipes(server));
+        } catch (RuntimeException | LinkageError ex) {
+            LOGGER.warn("Concord: Farmer's Delight's recipes couldn't be read ({}): its stations aren't machines", ex.toString());
+        }
+        withOthers = all = List.copyOf(out);
+        LOGGER.info("Concord: {} machine recipes with other mods' stations", all.size());
+        return all;
+    }
+
+    /** Concord's own recipes, from its files: what its JEI pages show (another mod's stations have that mod's pages). */
+    public static List<Recipe> own() {
         return recipes;
     }
 
