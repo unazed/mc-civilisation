@@ -122,8 +122,6 @@ public final class Mines {
 
     // ---- the structure ----
 
-    /** What a miner carries up before coming to the surface. */
-    public static final int CARRY = 64;
     /** A mineral's share of the work goes up and down in steps this big (percent). */
     public static final int STEP = 10;
     /** Blocks a shaft may hold and still be open: anything you can fall or climb through. */
@@ -225,6 +223,12 @@ public final class Mines {
 
     /** What's left over of each mineral after the whole units, per miner: a dig's fractions carry over to the next. */
     private static final Map<java.util.UUID, Map<String, Double>> FRACTIONS = new java.util.HashMap<>();
+    /** What a miner dug and had no room for: it's theirs at the next dig (not on the floor of a mine nobody stands in). */
+    private static final Map<java.util.UUID, List<net.minecraft.world.item.ItemStack>> OWED = new java.util.HashMap<>();
+
+    public static void owe(java.util.UUID miner, List<net.minecraft.world.item.ItemStack> left) {
+        if (!left.isEmpty()) OWED.computeIfAbsent(miner, k -> new ArrayList<>()).addAll(left);
+    }
 
     /**
      * A miner digs for ticks of time: what comes out (whole units, as items) is taken off the chunk
@@ -242,6 +246,8 @@ public final class Mines {
         String dim = SettlementService.dimensionId(level);
         Map<String, Double> left = FRACTIONS.computeIfAbsent(v.id(), k -> new java.util.HashMap<>());
         List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
+        List<net.minecraft.world.item.ItemStack> owed = OWED.remove(v.id());
+        if (owed != null) out.addAll(owed);
         for (Lode l : lodes) {
             Double units = dug.get(l.mineral());
             if (units == null) continue;
@@ -274,12 +280,13 @@ public final class Mines {
         held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
         return new dev.concord.network.StaffView.Worker(v.name(),
                 dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.work().id())).name().toLowerCase(java.util.Locale.ROOT),
-                status(level, v, mine), new dev.concord.network.FarmViewPayload.Hands(CARRY, held));
+                status(level, v, mine), new dev.concord.network.FarmViewPayload.Hands(Carrier.limit(), held));
     }
 
     /** They're gone: what they had dug towards the next unit is dropped. */
     public static void forget(java.util.UUID villager) {
         FRACTIONS.remove(villager);
+        OWED.remove(villager);
     }
 
     // ---- the screen ----

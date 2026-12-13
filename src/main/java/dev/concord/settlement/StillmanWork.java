@@ -120,7 +120,7 @@ public final class StillmanWork extends WorkPlan {
                     spent -= per;
                     List<ItemStack> got = TarStills.breakOut(level, still, 1);
                     if (got.isEmpty()) return NEXT;
-                    hands.carry(got);
+                    hands.collect(level, still, got);
                     hands.gesture();
                     if (full(hands)) return NEXT;
                 }

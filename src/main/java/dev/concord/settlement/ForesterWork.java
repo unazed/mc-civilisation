@@ -43,7 +43,7 @@ public final class ForesterWork extends WorkPlan {
     }
 
     private boolean full(Carrier hands) {
-        return laden || hands.carriedCount() >= ConcordConfig.FARM_CARRY.get();
+        return laden || hands.room() <= 0;
     }
 
     @Override
@@ -76,6 +76,10 @@ public final class ForesterWork extends WorkPlan {
             return NEXT;
         }
         if (h != Forests.Holds.TREE && h != Forests.Holds.CUT) return NEXT;
+        if (h == Forests.Holds.TREE && needs <= 0 && Forests.tooBig(level, lodge, stand)) {
+            skip(level, stand, SKIP_TICKS); // too much timber for one load: it's left standing
+            return NEXT;
+        }
         if (needs <= 0) {
             // Felling takes its time: by the logs, less for a practised hand.
             double skill = Techs.skill(v.worked(Professions.FORESTER.work().id())).multiplier;

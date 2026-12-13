@@ -49,3 +49,7 @@ Logistics), Stands by species (saplings, stools growing, ready; an Empty row). R
 ## Discussed, not built
 
 - Dark oak and giant jungle trees (2 × 2 saplings), and mangroves.
+
+- A tree with more logs than a forester's load (`Carrier.limit`, 64 by default) isn't felled (`Forests.tooBig`; the
+  owner's rule, 2026-12-13: hands never overflow, and it keeps trees from being grown huge). The lodge's screen
+  doesn't say so yet.

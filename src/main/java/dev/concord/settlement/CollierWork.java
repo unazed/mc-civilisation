@@ -36,12 +36,12 @@ public final class CollierWork extends WorkPlan {
     }
 
     private static boolean full(Carrier hands) {
-        return hands.carriedCount() >= ConcordConfig.FARM_CARRY.get();
+        return hands.room() <= 0;
     }
 
     /** Whether so many more go in their hands: empty hands take a bed whatever it holds, else only what's still room for. */
     private static boolean fits(Carrier hands, int more) {
-        return hands.carriedCount() == 0 || hands.carriedCount() + more <= ConcordConfig.FARM_CARRY.get();
+        return hands.carriedCount() == 0 || hands.fits(more);
     }
 
     @Override
@@ -152,7 +152,7 @@ public final class CollierWork extends WorkPlan {
                     List<BlockPos> left = charge.ready(level, data, clamp);
                     if (left.isEmpty() || !fits(hands, charge.nextShare(level, clamp))) return NEXT;
                     List<ItemStack> got = charge.take(level, data, s, clamp, left.get(0), per);
-                    if (got != null && !got.isEmpty()) hands.carry(got);
+                    if (got != null && !got.isEmpty()) hands.collect(level, clamp, got);
                     hands.gesture();
                     if (full(hands) || left.size() == 1) return NEXT;
                 }

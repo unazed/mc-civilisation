@@ -52,7 +52,7 @@ public final class MinerWork extends WorkPlan {
         mine = here;
         boolean carrying = hands.carriedCount() > 0;
         if (haulOn(level, data, s, v, hands, at)) return true;
-        if (hands.carriedCount() >= Mines.CARRY) return haul(level, data, s, v, hands, at) || wait("waiting");
+        if (hands.room() <= 0) return haul(level, data, s, v, hands, at) || wait("waiting");
         if (Mines.problem(level, here).isPresent()) return carrying && haul(level, data, s, v, hands, at) || wait("blocked");
         if (skipped(level, here)) return wait("unreachable");
         Access.Destination d = Mines.destination(level, here);
@@ -65,7 +65,7 @@ public final class MinerWork extends WorkPlan {
     @Override
     protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
         BlockPos here = onShiftAt(level, v);
-        if (here != null && here.equals(mine) && hands.carriedCount() < Mines.CARRY && Mines.problem(level, here).isEmpty()) {
+        if (here != null && here.equals(mine) && hands.room() > 0 && Mines.problem(level, here).isEmpty()) {
             if (!down) {
                 down = true;
                 setStatus(v.id(), "digging");
@@ -75,12 +75,12 @@ public final class MinerWork extends WorkPlan {
             if (ticks > 0) {
                 owed += ticks;
                 if (owed >= DIG_EVERY) {
-                    hands.carry(Mines.dig(level, data, s, v, here, owed));
+                    Mines.owe(v.id(), hands.carry(Mines.dig(level, data, s, v, here, owed)));
                     owed = 0;
                 }
                 if (++swings % 20 == 0) hands.gesture();
             }
-            if (hands.carriedCount() < Mines.CARRY) return ticks;
+            if (hands.room() > 0) return ticks;
         }
         down = false;
         owed = 0;

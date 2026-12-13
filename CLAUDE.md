@@ -120,6 +120,10 @@ for a system before working on it**, and keep it up to date as you change that s
   never its own `LevelTickEvent` listener or `% N`.
 - **A structure with a shape has an example** in `structure/Examples`: JEI's Structures pages show
   it, and `gametest/ExampleTests` asks the game's own rules whether it stands (dev.md).
+- **Whoever takes something in checks it has room** (the owner's rule): a villager's hands never hold more
+  than a load (`Carrier.limit`), kept by `Carrier.carry` (it hands back what didn't fit; `collect` leaves that
+  lying at the place), never by the caller. A job asks `fits` or `room` first and hauls if it can't collect.
+  A tree with more logs than a load is left standing.
 - **Never scan stockpiles on a hot path**: read stock through `Economy.stock`'s cache.
 - **Screens refresh every second** (`RefreshPayload`); market history and reading charts are
   fetched on demand, never pushed in a snapshot.

@@ -24,8 +24,43 @@ public interface Carrier {
         return n;
     }
 
-    /** Picks up items to carry (copies). */
-    void carry(List<ItemStack> items);
+    /** The most a villager carries (items). It's kept here, by the hands taking things in, never by whoever hands them over. */
+    static int limit() {
+        return dev.concord.ConcordConfig.FARM_CARRY.get();
+    }
+
+    /** How many more items they can take. */
+    default int room() {
+        return Math.max(0, limit() - carriedCount());
+    }
+
+    /** Whether so many more go in their hands. */
+    default boolean fits(int items) {
+        return items <= room();
+    }
+
+    /** Picks up as much as there's room for (copies), in the order given; what there wasn't room for comes back (copies). */
+    default List<ItemStack> carry(List<ItemStack> items) {
+        int room = room();
+        List<ItemStack> in = new java.util.ArrayList<>(), left = new java.util.ArrayList<>();
+        for (ItemStack s : items) {
+            if (s.isEmpty()) continue;
+            int n = Math.min(room, s.getCount());
+            if (n > 0) in.add(s.copyWithCount(n));
+            if (n < s.getCount()) left.add(s.copyWithCount(s.getCount() - n));
+            room -= n;
+        }
+        if (!in.isEmpty()) hold(in);
+        return left;
+    }
+
+    /** As {@link #carry}, at a place: what there wasn't room for is left lying there, never in their hands. */
+    default void collect(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at, List<ItemStack> items) {
+        for (ItemStack s : carry(items)) if (level.isLoaded(at)) net.minecraft.world.level.block.Block.popResource(level, at, s);
+    }
+
+    /** Puts items in their hands with no limit asked (copies): only for a load that was already theirs (hands kept without a body, given to the body). */
+    void hold(List<ItemStack> items);
 
     /** Takes up to n of an item out of what they carry. */
     List<ItemStack> uncarry(Item item, int n);

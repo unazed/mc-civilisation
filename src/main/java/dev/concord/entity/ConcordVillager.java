@@ -311,9 +311,9 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         return n;
     }
 
-    /** Picks up items to carry (copies). */
+    /** Into their hands, no limit asked (Carrier.hold; picking up is Carrier.carry). */
     @Override
-    public void carry(java.util.List<net.minecraft.world.item.ItemStack> items) {
+    public void hold(java.util.List<net.minecraft.world.item.ItemStack> items) {
         for (net.minecraft.world.item.ItemStack s : items) if (!s.isEmpty()) carried.add(s.copy());
     }
 

@@ -47,7 +47,7 @@ public final class FarmerWork extends WorkPlan {
     }
 
     private boolean full(Carrier hands) {
-        return laden || hands.carriedCount() >= ConcordConfig.FARM_CARRY.get();
+        return laden || hands.room() <= 0;
     }
 
     /** A haul under way first, then field work (with full hands, only sowing), then hauling if it's time to, then tending. */

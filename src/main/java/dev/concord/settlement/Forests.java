@@ -479,6 +479,11 @@ public final class Forests {
         return false;
     }
 
+    /** A tree with more logs than a forester carries in one load: it isn't felled (the owner's rule: nobody's hands ever hold more than a load). */
+    public static boolean tooBig(Level level, BlockPos lodge, BlockPos stand) {
+        return trunk(level, lodge, stand.above()).size() > Carrier.limit();
+    }
+
     /** What felling the tree on a stand would take, as it stands now (ticks): by its logs. */
     public static int fellTicks(Level level, BlockPos lodge, BlockPos stand) {
         return Forestry.fellTicks(trunk(level, lodge, stand.above()).size());
@@ -493,7 +498,7 @@ public final class Forests {
         BlockPos base = stand.above();
         Forestry.Species sp = species(level, stand);
         List<BlockPos> logs = trunk(level, lodge, base);
-        if (logs.isEmpty()) return Jobs.Result.NOT_RIPE;
+        if (logs.isEmpty() || logs.size() > Carrier.limit()) return Jobs.Result.NOT_RIPE; // more timber than one load: left standing
         List<BlockPos> leaves = crown(level, lodge, base, logs);
         List<ItemStack> drops = new ArrayList<>();
         Map<String, Integer> timber = new LinkedHashMap<>();
@@ -506,7 +511,7 @@ public final class Forests {
         }
         for (BlockPos p : leaves) for (ItemStack d : Block.getDrops(level.getBlockState(p), level, p, null)) if (!d.isEmpty()) drops.add(d);
         int items = drops.stream().mapToInt(ItemStack::getCount).sum();
-        if (hands.carriedCount() + items > ConcordConfig.FARM_CARRY.get() && hands.carriedCount() > 0) return Jobs.Result.FULL;
+        if (!hands.fits(items) && hands.carriedCount() > 0) return Jobs.Result.FULL;
         BlockState was = level.getBlockState(base);
         for (BlockPos p : leaves) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         for (int i = logs.size() - 1; i >= 0; i--) level.setBlock(logs.get(i), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -514,7 +519,7 @@ public final class Forests {
         level.gameEvent(GameEvent.BLOCK_DESTROY, base, GameEvent.Context.of(hands instanceof Entity e ? e : null, was));
         int total = timber.values().stream().mapToInt(Integer::intValue).sum();
         timber.forEach((log, n) -> Economy.made(level.getServer(), s, lodge, log, n, work * n / Math.max(1, total)));
-        hands.carry(drops);
+        hands.collect(level, base, drops);
         if (coppiced(level, data, lodge, sp)) {
             BlockState stool = CoppiceStoolBlock.of(ConcordRegistry.COPPICE_STOOL.get(), sp.key());
             if (stool != null && stool.canSurvive(level, base)) level.setBlock(base, stool, Block.UPDATE_ALL);
@@ -538,10 +543,10 @@ public final class Forests {
         if (log != Items.AIR) drops.add(new ItemStack(log, Forestry.STOOL_LOGS));
         drops.add(new ItemStack(Items.STICK, Forestry.STOOL_STICKS));
         int items = Forestry.STOOL_LOGS + Forestry.STOOL_STICKS;
-        if (hands.carriedCount() + items > ConcordConfig.FARM_CARRY.get() && hands.carriedCount() > 0) return Jobs.Result.FULL;
+        if (!hands.fits(items) && hands.carriedCount() > 0) return Jobs.Result.FULL;
         level.levelEvent(2001, base, Block.getId(st));
         if (log != Items.AIR) Economy.made(level.getServer(), s, lodge, sp.log(), Forestry.STOOL_LOGS, work);
-        hands.carry(drops);
+        hands.collect(level, base, drops);
         if (coppiced(level, data, lodge, sp)) {
             level.setBlock(base, st.setValue(CoppiceStoolBlock.AGE, 0), Block.UPDATE_ALL);
         } else {

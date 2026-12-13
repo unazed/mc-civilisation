@@ -204,7 +204,7 @@ public final class Unseen {
         }
 
         @Override
-        public void carry(List<ItemStack> items) {
+        public void hold(List<ItemStack> items) {
             List<ItemStack> load = data.hands(who);
             for (ItemStack s : items) if (!s.isEmpty()) load.add(s.copy());
             data.handsChanged();
