@@ -65,6 +65,10 @@ public class MarkingToolItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
+        // A chest or a barrel in a farm's or a lodge's range: its store (unless a box is half drawn: then a corner).
+        if (!midBox && Marking.store(sp, sl, boundTo.pos(), clicked)) {
+            return InteractionResult.SUCCESS;
+        }
         BlockPos corner = MarkTarget.corner(level, stack.get(ConcordRegistry.BOUND_CONTROLLER.get()).pos(), clicked, context.getClickedFace());
         BlockPos first = stack.get(ConcordRegistry.MARK_CORNER.get());
         if (first == null) {

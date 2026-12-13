@@ -514,6 +514,22 @@ public final class Logistics {
         return plan(level, data, s, farm, from, load, done, blocked, true, true, null);
     }
 
+    /**
+     * What of a load a structure sends away, by item: what a haul planned now would carry off or find
+     * no room for, so not the seed it keeps for itself. Where farms don't sow from their own harvest,
+     * not what it plants either: that has to reach a stockpile to be sown from. Nothing is remembered
+     * of the plan. (What goes into a structure's own store, settlement/Stores.)
+     */
+    public static Map<Item, Integer> sending(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos from, List<ItemStack> load) {
+        Round r = plan(level, data, s, farm, from, load, Set.of(), Set.of(), true, false, null);
+        Map<Item, Integer> out = new LinkedHashMap<>();
+        for (Stop stop : r.stops()) stop.goods().forEach((item, n) -> out.merge(item, n, Integer::sum));
+        r.spare().forEach((item, n) -> out.merge(item, n, Integer::sum));
+        if (!selfSupplies(data, s)) out.keySet().removeIf(item -> plants(level, farm, Planting.id(item)));
+        out.values().removeIf(n -> n <= 0);
+        return out;
+    }
+
     private static int count(Map<Item, Integer> goods) {
         int n = 0;
         for (int v : goods.values()) n += v;

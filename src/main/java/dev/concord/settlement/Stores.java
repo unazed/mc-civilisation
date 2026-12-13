@@ -1,0 +1,107 @@
+package dev.concord.settlement;
+
+import dev.concord.data.ConcordData;
+import dev.concord.room.RoomScanner;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * A structure's own stores (the owner's design, 2026-12-13): containers in its range (a chest, a
+ * barrel: anything that holds items) marked with the marking tool, for a kind that can have them
+ * ({@link KindRules#stores}). An out store is where its workers put what they've made instead of
+ * walking each load to a stockpile; they cart it on a load at a time once it holds a load, and one
+ * more as they leave work (settlement/WorkPlan: the same for every job). What's in a store isn't the
+ * settlement's stock until it's carted. Nothing here is a screen: a store is an ordinary container.
+ */
+public final class Stores {
+    /** A store's part: where workers put what's made. (An in store, what's fetched waiting to be used, is to come.) */
+    public static final String OUT = "out";
+
+    private Stores() {
+    }
+
+    private static IItemHandler open(Level level, BlockPos pos) {
+        return level.isLoaded(pos) ? level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null) : null;
+    }
+
+    /** Whether a block holds items. */
+    public static boolean container(Level level, BlockPos pos) {
+        return open(level, pos) != null;
+    }
+
+    /** Whether a place is where a structure's store may stand: in its range, on its claim. */
+    public static boolean within(ServerLevel level, BlockPos controller, BlockPos pos) {
+        return Farms.range(controller).contains(pos.getX(), pos.getY(), pos.getZ()) && Farms.claim(level, controller).test(ChunkPos.asLong(pos));
+    }
+
+    /** A structure's out stores that still hold items and are loaded, in position order. */
+    public static List<BlockPos> out(ServerLevel level, ConcordData data, BlockPos controller) {
+        Map<Long, String> marked = data.stores(SettlementService.dimensionId(level), controller);
+        if (marked.isEmpty()) return List.of();
+        List<BlockPos> out = new ArrayList<>();
+        marked.forEach((pos, part) -> {
+            BlockPos p = BlockPos.of(pos);
+            if (OUT.equals(part) && container(level, p)) out.add(p);
+        });
+        out.sort(null);
+        return out;
+    }
+
+    /** How many items a store holds. */
+    public static int held(Level level, BlockPos store) {
+        IItemHandler h = open(level, store);
+        int n = 0;
+        if (h != null) for (int i = 0; i < h.getSlots(); i++) n += h.getStackInSlot(i).getCount();
+        return n;
+    }
+
+    /** How many of a stack a store has room for. */
+    public static int room(Level level, BlockPos store, ItemStack stack) {
+        IItemHandler h = open(level, store);
+        return h == null || stack.isEmpty() ? 0 : stack.getCount() - ItemHandlerHelper.insertItemStacked(h, stack.copy(), true).getCount();
+    }
+
+    /** Puts a stack in; what didn't fit. */
+    public static ItemStack put(Level level, BlockPos store, ItemStack stack) {
+        IItemHandler h = open(level, store);
+        return h == null ? stack : ItemHandlerHelper.insertItemStacked(h, stack, false);
+    }
+
+    /** Takes up to so many items out, whatever they are. */
+    public static List<ItemStack> take(Level level, BlockPos store, int most) {
+        IItemHandler h = open(level, store);
+        List<ItemStack> out = new ArrayList<>();
+        if (h == null) return out;
+        for (int i = 0; i < h.getSlots() && most > 0; i++) {
+            ItemStack got = h.extractItem(i, most, false);
+            if (got.isEmpty()) continue;
+            most -= got.getCount();
+            out.add(got);
+        }
+        return out;
+    }
+
+    /** Where to stand to use a store: beside it, a step up or down, or on it; null if nowhere. */
+    public static Access.Destination by(Level level, BlockPos store) {
+        Set<Long> near = new HashSet<>();
+        near.add(RoomScanner.pack(store.getX(), store.getY() + 1, store.getZ()));
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos c = store.relative(d);
+            for (int dy = -1; dy <= 1; dy++) near.add(RoomScanner.pack(c.getX(), c.getY() + dy, c.getZ()));
+        }
+        return Access.destination(level, store, List.of(store), near);
+    }
+}

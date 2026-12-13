@@ -123,6 +123,42 @@ public final class FarmTests {
         harvests(helper, false, "farm harvest, unseen");
     }
 
+    // ---- its own store ----
+
+    private static final BlockPos BARREL = new BlockPos(5, 0, 13);
+
+    /**
+     * A barrel in the farm's range is its store, with a load of wheat already in it. The farmer carts
+     * that load to the stockpile first; the nine plots' wheat then goes into the barrel, not the
+     * stockpile (under a load, it waits there), and the seed still reaches the stockpile to be sown from.
+     */
+    private static void stores(GameTestHelper helper, boolean bodies, String name) {
+        Yard y = farm(helper, bodies, name, true, false);
+        if (y == null) return;
+        helper.setBlock(BARREL, Blocks.BARREL);
+        BlockPos barrel = y.abs(BARREL);
+        y.data.setStore(y.dim, y.abs(FARM), barrel, dev.concord.settlement.Stores.OUT);
+        dev.concord.settlement.Stores.put(y.level, barrel, new net.minecraft.world.item.ItemStack(Items.WHEAT, 64));
+        VillagerRecord v = y.worker();
+        y.run(until("a load carted, the harvest stored", 2400, () -> {
+            String e = y.embodied(v);
+            if (e != null) return e;
+            int kept = dev.concord.settlement.Stores.held(y.level, barrel);
+            boolean done = ripe(y) == 0 && sown(y) == PLOTS && y.stocked(Items.WHEAT) == 64 && kept == PLOTS && y.hands(v).carriedCount() == 0;
+            return done ? null : state(y, v) + ", barrel " + kept;
+        }).then(() -> y.log("store: %s", state(y, v))));
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "farm_store_body", timeoutTicks = 2600)
+    public static void aFarmWithAStoreCartsALoadAndStoresTheHarvestWithABody(GameTestHelper helper) {
+        stores(helper, true, "farm store, body");
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "farm_store_unseen", timeoutTicks = 2600)
+    public static void aFarmWithAStoreCartsALoadAndStoresTheHarvestWithoutABody(GameTestHelper helper) {
+        stores(helper, false, "farm store, unseen");
+    }
+
     // ---- no seed ----
 
     /**

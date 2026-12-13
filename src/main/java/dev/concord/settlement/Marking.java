@@ -144,6 +144,27 @@ public final class Marking {
         sync(player, level, controller, room.get());
     }
 
+    /**
+     * The bound tool on a container: for a kind that can have stores, it becomes the structure's out
+     * store, or stops being one, at once (stores aren't part of the draft). False if that's not what
+     * the click was (the kind has none, or it's no container): then it's a box's corner as ever.
+     */
+    public static boolean store(ServerPlayer player, ServerLevel level, BlockPos controller, BlockPos clicked) {
+        if (!KindRules.at(level, controller).stores() || !Stores.container(level, clicked)) return false;
+        if (editable(player, level, controller).isEmpty()) return true;
+        Component what = level.getBlockState(clicked).getBlock().getName(), whose = level.getBlockState(controller).getBlock().getName();
+        if (!Stores.within(level, controller, clicked)) {
+            player.displayClientMessage(Component.translatable("concord.mark.store.outside", what, whose), true);
+            return true;
+        }
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        boolean was = data.stores(dim, controller).containsKey(clicked.asLong());
+        data.setStore(dim, controller, clicked, was ? null : Stores.OUT);
+        player.displayClientMessage(Component.translatable(was ? "concord.mark.store.none" : "concord.mark.store.out", what, whose), true);
+        return true;
+    }
+
     public static void addBox(ServerPlayer player, ItemStack tool, Box box) {
         if (MarkRules.checkBox(box, ConcordConfig.MAX_MARK_SIDE.get()) != MarkRules.Verdict.OK) {
             player.displayClientMessage(Component.translatable("concord.mark.box_too_long", ConcordConfig.MAX_MARK_SIDE.get()), true);

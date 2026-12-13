@@ -1,5 +1,7 @@
 package dev.concord.settlement;
 
+import net.minecraft.world.item.ItemStack;
+import java.util.List;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
@@ -37,8 +39,8 @@ public abstract class WorkPlan {
     /** A breather after a haul or with nothing to do; how long a place that couldn't be used is left alone (ticks). */
     public static final int REST_TICKS = 100, SKIP_TICKS = 600;
 
-    /** What they're on their way to do: HAUL is every plan's, the rest one profession's. */
-    public enum Step { HAUL, HARVEST, TEND, DIG, FETCH, TAKE, PUT, WORK }
+    /** What they're on their way to do: HAUL, and STORE and CART (to their workplace's own store, settlement/Stores), are every plan's; the rest one profession's. */
+    public enum Step { HAUL, STORE, CART, HARVEST, TEND, DIG, FETCH, TAKE, PUT, WORK }
 
     /** What a profession's {@link #work} returns besides ticks used: the visit's done (on to the next), or done with a breather. */
     protected static final double NEXT = 0, BREATHER = -1;
@@ -53,6 +55,10 @@ public abstract class WorkPlan {
     /** Places that couldn't be walked to or used, and until when (game time) they're left alone. */
     private final Map<BlockPos, Long> skip = new HashMap<>();
     private long planAfter, restUntil;
+    /** A load taken out of their workplace's store, on its way to the stockpiles: it isn't put back in the store. */
+    private boolean carting;
+    /** Where they were last on shift, until they've taken a load from its store on leaving (null: not since). */
+    private BlockPos leftWork;
     /** What they're waiting for when there's nothing to do (a status; null: just waiting). */
     private String waiting;
 
@@ -206,7 +212,7 @@ public abstract class WorkPlan {
     }
 
     public boolean hauling() {
-        return step == Step.HAUL;
+        return step == Step.HAUL || step == Step.STORE || step == Step.CART;
     }
 
     public boolean resting(ServerLevel level) {
@@ -279,9 +285,20 @@ public abstract class WorkPlan {
             unloaded();
         }
         BlockPos here = onShiftAt(level, v);
-        if (here != null) return pickAt(level, data, s, v, hands, at, here);
+        if (hands.carriedCount() == 0) carting = false;
+        if (here != null) {
+            leftWork = here;
+            if (carting) return haul(level, data, s, v, hands, at);
+            // Their workplace's own store holds a load: it's carted on before anything else is made.
+            if (hands.carriedCount() == 0 && cart(level, data, here, Carrier.limit())) return true;
+            return pickAt(level, data, s, v, hands, at, here);
+        }
         drop(v);
-        return hands.carriedCount() > 0 && haul(level, data, s, v, hands, at); // off shift: only carrying in what's in hand
+        if (hands.carriedCount() > 0) return haul(level, data, s, v, hands, at); // off shift: carrying in what's in hand
+        // Leaving work: one load of what's in its store goes with them.
+        BlockPos left = leftWork;
+        leftWork = null;
+        return left != null && cart(level, data, left, 1);
     }
 
     /**
@@ -297,6 +314,12 @@ public abstract class WorkPlan {
                 stop(v);
                 return 0;
             }
+        } else if (step == Step.STORE) {
+            putAway(level, data, s, v, hands, at);
+        } else if (step == Step.CART) {
+            hands.carry(Stores.take(level, target.key(), hands.room()));
+            carting = hands.carriedCount() > 0;
+            if (carting) hands.gesture();
         } else {
             double used = work(level, data, s, v, hands, at, ticks);
             if (used > 0) return used;
@@ -346,11 +369,80 @@ public abstract class WorkPlan {
         return !stops.isEmpty() && hands.carriedCount() > 0 && haul(level, data, s, v, hands, at);
     }
 
-    /** To the haul's next stop, planning one from what's in hand if none is under way. False once there's nowhere to go. */
+    /**
+     * To the haul's next stop, planning one from what's in hand if none is under way. False once
+     * there's nowhere to go. On shift at a workplace with a store of its own that has room, what's
+     * in hand goes there instead (unless it's a load just taken out of it).
+     */
     protected boolean haul(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
+        if (!carting && stops.isEmpty()) {
+            BlockPos here = onShiftAt(level, v);
+            Access.Destination store = here == null ? null : storeFor(level, data, s, hands, here, at);
+            if (store != null) {
+                target = store;
+                return go(Step.STORE);
+            }
+        }
         if (!planned(level, data, s, v, hands, at)) return false;
         target = stops.peek().at();
         return go(Step.HAUL);
+    }
+
+    // ---- the workplace's own store (settlement/Stores) ----
+
+    /** By the first of a workplace's out stores with room for something in hand that it sends on (Logistics.sending), or null. */
+    private Access.Destination storeFor(ServerLevel level, ConcordData data, Settlement s, Carrier hands, BlockPos here, BlockPos at) {
+        List<BlockPos> stores = Stores.out(level, data, here);
+        if (stores.isEmpty()) return null;
+        Map<net.minecraft.world.item.Item, Integer> sending = Logistics.sending(level, data, s, here, at, hands.carried());
+        for (BlockPos store : stores) {
+            if (skipped(level, store)) continue;
+            for (Map.Entry<net.minecraft.world.item.Item, Integer> e : sending.entrySet()) {
+                if (Stores.room(level, store, new ItemStack(e.getKey(), e.getValue())) <= 0) continue;
+                Access.Destination by = Stores.by(level, store);
+                if (by != null) return by;
+                break;
+            }
+        }
+        return null;
+    }
+
+    /** Beside the store: what's in hand to send on goes in, as far as there's room. One that took nothing is left alone a while. */
+    private void putAway(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
+        BlockPos here = onShiftAt(level, v), store = target.key();
+        int before = hands.carriedCount();
+        if (here != null) Logistics.sending(level, data, s, here, at, hands.carried()).forEach((item, n) -> {
+            for (ItemStack part : hands.uncarry(item, n)) {
+                ItemStack left = Stores.put(level, store, part);
+                if (!left.isEmpty()) hands.carry(List.of(left));
+            }
+        });
+        if (hands.carriedCount() < before) {
+            unloaded();
+            hands.gesture();
+        } else {
+            skip(level, store, SKIP_TICKS);
+        }
+    }
+
+    /** To the first of a workplace's out stores holding at least so many items, to take a load from it. */
+    private boolean cart(ServerLevel level, ConcordData data, BlockPos work, int atLeast) {
+        for (BlockPos store : Stores.out(level, data, work)) {
+            if (skipped(level, store) || Stores.held(level, store) < atLeast) continue;
+            Access.Destination by = Stores.by(level, store);
+            if (by == null) continue;
+            target = by;
+            return go(Step.CART);
+        }
+        return false;
+    }
+
+    /** Off shift with a load to take from the store of the workplace they've just left: so a villager with empty hands is still asked. */
+    public boolean leaving(ServerLevel level, ConcordData data) {
+        if (leftWork == null) return false;
+        for (BlockPos store : Stores.out(level, data, leftWork)) if (Stores.held(level, store) > 0) return true;
+        leftWork = null;
+        return false;
     }
 
     /**

@@ -15,8 +15,8 @@ Distribution list and the popup were approved in chat.
   or a share of the batch. "Itself" is a destination, so a structure covers its own imports first.
 - An import is a good plus how much the structure wants on hand, worked out by the structure, so
   the logistics layer knows nothing structure-specific.
-- Nothing is stored inside a worked structure: what it holds is what its workers have in their
-  hands, and what its machines hold. Value and scarcity stay settlement-wide.
+- A worked structure holds what its workers have in their hands, what its machines hold, and what's
+  in its own stores, where it has them (below). Value and scarcity stay settlement-wide.
 
 ## Links
 
@@ -76,6 +76,33 @@ its `Marks` (a part of its room; ground chosen by hand, a farm's and a lodge's; 
 mark, with the message `concord.mark.<kind id>`). A new kind adds its line, and the class won't
 load if a kind in `StructureKinds.ALL` has none. Still asking the kind by name: `Marking`'s saving
 of a farm's and a lodge's boxes (they differ), and what a villager does there (its goals).
+
+## A structure's own stores (`settlement/Stores`)
+
+The owner's design (2026-12-13), the first part of it built. A structure is a buffer: an in store,
+its work, an out store; below a low mark it fetches, above a high mark it carts, else it works. The
+rule is `WorkPlan`'s, once, for every job: no job's picker knows of it.
+
+- A kind that can have stores says so (`KindRules.stores`: a farm, a lodge). A monolith (kiln, clamp,
+  oven, still) has none: its charge is inside it. Still to come: a mine's, a workshop's containers
+  as scratch space, and in stores (seed kept on site).
+- **Marking**: the bound marking tool on a container (anything holding items: `Stores.container`) in
+  the structure's range and on its claim makes it the out store, or stops it being one, at once
+  (`Marking.store`; not part of the draft; mid-box the click is a corner as ever). Kept in
+  `ConcordData.Kept.stores` (by place, each with its part). Not the wrench: a tank will be a store.
+- **Storing** (`Step.STORE`): wherever a job would haul (`WorkPlan.haul`), on shift at a workplace
+  with an out store that has room, what's in hand goes there instead. Only what the structure sends
+  on (`Logistics.sending`: what a haul planned now would carry off, so not seed it keeps; and where
+  farms don't sow from their own harvest, not what it plants, which has to reach a stockpile to be
+  sown from: so without the Logistics research a farmer still walks the seed in).
+- **Carting** (`Step.CART`): on shift with empty hands and a store holding a load (`Carrier.limit`),
+  they take a load and haul it by the structure's rules before anything else. And on leaving work
+  (off shift, hands empty, once) one load of whatever's there goes with them (`WorkPlan.leaving`
+  is how a villager with no body and no load is still asked).
+- What's in a store isn't the settlement's stock (`Economy.stock` is the stockpiles), and isn't in
+  `Economy.held` either. A store that's gone (broken, no longer a container) is passed over; one
+  that can't be walked to or takes nothing is left alone a while and the load hauled as before.
+- Game tests: `FarmTests.aFarmWithAStoreCartsALoadAndStoresTheHarvest…` (body and none).
 
 ## Stock
 

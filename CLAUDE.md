@@ -109,7 +109,8 @@ for a system before working on it**, and keep it up to date as you change that s
   structures of a kind are `settlement/Structures.of`; its stockpiles `Stockpile.places` / `of`.
 - **Everything is path-based.** Only complete paths to stand spots count.
 - **Pure logic goes in `sim/`** with tests; the game side adapts it.
-- **Nothing is stored inside a worked structure** but what its workers hold and its machines hold.
+- **A worked structure holds** what its workers hold, what its machines hold, and what's in its own stores
+  (`settlement/Stores`, logistics.md: containers marked with the marking tool; `WorkPlan` stores and carts, no job's own code).
 - **A structure's settings are one record**: everything kept per controller (marks, name, priority
   and cap, mix, links, draws, rules, sent, allowed imports, mine target, import plan) is a field of
   `ConcordData.Kept`, so `forgetStructure` (a controller broken, a settlement disbanded) is one
