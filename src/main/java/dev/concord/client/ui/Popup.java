@@ -7,8 +7,8 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 import java.util.function.IntConsumer;
 
-/** A small menu of options under a point; picking one calls back with its index. */
-public final class Popup {
+/** A small menu of options under a point; picking one calls back with its index. A long list wants a {@link Picker}. */
+public class Popup {
     private static final int ROW = 12;
     private final List<Component> options;
     private final int current;
@@ -47,11 +47,25 @@ public final class Popup {
         g.pose().popPose();
     }
 
-    /** Picks the option under the click, if any. The caller closes the popup either way. */
-    public void click(Font font, double mx, double my, int screenW, int screenH) {
+    /** Picks the option under the click, if any. True: the popup's done with, and the screen closes it. */
+    public boolean click(Font font, double mx, double my, int screenW, int screenH) {
         Rect r = bounds(font, screenW, screenH);
-        if (!r.contains(mx, my)) return;
+        if (!r.contains(mx, my)) return true;
         int i = (int) ((my - r.y() - 2) / ROW);
         if (i >= 0 && i < options.size()) pick.accept(i);
+        return true;
+    }
+
+    /** The wheel turned over it. */
+    public void scroll(double by) {
+    }
+
+    /** A key pressed while it's open (escape is the screen's: it closes it). True: done with, close it. */
+    public boolean key(int key) {
+        return false;
+    }
+
+    /** A letter typed while it's open. */
+    public void typed(char c) {
     }
 }

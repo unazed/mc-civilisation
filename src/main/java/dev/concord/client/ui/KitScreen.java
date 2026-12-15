@@ -113,8 +113,7 @@ public abstract class KitScreen extends Screen implements UiContext {
     public boolean mouseClicked(double x, double y, int button) {
         if (popup != null) {
             Popup open = popup;
-            popup = null;
-            open.click(font, x, y, width, height);
+            if (open.click(font, x, y, width, height) && popup == open) popup = null; // picking may have opened another
             return true;
         }
         if (super.mouseClicked(x, y, button)) return true;
@@ -123,7 +122,10 @@ public abstract class KitScreen extends Screen implements UiContext {
 
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        if (popup != null) return true;
+        if (popup != null) {
+            popup.scroll(scrollY);
+            return true;
+        }
         if (scrolled(x, y, scrollY)) return true;
         return super.mouseScrolled(x, y, scrollX, scrollY);
     }
@@ -131,8 +133,9 @@ public abstract class KitScreen extends Screen implements UiContext {
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         if (TitleEdit.key(key, scan, mods)) return true;
-        if (popup != null && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
-            popup = null;
+        if (popup != null) { // every key is the popup's while it's open (typing in a Picker mustn't close the screen)
+            Popup open = popup;
+            if ((key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || open.key(key)) && popup == open) popup = null;
             return true;
         }
         return super.keyPressed(key, scan, mods);
@@ -141,6 +144,10 @@ public abstract class KitScreen extends Screen implements UiContext {
     @Override
     public boolean charTyped(char c, int mods) {
         if (TitleEdit.typed(c, mods)) return true;
+        if (popup != null) {
+            popup.typed(c);
+            return true;
+        }
         return super.charTyped(c, mods);
     }
 

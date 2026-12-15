@@ -23,6 +23,8 @@ for a system before working on it**, and keep it up to date as you change that s
   - `Graph` (boxes on a grid joined by routed lines: drag to pan, click to select)
   - `FluidTray` (a slim panel hung beside a screen's own, as tall as it, so the screen stays centred:
     a gauge a fluid, its amount (litres, or its own unit), an optional threshold mark, a tooltip)
+  - `Picker` (a `Popup` for a long list: a search box over rows of icon, name and grey detail, ten rows shown,
+    wheel and arrow keys; a list of eight or more options wants it, a shorter one a plain `Popup`)
   - `FlatButton` for every button in the mod, never vanilla's `Button.builder`
   - text that might not fit goes through `UiContext.text` / `textRight`: cut with an ellipsis, whole on hover
 - **Keep GUIs lean.** No obvious or explanatory filler. Tooltips for breakdowns are welcome.

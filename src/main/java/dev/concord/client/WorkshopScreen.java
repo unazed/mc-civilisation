@@ -154,6 +154,9 @@ public class WorkshopScreen extends KitScreen {
     }
 
     /** A recipe option ("id|in,in|out,out") as "Wheat → Flour". */
+    /** From so many recipes on, the list is a searchable one. */
+    private static final int LONG_LIST = 8;
+
     private static Component recipeName(String option) {
         String[] p = option.split("\\|", -1);
         var out = Component.empty();
@@ -163,6 +166,24 @@ public class WorkshopScreen extends KitScreen {
         out.append(" → ");
         for (int i = 0; i < outs.length; i++) out.append(i > 0 ? ", " : "").append(itemName(outs[i]));
         return out;
+    }
+
+    /** What a recipe option makes or takes (part 2 its outputs, part 1 its inputs), as names. */
+    private static Component recipeSide(String option, int part) {
+        String[] p = option.split("\\|", -1);
+        var out = Component.empty();
+        String[] ids = p.length > part && !p[part].isEmpty() ? p[part].split(",") : new String[0];
+        for (int i = 0; i < ids.length; i++) out.append(i > 0 ? ", " : "").append(itemName(ids[i]));
+        return out;
+    }
+
+    /** The first thing a recipe option makes, for its icon. */
+    private static net.minecraft.world.item.ItemStack recipeIcon(String option) {
+        String[] p = option.split("\\|", -1);
+        if (p.length < 3 || p[2].isEmpty()) return net.minecraft.world.item.ItemStack.EMPTY;
+        var id = net.minecraft.resources.ResourceLocation.tryParse(p[2].split(",")[0]);
+        return id == null ? net.minecraft.world.item.ItemStack.EMPTY
+                : new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id));
     }
 
     private static String optionId(String option) {
@@ -534,14 +555,31 @@ public class WorkshopScreen extends KitScreen {
     /** The group's recipe: picked, or "auto" and the one it works out; click for the others. */
     private int recipe(GuiGraphics g, Node n, WorkshopViewPayload.Choice c, int x, int y, int right) {
         Component now = Component.empty();
-        for (String o : c.options()) if (optionId(o).equals(n.recipe())) now = recipeName(o);
+        for (String o : c.options()) if (optionId(o).equals(n.recipe())) now = recipeSide(o, 2);
         Component shown = c.pinned().isEmpty() ? Component.translatable("concord.screen.workshop.auto_recipe", now) : now;
         Rect at = new Rect(x + 62, y - 1, Math.max(20, Math.min(right - x - 62, font.width(shown) + 10)), 10);
         boolean over = at.contains(mouseX(), mouseY()) && c.options().size() > 0;
         if (over) g.fill(at.x(), at.y(), at.right(), at.bottom(), 0x30FFFFFF);
         g.drawString(font, Component.translatable("concord.screen.workshop.label.recipe"), x, y, GREY);
         dev.concord.client.ui.Page.text(g, font, Component.empty().append(shown).append(" ▾"), at.x(), y, at.w(), c.pinned().isEmpty() ? GREY : WHITE);
+        if (over && !now.getString().isEmpty()) for (String o : c.options()) if (optionId(o).equals(n.recipe())) tooltip(List.of(recipeName(o)));
         hits.add(new Hit(at, () -> {
+            if (c.options().size() >= LONG_LIST) {
+                // A long list: by what's made, searchable (ui/Picker).
+                List<String> sorted = new ArrayList<>(c.options());
+                sorted.sort(java.util.Comparator.comparing(o -> recipeSide(o, 2).getString(), String.CASE_INSENSITIVE_ORDER));
+                List<dev.concord.client.ui.Picker.Row> rows = new ArrayList<>();
+                rows.add(dev.concord.client.ui.Picker.Row.pinned(Component.translatable("concord.screen.workshop.auto")));
+                int at0 = 0;
+                for (int i = 0; i < sorted.size(); i++) {
+                    String o = sorted.get(i);
+                    rows.add(dev.concord.client.ui.Picker.Row.of(recipeIcon(o), recipeSide(o, 2), recipeSide(o, 1)));
+                    if (optionId(o).equals(c.pinned())) at0 = i + 1;
+                }
+                popup(new dev.concord.client.ui.Picker(at.x(), at.bottom() + 1, rows, at0,
+                        i -> flow("recipe", c.id(), i == 0 ? "" : optionId(sorted.get(i - 1)), "")));
+                return;
+            }
             List<Component> names = new ArrayList<>();
             names.add(Component.translatable("concord.screen.workshop.auto"));
             int current = 0;
