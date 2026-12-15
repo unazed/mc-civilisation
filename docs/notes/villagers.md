@@ -11,20 +11,37 @@ steps, same machines and stockpiles, walks costed from path lengths. Hands are a
 (`ConcordVillager`, or `Unseen`'s kept in `ConcordData.hands`, saved, handed to a new body in
 `Villagers.spawnBody`).
 
-Farm, mine and workshop work is one machinery (`settlement/WorkPlan`) with a small part per
-profession:
+Work at a structure is one machinery (`settlement/WorkPlan`), and a job is only its list of duties:
 
 - **The plan.** `WorkPlan` picks a target (`choose`), the runner gets there, then `arrive` does
   what's done there and picks the next; a walk that can't be made (`giveUp`) leaves the place alone
   600 ticks; breathers (100); statuses (one map, read by `Labour.status`, `Mines.status`,
   `Workshops.status`); and hauling, every plan's: a haul round the stockpiles by the workplace's
-  rules (`Logistics.round`), a stop at a time, spilling on to the ones not tried. Off shift a plan
-  only hauls. A profession's part (`FarmerWork`, `MinerWork`, `WorkshopWork`) says what to do on
-  shift (`pickAt`), what a place's stand spots are, what work there does (`work`), and a few hooks:
-  how near a body comes (a farmer 1.9, else 2.5), out of sight (a miner down), claims kept up
-  (`keep`, a workshop's task), a hop costed as the crow flies (a farmer plot to plot), a pass's
-  presence (a farmer's tending), no breather after a haul (a workshop). `WorkPlan.Hauling` is a
+  rules (`Logistics.round`), a stop at a time, spilling on to the ones not tried; and the
+  workplace's own store (logistics.md). Off shift a plan only hauls. `WorkPlan.Hauling` is a
   villager with no job and a load: they carry it in.
+- **A job is a list of duties** (`duties(Turn)`, the most pressing first; `FarmerWork`,
+  `ForesterWork`, `MinerWork`, `CollierWork` (a list each for clamp, kiln and oven), `StillmanWork`,
+  `WorkshopWork`). A `Turn` is who, where they stand and their workplace. A duty is three things:
+  where it's done right now (null: not due), what's done there, and its name (the status). On
+  shift a haul under way goes on, then the first duty that's due is gone to. The rest of the
+  vocabulary, all in `WorkPlan`:
+  - `HAUL` / `haul(when)`: hauling's place in the list (with something in hand, when it holds).
+  - `blocked(why)`: the duty's due and can't be done; they wait, with that status, and nothing
+    below is tried. `stopIf(reason)` is a line that only blocks (`QUIETLY`: no status).
+  - where: `spot` (a place worked from one spot: blocked if it can't be got to), `nearest` (of
+    many, their own share first), `anyOf` (a random one). Places being left alone are passed over.
+  - what's done: `once` (a moment), `after` (once so long's been spent), `pieces` (one at a time,
+    each taking so long, while there's more), `stay` (up to so long while it holds, then a
+    breather); or a method of the job's own returning ticks used, `NEXT` or `BREATHER`.
+  - `full(t)`, `t.carrying()`, `t.skill(work)`; `laden` (something didn't fit: set by the job,
+    cleared here when the load shrinks); `begin(t)` for what a job looks up once a pick (a kiln's state).
+  - hooks: how near a body comes (`reach`: a farmer 1.9, else 2.5), out of sight (a miner down),
+    claims kept up (`keep`, a workshop's task), a hop costed as the crow flies (plot to plot), a
+    pass's presence (tending), no breather after a haul (a workshop).
+  A new job is a class with a list, a line in `WorkPlan.TRADES`, and its profession (`sim/Professions`).
+  A workshop's list is short because its duties come off a board (`Tasks`): carry on the task
+  under way, haul, take the board's next.
 - **Which plan.** `WorkPlan.follow`: on shift, the workplace's profession; off it, the first of
   their week's places that has one; no job and a load, `Hauling`; else none. A plan that's no
   longer theirs is stopped and replaced. The professions with plans (and what their time on shift

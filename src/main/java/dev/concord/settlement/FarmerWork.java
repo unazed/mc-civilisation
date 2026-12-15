@@ -1,6 +1,5 @@
 package dev.concord.settlement;
 
-import dev.concord.ConcordConfig;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
@@ -8,7 +7,6 @@ import dev.concord.sim.Professions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -31,10 +29,12 @@ public final class FarmerWork extends WorkPlan {
     /** How near a body comes to a plot to work it. */
     private static final double REACH = 1.9;
 
-    /** A harvest didn't fit in their hands: nothing more is picked until some of the load is gone. */
-    private boolean laden;
-    /** Ticks stood at the plot being tended. */
-    private double tending;
+    /** Field work (with full hands, only sowing), then hauling if it's time to, then tending, then hauling whatever's in hand. */
+    private final List<Duty> duties = List.of(
+            duty(t -> Planting.empty(t.level(), target.key()) ? "sowing" : "harvesting", this::crop, this::sowOrPick),
+            haul(t -> full(t) || !Logistics.selfSupplies(t.data(), t.s())),
+            duty("tending", this::patch, stay(TEND_TICKS, t -> true, (t, ticks) -> { })), // one plot at a time, then a breather
+            HAUL);
 
     @Override
     public Professions.Profession profession() {
@@ -42,55 +42,47 @@ public final class FarmerWork extends WorkPlan {
     }
 
     @Override
-    protected void unloaded() {
-        laden = false;
+    protected List<Duty> duties(Turn t) {
+        return duties;
     }
 
-    private boolean full(Carrier hands) {
-        return laden || hands.room() <= 0;
+    /**
+     * The nearest ripe crop (if their hands take more) or empty plot there's seed for on their farm
+     * that's reachable and not being left alone, their own patch first.
+     */
+    private Access.Destination crop(Turn t) {
+        ServerLevel level = t.level();
+        BlockPos farm = t.here();
+        boolean ripe = !full(t);
+        boolean sow = Planting.canPlant(level, t.data(), t.s(), farm, Logistics.own(level, t.data(), t.s(), farm, t.hands().asHand()));
+        if (!ripe && !sow) return null;
+        Set<Long> bad = Farms.unreachable(level, t.data(), farm);
+        BlockPos plot = nearest(t, Farms.plots(level, t.data(), SettlementService.dimensionId(level), farm), Labour.patchOf(level, t.data(), t.v()),
+                p -> !bad.contains(dev.concord.room.RoomScanner.pack(p.getX(), p.getY(), p.getZ())) && (ripe && Farms.ripe(level, p) || sow && Planting.empty(level, p)));
+        return plot == null ? null : Farms.destination(level, plot);
     }
 
-    /** A haul under way first, then field work (with full hands, only sowing), then hauling if it's time to, then tending. */
-    @Override
-    protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos farm) {
-        tending = 0;
-        if (haulOn(level, data, s, v, hands, at)) return true;
-        if (nextCrop(level, data, s, v, farm, hands, at, !full(hands))) return go(Step.HARVEST);
-        boolean carrying = hands.carriedCount() > 0;
-        if (carrying && (full(hands) || !Logistics.selfSupplies(data, s)) && haul(level, data, s, v, hands, at)) return true;
-        if (nextTend(level, data, v)) return go(Step.TEND);
-        return carrying && haul(level, data, s, v, hands, at);
+    /** A random plot in their patch to go and tend. */
+    private Access.Destination patch(Turn t) {
+        BlockPos plot = anyOf(t, Labour.patchOf(t.level(), t.data(), t.v()), p -> true);
+        return plot == null ? null : Farms.destination(t.level(), plot);
     }
 
-    @Override
-    protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
-        BlockPos farm = onShiftAt(level, v);
-        if (step == Step.TEND) {
-            double used = farm == null ? 0 : Math.min(ticks, TEND_TICKS - tending);
-            if (used <= 0) return BREATHER; // one plot at a time, then a breather
-            tending += used;
-            return used;
-        }
+    /** At a plot: an empty one is sown (with their own seed first where farms supply themselves), a ripe one harvested. */
+    private double sowOrPick(Turn t, double ticks) {
+        BlockPos farm = t.here(), plot = target.key();
         if (farm == null) return NEXT;
-        BlockPos plot = target.key();
+        ServerLevel level = t.level();
         if (Planting.empty(level, plot)) {
-            // An empty plot: sow it, with their own seed first where farms supply themselves.
-            if (Planting.plant(level, data, s, farm, plot, Logistics.own(level, data, s, farm, hands.asHand()))) hands.gesture();
+            if (Planting.plant(level, t.data(), t.s(), farm, plot, Logistics.own(level, t.data(), t.s(), farm, t.hands().asHand()))) t.hands().gesture();
             else skip(level, plot, SKIP_TICKS);
             return NEXT;
         }
-        Jobs.Result r = Jobs.harvest(level, data, s, farm, plot, hands);
+        Jobs.Result r = Jobs.harvest(level, t.data(), t.s(), farm, plot, t.hands());
         if (r.outcome() == Jobs.Outcome.FULL) laden = true;
-        else if (r.done()) hands.gesture();
+        else if (r.done()) t.hands().gesture();
         else if (r.outcome() == Jobs.Outcome.NO_ROOM) skip(level, plot, SKIP_TICKS);
         return NEXT;
-    }
-
-    /** harvesting, sowing or tending. */
-    @Override
-    protected String doing(ServerLevel level) {
-        if (step == Step.TEND) return "tending";
-        return target != null && Planting.empty(level, target.key()) ? "sowing" : "harvesting";
     }
 
     @Override
@@ -108,46 +100,5 @@ public final class FarmerWork extends WorkPlan {
     public void pass(ServerLevel level, VillagerRecord v) {
         if (onShiftAt(level, v) == null || Stranded.is(v.id())) return;
         for (int i = 0; i < 5; i++) Labour.tend(level, v);
-    }
-
-    /** A random plot in their patch to go and tend. */
-    private boolean nextTend(ServerLevel level, ConcordData data, VillagerRecord v) {
-        List<Long> patch = new ArrayList<>(Labour.patchOf(level, data, v));
-        patch.removeIf(p -> skipped(level, Farms.unpack(p)));
-        if (patch.isEmpty()) return false;
-        target = Farms.destination(level, Farms.unpack(patch.get(level.random.nextInt(patch.size()))));
-        return target != null;
-    }
-
-    /**
-     * The nearest ripe crop (if they're picking) or empty plot there's seed for on this worker's farm
-     * that's reachable and not being left alone.
-     */
-    private boolean nextCrop(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos farm, Carrier hands,
-                             BlockPos at, boolean ripe) {
-        Set<Long> bad = Farms.unreachable(level, data, farm);
-        boolean sow = Planting.canPlant(level, data, s, farm, Logistics.own(level, data, s, farm, hands.asHand()));
-        if (!ripe && !sow) return false;
-        Set<Long> mine = Labour.patchOf(level, data, v);
-        BlockPos best = null;
-        double bestD = Double.MAX_VALUE;
-        boolean bestMine = false;
-        for (long p : Farms.plots(level, data, SettlementService.dimensionId(level), farm)) {
-            if (bad.contains(p)) continue;
-            boolean own = mine.contains(p);
-            if (bestMine && !own) continue; // their own patch first, then help elsewhere
-            BlockPos plot = Farms.unpack(p);
-            if (skipped(level, plot)) continue;
-            if (!(ripe && Farms.ripe(level, plot)) && !(sow && Planting.empty(level, plot))) continue;
-            double d = at.distToCenterSqr(plot.getX() + 0.5, plot.getY() + 1, plot.getZ() + 0.5);
-            if (d < bestD || own && !bestMine) {
-                bestD = d;
-                best = plot;
-                bestMine = own;
-            }
-        }
-        if (best == null) return false;
-        target = Farms.destination(level, best);
-        return target != null;
     }
 }

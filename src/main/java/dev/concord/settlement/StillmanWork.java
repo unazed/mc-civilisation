@@ -1,12 +1,10 @@
 package dev.concord.settlement;
 
-import dev.concord.ConcordConfig;
 import dev.concord.block.TarStillBlockEntity;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.sim.Professions;
-import dev.concord.sim.Techs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -25,132 +23,84 @@ public final class StillmanWork extends WorkPlan {
     /** Breaking out a piece of set pitch. */
     private static final double BREAK_TICKS = 20;
 
-    private enum Task { CHARGE, STOKE, TURN, DRAW, BREAK, WATCH }
+    /** What the still's at, looked up once a pick. */
+    private String state = "";
 
-    private Task task;
-    private double spent;
+    private final List<Duty> duties = List.of(
+            when("breaking_out", t -> !full(t) && TarStills.setPitch(t.level(), t.here()) > 0, pieces(t -> BREAK_TICKS / skill(t), t -> {
+                List<ItemStack> got = TarStills.breakOut(t.level(), t.here(), 1);
+                if (got.isEmpty()) return false;
+                t.hands().collect(t.level(), t.here(), got);
+                t.hands().gesture();
+                return !full(t);
+            })),
+            HAUL,
+            stopIf(this::idle),
+            when("charging_it", t -> state.equals("empty"), still((t, s) -> {
+                if (s.batch().charge <= 0 && !s.charging()) s.charge(true);
+            })),
+            when("turning", t -> state.equals("to_turn"), still((t, s) -> s.turn(TarStills.current(s, TarStills.cuts(t.level(), t.here()))))),
+            when("drawing", t -> state.equals("to_draw"), still((t, s) -> TarStills.draw(t.level(), t.here()))),
+            duty("stoking", t -> !TarStills.wantsFuel(t.level(), t.here()) ? null
+                    : TarStills.fuelInStock(t.level(), t.data(), t.s(), t.here()) ? by(t) : blocked("no_fuel"),
+                    after(t -> Clamps.STACK_TICKS / skill(t), t -> {
+                        if (TarStills.stoke(t.level(), t.data(), t.s(), t.here())) t.hands().gesture();
+                    })),
+            when("watching", t -> true, stay(WATCH_TICKS, this::running, (t, ticks) -> { })));
 
     @Override
     public Professions.Profession profession() {
         return Professions.STILLMAN;
     }
 
-    private static boolean full(Carrier hands) {
-        return hands.carriedCount() >= ConcordConfig.FARM_CARRY.get();
+    @Override
+    protected void begin(Turn t) {
+        state = TarStills.state(t.level(), t.here());
     }
 
     @Override
-    protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos still) {
-        spent = 0;
-        task = null;
-        if (haulOn(level, data, s, v, hands, at)) return true;
-        boolean carrying = hands.carriedCount() > 0;
-        if (!full(hands) && TarStills.setPitch(level, still) > 0) return at(level, still, Task.BREAK);
-        if (carrying && haul(level, data, s, v, hands, at)) return true;
-        if (TarStills.automatic(level, still)) return wait("automatic");
-        String st = TarStills.state(level, still);
-        switch (st) {
-            case "no_heater", "charging" -> {
-                return wait(st);
-            }
-            case "pitch_set" -> {
-                // Warmed till it runs again, if there's a bay to draw it into.
-                if (!TarStills.wantsFuel(level, still)) return wait(st);
-                return TarStills.fuelInStock(level, data, s, still) ? at(level, still, Task.STOKE) : wait("no_fuel");
-            }
-            case "empty" -> {
-                return at(level, still, Task.CHARGE);
-            }
-            case "to_turn" -> {
-                return at(level, still, Task.TURN);
-            }
-            case "to_draw" -> {
-                return TarStills.seen(level, still).bays().stream().anyMatch(b -> b.room() >= 1) ? at(level, still, Task.DRAW) : wait("bay_full");
-            }
-            default -> {
-                if (TarStills.wantsFuel(level, still)) {
-                    return TarStills.fuelInStock(level, data, s, still) ? at(level, still, Task.STOKE) : wait("no_fuel");
-                }
-                return at(level, still, Task.WATCH);
-            }
-        }
+    protected List<Duty> duties(Turn t) {
+        return duties;
     }
 
-    private boolean at(ServerLevel level, BlockPos still, Task t) {
-        if (skipped(level, still)) return wait("unreachable");
-        target = TarStills.destination(level, still);
-        if (target == null) return wait("unreachable");
-        task = t;
-        return go(t == Task.WATCH ? Step.TEND : Step.WORK);
-    }
-
-    @Override
-    protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
-        BlockPos still = onShiftAt(level, v);
-        if (still == null || task == null) return NEXT;
-        TarStillBlockEntity t = TarStills.entity(level, still);
-        if (t == null) return NEXT;
-        double skill = Math.max(0.25, Techs.skill(v.worked(Professions.STILLMAN.work().id())).multiplier);
-        switch (task) {
-            case CHARGE -> {
-                if (t.batch().charge <= 0 && !t.charging()) t.charge(true);
-                hands.gesture();
-                return NEXT;
-            }
-            case TURN -> {
-                t.turn(TarStills.current(t, TarStills.cuts(level, still)));
-                hands.gesture();
-                return NEXT;
-            }
-            case DRAW -> {
-                TarStills.draw(level, still);
-                hands.gesture();
-                return NEXT;
-            }
-            case STOKE -> {
-                spent += ticks;
-                if (spent < Clamps.STACK_TICKS / skill) return ticks;
-                if (TarStills.stoke(level, data, s, still)) hands.gesture();
-                return NEXT;
-            }
-            case BREAK -> {
-                spent += ticks;
-                double per = BREAK_TICKS / skill;
-                while (spent >= per) {
-                    spent -= per;
-                    List<ItemStack> got = TarStills.breakOut(level, still, 1);
-                    if (got.isEmpty()) return NEXT;
-                    hands.collect(level, still, got);
-                    hands.gesture();
-                    if (full(hands)) return NEXT;
-                }
-                return ticks;
-            }
-            case WATCH -> {
-                String st = TarStills.state(level, still);
-                if (!st.equals("distilling") && !st.equals("heating")) return NEXT;
-                if (TarStills.wantsFuel(level, still) || TarStills.setPitch(level, still) > 0) return NEXT;
-                double used = Math.min(ticks, WATCH_TICKS - spent);
-                if (used <= 0) return BREATHER;
-                spent += used;
-                return used;
-            }
-            default -> {
-                return NEXT;
-            }
-        }
-    }
-
-    @Override
-    protected String doing(ServerLevel level) {
-        if (task == null) return "waiting";
-        return switch (task) {
-            case CHARGE -> "charging_it";
-            case STOKE -> "stoking";
-            case TURN -> "turning";
-            case DRAW -> "drawing";
-            case BREAK -> "breaking_out";
-            case WATCH -> "watching";
+    /** Why there's nothing for them to do at it, if there isn't. */
+    private String idle(Turn t) {
+        if (TarStills.automatic(t.level(), t.here())) return "automatic";
+        return switch (state) {
+            case "no_heater", "charging" -> state;
+            // Set pitch is warmed till it runs again, if there's a bay to draw it into.
+            case "pitch_set" -> TarStills.wantsFuel(t.level(), t.here()) ? null : state;
+            case "to_draw" -> TarStills.seen(t.level(), t.here()).bays().stream().anyMatch(b -> b.room() >= 1) ? null : "bay_full";
+            default -> null;
         };
+    }
+
+    /** Whether it's running with nothing wanted of them but watching its head's thermometer. */
+    private boolean running(Turn t) {
+        String st = TarStills.state(t.level(), t.here());
+        return (st.equals("distilling") || st.equals("heating")) && !TarStills.wantsFuel(t.level(), t.here())
+                && TarStills.setPitch(t.level(), t.here()) <= 0;
+    }
+
+    private Duty when(String name, java.util.function.Predicate<Turn> due, Does does) {
+        return duty(name, t -> due.test(t) ? by(t) : null, does);
+    }
+
+    private Access.Destination by(Turn t) {
+        return spot(t, t.here(), () -> TarStills.destination(t.level(), t.here()));
+    }
+
+    /** Something done to the still itself, in a moment. */
+    private static Does still(java.util.function.BiConsumer<Turn, TarStillBlockEntity> act) {
+        return once(t -> {
+            TarStillBlockEntity s = TarStills.entity(t.level(), t.here());
+            if (s == null) return;
+            act.accept(t, s);
+            t.hands().gesture();
+        });
+    }
+
+    private static double skill(Turn t) {
+        return t.skill(Professions.STILLMAN.work());
     }
 }

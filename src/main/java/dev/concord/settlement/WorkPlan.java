@@ -1,52 +1,71 @@
 package dev.concord.settlement;
 
-import net.minecraft.world.item.ItemStack;
-import java.util.List;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.sim.Professions;
+import dev.concord.sim.Techs;
+import dev.concord.sim.Works;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 
 /**
  * One villager's work, step by step, the same with a body (entity.WorkGoal walks it) or without
- * (Unseen runs it, walks costed from their paths). Each profession worked at a structure has a plan
- * of its own for what's done on shift (FarmerWork, MinerWork, WorkshopWork: where to go next, and
- * what's done there); this is what they share.
+ * (Unseen runs it, walks costed from their paths).
  *
- * <p>A plan picks a place to go ({@link #choose}); whoever runs it gets the villager there and then
- * calls {@link #arrive}, which does what's done there and picks the next place (or keeps them there,
- * the ticks used: tending, digging, turning a quern). A walk that can't be made ({@link #giveUp})
+ * <p><b>A job is a list of duties</b> ({@link #duties}), the most pressing first: each says where
+ * it's done right now (nowhere: it isn't due), what's done there, and what it's called. On shift
+ * the first duty that's due is gone to; whoever runs the plan gets the villager there and calls
+ * {@link #arrive}, which does it and picks again (or keeps them there, the ticks used: tending,
+ * digging, turning a quern). A duty that's due but can't be done says what it waits for
+ * ({@link #blocked}), and nothing below it is tried. A walk that can't be made ({@link #giveUp})
  * leaves the place alone a while. With nothing to do they take a breather.
  *
- * <p>Hauling is every plan's: what they carry goes round the stockpiles a haul plan names
- * (Logistics#round) by their workplace's rules, one stop after another, and a haul once begun runs
- * to its end; what no stockpile has room for is thrown away. Off shift a plan only hauls. A villager
- * with no job and a load follows {@link Hauling}, which only hauls.
+ * <p>Everything else is written here once, and a job's own file is only its duties: hauling
+ * ({@link #HAUL} is a line in the list saying when it's time to; what they carry goes round the
+ * stockpiles a haul plan names (Logistics#round) by their workplace's rules, a haul once begun runs
+ * to its end, and what no stockpile has room for is thrown away), the workplace's own store
+ * (settlement/Stores), work that takes time ({@link #once}, {@link #after}, {@link #pieces},
+ * {@link #stay}), a place worked from one spot ({@link #spot}) or one of many ({@link #nearest},
+ * {@link #anyOf}). Off shift a plan only hauls. A villager with no job and a load follows
+ * {@link Hauling}, which only hauls.
  */
 public abstract class WorkPlan {
     /** A breather after a haul or with nothing to do; how long a place that couldn't be used is left alone (ticks). */
     public static final int REST_TICKS = 100, SKIP_TICKS = 600;
 
-    /** What they're on their way to do: HAUL, and STORE and CART (to their workplace's own store, settlement/Stores), are every plan's; the rest one profession's. */
-    public enum Step { HAUL, STORE, CART, HARVEST, TEND, DIG, FETCH, TAKE, PUT, WORK }
+    /** What they're on their way to: a haul's stop, their workplace's own store (to put away, or to cart a load on), or a duty of their job's. */
+    private enum Step { HAUL, STORE, CART, DUTY }
 
-    /** What a profession's {@link #work} returns besides ticks used: the visit's done (on to the next), or done with a breather. */
+    /** What a duty returns besides ticks used: the visit's done (on to the next), or done with a breather. */
     protected static final double NEXT = 0, BREATHER = -1;
 
-    protected Step step;
+    private Step step;
     protected Access.Destination target;
+    /** The duty they're on their way to or at, and what it's called (a status). */
+    private Duty duty;
+    private String doing;
+    /** Ticks spent at the target so far, and what the work there takes (0: not worked out yet). */
+    protected double spent, needs;
+    /** Something didn't fit in their hands: nothing more is picked up until some of the load is gone. */
+    protected boolean laden;
     /** The haul under way: the stops still to make, and the stockpiles it has been to. */
     private final ArrayDeque<Logistics.Stop> stops = new ArrayDeque<>();
     private final Set<BlockPos> visited = new HashSet<>();
@@ -59,8 +78,9 @@ public abstract class WorkPlan {
     private boolean carting;
     /** Where they were last on shift, until they've taken a load from its store on leaving (null: not since). */
     private BlockPos leftWork;
-    /** What they're waiting for when there's nothing to do (a status; null: just waiting). */
+    /** What they're waiting for when there's nothing to do (a status; null: just waiting), and whether a duty said so this pick. */
     private String waiting;
+    private boolean blocked;
 
     // ---- the professions worked through a plan ----
 
@@ -144,19 +164,87 @@ public abstract class WorkPlan {
         STATUS.clear();
     }
 
-    // ---- a profession's part ----
+    // ---- a job's part: its duties ----
+
+    /** A turn of theirs: who, where they stand, and the workplace they're on shift at (null: off shift). */
+    protected record Turn(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos here) {
+        public boolean carrying() {
+            return hands.carriedCount() > 0;
+        }
+
+        /** How quick a practised hand is at a work (never under a quarter). */
+        public double skill(Works.Work work) {
+            return Math.max(0.25, Techs.skill(v.worked(work.id())).multiplier);
+        }
+    }
+
+    /** Where a duty's done right now: null, it isn't due (or, having said {@link #blocked}, it's due and can't be done). */
+    protected interface Where {
+        Access.Destination find(Turn t);
+    }
+
+    /** What's done there with up to ticks of time: the ticks used staying on, NEXT or BREATHER. */
+    protected interface Does {
+        double at(Turn t, double ticks);
+    }
+
+    /** A word for it (a lang key's last part). */
+    protected interface Says {
+        String of(Turn t);
+    }
+
+    /** One thing a job does: a line of its list. */
+    protected static final class Duty {
+        private final Says name;
+        private final Where where;
+        private final Does does;
+        private final Predicate<Turn> hauls;
+
+        private Duty(Says name, Where where, Does does, Predicate<Turn> hauls) {
+            this.name = name;
+            this.where = where;
+            this.does = does;
+            this.hauls = hauls;
+        }
+    }
+
+    protected static Duty duty(String name, Where where, Does does) {
+        return new Duty(t -> name, where, does, null);
+    }
+
+    /** A duty whose name depends on what's found (sowing or harvesting): asked once the target's set. */
+    protected static Duty duty(Says name, Where where, Does does) {
+        return new Duty(name, where, does, null);
+    }
+
+    /** Hauling's place in the list: with something in hand, when this holds. */
+    protected static Duty haul(Predicate<Turn> when) {
+        return new Duty(null, null, null, when);
+    }
+
+    /** With something in hand, it's carried off before anything below. */
+    protected static final Duty HAUL = haul(t -> true);
+
+    /** A reason that isn't shown: they just wait. */
+    protected static final String QUIETLY = "";
+
+    /** Nothing below is tried while there's a reason (null: none, go on). */
+    protected final Duty stopIf(Says why) {
+        return duty("waiting", t -> {
+            String reason = why.of(t);
+            return reason == null ? null : blocked(reason);
+        }, (t, ticks) -> NEXT);
+    }
 
     /** The profession this plan is for (null: none, only hauling). */
     public abstract Professions.Profession profession();
 
-    /** On shift at their workplace (here): picks what to do next, setting the step and target. False: nothing for now. */
-    protected abstract boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos here);
+    /** The job's duties on shift at their workplace (t.here()), the most pressing first. */
+    protected abstract List<Duty> duties(Turn t);
 
-    /** At the target of a step that isn't a haul, with up to ticks of time there: the ticks used staying on, NEXT or BREATHER. */
-    protected abstract double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks);
-
-    /** What a step that isn't a haul is called on the screens (a lang key's last part). */
-    protected abstract String doing(ServerLevel level);
+    /** Before the duties are gone through: what a job looks up once a pick (its structure's state). */
+    protected void begin(Turn t) {
+    }
 
     /** Whatever's under way that isn't a haul is let go (a task's claims, say). */
     protected void drop(VillagerRecord v) {
@@ -164,10 +252,6 @@ public abstract class WorkPlan {
 
     /** A walk to the target couldn't be made: anything of the profession's own to let go of. */
     protected void gaveUp(ServerLevel level, VillagerRecord v) {
-    }
-
-    /** Their hands are empty, or some of the load has gone. */
-    protected void unloaded() {
     }
 
     /** Whether a haul's end is followed by a breather. */
@@ -201,18 +285,117 @@ public abstract class WorkPlan {
     public void pass(ServerLevel level, VillagerRecord v) {
     }
 
+    // ---- what duties are made of ----
+
+    /** Whether their hands take no more. */
+    protected boolean full(Turn t) {
+        return laden || t.hands().room() <= 0;
+    }
+
+    /** The duty's due and can't be done: what they wait for (a status; QUIETLY: none shown). Nothing below it is tried. */
+    protected Access.Destination blocked(String why) {
+        blocked = true;
+        if (waiting == null && !QUIETLY.equals(why)) waiting = why;
+        return null;
+    }
+
+    /** A place worked from one spot: where to stand by it, or blocked (it can't be got to, or is being left alone). */
+    protected Access.Destination spot(Turn t, BlockPos place, Supplier<Access.Destination> by) {
+        if (skipped(t.level(), place)) return blocked("unreachable");
+        Access.Destination to = by.get();
+        return to != null ? to : blocked("unreachable");
+    }
+
+    /** The nearest wanted place of these to where they stand, their own share first, passing over those left alone. */
+    protected BlockPos nearest(Turn t, Iterable<Long> places, Set<Long> mine, Predicate<BlockPos> wanted) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        boolean bestMine = false;
+        for (long p : places) {
+            boolean own = mine.contains(p);
+            if (bestMine && !own) continue; // their own share first, then help elsewhere
+            BlockPos place = Farms.unpack(p);
+            if (skipped(t.level(), place) || !wanted.test(place)) continue;
+            double d = t.at().distToCenterSqr(place.getX() + 0.5, place.getY() + 1, place.getZ() + 0.5);
+            if (d < bestD || own && !bestMine) {
+                bestD = d;
+                best = place;
+                bestMine = own;
+            }
+        }
+        return best;
+    }
+
+    /** Any one wanted place of these that isn't being left alone. */
+    protected BlockPos anyOf(Turn t, Iterable<Long> places, Predicate<BlockPos> wanted) {
+        List<BlockPos> left = new java.util.ArrayList<>();
+        for (long p : places) {
+            BlockPos place = Farms.unpack(p);
+            if (!skipped(t.level(), place) && wanted.test(place)) left.add(place);
+        }
+        return left.isEmpty() ? null : left.get(t.level().random.nextInt(left.size()));
+    }
+
+    /** Done in a moment. */
+    protected static Does once(Consumer<Turn> act) {
+        return (t, ticks) -> {
+            if (t.here() != null) act.accept(t);
+            return NEXT;
+        };
+    }
+
+    /** Done once so long has been spent there (worked out on arriving, kept in {@link #needs}). */
+    protected final Does after(ToDoubleFunction<Turn> takes, Consumer<Turn> act) {
+        return (t, ticks) -> {
+            if (t.here() == null) return NEXT;
+            if (needs <= 0) needs = takes.applyAsDouble(t);
+            double used = Math.min(ticks, needs - spent);
+            spent += Math.max(0, used);
+            if (spent < needs) return used;
+            act.accept(t);
+            return NEXT;
+        };
+    }
+
+    /** A piece at a time, each taking so long, for as long as the piece says there's more. */
+    protected final Does pieces(ToDoubleFunction<Turn> each, Predicate<Turn> piece) {
+        return (t, ticks) -> {
+            if (t.here() == null) return NEXT;
+            spent += ticks;
+            double per = each.applyAsDouble(t);
+            while (spent >= per) {
+                spent -= per;
+                if (!piece.test(t)) return NEXT;
+            }
+            return ticks;
+        };
+    }
+
+    /** Staying on for up to so long while it holds (what that does, by the ticks stayed), then a breather. */
+    protected final Does stay(double most, Predicate<Turn> holds, BiConsumer<Turn, Double> does) {
+        return (t, ticks) -> {
+            if (t.here() == null || !holds.test(t)) return NEXT;
+            double used = Math.min(ticks, most - spent);
+            if (used <= 0) return BREATHER;
+            spent += used;
+            does.accept(t, used);
+            return used;
+        };
+    }
+
     // ---- the shared steps ----
 
     public Access.Destination target() {
         return target;
     }
 
-    public Step step() {
-        return step;
-    }
-
     public boolean hauling() {
         return step == Step.HAUL || step == Step.STORE || step == Step.CART;
+    }
+
+    /** Whether they're on their way to this duty, or at it. */
+    protected boolean on(Duty d) {
+        return step == Step.DUTY && duty == d && target != null;
     }
 
     public boolean resting(ServerLevel level) {
@@ -238,14 +421,9 @@ public abstract class WorkPlan {
         return null;
     }
 
-    protected boolean go(Step to) {
+    private boolean go(Step to) {
         step = to;
         return true;
-    }
-
-    protected boolean wait(String why) {
-        waiting = why;
-        return false;
     }
 
     protected void skip(ServerLevel level, BlockPos pos, long ticks) {
@@ -264,41 +442,73 @@ public abstract class WorkPlan {
         return new HashSet<>(skip.keySet());
     }
 
+    private Turn turn(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
+        return new Turn(level, data, s, v, hands, at, onShiftAt(level, v));
+    }
+
     /** What to do next, and where (false: nothing for now, and the status says what they wait for). */
     public final boolean choose(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
+        return choose(turn(level, data, s, v, hands, at));
+    }
+
+    private boolean choose(Turn t) {
         target = null;
-        boolean ok = !resting(level) && pick(level, data, s, v, hands, at);
+        boolean ok = !resting(t.level()) && pick(t);
         if (!ok) {
             target = null;
-            drop(v);
+            drop(t.v());
         }
-        setStatus(v.id(), ok ? (hauling() ? "hauling" : doing(level)) : waiting);
+        setStatus(t.v().id(), ok ? (hauling() ? "hauling" : doing) : waiting);
         return ok;
     }
 
-    private boolean pick(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
+    private boolean pick(Turn t) {
         waiting = null;
-        if (hands.carriedCount() == 0) {
+        if (!t.carrying()) {
             stops.clear();
             visited.clear();
             spilled = false;
-            unloaded();
+            laden = false;
+            carting = false;
         }
-        BlockPos here = onShiftAt(level, v);
-        if (hands.carriedCount() == 0) carting = false;
-        if (here != null) {
-            leftWork = here;
-            if (carting) return haul(level, data, s, v, hands, at);
+        if (t.here() != null) {
+            leftWork = t.here();
+            if (carting) return haul(t);
             // Their workplace's own store holds a load: it's carted on before anything else is made.
-            if (hands.carriedCount() == 0 && cart(level, data, here, Carrier.limit())) return true;
-            return pickAt(level, data, s, v, hands, at, here);
+            if (!t.carrying() && cart(t, t.here(), Carrier.limit())) return true;
+            return pickAt(t);
         }
-        drop(v);
-        if (hands.carriedCount() > 0) return haul(level, data, s, v, hands, at); // off shift: carrying in what's in hand
+        drop(t.v());
+        if (t.carrying()) return haul(t); // off shift: carrying in what's in hand
         // Leaving work: one load of what's in its store goes with them.
         BlockPos left = leftWork;
         leftWork = null;
-        return left != null && cart(level, data, left, 1);
+        return left != null && cart(t, left, 1);
+    }
+
+    /** On shift: a haul under way goes on; else the first of the job's duties that's due. */
+    private boolean pickAt(Turn t) {
+        spent = 0;
+        needs = 0;
+        duty = null;
+        if (!stops.isEmpty() && t.carrying() && haul(t)) return true;
+        begin(t);
+        for (Duty d : duties(t)) {
+            if (d.hauls != null) {
+                if (t.carrying() && d.hauls.test(t) && haul(t)) return true;
+                continue;
+            }
+            blocked = false;
+            Access.Destination to = d.where.find(t);
+            if (to != null) {
+                target = to;
+                duty = d;
+                doing = d.name.of(t);
+                return go(Step.DUTY);
+            }
+            if (blocked) return false;
+        }
+        return false;
     }
 
     /**
@@ -307,21 +517,24 @@ public abstract class WorkPlan {
      */
     public final double arrive(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
         if (target == null || step == null) return 0;
+        Turn t = turn(level, data, s, v, hands, at);
         if (step == Step.HAUL) {
-            deliver(level, data, s, v, hands, at);
+            deliver(t);
             if (stops.isEmpty() && restsAfterHaul()) { // the haul's over: a breather
                 rest(level);
                 stop(v);
                 return 0;
             }
         } else if (step == Step.STORE) {
-            putAway(level, data, s, v, hands, at);
+            putAway(t);
         } else if (step == Step.CART) {
             hands.carry(Stores.take(level, target.key(), hands.room()));
             carting = hands.carriedCount() > 0;
             if (carting) hands.gesture();
         } else {
-            double used = work(level, data, s, v, hands, at, ticks);
+            int before = hands.carriedCount();
+            double used = duty == null ? NEXT : duty.does.at(t, ticks);
+            if (hands.carriedCount() < before) laden = false;
             if (used > 0) return used;
             if (used == BREATHER) {
                 rest(level);
@@ -329,7 +542,7 @@ public abstract class WorkPlan {
                 return 0;
             }
         }
-        next(level, data, s, v, hands, at);
+        next(t);
         return 0;
     }
 
@@ -338,7 +551,7 @@ public abstract class WorkPlan {
         if (target != null) skip(level, target.key(), SKIP_TICKS);
         if (step == Step.HAUL) stops.poll();
         gaveUp(level, v);
-        next(level, data, s, v, hands, at);
+        next(turn(level, data, s, v, hands, at));
     }
 
     /** Stops: what they were doing is dropped. */
@@ -351,55 +564,49 @@ public abstract class WorkPlan {
     public String describe(ServerLevel level) {
         String name = profession() == null ? "carrying in" : profession().workplace() + " work";
         if (target == null || step == null) return name;
-        return name + ": " + (hauling() ? "hauling" : doing(level)) + " at " + target.key().toShortString();
+        return name + ": " + (hauling() ? "hauling" : doing) + " at " + target.key().toShortString();
     }
 
     /** Picks the next thing to go to, or stops (target null) for a breather if there's nothing. */
-    private void next(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        if (!choose(level, data, s, v, hands, at)) {
+    private void next(Turn t) {
+        if (!choose(t)) {
             target = null;
-            rest(level);
+            rest(t.level());
         }
     }
 
     // ---- hauling ----
-
-    /** Goes on with the haul under way, if there is one. */
-    protected boolean haulOn(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        return !stops.isEmpty() && hands.carriedCount() > 0 && haul(level, data, s, v, hands, at);
-    }
 
     /**
      * To the haul's next stop, planning one from what's in hand if none is under way. False once
      * there's nowhere to go. On shift at a workplace with a store of its own that has room, what's
      * in hand goes there instead (unless it's a load just taken out of it).
      */
-    protected boolean haul(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
+    private boolean haul(Turn t) {
         if (!carting && stops.isEmpty()) {
-            BlockPos here = onShiftAt(level, v);
-            Access.Destination store = here == null ? null : storeFor(level, data, s, hands, here, at);
+            Access.Destination store = t.here() == null ? null : storeFor(t);
             if (store != null) {
                 target = store;
                 return go(Step.STORE);
             }
         }
-        if (!planned(level, data, s, v, hands, at)) return false;
+        if (!planned(t)) return false;
         target = stops.peek().at();
         return go(Step.HAUL);
     }
 
     // ---- the workplace's own store (settlement/Stores) ----
 
-    /** By the first of a workplace's out stores with room for something in hand that it sends on (Logistics.sending), or null. */
-    private Access.Destination storeFor(ServerLevel level, ConcordData data, Settlement s, Carrier hands, BlockPos here, BlockPos at) {
-        List<BlockPos> stores = Stores.out(level, data, here);
+    /** By the first of their workplace's out stores with room for something in hand that it sends on (Logistics.sending), or null. */
+    private Access.Destination storeFor(Turn t) {
+        List<BlockPos> stores = Stores.out(t.level(), t.data(), t.here());
         if (stores.isEmpty()) return null;
-        Map<net.minecraft.world.item.Item, Integer> sending = Logistics.sending(level, data, s, here, at, hands.carried());
+        Map<Item, Integer> sending = Logistics.sending(t.level(), t.data(), t.s(), t.here(), t.at(), t.hands().carried());
         for (BlockPos store : stores) {
-            if (skipped(level, store)) continue;
-            for (Map.Entry<net.minecraft.world.item.Item, Integer> e : sending.entrySet()) {
-                if (Stores.room(level, store, new ItemStack(e.getKey(), e.getValue())) <= 0) continue;
-                Access.Destination by = Stores.by(level, store);
+            if (skipped(t.level(), store)) continue;
+            for (Map.Entry<Item, Integer> e : sending.entrySet()) {
+                if (Stores.room(t.level(), store, new ItemStack(e.getKey(), e.getValue())) <= 0) continue;
+                Access.Destination by = Stores.by(t.level(), store);
                 if (by != null) return by;
                 break;
             }
@@ -408,28 +615,29 @@ public abstract class WorkPlan {
     }
 
     /** Beside the store: what's in hand to send on goes in, as far as there's room. One that took nothing is left alone a while. */
-    private void putAway(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
-        BlockPos here = onShiftAt(level, v), store = target.key();
+    private void putAway(Turn t) {
+        BlockPos store = target.key();
+        Carrier hands = t.hands();
         int before = hands.carriedCount();
-        if (here != null) Logistics.sending(level, data, s, here, at, hands.carried()).forEach((item, n) -> {
+        if (t.here() != null) Logistics.sending(t.level(), t.data(), t.s(), t.here(), t.at(), hands.carried()).forEach((item, n) -> {
             for (ItemStack part : hands.uncarry(item, n)) {
-                ItemStack left = Stores.put(level, store, part);
+                ItemStack left = Stores.put(t.level(), store, part);
                 if (!left.isEmpty()) hands.carry(List.of(left));
             }
         });
         if (hands.carriedCount() < before) {
-            unloaded();
+            laden = false;
             hands.gesture();
         } else {
-            skip(level, store, SKIP_TICKS);
+            skip(t.level(), store, SKIP_TICKS);
         }
     }
 
     /** To the first of a workplace's out stores holding at least so many items, to take a load from it. */
-    private boolean cart(ServerLevel level, ConcordData data, BlockPos work, int atLeast) {
-        for (BlockPos store : Stores.out(level, data, work)) {
-            if (skipped(level, store) || Stores.held(level, store) < atLeast) continue;
-            Access.Destination by = Stores.by(level, store);
+    private boolean cart(Turn t, BlockPos work, int atLeast) {
+        for (BlockPos store : Stores.out(t.level(), t.data(), work)) {
+            if (skipped(t.level(), store) || Stores.held(t.level(), store) < atLeast) continue;
+            Access.Destination by = Stores.by(t.level(), store);
             if (by == null) continue;
             target = by;
             return go(Step.CART);
@@ -450,16 +658,17 @@ public abstract class WorkPlan {
      * way. False once there's nowhere to go: then the haul is over, and what no stockpile had room
      * for is thrown away.
      */
-    private boolean planned(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
+    private boolean planned(Turn t) {
         if (!stops.isEmpty()) return true;
-        long now = level.getGameTime();
+        long now = t.level().getGameTime();
         if (now < planAfter) return false;
-        Logistics.Round round = Logistics.round(level, data, s, workplace(level, data, v), at, hands.carried(), visited, skipped(level));
+        Logistics.Round round = Logistics.round(t.level(), t.data(), t.s(), workplace(t.level(), t.data(), t.v()), t.at(),
+                t.hands().carried(), visited, skipped(t.level()));
         stops.addAll(round.stops());
         if (!stops.isEmpty()) return true;
         if (round.full() && !round.spare().isEmpty()) {
-            Logistics.discard(hands, round.spare());
-            unloaded();
+            Logistics.discard(t.hands(), round.spare());
+            laden = false;
         } else {
             planAfter = now + SKIP_TICKS;
         }
@@ -469,19 +678,19 @@ public abstract class WorkPlan {
     }
 
     /** Beside a stockpile: puts this stop's share in, and plans on past it if something didn't fit. */
-    private void deliver(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
+    private void deliver(Turn t) {
         Logistics.Stop stop = stops.poll();
         if (stop == null) return;
-        int before = hands.carriedCount();
-        spilled |= Logistics.unload(level, hands, stop) > 0;
+        int before = t.hands().carriedCount();
+        spilled |= Logistics.unload(t.level(), t.hands(), stop) > 0;
         visited.add(stop.store());
-        if (hands.carriedCount() < before) {
-            unloaded();
-            hands.gesture();
+        if (t.hands().carriedCount() < before) {
+            laden = false;
+            t.hands().gesture();
         }
         if (!stops.isEmpty()) return;
         planAfter = 0;
-        if (spilled && hands.carriedCount() > 0 && planned(level, data, s, v, hands, at)) return; // on to the stockpiles not yet tried
+        if (spilled && t.hands().carriedCount() > 0 && planned(t)) return; // on to the stockpiles not yet tried
         visited.clear();
         spilled = false;
     }
@@ -494,18 +703,8 @@ public abstract class WorkPlan {
         }
 
         @Override
-        protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos here) {
-            return false;
-        }
-
-        @Override
-        protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
-            return NEXT;
-        }
-
-        @Override
-        protected String doing(ServerLevel level) {
-            return "hauling";
+        protected List<Duty> duties(Turn t) {
+            return List.of();
         }
     }
 }

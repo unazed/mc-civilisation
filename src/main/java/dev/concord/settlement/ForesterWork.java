@@ -1,16 +1,13 @@
 package dev.concord.settlement;
 
-import dev.concord.ConcordConfig;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.sim.Forestry;
 import dev.concord.sim.Professions;
-import dev.concord.sim.Techs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -27,10 +24,11 @@ public final class ForesterWork extends WorkPlan {
     /** How near a body comes to a stand to work it: from any of its spots (Forests.WORK_FROM out, a step down). */
     private static final double REACH = 4.0;
 
-    /** A felling didn't fit in their hands: nothing more is felled until some of the load is gone. */
-    private boolean laden;
-    /** Ticks spent at the stand being worked or tended, and what the work there takes. */
-    private double spent, needs;
+    private final List<Duty> duties = List.of(
+            duty(this::said, this::stand, this::fellOrPlant),
+            haul(t -> full(t) || !Logistics.selfSupplies(t.data(), t.s())),
+            duty("tending", this::growing, stay(FarmerWork.TEND_TICKS, t -> true, (t, ticks) -> { })),
+            HAUL);
 
     @Override
     public Professions.Profession profession() {
@@ -38,40 +36,53 @@ public final class ForesterWork extends WorkPlan {
     }
 
     @Override
-    protected void unloaded() {
-        laden = false;
+    protected List<Duty> duties(Turn t) {
+        return duties;
     }
 
-    private boolean full(Carrier hands) {
-        return laden || hands.room() <= 0;
+    /** felling, cutting or planting. */
+    private String said(Turn t) {
+        return switch (Forests.holds(t.level(), target.key())) {
+            case TREE -> "felling";
+            case CUT -> "cutting";
+            default -> "planting";
+        };
     }
 
-    @Override
-    protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos lodge) {
-        spent = 0;
-        needs = 0;
-        if (haulOn(level, data, s, v, hands, at)) return true;
-        if (nextStand(level, data, s, v, lodge, hands, at, !full(hands))) return go(Step.HARVEST);
-        boolean carrying = hands.carriedCount() > 0;
-        if (carrying && (full(hands) || !Logistics.selfSupplies(data, s)) && haul(level, data, s, v, hands, at)) return true;
-        if (nextTend(level, data, v)) return go(Step.TEND);
-        return carrying && haul(level, data, s, v, hands, at);
+    /**
+     * The nearest grown tree or ready stool (if they can carry more), or empty stand there's a
+     * sapling for, at their lodge, reachable and not being left alone; their own share first.
+     */
+    private Access.Destination stand(Turn t) {
+        ServerLevel level = t.level();
+        BlockPos lodge = t.here();
+        boolean fell = !full(t);
+        boolean plant = Forests.canPlant(level, t.data(), t.s(), lodge, Logistics.own(level, t.data(), t.s(), lodge, t.hands().asHand()));
+        if (!fell && !plant) return null;
+        BlockPos stand = nearest(t, Forests.reachable(level, t.data(), lodge), Forests.patchOf(level, t.data(), t.v()), p -> {
+            Forests.Holds h = Forests.holds(level, p);
+            return fell && (h == Forests.Holds.TREE || h == Forests.Holds.CUT) || plant && h == Forests.Holds.EMPTY;
+        });
+        return stand == null ? null : Forests.destination(level, stand);
     }
 
-    @Override
-    protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
-        BlockPos lodge = onShiftAt(level, v);
-        if (step == Step.TEND) {
-            double used = lodge == null ? 0 : Math.min(ticks, FarmerWork.TEND_TICKS - spent);
-            if (used <= 0) return BREATHER;
-            spent += used;
-            return used;
-        }
+    /** A random stand of their share that's growing, to go and tend. */
+    private Access.Destination growing(Turn t) {
+        BlockPos stand = anyOf(t, Forests.patchOf(t.level(), t.data(), t.v()), p -> {
+            Forests.Holds h = Forests.holds(t.level(), p);
+            return h == Forests.Holds.SAPLING || h == Forests.Holds.STOOL;
+        });
+        return stand == null ? null : Forests.destination(t.level(), stand);
+    }
+
+    /** At a stand: an empty one is planted; a tree is felled or a stool cut, which takes its time (by the logs, less for a practised hand). */
+    private double fellOrPlant(Turn t, double ticks) {
+        BlockPos lodge = t.here(), stand = target.key();
         if (lodge == null) return NEXT;
-        BlockPos stand = target.key();
+        ServerLevel level = t.level();
         Forests.Holds h = Forests.holds(level, stand);
         if (h == Forests.Holds.EMPTY) {
-            if (Forests.plant(level, data, s, lodge, stand, Logistics.own(level, data, s, lodge, hands.asHand()))) hands.gesture();
+            if (Forests.plant(level, t.data(), t.s(), lodge, stand, Logistics.own(level, t.data(), t.s(), lodge, t.hands().asHand()))) t.hands().gesture();
             else skip(level, stand, SKIP_TICKS);
             return NEXT;
         }
@@ -81,32 +92,18 @@ public final class ForesterWork extends WorkPlan {
             return NEXT;
         }
         if (needs <= 0) {
-            // Felling takes its time: by the logs, less for a practised hand.
-            double skill = Techs.skill(v.worked(Professions.FORESTER.work().id())).multiplier;
-            needs = (h == Forests.Holds.TREE ? Forests.fellTicks(level, lodge, stand) : Forestry.cutTicks()) / Math.max(0.25, skill);
+            needs = (h == Forests.Holds.TREE ? Forests.fellTicks(level, lodge, stand) : Forestry.cutTicks()) / t.skill(Professions.FORESTER.work());
         }
         if (spent < needs) {
             double used = Math.min(ticks, needs - spent);
             spent += used;
             if (spent < needs) return used;
         }
-        Jobs.Result r = h == Forests.Holds.TREE ? Forests.fell(level, data, s, lodge, stand, hands, needs)
-                : Forests.cut(level, data, s, lodge, stand, hands, needs);
+        Jobs.Result r = h == Forests.Holds.TREE ? Forests.fell(level, t.data(), t.s(), lodge, stand, t.hands(), needs)
+                : Forests.cut(level, t.data(), t.s(), lodge, stand, t.hands(), needs);
         if (r.outcome() == Jobs.Outcome.FULL) laden = true;
-        else if (r.done()) hands.gesture();
+        else if (r.done()) t.hands().gesture();
         return NEXT;
-    }
-
-    /** felling, cutting, planting or tending. */
-    @Override
-    protected String doing(ServerLevel level) {
-        if (step == Step.TEND) return "tending";
-        if (target == null) return "planting";
-        return switch (Forests.holds(level, target.key())) {
-            case TREE -> "felling";
-            case CUT -> "cutting";
-            default -> "planting";
-        };
     }
 
     @Override
@@ -124,50 +121,5 @@ public final class ForesterWork extends WorkPlan {
     public void pass(ServerLevel level, VillagerRecord v) {
         if (onShiftAt(level, v) == null || Stranded.is(v.id())) return;
         for (int i = 0; i < 5; i++) Forests.tend(level, v);
-    }
-
-    /** A random stand of their share that's growing, to go and tend. */
-    private boolean nextTend(ServerLevel level, ConcordData data, VillagerRecord v) {
-        List<Long> share = new ArrayList<>(Forests.patchOf(level, data, v));
-        share.removeIf(p -> {
-            BlockPos stand = Farms.unpack(p);
-            Forests.Holds h = Forests.holds(level, stand);
-            return skipped(level, stand) || h != Forests.Holds.SAPLING && h != Forests.Holds.STOOL;
-        });
-        if (share.isEmpty()) return false;
-        target = Forests.destination(level, Farms.unpack(share.get(level.random.nextInt(share.size()))));
-        return target != null;
-    }
-
-    /**
-     * The nearest grown tree or ready stool (if they can carry more), or empty stand there's a
-     * sapling for, at their lodge, reachable and not being left alone; their own share first.
-     */
-    private boolean nextStand(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos lodge, Carrier hands,
-                              BlockPos at, boolean fell) {
-        boolean plant = Forests.canPlant(level, data, s, lodge, Logistics.own(level, data, s, lodge, hands.asHand()));
-        if (!fell && !plant) return false;
-        Set<Long> mine = Forests.patchOf(level, data, v);
-        BlockPos best = null;
-        double bestD = Double.MAX_VALUE;
-        boolean bestMine = false;
-        for (long p : Forests.reachable(level, data, lodge)) {
-            boolean own = mine.contains(p);
-            if (bestMine && !own) continue;
-            BlockPos stand = Farms.unpack(p);
-            if (skipped(level, stand)) continue;
-            Forests.Holds h = Forests.holds(level, stand);
-            boolean ready = h == Forests.Holds.TREE || h == Forests.Holds.CUT;
-            if (!(fell && ready) && !(plant && h == Forests.Holds.EMPTY)) continue;
-            double d = at.distToCenterSqr(stand.getX() + 0.5, stand.getY() + 1, stand.getZ() + 0.5);
-            if (d < bestD || own && !bestMine) {
-                bestD = d;
-                best = stand;
-                bestMine = own;
-            }
-        }
-        if (best == null) return false;
-        target = Forests.destination(level, best);
-        return target != null;
     }
 }

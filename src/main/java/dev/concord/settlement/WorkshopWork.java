@@ -35,6 +35,17 @@ import java.util.Set;
  * haul's end isn't followed by a breather: outputs come off the machines all shift.
  */
 public final class WorkshopWork extends WorkPlan {
+    /** What a task has them doing at its target: turning a machine, taking from one, at a stockpile or tank, putting into one. */
+    private enum Stage { WORK, TAKE, FETCH, PUT }
+
+    /** A task under way goes on; what's in hand otherwise leaves by the workshop's rules; then the board's most pressing task. */
+    private final List<Duty> duties = List.of(
+            duty(t -> said(), this::carryOn, this::doTask),
+            HAUL,
+            stopIf(t -> t.carrying() ? QUIETLY : null),
+            duty(t -> said(), this::fromBoard, this::doTask));
+
+    private Stage stage;
     private Tasks.Task task;
     /** The item a task moves: its item, or for fuel the fuel fetched. */
     private String moving;
@@ -104,8 +115,12 @@ public final class WorkshopWork extends WorkPlan {
     }
 
     @Override
-    protected String doing(ServerLevel level) {
-        return step == Step.WORK ? "working" : step == Step.FETCH ? "fetching" : "carrying";
+    protected List<Duty> duties(Turn t) {
+        return duties;
+    }
+
+    private String said() {
+        return stage == Stage.WORK ? "working" : stage == Stage.FETCH ? "fetching" : "carrying";
     }
 
     /** The fresh water in the workshop's tanks (L). */
@@ -113,27 +128,37 @@ public final class WorkshopWork extends WorkPlan {
         return dev.concord.liquid.LiquidStores.freshIn(level, Workshops.tanks(level, house), dev.concord.sim.Thirst.FRESH);
     }
 
-    private boolean go(Step p, Access.Destination to) {
-        if (to == null) return false;
-        target = to;
-        return go(p);
+    private Access.Destination at(Stage to, Access.Destination where) {
+        if (where != null) stage = to;
+        return where;
     }
 
     @Override
-    protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos house) {
-        shop = house;
-        // A task under way goes on: the fetch's next stop, or what's in hand into its machine.
+    protected void begin(Turn t) {
+        shop = t.here();
+    }
+
+    /** A task under way goes on: the fetch's next stop, or what's in hand into its machine. Else it's let go. */
+    private Access.Destination carryOn(Turn t) {
+        Access.Destination on = null;
         if (task != null) {
-            if (!fetches.isEmpty()) return go(Step.FETCH, fetches.peek().at());
-            if (task.kind() == Tasks.Kind.WATER && !pail.empty()) return go(Step.PUT, Workshops.stand(level, house, pos(task.to())));
-            if ((task.kind() == Tasks.Kind.FETCH || task.kind() == Tasks.Kind.MOVE) && moving != null && holding(hands, moving) > 0) {
-                return go(Step.PUT, Workshops.stand(level, house, pos(task.to())));
+            if (!fetches.isEmpty()) on = at(Stage.FETCH, fetches.peek().at());
+            else if (task.kind() == Tasks.Kind.WATER && !pail.empty()) on = at(Stage.PUT, Workshops.stand(t.level(), shop, pos(task.to())));
+            else if ((task.kind() == Tasks.Kind.FETCH || task.kind() == Tasks.Kind.MOVE) && moving != null && holding(t.hands(), moving) > 0) {
+                on = at(Stage.PUT, Workshops.stand(t.level(), shop, pos(task.to())));
             }
         }
-        if (haulOn(level, data, s, v, hands, at)) return true;
-        drop(v);
-        if (hands.carriedCount() > 0) return haul(level, data, s, v, hands, at);
-        // The board: the most pressing task nobody else holds.
+        if (on == null) drop(t.v());
+        return on;
+    }
+
+    /** The board: the most pressing task nobody else holds. */
+    private Access.Destination fromBoard(Turn t) {
+        ServerLevel level = t.level();
+        ConcordData data = t.data();
+        Settlement s = t.s();
+        VillagerRecord v = t.v();
+        BlockPos house = t.here();
         Workshops.Plan plan = Workshops.plan(level, house);
         List<Tasks.Machine> ms = new ArrayList<>();
         Set<String> others = Workshops.claimedByOthers(level, house, v.id());
@@ -169,20 +194,22 @@ public final class WorkshopWork extends WorkPlan {
         }
         List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Workshops.carryLimit(), others,
                 thirsty ? tankWater(level, house) : 0, dev.concord.block.FluidSlot.PAIL);
-        for (Tasks.Task t : board) {
-            moving = Groups.isGroup(t.item()) ? fetch.get(t.item()) : t.item();
-            if (moving != null && start(level, data, s, house, hands, t)) {
-                task = t;
-                Workshops.claim(level, house, v.id(), Tasks.claims(t));
-                return true;
+        for (Tasks.Task job : board) {
+            moving = Groups.isGroup(job.item()) ? fetch.get(job.item()) : job.item();
+            Access.Destination to = moving == null ? null : start(level, data, s, house, t.hands(), job);
+            if (to != null) {
+                task = job;
+                Workshops.claim(level, house, v.id(), Tasks.claims(job));
+                return to;
             }
         }
-        return false;
+        return null;
     }
 
-    private boolean start(ServerLevel level, ConcordData data, Settlement s, BlockPos house, Carrier hands, Tasks.Task t) {
+    /** Where a task from the board begins, or null: it can't be begun. */
+    private Access.Destination start(ServerLevel level, ConcordData data, Settlement s, BlockPos house, Carrier hands, Tasks.Task t) {
         return switch (t.kind()) {
-            case WORK -> go(Step.WORK, Workshops.stand(level, house, pos(t.to())));
+            case WORK -> at(Stage.WORK, Workshops.stand(level, house, pos(t.to())));
             case WATER -> {
                 // The first of the workshop's tanks with fresh water in it that can be stood by.
                 tank = null;
@@ -195,9 +222,9 @@ public final class WorkshopWork extends WorkPlan {
                         break;
                     }
                 }
-                yield tank != null && go(Step.FETCH, by);
+                yield tank == null ? null : at(Stage.FETCH, by);
             }
-            case MOVE, HAUL -> go(Step.TAKE, Workshops.stand(level, house, pos(t.from())));
+            case MOVE, HAUL -> at(Stage.TAKE, Workshops.stand(level, house, pos(t.from())));
             case FETCH -> {
                 fetches.clear();
                 int want = Math.min(t.amount(), handsFree(hands));
@@ -216,17 +243,22 @@ public final class WorkshopWork extends WorkPlan {
                     fetches.add(new Fetch(c, by, take));
                     want -= n;
                 }
-                yield !fetches.isEmpty() && go(Step.FETCH, fetches.peek().at());
+                yield fetches.isEmpty() ? null : at(Stage.FETCH, fetches.peek().at());
             }
         };
     }
 
-    @Override
-    protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
-        switch (step) {
+    /** At a task's target: what its stage does there. */
+    private double doTask(Turn t, double ticks) {
+        ServerLevel level = t.level();
+        ConcordData data = t.data();
+        Settlement s = t.s();
+        VillagerRecord v = t.v();
+        Carrier hands = t.hands();
+        switch (stage) {
             case WORK -> {
                 Machine m = task == null ? null : machine(level, task.to());
-                if (onShiftAt(level, v) != null && m != null && m.hand() && m.ready() && ticks > 0) {
+                if (t.here() != null && m != null && m.hand() && m.ready() && ticks > 0) {
                     keep(level, v);
                     Works.Work work = workOf(level, task.to());
                     m.work(ticks * Techs.skill(v.worked(work.id())).multiplier * Productivity.multiplier(v), v.name());

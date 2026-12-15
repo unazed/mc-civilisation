@@ -9,6 +9,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 
+import java.util.List;
+
 /**
  * A miner's part of the work (WorkPlan has the rest). On shift with room in their hands: to the
  * mine (Mines#destination's spots round the controller), and down: they dig there (quicker with
@@ -26,14 +28,39 @@ public final class MinerWork extends WorkPlan {
     /** Time underground not yet dug. */
     private double owed;
 
+    private final Duty dig = duty("going", t -> spot(t, t.here(), () -> Mines.destination(t.level(), t.here())), this::dig);
+
+    /** Full hands are carried off; a shaft that isn't open is waited on (what's in hand carried off meanwhile); else down. */
+    private final List<Duty> duties = List.of(
+            haul(this::full),
+            stopIf(t -> full(t) ? "waiting" : null),
+            haul(this::shut),
+            stopIf(t -> shut(t) ? "blocked" : null),
+            dig);
+
     @Override
     public Professions.Profession profession() {
         return Professions.MINER;
     }
 
+    @Override
+    protected List<Duty> duties(Turn t) {
+        return duties;
+    }
+
+    @Override
+    protected void begin(Turn t) {
+        down = false;
+        mine = t.here();
+    }
+
+    private boolean shut(Turn t) {
+        return Mines.problem(t.level(), t.here()).isPresent();
+    }
+
     /** Whether they're underground right now (a body is out of sight). */
     public boolean down() {
-        return down && target != null && step == Step.DIG;
+        return down && on(dig);
     }
 
     @Override
@@ -46,56 +73,35 @@ public final class MinerWork extends WorkPlan {
         down = false;
     }
 
-    @Override
-    protected boolean pickAt(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, BlockPos here) {
-        down = false;
-        mine = here;
-        boolean carrying = hands.carriedCount() > 0;
-        if (haulOn(level, data, s, v, hands, at)) return true;
-        if (hands.room() <= 0) return haul(level, data, s, v, hands, at) || wait("waiting");
-        if (Mines.problem(level, here).isPresent()) return carrying && haul(level, data, s, v, hands, at) || wait("blocked");
-        if (skipped(level, here)) return wait("unreachable");
-        Access.Destination d = Mines.destination(level, here);
-        if (d == null) return wait("unreachable");
-        target = d;
-        return go(Step.DIG);
-    }
-
     /** Down the mine: digs while there's room in their hands, the shaft's open and they're on shift there. */
-    @Override
-    protected double work(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at, double ticks) {
-        BlockPos here = onShiftAt(level, v);
-        if (here != null && here.equals(mine) && hands.room() > 0 && Mines.problem(level, here).isEmpty()) {
+    private double dig(Turn t, double ticks) {
+        BlockPos here = t.here();
+        if (here != null && here.equals(mine) && t.hands().room() > 0 && !shut(t)) {
             if (!down) {
                 down = true;
-                setStatus(v.id(), "digging");
-                Colony c = data.colony(s.colonyId()).orElse(null);
-                if (c != null && Mines.known(level, c, new ChunkPos(here)).isEmpty()) Mines.survey(level, c, new ChunkPos(here));
+                setStatus(t.v().id(), "digging");
+                Colony c = t.data().colony(t.s().colonyId()).orElse(null);
+                if (c != null && Mines.known(t.level(), c, new ChunkPos(here)).isEmpty()) Mines.survey(t.level(), c, new ChunkPos(here));
             }
             if (ticks > 0) {
                 owed += ticks;
                 if (owed >= DIG_EVERY) {
-                    Mines.owe(v.id(), hands.carry(Mines.dig(level, data, s, v, here, owed)));
+                    Mines.owe(t.v().id(), t.hands().carry(Mines.dig(t.level(), t.data(), t.s(), t.v(), here, owed)));
                     owed = 0;
                 }
-                if (++swings % 20 == 0) hands.gesture();
+                if (++swings % 20 == 0) t.hands().gesture();
             }
-            if (hands.room() > 0) return ticks;
+            if (t.hands().room() > 0) return ticks;
         }
         down = false;
         owed = 0;
         return NEXT;
     }
 
-    @Override
-    protected String doing(ServerLevel level) {
-        return "going";
-    }
-
     /** A mine that can't be got to: a breather. */
     @Override
     protected void gaveUp(ServerLevel level, VillagerRecord v) {
-        if (step == Step.DIG) rest(level);
+        if (!hauling()) rest(level);
         down = false;
     }
 }
