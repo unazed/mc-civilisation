@@ -94,6 +94,7 @@ public final class Planting {
     public static Map<String, Long> seeds(List<Stockpile> stockpiles) {
         Map<String, Long> out = new LinkedHashMap<>();
         Set<Item> crops = new HashSet<>(seedItems());
+        crops.addAll(Paddies.seeds());
         for (Stockpile sp : stockpiles) {
             for (StockpileViewPayload.Entry e : sp.view().entries()) {
                 if (e.count() > 0 && crops.contains(e.item().getItem())) out.merge(id(e.item().getItem()), e.count(), Long::sum);
@@ -202,7 +203,7 @@ public final class Planting {
         Map<String, Integer> counts = counts(level, plots);
         Random ties = new Random(farm.asLong()); // the same answer each time it's asked: a haul plans more than once
         for (long p : plots) {
-            if (bad.contains(p) || !empty(level, Farms.unpack(p))) continue;
+            if (bad.contains(p) || !empty(level, Farms.unpack(p)) || Paddies.is(level, Farms.unpack(p))) continue; // flooded plots aren't the mix's
             String crop = CropMix.choose(mix, counts, plots.size(), have, ties);
             if (crop == null) break;
             counts.merge(crop, 1, Integer::sum);
@@ -232,8 +233,41 @@ public final class Planting {
         dev.concord.block.FarmControllerBlock.sendView(player, level, farm, true);
     }
 
+    /** A plot with nothing on it: bare farmland, or a flooded plot with nothing sown in its water. */
     public static boolean empty(Level level, BlockPos plot) {
-        return Farms.isPlot(level, plot) && level.getBlockState(plot.above()).isAir();
+        return level.getBlockState(plot).getBlock() instanceof net.minecraft.world.level.block.FarmBlock
+                ? level.getBlockState(plot.above()).isAir() : Paddies.empty(level, plot);
+    }
+
+    /**
+     * Whether there's seed to sow a farm's flooded plots with: a water seed in season that the
+     * stockpiles have. They're not the mix's: a flooded plot takes whichever water seed there is.
+     */
+    public static boolean canFlood(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
+        if (!Paddies.any()) return false;
+        Map<String, Long> stock = Economy.stock(level, data, s);
+        Set<String> have = new java.util.LinkedHashSet<>();
+        for (Item seed : Paddies.seeds()) if (stock.getOrDefault(id(seed), 0L) > 0) have.add(id(seed));
+        return !have.isEmpty() && !inSeason(level, spot(level, data, farm), have).isEmpty();
+    }
+
+    /** Sows a flooded plot with the first water seed in season that the farm's stockpiles have. */
+    private static boolean flood(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot) {
+        Set<String> stocked = seeds(level, data, s, farm).keySet(), have = new java.util.LinkedHashSet<>();
+        for (Item seed : Paddies.seeds()) if (stocked.contains(id(seed))) have.add(id(seed));
+        for (String crop : inSeason(level, plot.above(), have)) {
+            Item seed = item(crop);
+            BlockState state = Paddies.planted(seed);
+            if (!state.canSurvive(level, plot.above())) continue;
+            for (Stockpile sp : Logistics.sources(level, data, s, farm, crop)) {
+                ItemStack taken = sp.extract(new ItemStack(seed), 1);
+                if (taken.isEmpty()) continue;
+                Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
+                level.setBlock(plot.above(), state, Block.UPDATE_ALL);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -247,6 +281,7 @@ public final class Planting {
     /** As above, with the sower's own seed (null: none) counted and used before the stockpiles'. */
     public static boolean plant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Hand hand) {
         if (!empty(level, plot)) return false;
+        if (Paddies.is(level, plot)) return flood(level, data, s, farm, plot);
         String dim = SettlementService.dimensionId(level);
         Set<String> seeds = new HashSet<>(seeds(level, data, s, farm).keySet());
         if (hand != null) seeds.addAll(seedsIn(hand.holding()).keySet());

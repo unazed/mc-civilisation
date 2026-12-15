@@ -188,6 +188,7 @@ public final class Labour {
             BlockPos pos = Farms.unpack(p).above();
             BlockState st = level.getBlockState(pos);
             if (st.getBlock() instanceof CropBlock crop && !crop.isMaxAge(st)) st.randomTick(level, pos, level.random);
+            else if (Paddies.is(level, pos.below())) Paddies.tend(level, pos.below());
         }
     }
 }

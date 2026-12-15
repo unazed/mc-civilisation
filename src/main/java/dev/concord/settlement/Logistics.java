@@ -310,6 +310,10 @@ public final class Logistics {
             if (!(seed instanceof net.minecraft.world.item.BlockItem bi) || !(bi.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop)) continue;
             for (Item item : drops(level, farm, crop, seed)) out.add(Planting.id(item));
         }
+        // And what's picked off its flooded plots.
+        for (net.minecraft.world.level.block.Block b : Paddies.crops(level, Farms.plots(level, data, dim, farm))) {
+            for (Item item : drops(level, farm, (net.minecraft.world.level.block.CropBlock) b, null)) out.add(Planting.id(item));
+        }
         out.addAll(new java.util.TreeSet<>(data.rulesOf(dim, farm).keySet()));
         return new ArrayList<>(out);
     }

@@ -60,8 +60,9 @@ public final class Farms {
         return new Box(c.getX() - r, c.getY() - v, c.getZ() - r, c.getX() + r, c.getY() + v, c.getZ() + r);
     }
 
+    /** A plot: tilled farmland, or mud under a block of water where something's sown in water (Paddies). */
     public static boolean isPlot(BlockGetter level, BlockPos pos) {
-        return level.getBlockState(pos).getBlock() instanceof FarmBlock;
+        return level.getBlockState(pos).getBlock() instanceof FarmBlock || Paddies.is(level, pos);
     }
 
     /** Whether a column is on the farm's claim (always, for a farm on none): its range is clipped to it. */
@@ -299,7 +300,7 @@ public final class Farms {
 
     public static boolean ripe(Level level, BlockPos plot) {
         BlockState st = level.getBlockState(plot.above());
-        return st.getBlock() instanceof CropBlock c && c.isMaxAge(st);
+        return st.getBlock() instanceof CropBlock c && c.isMaxAge(st) || Paddies.ripe(level, plot);
     }
 
     /**

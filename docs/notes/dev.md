@@ -303,6 +303,12 @@ do registries, statics, payloads and mixins. Running code finishes the old body;
 the new one. From a worktree: `gradlew hotswap -PhotswapGame=D:/Projects/mc-civilisation` (the
 checkout the game was launched from). Assets: `processResources` then F3+T; data (recipes): `/reload`.
 
+## Other mods in the game tests
+
+The test server (`runGameTestServer`) has its own mods folder, `run/gametest/mods`, filled from build.gradle's
+`testMods`: mods Concord has a compat layer for that run headless (Farmer's Delight, for `PaddyTests`). A test
+that needs one passes having done nothing when it's absent.
+
 ## The pack in the dev client
 
 `gradlew runClient` puts the owner's pack in `run/mods` (`devMods`, `build.gradle`): Serene

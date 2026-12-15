@@ -23,6 +23,30 @@ plots.
   to plot as the crow flies.
 - `Labour.plan` looks a farm's workers up at most once a second.
 
+## Flooded plots (`settlement/Paddies`; the owner's calls, 2026-12-15)
+
+For crops sown in water: the item tag `concord:water_seeds` (Farmer's Delight's rice, optional; with
+no such item in the game there are no flooded plots at all).
+
+- A flooded plot is **mud under exactly one block of still water** (mud only, so a paddy is built on
+  purpose), inside a farm's marks: one of the farm's plots like any other (`Farms.isPlot`), so it's
+  marked, shared out, walked to and tended the same. Farmers **wade**: the stand spots are in the
+  water. Dry fields and paddies can share a farm.
+- The water is there or it isn't: nothing draws on it, and it isn't irrigation (a paddy beside
+  farmland wets it as any water does).
+- The plant stands in the water on the plot; what's picked is the crop on top of it
+  (`Paddies.top`). Picked, the plant stays and grows another, so a flooded plot is sown once
+  (`Jobs.harvest` doesn't resow it). What's picked is the crop block's drops by hand: rice gives
+  panicles, which the cutting board threshes (not built yet).
+- Not the mix's: a flooded plot takes the first water seed in season that the farm's stockpiles
+  have (`Planting.canFlood`, `flood`), drawn from the stockpile like any seed. `Planting.growing`
+  and `counts` don't see them, so the Farm screen has no row for rice yet. A second list in the
+  screen comes with a second water crop (a mock-up first).
+- Tending hurries the plant, then the crop on it (`Paddies.tend`). Seasons: the seed's block, as
+  for any crop (`Planting.inSeason`).
+- Game tests: `PaddyTests` (the test server runs with Farmer's Delight: `testMods` in build.gradle).
+- Not built: kelp and other water crops; tomatoes (picked, but on rope).
+
 ## Irrigation (the owner's calls throughout)
 
 Only plots in a settlement's farms; farmland anywhere else is vanilla. Water is a need, never a

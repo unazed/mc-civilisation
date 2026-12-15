@@ -207,6 +207,15 @@ tasks.register('devMods', Sync) {
     }
 }
 tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
+tasks.register('testMods', Sync) {
+    from configurations.testMods
+    into file('run/gametest/mods')
+    preserve {
+        include '**'
+        exclude 'farmers-delight-*.jar'
+    }
+}
+tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'testMods' }
 
 // The pack's settings as the owner has them (tools/pack/config), put in run/config where there's none yet:
 // a mod's own config is its own to rewrite once it's there, so what's changed in the game is kept.
@@ -231,6 +240,11 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
     // Mods for the dev client that only work from the mods folder (see devMods below).
     devMods {
+        transitive = false
+    }
+    // Other mods the game tests run with (the test server's own mods folder): those Concord has a compat layer for
+    // that can be tested headless.
+    testMods {
         transitive = false
     }
 }
@@ -266,6 +280,7 @@ dependencies {
     // nothing's sown out of season). Concord doesn't need it: the classes that name it load only with it.
     compileOnly "maven.modrinth:serene-seasons:${serene_seasons_version}"
     compileOnly "maven.modrinth:farmers-delight:XTVZDOol" // compat/FarmersDelight: its pot as a workshop machine
+    testMods "maven.modrinth:farmers-delight:XTVZDOol"    // and in the game tests (gametest/PaddyTests)
 
     // The pack the owner plays with, in the dev client only (-Ppack=false leaves it out): terrain
     // (Tectonic, on Lithostitched), biomes (Biomes O' Plenty, on TerraBlender), seasons (Serene

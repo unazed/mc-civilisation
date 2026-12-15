@@ -35,7 +35,10 @@ public final class Processes {
             Workshops.clearCaches();
             withOthers = null;
         });
-        bus.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, e -> withOthers = null);
+        bus.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, e -> {
+            withOthers = null;
+            Paddies.reset();
+        });
     }
 
     private static void reload(ResourceManager rm) {

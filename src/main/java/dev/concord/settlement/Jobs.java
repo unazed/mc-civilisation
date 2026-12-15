@@ -304,7 +304,9 @@ public final class Jobs {
      * supply themselves (Logistics), else from the stockpiles. FULL if they can't carry it all.
      */
     public static Result harvest(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Carrier hands) {
-        BlockPos pos = plot.above();
+        // A flooded plot's crop is on top of the plant in its water, which stays and grows another.
+        boolean flooded = Paddies.is(level, plot);
+        BlockPos pos = flooded ? Paddies.top(plot) : plot.above();
         BlockState st = level.getBlockState(pos);
         if (!(st.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(st)) return Result.NOT_RIPE;
         List<ItemStack> drops = new ArrayList<>(Block.getDrops(st, level, pos, null));
@@ -316,7 +318,7 @@ public final class Jobs {
         level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.levelEvent(2001, pos, Block.getId(st)); // break particles and sound
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(hands instanceof Entity e ? e : null, st));
-        Planting.plant(level, data, s, farm, plot, Logistics.own(level, data, s, farm, hands.asHand()));
+        if (!flooded) Planting.plant(level, data, s, farm, plot, Logistics.own(level, data, s, farm, hands.asHand()));
         return new Result(Outcome.DONE, null, items);
     }
 
