@@ -72,7 +72,8 @@ public final class Groups {
 
     /**
      * Every member the chief can choose from, allowed ones first in their order: a tagged group's
-     * members, or for fuel the allowed ones and every fuel in the stockpiles the structure draws from.
+     * members, or for fuel the allowed ones, the coals and charcoal, and every fuel in the stockpiles the
+     * structure draws from.
      */
     public static List<String> choices(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String group) {
         List<String> out = new ArrayList<>(allowed(level, data, controller, group));
@@ -87,6 +88,7 @@ public final class Groups {
                 });
             }
             rest.sort(null);
+            rest.addAll(0, STANDARD_FUELS); // always to be chosen from, so one unticked can be ticked again
         } else {
             rest.addAll(tagMembers(group));
         }
