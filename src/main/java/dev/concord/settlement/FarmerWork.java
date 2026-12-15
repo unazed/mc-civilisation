@@ -54,8 +54,9 @@ public final class FarmerWork extends WorkPlan {
         ServerLevel level = t.level();
         BlockPos farm = t.here();
         boolean ripe = !full(t);
-        boolean sow = Planting.canPlant(level, t.data(), t.s(), farm, Logistics.own(level, t.data(), t.s(), farm, t.hands().asHand()));
-        boolean flood = Planting.canFlood(level, t.data(), t.s(), farm); // flooded plots take a water seed, not the mix's
+        Planting.Hand own = Logistics.own(level, t.data(), t.s(), farm, t.hands().asHand());
+        boolean sow = Planting.canPlant(level, t.data(), t.s(), farm, own, false);
+        boolean flood = Paddies.any() && Planting.canPlant(level, t.data(), t.s(), farm, own, true); // flooded plots take the mix's water seeds
         if (!ripe && !sow && !flood) return null;
         Set<Long> bad = Farms.unreachable(level, t.data(), farm);
         BlockPos plot = nearest(t, Farms.plots(level, t.data(), SettlementService.dimensionId(level), farm), Labour.patchOf(level, t.data(), t.v()),

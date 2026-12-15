@@ -33,12 +33,12 @@ import java.util.Set;
  */
 public final class Planting {
     private static final Random RANDOM = new Random();
-    private static List<Item> seedItems;
+    private static List<Item> seedItems, withWater, waterOf;
 
     private Planting() {
     }
 
-    /** Every item that plants a crop on farmland (vanilla and modded). */
+    /** Every item that plants a crop: on farmland (vanilla and modded), or in a flooded plot's water (Paddies). */
     public static List<Item> seedItems() {
         if (seedItems == null) {
             List<Item> out = new ArrayList<>();
@@ -47,7 +47,27 @@ public final class Planting {
             }
             seedItems = out;
         }
-        return seedItems;
+        List<Item> water = Paddies.seeds();
+        if (water.isEmpty()) return seedItems;
+        if (waterOf != water) {
+            List<Item> all = new ArrayList<>(seedItems);
+            for (Item w : water) if (!all.contains(w)) all.add(w);
+            withWater = all;
+            waterOf = water;
+        }
+        return withWater;
+    }
+
+    /** Of some seeds, those that grow on a plot: the water seeds on a flooded one, the rest on farmland. */
+    public static Set<String> fit(Level level, BlockPos plot, Set<String> seeds) {
+        return fit(Paddies.is(level, plot), seeds);
+    }
+
+    private static Set<String> fit(boolean flooded, Set<String> seeds) {
+        if (!Paddies.any()) return seeds;
+        Set<String> out = new java.util.LinkedHashSet<>();
+        for (String id : seeds) if (Paddies.seeds().contains(item(id)) == flooded) out.add(id);
+        return out;
     }
 
     public static String id(Item item) {
@@ -66,6 +86,11 @@ public final class Planting {
     public static Optional<String> growing(Level level, BlockPos plot) {
         BlockPos pos = plot.above();
         BlockState st = level.getBlockState(pos);
+        if (Paddies.is(level, plot)) {
+            // A flooded plot's plant, by the water seed that sets it.
+            for (Item seed : Paddies.seeds()) if (st.is(((BlockItem) seed).getBlock())) return Optional.of(id(seed));
+            return Optional.empty();
+        }
         if (!(st.getBlock() instanceof CropBlock crop)) return Optional.empty();
         ItemStack seed = crop.getCloneItemStack(level, pos, st);
         return seed.isEmpty() ? Optional.empty() : Optional.of(id(seed.getItem()));
@@ -78,14 +103,16 @@ public final class Planting {
         return out;
     }
 
-    /** A farm's mix; a farm without one gets 100% of whatever grows most on it, or wheat. */
+    /** A farm's mix; a farm without one gets 100% of whatever grows most on it, or wheat (a farm of flooded plots only, a water seed). */
     public static Map<String, Integer> mix(ServerLevel level, ConcordData data, BlockPos farm) {
         String dim = SettlementService.dimensionId(level);
         Map<String, Integer> mix = data.cropMix(dim, farm);
         if (!mix.isEmpty()) return mix;
-        Map<String, Integer> counts = counts(level, Farms.plots(level, data, dim, farm));
+        Set<Long> plots = Farms.plots(level, data, dim, farm);
+        Map<String, Integer> counts = counts(level, plots);
+        boolean flooded = !plots.isEmpty() && plots.stream().allMatch(p -> Paddies.is(level, Farms.unpack(p)));
         String most = counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey)
-                .orElse("minecraft:wheat_seeds");
+                .orElse(flooded ? id(Paddies.seeds().get(0)) : "minecraft:wheat_seeds");
         data.setCropMix(dim, farm, Map.of(most, 100));
         return data.cropMix(dim, farm);
     }
@@ -94,7 +121,6 @@ public final class Planting {
     public static Map<String, Long> seeds(List<Stockpile> stockpiles) {
         Map<String, Long> out = new LinkedHashMap<>();
         Set<Item> crops = new HashSet<>(seedItems());
-        crops.addAll(Paddies.seeds());
         for (Stockpile sp : stockpiles) {
             for (StockpileViewPayload.Entry e : sp.view().entries()) {
                 if (e.count() > 0 && crops.contains(e.item().getItem())) out.merge(id(e.item().getItem()), e.count(), Long::sum);
@@ -173,14 +199,13 @@ public final class Planting {
         return farm.above();
     }
 
-    /** Whether any crop in the farm's mix has seeds to plant. */
-    public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
-        return canPlant(level, data, s, farm, null);
-    }
-
-    /** As above, counting what the sower has on them (null: nothing). */
-    public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, Hand hand) {
-        Set<String> mix = inSeason(level, spot(level, data, farm), mix(level, data, farm).keySet());
+    /**
+     * Whether any crop in the farm's mix has seeds to plant on its farmland, or (flooded) in its
+     * flooded plots, counting what the sower has on them (null: nothing).
+     */
+    public static boolean canPlant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, Hand hand, boolean flooded) {
+        Set<String> mix = inSeason(level, spot(level, data, farm), fit(flooded, mix(level, data, farm).keySet()));
+        if (mix.isEmpty()) return false;
         if (hand != null && seedsIn(hand.holding()).keySet().stream().anyMatch(mix::contains)) return true;
         // The settlement's cached stock first: with none of the mix anywhere, no stockpile is opened.
         Map<String, Long> stock = Economy.stock(level, data, s);
@@ -203,9 +228,9 @@ public final class Planting {
         Map<String, Integer> counts = counts(level, plots);
         Random ties = new Random(farm.asLong()); // the same answer each time it's asked: a haul plans more than once
         for (long p : plots) {
-            if (bad.contains(p) || !empty(level, Farms.unpack(p)) || Paddies.is(level, Farms.unpack(p))) continue; // flooded plots aren't the mix's
-            String crop = CropMix.choose(mix, counts, plots.size(), have, ties);
-            if (crop == null) break;
+            if (bad.contains(p) || !empty(level, Farms.unpack(p))) continue;
+            String crop = CropMix.choose(mix, counts, plots.size(), fit(level, Farms.unpack(p), have), ties);
+            if (crop == null) continue; // nothing for this kind of plot
             counts.merge(crop, 1, Integer::sum);
             out.merge(crop, 1L, Long::sum);
         }
@@ -240,37 +265,6 @@ public final class Planting {
     }
 
     /**
-     * Whether there's seed to sow a farm's flooded plots with: a water seed in season that the
-     * stockpiles have. They're not the mix's: a flooded plot takes whichever water seed there is.
-     */
-    public static boolean canFlood(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
-        if (!Paddies.any()) return false;
-        Map<String, Long> stock = Economy.stock(level, data, s);
-        Set<String> have = new java.util.LinkedHashSet<>();
-        for (Item seed : Paddies.seeds()) if (stock.getOrDefault(id(seed), 0L) > 0) have.add(id(seed));
-        return !have.isEmpty() && !inSeason(level, spot(level, data, farm), have).isEmpty();
-    }
-
-    /** Sows a flooded plot with the first water seed in season that the farm's stockpiles have. */
-    private static boolean flood(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot) {
-        Set<String> stocked = seeds(level, data, s, farm).keySet(), have = new java.util.LinkedHashSet<>();
-        for (Item seed : Paddies.seeds()) if (stocked.contains(id(seed))) have.add(id(seed));
-        for (String crop : inSeason(level, plot.above(), have)) {
-            Item seed = item(crop);
-            BlockState state = Paddies.planted(seed);
-            if (!state.canSurvive(level, plot.above())) continue;
-            for (Stockpile sp : Logistics.sources(level, data, s, farm, crop)) {
-                ItemStack taken = sp.extract(new ItemStack(seed), 1);
-                if (taken.isEmpty()) continue;
-                Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
-                level.setBlock(plot.above(), state, Block.UPDATE_ALL);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Plants an empty plot with the crop the mix needs most, a seed taken from the stockpiles.
      * False if nothing could be planted (no seeds for any crop in the mix).
      */
@@ -281,11 +275,10 @@ public final class Planting {
     /** As above, with the sower's own seed (null: none) counted and used before the stockpiles'. */
     public static boolean plant(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Hand hand) {
         if (!empty(level, plot)) return false;
-        if (Paddies.is(level, plot)) return flood(level, data, s, farm, plot);
         String dim = SettlementService.dimensionId(level);
         Set<String> seeds = new HashSet<>(seeds(level, data, s, farm).keySet());
         if (hand != null) seeds.addAll(seedsIn(hand.holding()).keySet());
-        seeds = new HashSet<>(inSeason(level, plot.above(), seeds));
+        seeds = new HashSet<>(inSeason(level, plot.above(), fit(level, plot, seeds))); // each crop where it grows
         Set<Long> plots = Farms.plots(level, data, dim, farm);
         String crop = CropMix.choose(mix(level, data, farm), counts(level, plots), plots.size(), seeds, RANDOM);
         if (crop == null) return false;

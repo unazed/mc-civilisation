@@ -38,10 +38,13 @@ no such item in the game there are no flooded plots at all).
   (`Paddies.top`). Picked, the plant stays and grows another, so a flooded plot is sown once
   (`Jobs.harvest` doesn't resow it). What's picked is the crop block's drops by hand: rice gives
   panicles, which the cutting board threshes (not built yet).
-- Not the mix's: a flooded plot takes the first water seed in season that the farm's stockpiles
-  have (`Planting.canFlood`, `flood`), drawn from the stockpile like any seed. `Planting.growing`
-  and `counts` don't see them, so the Farm screen has no row for rice yet. A second list in the
-  screen comes with a second water crop (a mock-up first).
+- **In the mix like any crop** (the owner's call: not a list of its own). A water seed is a seed
+  (`Planting.seedItems`, so it has a row in the Farm screen and a share to set); each crop goes
+  where it grows (`Planting.fit`: water seeds on flooded plots, the rest on farmland), so a share
+  is of all the farm's plots. A farm of flooded plots only starts on the water seed, not wheat.
+  `Planting.growing` names a flooded plot's plant by its seed. The Farm screen's fields show the
+  crop on the plant (its stages and time to ripe); a plant with none on it yet is neither a crop
+  nor an empty plot there.
 - Tending hurries the plant, then the crop on it (`Paddies.tend`). Seasons: the seed's block, as
   for any crop (`Planting.inSeason`).
 - Game tests: `PaddyTests` (the test server runs with Farmer's Delight: `testMods` in build.gradle).

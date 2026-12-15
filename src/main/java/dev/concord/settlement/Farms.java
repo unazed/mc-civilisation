@@ -308,7 +308,7 @@ public final class Farms {
      * tick grows it one stage with chance 1 / (⌊25 / speed⌋ + 1). -1 if it can't grow (too dark).
      */
     public static long ticksToRipe(ServerLevel level, BlockPos plot) {
-        BlockPos pos = plot.above();
+        BlockPos pos = Paddies.is(level, plot) ? Paddies.top(plot) : plot.above();
         BlockState st = level.getBlockState(pos);
         if (!(st.getBlock() instanceof CropBlock c)) return -1;
         int left = c.getMaxAge() - c.getAge(st);
