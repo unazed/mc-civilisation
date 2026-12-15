@@ -304,6 +304,7 @@ public final class Jobs {
      * supply themselves (Logistics), else from the stockpiles. FULL if they can't carry it all.
      */
     public static Result harvest(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, BlockPos plot, Carrier hands) {
+        if (Standing.on(level, plot)) return take(level, s, farm, plot, hands);
         // A flooded plot's crop is on top of the plant in its water, which stays and grows another.
         boolean flooded = Paddies.is(level, plot);
         BlockPos pos = flooded ? Paddies.top(plot) : plot.above();
@@ -319,6 +320,36 @@ public final class Jobs {
         level.levelEvent(2001, pos, Block.getId(st)); // break particles and sound
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(hands instanceof Entity e ? e : null, st));
         if (!flooded) Planting.plant(level, data, s, farm, plot, Logistics.own(level, data, s, farm, hands.asHand()));
+        return new Result(Outcome.DONE, null, items);
+    }
+
+    /**
+     * A plant that stands (Standing): a tall column is cut above its base, a picked plant picked.
+     * Nothing's sown after it. FULL if they've no room for what a column gives, or none at all.
+     */
+    private static Result take(ServerLevel level, Settlement s, BlockPos farm, BlockPos plot, Carrier hands) {
+        BlockState st = level.getBlockState(plot.above());
+        if (!Standing.ripe(level, plot)) return Result.NOT_RIPE;
+        List<ItemStack> drops = new ArrayList<>();
+        if (Standing.column(st)) {
+            List<BlockPos> cut = Standing.toCut(level, plot);
+            for (BlockPos p : cut) drops.addAll(Block.getDrops(level.getBlockState(p), level, p, null));
+            drops.removeIf(ItemStack::isEmpty);
+            if (!hands.fits(drops.stream().mapToInt(ItemStack::getCount).sum()) && hands.carriedCount() > 0) return Result.FULL;
+            for (BlockPos p : cut) { // top first: nothing's left standing on nothing
+                BlockState was = level.getBlockState(p);
+                level.setBlock(p, was.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
+                level.levelEvent(2001, p, Block.getId(was));
+            }
+        } else {
+            if (hands.room() <= 0) return Result.FULL;
+            drops.addAll(Standing.pick(level, plot));
+        }
+        int items = drops.stream().mapToInt(ItemStack::getCount).sum();
+        if (items == 0) return Result.NOT_RIPE;
+        Economy.harvested(level.getServer(), s, farm, st, drops.stream().map(ItemStack::copy).toList());
+        hands.collect(level, plot.above(), drops);
+        level.gameEvent(GameEvent.BLOCK_CHANGE, plot.above(), GameEvent.Context.of(hands instanceof Entity e ? e : null, st));
         return new Result(Outcome.DONE, null, items);
     }
 

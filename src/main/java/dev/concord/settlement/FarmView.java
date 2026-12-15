@@ -134,11 +134,11 @@ public final class FarmView {
                 BlockPos plot = Farms.unpack(p);
                 all.add(plot);
                 if (bad.contains(p)) unreachable.add(plot);
-                // A flooded plot's crop is the one on its plant; a plant with none on it yet is neither a crop nor empty.
-                boolean flooded = Paddies.is(level, plot);
-                BlockState st = level.getBlockState(flooded ? Paddies.top(plot) : plot.above());
+                // A flooded plot's crop is the one on its plant. A plot with a plant that isn't a crop block
+                // (rice with no panicles yet, cane, a berry bush) is neither a crop here nor empty.
+                BlockState st = level.getBlockState(Paddies.is(level, plot) ? Paddies.top(plot) : plot.above());
                 if (!(st.getBlock() instanceof CropBlock c)) {
-                    if (!flooded || Paddies.empty(level, plot)) empty++;
+                    if (Planting.empty(level, plot)) empty++;
                     continue;
                 }
                 int[] n = crops.computeIfAbsent(c, k -> new int[4]);

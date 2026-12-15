@@ -33,12 +33,15 @@ import java.util.Set;
  */
 public final class Planting {
     private static final Random RANDOM = new Random();
-    private static List<Item> seedItems, withWater, waterOf;
+    private static List<Item> seedItems, withWater, waterOf, otherOf;
 
     private Planting() {
     }
 
-    /** Every item that plants a crop: on farmland (vanilla and modded), or in a flooded plot's water (Paddies). */
+    /**
+     * Every item that plants a crop: on farmland (vanilla and modded crop blocks, and the seeds of
+     * picked plants sown there: Standing), or in a flooded plot's water (Paddies).
+     */
     public static List<Item> seedItems() {
         if (seedItems == null) {
             List<Item> out = new ArrayList<>();
@@ -47,13 +50,15 @@ public final class Planting {
             }
             seedItems = out;
         }
-        List<Item> water = Paddies.seeds();
-        if (water.isEmpty()) return seedItems;
-        if (waterOf != water) {
+        List<Item> water = Paddies.seeds(), other = Standing.seeds();
+        if (water.isEmpty() && other.isEmpty()) return seedItems;
+        if (waterOf != water || otherOf != other) {
             List<Item> all = new ArrayList<>(seedItems);
             for (Item w : water) if (!all.contains(w)) all.add(w);
+            for (Item w : other) if (!all.contains(w)) all.add(w);
             withWater = all;
             waterOf = water;
+            otherOf = other;
         }
         return withWater;
     }
@@ -91,7 +96,11 @@ public final class Planting {
             for (Item seed : Paddies.seeds()) if (st.is(((BlockItem) seed).getBlock())) return Optional.of(id(seed));
             return Optional.empty();
         }
-        if (!(st.getBlock() instanceof CropBlock crop)) return Optional.empty();
+        if (!(st.getBlock() instanceof CropBlock crop)) {
+            // A seed's own block that isn't a crop block (a tomato's budding bush).
+            for (Item seed : Standing.seeds()) if (st.is(((BlockItem) seed).getBlock())) return Optional.of(id(seed));
+            return Optional.empty();
+        }
         ItemStack seed = crop.getCloneItemStack(level, pos, st);
         return seed.isEmpty() ? Optional.empty() : Optional.of(id(seed.getItem()));
     }

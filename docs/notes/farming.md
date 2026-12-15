@@ -50,6 +50,32 @@ no such item in the game there are no flooded plots at all).
 - Game tests: `PaddyTests` (the test server runs with Farmer's Delight: `testMods` in build.gradle).
 - Not built: kelp and other water crops; tomatoes (picked, but on rope).
 
+## Plants that stand (`settlement/Standing`; the owner's calls, 2026-12-15)
+
+What's taken leaves the plant growing, so nothing's sown after it. Two kinds, each a block tag (a
+mod's plant is a line in one):
+
+- **Column crops** (`concord:column_crops`: sugar cane, bamboo, cactus): cut above the base once
+  three high (`Standing.TALL`), top first, each block's own drops.
+- **Picked crops** (`concord:picked_crops`: a sweet berry bush, Farmer's Delight's tomato vine):
+  picked when ripe **by the block's own use** (a fake player's hand; what it throws out or hands
+  over is gathered: `Standing.pick`), so what's given and what's left is the block's to say; up a
+  vine as far as it has climbed (rope is the owner's to string).
+- **The ground under one, inside the farm's marks, is a plot** for as long as the plant stands
+  (`Standing.is`, part of `Farms.isPlot`). The owner plants cane, bamboo, cactus and bushes; the
+  farm keeps them cut and picked. There's no telling bare sand meant for cane from any other, so
+  farmers don't plant them, and they aren't in the mix.
+- **Tomatoes are sown**: their seed's block isn't a crop block, so it's named in the item tag
+  `concord:farmland_seeds`, which makes it a seed like any other (in the mix, sown on farmland,
+  `Planting.growing` names the budding bush by it). The vine it becomes is picked, not harvested.
+- A berry bush is worked from beside it, never stood in (`Farms.passable`); pathfinding won't walk
+  through bushes either, so they want planting in rows with a way between.
+- Tending ticks the top of a column, or the unripe blocks of a picked plant.
+- Game tests: `StandingTests` (cane, berries, tomatoes); `DelightCropTests` (another mod's
+  farmland crops: cabbages, onions).
+- Not built: kelp (it only grows in water two deep or more, where nobody can stand: it wants
+  working from the surface); melons and pumpkins (the owner: a pain, left out); cocoa, nether wart.
+
 ## Irrigation (the owner's calls throughout)
 
 Only plots in a settlement's farms; farmland anywhere else is vanilla. Water is a need, never a

@@ -60,9 +60,12 @@ public final class Farms {
         return new Box(c.getX() - r, c.getY() - v, c.getZ() - r, c.getX() + r, c.getY() + v, c.getZ() + r);
     }
 
-    /** A plot: tilled farmland, or mud under a block of water where something's sown in water (Paddies). */
+    /**
+     * A plot: tilled farmland, mud under a block of water where something's sown in water (Paddies),
+     * or the ground under a plant that stands from harvest to harvest (Standing: cane, a berry bush).
+     */
     public static boolean isPlot(BlockGetter level, BlockPos pos) {
-        return level.getBlockState(pos).getBlock() instanceof FarmBlock || Paddies.is(level, pos);
+        return level.getBlockState(pos).getBlock() instanceof FarmBlock || Paddies.is(level, pos) || Standing.is(level, pos);
     }
 
     /** Whether a column is on the farm's claim (always, for a farm on none): its range is clipped to it. */
@@ -135,9 +138,11 @@ public final class Farms {
         return spots.isEmpty() ? null : new Access.Destination(plot.immutable(), List.of(plot.immutable(), crop.immutable()), spots);
     }
 
+    /** Nothing in the way of standing there, and nothing that hurts (a berry bush is worked from beside it). */
     private static boolean passable(Level level, BlockPos c) {
         return level.getBlockState(c).getCollisionShape(level, c).isEmpty()
-                && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty();
+                && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty()
+                && !(level.getBlockState(c).getBlock() instanceof net.minecraft.world.level.block.SweetBerryBushBlock);
     }
 
     /** Where a farm's reach checks start: on top of the controller block. */
@@ -300,7 +305,7 @@ public final class Farms {
 
     public static boolean ripe(Level level, BlockPos plot) {
         BlockState st = level.getBlockState(plot.above());
-        return st.getBlock() instanceof CropBlock c && c.isMaxAge(st) || Paddies.ripe(level, plot);
+        return st.getBlock() instanceof CropBlock c && c.isMaxAge(st) || Paddies.ripe(level, plot) || Standing.ripe(level, plot);
     }
 
     /**

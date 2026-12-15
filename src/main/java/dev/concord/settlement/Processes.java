@@ -38,6 +38,7 @@ public final class Processes {
         bus.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, e -> {
             withOthers = null;
             Paddies.reset();
+            Standing.reset();
         });
     }
 
