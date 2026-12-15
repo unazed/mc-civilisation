@@ -72,27 +72,30 @@ public final class Groups {
 
     /**
      * Every member the chief can choose from, allowed ones first in their order: a tagged group's
-     * members, or for fuel the allowed ones, the coals and charcoal, and every fuel in the stockpiles the
-     * structure draws from.
+     * members; or for fuel, what burns in the stockpiles the structure draws from (held there, or a
+     * container kept for it), and nothing else: a fuel allowed that no stockpile has isn't listed
+     * till one does.
      */
     public static List<String> choices(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String group) {
-        List<String> out = new ArrayList<>(allowed(level, data, controller, group));
-        List<String> rest = new ArrayList<>();
-        if (group.equals(FUEL)) {
-            if (s != null) for (BlockPos c : Logistics.sourcePlaces(level, data, s, controller)) {
-                Stockpile.open(level, c).ifPresent(sp -> {
-                    for (var e : sp.view().entries()) {
-                        String id = Planting.id(e.item().getItem());
-                        if (e.count() > 0 && Fuels.burn(e.item().getItem()) > 0 && !rest.contains(id)) rest.add(id);
-                    }
-                });
-            }
-            rest.sort(null);
-            rest.addAll(0, STANDARD_FUELS); // always to be chosen from, so one unticked can be ticked again
-        } else {
-            rest.addAll(tagMembers(group));
+        List<String> allowed = allowed(level, data, controller, group);
+        if (!group.equals(FUEL)) {
+            List<String> out = new ArrayList<>(allowed);
+            for (String m : tagMembers(group)) if (!out.contains(m)) out.add(m);
+            return out;
         }
-        for (String m : rest) if (!out.contains(m)) out.add(m);
+        List<String> kept = new ArrayList<>();
+        if (s != null) for (BlockPos c : Logistics.sourcePlaces(level, data, s, controller)) {
+            Stockpile.open(level, c).ifPresent(sp -> {
+                for (var e : sp.view().entries()) {
+                    String id = Planting.id(e.item().getItem());
+                    if (Fuels.burn(e.item().getItem()) > 0 && !kept.contains(id)) kept.add(id);
+                }
+            });
+        }
+        kept.sort(null);
+        List<String> out = new ArrayList<>();
+        for (String m : allowed) if (kept.contains(m)) out.add(m);
+        for (String m : kept) if (!out.contains(m)) out.add(m);
         return out;
     }
 
@@ -111,11 +114,15 @@ public final class Groups {
                 if (i < 0) next.add(p.item());
             }
             case "deny" -> next.remove(p.item());
-            case "up" -> {
-                if (i > 0) java.util.Collections.swap(next, i, i - 1);
-            }
-            case "down" -> {
-                if (i >= 0 && i < next.size() - 1) java.util.Collections.swap(next, i, i + 1);
+            // Up and down are past the next one listed: an allowed fuel no stockpile has isn't.
+            case "up", "down" -> {
+                List<String> listed = choices(level, data, s.get(), p.structure(), p.group());
+                int step = p.action().equals("up") ? -1 : 1;
+                for (int j = i + step; i >= 0 && j >= 0 && j < next.size(); j += step) {
+                    if (!listed.contains(next.get(j))) continue;
+                    java.util.Collections.swap(next, i, j);
+                    break;
+                }
             }
             default -> {
                 return;

@@ -143,6 +143,8 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
 - Grouped imports (`settlement/Groups`): recipes whose input is in a group show as one import, and
   the chief picks members in that import's side panel (a tick each, stock, ▲▼ for priority).
   Groups: `FUEL` (every furnace fuel; the coals and charcoal allowed by default) and tagged groups.
+  The fuel list on the screen is only what burns in the stockpiles drawn from (held, or a container kept for it):
+  an allowed fuel no stockpile has isn't listed till one does (the owner's call).
   Kept per structure and group (`ConcordData.allowed`). Workers fetch the first allowed member the
   stores have. `GroupPayload` → `Groups.act`.
 - Work (`sim/process/Tasks`, `settlement/WorkshopWork`): workers aren't given machines. A task
