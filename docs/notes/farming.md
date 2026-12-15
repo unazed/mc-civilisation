@@ -55,7 +55,7 @@ no such item in the game there are no flooded plots at all).
 What's taken leaves the plant growing, so nothing's sown after it. Two kinds, each a block tag (a
 mod's plant is a line in one):
 
-- **Column crops** (`concord:column_crops`: sugar cane, bamboo, cactus): cut above the base once
+- **Column crops** (`concord:column_crops`: sugar cane, bamboo, cactus, kelp): cut above the base once
   three high (`Standing.TALL`), top first, each block's own drops.
 - **Picked crops** (`concord:picked_crops`: a sweet berry bush, Farmer's Delight's tomato vine):
   picked when ripe **by the block's own use** (a fake player's hand; what it throws out or hands
@@ -70,11 +70,13 @@ mod's plant is a line in one):
   `Planting.growing` names the budding bush by it). The vine it becomes is picked, not harvested.
 - A berry bush is worked from beside it, never stood in (`Farms.passable`); pathfinding won't walk
   through bushes either, so they want planting in rows with a way between.
+- **Kelp** is a column in water more than one deep, where nobody stands on the bottom: it's worked
+  from the top of the water over it (`Standing.surface`, `Farms.destination`), and the farmer swims
+  out to it. Cut, it leaves water. Three high to be cut, so a pond three deep at least.
 - Tending ticks the top of a column, or the unripe blocks of a picked plant.
 - Game tests: `StandingTests` (cane, berries, tomatoes); `DelightCropTests` (another mod's
   farmland crops: cabbages, onions).
-- Not built: kelp (it only grows in water two deep or more, where nobody can stand: it wants
-  working from the surface); melons and pumpkins (the owner: a pain, left out); cocoa, nether wart.
+- Not built: melons and pumpkins (the owner: a pain, left out); cocoa, nether wart.
 
 ## Irrigation (the owner's calls throughout)
 

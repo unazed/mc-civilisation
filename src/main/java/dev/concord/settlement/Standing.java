@@ -33,7 +33,7 @@ import java.util.Set;
  * there's no sowing after it. Two kinds, each a block tag:
  *
  * <ul>
- * <li><b>Column crops</b> ({@code concord:column_crops}: sugar cane, bamboo, cactus): cut above
+ * <li><b>Column crops</b> ({@code concord:column_crops}: sugar cane, bamboo, cactus, kelp): cut above
  * their base once they stand {@link #TALL} high.</li>
  * <li><b>Picked crops</b> ({@code concord:picked_crops}: a sweet berry bush, Farmer's Delight's
  * tomato vine): picked when ripe as a hand would pick them (the block's own use, so what's given
@@ -93,6 +93,17 @@ public final class Standing {
         if (!on(level, pos)) return false;
         BlockState at = level.getBlockState(pos);
         return !column(at) && !picked(at);
+    }
+
+    /**
+     * For a column standing in water more than one deep (kelp): the top of the water over it, where
+     * it's worked from (nobody stands on the bottom of a pond). Null for anything else.
+     */
+    public static BlockPos surface(BlockGetter level, BlockPos plot) {
+        if (!column(level.getBlockState(plot.above())) || level.getFluidState(plot.above(2)).isEmpty()) return null;
+        int h = 1;
+        while (h < HIGHEST && !level.getFluidState(plot.above(h + 1)).isEmpty()) h++;
+        return plot.above(h).immutable();
     }
 
     private static int height(BlockGetter level, BlockPos plot) {

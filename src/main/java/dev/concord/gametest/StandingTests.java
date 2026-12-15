@@ -29,7 +29,7 @@ import static dev.concord.gametest.Yard.Step.until;
 
 /**
  * Plants that stand from harvest to harvest on a farm (settlement/Standing), three in a row:
- * sugar cane three high is cut down to its base; ripe berry bushes are picked and left; and (with
+ * sugar cane three high is cut down to its base, and kelp in a pond, from the top of the water; ripe berry bushes are picked and left; and (with
  * Farmer's Delight, which the test server runs with) tomatoes are sown from the mix, and the vines,
  * set ripe by hand, picked and left standing. What's taken is hauled each time.
  */
@@ -89,6 +89,50 @@ public final class StandingTests {
             boolean done = bases == PLOTS && above == 0 && y.stocked(Items.SUGAR_CANE) == 2 * PLOTS && y.hands(v).carriedCount() == 0;
             return done ? null : state(y, v, Items.SUGAR_CANE) + ", " + bases + " bases, " + above + " uncut";
         }).then(() -> y.log("cane: %s", state(y, v, Items.SUGAR_CANE))));
+    }
+
+    /**
+     * Kelp three high down the middle of a pond three deep and five across: the farmer swims out
+     * over it (nobody stands on the bottom, and the bank's out of reach), cuts it to its base and hauls two a plot; water is left where it was cut.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "standing_kelp", timeoutTicks = 2600)
+    public static void aFarmerCutsKelpFromTheTopOfTheWater(GameTestHelper helper) {
+        for (int i = 0; i < PLOTS; i++) {
+            BlockPos bed = plot(i).below(3);
+            helper.setBlock(bed, Blocks.DIRT);
+            helper.setBlock(bed.above(1), Blocks.KELP_PLANT);
+            helper.setBlock(bed.above(2), Blocks.KELP_PLANT);
+            helper.setBlock(bed.above(3), Blocks.KELP);
+            // Open water two blocks either side of the row: it can't be reached from the bank.
+            for (int dz = -2; dz <= 2; dz++) {
+                if (dz == 0) continue;
+                helper.setBlock(bed.offset(0, 0, dz), Blocks.DIRT);
+                for (int h = 1; h <= 3; h++) helper.setBlock(bed.offset(0, h, dz), Blocks.WATER);
+            }
+        }
+        Yard y = Yard.found(helper, true, "kelp, body");
+        if (y == null) return;
+        y.place(FARM, ConcordRegistry.FARM.get());
+        BlockPos a = y.abs(plot(0).below(3)), b = y.abs(plot(PLOTS - 1).below(3));
+        y.data.setMarks(y.dim, y.abs(FARM), List.of(Box.of(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ())));
+        Farms.forget(y.level, y.abs(FARM));
+        y.clock(9, 0);
+        y.staff(FARM, y.worker());
+        VillagerRecord v = y.worker();
+        y.run(until("the kelp cut to its base and hauled", 2400, () -> {
+            String e = y.embodied(v);
+            if (e != null) return e;
+            int bases = 0, water = 0;
+            for (int i = 0; i < PLOTS; i++) {
+                BlockPos bed = y.abs(plot(i).below(3));
+                BlockState base = y.level.getBlockState(bed.above());
+                if (base.is(Blocks.KELP) || base.is(Blocks.KELP_PLANT)) bases++;
+                if (y.level.getBlockState(bed.above(2)).is(Blocks.WATER) && y.level.getBlockState(bed.above(3)).is(Blocks.WATER)) water++;
+            }
+            boolean done = bases == PLOTS && water == PLOTS && y.stocked(Items.KELP) == 2 * PLOTS && y.hands(v).carriedCount() == 0;
+            return done ? null : String.format(java.util.Locale.ROOT, "%d bases, %d cut to water, stockpile %d, %s holds %d, status %s",
+                    bases, water, y.stocked(Items.KELP), v.name(), y.hands(v).carriedCount(), Labour.status(y.level, v, y.abs(FARM)));
+        }).then(() -> y.log("kelp: %d in the stockpile", y.stocked(Items.KELP))));
     }
 
     /** Ripe berry bushes: picked as a hand would, the bushes left to fruit again. */

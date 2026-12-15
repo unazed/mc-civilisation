@@ -127,6 +127,18 @@ public final class Farms {
      */
     public static Access.Destination destination(Level level, BlockPos plot) {
         BlockPos crop = plot.above();
+        BlockPos surface = Standing.surface(level, plot);
+        if (surface != null) {
+            // A column standing in deep water (kelp) is worked from the top of the water over it, or the bank beside that.
+            List<BlockPos> spots = new ArrayList<>();
+            if (passable(level, surface)) spots.add(surface);
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos beside = surface.relative(d);
+                if (!level.getFluidState(beside).isEmpty() ? passable(level, beside) : Access.standable(level, beside)) spots.add(beside);
+                if (Access.standable(level, beside.above())) spots.add(beside.above());
+            }
+            return spots.isEmpty() ? null : new Access.Destination(plot.immutable(), List.of(surface), spots);
+        }
         List<BlockPos> spots = new ArrayList<>();
         if (passable(level, crop)) spots.add(crop);
         for (Direction d : Direction.Plane.HORIZONTAL) {
