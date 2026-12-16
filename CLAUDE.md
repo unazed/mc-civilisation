@@ -159,7 +159,7 @@ for a system before working on it**, and keep it up to date as you change that s
 | `entity` | `ConcordVillager` and its goals (each walks a plan from `settlement`) |
 | `data` | `ConcordData` (saved: colonies, settlements, villagers, marks, links, rules, aquifers and more), `VillagerRecord`, `EconomyData` |
 | `block`, `item`, `menu` | Blocks and block entities, tools, slot containers |
-| `mixin` | `FarmBlockMixin`, the only one |
+| `mixin` | `FarmBlockMixin` (farmland on a farm is Soils' to wet), `AnimalGateMixin` (an animal never plans a walk through a fence gate) |
 | `network` | Payloads; `ConcordNetwork` registers them. `AdminSnapshotPayload` feeds the admin menu |
 | `client` | Screens, world overlays (`StressView`, `FlueView`, `HeatView`, `WorldOverlay`), survey views, `ClientState` |
 | `client/ui` | The UI kit |

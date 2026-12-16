@@ -24,6 +24,10 @@ hand; the pen adopts what's inside.
   broken (`SettlementIntegrity` → `Pens.touched`).
 - An animal is the pen's while it stands on its ground (`Pens.herd`): nothing is tagged or saved.
   An open pen holds none.
+- **An animal never plans a walk through a fence gate**, open or shut (`mixin/AnimalGateMixin`, the
+  owner's call 2026-12-16: a pen's animals walked out whenever its gate stood open). One on a lead or
+  following food in a player's hand still does, so they can be brought in. Villagers open gates and
+  shut them behind them, and hold animals back while one's open (villagers.md).
 - Buildings: "N animals", "Its fence is open", "No ground in front of it".
 
 ## Feeding (agreed with the owner, 2026-12-16)

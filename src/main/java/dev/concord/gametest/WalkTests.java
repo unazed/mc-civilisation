@@ -76,6 +76,27 @@ public final class WalkTests {
         });
     }
 
+    /** A fenced yard with its gate standing open: a cow inside finds no way out through it (AnimalGateMixin), though the way is clear. */
+    @GameTest(template = Yard.TEMPLATE, timeoutTicks = 100)
+    public static void anAnimalPlansNoWalkThroughAnOpenFenceGate(GameTestHelper helper) {
+        BlockPos gate = new BlockPos(4, 0, 10), outside = new BlockPos(2, 0, 10);
+        for (int x = 4; x <= 8; x++) for (int z = 8; z <= 12; z++) {
+            if (x == 4 || x == 8 || z == 8 || z == 12) helper.setBlock(new BlockPos(x, 0, z), Blocks.OAK_FENCE);
+        }
+        helper.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.EAST)
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, true));
+        var cow = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.COW, new BlockPos(6, 0, 10));
+        ConcordVillager body = helper.spawn(ConcordRegistry.VILLAGER.get(), 6.5f, 0f, 11.5f);
+        helper.runAfterDelay(20, () -> {
+            Path out = cow.getNavigation().createPath(helper.absolutePos(outside), 0);
+            if (out != null && out.canReach()) helper.fail("the cow found a way out through the open gate");
+            Path theirs = body.getNavigation().createPath(helper.absolutePos(outside), 0);
+            if (theirs == null || !theirs.canReach()) helper.fail("a villager beside it found no way out through the same gate");
+            helper.succeed();
+        });
+    }
+
     /**
      * A fenced yard with a shut gate in it: a villager outside walks to a spot inside, opening the
      * gate on the way and shutting it behind them. Vanilla calls a shut gate a fence and its door

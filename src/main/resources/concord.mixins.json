@@ -4,6 +4,7 @@
   "package": "dev.concord.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AnimalGateMixin",
     "FarmBlockMixin"
   ],
   "injectors": {
