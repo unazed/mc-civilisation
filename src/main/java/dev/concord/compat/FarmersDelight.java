@@ -63,6 +63,12 @@ final class FarmersDelight {
     private static final Map<GlobalPos, Recipe> ON = new HashMap<>();
     /** A recipe's container (a stew's bowl) by recipe id: an input like the rest, but it goes in the pot's own slot for it. */
     private static final Map<String, String> CONTAINERS = new HashMap<>();
+    /**
+     * By recipe id, for each input that could be any of several items (a tag: any raw beef, any
+     * cabbage): the item the recipe's written with here, and every item that would do, in the
+     * ingredient's order.
+     */
+    private static final Map<String, Map<String, List<String>>> EITHER = new HashMap<>();
 
     private FarmersDelight() {
     }
@@ -96,6 +102,49 @@ final class FarmersDelight {
         return items.length == 0 ? ItemStack.EMPTY : items[0];
     }
 
+    /** Notes an ingredient's alternatives under the item it's written as, if it has any. */
+    private static void either(String recipe, Ingredient ingredient, String as) {
+        ItemStack[] items = ingredient.getItems();
+        if (items.length < 2) return;
+        List<String> all = new ArrayList<>();
+        all.add(as);
+        for (ItemStack s : items) if (!all.contains(id(s)) && !s.hasCraftingRemainingItem()) all.add(id(s));
+        EITHER.computeIfAbsent(recipe, k -> new HashMap<>()).putIfAbsent(as, List.copyOf(all));
+    }
+
+    /**
+     * A recipe as it'd be made here now: each input that could be any of several items is the one
+     * there's a batch's worth of (have: how many of an item there are to use, in the machine and in
+     * stock), one the machine already holds before the others, so it doesn't change its mind over
+     * the last of something; else as it's written. Its id is the same.
+     */
+    static Recipe fitted(Recipe r, java.util.function.ToLongFunction<String> have, Map<String, Integer> held) {
+        Map<String, List<String>> either = EITHER.get(r.id());
+        if (either == null) return r;
+        Map<String, Double> in = new LinkedHashMap<>();
+        boolean changed = false;
+        for (Recipe.Stack s : r.inputs()) {
+            String use = s.item();
+            List<String> all = either.get(use);
+            if (all != null) {
+                long need = Math.max(1, Math.round(s.count()));
+                String found = null;
+                for (String a : all) if (found == null && held.getOrDefault(a, 0) > 0 && have.applyAsLong(a) >= need) found = a;
+                for (String a : all) if (found == null && have.applyAsLong(a) >= need) found = a;
+                // Not one that's another input already (two meats in a stew stay two).
+                if (found != null && !found.equals(use) && r.takes(found) <= 0) {
+                    use = found;
+                    changed = true;
+                }
+            }
+            in.merge(use, s.count(), Double::sum);
+        }
+        if (!changed) return r;
+        List<Recipe.Stack> inputs = new ArrayList<>();
+        in.forEach((item, n) -> inputs.add(new Recipe.Stack(item, n)));
+        return new Recipe(r.id(), r.machine(), List.copyOf(inputs), r.outputs(), r.effort(), r.fluids(), r.fluidsOut());
+    }
+
     /**
      * The pot's recipes as Concord's: each ingredient as one item (see {@link #pick}), its container
      * (a bowl a serving) as an input too, heat for its cooking time. One whose ingredient leaves
@@ -104,6 +153,7 @@ final class FarmersDelight {
     static List<Recipe> recipes(MinecraftServer server) {
         List<Recipe> out = new ArrayList<>();
         CONTAINERS.clear();
+        EITHER.clear();
         for (RecipeHolder<CookingPotRecipe> h : server.getRecipeManager().getAllRecipesFor(ModRecipeTypes.COOKING.get())) {
             CookingPotRecipe r = h.value();
             ItemStack result = r.getResultItem(server.registryAccess());
@@ -114,6 +164,7 @@ final class FarmersDelight {
                 if (s.isEmpty() || s.hasCraftingRemainingItem()) ok = false;
                 else in.merge(id(s), 1.0, Double::sum);
             }
+            if (ok) for (Ingredient i : r.getIngredients()) either(h.id().toString(), i, id(pick(i)));
             ItemStack container = r.getOutputContainer();
             if (!ok || !container.isEmpty() && in.containsKey(id(container))) continue;
             String rid = h.id().toString();
@@ -147,6 +198,7 @@ final class FarmersDelight {
                 if (!c.stack().isEmpty() && c.chance() > 0) gives.merge(id(c.stack()), c.stack().getCount() * (double) Math.min(1, c.chance()), Double::sum);
             }
             if (gives.isEmpty() || gives.containsKey(id(in))) continue;
+            either(h.id().toString(), r.getIngredients().get(0), id(in));
             List<Recipe.Stack> outputs = new ArrayList<>();
             gives.forEach((item, n) -> outputs.add(new Recipe.Stack(item, n)));
             out.add(new Recipe(h.id().toString(), BOARD, List.of(new Recipe.Stack(id(in), 1)), List.copyOf(outputs),

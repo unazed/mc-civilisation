@@ -120,12 +120,23 @@ the only class naming the mod's.
 - **A machine left to itself goes on with what it holds** (`Workshops.begun`): one that could run
   several recipes and holds all the inputs of one is on that one, since what's "to be had" in the
   stockpiles stops counting the moment it's all been fetched (a board fetched six panicles, cut
-  three, and was put on another recipe).
+  three, and was put on another recipe); failing that, on one it holds something made by, so that's
+  carried off (what leaves a machine is what its recipe makes: six straw once stayed on a board).
 - **What eating leaves comes back** (`Meals.leaves`, `Economy.Pantry.washUp`): a stew's bowl, a
   bottle (the item's crafting remainder, else what its food says eating turns it into) goes back to
   the stockpile the food came from, else another the Hall takes from, else lies at the Hall.
-- Game tests: `WorkshopTests.aWorkshopCooksRiceInAPotOverAFirebox`, `…CutsPaniclesAtACuttingBoard`.
-- Not built: ingredient alternatives as grouped imports; a cooking skill.
+- **An ingredient that could be any of several items** (a tag: any raw beef, a mushroom or glow
+  berries) is written as one (`pick`), and made with what there is (`Kitchen.fitted`, asked each
+  time a workshop's machines are read, `Workshops.machine`): the first of its items there's a
+  batch's worth of, in the machine and the settlement's stock together, one the machine holds
+  already before the others (so it doesn't change over the last of something). The recipe keeps
+  its id; only its inputs differ. There's no allow list for these (nothing's vetoed): not grouped imports.
+- Game tests: `WorkshopTests.aWorkshopCooksBrothInAPotWithWhatThereIs` (bone broth written with glow
+  berries, made with mushrooms), `…CutsPaniclesAtACuttingBoard`. The broth's test wants a fourth
+  barrel: an emptied container stays kept for its good, and what no container has room for is
+  thrown away (four broths went that way before it had one).
+- Not built: an allow list for an ingredient's alternatives; recipes whose ingredient leaves a
+  bucket (milk: nothing here gives milk yet); a cooking skill.
 
 ## The workshop
 

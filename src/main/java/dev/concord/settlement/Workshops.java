@@ -137,6 +137,14 @@ public final class Workshops {
         if (controller != null) {
             ConcordData data = ConcordData.get(level.getServer());
             rs = grouped(level, data, controller, rs, stock);
+            if (dev.concord.compat.Kitchen.present() && !rs.isEmpty()) {
+                // Another mod's station: its ingredients that could be any of several items, as what's here to use.
+                dev.concord.structure.Machine at = dev.concord.structure.Machine.at(level, pos);
+                Map<String, Integer> held = at == null ? Map.of() : at.holds();
+                Map<String, Long> counts = data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(controller))
+                        .map(s -> Economy.stock(level, data, s)).orElse(Map.of());
+                rs = dev.concord.compat.Kitchen.fitted(rs, item -> held.getOrDefault(item, 0) + counts.getOrDefault(item, 0L), held);
+            }
             if (rs.stream().anyMatch(r -> r.effort().kind() == Recipe.Kind.BURN)) {
                 String f = current(level, data, controller, Groups.FUEL, stock, x -> Fuels.spec(Planting.item(x)) != null);
                 // With none allowed the import stays (so it can be chosen again), as coal.
@@ -173,21 +181,24 @@ public final class Workshops {
     /**
      * For a machine left to itself that could run several recipes: the one it holds all the inputs
      * of (the first by id), so it goes on with what was brought to it once that's gone from the
-     * stockpiles. Null: it holds nothing whole, and what's to be had decides.
+     * stockpiles; else one it holds something made by, so that's carried off (what leaves a machine
+     * is what its recipe makes). Null: it holds neither, and what's to be had decides.
      */
     private static String begun(ServerLevel level, BlockPos pos, dev.concord.sim.process.Flow.Machine m) {
         dev.concord.structure.Machine at = dev.concord.structure.Machine.at(level, pos);
         if (at == null) return null;
         Map<String, Integer> holds = at.holds();
         if (holds.isEmpty()) return null;
-        String best = null;
+        String best = null, made = null;
         for (Recipe r : m.recipes()) {
-            if (r.inputs().isEmpty() || best != null && best.compareTo(r.id()) <= 0) continue;
-            boolean all = true;
+            if (r.inputs().isEmpty()) continue;
+            boolean all = true, some = false;
             for (Recipe.Stack in : r.inputs()) if (holds.getOrDefault(in.item(), 0) < Math.max(1, Math.round(in.count()))) all = false;
-            if (all) best = r.id();
+            for (Recipe.Stack out : r.outputs()) if (holds.getOrDefault(out.item(), 0) > 0) some = true;
+            if (all && (best == null || best.compareTo(r.id()) > 0)) best = r.id();
+            if (some && (made == null || made.compareTo(r.id()) > 0)) made = r.id();
         }
-        return best;
+        return best != null ? best : made;
     }
 
     /**

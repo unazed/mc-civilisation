@@ -35,6 +35,18 @@ public final class Kitchen {
         return PRESENT ? FarmersDelight.recipes(server) : List.of();
     }
 
+    /**
+     * A station's recipes as they'd be made now: an ingredient that could be any of several items
+     * (any raw beef, any cabbage) is one there's enough of (have: in the machine and in stock; held:
+     * in the machine), so a kitchen cooks with what it has. Others' recipes come back as they are.
+     */
+    public static List<Recipe> fitted(List<Recipe> recipes, java.util.function.ToLongFunction<String> have, java.util.Map<String, Integer> held) {
+        if (!PRESENT) return recipes;
+        List<Recipe> out = new java.util.ArrayList<>(recipes.size());
+        for (Recipe r : recipes) out.add(FarmersDelight.fitted(r, have, held));
+        return out;
+    }
+
     /** One of the mod's stations as a machine, or null: not one, or the mod isn't there. */
     public static Machine machine(Level level, BlockPos pos) {
         return PRESENT && !level.isClientSide ? FarmersDelight.machine(level, pos) : null;

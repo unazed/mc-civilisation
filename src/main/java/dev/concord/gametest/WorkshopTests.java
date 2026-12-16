@@ -136,37 +136,49 @@ public final class WorkshopTests {
     }
 
     /**
-     * Farmer's Delight's cooking pot over a burning firebox in the workshop, on cooked rice, with four
-     * rice and four bowls stocked: both fetched and kept beside the pot, put in as whole batches,
-     * cooked by the mod over the fire, and four cooked rice carried back.
+     * Farmer's Delight's cooking pot over a burning firebox in the workshop, on bone broth (a bone and
+     * any of glow berries, a mushroom, roots or lichen; written here with glow berries), with four
+     * bones, four brown mushrooms and four bowls stocked: the recipe is made with the mushrooms there
+     * are, all three fetched and kept beside the pot, put in as whole batches, cooked by the mod over
+     * the fire, and four broths carried back.
      */
     @GameTest(template = Yard.TEMPLATE, batch = "shop_pot", timeoutTicks = 4200)
-    public static void aWorkshopCooksRiceInAPotOverAFirebox(GameTestHelper helper) {
+    public static void aWorkshopCooksBrothInAPotWithWhatThereIs(GameTestHelper helper) {
         var items = net.minecraft.core.registries.BuiltInRegistries.ITEM;
         var pot = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "cooking_pot");
         if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(pot)) {
             helper.succeed();
             return;
         }
-        net.minecraft.world.item.Item rice = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice"));
-        net.minecraft.world.item.Item cooked = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "cooked_rice"));
+        net.minecraft.world.item.Item bone = Items.BONE;
+        net.minecraft.world.item.Item cooked = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "bone_broth"));
         Shop w = shop(helper, true, "shop pot, body", 0, false);
         if (w == null) return;
         Yard y = w.y();
         dev.concord.block.FireboxBlockEntity fire = Build.firebox(helper, QUERN, Items.OAK_PLANKS, 32);
         helper.setBlock(QUERN.above(), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(pot));
         Workshops.changed();
-        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(QUERN.above()), "farmersdelight:cooking/cooked_rice");
-        y.stock(rice, 4);
+        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(QUERN.above()), "farmersdelight:cooking/bone_broth");
+        // A fourth barrel: three goods come out of the stockpile's three, and each stays kept for its good.
+        BlockPos fourth = new BlockPos(9, 0, 4);
+        helper.setBlock(fourth, Blocks.BARREL);
+        java.util.function.IntSupplier broth = () -> {
+            net.minecraft.world.Container barrel = helper.getBlockEntity(fourth);
+            int n = y.stocked(cooked);
+            for (int i = 0; i < barrel.getContainerSize(); i++) if (barrel.getItem(i).is(cooked)) n += barrel.getItem(i).getCount();
+            return n;
+        };
+        y.stock(bone, 4);
+        y.stock(Items.BROWN_MUSHROOM, 4);
         y.stock(Items.BOWL, 4);
         y.run(until("cooked and stocked", 4000, () -> {
             String e = y.embodied(w.v());
             if (e != null) return e;
-            boolean done = y.stocked(cooked) == 4 && y.stocked(rice) == 0 && y.hands(w.v()).carriedCount() == 0;
-            return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d rice %d bowls %d cooked, pot %s, fire lit %s, %s holds %s, status %s",
-                    y.stocked(rice), y.stocked(Items.BOWL), y.stocked(cooked), dev.concord.structure.Machine.at(y.level, y.abs(QUERN.above())).holds(),
+            boolean done = broth.getAsInt() == 4 && y.stocked(bone) == 0 && y.stocked(Items.BROWN_MUSHROOM) == 0 && y.hands(w.v()).carriedCount() == 0;
+            return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d bones %d bowls %d broth, pot %s, fire lit %s, %s holds %s, status %s",
+                    y.stocked(bone), y.stocked(Items.BOWL), broth.getAsInt(), dev.concord.structure.Machine.at(y.level, y.abs(QUERN.above())).holds(),
                     fire.getBlockState().getValue(dev.concord.block.FireboxBlock.LIT), w.v().name(), y.hands(w.v()).carried(), Workshops.status(w.v().id()));
-        }).then(() -> y.log("cooked: %d cooked rice, %d bowls left", y.stocked(cooked), y.stocked(Items.BOWL))));
+        }).then(() -> y.log("cooked: %d broth, %d bowls left", broth.getAsInt(), y.stocked(Items.BOWL))));
     }
 
     // ---- water by the pail ----
