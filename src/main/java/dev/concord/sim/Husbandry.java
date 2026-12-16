@@ -86,6 +86,31 @@ public final class Husbandry {
         return fed >= WELL ? "well" : fed >= HUNGRY ? "short" : "hungry";
     }
 
+    // ---- what they give ----
+
+    /** A grown cow is milked once in so long and a grown sheep shorn once in so long (ticks); a hen lays about so often (vanilla's 6000 to 12000). */
+    public static final long MILK_EVERY = 24000, SHEAR_EVERY = 48000, LAY_EVERY = 9000;
+    /** What a shearing gives on average (vanilla's 1 to 3). */
+    public static final double WOOL = 2;
+
+    /** Whether it's time again: never yet (null), so long since, or time's gone backwards (another world). */
+    public static boolean again(Long last, long now, long every) {
+        return last == null || now < last || now - last >= every;
+    }
+
+    /** What a kind gives ("milk", "wool", "eggs") and how much a day. */
+    public record Gives(String what, double daily) {
+    }
+
+    /** What so many grown ones of a kind give while they're well fed, or null: nothing (a pig, the young). */
+    public static Gives gives(Kind kind, int grown) {
+        if (grown <= 0) return null;
+        if (kind == COW) return new Gives("milk", grown * 24000.0 / MILK_EVERY);
+        if (kind == SHEEP) return new Gives("wool", grown * WOOL * 24000.0 / SHEAR_EVERY);
+        if (kind == CHICKEN) return new Gives("eggs", grown * 24000.0 / LAY_EVERY);
+        return null;
+    }
+
     /**
      * The trough's share for the animals that eat the same things (cows and sheep share their
      * wheat): what they eat in a day, and how much of it the trough holds.

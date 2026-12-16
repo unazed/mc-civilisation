@@ -130,6 +130,24 @@ class HusbandryTest {
     }
 
     @Test
+    void aCowGivesABucketADayASheepAShearingEveryOtherAndTheYoungAndPigsNothing() {
+        assertEquals(3, Husbandry.gives(Husbandry.COW, 3).daily(), 1e-9);
+        assertEquals("milk", Husbandry.gives(Husbandry.COW, 3).what());
+        assertEquals(2, Husbandry.gives(Husbandry.SHEEP, 2).daily(), 1e-9); // two wool a shearing, every other day, two sheep
+        assertEquals("eggs", Husbandry.gives(Husbandry.CHICKEN, 1).what());
+        assertNull(Husbandry.gives(Husbandry.PIG, 4));
+        assertNull(Husbandry.gives(Husbandry.COW, 0));
+    }
+
+    @Test
+    void anAnimalNeverMilkedIsDueAndOneJustMilkedIsntTillADaysGone() {
+        assertTrue(Husbandry.again(null, 5, Husbandry.MILK_EVERY));
+        assertFalse(Husbandry.again(1000L, 1000 + Husbandry.MILK_EVERY - 1, Husbandry.MILK_EVERY));
+        assertTrue(Husbandry.again(1000L, 1000 + Husbandry.MILK_EVERY, Husbandry.MILK_EVERY));
+        assertTrue(Husbandry.again(1000L, 10, Husbandry.MILK_EVERY)); // time gone backwards
+    }
+
+    @Test
     void anAnimalIsKnownByItsEntity() {
         assertEquals(Husbandry.SHEEP, Husbandry.byEntity("minecraft:sheep"));
         assertNull(Husbandry.byEntity("minecraft:wolf"));

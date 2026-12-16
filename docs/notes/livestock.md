@@ -34,7 +34,7 @@ hand; the pen adopts what's inside.
 - **An animal never plans a walk through a fence gate**, open or shut (`mixin/AnimalGateMixin`, the
   owner's call 2026-12-16: a pen's animals walked out whenever its gate stood open). One on a lead or
   following food in a player's hand still does, so they can be brought in. Villagers open gates and
-  shut them behind them, and hold animals back while one's open (villagers.md).
+  shut them behind them (villagers.md).
 - Buildings: "N animals", "Its fence is open", "An animal can walk out of it", "No ground in front of it".
 
 ## Feeding (agreed with the owner, 2026-12-16)
@@ -50,8 +50,8 @@ hand; the pen adopts what's inside.
   dirt (`ConcordData.Pen.grazed` carries the fraction); it grows back as grass does in vanilla, from
   the grass beside it. With Serene Seasons nothing is grazed in winter (`Pens.winter`).
 - How well fed a kind is (`ConcordData.Pen.fed`, 0 to 1, new animals 1) follows what they're getting
-  over a quarter-day (`FED_OVER`): well at 0.8 and over, short, hungry under 0.4. Under well they're
-  to stop breeding and giving (steps to come); nothing dies of it.
+  over a quarter-day (`FED_OVER`): well at 0.8 and over, short, hungry under 0.4. Under well they
+  give nothing (below) and are to stop breeding (a step to come); nothing dies of it.
 - The trough is in the pen's block (`ConcordData.Kept.pen`: fodder by item, saved in "pens"; it drops
   when the block's broken). Animals with the same fodder share one share of it (`Husbandry.Trough`:
   cows and sheep, the wheat); a share is kept at two days of what they eat, grazers too (it's what
@@ -67,19 +67,38 @@ hand; the pen adopts what's inside.
   from the stockpiles at the pen (`Pens.fill`): nothing is carried by hand.
 - Its imports (`Pens.FREIGHT`) are the fodder of the kinds it holds now, so a draw link's goods can
   only be chosen once animals are in.
-- Without a herder grazers still graze; nobody fills the trough.
+- Without a herder grazers still graze; nobody fills the trough, and nothing is milked, shorn or gathered.
+
+## What they give (agreed with the owner, 2026-12-16)
+
+- Only a kind that's **well fed** gives. **Milk**: a grown cow once a day (`Husbandry.MILK_EVERY`), a
+  bucket each, into an empty bucket drawn from the stockpiles at the pen (`Pens.milk`; the pen imports
+  buckets while it has cows, wanting one a cow that's due). **Wool**: a grown sheep every two days
+  (`SHEAR_EVERY`, and its wool grown back), vanilla's 1 to 3 in its colour, no shears (`Pens.shear`).
+  **Eggs**: hens lay as they do in vanilla; one that's short has her egg put off (`Pens.feed` holds
+  `eggTime` up), and the herder picks up what lies on the pen's ground (`Pens.gather`).
+- When an animal was last milked or shorn is kept on the animal itself (its persistent data,
+  `concord_milked`, `concord_shorn`: game time), so it goes with it from pen to pen.
+- **The herder goes in to them** (the owner's choice over working from the pen's block): the duties
+  **milking**, **shearing** and **gathering** (four eggs lying, or any with something in hand) stand
+  on the pen's ground by the nearest animal that's due (`Pens.beside`) and do it to the one nearest
+  within `HAND` (3.5 blocks: it wanders while they walk). So a pen wants a gate they can walk to; a
+  walk in that fails leaves the whole inside alone for `SKIP_TICKS` (the destination's key is the
+  pen's front, not the animal) and the screen says its herder can't get in. Filling goes on from outside.
+- What's got is in their hands and hauled like any job's (`HAUL`); the pen's goods (`FREIGHT.goods`:
+  milk, the wool of the colours it holds, eggs) have a Distribution tab. `Economy.made` counts each.
 
 ## The screen
 
 `WorkedScreen`: a problem line (its fence is open: Show gaps, beside Done, outlines them; or its
 trough is low and nothing's in stock for it), a Herd tab (Pasture: how much of its ground is grass;
 Trough: what it holds and what it's kept at; a row a kind: grown, young, Fed, with what it eats on
-hover) and Herders. It gives nothing yet, so no Distribution tab.
+hover; Gives: "Milk 3 a day", grey with a dash while they're not well fed), Herders and Distribution.
+The problem line also says when its herder can't get in, or there's no bucket in stock to milk into.
 
-## To come (agreed with the owner, in this order)
+## To come (agreed with the owner)
 
-1. Milk (a bucket that comes back), wool and eggs: Gives.
-2. Herd sizes: Keep (a stepper a kind, defaulting to what was lured in), breeding up to it, culling
+- Herd sizes: Keep (a stepper a kind, defaulting to what was lured in), breeding up to it, culling
    over it for meat and leather (the oldest first, never the last breeding pair).
 - The worked or automatic switch moves from the tar still's own table into `WorkedScreen` when the
   pen wants it.

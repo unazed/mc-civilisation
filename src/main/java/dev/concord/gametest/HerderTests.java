@@ -44,38 +44,45 @@ public final class HerderTests {
     private static void round(GameTestHelper helper, boolean bodies, String name) {
         Yard y = Yard.found(helper, bodies, name);
         if (y == null) return;
-        // Grass from 4 to 8 by 8 to 12, a fence on its edge, the pen's block in the west side facing in: nine blocks inside.
+        // Grass from 4 to 8 by 8 to 12, a fence on its edge with a gate in it, the pen's block in the west side facing in: nine blocks inside.
         for (int x = 4; x <= 8; x++) for (int z = 8; z <= 12; z++) {
             helper.setBlock(new BlockPos(x, -1, z), Blocks.GRASS_BLOCK);
             if (x == 4 || x == 8 || z == 8 || z == 12) helper.setBlock(new BlockPos(x, 0, z), Blocks.OAK_FENCE);
         }
+        helper.setBlock(new BlockPos(6, 0, 8), Blocks.OAK_FENCE_GATE);
         y.place(PEN, ConcordRegistry.PEN.get());
         helper.setBlock(PEN, ConcordRegistry.PEN.get().defaultBlockState().setValue(PenBlock.FACING, Direction.EAST));
         Pens.forget(y.level, y.abs(PEN));
         for (int i = 0; i < 6; i++) helper.spawnWithNoFreeWill(EntityType.COW, new BlockPos(5 + i % 3, 0, 9 + i / 3));
         for (int i = 0; i < 2; i++) helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(5 + i, 0, 11));
+        helper.spawnWithNoFreeWill(EntityType.SHEEP, new BlockPos(7, 0, 11));
+        y.stock(Items.BUCKET, 6);
         y.stock(Items.WHEAT, WHEAT);
         y.stock(Items.CARROT, CARROTS);
         y.clock(9, 0);
         VillagerRecord v = y.worker();
-        y.run(until("the herd's in the pen", 100, () -> Pens.herd(y.level, y.abs(PEN)).size() == 2 ? null : state(y, v))
+        y.run(until("the herd's in the pen", 100, () -> Pens.herd(y.level, y.abs(PEN)).size() == 3 ? null : state(y, v))
                         .then(() -> y.staff(PEN, v)),
                 until("the trough filled to two days of each", 1500, () -> {
                     String e = y.embodied(v);
                     if (e != null) return e;
-                    return y.stocked(Items.WHEAT) == WHEAT - 48 && y.stocked(Items.CARROT) == CARROTS - 8 ? null : state(y, v);
+                    return y.stocked(Items.WHEAT) == WHEAT - 52 && y.stocked(Items.CARROT) == CARROTS - 8 ? null : state(y, v);
                 }),
-                until("a block of its grass grazed to dirt", 1500, () -> Pens.grass(y.level, y.abs(PEN)).size() < 9 ? null : state(y, v))
+                until("a block of its grass grazed to dirt", 1500, () -> Pens.grass(y.level, y.abs(PEN)).size() < 9 ? null : state(y, v)),
+                // They go in through the gate: each cow milked into a bucket from the stockpile, the sheep shorn, all of it carried in.
+                until("six buckets of milk and the sheep's wool in the stockpile", 3000, () -> y.stocked(Items.MILK_BUCKET) == 6
+                        && y.stocked(Items.BUCKET) == 0 && y.stocked(Items.WHITE_WOOL) >= 1 ? null
+                        : state(y, v) + ", " + y.stocked(Items.MILK_BUCKET) + " milk, " + y.stocked(Items.WHITE_WOOL) + " wool")
                         .then(() -> y.log("round: %s", state(y, v))));
     }
 
-    @GameTest(template = Yard.TEMPLATE, batch = "herder_body", timeoutTicks = 4000)
-    public static void aHerderFillsThePensTroughAndItsCowsGrazeWithABody(GameTestHelper helper) {
+    @GameTest(template = Yard.TEMPLATE, batch = "herder_body", timeoutTicks = 7000)
+    public static void aHerderFeedsMilksAndShearsWithABody(GameTestHelper helper) {
         round(helper, true, "pen, body");
     }
 
-    @GameTest(template = Yard.TEMPLATE, batch = "herder_unseen", timeoutTicks = 4000)
-    public static void aHerderFillsThePensTroughAndItsCowsGrazeWithoutABody(GameTestHelper helper) {
+    @GameTest(template = Yard.TEMPLATE, batch = "herder_unseen", timeoutTicks = 7000)
+    public static void aHerderFeedsMilksAndShearsWithoutABody(GameTestHelper helper) {
         round(helper, false, "pen, unseen");
     }
 }

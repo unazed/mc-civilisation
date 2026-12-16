@@ -38,7 +38,9 @@ import java.util.Map;
  * pen adopts what's inside: nothing is tagged, an animal is the pen's while it's on its ground.
  * Each pass its animals eat: the grazers its grass (a block goes to dirt for each feed, and grows
  * back as grass does), then all of them from its trough, which is kept in the pen's block and
- * filled by its herder from the stockpiles it draws from.
+ * filled by its herder from the stockpiles it draws from. Well fed, its grown cows are milked (into
+ * a bucket from the stockpiles) and its sheep shorn, each in its own time (kept on the animal), and
+ * its hens lay as they do; the herder goes in to them.
  */
 public final class Pens {
     private Pens() {
@@ -283,6 +285,10 @@ public final class Pens {
                 else kept.fodder.put(f, has - n);
             }
             kept.fed.put(kind.id(), m.fed());
+            // A hen that's short doesn't lay: her egg is put off while she is.
+            if (kind == Husbandry.CHICKEN && m.fed() < Husbandry.WELL) {
+                for (Animal a : herd.get(kind)) if (a instanceof net.minecraft.world.entity.animal.Chicken c) c.eggTime = Math.max(c.eggTime, 1200);
+            }
         }
         while (kept.grazed >= 1 && !grass.isEmpty()) {
             level.setBlockAndUpdate(grass.remove(level.random.nextInt(grass.size())), Blocks.DIRT.defaultBlockState());
@@ -354,12 +360,155 @@ public final class Pens {
         });
     }
 
-    /** What a pen takes in (settlement/Freight): the fodder of the animals it has, short by what its trough has room for. */
+    // ---- what they give ----
+
+    public static final String BUCKET = "minecraft:bucket", MILK = "minecraft:milk_bucket", EGG = "minecraft:egg";
+    /** When it was last milked or shorn (game time), kept on the animal itself. */
+    private static final String MILKED = "concord_milked", SHORN = "concord_shorn";
+    /** How long milking a cow and shearing a sheep take, and how near the herder has to stand to the animal (it wanders while they walk). */
+    public static final double MILK_TICKS = 100, SHEAR_TICKS = 100, HAND = 3.5;
+
+    private static boolean well(ServerLevel level, ConcordData data, BlockPos pen, Husbandry.Kind kind) {
+        ConcordData.Pen kept = data.penOf(SettlementService.dimensionId(level), pen);
+        return kept == null || kept.fed.getOrDefault(kind.id(), 1.0) >= Husbandry.WELL;
+    }
+
+    private static boolean again(Animal a, String key, long every, long now) {
+        net.minecraft.nbt.CompoundTag tag = a.getPersistentData();
+        return Husbandry.again(tag.contains(key) ? tag.getLong(key) : null, now, every);
+    }
+
+    /** The grown cows to milk now, or sheep to shear: well fed, and it's their time again (a sheep's wool grown back too). */
+    public static List<Animal> ready(ServerLevel level, ConcordData data, BlockPos pen, Husbandry.Kind kind) {
+        List<Animal> out = new ArrayList<>();
+        if (!well(level, data, pen, kind)) return out;
+        long now = level.getGameTime();
+        for (Animal a : herd(level, pen).getOrDefault(kind, List.of())) {
+            if (a.isBaby()) continue;
+            if (kind == Husbandry.COW && again(a, MILKED, Husbandry.MILK_EVERY, now)) out.add(a);
+            if (kind == Husbandry.SHEEP && a instanceof net.minecraft.world.entity.animal.Sheep sheep && !sheep.isSheared()
+                    && again(a, SHORN, Husbandry.SHEAR_EVERY, now)) out.add(a);
+        }
+        return out;
+    }
+
+    private static <E extends net.minecraft.world.entity.Entity> E nearest(List<E> them, BlockPos at, double within) {
+        E best = null;
+        double bestD = within * within;
+        for (E e : them) {
+            double d = e.distanceToSqr(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            if (d <= bestD) {
+                best = e;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Where to stand by something inside the pen: the ground it's on and the ground round it. Its
+     * key is the pen's front, whatever it's by: a herder who can't get in leaves all of the inside
+     * alone a while, not an animal at a time (each try is a whole search).
+     */
+    public static Access.Destination beside(ServerLevel level, BlockPos pen, BlockPos cell) {
+        List<BlockPos> spots = new ArrayList<>();
+        for (BlockPos g : scan(level, pen).ground()) {
+            if (Math.abs(g.getX() - cell.getX()) <= 1 && Math.abs(g.getZ() - cell.getZ()) <= 1 && Math.abs(g.getY() - cell.getY()) <= 1
+                    && Access.standable(level, g)) spots.add(g);
+        }
+        return spots.isEmpty() ? null : new Access.Destination(front(level, pen), List.of(cell.immutable()), List.copyOf(spots));
+    }
+
+    /**
+     * Milks the cow that's ready nearest where the herder stands, into a bucket from the stockpiles
+     * the pen draws from: the bucket of milk; nothing if there was no bucket; null if no cow's near enough any more.
+     */
+    public static List<ItemStack> milk(ServerLevel level, ConcordData data, Settlement s, BlockPos pen, BlockPos at) {
+        Animal cow = nearest(ready(level, data, pen, Husbandry.COW), at, HAND);
+        if (cow == null) return null;
+        for (Stockpile sp : Logistics.sources(level, data, s, pen, BUCKET)) {
+            ItemStack taken = sp.extract(new ItemStack(net.minecraft.world.item.Items.BUCKET), 1);
+            if (taken.isEmpty()) continue;
+            Economy.drew(level.getServer(), s, taken, taken.getCount(), EconomyData.USE);
+            cow.getPersistentData().putLong(MILKED, level.getGameTime());
+            cow.playSound(net.minecraft.sounds.SoundEvents.COW_MILK, 1f, 1f);
+            Economy.made(level.getServer(), s, pen, MILK, 1, MILK_TICKS);
+            return List.of(new ItemStack(net.minecraft.world.item.Items.MILK_BUCKET));
+        }
+        return List.of();
+    }
+
+    /** Shears the sheep that's ready nearest where the herder stands: its wool (vanilla's 1 to 3, in its colour), or null if none's near enough any more. */
+    public static List<ItemStack> shear(ServerLevel level, ConcordData data, Settlement s, BlockPos pen, BlockPos at) {
+        if (!(nearest(ready(level, data, pen, Husbandry.SHEEP), at, HAND) instanceof net.minecraft.world.entity.animal.Sheep sheep)) return null;
+        Item wool = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(sheep.getColor().getName() + "_wool"));
+        int n = 1 + level.random.nextInt(3);
+        sheep.setSheared(true);
+        sheep.getPersistentData().putLong(SHORN, level.getGameTime());
+        sheep.playSound(net.minecraft.sounds.SoundEvents.SHEEP_SHEAR, 1f, 1f);
+        Economy.made(level.getServer(), s, pen, Planting.id(wool), n, SHEAR_TICKS);
+        return List.of(new ItemStack(wool, n));
+    }
+
+    /** The eggs lying on a pen's ground. */
+    public static List<net.minecraft.world.entity.item.ItemEntity> lying(ServerLevel level, BlockPos pen) {
+        Seen seen = scan(level, pen);
+        if (seen.ground().isEmpty()) return List.of();
+        java.util.Set<Long> columns = new java.util.HashSet<>();
+        AABB box = null;
+        for (BlockPos g : seen.ground()) {
+            columns.add(column(g.getX(), g.getZ()));
+            box = box == null ? new AABB(g) : box.minmax(new AABB(g));
+        }
+        return level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box.inflate(0, 2, 0),
+                e -> e.isAlive() && e.getItem().is(net.minecraft.world.item.Items.EGG) && columns.contains(column(e.getBlockX(), e.getBlockZ())));
+    }
+
+    /** How many eggs lie on its ground. */
+    public static int eggs(ServerLevel level, BlockPos pen) {
+        int n = 0;
+        for (net.minecraft.world.entity.item.ItemEntity e : lying(level, pen)) n += e.getItem().getCount();
+        return n;
+    }
+
+    /** Picks up the eggs lying within reach of where the herder stands, as many as they've room for. */
+    public static List<ItemStack> gather(ServerLevel level, ConcordData data, Settlement s, BlockPos pen, BlockPos at, int room) {
+        int got = 0;
+        for (net.minecraft.world.entity.item.ItemEntity e : lying(level, pen)) {
+            if (got >= room || e.distanceToSqr(at.getX() + 0.5, at.getY(), at.getZ() + 0.5) > HAND * HAND) continue;
+            int n = Math.min(room - got, e.getItem().getCount());
+            e.getItem().shrink(n);
+            if (e.getItem().isEmpty()) e.discard();
+            got += n;
+        }
+        if (got <= 0) return List.of();
+        Economy.made(level.getServer(), s, pen, EGG, got, 20);
+        return List.of(new ItemStack(net.minecraft.world.item.Items.EGG, got));
+    }
+
+    /** When a pen's herder last found no way in to its animals (game time, by dimension and pen): its screen says so for a while. */
+    private static final Map<String, Long> SHUT_OUT = new HashMap<>();
+
+    public static void shutOut(ServerLevel level, BlockPos pen) {
+        SHUT_OUT.put(SettlementService.dimensionId(level) + pen.asLong(), level.getGameTime());
+    }
+
+    private static boolean shutOutNow(ServerLevel level, BlockPos pen) {
+        Long at = SHUT_OUT.get(SettlementService.dimensionId(level) + pen.asLong());
+        return at != null && level.getGameTime() >= at && level.getGameTime() - at <= 700;
+    }
+
+    /**
+     * What a pen takes in and gives (settlement/Freight): the fodder of the animals it has, short by
+     * what its trough has room for, and a bucket a cow to milk; it gives milk, the wool of its
+     * sheep's colours and eggs, by what it holds.
+     */
     public static final Freight FREIGHT = new Freight() {
         @Override
         public List<String> imports(ServerLevel level, ConcordData data, BlockPos at) {
             List<String> out = new ArrayList<>();
             for (Husbandry.Trough t : troughs(level, data, at)) for (String f : t.fodder()) if (!out.contains(f)) out.add(f);
+            if (herd(level, at).containsKey(Husbandry.COW)) out.add(BUCKET);
             return out;
         }
 
@@ -367,7 +516,22 @@ public final class Pens {
         public Map<String, Double> wants(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
             Map<String, Double> out = new HashMap<>();
             for (Husbandry.Trough t : troughs(level, data, at)) out.put(t.fodder().get(0), t.room());
+            int cows = ready(level, data, at, Husbandry.COW).size();
+            if (cows > 0) out.put(BUCKET, (double) cows);
             return out;
+        }
+
+        @Override
+        public List<String> goods(ServerLevel level, ConcordData data, BlockPos at) {
+            java.util.Set<String> out = new java.util.LinkedHashSet<>();
+            Map<Husbandry.Kind, List<Animal>> herd = herd(level, at);
+            if (herd.containsKey(Husbandry.COW)) out.add(MILK);
+            for (Animal a : herd.getOrDefault(Husbandry.SHEEP, List.of())) {
+                if (a instanceof net.minecraft.world.entity.animal.Sheep sheep) out.add("minecraft:" + sheep.getColor().getName() + "_wool");
+            }
+            if (herd.containsKey(Husbandry.CHICKEN)) out.add(EGG);
+            out.addAll(new java.util.TreeSet<>(data.rulesOf(SettlementService.dimensionId(level), at).keySet()));
+            return new ArrayList<>(out);
         }
     };
 
@@ -428,8 +592,13 @@ public final class Pens {
         String dim = SettlementService.dimensionId(level);
         ConcordData.Pen kept = data.penOf(dim, pen);
         List<PenViewPayload.Row> rows = new ArrayList<>();
-        heads(herd(level, pen)).forEach((kind, n) -> rows.add(new PenViewPayload.Row(kind.id(), n[0], n[1],
-                kept == null ? 1 : kept.fed.getOrDefault(kind.id(), 1.0), Husbandry.daily(kind, n[0], n[1]))));
+        heads(herd(level, pen)).forEach((kind, n) -> {
+            Husbandry.Gives gives = Husbandry.gives(kind, n[0]);
+            rows.add(new PenViewPayload.Row(kind.id(), n[0], n[1], kept == null ? 1 : kept.fed.getOrDefault(kind.id(), 1.0),
+                    Husbandry.daily(kind, n[0], n[1]), gives == null ? PenViewPayload.Yield.NONE : new PenViewPayload.Yield(gives.what(), gives.daily())));
+        });
+        String wants = low(level, data, pen) && !stocked(level, data, s, pen) ? "no_fodder" : shutOutNow(level, pen) ? "no_way_in"
+                : !ready(level, data, pen, Husbandry.COW).isEmpty() && Economy.stock(level, data, s).getOrDefault(BUCKET, 0L) <= 0 ? "no_bucket" : "";
         List<FarmViewPayload.Held> trough = new ArrayList<>();
         new java.util.TreeMap<>(held(level, data, pen)).forEach((item, n) -> {
             if (n >= 0.5) trough.add(new FarmViewPayload.Held(item, (int) Math.round(n)));
@@ -440,8 +609,7 @@ public final class Pens {
         for (VillagerRecord v : data.villagersOf(s)) if (Shifts.placesOf(data, v).contains(pen)) workers.add(worker(level, v, pen));
         return new PenViewPayload(pen, new FarmViewPayload.Place(s.name(), data.structureName(dim, pen)),
                 new PenViewPayload.Body(state(level, pen), seen.wayOut() == null ? seen.gaps() : List.of(seen.wayOut()), seen.ground().size(), rows),
-                new PenViewPayload.Feed(grass(level, pen).size(), winter(level), trough, (int) Math.round(holds),
-                        low(level, data, pen) && !stocked(level, data, s, pen)),
-                new StaffView.Staff(workers, Crew.PEN.wanted(level, data, pen)));
+                new PenViewPayload.Feed(grass(level, pen).size(), winter(level), trough, (int) Math.round(holds), wants),
+                new StaffView.Staff(workers, Crew.PEN.wanted(level, data, pen)), Logistics.sharing(level, data, s, pen));
     }
 }

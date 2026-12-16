@@ -15,16 +15,27 @@ import java.util.List;
  * where its fence is open; ground is how many blocks it encloses; a row an animal kind it holds
  * (Husbandry.Kind's id): its grown ones and its young, how well fed they are (0 to 1) and what they
  * eat in a day. Feed: how much of its ground is grass (none of it grazed in winter), what its trough
- * holds and how much it's kept at, and whether it's low with nothing in the stockpiles to fill it.
+ * holds and how much it's kept at, and what its herder is short of.
  */
-public record PenViewPayload(BlockPos pos, FarmViewPayload.Place place, Body body, Feed feed, StaffView.Staff staff) implements CustomPacketPayload {
-    public record Row(String kind, int have, int young, double fed, double daily) {
+public record PenViewPayload(BlockPos pos, FarmViewPayload.Place place, Body body, Feed feed, StaffView.Staff staff, FarmViewPayload.Sharing sharing)
+        implements CustomPacketPayload {
+    /** What a row's grown animals give a day while well fed ("milk", "wool", "eggs"; "": nothing). */
+    public record Yield(String what, double daily) {
+        public static final Yield NONE = new Yield("", 0);
+        public static final StreamCodec<ByteBuf, Yield> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Yield::what,
+                ByteBufCodecs.DOUBLE, Yield::daily,
+                Yield::new);
+    }
+
+    public record Row(String kind, int have, int young, double fed, double daily, Yield gives) {
         public static final StreamCodec<ByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Row::kind,
                 ByteBufCodecs.VAR_INT, Row::have,
                 ByteBufCodecs.VAR_INT, Row::young,
                 ByteBufCodecs.DOUBLE, Row::fed,
                 ByteBufCodecs.DOUBLE, Row::daily,
+                Yield.STREAM_CODEC, Row::gives,
                 Row::new);
     }
 
@@ -37,13 +48,14 @@ public record PenViewPayload(BlockPos pos, FarmViewPayload.Place place, Body bod
                 Body::new);
     }
 
-    public record Feed(int grass, boolean winter, List<FarmViewPayload.Held> trough, int holds, boolean noFodder) {
+    /** wants: what its herder is short of ("no_fodder", "no_way_in", "no_bucket"; "": nothing). */
+    public record Feed(int grass, boolean winter, List<FarmViewPayload.Held> trough, int holds, String wants) {
         public static final StreamCodec<ByteBuf, Feed> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Feed::grass,
                 ByteBufCodecs.BOOL, Feed::winter,
                 FarmViewPayload.Held.STREAM_CODEC.apply(ByteBufCodecs.list()), Feed::trough,
                 ByteBufCodecs.VAR_INT, Feed::holds,
-                ByteBufCodecs.BOOL, Feed::noFodder,
+                ByteBufCodecs.STRING_UTF8, Feed::wants,
                 Feed::new);
     }
 
@@ -55,6 +67,7 @@ public record PenViewPayload(BlockPos pos, FarmViewPayload.Place place, Body bod
             Body.STREAM_CODEC, PenViewPayload::body,
             Feed.STREAM_CODEC, PenViewPayload::feed,
             StaffView.Staff.STREAM_CODEC, PenViewPayload::staff,
+            FarmViewPayload.Sharing.STREAM_CODEC, PenViewPayload::sharing,
             PenViewPayload::new);
 
     @Override

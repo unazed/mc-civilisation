@@ -37,7 +37,19 @@ public class PenScreen extends WorkedScreen {
                         case "short" -> SHORT;
                         default -> HUNGRY;
                     })
-                    .tip(PenScreen::eats).right());
+                    .tip(PenScreen::eats).right())
+            .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.gives"), 100, PenScreen::gives)
+                    .colour(r -> r.gives().what().isEmpty() || !Husbandry.fedness(r.fed()).equals("well") ? GREY : WHITE)
+                    .tip(r -> r.gives().what().isEmpty() || Husbandry.fedness(r.fed()).equals("well") ? List.of()
+                            : List.of(Component.translatable("concord.screen.pen.tip.underfed"))).right());
+
+    /** "Milk 3 a day", or a dash: nothing (a pig, the young, or they're not well fed). */
+    private static String gives(Row r) {
+        if (r.gives().what().isEmpty() || !Husbandry.fedness(r.fed()).equals("well")) return "\u2014";
+        double d = r.gives().daily();
+        String n = d == Math.rint(d) ? String.valueOf((long) d) : String.format(java.util.Locale.ROOT, "%.1f", d);
+        return Component.translatable("concord.screen.pen.gives." + r.gives().what(), n).getString();
+    }
 
     /** What a kind eats and how much of it it's getting. */
     private static List<Component> eats(Row r) {
@@ -116,7 +128,7 @@ public class PenScreen extends WorkedScreen {
                     : Component.translatable("concord.screen.pen.problem.open", view.body().gaps().size());
             case "none" -> Component.translatable("concord.screen.pen.problem.none");
             case "way_out" -> Component.translatable("concord.screen.pen.problem.way_out");
-            default -> view.feed().noFodder() ? Component.translatable("concord.screen.pen.problem.no_fodder") : null;
+            default -> view.feed().wants().isEmpty() ? null : Component.translatable("concord.screen.pen.problem." + view.feed().wants());
         };
     }
 
@@ -135,7 +147,12 @@ public class PenScreen extends WorkedScreen {
 
     @Override
     protected FarmViewPayload.Sharing sharing() {
-        return null;
+        return view.sharing();
+    }
+
+    @Override
+    protected String selfKey() {
+        return "concord.screen.pen.share.self";
     }
 
     @Override
