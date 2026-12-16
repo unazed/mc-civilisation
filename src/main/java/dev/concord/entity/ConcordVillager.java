@@ -267,6 +267,7 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         if (gate != null && (gateDistSqr(gate) > 2.25 || !walking && !blockPosition().equals(gate))) {
             swing(gate, false);
             gate = null;
+            sides.clear();
         }
         if (gate != null) shoo(gate);
         if (!walking) return;
@@ -275,7 +276,10 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
             net.minecraft.world.level.block.state.BlockState st = level().getBlockState(at);
             if (!(st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) || st.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN)) continue;
             if (gateDistSqr(at) > 2.25) continue;
-            if (gate != null && !gate.equals(at)) swing(gate, false);
+            if (gate != null && !gate.equals(at)) {
+                swing(gate, false);
+                sides.clear();
+            }
             swing(at, true);
             gate = at.immutable();
             return;
@@ -288,27 +292,39 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         net.minecraft.core.Direction facing = getDirection();
         for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[]{facing, facing.getOpposite(), facing.getClockWise(), facing.getCounterClockWise()}) {
             net.minecraft.core.BlockPos to = here.relative(d);
-            if (dev.concord.settlement.Access.standable(level(), to) && getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.6)) return true;
+            if (!dev.concord.settlement.Access.standable(level(), to)) continue;
+            // Accuracy 0: vanilla's moveTo(x, y, z) plans to within a block, which a step to the next cell already is.
+            net.minecraft.world.level.pathfinder.Path off = getNavigation().createPath(to, 0);
+            if (off != null && off.canReach() && getNavigation().moveTo(off, 0.6)) return true;
         }
         return false;
     }
 
-    /** How near an open gate an animal is kept still, and how near it's pushed back from it. */
-    private static final double SHOO = 3.0, PUSH = 1.5;
+    /** How near an open gate an animal is kept still. */
+    private static final double SHOO = 3.0;
+    /** Which side of the gate they hold open each animal near it was on when first seen there (-1 or 1 along the way through it). */
+    private final java.util.Map<java.util.UUID, Integer> sides = new java.util.HashMap<>();
 
+    /**
+     * While they hold a gate open no animal gets through it: those near it walk nowhere, and one
+     * that comes into the gate or through it (pushed by the herd, mostly) is set back just clear
+     * of it on the side it was on. Pushing them off wasn't enough: a pig in a crowded pen was shoved through.
+     */
     private void shoo(net.minecraft.core.BlockPos at) {
+        net.minecraft.world.level.block.state.BlockState st = level().getBlockState(at);
+        if (!(st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock)) return;
+        boolean alongX = st.getValue(net.minecraft.world.level.block.FenceGateBlock.FACING).getAxis() == net.minecraft.core.Direction.Axis.X;
         double cx = at.getX() + 0.5, cz = at.getZ() + 0.5;
         for (net.minecraft.world.entity.animal.Animal a : level().getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
                 new net.minecraft.world.phys.AABB(at).inflate(SHOO, 1, SHOO))) {
             a.getNavigation().stop();
-            double dx = a.getX() - cx, dz = a.getZ() - cz, far = Math.sqrt(dx * dx + dz * dz);
-            if (far >= PUSH) continue;
-            if (far < 0.05) { // right in it: away from whoever's coming through
-                dx = cx - getX();
-                dz = cz - getZ();
-                far = Math.max(0.05, Math.sqrt(dx * dx + dz * dz));
-            }
-            a.push(dx / far * 0.15, 0, dz / far * 0.15);
+            double d = alongX ? a.getX() - cx : a.getZ() - cz; // how far through the gate's line
+            int side = sides.computeIfAbsent(a.getUUID(), id -> d < 0 ? -1 : 1);
+            double clear = 0.5 + a.getBbWidth() / 2; // its body just out of the gate's block
+            if (d * side >= clear) continue;
+            double to = side * (clear + 0.05);
+            a.setDeltaMovement(0, a.getDeltaMovement().y, 0);
+            a.setPos(alongX ? cx + to : cx, a.getY(), alongX ? cz : cz + to);
         }
     }
 
@@ -361,6 +377,8 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
     /** A body that's taken away for good gets out of bed first, or the bed stays marked occupied. */
     @Override
     public void remove(RemovalReason reason) {
+        if (gate != null && !level().isClientSide) swing(gate, false); // not left open behind a body that's gone
+        gate = null;
         if (reason.shouldDestroy() && isSleeping() && !level().isClientSide) stopSleeping();
         super.remove(reason);
     }

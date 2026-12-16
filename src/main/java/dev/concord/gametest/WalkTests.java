@@ -67,7 +67,12 @@ public final class WalkTests {
                 .setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, true));
         ConcordVillager body = helper.spawn(ConcordRegistry.VILLAGER.get(), 4.5f, 0f, 10.5f);
         helper.succeedWhen(() -> {
-            if (body.blockPosition().equals(helper.absolutePos(gate))) helper.fail("the villager is still standing in the gate");
+            if (body.blockPosition().equals(helper.absolutePos(gate))) {
+                var path = body.getNavigation().getPath();
+                helper.fail("the villager is still standing in the gate: at " + body.position() + ", " + body.getPose() + ", facing " + body.getDirection()
+                        + ", path " + (path == null ? "none" : path.getNextNodeIndex() + "/" + path.getNodeCount() + " to " + path.getTarget())
+                        + ", time " + helper.getLevel().getDayTime() % 24000 + ", alive " + body.isAlive() + ", ticks " + body.tickCount);
+            }
         });
     }
 
@@ -84,9 +89,9 @@ public final class WalkTests {
         }
         helper.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.EAST));
-        // Two cows by the gate, free to wander: they're shooed back from it while it's open.
-        List<net.minecraft.world.entity.animal.Cow> cows = List.of(helper.spawn(net.minecraft.world.entity.EntityType.COW, 5.5f, 0f, 9.5f),
-                helper.spawn(net.minecraft.world.entity.EntityType.COW, 5.5f, 0f, 11.5f));
+        // A crowded yard, twelve cows on its nine blocks, free to wander and shoving each other: none gets through the gate while it's open.
+        List<net.minecraft.world.entity.animal.Cow> cows = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) cows.add(helper.spawn(net.minecraft.world.entity.EntityType.COW, 5.5f + i % 3, 0f, 9.5f + i / 3 % 3));
         ConcordVillager body = helper.spawn(ConcordRegistry.VILLAGER.get(), 2.5f, 0f, 10.5f);
         Access.Destination to = new Access.Destination(helper.absolutePos(spot), List.of(helper.absolutePos(spot)), List.of(helper.absolutePos(spot)));
         helper.onEachTick(() -> {
