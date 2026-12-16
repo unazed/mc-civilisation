@@ -52,6 +52,17 @@ public final class Meals {
                 .orElse(false));
     }
 
+    /**
+     * What eating one of a food leaves behind (a stew's bowl, a honey bottle's bottle), or empty:
+     * what the item says it leaves, or what its food says eating it turns it into (vanilla's stews).
+     */
+    public static ItemStack leaves(ItemStack food) {
+        ItemStack left = food.getCraftingRemainingItem();
+        if (!left.isEmpty()) return left;
+        FoodProperties props = food.get(DataComponents.FOOD);
+        return props == null ? ItemStack.EMPTY : props.usingConvertsTo().map(ItemStack::copy).orElse(ItemStack.EMPTY);
+    }
+
     /** Food in a settlement's stockpiles (plus leftovers), in servings at their portions. */
     public static double foodServings(ServerLevel level, ConcordData data, Settlement s) {
         return Economy.servingsInStore(level, data, s);

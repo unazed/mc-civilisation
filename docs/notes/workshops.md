@@ -121,8 +121,11 @@ the only class naming the mod's.
   several recipes and holds all the inputs of one is on that one, since what's "to be had" in the
   stockpiles stops counting the moment it's all been fetched (a board fetched six panicles, cut
   three, and was put on another recipe).
-- Not built: a bowl back when a villager eats a stew; ingredient alternatives as grouped imports;
-  a cooking skill.
+- **What eating leaves comes back** (`Meals.leaves`, `Economy.Pantry.washUp`): a stew's bowl, a
+  bottle (the item's crafting remainder, else what its food says eating turns it into) goes back to
+  the stockpile the food came from, else another the Hall takes from, else lies at the Hall.
+- Game tests: `WorkshopTests.aWorkshopCooksRiceInAPotOverAFirebox`, `…CutsPaniclesAtACuttingBoard`.
+- Not built: ingredient alternatives as grouped imports; a cooking skill.
 
 ## The workshop
 

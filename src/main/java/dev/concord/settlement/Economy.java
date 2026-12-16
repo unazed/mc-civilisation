@@ -553,6 +553,27 @@ public final class Economy {
             return out;
         }
 
+        /**
+         * What the food eaten leaves (a bowl a stew) goes back: to the stockpile the food came from,
+         * else any the Hall takes from, else it's left lying at the Hall.
+         */
+        private void washUp(Lot lot, ItemStack eaten) {
+            ItemStack left = Meals.leaves(eaten);
+            if (left.isEmpty()) return;
+            left = left.copyWithCount(left.getCount() * eaten.getCount());
+            int back = left.getCount();
+            left = lot.from().insert(left);
+            for (Stockpile sp : Logistics.sources(level, data, s, s.townHall())) {
+                if (left.isEmpty()) break;
+                if (sp != lot.from()) left = sp.insert(left);
+            }
+            stored(s, left.isEmpty() ? Meals.leaves(eaten) : left, back - left.getCount());
+            if (!left.isEmpty()) {
+                BlockPos at = s.townHall().above();
+                net.minecraft.world.Containers.dropItemStack(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, left);
+            }
+        }
+
         @Override
         public Taken take(int i, int n) {
             Lot lot = lots.get(i);
@@ -560,6 +581,7 @@ public final class Economy {
             int k = got.getCount();
             if (k <= 0) return new Taken(k, Double.NaN);
             drew(level.getServer(), s, lot.item(), k, EconomyData.MEAL);
+            washUp(lot, got);
             double each = value(level, data, ce, s, stock, id(lot.item()));
             se.mealValue += k * each;
             se.mealMeals += k * lot.points() / mealPoints();

@@ -135,6 +135,40 @@ public final class WorkshopTests {
         }).then(() -> y.log("cut: %d rice, %d straw", y.stocked(rice), y.stocked(straw))));
     }
 
+    /**
+     * Farmer's Delight's cooking pot over a burning firebox in the workshop, on cooked rice, with four
+     * rice and four bowls stocked: both fetched and kept beside the pot, put in as whole batches,
+     * cooked by the mod over the fire, and four cooked rice carried back.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_pot", timeoutTicks = 4200)
+    public static void aWorkshopCooksRiceInAPotOverAFirebox(GameTestHelper helper) {
+        var items = net.minecraft.core.registries.BuiltInRegistries.ITEM;
+        var pot = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "cooking_pot");
+        if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(pot)) {
+            helper.succeed();
+            return;
+        }
+        net.minecraft.world.item.Item rice = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice"));
+        net.minecraft.world.item.Item cooked = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "cooked_rice"));
+        Shop w = shop(helper, true, "shop pot, body", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        dev.concord.block.FireboxBlockEntity fire = Build.firebox(helper, QUERN, Items.OAK_PLANKS, 32);
+        helper.setBlock(QUERN.above(), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(pot));
+        Workshops.changed();
+        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(QUERN.above()), "farmersdelight:cooking/cooked_rice");
+        y.stock(rice, 4);
+        y.stock(Items.BOWL, 4);
+        y.run(until("cooked and stocked", 4000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            boolean done = y.stocked(cooked) == 4 && y.stocked(rice) == 0 && y.hands(w.v()).carriedCount() == 0;
+            return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d rice %d bowls %d cooked, pot %s, fire lit %s, %s holds %s, status %s",
+                    y.stocked(rice), y.stocked(Items.BOWL), y.stocked(cooked), dev.concord.structure.Machine.at(y.level, y.abs(QUERN.above())).holds(),
+                    fire.getBlockState().getValue(dev.concord.block.FireboxBlock.LIT), w.v().name(), y.hands(w.v()).carried(), Workshops.status(w.v().id()));
+        }).then(() -> y.log("cooked: %d cooked rice, %d bowls left", y.stocked(cooked), y.stocked(Items.BOWL))));
+    }
+
     // ---- water by the pail ----
 
     /**
