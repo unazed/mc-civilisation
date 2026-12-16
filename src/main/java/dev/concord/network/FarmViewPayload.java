@@ -182,6 +182,9 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
 
     /** How a crop is coming on: plots at each growth stage (the last is ripe), average ticks until the unripe ones are ripe (-1: can't grow). */
     public record Growth(List<Integer> stages, int ticksToRipe) {
+        /** For {@code ticksToRipe}: growing, with no telling how long (a plant that stands: cane, kelp, a berry bush). */
+        public static final int GROWING = -2;
+
         public static final StreamCodec<ByteBuf, Growth> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Growth::stages,
                 ByteBufCodecs.VAR_INT, Growth::ticksToRipe,

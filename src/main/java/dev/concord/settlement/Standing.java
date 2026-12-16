@@ -113,15 +113,39 @@ public final class Standing {
     }
 
     private static boolean ripe(BlockState st) {
-        if (st.getBlock() instanceof CropBlock c) return c.isMaxAge(st);
+        int[] age = age(st);
+        return age != null && age[0] >= age[1];
+    }
+
+    /** A picked plant's age and the age it's ripe at, or null (no age to it). */
+    private static int[] age(BlockState st) {
+        if (st.getBlock() instanceof CropBlock c) return new int[]{c.getAge(st), c.getMaxAge()};
         for (Property<?> p : st.getProperties()) {
             if (p instanceof IntegerProperty age && p.getName().equals("age")) {
                 int most = 0;
                 for (int v : age.getPossibleValues()) most = Math.max(most, v);
-                return st.getValue(age) >= most;
+                return new int[]{st.getValue(age), most};
             }
         }
-        return false;
+        return null;
+    }
+
+    /** The plant on a plot as one block, whatever part of it stands there (kelp for a kelp stem, bamboo for a shoot). */
+    public static Block kind(net.minecraft.world.level.LevelReader level, BlockPos plot) {
+        BlockState st = level.getBlockState(plot.above());
+        ItemStack as = st.getBlock().getCloneItemStack(level, plot.above(), st);
+        return as.getItem() instanceof BlockItem b ? b.getBlock() : st.getBlock();
+    }
+
+    /**
+     * How far along a plot's plant is, and the stage it's taken at: a column by its height (up to
+     * {@link #TALL}), a picked plant by its age.
+     */
+    public static int[] stage(BlockGetter level, BlockPos plot) {
+        BlockState up = level.getBlockState(plot.above());
+        if (column(up)) return new int[]{Math.min(TALL, height(level, plot)) - 1, TALL - 1};
+        int[] age = age(up);
+        return age == null ? new int[]{0, 1} : new int[]{Math.min(age[0], age[1]), age[1]};
     }
 
     /** Whether there's something to take: a column grown tall, or a ripe one anywhere up a picked plant. */

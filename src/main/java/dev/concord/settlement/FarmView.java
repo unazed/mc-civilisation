@@ -130,6 +130,7 @@ public final class FarmView {
             Map<Block, Long> ticks = new LinkedHashMap<>();
             Map<Block, Boolean> fits = new LinkedHashMap<>();
             Map<Block, int[]> stages = new LinkedHashMap<>();
+            Set<Block> standing = new HashSet<>();
             for (long p : field) {
                 BlockPos plot = Farms.unpack(p);
                 all.add(plot);
@@ -138,7 +139,18 @@ public final class FarmView {
                 // (rice with no panicles yet, cane, a berry bush) is neither a crop here nor empty.
                 BlockState st = level.getBlockState(Paddies.is(level, plot) ? Paddies.top(plot) : plot.above());
                 if (!(st.getBlock() instanceof CropBlock c)) {
-                    if (Planting.empty(level, plot)) empty++;
+                    if (Standing.on(level, plot)) {
+                        // A plant that stands (cane, kelp, a berry bush): by height or age, with no telling when it's next ready.
+                        Block kind = Standing.kind(level, plot);
+                        int[] at = Standing.stage(level, plot);
+                        int[] n = crops.computeIfAbsent(kind, k -> new int[4]);
+                        n[0]++;
+                        if (at[0] >= at[1]) n[1]++;
+                        stages.computeIfAbsent(kind, k -> new int[at[1] + 1])[at[0]]++;
+                        standing.add(kind);
+                        fits.putIfAbsent(kind, true);
+                        yields.computeIfAbsent(kind, k -> Standing.column(st) ? columnYield(level, plot, st) : "");
+                    } else if (Planting.empty(level, plot)) empty++;
                     continue;
                 }
                 int[] n = crops.computeIfAbsent(c, k -> new int[4]);
@@ -163,7 +175,7 @@ public final class FarmView {
             List<FarmViewPayload.Crop> cropRows = new ArrayList<>();
             crops.forEach((c, n) -> {
                 int unripe = n[0] - n[1];
-                int t = unripe == 0 ? 0 : n[2] == 0 ? -1 : (int) Math.min(Integer.MAX_VALUE, ticks.getOrDefault(c, 0L) / n[2]);
+                int t = unripe == 0 ? 0 : standing.contains(c) ? FarmViewPayload.Growth.GROWING : n[2] == 0 ? -1 : (int) Math.min(Integer.MAX_VALUE, ticks.getOrDefault(c, 0L) / n[2]);
                 List<Integer> byAge = new ArrayList<>();
                 for (int a : stages.get(c)) byAge.add(a);
                 cropRows.add(new FarmViewPayload.Crop(c.getName().getString(), n[0], new FarmViewPayload.Growth(byAge, t),
@@ -175,6 +187,19 @@ public final class FarmView {
         int wanted = Labour.wanted(level, data, farm);
         return new FarmViewPayload(farm, Naming.place(level, farm), problem, new FarmViewPayload.Staff(workers, wanted, Labour.staffingLoad(level, data, farm)),
                 new FarmViewPayload.Land(rows, fields), Logistics.sharing(level, data, s, farm));
+    }
+
+    /** What cutting one column gives on average: every block above its base, at the height it's cut at. */
+    private static String columnYield(ServerLevel level, BlockPos plot, BlockState st) {
+        Map<String, Integer> totals = new LinkedHashMap<>();
+        for (int i = 0; i < ROLLS; i++) {
+            for (ItemStack d : Block.getDrops(st, level, plot.above(), null)) totals.merge(d.getHoverName().getString(), d.getCount() * (Standing.TALL - 1), Integer::sum);
+        }
+        List<String> parts = new ArrayList<>();
+        totals.forEach((name, n) -> {
+            if (n > 0) parts.add(String.format(Locale.ROOT, "%.1f %s", n / (double) ROLLS, name));
+        });
+        return String.join(", ", parts);
     }
 
     /** What one harvest gives on average, after a seed is kept back to replant. */

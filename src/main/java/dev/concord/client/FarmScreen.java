@@ -87,13 +87,13 @@ public class FarmScreen extends KitScreen {
             .headerless()
             .empty(Component.translatable("concord.screen.farm.no_fields"))
             .column(Table.Column.<Tree.Row<Integer, Crop>>cells(Component.empty(), 0, this::nameCell)
-                    .tip(r -> r.isGroup() ? null : List.of(Component.translatable("concord.screen.farm.yield", r.child().yield()))))
+                    .tip(r -> r.isGroup() || r.child().yield().isEmpty() ? null : List.of(Component.translatable("concord.screen.farm.yield", r.child().yield()))))
             .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::info).right()
                     .colour(r -> r.isGroup() && problems(field(r)) ? RED : GREY).tip(r -> r.isGroup() ? fieldTip(field(r)) : null))
             .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::ripe).right()
                     .tip(r -> r.isGroup() ? null : stagesTip(r.child())))
             .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::next).right()
-                    .colour(r -> !fits(r) ? RED : soonest(r) < 0 ? YELLOW : GREY)
+                    .colour(r -> !fits(r) ? RED : soonest(r) == -1 ? YELLOW : GREY)
                     .tip(this::nextTip))
             .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::soil).right()
                     .colour(r -> r.isGroup() ? SOIL_COLOUR[soilBand(field(r).soil())] : GREY).tip(r -> r.isGroup() ? soilTip(field(r).soil()) : null))
@@ -310,24 +310,26 @@ public class FarmScreen extends KitScreen {
         return Component.translatable("concord.screen.farm.ripe_count", n).getString();
     }
 
-    /** Ticks until the next crop here ripens: 0 all ripe, -1 nothing can grow (too dark). */
+    /** Ticks until the next crop here ripens: 0 all ripe, -1 nothing can grow (too dark), Growth.GROWING no telling. */
     private int soonest(Tree.Row<Integer, Crop> r) {
         if (!r.isGroup()) return r.child().ticksToRipe();
         int best = Integer.MAX_VALUE;
-        boolean dark = false;
+        boolean dark = false, growing = false;
         for (Crop c : field(r).crops()) {
             int t = c.ticksToRipe();
             if (t > 0) best = Math.min(best, t);
-            if (t < 0) dark = true;
+            if (t == -1) dark = true;
+            if (t == FarmViewPayload.Growth.GROWING) growing = true;
         }
         if (best != Integer.MAX_VALUE) return best;
-        return dark ? -1 : 0;
+        return dark ? -1 : growing ? FarmViewPayload.Growth.GROWING : 0;
     }
 
     private String next(Tree.Row<Integer, Crop> r) {
         if (r.isGroup() && field(r).crops().isEmpty()) return "";
         int t = soonest(r);
         return (t == 0 ? Component.translatable("concord.screen.farm.eta_ready")
+                : t == FarmViewPayload.Growth.GROWING ? Component.translatable("concord.screen.farm.eta_growing")
                 : t < 0 ? Component.translatable("concord.screen.farm.eta_dark")
                 : Component.translatable("concord.screen.farm.eta", minutes(t))).getString();
     }

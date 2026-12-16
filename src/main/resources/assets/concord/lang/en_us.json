@@ -343,6 +343,7 @@
   "concord.screen.farm.eta": "next ~%s",
   "concord.screen.farm.eta_ready": "ready",
   "concord.screen.farm.eta_dark": "too dark to grow",
+  "concord.screen.farm.eta_growing": "growing",
   "concord.screen.farm.yield": "per harvest: %s",
   "concord.screen.farm.no_room": "The stockpiles won't take this harvest",
   "concord.screen.farm.no_fields": "No plots yet.",
