@@ -114,6 +114,7 @@ public final class ConcordNetwork {
                         case "mine" -> dev.concord.block.MineBlock.sendView(player, level, payload.pos(), true);
                         case "forest" -> dev.concord.block.ForesterLodgeBlock.sendView(player, level, payload.pos(), true);
                         case "clamp" -> dev.concord.block.ClampStakeBlock.sendView(player, level, payload.pos(), true);
+                        case "pen" -> dev.concord.block.PenBlock.sendView(player, level, payload.pos(), true);
                         case "kiln" -> dev.concord.block.KilnCrownBlock.sendView(player, level, payload.pos(), true);
                         case "beehive" -> dev.concord.block.BeehiveOvenBlock.sendView(player, level, payload.pos(), true);
                         case "still" -> dev.concord.settlement.TarStills.send(player, level, payload.pos(), true);
@@ -368,6 +369,8 @@ public final class ConcordNetwork {
 
         registrar.playToClient(ForestViewPayload.TYPE, ForestViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openForest(payload)));
+        registrar.playToClient(PenViewPayload.TYPE, PenViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openPen(payload)));
         registrar.playToClient(ClampViewPayload.TYPE, ClampViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openClamp(payload)));
         registrar.playToClient(KilnViewPayload.TYPE, KilnViewPayload.STREAM_CODEC,

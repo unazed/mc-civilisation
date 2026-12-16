@@ -57,7 +57,10 @@ public final class StructureKinds {
     /** A tar still: its pot over a firebox or a heating wall, its worm, receivers and pitch bay beside it (sim/TarStill); worked by a stillman. */
     public static final StructureKind STILL = new StructureKind("still", dev.concord.block.TarStillBlock.class, StructureKind.of(),
             StructureKind.Room.NONE, Professions.STILLMAN, true, true);
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN, BEEHIVE, STILL);
+    /** A pen: open-air, the ground its fence encloses (sim/Husbandry), nothing marked. Nobody works it yet. */
+    public static final StructureKind PEN = new StructureKind("pen", dev.concord.block.PenBlock.class, StructureKind.of(),
+            StructureKind.Room.NONE, null, true, false);
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN, BEEHIVE, STILL, PEN);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

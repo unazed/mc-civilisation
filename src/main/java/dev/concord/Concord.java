@@ -80,6 +80,7 @@ public final class Concord {
             event.accept(ConcordRegistry.HOUSE_ITEM);
             event.accept(ConcordRegistry.FARM_ITEM);
             event.accept(ConcordRegistry.FORESTER_LODGE_ITEM);
+            event.accept(ConcordRegistry.PEN_ITEM);
             event.accept(ConcordRegistry.CLAMP_STAKE_ITEM);
             event.accept(ConcordRegistry.KILN_CROWN_ITEM);
             event.accept(ConcordRegistry.KILN_VENT_ITEM);

@@ -135,6 +135,7 @@ public final class Examples {
 
     private static List<Example> build() {
         List<Example> out = new ArrayList<>();
+        out.add(pen());
         out.add(clamp());
         out.add(kiln(3, 2));
         out.add(kiln(5, 3));
@@ -161,6 +162,24 @@ public final class Examples {
         out.add(tank());
         out.add(gasholder());
         return List.copyOf(out);
+    }
+
+    /** A pen: grass fenced right round with a gate, its block in the fence facing in. */
+    private static Example pen() {
+        B b = new B();
+        b.fill(0, -1, 0, 6, -1, 6, Blocks.GRASS_BLOCK.defaultBlockState());
+        for (int x = 0; x <= 6; x++) for (int z = 0; z <= 6; z++) {
+            if (x == 0 || x == 6 || z == 0 || z == 6) b.set(x, 0, z, Blocks.OAK_FENCE);
+        }
+        b.set(3, 0, 6, Blocks.OAK_FENCE_GATE);
+        b.set(0, 0, 3, of(ConcordRegistry.PEN).setValue(dev.concord.block.PenBlock.FACING, Direction.EAST));
+        BlockPos pen = b.at(0, 0, 3);
+        return b.done("pen", "5 × 5", ConcordRegistry.PEN.get(), (level, c) -> {
+            BlockPos at = c.offset(pen);
+            dev.concord.settlement.Pens.forget(level, at);
+            String st = dev.concord.settlement.Pens.state(level, at);
+            return st.equals("pen") ? null : st;
+        });
     }
 
     /** A clamp: logs round the stake on the ground, every face of them covered, the stake's top left open. */

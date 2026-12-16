@@ -47,6 +47,7 @@ public final class SettlementIntegrity {
                 Clamps.touched(sl, event.getPos());
                 Kilns.touched(sl, event.getPos());
                 Beehives.touched(sl, event.getPos());
+                Pens.touched(sl, event.getPos());
             }
         }
     }
@@ -69,6 +70,7 @@ public final class SettlementIntegrity {
                 Clamps.touched(sl, event.getPos());
                 Kilns.touched(sl, event.getPos());
                 Beehives.touched(sl, event.getPos());
+                Pens.touched(sl, event.getPos());
             }
         }
     }

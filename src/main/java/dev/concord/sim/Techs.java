@@ -150,6 +150,11 @@ public final class Techs {
             List.of(new Sample("minecraft:oak_sapling", 4), new Sample("minecraft:oak_log", 8)),
             List.of("concord:forester_lodge"));
 
+    /** Husbandry: the Pen, a fenced field of cows, sheep, pigs and chickens (as old as farming, and beside it). */
+    public static final Tech HUSBANDRY = new Tech("husbandry", List.of("agriculture"), 150,
+            List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:leather", 2)),
+            List.of("concord:pen"));
+
     /** Charcoal burning: the clamp, logs smouldered under earth for two or three days (after Forestry and Fire). */
     public static final Tech CHARCOAL = new Tech("charcoal_burning", List.of("forestry", "fire"), 150,
             List.of(new Sample("minecraft:oak_log", 8), new Sample("minecraft:dirt", 8)),
@@ -191,7 +196,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, CHARCOAL, KILNS, COKE_OVENS, BY_PRODUCT, TAR_DISTILLING, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, HUSBANDRY, CHARCOAL, KILNS, COKE_OVENS, BY_PRODUCT, TAR_DISTILLING, TIMEKEEPING);
 
     /**
      * The ages the web is shown in, a tab each (the owner's call, 2026-12-06): labels by what does the

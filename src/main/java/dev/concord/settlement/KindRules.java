@@ -51,7 +51,8 @@ public record KindRules(Freight freight, Crew crew, Standing standing, Marks mar
             Map.entry(StructureKinds.CLAMP, new KindRules(Clamps.FREIGHT, Crew.ONE, Buildings.CLAMP, Marks.NONE, Clamps.CHARGE)),
             Map.entry(StructureKinds.KILN, new KindRules(Kilns.FREIGHT, Crew.ONE, Buildings.KILN, Marks.NONE, Kilns.CHARGE)),
             Map.entry(StructureKinds.BEEHIVE, new KindRules(Beehives.FREIGHT, Crew.ONE, Buildings.BEEHIVE, Marks.NONE, Beehives.CHARGE)),
-            Map.entry(StructureKinds.STILL, new KindRules(TarStills.FREIGHT, Crew.STILL, Buildings.STILL, Marks.NONE, null)));
+            Map.entry(StructureKinds.STILL, new KindRules(TarStills.FREIGHT, Crew.STILL, Buildings.STILL, Marks.NONE, null)),
+            Map.entry(StructureKinds.PEN, new KindRules(Freight.NONE, null, Pens.STANDING, Marks.NONE, null)));
 
     static {
         for (StructureKind k : StructureKinds.ALL) if (!BY.containsKey(k)) throw new IllegalStateException("no rules for the kind " + k.id());

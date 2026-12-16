@@ -225,6 +225,14 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .pushReaction(PushReaction.BLOCK)));
 
+    /** A pen's block, its controller: the ground its fence encloses is the pen (husbandry). */
+    public static final DeferredBlock<dev.concord.block.PenBlock> PEN = BLOCKS.register("pen",
+            () -> new dev.concord.block.PenBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .pushReaction(PushReaction.BLOCK)));
+
     /** A charcoal clamp's stake, its controller (charcoal burning). */
     public static final DeferredBlock<dev.concord.block.ClampStakeBlock> CLAMP_STAKE = BLOCKS.register("clamp_stake",
             () -> new dev.concord.block.ClampStakeBlock(BlockBehaviour.Properties.of()
@@ -575,6 +583,7 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<BlockItem> FORESTER_LODGE_ITEM = ITEMS.registerSimpleBlockItem("forester_lodge", FORESTER_LODGE);
     public static final DeferredItem<BlockItem> CLAMP_STAKE_ITEM = ITEMS.registerSimpleBlockItem("clamp_stake", CLAMP_STAKE);
+    public static final DeferredItem<BlockItem> PEN_ITEM = ITEMS.registerSimpleBlockItem("pen", PEN);
     public static final DeferredItem<BlockItem> KILN_CROWN_ITEM = ITEMS.registerSimpleBlockItem("kiln_crown", KILN_CROWN);
     public static final DeferredItem<BlockItem> KILN_VENT_ITEM = ITEMS.registerSimpleBlockItem("kiln_vent", KILN_VENT);
     public static final DeferredItem<BlockItem> BEEHIVE_OVEN_ITEM = ITEMS.registerSimpleBlockItem("beehive_oven", BEEHIVE_OVEN);
@@ -764,6 +773,7 @@ public final class ConcordRegistry {
                         out.accept(HOUSE_ITEM);
                         out.accept(FARM_ITEM);
                         out.accept(FORESTER_LODGE_ITEM);
+                        out.accept(PEN_ITEM);
                         out.accept(CLAMP_STAKE_ITEM);
                         out.accept(KILN_CROWN_ITEM);
                         out.accept(KILN_VENT_ITEM);

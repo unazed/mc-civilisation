@@ -88,6 +88,7 @@ for a system before working on it**, and keep it up to date as you change that s
 | `economy.md` | hunger, value, pay, births, walking; the pure modules and golden traces; forecasts, sweeps, the chains page |
 | `farming.md` | farms, soil water and irrigation, channels, humidity, flat worlds, seasons (Serene Seasons, if present) |
 | `forestry.md` | the forester's lodge, stands, felling, coppice stools, the forester |
+| `livestock.md` | the pen (what its fence encloses), its herd; the herder and what animals give, to come |
 | `logistics.md` | links, per-good rules, hauling, the Logistics page |
 | `workshops.md` | structure kinds, machines, recipes, the workshop, grouped imports, work skills |
 | `mining.md` | deposits, the mine, the prospector's pick, deciphering, minerals |

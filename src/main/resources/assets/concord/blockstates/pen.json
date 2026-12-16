@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "concord:block/pen" },
+    "facing=east": { "model": "concord:block/pen", "y": 90 },
+    "facing=south": { "model": "concord:block/pen", "y": 180 },
+    "facing=west": { "model": "concord:block/pen", "y": 270 }
+  }
+}

@@ -157,6 +157,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openPen(dev.concord.network.PenViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof PenScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("pen", payload.pos())) {
+            mc.setScreen(new PenScreen(payload));
+        }
+    }
+
     public static void openClamp(dev.concord.network.ClampViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof ClampScreen open && open.pos().equals(payload.pos())) {

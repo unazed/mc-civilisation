@@ -60,6 +60,8 @@ public final class Construction {
                     new Cost("minecraft:composter", 1))),
             new Recipe("concord:forester_lodge", List.of(new Cost("#minecraft:logs", 6), new Cost("#minecraft:axes", 1),
                     new Cost("minecraft:oak_sapling", 4))),
+            new Recipe("concord:pen", List.of(new Cost("#minecraft:planks", 4), new Cost("#minecraft:wooden_fences", 4),
+                    new Cost("minecraft:hay_block", 1))),
             new Recipe("concord:clamp_stake", List.of(new Cost("#minecraft:logs", 2), new Cost("#minecraft:shovels", 1))),
             new Recipe("concord:kiln_crown", List.of(new Cost("minecraft:bricks", 6), new Cost("minecraft:iron_ingot", 1))),
             new Recipe("concord:kiln_vent", List.of(new Cost("minecraft:bricks", 1), new Cost("minecraft:iron_nugget", 3))),
@@ -195,7 +197,7 @@ public final class Construction {
     }
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
-            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:tar_still", "concord:still_worm", "concord:still_receiver", "concord:pitch_bay", "concord:granary", "concord:workshop", "concord:mine"),
+            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:pen", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:tar_still", "concord:still_worm", "concord:still_receiver", "concord:pitch_bay", "concord:granary", "concord:workshop", "concord:mine"),
             "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery", "concord:washing_table"),
             "heat", List.of("concord:firebox", "concord:gas_burner", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),
