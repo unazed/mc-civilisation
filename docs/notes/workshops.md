@@ -117,6 +117,12 @@ the only class naming the mod's.
   item and has nowhere for what's cut, so both sides are kept in a larder like the pot's (up to 32 to
   cut). The work has no skill of its own yet (it counts as carrying). Game test:
   `WorkshopTests.aWorkshopCutsPaniclesAtACuttingBoard`.
+- **The skillet** (`FarmersDelight.Skillet`) fries the campfire's recipes (the mod's rule), one thing
+  in and one out, heat for the time the skillet takes at `SKILLET_WATTS`. It holds one stack and
+  throws each thing it's fried out beside it, so both sides are kept in a larder: up to 16 to fry, a
+  stack put on when it's bare and over a fire, and what's thrown caught as it's thrown
+  (`plated`, on the item joining the level, only for a skillet a workshop has on a recipe). Game
+  test: `WorkshopTests.aWorkshopFriesBeefInASkillet`.
 - **A machine left to itself goes on with what it holds** (`Workshops.begun`): one that could run
   several recipes and holds all the inputs of one is on that one, since what's "to be had" in the
   stockpiles stops counting the moment it's all been fetched (a board fetched six panicles, cut
@@ -132,9 +138,7 @@ the only class naming the mod's.
   already before the others (so it doesn't change over the last of something). The recipe keeps
   its id; only its inputs differ. There's no allow list for these (nothing's vetoed): not grouped imports.
 - Game tests: `WorkshopTests.aWorkshopCooksBrothInAPotWithWhatThereIs` (bone broth written with glow
-  berries, made with mushrooms), `…CutsPaniclesAtACuttingBoard`. The broth's test wants a fourth
-  barrel: an emptied container stays kept for its good, and what no container has room for is
-  thrown away (four broths went that way before it had one).
+  berries, made with mushrooms), `…CutsPaniclesAtACuttingBoard`, `…FriesBeefInASkillet`.
 - Not built: an allow list for an ingredient's alternatives; recipes whose ingredient leaves a
   bucket (milk: nothing here gives milk yet); a cooking skill.
 

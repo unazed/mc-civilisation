@@ -173,6 +173,36 @@ public final class WorkshopTests {
         }).then(() -> y.log("cooked: %d broth, %d bowls left", broth.getAsInt(), y.stocked(Items.BOWL))));
     }
 
+    /**
+     * Farmer's Delight's skillet over a burning firebox in the workshop, four raw beef stocked: fetched,
+     * kept beside the skillet, fried by the mod over the fire, and four steaks carried back (none
+     * thrown on the floor, as the mod throws what it's fried).
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_skillet", timeoutTicks = 4200)
+    public static void aWorkshopFriesBeefInASkillet(GameTestHelper helper) {
+        var skillet = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "skillet");
+        if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(skillet)) {
+            helper.succeed();
+            return;
+        }
+        Shop w = shop(helper, true, "shop skillet, body", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        dev.concord.block.FireboxBlockEntity fire = Build.firebox(helper, QUERN, Items.OAK_PLANKS, 32);
+        helper.setBlock(QUERN.above(), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(skillet));
+        Workshops.changed();
+        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(QUERN.above()), "minecraft:cooked_beef_from_campfire_cooking");
+        y.stock(Items.BEEF, 4);
+        y.run(until("fried and stocked", 4000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            boolean done = y.stocked(Items.COOKED_BEEF) == 4 && y.stocked(Items.BEEF) == 0 && y.hands(w.v()).carriedCount() == 0;
+            return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d beef %d steak, skillet %s, fire lit %s, %s holds %s, status %s",
+                    y.stocked(Items.BEEF), y.stocked(Items.COOKED_BEEF), dev.concord.structure.Machine.at(y.level, y.abs(QUERN.above())).holds(),
+                    fire.getBlockState().getValue(dev.concord.block.FireboxBlock.LIT), w.v().name(), y.hands(w.v()).carried(), Workshops.status(w.v().id()));
+        }).then(() -> y.log("fried: %d steak", y.stocked(Items.COOKED_BEEF))));
+    }
+
     // ---- water by the pail ----
 
     /**

@@ -16,6 +16,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import vectorwing.farmersdelight.common.block.entity.CookingPotBlockEntity;
+import vectorwing.farmersdelight.common.block.entity.SkilletBlockEntity;
 import vectorwing.farmersdelight.common.block.entity.CuttingBoardBlockEntity;
 import vectorwing.farmersdelight.common.crafting.CookingPotRecipe;
 import vectorwing.farmersdelight.common.crafting.CuttingBoardRecipe;
@@ -48,6 +49,11 @@ final class FarmersDelight {
     /** The heat a pot over a fire is counted as taking (W): a recipe's effort is its cooking time at this. */
     static final double POT_WATTS = 2000;
     static final String BOARD = "farmersdelight:cutting_board";
+    static final String SKILLET = "farmersdelight:skillet";
+    /** The heat a skillet over a fire is counted as taking (W). */
+    static final double SKILLET_WATTS = 1000;
+    /** What a skillet is stocked with to fry. */
+    private static final int TO_FRY = 16;
     /** Cutting one thing up: hours of standard work. */
     private static final double CUT_HOURS = 0.01;
     /** What a board is stocked with to cut. */
@@ -78,17 +84,37 @@ final class FarmersDelight {
             ON.clear();
             CUTTING.clear();
         });
+        bus.addListener(FarmersDelight::plated);
         // A pot or board broken drops what was kept beside it (its own contents are the mod's to drop).
         bus.addListener(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent.class, e -> {
             if (!(e.getLevel() instanceof Level level) || level.isClientSide) return;
             net.minecraft.world.level.block.entity.BlockEntity station = level.getBlockEntity(e.getPos());
-            if (!(station instanceof CookingPotBlockEntity || station instanceof CuttingBoardBlockEntity) || !station.hasData(ConcordRegistry.LARDER)) return;
+            if (!(station instanceof CookingPotBlockEntity || station instanceof CuttingBoardBlockEntity || station instanceof SkilletBlockEntity)
+                    || !station.hasData(ConcordRegistry.LARDER)) return;
             ItemStackHandler larder = station.getData(ConcordRegistry.LARDER);
             for (int i = 0; i < larder.getSlots(); i++) {
                 Containers.dropItemStack(level, e.getPos().getX(), e.getPos().getY(), e.getPos().getZ(), larder.getStackInSlot(i));
                 larder.setStackInSlot(i, ItemStack.EMPTY);
             }
         });
+    }
+
+    /**
+     * A workshop's skillet throws each thing it's fried out beside it (the mod's way: it has nowhere
+     * to keep it): that goes into its larder instead, as it's thrown. One no workshop has on a recipe
+     * is left to the mod.
+     */
+    private static void plated(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+        if (ON.isEmpty() || e.loadedFromDisk() || e.getLevel().isClientSide || !(e.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity thrown)) return;
+        BlockPos pos = thrown.blockPosition();
+        Recipe r = ON.get(GlobalPos.of(e.getLevel().dimension(), pos));
+        if (r == null || r.outputs().isEmpty() || !(e.getLevel().getBlockEntity(pos) instanceof SkilletBlockEntity skillet)) return;
+        ItemStack fried = thrown.getItem();
+        if (!id(fried).equals(r.outputs().get(0).item())) return;
+        ItemStack left = ItemHandlerHelper.insertItemStacked(skillet.getData(ConcordRegistry.LARDER), fried.copy(), false);
+        skillet.setChanged();
+        if (left.isEmpty()) e.setCanceled(true);
+        else thrown.setItem(left);
     }
 
     private static String id(ItemStack stack) {
@@ -178,6 +204,27 @@ final class FarmersDelight {
                     new Recipe.Effort(Recipe.Kind.HEAT, Math.max(1, r.getCookTime()) / 20.0 * POT_WATTS, 100)));
         }
         out.addAll(cutting(server));
+        out.addAll(frying(server));
+        return out;
+    }
+
+    /**
+     * What a skillet fries, as Concord's: the campfire's recipes (the mod's rule), one thing in and
+     * one out, heat for the time the skillet takes over it at {@link #SKILLET_WATTS}.
+     */
+    private static List<Recipe> frying(MinecraftServer server) {
+        List<Recipe> out = new ArrayList<>();
+        for (RecipeHolder<net.minecraft.world.item.crafting.CampfireCookingRecipe> h : server.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CAMPFIRE_COOKING)) {
+            net.minecraft.world.item.crafting.CampfireCookingRecipe r = h.value();
+            ItemStack result = r.getResultItem(server.registryAccess());
+            if (result.isEmpty() || r.getIngredients().size() != 1) continue;
+            ItemStack in = pick(r.getIngredients().get(0));
+            if (in.isEmpty() || in.hasCraftingRemainingItem() || id(in).equals(id(result))) continue;
+            either(h.id().toString(), r.getIngredients().get(0), id(in));
+            int ticks = Math.max(1, vectorwing.farmersdelight.common.block.SkilletBlock.getSkilletCookingTime(r.getCookingTime(), 0));
+            out.add(new Recipe(h.id().toString(), SKILLET, List.of(new Recipe.Stack(id(in), 1)), List.of(new Recipe.Stack(id(result), result.getCount())),
+                    new Recipe.Effort(Recipe.Kind.HEAT, ticks / 20.0 * SKILLET_WATTS, 100)));
+        }
         return out;
     }
 
@@ -211,6 +258,7 @@ final class FarmersDelight {
         GlobalPos at = GlobalPos.of(level.dimension(), pos.immutable());
         if (level.getBlockEntity(pos) instanceof CookingPotBlockEntity pot) return new Pot(pot, at);
         if (level.getBlockEntity(pos) instanceof CuttingBoardBlockEntity board) return new Board(board, at);
+        if (level.getBlockEntity(pos) instanceof SkilletBlockEntity skillet) return new Skillet(skillet, at);
         return null;
     }
 
@@ -368,6 +416,96 @@ final class FarmersDelight {
             board.spawnCuttingParticles(level, pos, taken);
             level.playSound(null, pos, net.minecraft.sounds.SoundEvents.WOOD_HIT, net.minecraft.sounds.SoundSource.BLOCKS, 0.5f, 1.2f);
             board.setChanged();
+        }
+    }
+
+    /**
+     * A skillet as a workshop's machine: what's to fry and what's fried are kept in its larder (it
+     * holds one stack and throws what it's fried out: {@link #plated}); over a fire, a stack of its
+     * recipe's goes on when it's bare, and the mod fries it.
+     */
+    private static final class Skillet implements Machine {
+        private final SkilletBlockEntity skillet;
+        private final GlobalPos at;
+        private final ItemStackHandler larder;
+
+        Skillet(SkilletBlockEntity skillet, GlobalPos at) {
+            this.skillet = skillet;
+            this.at = at;
+            this.larder = skillet.getData(ConcordRegistry.LARDER);
+            feed();
+        }
+
+        @Override
+        public void recipe(Recipe r) {
+            if (r == null) ON.remove(at);
+            else ON.put(at, r);
+        }
+
+        private void feed() {
+            Recipe r = ON.get(at);
+            if (r == null || r.inputs().isEmpty() || skillet.hasStoredStack() || !skillet.isHeated()
+                    || skillet.getBlockState().getValue(vectorwing.farmersdelight.common.block.SkilletBlock.WATERLOGGED)) return;
+            ItemStack on = draw(larder, r.inputs().get(0).item(), TO_FRY);
+            if (on.isEmpty()) return;
+            ItemStack left = skillet.addItemToCook(on, null);
+            if (!left.isEmpty()) ItemHandlerHelper.insertItemStacked(larder, left, false);
+            skillet.setChanged();
+        }
+
+        @Override
+        public Map<String, Integer> holds() {
+            Map<String, Integer> out = new LinkedHashMap<>();
+            for (int i = 0; i < larder.getSlots(); i++) {
+                ItemStack s = larder.getStackInSlot(i);
+                if (!s.isEmpty()) out.merge(id(s), s.getCount(), Integer::sum);
+            }
+            ItemStack on = skillet.getStoredStack();
+            if (!on.isEmpty()) out.merge(id(on), on.getCount(), Integer::sum);
+            return out;
+        }
+
+        @Override
+        public int room(String item) {
+            Recipe r = ON.get(at);
+            if (r == null || r.takes(item) <= 0) return 0;
+            ItemStack on = skillet.getStoredStack();
+            int want = TO_FRY - kept(larder, item) - (!on.isEmpty() && id(on).equals(item) ? on.getCount() : 0);
+            if (want <= 0) return 0;
+            ItemStack left = ItemHandlerHelper.insertItemStacked(larder, new ItemStack(dev.concord.settlement.Planting.item(item), want), true);
+            return want - left.getCount();
+        }
+
+        @Override
+        public int put(ItemStack stack) {
+            if (stack.isEmpty()) return 0;
+            int n = Math.min(stack.getCount(), room(id(stack)));
+            if (n <= 0) return 0;
+            ItemStack left = ItemHandlerHelper.insertItemStacked(larder, stack.copyWithCount(n), false);
+            skillet.setChanged();
+            feed();
+            return n - left.getCount();
+        }
+
+        /** What it's fried, or something kept that its recipe no longer takes. */
+        @Override
+        public ItemStack take(String item, int n) {
+            Recipe r = ON.get(at);
+            if (n <= 0 || r != null && r.takes(item) > 0) return ItemStack.EMPTY;
+            ItemStack out = draw(larder, item, n);
+            if (!out.isEmpty()) skillet.setChanged();
+            return out;
+        }
+
+        @Override
+        public int size() {
+            return 64;
+        }
+
+        /** Over a fire it takes its heat; over none, nothing. */
+        @Override
+        public double drive() {
+            return skillet.isHeated() ? SKILLET_WATTS : 0;
         }
     }
 
