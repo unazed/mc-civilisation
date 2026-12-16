@@ -69,6 +69,9 @@ public final class WalkTests {
         }
         helper.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.EAST));
+        // Two cows by the gate, free to wander: they're shooed back from it while it's open.
+        List<net.minecraft.world.entity.animal.Cow> cows = List.of(helper.spawn(net.minecraft.world.entity.EntityType.COW, 5.5f, 0f, 9.5f),
+                helper.spawn(net.minecraft.world.entity.EntityType.COW, 5.5f, 0f, 11.5f));
         ConcordVillager body = helper.spawn(ConcordRegistry.VILLAGER.get(), 2.5f, 0f, 10.5f);
         Access.Destination to = new Access.Destination(helper.absolutePos(spot), List.of(helper.absolutePos(spot)), List.of(helper.absolutePos(spot)));
         helper.onEachTick(() -> {
@@ -79,6 +82,12 @@ public final class WalkTests {
         helper.succeedWhen(() -> {
             if (!body.blockPosition().equals(helper.absolutePos(spot))) helper.fail("the villager is at " + body.position() + ", not inside the fence");
             if (helper.getBlockState(gate).getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN)) helper.fail("the gate was left open");
+            BlockPos corner = helper.absolutePos(new BlockPos(5, 0, 9));
+            for (var cow : cows) {
+                if (cow.getBlockX() < corner.getX() || cow.getBlockX() > corner.getX() + 2 || cow.getBlockZ() < corner.getZ() || cow.getBlockZ() > corner.getZ() + 2) {
+                    helper.fail("a cow got out, to " + cow.position());
+                }
+            }
         });
     }
 }

@@ -251,16 +251,22 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
 
     /**
      * Fence gates on their way: a shut one is opened as they come to it, and the one they opened is
-     * shut once they're past it or have stopped (not while they stand in it), so a pen's animals
-     * don't follow them out. Vanilla's door goal only knows doors. A gate a player left open is left.
+     * shut once they're past it or have stopped, so a pen's animals don't follow them out. They
+     * don't stop in a gate (one who has walks on to the ground beside it), and while they hold one
+     * open they shoo animals back from it: none near it walks anywhere, and one at it is pushed off.
+     * Vanilla's door goal only knows doors. A gate a player left open is left.
      */
     private void gates() {
         net.minecraft.world.level.pathfinder.Path path = getNavigation().getPath();
         boolean walking = path != null && !path.isDone();
+        if (!walking && tickCount % 10 == 0 && level().getBlockState(blockPosition()).getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) {
+            walking = stepOff();
+        }
         if (gate != null && (gateDistSqr(gate) > 2.25 || !walking && !blockPosition().equals(gate))) {
             swing(gate, false);
             gate = null;
         }
+        if (gate != null) shoo(gate);
         if (!walking) return;
         for (int i = Math.max(0, path.getNextNodeIndex() - 1); i < Math.min(path.getNodeCount(), path.getNextNodeIndex() + 2); i++) {
             net.minecraft.core.BlockPos at = path.getNodePos(i);
@@ -271,6 +277,36 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
             swing(at, true);
             gate = at.immutable();
             return;
+        }
+    }
+
+    /** Stopped in a gate: on to the ground beside it, the side they're facing first. */
+    private boolean stepOff() {
+        net.minecraft.core.BlockPos here = blockPosition();
+        net.minecraft.core.Direction facing = getDirection();
+        for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[]{facing, facing.getOpposite(), facing.getClockWise(), facing.getCounterClockWise()}) {
+            net.minecraft.core.BlockPos to = here.relative(d);
+            if (dev.concord.settlement.Access.standable(level(), to) && getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.6)) return true;
+        }
+        return false;
+    }
+
+    /** How near an open gate an animal is kept still, and how near it's pushed back from it. */
+    private static final double SHOO = 3.0, PUSH = 1.5;
+
+    private void shoo(net.minecraft.core.BlockPos at) {
+        double cx = at.getX() + 0.5, cz = at.getZ() + 0.5;
+        for (net.minecraft.world.entity.animal.Animal a : level().getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                new net.minecraft.world.phys.AABB(at).inflate(SHOO, 1, SHOO))) {
+            a.getNavigation().stop();
+            double dx = a.getX() - cx, dz = a.getZ() - cz, far = Math.sqrt(dx * dx + dz * dz);
+            if (far >= PUSH) continue;
+            if (far < 0.05) { // right in it: away from whoever's coming through
+                dx = cx - getX();
+                dz = cz - getZ();
+                far = Math.max(0.05, Math.sqrt(dx * dx + dz * dz));
+            }
+            a.push(dx / far * 0.15, 0, dz / far * 0.15);
         }
     }
 

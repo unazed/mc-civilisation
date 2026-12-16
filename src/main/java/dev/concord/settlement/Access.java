@@ -85,8 +85,9 @@ public final class Access {
         return spots.isEmpty() ? null : new Destination(key.immutable(), List.copyOf(blocks), List.copyOf(spots));
     }
 
+    /** Somewhere to stand and work from. Never in a fence gate, open or shut: whoever stands in one holds it open. */
     public static boolean standable(Level level, BlockPos c) {
-        return underfoot(level, c)
+        return !(level.getBlockState(c).getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) && underfoot(level, c)
                 && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty()
                 && level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP);
     }
