@@ -75,6 +75,13 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         }
 
         @Override
+        protected net.minecraft.world.level.pathfinder.PathFinder createPathFinder(int maxVisitedNodes) {
+            nodeEvaluator = new Headroom();
+            nodeEvaluator.setCanPassDoors(true);
+            return new net.minecraft.world.level.pathfinder.PathFinder(nodeEvaluator, maxVisitedNodes);
+        }
+
+        @Override
         public boolean shouldRecomputePath(net.minecraft.core.BlockPos pos) {
             if (net.minecraft.world.level.block.DoorBlock.isWoodenDoor(level, pos)) return false;
             return super.shouldRecomputePath(pos);
@@ -134,6 +141,39 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
             hasDelayedRecomputation = false;
             net.minecraft.world.level.pathfinder.Path again = createPath(followed, 0);
             if (again != null && again.canReach()) path = again;
+        }
+    }
+
+    /**
+     * Vanilla's walking rules, and one it lacks: a cell with something low to step up onto (a carpet,
+     * a slab, a cutting board) is no way through when the ceiling leaves no room to stand on it.
+     * Vanilla asks only whether the two cells are free, so a mob 1.95 tall planned a path over a
+     * board on a counter under a ceiling two blocks up, and pushed at the board for good.
+     */
+    private static final class Headroom extends net.minecraft.world.level.pathfinder.WalkNodeEvaluator {
+        /** The most that's stepped up onto: taller things (fences, doors) are vanilla's to judge. */
+        private static final double STEP = 0.6;
+
+        @Override
+        public net.minecraft.world.level.pathfinder.PathType getPathType(net.minecraft.world.level.pathfinder.PathfindingContext context, int x, int y, int z) {
+            net.minecraft.world.level.pathfinder.PathType type = super.getPathType(context, x, y, z);
+            if (type == net.minecraft.world.level.pathfinder.PathType.BLOCKED || mob == null) return type;
+            net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos(x, y, z);
+            net.minecraft.world.level.block.state.BlockState state = context.getBlockState(pos);
+            if (state.isAir()) return type;
+            net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(context.level(), pos);
+            if (shape.isEmpty()) return type;
+            double top = shape.max(net.minecraft.core.Direction.Axis.Y);
+            if (top > STEP) return type;
+            double needed = top + mob.getBbHeight(); // above the cell's floor
+            for (int up = 1; up < needed; up++) {
+                pos.set(x, y + up, z);
+                net.minecraft.world.level.block.state.BlockState over = context.getBlockState(pos);
+                if (over.isAir()) continue;
+                net.minecraft.world.phys.shapes.VoxelShape s = over.getCollisionShape(context.level(), pos);
+                if (!s.isEmpty() && up + s.min(net.minecraft.core.Direction.Axis.Y) < needed) return net.minecraft.world.level.pathfinder.PathType.BLOCKED;
+            }
+            return type;
         }
     }
 

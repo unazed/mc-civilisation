@@ -145,3 +145,12 @@ setting off starts over a few ticks, not one. Something new that plans a path as
 - Villagers idle round the Town Hall, or round their farm by day while farming. They don't push or
   get pushed, and aren't hurt by crowding (vanilla's cramming: with the body cap over 24, a full
   Hall stacked them on one spot and killed them).
+
+## Headroom
+
+A villager's pathfinder (`ConcordVillager.Headroom`, set in its `Navigation`, so the stand-ins plan
+with it too) adds one rule to vanilla's: a cell with something low to step onto (up to 0.6: a carpet,
+a slab, a cutting board) is blocked when the ceiling leaves less than the villager's height above it.
+Vanilla asks only whether two cells are free. Found in play: a cutting board on a counter under a
+ceiling two blocks up; three villagers planned over it, pushed at it for good, never slept, and the
+farmer's patch halved with his fatigue. Game test: `WalkTests`.
