@@ -23,7 +23,7 @@ import java.util.Optional;
  */
 public class StockpileMenu extends AbstractContainerMenu {
     public static final int INV_X = 8;
-    public static final int INV_Y = 150;
+    public static final int INV_Y = 144;
     /** How often (ticks) an open stockpile is re-scanned, to catch hoppers and other players. */
     private static final int REFRESH_TICKS = 20;
 

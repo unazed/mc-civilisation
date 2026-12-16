@@ -34,10 +34,10 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
     private static final int COLS = 9;
     private static final int ROWS = 6;
     private static final int GRID_X = 8;
-    private static final int GRID_Y = 18;
+    private static final int GRID_Y = 22;
     private static final int BAR_X = 174;
     /** The tabs, standing on the panel's top edge. */
-    private static final int TAB_W = 62, TAB_H = 14, TAB_X = 6;
+    private static final int TAB_W = 62, TAB_H = 16, TAB_X = 6;
     /** A container's row: what it is and how full, then the slot for what it's kept for. */
     private static final int INFO_W = (COLS - 1) * 18;
     private static final int MOST_LINES = 10;
@@ -61,7 +61,7 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
     private Picker picker;
 
     /** The stockpile's name in the title: click to rename it. Until the server's view catches up, what was typed. */
-    private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(110).flat();
+    private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(84).flat(); // no wider than the room left of the search field
     private String typed;
 
     private String currentName() {
@@ -82,14 +82,18 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
         imageWidth = 194;
         imageHeight = StockpileMenu.INV_Y + 58 + 18 + 6;
         inventoryLabelY = StockpileMenu.INV_Y - 11;
+        titleLabelY = 8;
         ClientState.setStockpile(null);
     }
 
     @Override
     protected void init() {
         super.init();
-        search = new EditBox(font, leftPos + 96, topPos + 4, 90, 12, Component.translatable("concord.screen.stockpile.search"));
+        // No border of its own: its field is drawn in renderBg, so the words sit in from its edge.
+        search = new EditBox(font, leftPos + 102, topPos + 8, 80, 9, Component.translatable("concord.screen.stockpile.search"));
+        search.setBordered(false);
         search.setHint(Component.translatable("concord.screen.stockpile.search").withStyle(ChatFormatting.GRAY));
+        search.setTextColor(0xFFFFFF);
         search.setResponder(s -> scrollRow = 0);
         addRenderableWidget(search);
     }
@@ -171,6 +175,9 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
         for (int t = 0; t < 2; t++) if ((t == 1) != onContainers) tab(g, t, false); // the open one is drawn over the panel's edge
         panel(g, x, y, imageWidth, imageHeight);
         tab(g, onContainers ? 1 : 0, true);
+        // The search field: black, clear of the panel's top edge, ending where the scrollbar ends.
+        g.fill(x + 96, y + 5, x + BAR_X + 12, y + 19, search != null && search.isFocused() ? 0xFFFFFFFF : 0xFFA0A0A0);
+        g.fill(x + 97, y + 6, x + BAR_X + 11, y + 18, 0xFF000000);
         for (Slot s : menu.slots) {
             slotFrame(g, x + s.x - 1, y + s.y - 1);
         }

@@ -465,7 +465,7 @@ public class WorkshopScreen extends WorkedScreen {
         keepAt = null;
         hits.clear();
         if (n == null) {
-            g.drawString(font, Component.translatable("concord.screen.workshop.pick"), x, y, DIM);
+            dev.concord.client.ui.Page.wrapped(g, font, Component.translatable("concord.screen.workshop.pick"), x, y, r.w() - 4, DIM);
             return;
         }
         switch (n.kind()) {
