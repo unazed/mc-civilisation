@@ -31,11 +31,11 @@ public final class BeehiveTests {
     private static final BlockPos TOP = new BlockPos(3, 4, 3);
     private static final int MINUTES = 40;
 
-    /** Walls of brick round x, z 1–5, y 1–4; full coal beds on the chamber's floor; a door west at its floor; the top and its flue. */
+    /** Walls of firebrick round x, z 1–5, y 1–4; full coal beds on the chamber's floor; a door west at its floor; the top and its flue. */
     private static void build(GameTestHelper helper) {
         for (int x = 1; x <= 5; x++) for (int y = 1; y <= 4; y++) for (int z = 1; z <= 5; z++) {
             boolean inside = x >= 2 && x <= 4 && z >= 2 && z <= 4 && y >= 2 && y <= 3;
-            helper.setBlock(new BlockPos(x, y, z), !inside ? Blocks.BRICKS.defaultBlockState()
+            helper.setBlock(new BlockPos(x, y, z), !inside ? ConcordRegistry.FIREBRICKS.get().defaultBlockState()
                     : y == 2 ? ConcordRegistry.COAL_BED.get().defaultBlockState().setValue(CoalBedBlock.LAYERS, Coking.FULL) : Blocks.AIR.defaultBlockState());
         }
         helper.setBlock(new BlockPos(1, 3, 3), ConcordRegistry.BEEHIVE_DOOR.get().defaultBlockState().setValue(BeehiveDoorBlock.FACING, Direction.WEST));

@@ -107,8 +107,14 @@ public final class Kilns {
         }
         if (!st.getFluidState().isEmpty() || !st.isCollisionShapeFullBlock(level, at)) return Kiln.Cell.LEAK;
         if (st.isFlammable(level, at, Direction.from3DDataValue(side).getOpposite())) return Kiln.Cell.LEAK;
+        // Its walls and roof are masonry (the owner's rule: a kiln of dirt is a clamp); its floor is whatever ground it stands on.
+        if (Direction.from3DDataValue(side) != Direction.DOWN && !st.is(MASONRY)) return Kiln.Cell.LEAK;
         return Kiln.Cell.WALL;
     }
+
+    /** What a kiln's walls and roof can be built of: stone and brick (a block tag, so a pack can add its own). */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> MASONRY = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("concord", "masonry"));
 
     private static final dev.concord.sim.Timed<Kiln.Scan> SCANS = new dev.concord.sim.Timed<>(40);
     private static final Kiln.Scan NONE = new Kiln.Scan(List.of(), List.of(), List.of(), List.of(), 0, 0, false);

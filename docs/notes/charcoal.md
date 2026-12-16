@@ -63,10 +63,12 @@ Tended and Expect; Colliers; Sharing with Logistics.
 through the heat model, honest yield, a burn-at stepper the only control.
 
 - Built: a crown in the roof of a chamber up to 7 × 7 and 5 deep under it (100 cells at most),
-  walled in any full block that won't burn; a flue on the crown; kiln vents low in the walls, facing
-  out (set facing whoever places them, turned with the wrench; one the other way round is only
-  wall). Logs stacked inside are the charge. A gap (anything not full, a fluid, something that
-  burns) is a leak, outlined from the screen. Lit with flint and steel or a torch once it's sealed,
+  walled and roofed in masonry (the block tag `concord:masonry`: stone, brick, sandstone,
+  terracotta and the like, for a pack to add to; the owner's rule, since a kiln of dirt is a clamp),
+  on a floor of any full block that won't burn; a flue on the crown; kiln vents low in the walls,
+  facing out (set facing whoever places them, turned with the wrench; one the other way round is
+  only wall). Logs stacked inside are the charge. A gap (anything not full, a fluid, something that
+  burns, a wall that isn't masonry) is a leak, outlined from the screen. Lit with flint and steel or a torch once it's sealed,
   stacked and has a flue.
 - In the flue network the crown is where a firebox would be (`heat/FlueFire`, which the firebox
   implements too): its node held at the kiln's temperature, taking its volatiles, the burnt and the
@@ -124,7 +126,8 @@ Coke Ovens: Charcoal Kilns and Mining). The by-product oven is below.
   or back) fills its spray (200 L at most, `FluidPorts`: a sink with no pull of its own, so the
   water has to be pushed: a pump or a tank above). Open on a chamber over 525 °C (red heat), it glows
   (light 11). The top and the door are built of firebricks (fireclay smelted to a firebrick, four to
-  the block); the walls can be any full block that won't burn, firebricks the look of it.
+  the block), and so are its walls and roof (the block tag `concord:refractory`; the owner's rule:
+  anything else there is a leak, as a gap is); its floor is any full block that won't burn.
 - The heat body is the charge and the chamber's air; its walls are a body of their own beside it
   (`WALL_HEAT` 10 kJ/K a face, `WALL_LINK` 50 W/K to the chamber, `WALL_LOSS` 6 W/K to the air:
   softened from tonnes of brick, so they warm in a charge and hold it about a day). The chamber

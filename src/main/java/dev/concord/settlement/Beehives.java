@@ -121,8 +121,14 @@ public final class Beehives {
         }
         if (!st.getFluidState().isEmpty() || !st.isCollisionShapeFullBlock(level, at)) return Kiln.Cell.LEAK;
         if (st.isFlammable(level, at, Direction.from3DDataValue(side).getOpposite())) return Kiln.Cell.LEAK;
+        // Its walls and roof are firebrick (the owner's rule: coking heat is past what stone or common brick stands); its floor is the ground.
+        if (Direction.from3DDataValue(side) != Direction.DOWN && !st.is(REFRACTORY)) return Kiln.Cell.LEAK;
         return Kiln.Cell.WALL;
     }
+
+    /** What an oven's walls and roof can be built of: firebricks (a block tag, so a pack can add its own). */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> REFRACTORY = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("concord", "refractory"));
 
     private record Seen(Kiln.Scan scan, List<BlockPos> doors, List<BlockPos> offtakes, List<BlockPos> heaters) {
     }
