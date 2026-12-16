@@ -75,6 +75,11 @@ wander (`StrollGoal`: vanilla's, planned no further than the ten blocks it goes,
 vanilla's re-plan and the day's walking plan ask first and wait a tick when it's spent: a crowd
 setting off starts over a few ticks, not one. Something new that plans a path asks too.
 
+- **A villager can't be killed by hand** (the owner's rule, 2026-12-16): nothing a player does hurts one
+  (`ConcordVillager.isInvulnerableTo`: any damage whose source is a player), nor do berry bushes or cactus
+  (they work among them). Mobs, falls, fire and drowning still do. The debug tool takes one away:
+  sneak and hit (operators; it dies as from anything else, and the owner's told).
+
 ## Professions and jobs
 
 - `sim/Professions` (farmer, workshop, scholar, miner) is the one place each job's names and

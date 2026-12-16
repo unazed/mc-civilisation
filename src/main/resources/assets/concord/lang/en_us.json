@@ -117,6 +117,7 @@
   "concord.debug.tooltip.controller": "Right-click a controller: dump its data to chat and show its room, working space and containers",
   "concord.debug.tooltip.mob": "Right-click a mob: show its path live (again to stop)",
   "concord.debug.tooltip.villager": "Shift + right-click a villager: edit it",
+  "concord.debug.tooltip.remove": "Shift + hit a villager: remove it for good",
   "concord.ui.yes": "yes",
   "concord.ui.no": "no",
   "concord.screen.villager_debug.title": "Edit villager",

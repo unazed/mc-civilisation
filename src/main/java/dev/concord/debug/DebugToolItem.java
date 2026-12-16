@@ -20,7 +20,8 @@ import java.util.List;
 /**
  * For development: right-click a controller to dump its data to chat and outline its room,
  * working space and containers for a few seconds; right-click a mob to watch its path live
- * (again to stop). Only works for operators, so it's safe to leave in.
+ * (again to stop); sneak and hit a villager to take it away for good (nothing else a player does
+ * can kill one). Only works for operators, so it's safe to leave in.
  */
 public class DebugToolItem extends Item {
     public DebugToolItem(Properties properties) {
@@ -55,6 +56,7 @@ public class DebugToolItem extends Item {
      * so right-clicking a villager tracks it instead of opening trades.
      */
     public static void register(IEventBus bus) {
+        registerRemoval(bus);
         bus.addListener(PlayerInteractEvent.EntityInteract.class, e -> {
             if (!(e.getItemStack().getItem() instanceof DebugToolItem) || !(e.getTarget() instanceof Mob mob)) {
                 return;
@@ -71,10 +73,23 @@ public class DebugToolItem extends Item {
         });
     }
 
+    /** Sneak and hit a villager with the tool: it's gone, as if it had died (its settlement's owner is told). */
+    private static void registerRemoval(IEventBus bus) {
+        bus.addListener(net.neoforged.neoforge.event.entity.player.AttackEntityEvent.class, e -> {
+            if (!(e.getEntity().getMainHandItem().getItem() instanceof DebugToolItem)
+                    || !(e.getTarget() instanceof dev.concord.entity.ConcordVillager cv)) {
+                return;
+            }
+            e.setCanceled(true);
+            if (e.getEntity() instanceof ServerPlayer sp && sp.isShiftKeyDown() && allowed(sp)) cv.kill();
+        });
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("concord.debug.tooltip.controller").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("concord.debug.tooltip.mob").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("concord.debug.tooltip.villager").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("concord.debug.tooltip.remove").withStyle(ChatFormatting.GRAY));
     }
 }
