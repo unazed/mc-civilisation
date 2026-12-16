@@ -75,6 +75,11 @@ wander (`StrollGoal`: vanilla's, planned no further than the ten blocks it goes,
 vanilla's re-plan and the day's walking plan ask first and wait a tick when it's spent: a crowd
 setting off starts over a few ticks, not one. Something new that plans a path asks too.
 
+- **Fence gates are doors to them** (found at a pen, 2026-12-16): vanilla calls a shut gate a fence and its door goal
+  only knows doors, so no path went through one. `ConcordVillager.Headroom` plans through a shut gate as a wooden
+  door (bodies and the stand-in alike); a body opens the one ahead and shuts the one it opened once past it or
+  stopped (`ConcordVillager.gates`), so a pen's animals don't follow; a gate a player left open is left. A gate
+  swinging doesn't re-plan them (`Navigation.shouldRecomputePath`).
 - **A villager can't be killed by hand** (the owner's rule, 2026-12-16): nothing a player does hurts one
   (`ConcordVillager.isInvulnerableTo`: any damage whose source is a player), nor do berry bushes or cactus
   (they work among them). Mobs, falls, fire and drowning still do. The debug tool takes one away:

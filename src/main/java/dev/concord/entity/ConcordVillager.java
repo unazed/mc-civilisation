@@ -84,6 +84,7 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         @Override
         public boolean shouldRecomputePath(net.minecraft.core.BlockPos pos) {
             if (net.minecraft.world.level.block.DoorBlock.isWoodenDoor(level, pos)) return false;
+            if (level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) return false; // walked through either way, as a door
             return super.shouldRecomputePath(pos);
         }
 
@@ -161,6 +162,10 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
             net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos(x, y, z);
             net.minecraft.world.level.block.state.BlockState state = context.getBlockState(pos);
             if (state.isAir()) return type;
+            // A shut fence gate is a door to them (vanilla calls it a fence: no way through): they open it and shut it behind them (gates()).
+            if (type == net.minecraft.world.level.pathfinder.PathType.FENCE && state.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) {
+                return net.minecraft.world.level.pathfinder.PathType.DOOR_WOOD_CLOSED;
+            }
             net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(context.level(), pos);
             if (shape.isEmpty()) return type;
             double top = shape.max(net.minecraft.core.Direction.Axis.Y);
@@ -228,10 +233,52 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         return Optional.ofNullable(recordId);
     }
 
+    /** The fence gate they opened to walk through, shut again behind them (null: none). */
+    private net.minecraft.core.BlockPos gate;
+
+    private double gateDistSqr(net.minecraft.core.BlockPos at) {
+        double dx = getX() - (at.getX() + 0.5), dz = getZ() - (at.getZ() + 0.5);
+        return dx * dx + dz * dz;
+    }
+
+    private void swing(net.minecraft.core.BlockPos at, boolean open) {
+        net.minecraft.world.level.block.state.BlockState st = level().getBlockState(at);
+        if (!(st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) || st.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN) == open) return;
+        level().setBlock(at, st.setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, open), 10);
+        level().playSound(null, at, open ? net.minecraft.sounds.SoundEvents.FENCE_GATE_OPEN : net.minecraft.sounds.SoundEvents.FENCE_GATE_CLOSE,
+                net.minecraft.sounds.SoundSource.BLOCKS, 1f, 1f);
+    }
+
+    /**
+     * Fence gates on their way: a shut one is opened as they come to it, and the one they opened is
+     * shut once they're past it or have stopped (not while they stand in it), so a pen's animals
+     * don't follow them out. Vanilla's door goal only knows doors. A gate a player left open is left.
+     */
+    private void gates() {
+        net.minecraft.world.level.pathfinder.Path path = getNavigation().getPath();
+        boolean walking = path != null && !path.isDone();
+        if (gate != null && (gateDistSqr(gate) > 2.25 || !walking && !blockPosition().equals(gate))) {
+            swing(gate, false);
+            gate = null;
+        }
+        if (!walking) return;
+        for (int i = Math.max(0, path.getNextNodeIndex() - 1); i < Math.min(path.getNodeCount(), path.getNextNodeIndex() + 2); i++) {
+            net.minecraft.core.BlockPos at = path.getNodePos(i);
+            net.minecraft.world.level.block.state.BlockState st = level().getBlockState(at);
+            if (!(st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) || st.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN)) continue;
+            if (gateDistSqr(at) > 2.25) continue;
+            if (gate != null && !gate.equals(at)) swing(gate, false);
+            swing(at, true);
+            gate = at.immutable();
+            return;
+        }
+    }
+
     /** A body whose villager no longer exists, or that's been replaced, goes away. */
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        gates();
         // Asleep villagers (in a bed or lying rough) stay put, and wake once they've no reason to rest
         // even if the sleep goal somehow didn't end. (Not via isImmobile(): that skips the whole AI
         // step, so the goal could never wake them.)

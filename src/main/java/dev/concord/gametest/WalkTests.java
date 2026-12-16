@@ -55,4 +55,30 @@ public final class WalkTests {
             }
         });
     }
+
+    /**
+     * A fenced yard with a shut gate in it: a villager outside walks to a spot inside, opening the
+     * gate on the way and shutting it behind them. Vanilla calls a shut gate a fence and its door
+     * goal only knows doors, so no path went through one (found in play, at a pen).
+     */
+    @GameTest(template = Yard.TEMPLATE, timeoutTicks = 300)
+    public static void aVillagerWalksThroughAFenceGateAndShutsIt(GameTestHelper helper) {
+        BlockPos gate = new BlockPos(4, 0, 10), spot = new BlockPos(6, 0, 10);
+        for (int x = 4; x <= 8; x++) for (int z = 8; z <= 12; z++) {
+            if (x == 4 || x == 8 || z == 8 || z == 12) helper.setBlock(new BlockPos(x, 0, z), Blocks.OAK_FENCE);
+        }
+        helper.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.EAST));
+        ConcordVillager body = helper.spawn(ConcordRegistry.VILLAGER.get(), 2.5f, 0f, 10.5f);
+        Access.Destination to = new Access.Destination(helper.absolutePos(spot), List.of(helper.absolutePos(spot)), List.of(helper.absolutePos(spot)));
+        helper.onEachTick(() -> {
+            if (body.tickCount % 20 != 5 || !Access.canPlan(body) || body.blockPosition().equals(helper.absolutePos(spot))) return;
+            Path p = Access.path(body, to);
+            if (p != null) Access.go(body, p, 0.6);
+        });
+        helper.succeedWhen(() -> {
+            if (!body.blockPosition().equals(helper.absolutePos(spot))) helper.fail("the villager is at " + body.position() + ", not inside the fence");
+            if (helper.getBlockState(gate).getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN)) helper.fail("the gate was left open");
+        });
+    }
 }
