@@ -98,7 +98,8 @@ public abstract class WorkPlan {
             Professions.WORKSHOP, new Trade(WorkshopWork::new, Economy::workshopWork),
             Professions.FORESTER, new Trade(ForesterWork::new, Economy::forestWork),
             Professions.COLLIER, new Trade(CollierWork::new, Economy::clampWork),
-            Professions.STILLMAN, new Trade(StillmanWork::new, Economy::stillWork));
+            Professions.STILLMAN, new Trade(StillmanWork::new, Economy::stillWork),
+            Professions.HERDER, new Trade(HerderWork::new, Economy::penWork));
 
     /** The profession worked through a plan at a place (a loaded farm, mine or workshop), or null. */
     public static Professions.Profession plannedAt(ServerLevel level, BlockPos pos) {

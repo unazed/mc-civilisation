@@ -32,7 +32,9 @@ public final class Works {
     public static final Work DISTILLING = new Work("distilling", true);
     /** Ore dressing: raking crushed ore over a washing table. */
     public static final Work WASHING = new Work("washing", true);
-    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING);
+    /** Herding: keeping a pen's trough filled and its animals tended. */
+    public static final Work HERDING = new Work("herding", true);
+    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING, HERDING);
 
     public static Work of(String id) {
         for (Work w : ALL) if (w.id().equals(id)) return w;

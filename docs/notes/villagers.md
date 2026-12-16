@@ -22,7 +22,7 @@ Work at a structure is one machinery (`settlement/WorkPlan`), and a job is only 
   villager with no job and a load: they carry it in.
 - **A job is a list of duties** (`duties(Turn)`, the most pressing first; `FarmerWork`,
   `ForesterWork`, `MinerWork`, `CollierWork` (a list each for clamp, kiln and oven), `StillmanWork`,
-  `WorkshopWork`). A `Turn` is who, where they stand and their workplace. A duty is three things:
+  `HerderWork`, `WorkshopWork`). A `Turn` is who, where they stand and their workplace. A duty is three things:
   where it's done right now (null: not due), what's done there, and its name (the status). On
   shift a haul under way goes on, then the first duty that's due is gone to. The rest of the
   vocabulary, all in `WorkPlan`:

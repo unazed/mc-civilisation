@@ -1,7 +1,8 @@
 # Livestock
 
-`sim/Husbandry` (pure: the kinds kept, the pen's ground and its gaps), `settlement/Pens` (a pen in
-the world), `block/PenBlock`, `client/PenScreen`, `network/PenViewPayload`. The owner's design,
+`sim/Husbandry` (pure: the kinds kept, the pen's ground and its gaps, what they eat, the trough),
+`settlement/Pens` (a pen in the world), `settlement/HerderWork`, `block/PenBlock`, `client/PenScreen`,
+`network/PenViewPayload`; `gametest/PenTests`, `HerderTests`. The owner's design,
 2026-12-16: real animals (vanilla cows, sheep, pigs and chickens, any mix in one pen), lured in by
 hand; the pen adopts what's inside.
 
@@ -25,19 +26,49 @@ hand; the pen adopts what's inside.
   An open pen holds none.
 - Buildings: "N animals", "Its fence is open", "No ground in front of it".
 
+## Feeding (agreed with the owner, 2026-12-16)
+
+- A grown animal eats so many **feeds** a day (`Husbandry.Kind.appetite`): cow 4, sheep 2, pig 2,
+  chicken 1; a young one half. A feed is a block of grass grazed or one item of its fodder, which is
+  what it's bred with in vanilla: wheat (cows, sheep), carrots, potatoes or beetroot (pigs), seeds
+  (chickens).
+- Each settlement pass (`TickSchedule` "pens" → `Pens.feed`) the animals eat for the time since they
+  last did (`Husbandry.eat`, 600 ticks at most, so a pen out of sight isn't starved): **cows and
+  sheep graze first**, of the pen's grass blocks, then every kind takes the rest from the **trough**;
+  pigs and chickens only the trough. Each feed grazed turns a random grass block of its ground to
+  dirt (`ConcordData.Pen.grazed` carries the fraction); it grows back as grass does in vanilla, from
+  the grass beside it. With Serene Seasons nothing is grazed in winter (`Pens.winter`).
+- How well fed a kind is (`ConcordData.Pen.fed`, 0 to 1, new animals 1) follows what they're getting
+  over a quarter-day (`FED_OVER`): well at 0.8 and over, short, hungry under 0.4. Under well they're
+  to stop breeding and giving (steps to come); nothing dies of it.
+- The trough is in the pen's block (`ConcordData.Kept.pen`: fodder by item, saved in "pens"; it drops
+  when the block's broken). Animals with the same fodder share one share of it (`Husbandry.Trough`:
+  cows and sheep, the wheat); a share is kept at two days of what they eat, grazers too (it's what
+  they fall back on), and is low under one.
+
+## The herder
+
+- `Professions.HERDER` (work `Works.HERDING`; timetable block "pen", by day), one a pen while it has
+  animals (`Crew.PEN`; an empty pen isn't a workplace).
+- `HerderWork`'s duties: haul; **filling** when a share is low (blocked "no_fodder" if the stockpiles
+  it draws from hold none), an armful of 8 at a time, 40 ticks each less for skill, till nothing more
+  fits; else **tending** by the pen. As a collier's logs and a stillman's fuel, the fodder is drawn
+  from the stockpiles at the pen (`Pens.fill`): nothing is carried by hand.
+- Its imports (`Pens.FREIGHT`) are the fodder of the kinds it holds now, so a draw link's goods can
+  only be chosen once animals are in.
+- Without a herder grazers still graze; nobody fills the trough.
+
 ## The screen
 
-`WorkedScreen`: a problem line while it's open (Show gaps, beside Done, outlines them), and a Herd
-tab: its ground, and a row a kind it holds (grown, young). Nobody works it yet, so no Workers or
-Distribution tab.
+`WorkedScreen`: a problem line (its fence is open: Show gaps, beside Done, outlines them; or its
+trough is low and nothing's in stock for it), a Herd tab (Pasture: how much of its ground is grass;
+Trough: what it holds and what it's kept at; a row a kind: grown, young, Fed, with what it eats on
+hover) and Herders. It gives nothing yet, so no Distribution tab.
 
 ## To come (agreed with the owner, in this order)
 
-1. The herder: a job at the pen. Cows and sheep graze the pen's grass (eaten to dirt, it grows
-   back; not in winter with Serene Seasons) and top up from fodder; pigs and chickens are fed.
-   Underfed animals stop breeding and giving, and don't die. The screen gains Pasture, Fodder and Fed.
-2. Milk (a bucket that comes back), wool and eggs: Gives.
-3. Herd sizes: Keep (a stepper a kind, defaulting to what was lured in), breeding up to it, culling
+1. Milk (a bucket that comes back), wool and eggs: Gives.
+2. Herd sizes: Keep (a stepper a kind, defaulting to what was lured in), breeding up to it, culling
    over it for meat and leather (the oldest first, never the last breeding pair).
 - The worked or automatic switch moves from the tar still's own table into `WorkedScreen` when the
   pen wants it.

@@ -42,6 +42,9 @@ public interface Crew {
     /** A tar still: a stillman, unless it runs by itself. */
     Crew STILL = (level, data, at) -> TarStills.automatic(level, at) ? 0 : 1;
 
+    /** A pen: a herder while it has animals. */
+    Crew PEN = whileWanted((level, data, at) -> Pens.herd(level, at).isEmpty() ? 0 : 1);
+
     /** A kind's crew, or null: nobody works it. */
     static Crew of(StructureKind kind) {
         return KindRules.of(kind).crew();

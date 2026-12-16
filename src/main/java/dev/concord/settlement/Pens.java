@@ -5,7 +5,15 @@ import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.network.FarmViewPayload;
 import dev.concord.network.PenViewPayload;
+import dev.concord.data.EconomyData;
+import dev.concord.data.VillagerRecord;
+import dev.concord.network.StaffView;
 import dev.concord.sim.Husbandry;
+import dev.concord.sim.Professions;
+import dev.concord.sim.Techs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import dev.concord.sim.Timed;
 import dev.concord.structure.StructureKinds;
 import net.minecraft.core.BlockPos;
@@ -28,6 +36,9 @@ import java.util.Map;
  * Pens in the world (sim/Husbandry has the rules): the ground a pen's fence encloses, looked at
  * every five seconds at most or when a block near it changes, and the animals standing on it. A
  * pen adopts what's inside: nothing is tagged, an animal is the pen's while it's on its ground.
+ * Each pass its animals eat: the grazers its grass (a block goes to dirt for each feed, and grows
+ * back as grass does), then all of them from its trough, which is kept in the pen's block and
+ * filled by its herder from the stockpiles it draws from.
  */
 public final class Pens {
     private Pens() {
@@ -138,6 +149,206 @@ public final class Pens {
         return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
     }
 
+    /** A herd's heads by kind: {grown, young}. */
+    private static Map<Husbandry.Kind, int[]> heads(Map<Husbandry.Kind, List<Animal>> herd) {
+        Map<Husbandry.Kind, int[]> out = new LinkedHashMap<>();
+        herd.forEach((kind, animals) -> {
+            int young = 0;
+            for (Animal a : animals) if (a.isBaby()) young++;
+            out.put(kind, new int[]{animals.size() - young, young});
+        });
+        return out;
+    }
+
+    // ---- feeding ----
+
+    /** The longest a meal covers: a pen that was out of sight a while isn't starved for it. */
+    private static final int MOST_AWAY = 600;
+    /** A herder puts in so many at a time, each armful taking so long. */
+    public static final int ARMFUL = 8;
+    public static final double FILL_TICKS = 40;
+
+    /** Nothing's grazed in winter, where there are seasons. */
+    public static boolean winter(ServerLevel level) {
+        return dev.concord.compat.Seasons.present() && dev.concord.compat.Seasons.date(level).month() >= dev.concord.sim.Calendar.MONTHS * 3 / 4;
+    }
+
+    /** The grass a pen's ground is: the blocks stood on. */
+    public static List<BlockPos> grass(ServerLevel level, BlockPos pen) {
+        List<BlockPos> out = new ArrayList<>();
+        Seen seen = scan(level, pen);
+        if (!seen.pen().enclosed()) return out;
+        for (BlockPos g : seen.ground()) if (level.getBlockState(g.below()).is(Blocks.GRASS_BLOCK)) out.add(g.below());
+        return out;
+    }
+
+    /** A settlement's pens feed their animals (the settlement's pass: TickSchedule). */
+    public static void tick(ServerLevel level, ConcordData data, Settlement s) {
+        for (BlockPos pen : Structures.of(level, data, s, StructureKinds.PEN)) if (level.isLoaded(pen)) feed(level, data, pen);
+    }
+
+    /**
+     * The time since a pen's animals last ate: each kind eats (Husbandry.eat), the grazers the grass
+     * first, in the kinds' order; grass eaten turns blocks of it to dirt, one a feed.
+     */
+    public static void feed(ServerLevel level, ConcordData data, BlockPos pen) {
+        String dim = SettlementService.dimensionId(level);
+        Map<Husbandry.Kind, List<Animal>> herd = herd(level, pen);
+        if (herd.isEmpty() && data.penOf(dim, pen) == null) return;
+        ConcordData.Pen kept = data.pen(dim, pen);
+        long now = level.getGameTime();
+        double days = kept.ate == 0 ? 0 : Math.min(now - kept.ate, MOST_AWAY) / 24000.0;
+        kept.ate = now;
+        kept.fed.keySet().removeIf(id -> {
+            Husbandry.Kind k = Husbandry.byId(id);
+            return k == null || !herd.containsKey(k);
+        });
+        List<BlockPos> grass = winter(level) ? new ArrayList<>() : grass(level, pen);
+        double left = Math.max(0, grass.size() - kept.grazed);
+        for (Map.Entry<Husbandry.Kind, int[]> e : heads(herd).entrySet()) {
+            Husbandry.Kind kind = e.getKey();
+            double held = 0;
+            for (String f : kind.fodder()) held += kept.fodder.getOrDefault(f, 0.0);
+            Husbandry.Meal m = Husbandry.eat(kind, e.getValue()[0], e.getValue()[1], days, kept.fed.getOrDefault(kind.id(), 1.0), left, held);
+            left -= m.grass();
+            kept.grazed += m.grass();
+            double take = m.fodder();
+            for (String f : kind.fodder()) {
+                double has = kept.fodder.getOrDefault(f, 0.0), n = Math.min(has, take);
+                if (n <= 0) continue;
+                take -= n;
+                if (has - n < 1e-6) kept.fodder.remove(f);
+                else kept.fodder.put(f, has - n);
+            }
+            kept.fed.put(kind.id(), m.fed());
+        }
+        while (kept.grazed >= 1 && !grass.isEmpty()) {
+            level.setBlockAndUpdate(grass.remove(level.random.nextInt(grass.size())), Blocks.DIRT.defaultBlockState());
+            kept.grazed -= 1;
+        }
+        if (grass.isEmpty()) kept.grazed = 0;
+        data.penChanged();
+    }
+
+    // ---- the trough ----
+
+    private static Map<String, Double> held(ServerLevel level, ConcordData data, BlockPos pen) {
+        ConcordData.Pen kept = data.penOf(SettlementService.dimensionId(level), pen);
+        return kept == null ? Map.of() : kept.fodder;
+    }
+
+    /** The trough's shares for the animals it has now. */
+    public static List<Husbandry.Trough> troughs(ServerLevel level, ConcordData data, BlockPos pen) {
+        return Husbandry.troughs(heads(herd(level, pen)), held(level, data, pen));
+    }
+
+    /** Whether it's time to fill it: one of its shares is under a day. */
+    public static boolean low(ServerLevel level, ConcordData data, BlockPos pen) {
+        for (Husbandry.Trough t : troughs(level, data, pen)) if (t.low()) return true;
+        return false;
+    }
+
+    /** Whether it takes another item of something. */
+    public static boolean room(ServerLevel level, ConcordData data, BlockPos pen) {
+        for (Husbandry.Trough t : troughs(level, data, pen)) if (t.room() >= 1) return true;
+        return false;
+    }
+
+    /** Whether the stockpiles it draws from hold something it has room for. */
+    public static boolean stocked(ServerLevel level, ConcordData data, Settlement s, BlockPos pen) {
+        List<String> wanted = new ArrayList<>();
+        for (Husbandry.Trough t : troughs(level, data, pen)) if (t.room() >= 1) wanted.addAll(t.fodder());
+        return !Charge.stocked(level, data, s, pen, wanted).isEmpty();
+    }
+
+    /** An armful of fodder from the stockpiles into the trough, for the share that's shortest: false if there was none to be had. */
+    public static boolean fill(ServerLevel level, ConcordData data, Settlement s, BlockPos pen) {
+        List<Husbandry.Trough> shares = new ArrayList<>(troughs(level, data, pen));
+        shares.sort(java.util.Comparator.comparingDouble(t -> t.held() / t.daily()));
+        for (Husbandry.Trough t : shares) {
+            int want = (int) Math.min(ARMFUL, Math.floor(t.room()));
+            if (want <= 0) continue;
+            for (String f : t.fodder()) {
+                Item item = Planting.item(f);
+                if (item == null) continue;
+                for (Stockpile sp : Logistics.sources(level, data, s, pen, f)) {
+                    ItemStack taken = sp.extract(new ItemStack(item), want);
+                    if (taken.isEmpty()) continue;
+                    Economy.drew(level.getServer(), s, taken, taken.getCount(), EconomyData.USE);
+                    data.pen(SettlementService.dimensionId(level), pen).fodder.merge(f, (double) taken.getCount(), Double::sum);
+                    data.penChanged();
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** A pen's block is going: what was in its trough drops there. */
+    public static void spill(ServerLevel level, BlockPos pen) {
+        held(level, ConcordData.get(level.getServer()), pen).forEach((f, n) -> {
+            Item item = Planting.item(f);
+            if (item != null && n >= 1) net.minecraft.world.level.block.Block.popResource(level, pen, new ItemStack(item, (int) Math.floor(n)));
+        });
+    }
+
+    /** What a pen takes in (settlement/Freight): the fodder of the animals it has, short by what its trough has room for. */
+    public static final Freight FREIGHT = new Freight() {
+        @Override
+        public List<String> imports(ServerLevel level, ConcordData data, BlockPos at) {
+            List<String> out = new ArrayList<>();
+            for (Husbandry.Trough t : troughs(level, data, at)) for (String f : t.fodder()) if (!out.contains(f)) out.add(f);
+            return out;
+        }
+
+        @Override
+        public Map<String, Double> wants(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
+            Map<String, Double> out = new HashMap<>();
+            for (Husbandry.Trough t : troughs(level, data, at)) out.put(t.fodder().get(0), t.room());
+            return out;
+        }
+    };
+
+    // ---- its herder ----
+
+    /** Where a herder stands to work it: round its block, nearest first. */
+    public static Access.Destination destination(ServerLevel level, BlockPos pen) {
+        List<BlockPos> spots = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    BlockPos c = pen.offset(dx, dy, dz);
+                    if (Access.standable(level, c)) spots.add(c);
+                }
+            }
+        }
+        spots.sort(java.util.Comparator.comparingDouble(c -> c.distSqr(pen)));
+        return spots.isEmpty() ? null : new Access.Destination(pen.immutable(), List.of(pen.immutable()), List.copyOf(spots));
+    }
+
+    /** The pen a villager is working now, else the first they're down for, or null. */
+    public static BlockPos of(ServerLevel level, ConcordData data, VillagerRecord v) {
+        BlockPos now = Shifts.workingAt(level, v);
+        if (now != null && isPen(level, now)) return now;
+        for (BlockPos p : Shifts.placesOf(data, v)) if (isPen(level, p)) return p;
+        return null;
+    }
+
+    public static String status(ServerLevel level, VillagerRecord v, BlockPos pen) {
+        if (!pen.equals(Shifts.workingAt(level, v))) return "concord.herder.off_duty";
+        String s = WorkPlan.status(v.id());
+        return "concord.herder." + (s == null ? "waiting" : s);
+    }
+
+    public static StaffView.Worker worker(ServerLevel level, VillagerRecord v, BlockPos pen) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (ItemStack it : Logistics.carried(level, v)) counts.merge(Planting.id(it.getItem()), it.getCount(), Integer::sum);
+        List<FarmViewPayload.Held> held = new ArrayList<>();
+        counts.forEach((item, n) -> held.add(new FarmViewPayload.Held(item, n)));
+        return new StaffView.Worker(v.name(), Techs.skill(v.worked(Professions.HERDER.work().id())).name().toLowerCase(java.util.Locale.ROOT),
+                status(level, v, pen), new FarmViewPayload.Hands(dev.concord.ConcordConfig.FARM_CARRY.get(), held));
+    }
+
     // ---- the Buildings page, the screen ----
 
     static final KindRules.Standing STANDING = (level, data, s, c, homes) -> {
@@ -151,13 +362,23 @@ public final class Pens {
 
     public static PenViewPayload view(ServerLevel level, ConcordData data, Settlement s, BlockPos pen) {
         Seen seen = scan(level, pen);
+        String dim = SettlementService.dimensionId(level);
+        ConcordData.Pen kept = data.penOf(dim, pen);
         List<PenViewPayload.Row> rows = new ArrayList<>();
-        herd(level, pen).forEach((kind, animals) -> {
-            int young = 0;
-            for (Animal a : animals) if (a.isBaby()) young++;
-            rows.add(new PenViewPayload.Row(kind.id(), animals.size() - young, young));
+        heads(herd(level, pen)).forEach((kind, n) -> rows.add(new PenViewPayload.Row(kind.id(), n[0], n[1],
+                kept == null ? 1 : kept.fed.getOrDefault(kind.id(), 1.0), Husbandry.daily(kind, n[0], n[1]))));
+        List<FarmViewPayload.Held> trough = new ArrayList<>();
+        new java.util.TreeMap<>(held(level, data, pen)).forEach((item, n) -> {
+            if (n >= 0.5) trough.add(new FarmViewPayload.Held(item, (int) Math.round(n)));
         });
-        return new PenViewPayload(pen, new FarmViewPayload.Place(s.name(), data.structureName(SettlementService.dimensionId(level), pen)),
-                state(level, pen), seen.gaps(), seen.ground().size(), rows);
+        double holds = 0;
+        for (Husbandry.Trough t : troughs(level, data, pen)) holds += Husbandry.TROUGH_DAYS * t.daily();
+        List<StaffView.Worker> workers = new ArrayList<>();
+        for (VillagerRecord v : data.villagersOf(s)) if (Shifts.placesOf(data, v).contains(pen)) workers.add(worker(level, v, pen));
+        return new PenViewPayload(pen, new FarmViewPayload.Place(s.name(), data.structureName(dim, pen)),
+                new PenViewPayload.Body(state(level, pen), seen.gaps(), seen.ground().size(), rows),
+                new PenViewPayload.Feed(grass(level, pen).size(), winter(level), trough, (int) Math.round(holds),
+                        low(level, data, pen) && !stocked(level, data, s, pen)),
+                new StaffView.Staff(workers, Crew.PEN.wanted(level, data, pen)));
     }
 }

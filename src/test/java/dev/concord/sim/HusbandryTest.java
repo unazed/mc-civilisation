@@ -82,6 +82,54 @@ class HusbandryTest {
     }
 
     @Test
+    void grazersEatGrassFirstThenTheTroughAndTheRestOnlyTheTrough() {
+        // Two cows for half a day want 4 feeds: 3 of grass, the last from the trough.
+        Husbandry.Meal cows = Husbandry.eat(Husbandry.COW, 2, 0, 0.5, 1, 3, 10);
+        assertEquals(3, cows.grass(), 1e-9);
+        assertEquals(1, cows.fodder(), 1e-9);
+        assertEquals(1, cows.fed(), 1e-9);
+        // Pigs don't graze: grass is nothing to them.
+        Husbandry.Meal pigs = Husbandry.eat(Husbandry.PIG, 2, 0, 0.5, 1, 100, 1);
+        assertEquals(0, pigs.grass(), 1e-9);
+        assertEquals(1, pigs.fodder(), 1e-9);
+        assertTrue(pigs.fed() < 1);
+    }
+
+    @Test
+    void goingShortShowsWithinADayAndComesBackWithFeed() {
+        double fed = 1;
+        for (int i = 0; i < 10; i++) fed = Husbandry.eat(Husbandry.CHICKEN, 4, 0, 0.05, fed, 0, 0).fed(); // half a day of nothing
+        assertEquals("hungry", Husbandry.fedness(fed));
+        for (int i = 0; i < 10; i++) fed = Husbandry.eat(Husbandry.CHICKEN, 4, 0, 0.05, fed, 0, 100).fed();
+        assertEquals("well", Husbandry.fedness(fed));
+    }
+
+    @Test
+    void theYoungEatHalfAndNoAnimalsEatNothing() {
+        assertEquals(6, Husbandry.daily(Husbandry.COW, 1, 1), 1e-9);
+        Husbandry.Meal none = Husbandry.eat(Husbandry.COW, 0, 0, 1, 0.3, 10, 10);
+        assertEquals(0, none.grass() + none.fodder(), 1e-9);
+        assertEquals(0.3, none.fed(), 1e-9);
+    }
+
+    @Test
+    void cowsAndSheepShareATroughKeptAtTwoDaysAndFilledUnderOne() {
+        java.util.Map<Husbandry.Kind, int[]> herd = new java.util.HashMap<>();
+        herd.put(Husbandry.COW, new int[]{2, 0});
+        herd.put(Husbandry.SHEEP, new int[]{1, 2});
+        herd.put(Husbandry.PIG, new int[]{1, 0});
+        java.util.List<Husbandry.Trough> ts = Husbandry.troughs(herd, java.util.Map.of("minecraft:wheat", 10.0, "minecraft:potato", 3.0));
+        assertEquals(2, ts.size());
+        // Two cows (8) and a sheep with two lambs (4): 12 a day of wheat, 10 held: low, with room for 14 more.
+        assertEquals(12, ts.get(0).daily(), 1e-9);
+        assertTrue(ts.get(0).low());
+        assertEquals(14, ts.get(0).room(), 1e-9);
+        // A pig's 2 a day, 3 potatoes held: not low yet, room for one.
+        assertFalse(ts.get(1).low());
+        assertEquals(1, ts.get(1).room(), 1e-9);
+    }
+
+    @Test
     void anAnimalIsKnownByItsEntity() {
         assertEquals(Husbandry.SHEEP, Husbandry.byEntity("minecraft:sheep"));
         assertNull(Husbandry.byEntity("minecraft:wolf"));

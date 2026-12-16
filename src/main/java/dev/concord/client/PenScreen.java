@@ -3,6 +3,7 @@ package dev.concord.client;
 import dev.concord.client.ui.Table;
 import dev.concord.network.FarmViewPayload;
 import dev.concord.network.PenViewPayload;
+import dev.concord.sim.Husbandry;
 import dev.concord.network.PenViewPayload.Row;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
@@ -12,11 +13,14 @@ import java.util.List;
 
 /**
  * A pen (WorkedScreen): what's wrong with its fence, if anything (Show gaps outlines them in the
- * world), and its herd: each kind of animal on its ground, grown and young.
+ * world), its pasture and its trough, and its herd: each kind of animal on its ground, grown and
+ * young, and how well fed (hover: what it eats).
  */
 public class PenScreen extends WorkedScreen {
     private PenViewPayload view;
     private Button show;
+    private static final int SHORT = 0xFFE0C060, HUNGRY = 0xFFFF6060;
+    private final Table<dev.concord.network.StaffView.Worker> workers = staffTable();
 
     private final Table<Row> herd = new Table<Row>(Row::kind)
             .unselectable()
@@ -25,7 +29,46 @@ public class PenScreen extends WorkedScreen {
                     r -> Component.translatable("concord.animal." + r.kind()).getString()))
             .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.have"), 50, r -> String.valueOf(r.have())).right())
             .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.young"), 50, r -> String.valueOf(r.young()))
-                    .colour(r -> r.young() > 0 ? WHITE : GREY).right());
+                    .colour(r -> r.young() > 0 ? WHITE : GREY).right())
+            .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.fed"), 60,
+                    r -> Component.translatable("concord.screen.pen.fed." + Husbandry.fedness(r.fed())).getString())
+                    .colour(r -> switch (Husbandry.fedness(r.fed())) {
+                        case "well" -> WHITE;
+                        case "short" -> SHORT;
+                        default -> HUNGRY;
+                    })
+                    .tip(PenScreen::eats).right());
+
+    /** What a kind eats and how much of it it's getting. */
+    private static List<Component> eats(Row r) {
+        Husbandry.Kind kind = Husbandry.byId(r.kind());
+        if (kind == null) return List.of();
+        net.minecraft.network.chat.MutableComponent fodder = Component.empty();
+        for (int i = 0; i < kind.fodder().size(); i++) {
+            if (i > 0) fodder.append(", ");
+            fodder.append(ClientState.goodName(kind.fodder().get(i)));
+        }
+        String daily = r.daily() == Math.rint(r.daily()) ? String.valueOf((long) r.daily()) : String.format(java.util.Locale.ROOT, "%.1f", r.daily());
+        return List.of(Component.translatable(kind.grazes() ? "concord.screen.pen.tip.grazes" : "concord.screen.pen.tip.eats", daily, fodder),
+                Component.translatable("concord.screen.pen.tip.getting", Math.round(r.fed() * 100)).withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
+    private Component pasture() {
+        if (!view.body().state().equals("pen")) return null;
+        return view.feed().winter() ? Component.translatable("concord.screen.pen.pasture_winter", view.body().ground())
+                : Component.translatable("concord.screen.pen.pasture", view.feed().grass(), view.body().ground());
+    }
+
+    private Component fodder() {
+        if (view.body().rows().isEmpty()) return null;
+        net.minecraft.network.chat.MutableComponent held = Component.empty();
+        for (dev.concord.network.FarmViewPayload.Held h : view.feed().trough()) {
+            if (!held.getSiblings().isEmpty()) held.append(", ");
+            held.append(h.count() + " ").append(ClientState.goodName(h.item()));
+        }
+        return view.feed().trough().isEmpty() ? Component.translatable("concord.screen.pen.fodder_none", view.feed().holds())
+                : Component.translatable("concord.screen.pen.fodder", held, view.feed().holds());
+    }
 
     public PenScreen(PenViewPayload view) {
         super(Component.translatable("block.concord.pen"));
@@ -68,25 +111,25 @@ public class PenScreen extends WorkedScreen {
 
     @Override
     protected Component problem() {
-        return switch (view.state()) {
-            case "open" -> view.gaps().isEmpty() ? Component.translatable("concord.screen.pen.problem.unfenced")
-                    : Component.translatable("concord.screen.pen.problem.open", view.gaps().size());
+        return switch (view.body().state()) {
+            case "open" -> view.body().gaps().isEmpty() ? Component.translatable("concord.screen.pen.problem.unfenced")
+                    : Component.translatable("concord.screen.pen.problem.open", view.body().gaps().size());
             case "none" -> Component.translatable("concord.screen.pen.problem.none");
-            default -> null;
+            default -> view.feed().noFodder() ? Component.translatable("concord.screen.pen.problem.no_fodder") : null;
         };
     }
 
     @Override
     protected List<Tab> own() {
-        herd.setRows(view.rows());
+        herd.setRows(view.body().rows());
         return List.of(new Tab("herd", Component.translatable("concord.screen.pen.herd"),
-                line(() -> view.state().equals("pen") ? Component.translatable("concord.screen.pen.ground", view.ground()) : null, GREY),
-                table(herd)));
+                line(this::pasture, GREY), line(this::fodder, GREY), table(herd)));
     }
 
     @Override
     protected Tab workers() {
-        return null;
+        workers.setRows(view.staff().workers());
+        return new Tab("workers", Component.translatable("concord.screen.pen.workers", view.staff().workers().size(), view.staff().wanted()), table(workers));
     }
 
     @Override
@@ -97,7 +140,7 @@ public class PenScreen extends WorkedScreen {
     @Override
     protected Button second() {
         show = dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.pen.show_gaps"), b -> {
-            ClientState.highlight(view.gaps(), true);
+            ClientState.highlight(view.body().gaps(), true);
             onClose();
         }).bounds(0, 0, 150, 20).build();
         return show;
@@ -105,6 +148,6 @@ public class PenScreen extends WorkedScreen {
 
     @Override
     protected boolean secondShown() {
-        return !view.gaps().isEmpty();
+        return !view.body().gaps().isEmpty();
     }
 }

@@ -30,13 +30,93 @@ public final class Husbandry {
     /** What {@link World#ground} says of ground that can't be stood on: a fence (or wall, or gate), or anything else in the way. */
     public static final int FENCE = Integer.MIN_VALUE, BLOCKED = Integer.MIN_VALUE + 1;
 
-    /** An animal that's kept: its id (lang keys, saves) and the entity it is. */
-    public record Kind(String id, String entity) {
+    /**
+     * An animal that's kept: its id (lang keys, saves), the entity it is, what a grown one eats in a
+     * day (feeds: a block of grass grazed, or one of its fodder from the trough), whether it grazes
+     * (the rest eat only from the trough), and its fodder, the first the likeliest (what it's bred
+     * with in vanilla).
+     */
+    public record Kind(String id, String entity, double appetite, boolean grazes, List<String> fodder) {
     }
 
-    public static final Kind COW = new Kind("cow", "minecraft:cow"), SHEEP = new Kind("sheep", "minecraft:sheep"),
-            PIG = new Kind("pig", "minecraft:pig"), CHICKEN = new Kind("chicken", "minecraft:chicken");
+    public static final Kind COW = new Kind("cow", "minecraft:cow", 4, true, List.of("minecraft:wheat")),
+            SHEEP = new Kind("sheep", "minecraft:sheep", 2, true, List.of("minecraft:wheat")),
+            PIG = new Kind("pig", "minecraft:pig", 2, false, List.of("minecraft:carrot", "minecraft:potato", "minecraft:beetroot")),
+            CHICKEN = new Kind("chicken", "minecraft:chicken", 1, false,
+                    List.of("minecraft:wheat_seeds", "minecraft:beetroot_seeds", "minecraft:melon_seeds", "minecraft:pumpkin_seeds"));
     public static final List<Kind> KINDS = List.of(COW, SHEEP, PIG, CHICKEN);
+
+    /** A young one eats this share of a grown one's feed. */
+    public static final double YOUNG = 0.5;
+    /** The trough is kept at this many days of what its animals take from it, and filled once it's under a day. */
+    public static final double TROUGH_DAYS = 2, FILL_UNDER = 1;
+    /** How fast "how well fed" follows what they're getting (days: a quarter-day of going short shows). */
+    public static final double FED_OVER = 0.25;
+    /** At or over this they're well fed; under the second, hungry (between: short). Under WELL they neither breed nor give. */
+    public static final double WELL = 0.8, HUNGRY = 0.4;
+
+    public static Kind byId(String id) {
+        for (Kind k : KINDS) if (k.id().equals(id)) return k;
+        return null;
+    }
+
+    /** What so many of a kind eat in a day (feeds). */
+    public static double daily(Kind kind, int grown, int young) {
+        return kind.appetite() * (grown + young * YOUNG);
+    }
+
+    /**
+     * What a kind's animals ate over a while: so much grass (grazers first, of what there is), the
+     * rest from the trough (of what it holds for them), and how well fed they are after it.
+     */
+    public record Meal(double grass, double fodder, double fed) {
+    }
+
+    public static Meal eat(Kind kind, int grown, int young, double days, double fed, double grass, double fodder) {
+        double need = daily(kind, grown, young) * days;
+        if (need <= 0) return new Meal(0, 0, fed);
+        double grazed = kind.grazes() ? Math.min(need, Math.max(0, grass)) : 0;
+        double fromTrough = Math.min(need - grazed, Math.max(0, fodder));
+        double got = (grazed + fromTrough) / need;
+        return new Meal(grazed, fromTrough, fed + (got - fed) * Math.min(1, days / FED_OVER));
+    }
+
+    /** "well", "short" or "hungry". */
+    public static String fedness(double fed) {
+        return fed >= WELL ? "well" : fed >= HUNGRY ? "short" : "hungry";
+    }
+
+    /**
+     * The trough's share for the animals that eat the same things (cows and sheep share their
+     * wheat): what they eat in a day, and how much of it the trough holds.
+     */
+    public record Trough(List<String> fodder, double daily, double held) {
+        /** How much more it takes: it's kept up to TROUGH_DAYS of what they eat, grazers too (it's what they fall back on). */
+        public double room() {
+            return Math.max(0, TROUGH_DAYS * daily - held);
+        }
+
+        /** Time to fill it: under FILL_UNDER days held. */
+        public boolean low() {
+            return daily > 0 && held < FILL_UNDER * daily;
+        }
+    }
+
+    /** A herd ({grown, young} by kind) and what its trough holds (by item), as the trough's shares, in the kinds' order. */
+    public static List<Trough> troughs(Map<Kind, int[]> herd, Map<String, Double> held) {
+        Map<List<String>, Double> daily = new java.util.LinkedHashMap<>();
+        for (Kind k : KINDS) {
+            int[] n = herd.get(k);
+            if (n != null && n[0] + n[1] > 0) daily.merge(k.fodder(), daily(k, n[0], n[1]), Double::sum);
+        }
+        List<Trough> out = new ArrayList<>();
+        daily.forEach((fodder, d) -> {
+            double has = 0;
+            for (String f : fodder) has += held.getOrDefault(f, 0.0);
+            out.add(new Trough(fodder, d, has));
+        });
+        return out;
+    }
 
     /** The kind an entity is, or null: not livestock. */
     public static Kind byEntity(String entity) {

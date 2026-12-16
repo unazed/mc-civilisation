@@ -116,6 +116,7 @@ public class PenBlock extends Block implements ControllerBlock, Wrenchable {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel sl) {
+            Pens.spill(sl, pos); // what was in its trough
             ConcordData.get(sl.getServer()).forgetStructure(SettlementService.dimensionId(sl), pos);
             Pens.forget(sl, pos);
             DebugLog.log(sl.getServer(), "controller", "Pen removed at " + pos.toShortString());

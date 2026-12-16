@@ -66,6 +66,8 @@ public final class ConcordData extends SavedData {
         Map<String, Double> plans;
         /** How many of each thing a workshop makes it keeps in stock before it stops making it, by item. */
         Map<String, Integer> keeps;
+        /** A pen's trough (fodder by item, eaten a little at a time), how well fed each kind of its animals is (0 to 1, by Husbandry.Kind id), and when they last ate. */
+        Pen pen;
         /** A workshop's machines' picked recipes, by machine (BlockPos.asLong). */
         Map<Long, String> recipes;
         /** A workshop's lines as the chief drew them (null: left to itself). */
@@ -93,7 +95,7 @@ public final class ConcordData extends SavedData {
             return !hasMarks() && name.isEmpty() && workplace == null && mix == null && links == null
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
-                    && (keeps == null || keeps.isEmpty())
+                    && (keeps == null || keeps.isEmpty()) && pen == null
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
                     && clamp == null && kiln == null && oven == null && automatic == null && cuts == null
                     && (stores == null || stores.isEmpty());
@@ -583,6 +585,32 @@ public final class ConcordData extends SavedData {
         if (rate == null) m.remove(item);
         else m.put(item, Math.max(0, rate));
         tidy(dimension, workshop);
+        setDirty();
+    }
+
+    /** What a pen keeps: its trough, how well fed its animals are, and the game time they last ate (0: never yet). */
+    public static final class Pen {
+        public final Map<String, Double> fodder = new HashMap<>();
+        public final Map<String, Double> fed = new HashMap<>();
+        public long ate;
+        /** Grass eaten that hasn't yet cost the pasture a block. */
+        public double grazed;
+    }
+
+    /** A pen's kept state, or null: it's never held animals. */
+    public Pen penOf(String dimension, BlockPos pen) {
+        Kept k = kept(dimension, pen);
+        return k == null ? null : k.pen;
+    }
+
+    /** A pen's kept state, made if it has none yet (its owner marks the data dirty after changing it: {@link #penChanged}). */
+    public Pen pen(String dimension, BlockPos pen) {
+        Kept k = keep(dimension, pen);
+        if (k.pen == null) k.pen = new Pen();
+        return k.pen;
+    }
+
+    public void penChanged() {
         setDirty();
     }
 
@@ -1164,7 +1192,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1346,6 +1374,19 @@ public final class ConcordData extends SavedData {
                 m.put("lines", ls);
                 flows.add(m);
             }
+            if (k.pen != null) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("pen", pos);
+                m.putLong("ate", k.pen.ate);
+                m.putDouble("grazed", k.pen.grazed);
+                CompoundTag fodder = new CompoundTag(), fed = new CompoundTag();
+                k.pen.fodder.forEach(fodder::putDouble);
+                k.pen.fed.forEach(fed::putDouble);
+                m.put("fodder", fodder);
+                m.put("fed", fed);
+                pens.add(m);
+            }
             if (k.keeps != null) k.keeps.forEach((item, amount) -> {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1400,6 +1441,7 @@ public final class ConcordData extends SavedData {
         tag.put("stillCuts", stillCuts);
         tag.put("plans", pl);
         tag.put("keeps", kp);
+        tag.put("pens", pens);
         tag.put("workshopRecipes", rc);
         tag.put("stores", st);
         tag.put("workshopLines", flows);
@@ -1546,6 +1588,15 @@ public final class ConcordData extends SavedData {
             Kept k = data.keep(f.getString("dimension"), f.getLong("structure"));
             if (k.allowed == null) k.allowed = new HashMap<>();
             k.allowed.putIfAbsent("concord:fuel", List.copyOf(items));
+        }
+        for (Tag t : tag.getList("pens", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            Pen pen = data.pen(m.getString("dimension"), BlockPos.of(m.getLong("pen")));
+            pen.ate = m.getLong("ate");
+            pen.grazed = m.getDouble("grazed");
+            CompoundTag fodder = m.getCompound("fodder"), fed = m.getCompound("fed");
+            for (String item : fodder.getAllKeys()) pen.fodder.put(item, fodder.getDouble(item));
+            for (String kind : fed.getAllKeys()) pen.fed.put(kind, fed.getDouble(kind));
         }
         for (Tag t : tag.getList("keeps", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;
