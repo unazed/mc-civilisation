@@ -113,6 +113,21 @@ public class PenBlock extends Block implements ControllerBlock, Wrenchable {
         return state.getValue(FACING);
     }
 
+    /** As tall as a fence to what walks: it stands in the fence line, and a block one high was a step up and out (Pens.wayOut found it). */
+    private static final net.minecraft.world.phys.shapes.VoxelShape TALL = net.minecraft.world.phys.shapes.Shapes.box(0, 0, 0, 1, 1.5, 1);
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
+                                                                          net.minecraft.world.phys.shapes.CollisionContext context) {
+        return TALL;
+    }
+
+    /** Not a full cube any more, so vanilla would plan walks through it. */
+    @Override
+    protected boolean isPathfindable(BlockState state, net.minecraft.world.level.pathfinder.PathComputationType type) {
+        return false;
+    }
+
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel sl) {

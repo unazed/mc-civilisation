@@ -79,11 +79,9 @@ setting off starts over a few ticks, not one. Something new that plans a path as
   only knows doors, so no path went through one. `ConcordVillager.Headroom` plans through a shut gate as a wooden
   door (bodies and the stand-in alike); a body opens the one ahead and shuts the one it opened once past it or
   stopped (`ConcordVillager.gates`), so a pen's animals don't follow; a gate a player left open is left. A gate
-  swinging doesn't re-plan them (`Navigation.shouldRecomputePath`). A gate is never a stand spot (`Access.standable`), and a body
-  stopped in one walks on to the ground beside it. While a body holds a gate open no animal gets through it: those within 3
-  blocks walk nowhere, and one that comes into the gate or through it (shoved by the herd) is set back just clear of it on
-  the side it was first seen on (`ConcordVillager.shoo`; a push alone let a pig out of a crowded pen). A body that's
-  removed shuts the gate it held.
+  swinging doesn't re-plan them (`Navigation.shouldRecomputePath`). Animals are kept in by their own paths, not by
+  the villager (`mixin/AnimalGateMixin`, livestock.md): holding them back from an open gate and stepping off one
+  were tried and taken out again.
 - **A villager can't be killed by hand** (the owner's rule, 2026-12-16): nothing a player does hurts one
   (`ConcordVillager.isInvulnerableTo`: any damage whose source is a player), nor do berry bushes or cactus
   (they work among them). Mobs, falls, fire and drowning still do. The debug tool takes one away:

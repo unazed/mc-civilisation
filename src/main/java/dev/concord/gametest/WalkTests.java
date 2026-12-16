@@ -56,26 +56,6 @@ public final class WalkTests {
         });
     }
 
-    /** A villager left standing in an open gate with nowhere to go walks on to the ground beside it (the first try crashed the server: found in play). */
-    @GameTest(template = Yard.TEMPLATE, timeoutTicks = 200)
-    public static void aVillagerStoppedInAFenceGateStepsOffIt(GameTestHelper helper) {
-        BlockPos gate = new BlockPos(4, 0, 10);
-        helper.setBlock(gate.north(), Blocks.OAK_FENCE);
-        helper.setBlock(gate.south(), Blocks.OAK_FENCE);
-        helper.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.EAST)
-                .setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, true));
-        ConcordVillager body = helper.spawn(ConcordRegistry.VILLAGER.get(), 4.5f, 0f, 10.5f);
-        helper.succeedWhen(() -> {
-            if (body.blockPosition().equals(helper.absolutePos(gate))) {
-                var path = body.getNavigation().getPath();
-                helper.fail("the villager is still standing in the gate: at " + body.position() + ", " + body.getPose() + ", facing " + body.getDirection()
-                        + ", path " + (path == null ? "none" : path.getNextNodeIndex() + "/" + path.getNodeCount() + " to " + path.getTarget())
-                        + ", time " + helper.getLevel().getDayTime() % 24000 + ", alive " + body.isAlive() + ", ticks " + body.tickCount);
-            }
-        });
-    }
-
     /** A fenced yard with its gate standing open: a cow inside finds no way out through it (AnimalGateMixin), though the way is clear. */
     @GameTest(template = Yard.TEMPLATE, timeoutTicks = 100)
     public static void anAnimalPlansNoWalkThroughAnOpenFenceGate(GameTestHelper helper) {
@@ -110,9 +90,6 @@ public final class WalkTests {
         }
         helper.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.EAST));
-        // A crowded yard, twelve cows on its nine blocks, free to wander and shoving each other: none gets through the gate while it's open.
-        List<net.minecraft.world.entity.animal.Cow> cows = new java.util.ArrayList<>();
-        for (int i = 0; i < 12; i++) cows.add(helper.spawn(net.minecraft.world.entity.EntityType.COW, 5.5f + i % 3, 0f, 9.5f + i / 3 % 3));
         ConcordVillager body = helper.spawn(ConcordRegistry.VILLAGER.get(), 2.5f, 0f, 10.5f);
         Access.Destination to = new Access.Destination(helper.absolutePos(spot), List.of(helper.absolutePos(spot)), List.of(helper.absolutePos(spot)));
         helper.onEachTick(() -> {
@@ -123,12 +100,6 @@ public final class WalkTests {
         helper.succeedWhen(() -> {
             if (!body.blockPosition().equals(helper.absolutePos(spot))) helper.fail("the villager is at " + body.position() + ", not inside the fence");
             if (helper.getBlockState(gate).getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN)) helper.fail("the gate was left open");
-            BlockPos corner = helper.absolutePos(new BlockPos(5, 0, 9));
-            for (var cow : cows) {
-                if (cow.getBlockX() < corner.getX() || cow.getBlockX() > corner.getX() + 2 || cow.getBlockZ() < corner.getZ() || cow.getBlockZ() > corner.getZ() + 2) {
-                    helper.fail("a cow got out, to " + cow.position());
-                }
-            }
         });
     }
 }

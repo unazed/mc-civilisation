@@ -78,12 +78,73 @@ public final class Pens {
         return Husbandry.BLOCKED; // a drop too far
     }
 
-    /** A pen as last looked at: its ground and gaps in the world. */
-    public record Seen(Husbandry.Pen pen, List<BlockPos> ground, List<BlockPos> gaps) {
+    /** A pen as last looked at: its ground and gaps in the world, and where an animal can walk out of it (null: nowhere). */
+    public record Seen(Husbandry.Pen pen, List<BlockPos> ground, List<BlockPos> gaps, BlockPos wayOut) {
+        /** Fenced right round, and nothing can walk out: it holds its animals. */
+        public boolean holds() {
+            return pen.enclosed() && wayOut == null;
+        }
     }
 
     private static final Timed<Seen> SCANS = new Timed<>(100);
-    private static final Seen NONE = new Seen(new Husbandry.Pen(List.of(), List.of(), false), List.of(), List.of());
+    private static final Seen NONE = new Seen(new Husbandry.Pen(List.of(), List.of(), false), List.of(), List.of(), null);
+
+    /** How far past the pen's ground the way out is looked for, and how far apart the places tried are. */
+    private static final int BEYOND = 3, APART = 3;
+
+    /**
+     * The owner's rule (2026-12-16): a pen is sound only if nothing can walk from inside it to
+     * outside. The ground's own rules (Husbandry.scan) are a guess at how an animal walks; this
+     * asks the game's pathfinder, as a chicken (the smallest kept, and it swims: water is no fence)
+     * standing in front of the pen's block, for a walk to any of a ring of places a few blocks
+     * past its ground. Fence gates are fences to it, open or shut (mixin/AnimalGateMixin). Where
+     * the walk first leaves the ground, or null. Once a look (five seconds at most), a search of
+     * at most a few hundred nodes.
+     */
+    private static BlockPos wayOut(ServerLevel level, BlockPos from, List<BlockPos> ground) {
+        net.minecraft.world.entity.animal.Chicken probe = net.minecraft.world.entity.EntityType.CHICKEN.create(level);
+        if (probe == null || ground.isEmpty()) return null;
+        var range = probe.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE);
+        if (range != null) range.setBaseValue(Husbandry.RANGE * 2 + 16);
+        probe.getNavigation().setMaxVisitedNodesMultiplier(3f);
+        probe.setPos(from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
+        probe.setOnGround(true);
+        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (BlockPos g : ground) {
+            x0 = Math.min(x0, g.getX());
+            z0 = Math.min(z0, g.getZ());
+            x1 = Math.max(x1, g.getX());
+            z1 = Math.max(z1, g.getZ());
+        }
+        x0 -= BEYOND;
+        z0 -= BEYOND;
+        x1 += BEYOND;
+        z1 += BEYOND;
+        java.util.Set<BlockPos> to = new java.util.HashSet<>();
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
+                if (!edge || (x - x0 + z - z0) % APART != 0 || !level.isLoaded(new BlockPos(x, from.getY(), z))) continue;
+                // Somewhere to stand there, near the pen's own height (not the top of whatever's over it: a roof, a tree).
+                for (int y = from.getY() + 4; y >= from.getY() - 4; y--) {
+                    BlockPos at = new BlockPos(x, y, z);
+                    if (!Access.standable(level, at)) continue;
+                    to.add(at);
+                    break;
+                }
+            }
+        }
+        if (to.isEmpty()) return null;
+        net.minecraft.world.level.pathfinder.Path path = probe.getNavigation().createPath(to, 0);
+        if (path == null || !path.canReach()) return null;
+        java.util.Set<Long> columns = new java.util.HashSet<>();
+        for (BlockPos g : ground) columns.add(column(g.getX(), g.getZ()));
+        for (int i = 0; i < path.getNodeCount(); i++) {
+            BlockPos at = path.getNodePos(i);
+            if (!columns.contains(column(at.getX(), at.getZ()))) return at.immutable();
+        }
+        return path.getTarget();
+    }
 
     public static Seen scan(ServerLevel level, BlockPos pen) {
         if (!isPen(level, pen)) return NONE;
@@ -93,7 +154,7 @@ public final class Pens {
             List<BlockPos> ground = new ArrayList<>(), gaps = new ArrayList<>();
             for (int[] c : found.ground()) ground.add(from.offset(c[0], c[1], c[2]));
             for (int[] c : found.gaps()) gaps.add(from.offset(c[0], c[1], c[2]));
-            return new Seen(found, List.copyOf(ground), List.copyOf(gaps));
+            return new Seen(found, List.copyOf(ground), List.copyOf(gaps), found.enclosed() ? wayOut(level, from, ground) : null);
         });
     }
 
@@ -110,10 +171,11 @@ public final class Pens {
         });
     }
 
-    /** "none" (nowhere to stand in front of it), "open", or "pen". */
+    /** "none" (nowhere to stand in front of it), "open", "way_out" (fenced, and an animal can still walk out), or "pen". */
     public static String state(ServerLevel level, BlockPos pen) {
-        Husbandry.Pen p = scan(level, pen).pen();
-        return p.open() ? "open" : p.ground().isEmpty() ? "none" : "pen";
+        Seen seen = scan(level, pen);
+        Husbandry.Pen p = seen.pen();
+        return p.open() ? "open" : p.ground().isEmpty() ? "none" : seen.wayOut() != null ? "way_out" : "pen";
     }
 
     // ---- its animals ----
@@ -122,7 +184,7 @@ public final class Pens {
     public static Map<Husbandry.Kind, List<Animal>> herd(ServerLevel level, BlockPos pen) {
         Seen seen = scan(level, pen);
         Map<Husbandry.Kind, List<Animal>> out = new LinkedHashMap<>();
-        if (!seen.pen().enclosed()) return out;
+        if (!seen.holds()) return out;
         Map<Long, Integer> heights = new HashMap<>();
         int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
         for (BlockPos g : seen.ground()) {
@@ -177,7 +239,7 @@ public final class Pens {
     public static List<BlockPos> grass(ServerLevel level, BlockPos pen) {
         List<BlockPos> out = new ArrayList<>();
         Seen seen = scan(level, pen);
-        if (!seen.pen().enclosed()) return out;
+        if (!seen.holds()) return out;
         for (BlockPos g : seen.ground()) if (level.getBlockState(g.below()).is(Blocks.GRASS_BLOCK)) out.add(g.below());
         return out;
     }
@@ -354,6 +416,7 @@ public final class Pens {
     static final KindRules.Standing STANDING = (level, data, s, c, homes) -> {
         Seen seen = scan(level, c);
         if (seen.pen().open()) return new KindRules.Status("pen_open", false);
+        if (seen.wayOut() != null) return new KindRules.Status("pen_way_out", false);
         if (seen.ground().isEmpty()) return new KindRules.Status("pen_none", false);
         int animals = 0;
         for (List<Animal> l : herd(level, c).values()) animals += l.size();
@@ -376,7 +439,7 @@ public final class Pens {
         List<StaffView.Worker> workers = new ArrayList<>();
         for (VillagerRecord v : data.villagersOf(s)) if (Shifts.placesOf(data, v).contains(pen)) workers.add(worker(level, v, pen));
         return new PenViewPayload(pen, new FarmViewPayload.Place(s.name(), data.structureName(dim, pen)),
-                new PenViewPayload.Body(state(level, pen), seen.gaps(), seen.ground().size(), rows),
+                new PenViewPayload.Body(state(level, pen), seen.wayOut() == null ? seen.gaps() : List.of(seen.wayOut()), seen.ground().size(), rows),
                 new PenViewPayload.Feed(grass(level, pen).size(), winter(level), trough, (int) Math.round(holds),
                         low(level, data, pen) && !stocked(level, data, s, pen)),
                 new StaffView.Staff(workers, Crew.PEN.wanted(level, data, pen)));

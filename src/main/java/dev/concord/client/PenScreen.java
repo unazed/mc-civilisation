@@ -115,6 +115,7 @@ public class PenScreen extends WorkedScreen {
             case "open" -> view.body().gaps().isEmpty() ? Component.translatable("concord.screen.pen.problem.unfenced")
                     : Component.translatable("concord.screen.pen.problem.open", view.body().gaps().size());
             case "none" -> Component.translatable("concord.screen.pen.problem.none");
+            case "way_out" -> Component.translatable("concord.screen.pen.problem.way_out");
             default -> view.feed().noFodder() ? Component.translatable("concord.screen.pen.problem.no_fodder") : null;
         };
     }

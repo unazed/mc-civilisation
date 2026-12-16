@@ -22,13 +22,20 @@ hand; the pen adopts what's inside.
   to show ("not fenced in").
 - Looked at every five seconds at most (`sim/Timed`), or when a block within its range is placed or
   broken (`SettlementIntegrity` → `Pens.touched`).
+- **Nothing can walk out of a sound pen** (the owner's rule, 2026-12-16): once the ground is found
+  enclosed, the game's own pathfinder is asked (`Pens.wayOut`), as a chicken standing in front of the
+  pen's block (the smallest kept; it swims, so water is no fence), for a walk to any of a ring of
+  places three blocks past its ground. One found and the pen is "way_out": it holds nothing, and Show
+  gaps outlines where the walk leaves its ground. The first thing it found was the pen's own block: a
+  block one high in the fence line is a step up and out, so it collides a fence's height (1.5) and no walk is
+  planned through it (`PenBlock.getCollisionShape`, `isPathfindable`).
 - An animal is the pen's while it stands on its ground (`Pens.herd`): nothing is tagged or saved.
-  An open pen holds none.
+  A pen that's open, or can be walked out of, holds none.
 - **An animal never plans a walk through a fence gate**, open or shut (`mixin/AnimalGateMixin`, the
   owner's call 2026-12-16: a pen's animals walked out whenever its gate stood open). One on a lead or
   following food in a player's hand still does, so they can be brought in. Villagers open gates and
   shut them behind them, and hold animals back while one's open (villagers.md).
-- Buildings: "N animals", "Its fence is open", "No ground in front of it".
+- Buildings: "N animals", "Its fence is open", "An animal can walk out of it", "No ground in front of it".
 
 ## Feeding (agreed with the owner, 2026-12-16)
 
