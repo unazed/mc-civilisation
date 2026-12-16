@@ -64,7 +64,9 @@ settlement's pass over several ticks.
 Tests that run in a real server world: the blocks, the networks and the tick, which the pure tests
 under `src/test` can't reach. `.\gradlew.bat runGameTestServer --offline -q` starts a server with
 no window, runs every test (ticks sprinted, a few seconds) and stops: exit 0 is clean, and the log
-ends "All N required tests passed". In the game, `/test runall`.
+ends "All N required tests passed". In the game, `/test runall`. **Some of them:** `-Ptests=herder,walk`
+keeps the tests with one of those words in their class or method name (`gametest/Only`: neither
+vanilla nor NeoForge has a switch for it); the pure tests take Gradle's own `--tests "*HusbandryTest"`.
 
 **The tests' world** (`.\gradlew.bat runTestClient --offline -q`): a client in a flat world of its own
 ("concord-tests", made new each launch; `-PkeepTests` keeps it), apart from the owner's world on

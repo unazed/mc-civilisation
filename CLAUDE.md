@@ -69,7 +69,7 @@ for a system before working on it**, and keep it up to date as you change that s
   `tools/check/stubs`. The check can't tell whether a mixin applies at launch.
 - **Tests:** pure classes in `sim/`, `world/`, `room/` have JUnit-style tests under `src/test`:
   `tools/check/test.sh` (a tiny JUnit stand-in; it runs from the repo root).
-- **Game tests** (`gametest/`, dev.md): `.\gradlew.bat runGameTestServer --offline -q` runs the ones
+- **Game tests** (`gametest/`, dev.md): `.\gradlew.bat runGameTestServer --offline -q` (with `-Ptests=herder,walk` only those) runs the ones
   that need a real world (blocks, networks, the tick), headless. A bug found by playing that a
   ten-block build would have shown gets one.
 - **Test what the game does, not a shortcut of it.** A test that sets a value the game works out in

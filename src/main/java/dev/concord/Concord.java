@@ -59,6 +59,7 @@ public final class Concord {
         dev.concord.power.Power.register(NeoForge.EVENT_BUS);
         PathTracker.register(NeoForge.EVENT_BUS);
         dev.concord.network.AdminSnapshotPayload.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerAboutToStartEvent.class, e -> dev.concord.gametest.Only.filter(e.getServer()));
         // What these remember belongs to one world (the rest clear their own, in their register).
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
             dev.concord.settlement.Walking.forget();
