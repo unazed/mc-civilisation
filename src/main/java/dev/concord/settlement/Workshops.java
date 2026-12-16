@@ -507,7 +507,7 @@ public final class Workshops {
         counts.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, n)));
         held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
         long best = 0;
-        for (dev.concord.sim.Works.Work w : dev.concord.sim.Works.ALL) if (w != dev.concord.sim.Works.CARRYING) best = Math.max(best, v.worked(w.id()));
+        for (Map.Entry<String, Long> e : v.worked().entrySet()) if (!e.getKey().equals(dev.concord.sim.Works.CARRYING.id())) best = Math.max(best, e.getValue());
         String status = controller.equals(Shifts.workingAt(level, v)) ? status(v.id()) : "off_duty";
         return new dev.concord.network.StaffView.Worker(v.name(), dev.concord.sim.Techs.skill(best).name().toLowerCase(java.util.Locale.ROOT),
                 "concord.workshop.status." + status, new dev.concord.network.FarmViewPayload.Hands(carryLimit(), held));

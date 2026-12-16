@@ -241,6 +241,11 @@ public final class VillagerRecord {
         return worked.getOrDefault(profession, 0L);
     }
 
+    /** Ticks worked at every work they've done (sim/Works: those named there, and machines' own). */
+    public java.util.Map<String, Long> worked() {
+        return java.util.Collections.unmodifiableMap(worked);
+    }
+
     void addWorked(String profession, long ticks) {
         worked.merge(profession, ticks, Long::sum);
     }

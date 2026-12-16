@@ -285,12 +285,9 @@ public final class PeoplePage implements Page {
             y = walking(g, ui, x, y, v.id(), v.work().walk().get());
         }
         y += 4;
-        List<Long> worked = v.work().worked();
-        for (int i = 0; i < worked.size() && i < dev.concord.sim.Works.ALL.size(); i++) {
-            if (dev.concord.sim.Works.ALL.get(i) == dev.concord.sim.Works.CARRYING) continue;
-            y = skill(g, ui, x, y, dev.concord.sim.Works.ALL.get(i).id(), worked.get(i));
-        }
-        y += 4;
+        // Only what they've any skill in: every work there is would run long.
+        for (AdminSnapshotPayload.Skill skill : v.work().worked()) y = skill(g, ui, x, y, skill.work(), skill.ticks());
+        if (!v.work().worked().isEmpty()) y += 4;
         AdminSnapshotPayload.Output o = v.output();
         g.drawString(font, Component.translatable("concord.screen.admin.today", fmt(o.hoursToday()), fmt(o.fatigue())), x, y, GREY);
         y += ROW + 4;
@@ -341,7 +338,11 @@ public final class PeoplePage implements Page {
     private static int skill(GuiGraphics g, UiContext ui, int x, int y, String profession, long worked) {
         var font = ui.font();
         Techs.Skill level = Techs.skill(worked);
-        g.drawString(font, Component.translatable("concord.work." + profession), x, y, WHITE);
+        // A machine's own work is named for the machine.
+        net.minecraft.resources.ResourceLocation machine = dev.concord.sim.Works.machines(profession) ? net.minecraft.resources.ResourceLocation.tryParse(profession) : null;
+        Component name = machine == null ? Component.translatable("concord.work." + profession)
+                : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(machine).getName();
+        ui.text(g, name, x, y, 66, WHITE);
         g.drawString(font, Component.translatable("concord.skill." + level.name().toLowerCase(java.util.Locale.ROOT)), x + 70, y, GREY);
         if (level == Techs.Skill.NOVICE) {
             int bx = x + 112, bw = 40;

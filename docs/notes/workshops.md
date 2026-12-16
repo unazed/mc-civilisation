@@ -115,7 +115,7 @@ the only class naming the mod's.
   the mod rolls them. Only what a knife cuts is a recipe (stripping logs and breaking up furniture
   aren't a kitchen's); no tool is asked for, as no villager's work asks for one. The board shows one
   item and has nowhere for what's cut, so both sides are kept in a larder like the pot's (up to 32 to
-  cut). The work has no skill of its own yet (it counts as carrying). Game test:
+  cut). Its work is the board's own (below). Game test:
   `WorkshopTests.aWorkshopCutsPaniclesAtACuttingBoard`.
 - **The skillet** (`FarmersDelight.Skillet`) fries the campfire's recipes (the mod's rule), one thing
   in and one out, heat for the time the skillet takes at `SKILLET_WATTS`. It holds one stack and
@@ -140,7 +140,7 @@ the only class naming the mod's.
 - Game tests: `WorkshopTests.aWorkshopCooksBrothInAPotWithWhatThereIs` (bone broth written with glow
   berries, made with mushrooms), `…CutsPaniclesAtACuttingBoard`, `…FriesBeefInASkillet`.
 - Not built: an allow list for an ingredient's alternatives; recipes whose ingredient leaves a
-  bucket (milk: nothing here gives milk yet); a cooking skill.
+  bucket (milk: nothing here gives milk yet).
 
 ## The workshop
 
@@ -196,6 +196,13 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
 
 - Experience is kept per work (`sim/Works`: farming, milling, baking, studying, mining, carrying).
   A profession is a label with a `work()`. The workshop's profession is `Professions.WORKSHOP`.
+- **Skill comes of the machine worked at** (the owner's call, 2026-12-16): a hand machine with no
+  work named for it (`WorkshopWork.workOf`: the quern's is milling, the trough's baking, the washing
+  table's washing) trains a work of its own, kept under its block's id (`Works.kept`; heavy) and
+  named for the block: a cutting board's is "Cutting Board". So a station from another mod needs no
+  entry. A machine nobody works by hand (a pot, a skillet: stocked and left) trains none. Anything
+  that goes through a villager's works goes through `VillagerRecord.worked()`, not `Works.ALL`.
+- People → Work lists only the works a villager has any time in (`AdminSnapshotPayload.Skill`).
 - A processed good's labour value is its inputs plus the work (`LabourValue.Process`;
   `Economy.RecipeBook.process`). What a workshop's machines make is `Economy.made`, with the
   standard work a unit (0 off a shaft, so labour per unit falls as shafts take over); its workers'

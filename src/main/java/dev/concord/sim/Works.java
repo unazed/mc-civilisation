@@ -8,6 +8,8 @@ import java.util.Map;
  * Kinds of work: what skill is in (the owner's call: skill belongs to the work, not to a job). A
  * villager's experience is ticks per work; a profession is only the job's label and its numbers,
  * and a workshop's machines say which work each process is. Heavy or light: what it does to hunger.
+ * A hand machine with no work named for it here is a work of its own, under its block's id (the
+ * owner's call: skill comes of the machine worked at), so another mod's station needs no entry.
  */
 public final class Works {
     private Works() {
@@ -35,6 +37,17 @@ public final class Works {
     public static Work of(String id) {
         for (Work w : ALL) if (w.id().equals(id)) return w;
         return null;
+    }
+
+    /** The work kept under this id: one of those here, else a machine's own (heavy, as work at a machine is). */
+    public static Work kept(String id) {
+        Work w = of(id);
+        return w != null ? w : new Work(id, true);
+    }
+
+    /** Whether a work is a machine's own (kept under its block's id) rather than one named here. */
+    public static boolean machines(String id) {
+        return id.indexOf(':') >= 0;
     }
 
     /**

@@ -328,14 +328,14 @@ public final class Economy {
     /** Ticks they've worked at heavy work (farming, baking) or light (study), all told. */
     static long worked(VillagerRecord v, boolean heavy) {
         long n = 0;
-        for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) if (k.heavy() == heavy) n += v.worked(k.id());
+        for (Map.Entry<String, Long> e : v.worked().entrySet()) if (dev.concord.sim.Works.kept(e.getKey()).heavy() == heavy) n += e.getValue();
         return n;
     }
 
     /** The experience their skill at heavy or light work comes from: the profession of that weight they've worked most. */
     static long skilled(VillagerRecord v, boolean heavy) {
         long most = 0;
-        for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) if (k.heavy() == heavy) most = Math.max(most, v.worked(k.id()));
+        for (Map.Entry<String, Long> e : v.worked().entrySet()) if (dev.concord.sim.Works.kept(e.getKey()).heavy() == heavy) most = Math.max(most, e.getValue());
         return most;
     }
 

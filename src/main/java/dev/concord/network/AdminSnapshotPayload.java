@@ -247,14 +247,19 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
     }
 
     /**
-     * Ticks worked in each profession (in Professions.ALL's order), for a farmer their patch and
+     * Ticks worked at each work they've any skill in (Works.ALL's first, in its order, then machines' own by id; never carrying), for a farmer their patch and
      * load as the Farm screen shows them, for a miner or a workshop worker theirs as their structure's screen does, today's
      * walking, and what they're doing now (Villagers.doing: "working", "asleep", "off_duty", "day_off", "idle", "stranded", "away").
      */
-    public record Work(List<Long> worked, java.util.Optional<FarmViewPayload.Worker> farm,
+    public record Skill(String work, long ticks) {
+        public static final StreamCodec<ByteBuf, Skill> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Skill::work, ByteBufCodecs.VAR_LONG, Skill::ticks, Skill::new);
+    }
+
+    public record Work(List<Skill> worked, java.util.Optional<FarmViewPayload.Worker> farm,
                        java.util.Optional<StaffView.Worker> job, java.util.Optional<WalkView> walk, String status) {
         public static final StreamCodec<ByteBuf, Work> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list()), Work::worked,
+                Skill.STREAM_CODEC.apply(ByteBufCodecs.list()), Work::worked,
                 ByteBufCodecs.optional(FarmViewPayload.Worker.STREAM_CODEC), Work::farm,
                 ByteBufCodecs.optional(StaffView.Worker.STREAM_CODEC), Work::job,
                 ByteBufCodecs.optional(WalkView.STREAM_CODEC), Work::walk,
@@ -946,8 +951,13 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                     List<List<Long>> fs = fields.computeIfAbsent(farm, f -> dev.concord.settlement.FarmView.fields(level, data, f));
                     farmer = java.util.Optional.of(dev.concord.settlement.FarmView.worker(level, v, farm, plan, fs));
                 }
-                List<Long> worked = new ArrayList<>();
-                for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) worked.add(v.worked(k.id()));
+                List<Skill> worked = new ArrayList<>();
+                for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) {
+                    if (k != dev.concord.sim.Works.CARRYING && v.worked(k.id()) > 0) worked.add(new Skill(k.id(), v.worked(k.id())));
+                }
+                for (String own : new java.util.TreeSet<>(v.worked().keySet())) {
+                    if (dev.concord.sim.Works.machines(own) && v.worked(own) > 0) worked.add(new Skill(own, v.worked(own)));
+                }
                 // Only People shows these, and they're the costly part (walks, farm plans).
                 Work labour = new Work(worked, farmer,
                         java.util.Optional.ofNullable(work ? dev.concord.settlement.Workshops.of(level, data, v) : null)

@@ -145,8 +145,8 @@ public final class Jobs {
                 continue;
             }
             if (w != null && !level.isLoaded(w)) continue;
-            Map<String, Long> worked = new HashMap<>();
-            for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) worked.put(k.id(), v.worked(k.id()));
+            Map<String, Long> worked = new HashMap<>(v.worked());
+            for (dev.concord.sim.Works.Work k : dev.concord.sim.Works.ALL) worked.putIfAbsent(k.id(), 0L);
             workers.add(new dev.concord.sim.JobAllocation.Worker(v.id().toString(), v.arrivedGameTime(), worked,
                     w == null ? null : String.valueOf(w.asLong()), v.pinned() && w != null && want.containsKey(w)));
         }
