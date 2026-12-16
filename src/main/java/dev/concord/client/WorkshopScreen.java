@@ -32,13 +32,10 @@ import java.util.Map;
  * header has its machines and the power coming in through its wall bearings (hover: each), and the
  * worst problem (hover: all of them). Refreshes every second.
  */
-public class WorkshopScreen extends KitScreen {
-    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060,
-            GREEN = 0xFF80E080, RED = 0xFFFF6060, MARGIN = 14, TOP = 54;
+public class WorkshopScreen extends WorkedScreen {
+    private static final int GREEN = 0xFF80E080, MARGIN = 14;
 
     private WorkshopViewPayload view;
-    private int ticks;
-    private final TitleEdit nameEdit = new TitleEdit(160);
     private final TitleEdit planEdit = new TitleEdit(60);
     /** Where the picked import's plan was drawn (click to type it), or null. */
     private Rect planAt;
@@ -47,49 +44,7 @@ public class WorkshopScreen extends KitScreen {
     private final Graph graph = new Graph("workshop").spacing(80).links(this::canLink, this::link);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
-    /**
-     * The tabs it has: Flow and Workers always, Distribution once Logistics is researched. One Tabs
-     * for each set, sharing which tab is open.
-     */
-    private final Map<String, dev.concord.client.ui.Tabs> tabSets = new HashMap<>();
-
-    private List<String> tabKeys() {
-        List<String> keys = new ArrayList<>(List.of("flow", "workers"));
-        if (view.staff().sharing().shown()) keys.add("distribution");
-        return keys;
-    }
-
-    private dev.concord.client.ui.Tabs tabs() {
-        List<String> keys = tabKeys();
-        dev.concord.client.ui.Tabs t = tabSets.computeIfAbsent(String.join(",", keys), k -> {
-            List<Component> labels = new ArrayList<>();
-            for (String key : keys) labels.add(Component.translatable("concord.screen.workshop.tab." + key));
-            return new dev.concord.client.ui.Tabs("workshop", labels);
-        });
-        if (t.open() >= keys.size()) t.open(0);
-        return t;
-    }
-
-    /** The open tab's key. */
-    private String tab() {
-        return tabKeys().get(tabs().open());
-    }
-
-    private final DistributionList distribution = new DistributionList(() -> view.pos(), () -> view.staff().sharing(), "concord.screen.farm.share.self");
-
-    private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker> workers =
-            new dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker>(dev.concord.network.StaffView.Worker::name)
-                    .unselectable()
-                    .empty(Component.translatable("concord.screen.farm.no_workers"))
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Worker>(
-                            Component.translatable("concord.screen.admin.col.name"), 0, w -> w.name()))
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Worker>(
-                            Component.translatable("concord.screen.farm.col.skill"), 80,
-                            w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY))
-                    .column(new dev.concord.client.ui.Table.Column<dev.concord.network.StaffView.Worker>(
-                            Component.translatable("concord.screen.farm.col.doing"), 104,
-                            w -> Component.translatable(w.status()).getString()).colour(w -> w.status().endsWith("waiting") ? GREY : GREEN)
-                            .tip(w -> FarmScreen.carryingTip(w.hands())));
+    private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker> workers = staffTable();
 
     /** Clickable bits of the side panel this frame: a grouped import's ticks and its priority arrows. */
     private record Hit(Rect at, Runnable act) {
@@ -200,6 +155,7 @@ public class WorkshopScreen extends KitScreen {
         return n.kind().equals("group") ? Component.literal(Math.round(n.num(0)) + " × " + blockName(n.label())) : itemName(n.label());
     }
 
+    @Override
     public BlockPos pos() {
         return view.pos();
     }
@@ -207,25 +163,164 @@ public class WorkshopScreen extends KitScreen {
     public void update(WorkshopViewPayload view) {
         boolean same = this.view != null && this.view.nodes().equals(view.nodes()) && this.view.links().equals(view.links());
         this.view = view;
-        distribution.setRows();
         if (!same) build();
     }
 
     @Override
-    public void tick() {
-        if (++ticks % 20 == 0) ClientState.refresh("workshop", view.pos());
+    protected String name() {
+        return view.name();
     }
 
     @Override
-    public void removed() {
-        TitleEdit.stop();
-        ClientState.closed("workshop", view.pos());
+    protected String settlement() {
+        return view.settlement();
     }
 
     @Override
-    protected void init() {
-        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
-                .bounds(width / 2 - 75, height - 28, 150, 20).build());
+    protected String titleKey() {
+        return "concord.screen.workshop.title";
+    }
+
+    @Override
+    protected String structureKey() {
+        return "concord.structure.workshop";
+    }
+
+    @Override
+    protected String refreshKey() {
+        return "workshop";
+    }
+
+    /** As wide as the window: the flow wants the room. */
+    @Override
+    protected int wide() {
+        return width - 2 * MARGIN;
+    }
+
+    @Override
+    protected List<Tab> own() {
+        return List.of(new Tab("flow", Component.translatable("concord.screen.workshop.tab.flow"), new Part() {
+            @Override
+            public int height() {
+                return 0;
+            }
+
+            @Override
+            public boolean fills() {
+                return true;
+            }
+
+            @Override
+            public void render(GuiGraphics g, Rect b) {
+                if (view.nodes().isEmpty()) {
+                    g.drawString(font, Component.translatable("concord.workshop.empty"), b.x(), b.y() + 4, GREY);
+                    return;
+                }
+                graph.render(g, WorkshopScreen.this, split.left(b));
+                split.render(g, b, mouseX(), mouseY());
+                panel(g, split.right(b));
+            }
+
+            @Override
+            public boolean click(Rect b, double x, double y, int button) {
+                if (split.press(b, x, y)) return true;
+                return button == 0 && graph.press(split.left(b), x, y);
+            }
+
+            @Override
+            public boolean drag(Rect b, double x, double y) {
+                return split.drag(b, x) || graph.drag(split.left(b), x, y);
+            }
+
+            @Override
+            public boolean release(Rect b) {
+                return split.release() | graph.release(split.left(b));
+            }
+        }));
+    }
+
+    @Override
+    protected Tab workers() {
+        workers.setRows(view.staff().workers());
+        return new Tab("workers", Component.translatable("concord.screen.farm.workers", view.staff().workers().size(), view.staff().wanted()),
+                table(workers));
+    }
+
+    @Override
+    protected dev.concord.network.FarmViewPayload.Sharing sharing() {
+        return view.staff().sharing();
+    }
+
+    @Override
+    protected int headHeight() {
+        return view.header().problems().isEmpty() ? 12 : 24;
+    }
+
+    /** Its machines and the power coming in (hover: each bearing), then its worst problem (hover: all of them). */
+    @Override
+    protected void head(GuiGraphics g, int x, int y, int w) {
+        var h = view.header();
+        String head = Component.translatable("concord.screen.workshop.machines", h.machines()).getString();
+        g.drawString(font, head, x, y, WHITE);
+        if (!h.bearings().isEmpty()) {
+            String power = Component.translatable("concord.screen.workshop.power_in", String.format(Locale.ROOT, "%.2f", h.powerIn() / 1000)).getString();
+            int px = x + font.width(head) + 10;
+            g.drawString(font, power, px, y, GREY);
+            List<Component> tip = new ArrayList<>();
+            for (String b : h.bearings()) {
+                String[] p = b.split("\\|");
+                tip.add(Component.literal(p[0] + ": " + String.format(Locale.ROOT, "%.2f kW", Double.parseDouble(p[1]) / 1000)));
+            }
+            tooltipIf(new Rect(px, y - 1, font.width(power), 10), tip);
+        }
+        if (!h.problems().isEmpty()) {
+            Component text = Component.empty().append("⚠ ").append(problem(h.problems().get(0)));
+            g.drawString(font, text, x, y + 12, AMBER);
+            List<Component> all = new ArrayList<>();
+            for (String p : h.problems()) all.add(problem(p));
+            tooltipIf(new Rect(x, y + 11, font.width(text), 10), all);
+        }
+    }
+
+    @Override
+    protected void over(GuiGraphics g) {
+        planEdit.renderOpen(g, mouseX(), mouseY());
+    }
+
+    /** The side panel's own: a grouped import's ticks and arrows, and the numbers typed there (a product's keep, an import's plan). */
+    @Override
+    protected boolean first(double x, double y, int button) {
+        if (!openKey().equals("flow")) return false;
+        if (button == 0) {
+            for (Hit h : hits) {
+                if (h.at().contains(x, y)) {
+                    h.act().run();
+                    return true;
+                }
+            }
+        }
+        Node picked = graph.selected() == null ? null : byId.get(graph.selected());
+        if (keepAt != null && picked != null && picked.kind().equals("out") && keepAt.contains(x, y)) {
+            String item = picked.label();
+            if (button == 1) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, ""));
+            } else if (button == 0) {
+                planEdit.open(font, keepAt, picked.num(5) >= 0 ? String.valueOf(Math.round(picked.num(5))) : "", 6,
+                        text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, text)));
+            }
+            return true;
+        }
+        if (planAt != null && picked != null && picked.kind().equals("in") && planAt.contains(x, y)) {
+            String item = picked.label();
+            if (button == 1) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.PlanPayload(view.pos(), item, ""));
+            } else if (button == 0) {
+                planEdit.open(font, planAt, picked.num(2) >= 0 ? String.valueOf(Math.round(picked.num(2) * 10) / 10.0).replaceAll("\\.0$", "") : "", 7,
+                        text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.PlanPayload(view.pos(), item, text)));
+            }
+            return true;
+        }
+        return false;
     }
 
     /** A good's name as the player reads it (a mineral partly in signs), or "Fuel". Build onto it from Component.empty(). */
@@ -340,71 +435,6 @@ public class WorkshopScreen extends KitScreen {
             edges.add(new Graph.Edge(l.from(), l.to(), false, false, label, routes.get(i), tint(l.state())));
         }
         graph.set(nodes, edges);
-    }
-
-    private Rect body() {
-        return new Rect(MARGIN, TOP, width - 2 * MARGIN, height - 40 - TOP);
-    }
-
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
-        g.fill(MARGIN - 8, 4, width - MARGIN + 8, height - 4, 0xC0101010);
-        g.renderOutline(MARGIN - 8, 4, width - 2 * MARGIN + 16, height - 8, 0xFF3A3A3A);
-        g.fill(MARGIN - 8, height - 34, width - MARGIN + 8, height - 33, 0xFF3A3A3A);
-    }
-
-    @Override
-    protected void draw(GuiGraphics g) {
-        Component title = ClientState.title(view.name(), "concord.screen.workshop.title", view.settlement());
-        nameEdit.render(g, font, title, width / 2 - font.width(title) / 2, 10, GOLD, mouseX(), mouseY());
-        var h = view.header();
-        String head = Component.translatable("concord.screen.workshop.machines", h.machines()).getString() + " · "
-                + Component.translatable("concord.screen.farm.workers", view.staff().workers().size(), view.staff().wanted()).getString();
-        g.drawString(font, head, MARGIN, 26, WHITE);
-        if (!h.bearings().isEmpty()) {
-            String power = Component.translatable("concord.screen.workshop.power_in", String.format(Locale.ROOT, "%.2f", h.powerIn() / 1000)).getString();
-            int px = MARGIN + font.width(head) + 10;
-            g.drawString(font, power, px, 26, GREY);
-            List<Component> tip = new ArrayList<>();
-            for (String b : h.bearings()) {
-                String[] p = b.split("\\|");
-                tip.add(Component.literal(p[0] + ": " + String.format(Locale.ROOT, "%.2f kW", Double.parseDouble(p[1]) / 1000)));
-            }
-            tooltipIf(new Rect(px, 25, font.width(power), 10), tip);
-        }
-        if (!h.problems().isEmpty()) {
-            Component worst = problem(h.problems().get(0));
-            Component text = Component.empty().append("⚠ ").append(worst);
-            g.drawString(font, text, MARGIN, 38, AMBER);
-            List<Component> all = new ArrayList<>();
-            for (String p : h.problems()) all.add(problem(p));
-            tooltipIf(new Rect(MARGIN, 37, font.width(text), 10), all);
-        }
-        Rect b = tabs().render(g, this, body());
-        switch (tab()) {
-            case "workers" -> {
-                workers.setRows(view.staff().workers());
-                workers.render(g, this, narrow(b));
-                return;
-            }
-            case "distribution" -> {
-                distribution.render(g, this, narrow(b));
-                distribution.renderEdit(g, mouseX(), mouseY());
-                return;
-            }
-            default -> {
-            }
-        }
-        if (view.nodes().isEmpty()) {
-            g.drawString(font, Component.translatable("concord.workshop.empty"), b.x(), b.y() + 4, GREY);
-            return;
-        }
-        Rect left = split.left(b), right = split.right(b);
-        graph.render(g, this, left);
-        split.render(g, b, mouseX(), mouseY());
-        panel(g, right);
-        planEdit.renderOpen(g, mouseX(), mouseY());
     }
 
     private static Component problem(String code) {
@@ -636,83 +666,5 @@ public class WorkshopScreen extends KitScreen {
         g.drawString(font, Component.translatable("concord.screen.workshop.label." + key), x, y, GREY);
         g.drawString(font, value, x + 64, y, colour);
         return y + 12;
-    }
-
-    @Override
-    protected boolean pressed(double x, double y, int button) {
-        if (button == 0 && tab().equals("flow")) {
-            for (Hit h : hits) {
-                if (h.at().contains(x, y)) {
-                    h.act().run();
-                    return true;
-                }
-            }
-        }
-        if (button == 0 && nameEdit.click(font, x, y, view.name(), Component.translatable("concord.structure.workshop"), ClientState.NAME_MAX,
-                n -> ClientState.renameStructure(view.pos(), n))) return true;
-        Node picked = graph.selected() == null ? null : byId.get(graph.selected());
-        if (keepAt != null && picked != null && picked.kind().equals("out") && keepAt.contains(x, y)) {
-            String item = picked.label();
-            if (button == 1) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, ""));
-            } else if (button == 0) {
-                planEdit.open(font, keepAt, picked.num(5) >= 0 ? String.valueOf(Math.round(picked.num(5))) : "", 6,
-                        text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, text)));
-            }
-            return true;
-        }
-        if (planAt != null && picked != null && picked.kind().equals("in") && planAt.contains(x, y)) {
-            String item = picked.label();
-            if (button == 1) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.PlanPayload(view.pos(), item, ""));
-            } else if (button == 0) {
-                planEdit.open(font, planAt, picked.num(2) >= 0 ? String.valueOf(Math.round(picked.num(2) * 10) / 10.0).replaceAll("\\.0$", "") : "", 7,
-                        text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.PlanPayload(view.pos(), item, text)));
-            }
-            return true;
-        }
-        if (tab().equals("distribution") && distribution.editClick(font, x, y)) return true;
-        if (button == 0 && tabs().click(this, body(), x, y)) return true;
-        Rect b = content();
-        switch (tab()) {
-            case "workers" -> {
-                return workers.click(this, narrow(b), x, y, button);
-            }
-            case "distribution" -> {
-                return distribution.click(this, narrow(b), x, y, button);
-            }
-            default -> {
-            }
-        }
-        if (split.press(b, x, y)) return true;
-        return button == 0 && graph.press(split.left(b), x, y);
-    }
-
-    /** A table tab's area: the left of the content, no wider than a table needs. */
-    private static Rect narrow(Rect b) {
-        return new Rect(b.x(), b.y(), Math.min(b.w(), 360), b.h());
-    }
-
-    @Override
-    protected boolean scrolled(double x, double y, double amount) {
-        return tab().equals("distribution") && distribution.scroll(narrow(content()), x, y, amount);
-    }
-
-    /** The area under the tabs. */
-    private Rect content() {
-        return body().below(dev.concord.client.ui.Tabs.HEIGHT, 2);
-    }
-
-    @Override
-    protected boolean dragged(double x, double y) {
-        if (!tab().equals("flow")) return false;
-        Rect b = content();
-        return split.drag(b, x) || graph.drag(split.left(b), x, y);
-    }
-
-    @Override
-    protected boolean released(double x, double y) {
-        Rect b = content();
-        return split.release() | graph.release(split.left(b));
     }
 }

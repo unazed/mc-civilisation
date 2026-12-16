@@ -29,15 +29,10 @@ import java.util.Locale;
  * its last three hours, its stillmen; beside it a tray of its pot and each cut's receivers. Refreshes
  * every second.
  */
-public class TarStillScreen extends KitScreen {
-    private static final int WIDTH = 280, TOP = 28, HEADING = 14, GAP = 8, LINE = 12, ROW = 13, CHART = 90;
-    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, RED = 0xFFFF6060, EMBER = 0xFFE07A30;
+public class TarStillScreen extends WorkedScreen {
+    private static final int LINE = 12, ROW = 13, CHART = 90, EMBER = 0xFFE07A30;
 
     private StillViewPayload view;
-    private int scroll;
-    private int ticks;
-    private final Folds sections = Folds.closed();
-    private final TitleEdit nameEdit = new TitleEdit(140);
     private final TitleEdit cutEdit = new TitleEdit(36);
     private final Chart chart = new Chart(0.25, 3);
 
@@ -48,25 +43,15 @@ public class TarStillScreen extends KitScreen {
             .column(new Table.Column<Row>(Component.empty(), 62, Row::label).colour(r -> GREY))
             .column(Table.Column.<Row>cells(Component.empty(), 0, Row::cell));
 
-    private final Table<Worker> workers = new Table<Worker>(Worker::name)
-            .unselectable()
-            .empty(Component.translatable("concord.screen.farm.no_workers"))
-            .column(new Table.Column<Worker>(Component.translatable("concord.screen.admin.col.name"), 0, Worker::name))
-            .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.skill"), 70,
-                    w -> Component.translatable("concord.skill." + w.skill()).getString()).colour(w -> GREY))
-            .column(new Table.Column<Worker>(Component.translatable("concord.screen.farm.col.doing"), 100,
-                    w -> Component.translatable(w.status()).getString())
-                    .colour(w -> WorkerStatus.colour(w.status()))
-                    .tip(w -> FarmScreen.carryingTip(w.hands())));
+    private final Table<Worker> workers = staffTable();
 
     public TarStillScreen(StillViewPayload view) {
         super(Component.translatable("block.concord.tar_still"));
         this.view = view;
-        sections.set("workers", true);
-        sections.set("chart", true);
         form.setRows(rows());
     }
 
+    @Override
     public BlockPos pos() {
         return view.pos();
     }
@@ -77,26 +62,61 @@ public class TarStillScreen extends KitScreen {
     }
 
     @Override
-    public void tick() {
-        if (++ticks % 20 == 0) ClientState.refresh("still", view.pos());
+    protected String name() {
+        return view.place().name();
     }
 
     @Override
-    public void removed() {
-        TitleEdit.stop();
-        ClientState.closed("still", view.pos());
+    protected String settlement() {
+        return view.place().settlement();
     }
 
-    /** The panel's left: centred, or with the tray beside it centred together when both don't fit. */
-    private int left() {
-        int tray = FluidTray.width(5) + 2, panel = WIDTH + 20;
-        int centred = width / 2 - WIDTH / 2;
-        if (centred + WIDTH + 10 + tray <= width) return centred;
-        return Math.max(10, (width - panel - tray) / 2 + 10);
+    @Override
+    protected String titleKey() {
+        return "concord.screen.still.title";
     }
 
-    private int bottom() {
-        return height - 40;
+    @Override
+    protected String structureKey() {
+        return "concord.structure.still";
+    }
+
+    @Override
+    protected String refreshKey() {
+        return "still";
+    }
+
+    @Override
+    protected List<Tab> own() {
+        return List.of(new Tab("still", Component.translatable("block.concord.tar_still"),
+                drawn(() -> LINE + 4 - GAP, this::head),
+                table(form),
+                drawn(() -> view.problems().isEmpty() ? -GAP : view.problems().size() * LINE, (g, r) -> {
+                    int y = r.y();
+                    for (String p : problemLines()) {
+                        text(g, Component.literal(p), r.x(), y + 2, r.w(), RED);
+                        y += LINE;
+                    }
+                }),
+                chart(() -> Component.translatable("concord.screen.still.chart"), CHART, chart,
+                        () -> HeatChart.panes(view.rest().chart(), Float.NaN), HeatChart.CLOCK)));
+    }
+
+    @Override
+    protected Tab workers() {
+        workers.setRows(view.rest().staff().workers());
+        return new Tab("workers", Component.translatable("concord.screen.still.workers", view.rest().staff().workers().size(), view.rest().staff().wanted()),
+                table(workers));
+    }
+
+    @Override
+    protected dev.concord.network.FarmViewPayload.Sharing sharing() {
+        return null;
+    }
+
+    @Override
+    protected int gauges() {
+        return 5;
     }
 
     private String state() {
@@ -233,10 +253,6 @@ public class TarStillScreen extends KitScreen {
         return state().matches("heating|distilling|to_turn");
     }
 
-    private String workersLabel() {
-        return t("workers", view.rest().staff().workers().size(), view.rest().staff().wanted());
-    }
-
     private List<String> problemLines() {
         List<String> out = new ArrayList<>();
         for (String p : view.problems()) {
@@ -247,33 +263,8 @@ public class TarStillScreen extends KitScreen {
         return out;
     }
 
-    private record Layout(int headY, Rect form, int problemsY, int chartY, Rect chart, int workersY, Rect workers, int height) {
-    }
-
-    private Layout layout() {
-        int left = left(), y = TOP - scroll, start = y;
-        int head = y;
-        y += LINE + 4;
-        Rect f = new Rect(left, y, WIDTH, form.height());
-        y += f.h() + 4;
-        int py = y;
-        y += view.problems().size() * LINE + (view.problems().isEmpty() ? 0 : 4) + GAP - 4;
-        int cy = y;
-        y += HEADING;
-        Rect c = new Rect(left, y, WIDTH, sections.isOpen("chart") ? CHART : 0);
-        y += c.h() + GAP;
-        int wy = y;
-        y += HEADING;
-        Rect w = new Rect(left, y, WIDTH, sections.isOpen("workers") ? Math.max(workers.height(), Table.HEADER + Table.ROW) : 0);
-        y += w.h() + GAP;
-        return new Layout(head, f, py, cy, c, wy, w, y - start);
-    }
-
-    private Rect tray() {
-        return FluidTray.place(width, left() - 10, 4, WIDTH + 20, height - 8, 5);
-    }
-
-    private List<FluidTray.Entry> trayEntries() {
+    @Override
+    protected List<FluidTray.Entry> tray() {
         List<FluidTray.Entry> out = new ArrayList<>();
         double tarL = view.num(1) * 1000 / dev.concord.sim.flows.Fluid.TAR.density();
         out.add(new FluidTray.Entry(Component.translatable("concord.screen.still.tray.pot"), FluidTray.colour("tar"), Math.max(0, tarL),
@@ -295,119 +286,30 @@ public class TarStillScreen extends KitScreen {
         return out;
     }
 
-    @Override
-    protected void init() {
-        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
-                .bounds(left() + WIDTH / 2 - 75, height - 28, 150, 20).build());
-    }
-
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
-        int left = left();
-        g.fill(left - 10, 4, left + WIDTH + 10, height - 4, 0xC0101010);
-        g.renderOutline(left - 10, 4, WIDTH + 20, height - 8, 0xFF3A3A3A);
-        g.fill(left - 10, TOP - 6, left + WIDTH + 10, TOP - 5, 0xFF3A3A3A);
-        g.fill(left - 10, height - 34, left + WIDTH + 10, height - 33, 0xFF3A3A3A);
-    }
-
-    @Override
-    protected void draw(GuiGraphics g) {
-        int left = left();
-        Component title = ClientState.title(view.place().name(), "concord.screen.still.title", view.place().settlement());
-        nameEdit.render(g, font, title, left + WIDTH / 2 - font.width(title) / 2, 10, GOLD, mouseX(), mouseY());
-        workers.setRows(view.rest().staff().workers());
-        Layout l = layout();
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, l.height() - (bottom() - TOP))));
-        l = layout();
-        g.enableScissor(left - 4, TOP - 2, left + WIDTH + 4, bottom());
-
+    /** The state it's in, with how far through the charge. */
+    private void head(GuiGraphics g, Rect r) {
         Component head = headline();
-        boolean bar = running() && font.width(head) < 164;
-        text(g, head, left, l.headY() + 2, bar ? 164 : WIDTH, headColour());
+        boolean bar = running() && font.width(head) < r.w() - 116;
+        text(g, head, r.x(), r.y() + 2, bar ? r.w() - 116 : r.w(), headColour());
         if (bar) {
-            int bx = left + 170, bw = 76, by = l.headY() + 3;
+            int bw = 76, bx = r.right() - bw - 34, by = r.y() + 3;
             double p = Math.max(0, Math.min(1, view.num(5)));
             g.fill(bx, by, bx + bw, by + 7, 0xFF2A2A2A);
             g.fill(bx, by, bx + (int) Math.round(bw * p), by + 7, EMBER);
             String pct = Math.round(p * 100) + "%";
-            g.drawString(font, pct, left + WIDTH - font.width(pct), l.headY() + 2, GREY);
+            g.drawString(font, pct, r.right() - font.width(pct), r.y() + 2, GREY);
         }
+    }
 
-        form.render(g, this, l.form());
-        int py = l.problemsY();
-        for (String p : problemLines()) {
-            text(g, Component.literal(p), left, py + 2, WIDTH, RED);
-            py += LINE;
-        }
-
-        heading(g, l.chartY(), "chart", t("chart"));
-        if (sections.isOpen("chart")) chart.render(g, this, l.chart(), HeatChart.panes(view.rest().chart(), Float.NaN), HeatChart.CLOCK);
-        heading(g, l.workersY(), "workers", workersLabel());
-        if (sections.isOpen("workers")) workers.render(g, this, l.workers());
-        g.disableScissor();
+    @Override
+    protected void over(GuiGraphics g) {
         cutEdit.renderOpen(g, mouseX(), mouseY());
-
-        int shown = bottom() - TOP;
-        if (l.height() > shown) {
-            int sb = Math.max(10, shown * shown / l.height());
-            int by = TOP + (shown - sb) * scroll / Math.max(1, l.height() - shown);
-            g.fill(left + WIDTH + 6, by, left + WIDTH + 8, by + sb, 0xFF808080);
-        }
-        List<Component> over = FluidTray.render(g, font, tray(), trayEntries(), mouseX(), mouseY());
-        if (over != null) tooltip(over);
     }
 
-    private void heading(GuiGraphics g, int y, String key, String text) {
-        String s = sections.label(key, text);
-        if (headingRect(y, s).contains(mouseX(), mouseY())) g.fill(left() - 2, y, left() + font.width(s) + 2, y + 12, 0x30FFFFFF);
-        g.drawString(font, s, left(), y + 2, GOLD);
-    }
-
-    private Rect headingRect(int y, String label) {
-        return new Rect(left() - 2, y, font.width(label) + 4, 12);
-    }
-
-    private boolean toggled(int y, String key, String text, double x, double my) {
-        if (!headingRect(y, sections.label(key, text)).contains(x, my)) return false;
-        sections.toggle(key);
-        return true;
-    }
-
+    /** A click while a cut's being typed is the box's. */
     @Override
-    protected boolean pressed(double x, double y, int button) {
-        if (cutEdit.editing() && cutEdit.click(font, x, y, "", Component.empty(), 0, v -> {
-        })) return true;
-        if (button == 0 && nameEdit.click(font, x, y, view.place().name(), Component.translatable("concord.structure.still"), ClientState.NAME_MAX,
-                n -> ClientState.renameStructure(view.pos(), n))) return true;
-        if (y < TOP - 2 || y >= bottom()) return false;
-        Layout l = layout();
-        if (button == 0) {
-            if (toggled(l.chartY(), "chart", t("chart"), x, y)) return true;
-            if (toggled(l.workersY(), "workers", workersLabel(), x, y)) return true;
-            if (sections.isOpen("chart") && chart.press(l.chart(), x, y)) return true;
-        }
-        return form.click(this, l.form(), x, y, button)
-                || (sections.isOpen("workers") && workers.click(this, l.workers(), x, y, button));
-    }
-
-    @Override
-    protected boolean dragged(double x, double y) {
-        return sections.isOpen("chart") && chart.drag(layout().chart(), x);
-    }
-
-    @Override
-    protected boolean released(double x, double y) {
-        return chart.release();
-    }
-
-    @Override
-    protected boolean scrolled(double x, double y, double amount) {
-        Layout l = layout();
-        if (sections.isOpen("chart") && l.chart().contains(x, y)) return chart.scroll(l.chart(), x, y, amount);
-        if (hasShiftDown()) return sections.isOpen("workers") && workers.scroll(l.workers(), x, y, amount);
-        TitleEdit.stop();
-        scroll = Math.max(0, scroll - (int) Math.round(amount * 24));
-        return true;
+    protected boolean first(double x, double y, int button) {
+        return cutEdit.editing() && cutEdit.click(font, x, y, "", Component.empty(), 0, v -> {
+        });
     }
 }

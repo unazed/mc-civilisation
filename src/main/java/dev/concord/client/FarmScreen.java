@@ -27,20 +27,12 @@ import java.util.stream.IntStream;
  * its crops: how many are ripe and when the rest will be). Click a farmer or a field to outline
  * it in the world (a field's unreachable plots in red, if any). Scrolls; refreshes every second.
  */
-public class FarmScreen extends KitScreen {
-    private static final int WIDTH = 360, TOP = 28, HEADING = 14, GAP = 8;
-    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, RED = 0xFFFF6060,
-            GREEN = 0xFF80E080, YELLOW = 0xFFE0C060;
+public class FarmScreen extends WorkedScreen {
+    private static final int GREEN = 0xFF80E080, YELLOW = 0xFFE0C060;
 
     private FarmViewPayload view;
     private Button show;
-    private int scroll;
-    private int ticks;
     private final Folds folds = Folds.closed();
-    /** The crop mix and workers sections, folded until opened. */
-    private final Folds sections = Folds.closed();
-    /** The farm's name in the title: click to rename it. */
-    private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(140);
 
     private final Table<FarmViewPayload.CropRow> mix = new Table<FarmViewPayload.CropRow>(FarmViewPayload.CropRow::id)
             .unselectable()
@@ -54,9 +46,6 @@ public class FarmScreen extends KitScreen {
                     c -> String.valueOf(c.seeds() + c.carried()))
                     .colour(c -> c.seeds() + c.carried() == 0 && c.target() > 0 ? RED : GREY).right()
                     .tip(c -> c.carried() == 0 ? null : List.of(Component.translatable("concord.stock.split", c.seeds(), c.carried()))));
-
-    /** How the farm shares out each good: the Distribution section. */
-    private final DistributionList distribution = new DistributionList(() -> view.pos(), () -> view.sharing(), "concord.screen.farm.share.self");
 
     private final Table<FarmViewPayload.Worker> workers = new Table<FarmViewPayload.Worker>(FarmViewPayload.Worker::name)
             .empty(Component.translatable("concord.screen.farm.no_workers"))
@@ -110,6 +99,7 @@ public class FarmScreen extends KitScreen {
         this.view = view;
     }
 
+    @Override
     public BlockPos pos() {
         return view.pos();
     }
@@ -120,22 +110,72 @@ public class FarmScreen extends KitScreen {
     }
 
     @Override
-    public void tick() {
-        if (++ticks % 20 == 0) ClientState.refresh("farm", view.pos());
+    protected String name() {
+        return view.name();
     }
 
     @Override
-    public void removed() {
-        dev.concord.client.ui.TitleEdit.stop();
-        ClientState.closed("farm", view.pos());
+    protected String settlement() {
+        return view.settlement();
     }
 
-    private int left() {
-        return width / 2 - WIDTH / 2;
+    @Override
+    protected String titleKey() {
+        return "concord.screen.farm.title";
     }
 
-    private int bottom() {
-        return height - 40;
+    @Override
+    protected String structureKey() {
+        return "concord.structure.farm";
+    }
+
+    @Override
+    protected String refreshKey() {
+        return "farm";
+    }
+
+    @Override
+    protected Component problem() {
+        return view.problem().isEmpty() ? null : Component.translatable(view.problem());
+    }
+
+    @Override
+    protected List<Tab> own() {
+        mix.setRows(view.crops());
+        fields.setRows(Tree.rows(IntStream.range(0, view.fields().size()).boxed().toList(), i -> i,
+                i -> view.fields().get(i).crops(), folds));
+        return List.of(new Tab("crops", Component.translatable("concord.screen.farm.crops"), table(mix)),
+                new Tab("fields", Component.translatable("concord.screen.farm.fields"), table(fields)));
+    }
+
+    @Override
+    protected Tab workers() {
+        FarmViewPayload.Staff staff = view.staff();
+        workers.setRows(staff.workers());
+        return new Tab("workers", Component.translatable("concord.screen.farm.workers", staff.workers().size(), staff.wanted()),
+                drawn(() -> 10 - GAP + 2, (g, r) -> {
+                    Component load = Component.translatable("concord.screen.farm.load", Math.round(staff.load()), Math.round(staff.capacity()));
+                    g.drawString(font, load, r.x(), r.y() + 1, staff.load() > staff.capacity() + 0.5 ? RED : GREY);
+                    tooltipIf(new Rect(r.x(), r.y(), font.width(load), 10), List.of(
+                            Component.translatable("concord.screen.farm.tip.load", Math.round(staff.load()), Math.round(staff.capacity())),
+                            Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY)));
+                }),
+                table(workers));
+    }
+
+    @Override
+    protected FarmViewPayload.Sharing sharing() {
+        return view.sharing();
+    }
+
+    @Override
+    protected Button second() {
+        show = dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.farm.show_problems"), b -> {
+            ClientState.highlight(unreachable(), true);
+            onClose();
+        }).bounds(0, 0, 150, 20).build();
+        show.active = !unreachable().isEmpty();
+        return show;
     }
 
     private List<BlockPos> unreachable() {
@@ -357,166 +397,5 @@ public class FarmScreen extends KitScreen {
         }
         out.add(Component.translatable("concord.screen.farm.tip.ripe", c.ripe()).withColor(GREEN));
         return out;
-    }
-
-    // ---- layout ----
-
-    private record Layout(int problemY, int mixY, Rect mix, Rect workers, int workersY, Rect share, int shareY, Rect fields, int fieldsY,
-                          int height) {
-    }
-
-    /** Where everything goes at the current scroll (the same for drawing and clicks). */
-    private Layout layout() {
-        int left = left(), y = TOP - scroll, start = y;
-        int problemY = y;
-        if (!view.problem().isEmpty()) y += HEADING + 4;
-        int my = y;
-        y += HEADING;
-        Rect m = new Rect(left, y, WIDTH, sections.isOpen("crops") ? mix.height() : 0);
-        y += m.h() + GAP;
-        int wy = y;
-        y += HEADING;
-        Rect w = new Rect(left, y, WIDTH, sections.isOpen("workers") ? Math.max(workers.height(), Table.HEADER + Table.ROW) : 0);
-        y += w.h() + GAP;
-        int sy = y;
-        Rect sh = new Rect(left, y, WIDTH, 0);
-        if (view.sharing().shown()) {
-            y += HEADING;
-            sh = new Rect(left, y, WIDTH, sections.isOpen("sharing") ? distribution.height() : 0);
-            y += sh.h() + GAP;
-        }
-        int fy = y;
-        y += HEADING;
-        Rect f = new Rect(left, y, WIDTH, Math.max(fields.height(), Table.ROW));
-        y += f.h();
-        return new Layout(problemY, my, m, w, wy, sh, sy, f, fy, y - start);
-    }
-
-    private void setRows() {
-        mix.setRows(view.crops());
-        workers.setRows(view.staff().workers());
-        distribution.setRows();
-        fields.setRows(Tree.rows(IntStream.range(0, view.fields().size()).boxed().toList(), i -> i,
-                i -> view.fields().get(i).crops(), folds));
-    }
-
-    @Override
-    protected void init() {
-        int by = height - 28;
-        show = dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.farm.show_problems"), b -> {
-            ClientState.highlight(unreachable(), true);
-            onClose();
-        }).bounds(width / 2 - 154, by, 150, 20).build();
-        show.active = !unreachable().isEmpty();
-        addRenderableWidget(show);
-        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
-                .bounds(width / 2 + 4, by, 150, 20).build());
-    }
-
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
-        int left = left();
-        g.fill(left - 10, 4, left + WIDTH + 10, height - 4, 0xC0101010);
-        g.renderOutline(left - 10, 4, WIDTH + 20, height - 8, 0xFF3A3A3A);
-        g.fill(left - 10, TOP - 6, left + WIDTH + 10, TOP - 5, 0xFF3A3A3A);
-        g.fill(left - 10, height - 34, left + WIDTH + 10, height - 33, 0xFF3A3A3A);
-    }
-
-    @Override
-    protected void draw(GuiGraphics g) {
-        int left = left();
-        Component title = ClientState.title(view.name(), "concord.screen.farm.title", view.settlement());
-        nameEdit.render(g, font, title, width / 2 - font.width(title) / 2, 10, GOLD, mouseX(), mouseY());
-        setRows();
-        Layout l = layout();
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, l.height() - (bottom() - TOP))));
-        l = layout();
-        g.enableScissor(left - 4, TOP - 2, left + WIDTH + 4, bottom());
-        if (!view.problem().isEmpty()) g.drawString(font, Component.translatable(view.problem()), left, l.problemY(), RED);
-        heading(g, l.mixY(), "crops", Component.translatable("concord.screen.farm.crops").getString());
-        if (sections.isOpen("crops")) mix.render(g, this, l.mix());
-
-        FarmViewPayload.Staff staff = view.staff();
-        heading(g, l.workersY(), "workers", Component.translatable("concord.screen.farm.workers", staff.workers().size(), staff.wanted()).getString());
-        Component load = Component.translatable("concord.screen.farm.load", Math.round(staff.load()), Math.round(staff.capacity()));
-        int lx = left + WIDTH - font.width(load);
-        g.drawString(font, load, lx, l.workersY() + 2, staff.load() > staff.capacity() + 0.5 ? RED : GREY);
-        tooltipIf(new Rect(lx, l.workersY(), font.width(load), 12), List.of(
-                Component.translatable("concord.screen.farm.tip.load", Math.round(staff.load()), Math.round(staff.capacity())),
-                Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY)));
-        if (sections.isOpen("workers")) workers.render(g, this, l.workers());
-
-        if (view.sharing().shown()) {
-            heading(g, l.shareY(), "sharing", Component.translatable("concord.screen.farm.distribution").getString());
-            if (sections.isOpen("sharing")) distribution.render(g, this, l.share());
-        }
-
-        g.drawString(font, Component.translatable("concord.screen.farm.fields"), left, l.fieldsY() + 2, GOLD);
-        fields.render(g, this, l.fields());
-        g.disableScissor();
-        distribution.renderEdit(g, mouseX(), mouseY());
-
-        int shown = bottom() - TOP;
-        if (l.height() > shown) { // scroll bar
-            int bar = Math.max(10, shown * shown / l.height());
-            int by = TOP + (shown - bar) * scroll / Math.max(1, l.height() - shown);
-            g.fill(left + WIDTH + 6, by, left + WIDTH + 8, by + bar, 0xFF808080);
-        }
-    }
-
-    /** A section's heading, "▸ Crops": click it to fold or unfold. */
-    private void heading(GuiGraphics g, int y, String key, String text) {
-        String s = sections.label(key, text);
-        if (headingRect(y, s).contains(mouseX(), mouseY())) g.fill(left() - 2, y, left() + font.width(s) + 2, y + 12, 0x30FFFFFF);
-        g.drawString(font, s, left(), y + 2, GOLD);
-    }
-
-    private Rect headingRect(int y, String label) {
-        return new Rect(left() - 2, y, font.width(label) + 4, 12);
-    }
-
-    @Override
-    protected boolean pressed(double x, double y, int button) {
-        // An amount being typed: a click in its box goes to the box, one anywhere else drops it and carries on.
-        if (distribution.editClick(font, x, y)) return true;
-        if (button == 0 && nameEdit.click(font, x, y, view.name(), Component.translatable("concord.structure.farm"), ClientState.NAME_MAX,
-                n -> ClientState.renameStructure(view.pos(), n))) return true;
-        if (y < TOP - 2 || y >= bottom() || button != 0) return false;
-        Layout l = layout();
-        if (view.sharing().shown()) {
-            String d = sections.label("sharing", Component.translatable("concord.screen.farm.distribution").getString());
-            if (headingRect(l.shareY(), d).contains(x, y)) {
-                sections.toggle("sharing");
-                return true;
-            }
-        }
-        if (headingRect(l.mixY(), sections.label("crops", Component.translatable("concord.screen.farm.crops").getString())).contains(x, y)) {
-            sections.toggle("crops");
-            return true;
-        }
-        String w = Component.translatable("concord.screen.farm.workers", view.staff().workers().size(), view.staff().wanted()).getString();
-        if (headingRect(l.workersY(), sections.label("workers", w)).contains(x, y)) {
-            sections.toggle("workers");
-            return true;
-        }
-        return (sections.isOpen("crops") && mix.click(this, l.mix(), x, y, button))
-                || (sections.isOpen("workers") && workers.click(this, l.workers(), x, y, button))
-                || (view.sharing().shown() && sections.isOpen("sharing") && distribution.click(this, l.share(), x, y, button))
-                || fields.click(this, l.fields(), x, y, button);
-    }
-
-    @Override
-    protected boolean scrolled(double x, double y, double amount) {
-        if (hasShiftDown()) { // sideways, for a table too wide to fit
-            Layout l = layout();
-            return (sections.isOpen("crops") && mix.scroll(l.mix(), x, y, amount))
-                    || (sections.isOpen("workers") && workers.scroll(l.workers(), x, y, amount))
-                    || (view.sharing().shown() && sections.isOpen("sharing") && distribution.scroll(l.share(), x, y, amount))
-                    || fields.scroll(l.fields(), x, y, amount);
-        }
-        dev.concord.client.ui.TitleEdit.stop(); // a box being typed in would be left behind
-        scroll = Math.max(0, scroll - (int) Math.round(amount * 24));
-        return true;
     }
 }
