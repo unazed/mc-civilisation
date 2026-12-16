@@ -256,8 +256,13 @@ public final class Logistics {
 
     public static final String SELF = Distribution.SELF;
 
-    /** How many harvests are tried to learn what a crop gives, and in how many of them an item must turn up to count. */
-    private static final int ROLLS = 16, COMMON = 4;
+    /**
+     * How many harvests are tried to learn what a crop gives (once a crop, kept), and in how many an
+     * item must turn up to be its produce: the rest are by-products (a poisonous potato, a rotten
+     * tomato), listed after. Enough harvests that a one-in-fifty by-product is all but sure to show:
+     * learnt afresh each time from a few, they came and went from the list.
+     */
+    public static final int ROLLS = 256, COMMON = 64;
     private static final Map<net.minecraft.world.level.block.Block, List<Item>> DROPS = new HashMap<>();
 
     private static String id(BlockPos store) {
@@ -268,7 +273,7 @@ public final class Logistics {
         return Math.floorDiv(level.getDayTime(), 24000L);
     }
 
-    /** What a ripe crop usually drops: its produce first, its seed last. */
+    /** What a ripe crop drops: its produce first, then its by-products, its seed last. */
     private static List<Item> drops(ServerLevel level, BlockPos at, net.minecraft.world.level.block.CropBlock crop, Item seed) {
         return DROPS.computeIfAbsent(crop, c -> {
             Map<Item, Integer> seen = new LinkedHashMap<>();
@@ -283,7 +288,10 @@ public final class Logistics {
             seen.forEach((item, n) -> {
                 if (n >= COMMON && item != seed) out.add(item);
             });
-            if (seen.getOrDefault(seed, 0) >= COMMON) out.add(seed);
+            seen.forEach((item, n) -> {
+                if (n < COMMON && item != seed) out.add(item);
+            });
+            if (seen.containsKey(seed)) out.add(seed);
             return List.copyOf(out);
         });
     }

@@ -23,9 +23,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -72,6 +74,7 @@ public final class Standing {
 
     public static void reset() {
         seeds = null;
+        PICKED_GOODS.clear();
     }
 
     public static boolean column(BlockState st) {
@@ -225,15 +228,32 @@ public final class Standing {
                 for (ItemStack d : Block.getDrops(up, level, plot.above(), null)) if (!d.isEmpty()) out.add(Planting.id(d.getItem()));
                 continue;
             }
-            // Its ripest state's drops, a few times over (what's picked is among what breaking it gives).
-            BlockState ripest = up;
-            for (BlockState st : up.getBlock().getStateDefinition().getPossibleStates()) if (ripe(st)) ripest = st;
-            for (int i = 0; i < 8; i++) {
-                for (ItemStack d : Block.getDrops(ripest, level, plot.above(), null)) {
-                    if (!d.isEmpty() && !seeds().contains(d.getItem())) out.add(Planting.id(d.getItem()));
-                }
-            }
+            out.addAll(PICKED_GOODS.computeIfAbsent(up.getBlock(), b -> pickedGoods(level, plot.above(), up)));
         }
         return out;
+    }
+
+    /** What each picked plant gives, learnt once (Logistics.ROLLS: a rare by-product learnt afresh each time came and went). */
+    private static final Map<Block, List<String>> PICKED_GOODS = new HashMap<>();
+
+    /** Its ripest state's drops over many harvests (what's picked is among what breaking it gives): the usual first, by-products after. */
+    private static List<String> pickedGoods(ServerLevel level, BlockPos at, BlockState up) {
+        BlockState ripest = up;
+        for (BlockState st : up.getBlock().getStateDefinition().getPossibleStates()) if (ripe(st)) ripest = st;
+        Map<String, Integer> seen = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < Logistics.ROLLS; i++) {
+            Set<String> once = new HashSet<>();
+            for (ItemStack d : Block.getDrops(ripest, level, at, null)) {
+                if (!d.isEmpty() && !seeds().contains(d.getItem()) && once.add(Planting.id(d.getItem()))) seen.merge(Planting.id(d.getItem()), 1, Integer::sum);
+            }
+        }
+        List<String> out = new ArrayList<>();
+        seen.forEach((item, n) -> {
+            if (n >= Logistics.COMMON) out.add(item);
+        });
+        seen.forEach((item, n) -> {
+            if (n < Logistics.COMMON) out.add(item);
+        });
+        return List.copyOf(out);
     }
 }
