@@ -28,6 +28,14 @@ changed into `src/main/resources/assets/concord/textures`.
   script prints each age's bounds. The item icon is a flat oak stool in leaf. The sheet `_forestry.png` has the
   lodge, all 16 states ray traced (tinted with plains, birch and savanna colours), and a row for scale: an oak
   log, an oak sapling, oak and birch stools grown, a birch sapling and a fresh oak stool.
+- `tools/textures/pen.py`: the Pen, a timber feed rack. A controller (blocks.py's frame, brackets and plaque, its
+  emblem a hurdle gate) on upright oak boards in the Town Hall's oak, but it has a facing: `pen_front` has no
+  plaque but a hay rack (a top rail, three upright bars 2 px wide in blocks.py's WOOD with 2 px of hay between,
+  a manger board along the foot with hay hanging over its lip). `pen_side` is the other three sides, `pen_top`
+  boards laid flat with the plaque, `pen_bottom` boards in the frame. The model is vanilla's
+  `orientable_with_bottom` (front north, turned by `facing`), by hand. `check()` asserts nothing is green or
+  orange and the front differs from the side. The sheet `_pen.png` has the faces, cubes from the front left,
+  front right and behind, and the block in a line of vanilla oak planks.
 - `tools/textures/charcoal.py`: the charcoal clamp's two blocks, with their models, blockstates and item models
   (written by the script into a folder that mirrors `assets/concord`, so copy them too). The clamp stake (the
   collier's motty peg) is a 4 × 4 post the block's height ([6, 0, 6] to [10, 16, 10]) of rough grey-brown barked

@@ -41,5 +41,3 @@ Distribution tab.
    over it for meat and leather (the oldest first, never the last breeding pair).
 - The worked or automatic switch moves from the tar still's own table into `WorkedScreen` when the
   pen wants it.
-
-The pen's block is a placeholder (hay and planks).

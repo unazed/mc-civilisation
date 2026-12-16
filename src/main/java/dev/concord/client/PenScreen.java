@@ -39,7 +39,6 @@ public class PenScreen extends WorkedScreen {
 
     public void update(PenViewPayload view) {
         this.view = view;
-        if (show != null) show.active = !view.gaps().isEmpty();
     }
 
     @Override
@@ -101,7 +100,11 @@ public class PenScreen extends WorkedScreen {
             ClientState.highlight(view.gaps(), true);
             onClose();
         }).bounds(0, 0, 150, 20).build();
-        show.active = !view.gaps().isEmpty();
         return show;
+    }
+
+    @Override
+    protected boolean secondShown() {
+        return !view.gaps().isEmpty();
     }
 }

@@ -1,8 +1,9 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "minecraft:block/orientable_with_bottom",
   "textures": {
-    "top": "minecraft:block/oak_planks",
-    "front": "minecraft:block/hay_block_top",
-    "side": "minecraft:block/hay_block_side"
+    "top": "concord:block/pen_top",
+    "bottom": "concord:block/pen_bottom",
+    "front": "concord:block/pen_front",
+    "side": "concord:block/pen_side"
   }
 }

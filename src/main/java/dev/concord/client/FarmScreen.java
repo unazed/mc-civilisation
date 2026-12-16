@@ -106,7 +106,6 @@ public class FarmScreen extends WorkedScreen {
 
     public void update(FarmViewPayload view) {
         this.view = view;
-        if (show != null) show.active = !unreachable().isEmpty();
     }
 
     @Override
@@ -174,8 +173,12 @@ public class FarmScreen extends WorkedScreen {
             ClientState.highlight(unreachable(), true);
             onClose();
         }).bounds(0, 0, 150, 20).build();
-        show.active = !unreachable().isEmpty();
         return show;
+    }
+
+    @Override
+    protected boolean secondShown() {
+        return !unreachable().isEmpty();
     }
 
     private List<BlockPos> unreachable() {

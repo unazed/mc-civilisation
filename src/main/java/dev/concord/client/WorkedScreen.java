@@ -287,19 +287,35 @@ public abstract class WorkedScreen extends KitScreen {
 
     @Override
     protected void init() {
-        int mid = left() + wide() / 2, by = height - 28;
-        net.minecraft.client.gui.components.Button second = second();
-        if (second != null) {
-            second.setRectangle(150, 20, mid - 154, by);
-            addRenderableWidget(second);
-        }
-        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
-                .bounds(second == null ? mid - 75 : mid + 4, by, 150, 20).build());
+        second = second();
+        if (second != null) addRenderableWidget(second);
+        done = addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
+                .bounds(0, 0, 150, 20).build());
+        buttons();
     }
+
+    private net.minecraft.client.gui.components.Button second, done;
 
     /** A button of its own beside Done (the frame places it), or null. */
     protected net.minecraft.client.gui.components.Button second() {
         return null;
+    }
+
+    /** Whether its own button has anything to do now: it's left out while it hasn't (the owner's rule), and Done stands alone. */
+    protected boolean secondShown() {
+        return true;
+    }
+
+    /** Done in the middle, or beside the controller's own button while that's shown. */
+    private void buttons() {
+        if (done == null) return;
+        int mid = left() + wide() / 2, by = height - 28;
+        boolean two = second != null && secondShown();
+        if (second != null) {
+            second.visible = two;
+            second.setRectangle(150, 20, mid - 154, by);
+        }
+        done.setRectangle(150, 20, two ? mid + 4 : mid - 75, by);
     }
 
     /** How wide its panel is: a table's width, unless it has something that wants the window (a workshop's flow). */
@@ -431,6 +447,7 @@ public abstract class WorkedScreen extends KitScreen {
         int left = left();
         Component title = ClientState.title(name(), titleKey(), settlement());
         nameEdit.render(g, font, title, left + wide() / 2 - font.width(title) / 2, 10, GOLD, mouseX(), mouseY());
+        buttons();
         head(g, left, TOP, wide());
         if (gauges() > 0) {
             List<Component> tip = dev.concord.client.ui.FluidTray.render(g, font,
