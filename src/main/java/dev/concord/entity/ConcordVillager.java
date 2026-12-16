@@ -260,7 +260,9 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
         net.minecraft.world.level.pathfinder.Path path = getNavigation().getPath();
         boolean walking = path != null && !path.isDone();
         if (!walking && tickCount % 10 == 0 && level().getBlockState(blockPosition()).getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) {
-            walking = stepOff();
+            stepOff();
+            path = getNavigation().getPath(); // the walk off it, if there was somewhere to go
+            walking = path != null && !path.isDone();
         }
         if (gate != null && (gateDistSqr(gate) > 2.25 || !walking && !blockPosition().equals(gate))) {
             swing(gate, false);

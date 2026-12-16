@@ -56,6 +56,21 @@ public final class WalkTests {
         });
     }
 
+    /** A villager left standing in an open gate with nowhere to go walks on to the ground beside it (the first try crashed the server: found in play). */
+    @GameTest(template = Yard.TEMPLATE, timeoutTicks = 200)
+    public static void aVillagerStoppedInAFenceGateStepsOffIt(GameTestHelper helper) {
+        BlockPos gate = new BlockPos(4, 0, 10);
+        helper.setBlock(gate.north(), Blocks.OAK_FENCE);
+        helper.setBlock(gate.south(), Blocks.OAK_FENCE);
+        helper.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.EAST)
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, true));
+        ConcordVillager body = helper.spawn(ConcordRegistry.VILLAGER.get(), 4.5f, 0f, 10.5f);
+        helper.succeedWhen(() -> {
+            if (body.blockPosition().equals(helper.absolutePos(gate))) helper.fail("the villager is still standing in the gate");
+        });
+    }
+
     /**
      * A fenced yard with a shut gate in it: a villager outside walks to a spot inside, opening the
      * gate on the way and shutting it behind them. Vanilla calls a shut gate a fence and its door

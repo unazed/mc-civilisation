@@ -10,7 +10,7 @@ import java.util.Locale;
 
 /**
  * Running some of the game tests: {@code runGameTestServer -Ptests=herder,walk} keeps only the
- * tests whose name (class and method, lower case) has one of the words in it. Neither vanilla nor
+ * tests whose method's name (lower case; not the class's) has one of the words in it. Neither vanilla nor
  * NeoForge has such a switch (only namespaces), and the test server copies its list as it's made,
  * so the list is cut on the server itself as it's about to start, before its batches are made.
  */
