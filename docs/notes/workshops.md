@@ -110,9 +110,19 @@ the only class naming the mod's.
   hand) and goes into the pot only as whole batches of the recipe the workshop has it on
   (`Machine.recipe`, told by `Workshops.plan`; forgotten when the server stops, so a pot takes
   nothing until its workshop's flow is next worked out). It's stocked for 16 batches.
-- Not built: the cutting board (hand work; its outputs want the larder too); a bowl back when a
-  villager eats a stew; ingredient alternatives as grouped imports; rice (a paddy) and tomatoes
-  (picked, not reaped) on farms.
+- **The cutting board** is a hand machine (`FarmersDelight.Board`): a worker stood at it cuts one
+  thing at a time, 0.01 h of standard work each, by the mod's own recipe with its chances rolled as
+  the mod rolls them. Only what a knife cuts is a recipe (stripping logs and breaking up furniture
+  aren't a kitchen's); no tool is asked for, as no villager's work asks for one. The board shows one
+  item and has nowhere for what's cut, so both sides are kept in a larder like the pot's (up to 32 to
+  cut). The work has no skill of its own yet (it counts as carrying). Game test:
+  `WorkshopTests.aWorkshopCutsPaniclesAtACuttingBoard`.
+- **A machine left to itself goes on with what it holds** (`Workshops.begun`): one that could run
+  several recipes and holds all the inputs of one is on that one, since what's "to be had" in the
+  stockpiles stops counting the moment it's all been fetched (a board fetched six panicles, cut
+  three, and was put on another recipe).
+- Not built: a bowl back when a villager eats a stew; ingredient alternatives as grouped imports;
+  a cooking skill.
 
 ## The workshop
 

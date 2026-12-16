@@ -16,7 +16,10 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import vectorwing.farmersdelight.common.block.entity.CookingPotBlockEntity;
+import vectorwing.farmersdelight.common.block.entity.CuttingBoardBlockEntity;
 import vectorwing.farmersdelight.common.crafting.CookingPotRecipe;
+import vectorwing.farmersdelight.common.crafting.CuttingBoardRecipe;
+import vectorwing.farmersdelight.common.crafting.ingredient.ChanceResult;
 import vectorwing.farmersdelight.common.registry.ModRecipeTypes;
 
 import java.util.ArrayList;
@@ -33,11 +36,24 @@ import java.util.Map;
  * boiled as plain rice. So what workers bring is kept beside the pot (its larder, a store of
  * Concord's on the pot's block entity) and only put into the pot as whole batches of the recipe the
  * workshop has it on: the pot never holds part of a meal.
+ *
+ * <p>The cutting board is a hand machine: a worker stood at it cuts what its recipe takes, one at a
+ * time, by the mod's own recipe (its chances rolled as the mod rolls them). The board itself shows
+ * one thing and has nowhere for what's cut, so both what's to cut and what's been cut are kept
+ * beside it, in a larder as the pot's. Only what a knife cuts: stripping logs and breaking up
+ * furniture are an axe's work, and not a kitchen's.
  */
 final class FarmersDelight {
     static final String POT = "farmersdelight:cooking_pot";
     /** The heat a pot over a fire is counted as taking (W): a recipe's effort is its cooking time at this. */
     static final double POT_WATTS = 2000;
+    static final String BOARD = "farmersdelight:cutting_board";
+    /** Cutting one thing up: hours of standard work. */
+    private static final double CUT_HOURS = 0.01;
+    /** What a board is stocked with to cut. */
+    private static final int TO_CUT = 32;
+    /** Work done on what each board is cutting now (forgotten when the server stops: a cut begun is begun again). */
+    private static final Map<GlobalPos, Double> CUTTING = new HashMap<>();
     /** The batches of a recipe a pot is stocked for. */
     private static final int BATCHES = 16;
     private static final int INPUTS = 6, CONTAINER = CookingPotBlockEntity.CONTAINER_SLOT, OUTPUT = CookingPotBlockEntity.OUTPUT_SLOT,
@@ -52,12 +68,16 @@ final class FarmersDelight {
     }
 
     static void register(IEventBus bus) {
-        bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> ON.clear());
-        // A pot broken drops what was kept beside it (the pot's own contents are the mod's to drop).
+        bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
+            ON.clear();
+            CUTTING.clear();
+        });
+        // A pot or board broken drops what was kept beside it (its own contents are the mod's to drop).
         bus.addListener(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent.class, e -> {
             if (!(e.getLevel() instanceof Level level) || level.isClientSide) return;
-            if (!(level.getBlockEntity(e.getPos()) instanceof CookingPotBlockEntity pot) || !pot.hasData(ConcordRegistry.LARDER)) return;
-            ItemStackHandler larder = pot.getData(ConcordRegistry.LARDER);
+            net.minecraft.world.level.block.entity.BlockEntity station = level.getBlockEntity(e.getPos());
+            if (!(station instanceof CookingPotBlockEntity || station instanceof CuttingBoardBlockEntity) || !station.hasData(ConcordRegistry.LARDER)) return;
+            ItemStackHandler larder = station.getData(ConcordRegistry.LARDER);
             for (int i = 0; i < larder.getSlots(); i++) {
                 Containers.dropItemStack(level, e.getPos().getX(), e.getPos().getY(), e.getPos().getZ(), larder.getStackInSlot(i));
                 larder.setStackInSlot(i, ItemStack.EMPTY);
@@ -106,12 +126,197 @@ final class FarmersDelight {
             out.add(new Recipe(rid, POT, List.copyOf(inputs), List.of(new Recipe.Stack(id(result), result.getCount())),
                     new Recipe.Effort(Recipe.Kind.HEAT, Math.max(1, r.getCookTime()) / 20.0 * POT_WATTS, 100)));
         }
+        out.addAll(cutting(server));
+        return out;
+    }
+
+    /**
+     * The cutting board's recipes a knife does, as Concord's: the one thing cut, and what it gives
+     * (a chance as that share of one), for {@link #CUT_HOURS} of a worker's time.
+     */
+    private static List<Recipe> cutting(MinecraftServer server) {
+        List<Recipe> out = new ArrayList<>();
+        ItemStack knife = new ItemStack(vectorwing.farmersdelight.common.registry.ModItems.IRON_KNIFE.get());
+        for (RecipeHolder<CuttingBoardRecipe> h : server.getRecipeManager().getAllRecipesFor(ModRecipeTypes.CUTTING.get())) {
+            CuttingBoardRecipe r = h.value();
+            if (r.getIngredients().size() != 1 || !r.getTool().test(knife)) continue;
+            ItemStack in = pick(r.getIngredients().get(0));
+            if (in.isEmpty() || in.hasCraftingRemainingItem()) continue;
+            Map<String, Double> gives = new LinkedHashMap<>();
+            for (ChanceResult c : r.getRollableResults()) {
+                if (!c.stack().isEmpty() && c.chance() > 0) gives.merge(id(c.stack()), c.stack().getCount() * (double) Math.min(1, c.chance()), Double::sum);
+            }
+            if (gives.isEmpty() || gives.containsKey(id(in))) continue;
+            List<Recipe.Stack> outputs = new ArrayList<>();
+            gives.forEach((item, n) -> outputs.add(new Recipe.Stack(item, n)));
+            out.add(new Recipe(h.id().toString(), BOARD, List.of(new Recipe.Stack(id(in), 1)), List.copyOf(outputs),
+                    new Recipe.Effort(Recipe.Kind.WORKER, CUT_HOURS)));
+        }
         return out;
     }
 
     static Machine machine(Level level, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof CookingPotBlockEntity pot)) return null;
-        return new Pot(pot, GlobalPos.of(level.dimension(), pos.immutable()));
+        GlobalPos at = GlobalPos.of(level.dimension(), pos.immutable());
+        if (level.getBlockEntity(pos) instanceof CookingPotBlockEntity pot) return new Pot(pot, at);
+        if (level.getBlockEntity(pos) instanceof CuttingBoardBlockEntity board) return new Board(board, at);
+        return null;
+    }
+
+    private static int kept(ItemStackHandler larder, String item) {
+        int n = 0;
+        for (int i = 0; i < larder.getSlots(); i++) if (!larder.getStackInSlot(i).isEmpty() && id(larder.getStackInSlot(i)).equals(item)) n += larder.getStackInSlot(i).getCount();
+        return n;
+    }
+
+    /** Takes up to n of an item out of a larder. */
+    private static ItemStack draw(ItemStackHandler larder, String item, int n) {
+        ItemStack out = ItemStack.EMPTY;
+        for (int i = 0; i < larder.getSlots() && n > 0; i++) {
+            ItemStack s = larder.getStackInSlot(i);
+            if (s.isEmpty() || !id(s).equals(item) || !out.isEmpty() && !ItemStack.isSameItemSameComponents(out, s)) continue;
+            ItemStack got = larder.extractItem(i, n, false);
+            n -= got.getCount();
+            if (out.isEmpty()) out = got;
+            else out.grow(got.getCount());
+        }
+        return out;
+    }
+
+    /** A cutting board as a workshop's hand machine: what's to cut and what's been cut, in its larder. */
+    private static final class Board implements Machine {
+        private final CuttingBoardBlockEntity board;
+        private final GlobalPos at;
+        private final ItemStackHandler larder;
+
+        Board(CuttingBoardBlockEntity board, GlobalPos at) {
+            this.board = board;
+            this.at = at;
+            this.larder = board.getData(ConcordRegistry.LARDER);
+        }
+
+        @Override
+        public void recipe(Recipe r) {
+            if (r == null) ON.remove(at);
+            else ON.put(at, r);
+        }
+
+        /** The mod's own recipe for the one it's on, or null. */
+        private CuttingBoardRecipe cut() {
+            Recipe r = ON.get(at);
+            Level level = board.getLevel();
+            if (r == null || level == null) return null;
+            net.minecraft.resources.ResourceLocation key = net.minecraft.resources.ResourceLocation.tryParse(r.id());
+            return key == null ? null : level.getRecipeManager().byKey(key).map(RecipeHolder::value)
+                    .filter(v -> v instanceof CuttingBoardRecipe).map(v -> (CuttingBoardRecipe) v).orElse(null);
+        }
+
+        @Override
+        public Map<String, Integer> holds() {
+            Map<String, Integer> out = new LinkedHashMap<>();
+            for (int i = 0; i < larder.getSlots(); i++) {
+                ItemStack s = larder.getStackInSlot(i);
+                if (!s.isEmpty()) out.merge(id(s), s.getCount(), Integer::sum);
+            }
+            return out;
+        }
+
+        @Override
+        public int room(String item) {
+            Recipe r = ON.get(at);
+            if (r == null || r.takes(item) <= 0) return 0;
+            int want = TO_CUT - kept(larder, item);
+            if (want <= 0) return 0;
+            // One slot's worth: the rest of the larder is for what's cut.
+            for (int i = 0; i < larder.getSlots(); i++) {
+                ItemStack s = larder.getStackInSlot(i);
+                if (!s.isEmpty() && id(s).equals(item)) return Math.min(want, Math.max(0, s.getMaxStackSize() - s.getCount()));
+            }
+            ItemStack left = ItemHandlerHelper.insertItemStacked(larder, new ItemStack(dev.concord.settlement.Planting.item(item), want), true);
+            return want - left.getCount();
+        }
+
+        @Override
+        public int put(ItemStack stack) {
+            if (stack.isEmpty()) return 0;
+            int n = Math.min(stack.getCount(), room(id(stack)));
+            if (n <= 0) return 0;
+            ItemStack left = ItemHandlerHelper.insertItemStacked(larder, stack.copyWithCount(n), false);
+            board.setChanged();
+            return n - left.getCount();
+        }
+
+        /** What it's cut, or something kept that its recipe no longer takes. */
+        @Override
+        public ItemStack take(String item, int n) {
+            Recipe r = ON.get(at);
+            if (n <= 0 || r != null && r.takes(item) > 0) return ItemStack.EMPTY;
+            ItemStack out = draw(larder, item, n);
+            if (!out.isEmpty()) board.setChanged();
+            return out;
+        }
+
+        @Override
+        public int size() {
+            return 64;
+        }
+
+        @Override
+        public boolean hand() {
+            return true;
+        }
+
+        /** Something to cut, and room beside it for the most a cut can give. */
+        @Override
+        public boolean ready() {
+            Recipe r = ON.get(at);
+            CuttingBoardRecipe cut = cut();
+            if (r == null || cut == null || kept(larder, r.inputs().get(0).item()) <= 0) return false;
+            ItemStackHandler after = new ItemStackHandler(larder.getSlots());
+            for (int i = 0; i < larder.getSlots(); i++) after.setStackInSlot(i, larder.getStackInSlot(i).copy());
+            for (ChanceResult c : cut.getRollableResults()) {
+                if (!ItemHandlerHelper.insertItemStacked(after, c.stack().copy(), false).isEmpty()) return false;
+            }
+            return true;
+        }
+
+        @Override
+        public void work(double ticks, String who) {
+            Recipe r = ON.get(at);
+            if (r == null || !(board.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
+            double each = r.effort().amount() * Recipe.WORK_PER_HOUR, done = CUTTING.getOrDefault(at, 0.0) + ticks;
+            while (done >= each && ready()) {
+                done -= each;
+                cutOne(level, r);
+            }
+            if (!ready()) done = 0;
+            CUTTING.put(at, done);
+        }
+
+        private void cutOne(net.minecraft.server.level.ServerLevel level, Recipe r) {
+            CuttingBoardRecipe cut = cut();
+            String in = r.inputs().get(0).item();
+            ItemStack taken = draw(larder, in, 1);
+            if (cut == null || taken.isEmpty()) return;
+            BlockPos pos = at.pos();
+            dev.concord.settlement.Workshops.counted(level, pos, in, true, 1);
+            BlockPos shop = dev.concord.settlement.Workshops.stationOf(level, pos);
+            boolean first = true;
+            for (ChanceResult c : cut.getRollableResults()) {
+                ItemStack got = c.rollOutput(level.random, 0);
+                if (got.isEmpty()) continue;
+                dev.concord.settlement.Workshops.counted(level, pos, id(got), false, got.getCount());
+                // The work of a cut is credited to the first thing it gives.
+                if (first && shop != null) {
+                    dev.concord.settlement.Workshops.made(level, shop, got.getItem(), got.getCount(), r.effort().amount() * Recipe.WORK_PER_HOUR / got.getCount());
+                }
+                first = false;
+                ItemStack left = ItemHandlerHelper.insertItemStacked(larder, got, false);
+                if (!left.isEmpty()) Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), left);
+            }
+            board.spawnCuttingParticles(level, pos, taken);
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.WOOD_HIT, net.minecraft.sounds.SoundSource.BLOCKS, 0.5f, 1.2f);
+            board.setChanged();
+        }
     }
 
     /** A cooking pot as a workshop's machine: its larder and the pot's own slots. */
@@ -145,21 +350,11 @@ final class FarmersDelight {
         }
 
         private int kept(String item) {
-            return count(larder, 0, larder.getSlots(), item);
+            return FarmersDelight.kept(larder, item);
         }
 
-        /** Takes up to n of an item out of the larder. */
         private ItemStack draw(String item, int n) {
-            ItemStack out = ItemStack.EMPTY;
-            for (int i = 0; i < larder.getSlots() && n > 0; i++) {
-                ItemStack s = larder.getStackInSlot(i);
-                if (s.isEmpty() || !id(s).equals(item) || !out.isEmpty() && !ItemStack.isSameItemSameComponents(out, s)) continue;
-                ItemStack got = larder.extractItem(i, n, false);
-                n -= got.getCount();
-                if (out.isEmpty()) out = got;
-                else out.grow(got.getCount());
-            }
-            return out;
+            return FarmersDelight.draw(larder, item, n);
         }
 
         /**

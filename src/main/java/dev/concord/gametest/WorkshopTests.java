@@ -102,6 +102,39 @@ public final class WorkshopTests {
         mills(helper, false, "shop mill, unseen");
     }
 
+    // ---- another mod's hand machine ----
+
+    /**
+     * Farmer's Delight's cutting board in the workshop (the test server runs with that mod), six rice
+     * panicles stocked: fetched, cut at the board by hand, and six rice and six straw carried back.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_board", timeoutTicks = 3200)
+    public static void aWorkshopCutsPaniclesAtACuttingBoard(GameTestHelper helper) {
+        var items = net.minecraft.core.registries.BuiltInRegistries.ITEM;
+        var board = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "cutting_board");
+        if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(board)) {
+            helper.succeed();
+            return;
+        }
+        net.minecraft.world.item.Item panicle = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice_panicle"));
+        net.minecraft.world.item.Item rice = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice"));
+        net.minecraft.world.item.Item straw = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "straw"));
+        Shop w = shop(helper, true, "shop board, body", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        helper.setBlock(QUERN, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(board));
+        Workshops.changed();
+        y.stock(panicle, 6);
+        y.run(until("cut and stocked", 3000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            boolean done = y.stocked(rice) == 6 && y.stocked(straw) == 6 && y.stocked(panicle) == 0 && y.hands(w.v()).carriedCount() == 0;
+            return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d panicles %d rice %d straw, board %s, %s holds %s, status %s",
+                    y.stocked(panicle), y.stocked(rice), y.stocked(straw), dev.concord.structure.Machine.at(y.level, y.abs(QUERN)).holds(),
+                    w.v().name(), y.hands(w.v()).carried(), Workshops.status(w.v().id()));
+        }).then(() -> y.log("cut: %d rice, %d straw", y.stocked(rice), y.stocked(straw))));
+    }
+
     // ---- water by the pail ----
 
     /**

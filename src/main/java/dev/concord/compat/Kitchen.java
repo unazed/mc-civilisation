@@ -11,7 +11,8 @@ import java.util.List;
 
 /**
  * Farmer's Delight's stations as workshop machines, if that mod is in the game: its cooking pot is
- * one a workshop's workers stock and empty, and its recipes are read as Concord's. Without the mod
+ * one a workshop's workers stock and empty, its cutting board one they work at, and their recipes
+ * are read as Concord's. Without the mod
  * there are none, and nothing here names its classes: that's {@link FarmersDelight}, which is never
  * loaded unless the mod is.
  */

@@ -161,10 +161,33 @@ public final class Workshops {
             if (pin != null) {
                 String id = pinned(m, pin);
                 if (id != null) m = m.pin(id);
+            } else if (m.recipes().size() > 1) {
+                String id = begun(level, p, m);
+                if (id != null) m = m.pin(id);
             }
             ms.add(m);
         }
         return ms;
+    }
+
+    /**
+     * For a machine left to itself that could run several recipes: the one it holds all the inputs
+     * of (the first by id), so it goes on with what was brought to it once that's gone from the
+     * stockpiles. Null: it holds nothing whole, and what's to be had decides.
+     */
+    private static String begun(ServerLevel level, BlockPos pos, dev.concord.sim.process.Flow.Machine m) {
+        dev.concord.structure.Machine at = dev.concord.structure.Machine.at(level, pos);
+        if (at == null) return null;
+        Map<String, Integer> holds = at.holds();
+        if (holds.isEmpty()) return null;
+        String best = null;
+        for (Recipe r : m.recipes()) {
+            if (r.inputs().isEmpty() || best != null && best.compareTo(r.id()) <= 0) continue;
+            boolean all = true;
+            for (Recipe.Stack in : r.inputs()) if (holds.getOrDefault(in.item(), 0) < Math.max(1, Math.round(in.count()))) all = false;
+            if (all) best = r.id();
+        }
+        return best;
     }
 
     /**
