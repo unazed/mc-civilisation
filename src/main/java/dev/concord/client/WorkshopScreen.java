@@ -42,6 +42,8 @@ public class WorkshopScreen extends KitScreen {
     private final TitleEdit planEdit = new TitleEdit(60);
     /** Where the picked import's plan was drawn (click to type it), or null. */
     private Rect planAt;
+    /** Where a product's "keep" is typed, while its box is picked. */
+    private Rect keepAt;
     private final Graph graph = new Graph("workshop").spacing(80).links(this::canLink, this::link);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
@@ -318,6 +320,7 @@ public class WorkshopScreen extends KitScreen {
                     titleText = itemName(n.label());
                     title = titleText.getString();
                     sub = Component.translatable("concord.screen.workshop.export").getString();
+                    if (n.nums().size() > 6 && n.num(6) > 0) note = Component.translatable("concord.screen.workshop.enough").getString();
                 }
             }
             nodes.add(new Graph.Node(n.id(), c, r, title, sub, n.kind().equals("group"), note, false, titleText, subText));
@@ -429,6 +432,7 @@ public class WorkshopScreen extends KitScreen {
         Node n = graph.selected() == null ? null : byId.get(graph.selected());
         int x = r.x(), y = r.y() + 2;
         planAt = null;
+        keepAt = null;
         hits.clear();
         if (n == null) {
             g.drawString(font, Component.translatable("concord.screen.workshop.pick"), x, y, DIM);
@@ -515,7 +519,16 @@ public class WorkshopScreen extends KitScreen {
             default -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);
                 y += 14;
-                row(g, x, y, "leaving", rates(n.num(0), n.num(3)), GREY);
+                y = row(g, x, y, "leaving", rates(n.num(0), n.num(3)), GREY);
+                if (n.nums().size() > 6) {
+                    y = row(g, x, y, "in_stock", String.valueOf(Math.round(n.num(4))), n.num(6) > 0 ? GREEN : GREY);
+                    String keep = n.num(5) >= 0 ? String.valueOf(Math.round(n.num(5))) : Component.translatable("concord.screen.workshop.no_limit").getString();
+                    keepAt = new Rect(x + 62, y - 1, Math.max(40, font.width(keep) + 14), 10);
+                    boolean over = keepAt.contains(mouseX(), mouseY());
+                    if (over) g.fill(keepAt.x(), keepAt.y(), keepAt.right(), keepAt.bottom(), 0x30FFFFFF);
+                    row(g, x, y, "keep", keep + " ✎", n.num(5) >= 0 ? WHITE : DIM);
+                    if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.keep_tip")));
+                }
             }
         }
     }
@@ -638,6 +651,16 @@ public class WorkshopScreen extends KitScreen {
         if (button == 0 && nameEdit.click(font, x, y, view.name(), Component.translatable("concord.structure.workshop"), ClientState.NAME_MAX,
                 n -> ClientState.renameStructure(view.pos(), n))) return true;
         Node picked = graph.selected() == null ? null : byId.get(graph.selected());
+        if (keepAt != null && picked != null && picked.kind().equals("out") && keepAt.contains(x, y)) {
+            String item = picked.label();
+            if (button == 1) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, ""));
+            } else if (button == 0) {
+                planEdit.open(font, keepAt, picked.num(5) >= 0 ? String.valueOf(Math.round(picked.num(5))) : "", 6,
+                        text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, text)));
+            }
+            return true;
+        }
         if (planAt != null && picked != null && picked.kind().equals("in") && planAt.contains(x, y)) {
             String item = picked.label();
             if (button == 1) {

@@ -64,6 +64,8 @@ public final class ConcordData extends SavedData {
         Double mineTarget;
         /** A workshop's planned import rates (items a game hour), by item. */
         Map<String, Double> plans;
+        /** How many of each thing a workshop makes it keeps in stock before it stops making it, by item. */
+        Map<String, Integer> keeps;
         /** A workshop's machines' picked recipes, by machine (BlockPos.asLong). */
         Map<Long, String> recipes;
         /** A workshop's lines as the chief drew them (null: left to itself). */
@@ -91,6 +93,7 @@ public final class ConcordData extends SavedData {
             return !hasMarks() && name.isEmpty() && workplace == null && mix == null && links == null
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
+                    && (keeps == null || keeps.isEmpty())
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
                     && clamp == null && kiln == null && oven == null && automatic == null && cuts == null
                     && (stores == null || stores.isEmpty());
@@ -579,6 +582,22 @@ public final class ConcordData extends SavedData {
         Map<String, Double> m = k.plans;
         if (rate == null) m.remove(item);
         else m.put(item, Math.max(0, rate));
+        tidy(dimension, workshop);
+        setDirty();
+    }
+
+    /** How many of each thing it makes a workshop keeps in the settlement's stock: at that many it stops making it. */
+    public Map<String, Integer> keeps(String dimension, BlockPos workshop) {
+        Kept k = kept(dimension, workshop);
+        return k == null || k.keeps == null ? Map.of() : k.keeps;
+    }
+
+    /** Sets how many of something a workshop keeps (null: no limit). */
+    public void setKeep(String dimension, BlockPos workshop, String item, Integer amount) {
+        Kept k = keep(dimension, workshop);
+        if (k.keeps == null) k.keeps = new HashMap<>();
+        if (amount == null) k.keeps.remove(item);
+        else k.keeps.put(item, Math.max(0, amount));
         tidy(dimension, workshop);
         setDirty();
     }
@@ -1145,7 +1164,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1327,6 +1346,14 @@ public final class ConcordData extends SavedData {
                 m.put("lines", ls);
                 flows.add(m);
             }
+            if (k.keeps != null) k.keeps.forEach((item, amount) -> {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("workshop", pos);
+                m.putString("item", item);
+                m.putInt("amount", amount);
+                kp.add(m);
+            });
             if (k.plans != null) k.plans.forEach((item, rate) -> {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1372,6 +1399,7 @@ public final class ConcordData extends SavedData {
         tag.put("automatic", autos);
         tag.put("stillCuts", stillCuts);
         tag.put("plans", pl);
+        tag.put("keeps", kp);
         tag.put("workshopRecipes", rc);
         tag.put("stores", st);
         tag.put("workshopLines", flows);
@@ -1518,6 +1546,12 @@ public final class ConcordData extends SavedData {
             Kept k = data.keep(f.getString("dimension"), f.getLong("structure"));
             if (k.allowed == null) k.allowed = new HashMap<>();
             k.allowed.putIfAbsent("concord:fuel", List.copyOf(items));
+        }
+        for (Tag t : tag.getList("keeps", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            Kept k = data.keep(m.getString("dimension"), m.getLong("workshop"));
+            if (k.keeps == null) k.keeps = new HashMap<>();
+            k.keeps.put(m.getString("item"), m.getInt("amount"));
         }
         for (Tag t : tag.getList("plans", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

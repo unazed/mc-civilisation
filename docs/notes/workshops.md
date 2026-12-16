@@ -168,6 +168,16 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
 - An import's rate can be typed (`PlanPayload` → `Workshops.plan`, `ConcordData.plans`): the flow
   takes it as that import's supply whatever the stock. Machines count what they take and make
   (`Workshops.counted`), so lines show "theory · measured".
+- **Keep** (the owner's ask, 2026-12-16: a pot turned every bowl into cooked rice nobody had eaten
+  yet): for each thing a workshop gives, how many the settlement keeps in stock before it stops
+  making it (`ConcordData.keeps`, typed on the product's box in the Flow tab: `KeepPayload` →
+  `Workshops.keep`; no limit unless set). The count is the settlement's whole stock, so two
+  workshops keeping 16 of a thing stop at 16 between them. A group whose recipe makes something
+  there's enough of is *held* (`Workshops.Plan.enough`, `held`): nothing more is brought to its
+  machines and no hand machine of it is worked (`WorkshopWork`), and a station with a larder starts
+  nothing new from it (`Machine.hold`); the recipe stays in the flow, so what's made is still
+  carried off and a batch begun is finished (it can end a few over). The box says "enough". Game
+  test: `WorkshopTests.aWorkshopStopsMakingWhatThereIsEnoughOf`.
 - Grouped imports (`settlement/Groups`): recipes whose input is in a group show as one import, and
   the chief picks members in that import's side panel (a tick each, stock, ▲▼ for priority).
   Groups: `FUEL` (every furnace fuel; the coals and charcoal allowed by default) and tagged groups.

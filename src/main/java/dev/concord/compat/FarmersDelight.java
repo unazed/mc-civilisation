@@ -67,6 +67,13 @@ final class FarmersDelight {
 
     /** The recipe the workshop has each pot on (told when its flow is worked out; forgotten when the server stops). */
     private static final Map<GlobalPos, Recipe> ON = new HashMap<>();
+    /** The stations their workshop has told to hold off (enough of what they make): nothing new goes on from their larders. */
+    private static final java.util.Set<GlobalPos> HELD = new java.util.HashSet<>();
+
+    private static void hold(GlobalPos at, boolean held) {
+        if (held) HELD.add(at);
+        else HELD.remove(at);
+    }
     /** A recipe's container (a stew's bowl) by recipe id: an input like the rest, but it goes in the pot's own slot for it. */
     private static final Map<String, String> CONTAINERS = new HashMap<>();
     /**
@@ -82,6 +89,7 @@ final class FarmersDelight {
     static void register(IEventBus bus) {
         bus.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
             ON.clear();
+            HELD.clear();
             CUTTING.clear();
         });
         bus.addListener(FarmersDelight::plated);
@@ -300,6 +308,11 @@ final class FarmersDelight {
             else ON.put(at, r);
         }
 
+        @Override
+        public void hold(boolean held) {
+            FarmersDelight.hold(at, held);
+        }
+
         /** The mod's own recipe for the one it's on, or null. */
         private CuttingBoardRecipe cut() {
             Recipe r = ON.get(at);
@@ -370,7 +383,7 @@ final class FarmersDelight {
         public boolean ready() {
             Recipe r = ON.get(at);
             CuttingBoardRecipe cut = cut();
-            if (r == null || cut == null || kept(larder, r.inputs().get(0).item()) <= 0) return false;
+            if (r == null || cut == null || HELD.contains(at) || kept(larder, r.inputs().get(0).item()) <= 0) return false;
             ItemStackHandler after = new ItemStackHandler(larder.getSlots());
             for (int i = 0; i < larder.getSlots(); i++) after.setStackInSlot(i, larder.getStackInSlot(i).copy());
             for (ChanceResult c : cut.getRollableResults()) {
@@ -442,9 +455,14 @@ final class FarmersDelight {
             else ON.put(at, r);
         }
 
+        @Override
+        public void hold(boolean held) {
+            FarmersDelight.hold(at, held);
+        }
+
         private void feed() {
             Recipe r = ON.get(at);
-            if (r == null || r.inputs().isEmpty() || skillet.hasStoredStack() || !skillet.isHeated()
+            if (r == null || HELD.contains(at) || r.inputs().isEmpty() || skillet.hasStoredStack() || !skillet.isHeated()
                     || skillet.getBlockState().getValue(vectorwing.farmersdelight.common.block.SkilletBlock.WATERLOGGED)) return;
             ItemStack on = draw(larder, r.inputs().get(0).item(), TO_FRY);
             if (on.isEmpty()) return;
@@ -551,9 +569,14 @@ final class FarmersDelight {
          * Puts whole batches of its recipe into the pot from the larder, once the pot has cooked what
          * it had: as many as the larder has all of, as its output slot has room for, and as a slot holds.
          */
+        @Override
+        public void hold(boolean held) {
+            FarmersDelight.hold(at, held);
+        }
+
         private void feed() {
             Recipe r = recipe();
-            if (r == null || r.outputs().isEmpty()) return;
+            if (r == null || HELD.contains(at) || r.outputs().isEmpty()) return;
             for (int i = 0; i < INPUTS; i++) if (!inv.getStackInSlot(i).isEmpty()) return;
             if (!inv.getStackInSlot(MEAL).isEmpty()) return; // a meal still waiting on its bowls
             String container = CONTAINERS.get(r.id());

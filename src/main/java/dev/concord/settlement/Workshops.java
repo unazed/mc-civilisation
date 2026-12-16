@@ -359,16 +359,21 @@ public final class Workshops {
                 }
             }
         }
+        // For each thing it gives: what the settlement has of it, how many it's set to keep (-1: no limit), and whether that's enough.
+        Map<String, Long> counts = s.map(x -> Economy.stock(level, data, x)).orElse(Map.of());
+        Map<String, Integer> keeps = data.keeps(dim, controller);
+        java.util.function.Function<String, List<Float>> kept = item -> List.of((float) counts.getOrDefault(item, 0L),
+                (float) keeps.getOrDefault(item, -1), keeps.containsKey(item) && counts.getOrDefault(item, 0L) >= keeps.get(item) ? 1f : 0f);
         for (var e : flow.exports()) {
             double got = -1;
             for (var l : links) if (l.to().equals("out:" + e.item()) && l.actual() >= 0) got = Math.max(0, got) + l.actual();
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.item(), "out", e.item(), "", e.item(),
-                    List.of((float) e.rate(), 1f, -1f, (float) got)));
+                    nums(List.of((float) e.rate(), 1f, -1f, (float) got), kept.apply(e.item()))));
         }
         // What it could also make from its other allowed members: nothing now, in theory.
         for (var e : alsoMakes(level, data, controller, flow)) {
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.getValue(), "out", e.getValue(), "", e.getValue(),
-                    List.of(0f, 1f, -1f, -1f)));
+                    nums(List.of(0f, 1f, -1f, -1f), kept.apply(e.getValue()))));
             links.add(new dev.concord.network.WorkshopViewPayload.Link(e.getKey(), "out:" + e.getValue(), e.getValue(), 0f, 0, -1f));
         }
         // Power in through the room's wall bearings.
@@ -538,6 +543,12 @@ public final class Workshops {
     /** A machine was placed or broken: plans are worked out again. */
     public static void changed() {
         PLANS.clear();
+    }
+
+    private static List<Float> nums(List<Float> a, List<Float> b) {
+        List<Float> out = new ArrayList<>(a);
+        out.addAll(b);
+        return out;
     }
 
     /** A plan typed in the workshop screen for one of its imports ("" clears it). */
@@ -713,7 +724,58 @@ public final class Workshops {
     }
 
     /** Its machines and its flow, worked out at most every five seconds (machine states are read fresh by whoever asks). */
-    public record Plan(List<BlockPos> machines, dev.concord.sim.process.Flow.Result flow) {
+    public record Plan(List<BlockPos> machines, dev.concord.sim.process.Flow.Result flow, java.util.Set<String> enough) {
+        /** Whether a machine (by its place in machines) is held off: there's enough of what its group makes. */
+        public boolean held(int machine) {
+            return enough.contains(flow.machineGroups().get(machine));
+        }
+    }
+
+    /** The things a workshop makes that the settlement has as many of as it's set to keep (ConcordData.keeps). */
+    public static java.util.Set<String> full(ServerLevel level, ConcordData data, BlockPos controller) {
+        String dim = SettlementService.dimensionId(level);
+        Map<String, Integer> keeps = data.keeps(dim, controller);
+        if (keeps.isEmpty()) return java.util.Set.of();
+        Map<String, Long> counts = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller))
+                .map(s -> Economy.stock(level, data, s)).orElse(Map.of());
+        java.util.Set<String> out = new java.util.HashSet<>();
+        keeps.forEach((item, n) -> {
+            if (counts.getOrDefault(item, 0L) >= n) out.add(item);
+        });
+        return out;
+    }
+
+    /** The groups of a flow held off: those whose recipe makes something there's enough of. */
+    private static java.util.Set<String> enough(dev.concord.sim.process.Flow.Result flow, java.util.Set<String> full) {
+        if (full.isEmpty()) return java.util.Set.of();
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (var g : flow.groups()) {
+            if (g.recipe() == null) continue;
+            for (Recipe.Stack made : g.recipe().outputs()) if (full.contains(made.item())) out.add(g.id());
+        }
+        return out;
+    }
+
+    /** How many of something it makes a workshop keeps, typed in its screen ("" for no limit). */
+    public static void keep(net.minecraft.server.level.ServerPlayer player, dev.concord.network.KeepPayload p) {
+        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.pos().getCenter()) > 16 * 16) return;
+        if (!(level.getBlockState(p.pos()).getBlock() instanceof dev.concord.block.WorkshopBlock)) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.pos()));
+        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
+        Integer amount = null;
+        if (!p.amount().isBlank()) {
+            try {
+                amount = Integer.parseInt(p.amount().trim());
+            } catch (NumberFormatException e) {
+                return;
+            }
+            if (amount < 0) return;
+        }
+        data.setKeep(dim, p.pos(), p.item(), amount);
+        changed();
+        sendView(player, level, p.pos());
     }
 
     private record Known(Plan plan, long at) {
@@ -736,13 +798,17 @@ public final class Workshops {
         });
         markGroups(level, data, controller, stock);
         List<dev.concord.sim.process.Flow.Machine> ms = machines(level, data, dim, controller, at, stock);
-        Plan plan = new Plan(at, dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller), data.flowLines(dim, controller)));
+        var worked = dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller), data.flowLines(dim, controller));
+        Plan plan = new Plan(at, worked, enough(worked, full(level, data, controller)));
         // A machine that has to know its recipe (another mod's pot, stocked by the batch) is told it.
         Map<String, Recipe> on = new java.util.HashMap<>();
         for (var g : plan.flow().groups()) on.put(g.id(), g.recipe());
         for (int i = 0; i < at.size(); i++) {
             var m = dev.concord.structure.Machine.at(level, at.get(i));
-            if (m != null) m.recipe(on.get(plan.flow().machineGroups().get(i)));
+            if (m != null) {
+                m.recipe(on.get(plan.flow().machineGroups().get(i)));
+                m.hold(plan.held(i));
+            }
         }
         PLANS.put(key, new Known(plan, now));
         return plan;

@@ -136,6 +136,38 @@ public final class WorkshopTests {
     }
 
     /**
+     * A cutting board's workshop set to keep two rice, with two in stock and six panicles: nothing's
+     * fetched or cut while there's enough; the limit lifted, all six are cut.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_keep", timeoutTicks = 4200)
+    public static void aWorkshopStopsMakingWhatThereIsEnoughOf(GameTestHelper helper) {
+        var items = net.minecraft.core.registries.BuiltInRegistries.ITEM;
+        var board = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "cutting_board");
+        if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(board)) {
+            helper.succeed();
+            return;
+        }
+        net.minecraft.world.item.Item panicle = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice_panicle"));
+        net.minecraft.world.item.Item rice = items.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice"));
+        Shop w = shop(helper, true, "shop keep, body", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        helper.setBlock(QUERN, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(board));
+        y.data.setKeep(y.dim, y.abs(SHOP), "farmersdelight:rice", 2);
+        Workshops.changed();
+        y.stock(rice, 2);
+        y.stock(panicle, 6);
+        y.run(until("there", 600, () -> y.embodied(w.v())),
+                Yard.Step.hold("left alone", 600, () -> y.stocked(panicle) == 6 ? null : "panicles were fetched with enough rice in stock: " + y.stocked(panicle) + " left")
+                        .then(() -> {
+                            y.data.setKeep(y.dim, y.abs(SHOP), "farmersdelight:rice", null);
+                            Workshops.changed();
+                        }),
+                until("cut once the limit's lifted", 3000, () -> y.stocked(rice) == 8 && y.stocked(panicle) == 0 ? null
+                        : "stockpile " + y.stocked(panicle) + " panicles " + y.stocked(rice) + " rice, status " + Workshops.status(w.v().id())));
+    }
+
+    /**
      * Farmer's Delight's cooking pot over a burning firebox in the workshop, on bone broth (a bone and
      * any of glow berries, a mushroom, roots or lichen; written here with glow berries), with four
      * bones, four brown mushrooms and four bowls stocked: the recipe is made with the mushrooms there

@@ -35,6 +35,14 @@ public interface Machine {
     int size();
 
     /** A worker turns it (rather than a shaft, or heat). */
+    /**
+     * Told by its workshop whether to hold off: there's enough of what it makes (Workshops.enough).
+     * Nothing more is brought to it either way; one that keeps a store of its own to draw on (another
+     * mod's pot) starts nothing new from it while held.
+     */
+    default void hold(boolean held) {
+    }
+
     default boolean hand() {
         return false;
     }

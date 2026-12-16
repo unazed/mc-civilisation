@@ -179,11 +179,12 @@ public final class WorkshopWork extends WorkPlan {
             for (var e : plan.flow().edges()) {
                 if (!e.to().equals(plan.flow().machineGroups().get(i))) continue;
                 String item = Groups.isGroup(e.item()) ? fetch.get(e.item()) : e.item();
-                room.put(e.item(), item == null ? 0 : m.room(item));
+                // Enough of what it makes: nothing more is brought to it.
+                room.put(e.item(), item == null || plan.held(i) ? 0 : m.room(item));
             }
             double thirst = m.thirst();
             thirsty |= thirst > 0;
-            ms.add(new Tasks.Machine(mid, plan.flow().machineGroups().get(i), m.holds(), room, m.size(), m.hand(), m.ready(),
+            ms.add(new Tasks.Machine(mid, plan.flow().machineGroups().get(i), m.holds(), room, m.size(), m.hand(), m.ready() && !plan.held(i),
                     others.contains("work|" + mid), thirst, thirst + 1e-9));
         }
         Map<String, Long> stores = new HashMap<>();
