@@ -90,7 +90,7 @@ public final class ConcordNetwork {
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player && player.containerMenu instanceof StockpileMenu menu
                             && menu.stillValid(player)) {
-                        menu.handle(payload.action(), payload.item());
+                        menu.handle(payload.action(), payload.item(), payload.pos());
                     }
                 }));
 

@@ -116,14 +116,11 @@ public final class StructureInfo {
             if (sp.isPresent()) {
                 StockpileViewPayload view = sp.get().view();
                 long items = 0;
-                int containers = view.free().size() + view.mixed().size();
-                for (StockpileViewPayload.Entry e : view.entries()) {
-                    items += e.count();
-                    containers += e.containers().size();
-                }
+                int containers = view.containers().size();
+                for (StockpileViewPayload.Entry e : view.entries()) items += e.count();
                 lines.add(line("stores", Component.translatable("concord.structure.stores_value", items, view.entries().size()).getString()));
                 lines.add(line("containers", Component.translatable("concord.structure.containers_value",
-                        containers, view.free().size(), view.mixed().size()).getString()));
+                        containers, view.free().size()).getString()));
             } else {
                 Stockpile.problem(level, pos).ifPresent(k -> lines.add(Component.translatable(k, s.map(Settlement::name).orElse("?"))
                         .withStyle(ChatFormatting.RED)));

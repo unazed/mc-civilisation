@@ -62,9 +62,8 @@ final class Yard {
 
     static final BlockPos HALL = new BlockPos(1, 0, 1), STOCKPILE = new BlockPos(7, 0, 1);
     /**
-     * The stockpile's containers (barrels: chests side by side would join). A container holds one
-     * good at a time, so it has three: with one, a harvest's seed found no room once its wheat had
-     * it, and was thrown away.
+     * The stockpile's containers (barrels: chests side by side would join): three, from when a
+     * container held one good at a time (they take anything now, unless kept for one).
      */
     static final List<BlockPos> BARRELS = List.of(new BlockPos(9, 0, 1), new BlockPos(9, 0, 2), new BlockPos(9, 0, 3));
 
@@ -224,7 +223,7 @@ final class Yard {
         return n;
     }
 
-    /** Puts so many of an item into an empty barrel of the stockpile's (one good to a container). */
+    /** Puts so many of an item into an empty barrel of the stockpile's (a good to a barrel, to keep the counts apart). */
     void stock(Item item, int count) {
         for (BlockPos c : BARRELS) {
             Container barrel = helper.getBlockEntity(c);

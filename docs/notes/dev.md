@@ -116,8 +116,7 @@ feature's finished, name its test for the owner to run there.
     the block, and a plot ringed by farmland has none: they're now measured to its stand spots).
   - Each work test is a batch of its own: claims of tests side by side would overlap, and the body
     cap is global. The mock player goes before the tick runs (its connection takes no mod payloads:
-    a survey's lore would crash the server). A stockpile container holds one good, so a stockpile
-    with one container throws away a harvest's seed once the wheat has it.
+    a survey's lore would crash the server).
 - `SourceTests`: the creative test gear (liquids.md, heat.md): a liquid source fills a tank and a
   sink drains one at their set 5 kg/s, a gas source pushes its 10 g/s up a chimney, the heat
   source's thermostat holds 200 °C.

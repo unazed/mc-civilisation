@@ -29,7 +29,7 @@ public final class ConcordData extends SavedData {
     private final Map<UUID, Settlement> settlements = new HashMap<>();
     /** Everything kept for each structure, by dimension and controller position (BlockPos.asLong). */
     private final Map<String, Map<Long, Kept>> structures = new HashMap<>();
-    /** Stockpile filters per dimension: container position (BlockPos.asLong) to the item it holds (count 1). */
+    /** Stockpile filters per dimension: container position (BlockPos.asLong) to the item it's kept for (count 1); none: it takes anything. */
     private final Map<String, Map<Long, ItemStack>> filters = new HashMap<>();
 
     /** Every villager, by id. */
@@ -1357,6 +1357,7 @@ public final class ConcordData extends SavedData {
             }
         }
         tag.put("filters", fl);
+        tag.putBoolean("filtersChosen", true);
         tag.put("cropMix", cm);
         tag.put("links", ll);
         tag.put("linkDraws", dl);
@@ -1583,7 +1584,8 @@ public final class ConcordData extends SavedData {
             CompoundTag m = (CompoundTag) t;
             data.keep(m.getString("dimension"), m.getLong("mine")).mineTarget = m.getDouble("target");
         }
-        for (Tag t : tag.getList("filters", Tag.TAG_COMPOUND)) {
+        // Filters from before they were the owner's choice set themselves on whatever a container first held: dropped, once.
+        for (Tag t : tag.getBoolean("filtersChosen") ? tag.getList("filters", Tag.TAG_COMPOUND) : new ListTag()) {
             CompoundTag f = (CompoundTag) t;
             if (!f.contains("item")) continue;
             ItemStack.parse(registries, f.get("item")).ifPresent(item ->

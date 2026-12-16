@@ -114,6 +114,19 @@ lookup that scans the room itself (a Granary's stockpile, by reach) takes `Struc
 Before, about ten places each walked every controller: some in hash order, some without the room
 check (a stockpile in the Hall's room counted as the nearest), one not asking the settlement.
 
+**Containers** (`Stockpile`; the owner's call, 2026-12-16): a container takes anything, mixed, in
+all its slots; one *kept* for an item (`ConcordData.filters`, set only on the stockpile screen's
+Containers tab: `Stockpile.keep`) takes only that from then on. Nothing sets a filter by itself, and
+nothing's ever "mixed and left out": what a kept container held before stays stock and goes as it's
+used. Storing fills kept containers first, then free ones (`insert`); taking empties free ones first
+(`extract`); `spare` is the room for an item in both; `Haul.fits` tries a whole load against a
+stand-in of every container (`Stockpile.Trial`), so two goods after the same free slots aren't both
+counted in. Before, a container held one good, claimed by the first thing put in it and kept when
+emptied, so a kitchen's fourth good found no container and was thrown away. Filters saved before
+this set themselves, and are dropped once on load (`filtersChosen`). The forecast still models a
+good to a container (`ForecastExport.store`: kept room, and free containers only while empty), so
+its storage reads a little short.
+
 `Economy.stock` is the stockpiles alone (meals, wages, the granary). `Economy.carried` is what
 villagers hold. `Economy.held` is both, plus what machines hold: the market's samples use that.
 

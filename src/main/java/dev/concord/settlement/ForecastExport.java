@@ -192,7 +192,11 @@ public final class ForecastExport {
         return new Scenario.Crop(c.getMaxAge(), c instanceof BeetrootBlock ? 2.0 / 3 : 1, harvests);
     }
 
-    /** Counts, and room: each item's spare space in its containers, and what each free container would take of each item. */
+    /**
+     * Counts, and room: each item's spare space in the containers kept for it, and what each empty free
+     * container would take of each item (the forecast's storage is a good to a container: a free
+     * container with something in it already is left out, so it reads a little short).
+     */
     private static Scenario.Store store(ServerLevel level, ConcordData data, Settlement s, Map<String, Long> stock, Set<String> items) {
         List<Stockpile> stockpiles = Stockpile.of(level, data, s);
         Map<String, Long> spare = new LinkedHashMap<>();
@@ -201,11 +205,11 @@ public final class ForecastExport {
             ItemStack st = new ItemStack(Economy.item(id));
             if (st.isEmpty()) continue;
             long n = 0;
-            for (Stockpile sp : stockpiles) n += sp.spare(st);
+            for (Stockpile sp : stockpiles) n += sp.keptRoom(st);
             if (n > 0) spare.put(id, n);
         }
         for (Stockpile sp : stockpiles) {
-            for (Stockpile.Slot slot : sp.freeSlots()) {
+            for (Stockpile.Slot slot : sp.emptySlots()) {
                 Map<String, Long> cap = new LinkedHashMap<>();
                 for (String id : items) {
                     ItemStack st = new ItemStack(Economy.item(id));

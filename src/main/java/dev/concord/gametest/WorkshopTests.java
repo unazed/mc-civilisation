@@ -159,15 +159,7 @@ public final class WorkshopTests {
         helper.setBlock(QUERN.above(), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(pot));
         Workshops.changed();
         y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(QUERN.above()), "farmersdelight:cooking/bone_broth");
-        // A fourth barrel: three goods come out of the stockpile's three, and each stays kept for its good.
-        BlockPos fourth = new BlockPos(9, 0, 4);
-        helper.setBlock(fourth, Blocks.BARREL);
-        java.util.function.IntSupplier broth = () -> {
-            net.minecraft.world.Container barrel = helper.getBlockEntity(fourth);
-            int n = y.stocked(cooked);
-            for (int i = 0; i < barrel.getContainerSize(); i++) if (barrel.getItem(i).is(cooked)) n += barrel.getItem(i).getCount();
-            return n;
-        };
+        java.util.function.IntSupplier broth = () -> y.stocked(cooked);
         y.stock(bone, 4);
         y.stock(Items.BROWN_MUSHROOM, 4);
         y.stock(Items.BOWL, 4);

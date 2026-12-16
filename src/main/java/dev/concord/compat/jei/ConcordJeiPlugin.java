@@ -75,16 +75,16 @@ public class ConcordJeiPlugin implements IModPlugin {
                 if (stack.isEmpty()) {
                     return targets;
                 }
-                for (Rect2i area : screen.freeCellAreas()) {
+                for (StockpileScreen.KeptSlot slot : screen.keptSlots()) {
                     targets.add(new Target<>() {
                         @Override
                         public Rect2i getArea() {
-                            return area;
+                            return slot.area();
                         }
 
                         @Override
                         public void accept(I ignored) {
-                            StockpileScreen.assignGhost(stack.get());
+                            StockpileScreen.keep(slot.container(), stack.get());
                         }
                     });
                 }

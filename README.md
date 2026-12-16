@@ -164,16 +164,11 @@ Operators only (permission 2). Without a player named, they act on your own colo
 ### Stockpile
 
 - **Stockpile** block (barrel + chest + planks, shaped: planks on top and bottom, barrel–chest–barrel in the middle). Place it inside your settlement in an enclosed room. Its working boundary starts as whatever part of the room no other structure uses; if the Town Hall already uses the whole room, shrink the Town Hall's with the Marking Tool, then bind the Marking Tool to the Stockpile to give it the space.
-- Every container that shares a face with the working space (chests, barrels, shulker boxes, modded containers) is part of the stockpile. Each container holds one item type, its filter:
-  - Dropping an item onto a free slot in the screen, dragging one from JEI onto a free slot, or putting items straight into an empty chest assigns that container.
-  - The filter stays when the container empties; the item shows with a count of 0. Shift + right-click a 0 entry to remove its filter(s).
-  - A container holding something other than its filter, or several types with no filter, is "mixed": it shows in the grid in red, its tooltip lists what it holds, and nothing can be taken from it until it's sorted.
-- Right-click the Stockpile for the screen: one entry per item type (containers holding the same item are merged), counts shortened (1.5k, 2.3M), then one empty cell per free container. Search box on top, scroll with the wheel.
-  - Empty hand: left-click takes a stack, right-click half. Shift + left-click moves a stack to your inventory.
-  - Holding items: left-click on the grid stores them all, right-click stores one. Shift-click items in your inventory to store them.
-  - The tooltip shows the exact count, the capacity, and what the shift clicks will do.
-  - Ctrl + right-click any cell to close the screen and outline its container(s) in the world for 5 seconds, through walls (red for a mixed one).
-  - Items are taken from containers in a fixed order (by position) and stored into containers already holding that item first, then free ones.
+- Every container that shares a face with the working space (chests, barrels, shulker boxes, modded containers) is part of the stockpile. A container takes anything, mixed, in all its slots; one you *keep* for an item takes only that from then on (what it held before stays, counts as stock, and goes as it's used).
+- Right-click the Stockpile for the screen, on two tabs. Search box on top, scroll with the wheel.
+  - **Items**: one entry per item type across every container, counts shortened (1.5k, 2.3M). Empty hand: left-click takes a stack, right-click half; shift + left-click moves a stack to your inventory. Holding items: left-click stores them all, right-click one; shift-click items in your inventory to store them. The tooltip shows the exact count and the room there is in all. Ctrl + right-click closes the screen and outlines the containers holding it in the world for 5 seconds, through walls.
+  - **Containers**: a row per container: what it is, its slots used, and a slot for what it's kept for. Click that slot to choose from the items in stock (or "Anything"), click it with an item held, or drag one from JEI. A container is outlined in the world while the mouse is on its row; its tooltip lists what's in it.
+  - Storing fills the containers kept for an item first, then the free ones; taking empties the free ones first.
 - Capacity per container is its slots × the item's stack size (a chest holds 1,728 cobblestone or 432 ender pearls). A chest half counts on its own, so a double chest is two containers.
 
 ### Resource deposits (debug view)

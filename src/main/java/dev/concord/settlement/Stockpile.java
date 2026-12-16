@@ -23,20 +23,19 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * A stockpile's storage: every container lining its working boundary, each holding one item
- * type. A container's type (its filter) sticks until it's removed on purpose, even when empty.
- * A container whose contents don't match its filter, or that holds several types with no
- * filter, is "mixed" and left out until it's sorted out.
+ * A stockpile's storage: every container lining its working boundary. A container takes anything
+ * by default, mixed, in all its slots; one *kept* for an item (the owner's choice, on the
+ * stockpile's Containers tab) takes only that from then on. What a kept container held before
+ * stays, is still stock, and goes as it's used. Storing fills the containers kept for an item
+ * first, then the free ones.
  */
 public final class Stockpile {
 
-    /** One container in the stockpile. filter is empty for a free container. */
+    /** One container in the stockpile. filter is the item it's kept for; empty: it takes anything. */
     public static final class Slot {
         final BlockPos pos;
         final IItemHandler handler;
-        ItemStack filter;
-        long count;
-        boolean mixed;
+        ItemStack filter = ItemStack.EMPTY;
 
         Slot(BlockPos pos, IItemHandler handler) {
             this.pos = pos;
@@ -44,11 +43,41 @@ public final class Stockpile {
         }
 
         boolean free() {
-            return filter.isEmpty() && !mixed;
+            return filter.isEmpty();
         }
 
-        boolean holds(ItemStack item) {
-            return !mixed && !filter.isEmpty() && ItemStack.isSameItemSameComponents(filter, item);
+        /** Kept for this item. */
+        boolean kept(ItemStack item) {
+            return !filter.isEmpty() && ItemStack.isSameItemSameComponents(filter, item);
+        }
+
+        /** How many of an item it holds. */
+        long count(ItemStack item) {
+            long n = 0;
+            for (int i = 0; i < handler.getSlots(); i++) {
+                ItemStack st = handler.getStackInSlot(i);
+                if (!st.isEmpty() && ItemStack.isSameItemSameComponents(st, item)) n += st.getCount();
+            }
+            return n;
+        }
+
+        /** How many more of an item its slots would take: the empty ones, and those holding it already. */
+        long room(ItemStack item) {
+            long n = 0;
+            for (int i = 0; i < handler.getSlots(); i++) {
+                ItemStack st = handler.getStackInSlot(i);
+                long cap = Amounts.slotCapacity(handler.getSlotLimit(i), item.getMaxStackSize());
+                if (st.isEmpty()) n += cap;
+                else if (ItemStack.isSameItemSameComponents(st, item)) n += Math.max(0, cap - st.getCount());
+            }
+            return n;
+        }
+
+        /** Slots with something in them. */
+        int used() {
+            int n = 0;
+            for (int i = 0; i < handler.getSlots(); i++) if (!handler.getStackInSlot(i).isEmpty()) n++;
+            return n;
         }
 
         long capacity(ItemStack item) {
@@ -181,67 +210,47 @@ public final class Stockpile {
         return level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
     }
 
-    /** Re-reads a container: its count, whether it's mixed, and claims a type for it if it has one. */
+    /** Re-reads what a container is kept for. */
     private void refresh(Slot s) {
-        ConcordData data = ConcordData.get(level.getServer());
-        s.filter = data.filter(dim, s.pos);
-        s.count = 0;
-        s.mixed = false;
-        ItemStack seen = ItemStack.EMPTY;
-        for (int i = 0; i < s.handler.getSlots(); i++) {
-            ItemStack st = s.handler.getStackInSlot(i);
-            if (st.isEmpty()) continue;
-            if (seen.isEmpty()) {
-                seen = st;
-            } else if (!ItemStack.isSameItemSameComponents(seen, st)) {
-                s.mixed = true;
-            }
-            s.count += st.getCount();
-        }
-        if (!seen.isEmpty() && !s.filter.isEmpty() && !ItemStack.isSameItemSameComponents(seen, s.filter)) {
-            s.mixed = true;
-        }
-        if (!s.mixed && s.filter.isEmpty() && !seen.isEmpty()) {
-            // Someone put items straight into a free container: it now holds that type.
-            s.filter = seen.copyWithCount(1);
-            data.setFilter(dim, s.pos, s.filter);
-        }
+        s.filter = ConcordData.get(level.getServer()).filter(dim, s.pos);
     }
 
     // ---- view ----
 
     public StockpileViewPayload view() {
-        List<StockpileViewPayload.Entry> entries = new ArrayList<>();
-        List<StockpileViewPayload.Mixed> mixed = new ArrayList<>();
-        List<BlockPos> free = new ArrayList<>();
+        List<ItemStack> types = new ArrayList<>();
+        List<long[]> counts = new ArrayList<>();
+        List<List<BlockPos>> where = new ArrayList<>();
+        List<StockpileViewPayload.Container> containers = new ArrayList<>();
         for (Slot s : slots) {
-            if (s.mixed) {
-                mixed.add(new StockpileViewPayload.Mixed(s.pos, contents(s)));
-                continue;
+            List<StockpileViewPayload.Content> in = contents(s);
+            // What a container's kept for is listed even with none of it there.
+            if (!s.filter.isEmpty() && in.stream().noneMatch(c -> ItemStack.isSameItemSameComponents(c.item(), s.filter))) {
+                add(types, counts, where, s.filter, 0, s.pos);
             }
-            if (s.filter.isEmpty()) {
-                free.add(s.pos);
-                continue;
-            }
-            int found = -1;
-            for (int i = 0; i < entries.size(); i++) {
-                if (ItemStack.isSameItemSameComponents(entries.get(i).item(), s.filter)) {
-                    found = i;
-                    break;
-                }
-            }
-            long cap = s.capacity(s.filter);
-            if (found < 0) {
-                entries.add(new StockpileViewPayload.Entry(s.filter.copyWithCount(1), s.count, cap, List.of(s.pos)));
-            } else {
-                StockpileViewPayload.Entry e = entries.get(found);
-                List<BlockPos> where = new ArrayList<>(e.containers());
-                where.add(s.pos);
-                entries.set(found, new StockpileViewPayload.Entry(e.item(), e.count() + s.count, e.capacity() + cap, where));
-            }
+            for (StockpileViewPayload.Content c : in) add(types, counts, where, c.item(), c.count(), s.pos);
+            containers.add(new StockpileViewPayload.Container(s.pos, new ItemStack(level.getBlockState(s.pos).getBlock()),
+                    s.used(), s.handler.getSlots(), s.filter.copyWithCount(1), in));
+        }
+        List<StockpileViewPayload.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < types.size(); i++) {
+            entries.add(new StockpileViewPayload.Entry(types.get(i), counts.get(i)[0], counts.get(i)[0] + spare(types.get(i)), where.get(i)));
         }
         entries.sort(Comparator.comparing(e -> e.item().getHoverName().getString()));
-        return new StockpileViewPayload(entries, mixed, free, new dev.concord.network.FarmViewPayload.Place("", ""));
+        return new StockpileViewPayload(entries, containers, new dev.concord.network.FarmViewPayload.Place("", ""));
+    }
+
+    private static void add(List<ItemStack> types, List<long[]> counts, List<List<BlockPos>> where, ItemStack item, long n, BlockPos at) {
+        int found = -1;
+        for (int i = 0; i < types.size() && found < 0; i++) if (ItemStack.isSameItemSameComponents(types.get(i), item)) found = i;
+        if (found < 0) {
+            types.add(item.copyWithCount(1));
+            counts.add(new long[]{n});
+            where.add(new ArrayList<>(List.of(at)));
+        } else {
+            counts.get(found)[0] += n;
+            if (!where.get(found).contains(at)) where.get(found).add(at);
+        }
     }
 
     /** Each item type in a container, with its total count. */
@@ -272,103 +281,134 @@ public final class Stockpile {
         return out;
     }
 
-    /** Room left for an item in the containers already holding it. */
+    /** Room there is for an item: in the containers kept for it, and in the free ones. */
     public long spare(ItemStack item) {
         long n = 0;
         for (Slot s : slots) {
-            if (s.holds(item)) n += Math.max(0, s.capacity(item) - s.count);
+            if (s.free() || s.kept(item)) n += s.room(item);
         }
         return n;
     }
 
-    /** Containers with no item assigned. */
-    public List<Slot> freeSlots() {
+    /** Room for an item in the containers kept for it alone. */
+    public long keptRoom(ItemStack item) {
+        long n = 0;
+        for (Slot s : slots) if (s.kept(item)) n += s.room(item);
+        return n;
+    }
+
+    /** Free containers with nothing in them. */
+    public List<Slot> emptySlots() {
         List<Slot> out = new ArrayList<>();
         for (Slot s : slots) {
-            if (s.free()) out.add(s);
+            if (s.free() && s.used() == 0) out.add(s);
         }
         return out;
     }
 
+    /**
+     * Its containers as a stand-in to try a load against ({@link Haul#fits}): what each is kept
+     * for and what's in each slot, changed by {@link Trial#put} without touching the world.
+     */
+    List<Trial> trials() {
+        List<Trial> out = new ArrayList<>();
+        for (Slot s : slots) out.add(new Trial(s));
+        return out;
+    }
+
+    static final class Trial {
+        private final Slot of;
+        private final ItemStack[] kinds;
+        private final int[] counts;
+
+        Trial(Slot s) {
+            of = s;
+            kinds = new ItemStack[s.handler.getSlots()];
+            counts = new int[kinds.length];
+            for (int i = 0; i < kinds.length; i++) {
+                kinds[i] = s.handler.getStackInSlot(i); // looked at, never changed
+                counts[i] = kinds[i].getCount();
+            }
+        }
+
+        boolean free() {
+            return of.free();
+        }
+
+        boolean kept(ItemStack item) {
+            return of.kept(item);
+        }
+
+        /** Puts up to n of an item in; how many are left over. */
+        int put(ItemStack item, int n) {
+            for (int i = 0; i < kinds.length && n > 0; i++) {
+                if (counts[i] > 0 && !ItemStack.isSameItemSameComponents(kinds[i], item)) continue;
+                int cap = (int) Math.min(Integer.MAX_VALUE, Amounts.slotCapacity(of.handler.getSlotLimit(i), item.getMaxStackSize()));
+                int in = Math.min(n, Math.max(0, cap - counts[i]));
+                if (in <= 0) continue;
+                kinds[i] = item;
+                counts[i] += in;
+                n -= in;
+            }
+            return n;
+        }
+    }
+
     // ---- changes ----
 
-    /** Stores as much of the stack as fits, in containers already holding it first, then free ones. Returns what's left. */
     /** Whether a container is one of its own. */
     public boolean contains(BlockPos container) {
         for (Slot s : slots) if (s.pos.equals(container)) return true;
         return false;
     }
 
+    /** Stores as much of the stack as fits, in containers kept for it first, then free ones. Returns what's left. */
     public ItemStack insert(ItemStack stack) {
         ItemStack left = stack.copy();
         for (Slot s : slots) {
             if (left.isEmpty()) break;
-            if (s.holds(left)) left = fill(s, left);
+            if (s.kept(left)) left = fill(s, left);
         }
         for (Slot s : slots) {
             if (left.isEmpty()) break;
-            if (s.free()) {
-                assign(s, left);
-                left = fill(s, left);
-            }
+            if (s.free()) left = fill(s, left);
         }
         return left;
     }
 
-    /** Assigns the first free container to an item, without storing anything. False if none is free. */
-    public boolean assignFree(ItemStack item) {
+    /** Keeps one of its containers for an item (it takes only that from now on), or for nothing (empty: it takes anything). */
+    public boolean keep(BlockPos container, ItemStack item) {
         for (Slot s : slots) {
-            if (s.free()) {
-                assign(s, item);
-                return true;
-            }
+            if (!s.pos.equals(container)) continue;
+            ConcordData.get(level.getServer()).setFilter(dim, s.pos, item);
+            refresh(s);
+            return true;
         }
         return false;
     }
 
-    /** Takes up to amount of an item, draining containers in their fixed order. */
+    /** Takes up to amount of an item: out of the free containers first (their room is everyone's), then those kept for it or anything else. */
     public ItemStack extract(ItemStack item, int amount) {
         ItemStack out = ItemStack.EMPTY;
-        for (Slot s : slots) {
-            if (amount <= 0) break;
-            if (!s.holds(item)) continue;
-            for (int i = s.handler.getSlots() - 1; i >= 0 && amount > 0; i--) {
-                ItemStack got = s.handler.extractItem(i, amount, false);
-                if (got.isEmpty()) continue;
-                if (out.isEmpty()) {
-                    out = got;
-                } else {
-                    out.grow(got.getCount());
+        for (int pass = 0; pass < 2; pass++) {
+            for (Slot s : slots) {
+                if (amount <= 0) break;
+                if (s.free() != (pass == 0)) continue;
+                for (int i = s.handler.getSlots() - 1; i >= 0 && amount > 0; i--) {
+                    ItemStack in = s.handler.getStackInSlot(i);
+                    if (in.isEmpty() || !ItemStack.isSameItemSameComponents(in, item)) continue;
+                    ItemStack got = s.handler.extractItem(i, amount, false);
+                    if (got.isEmpty()) continue;
+                    if (out.isEmpty()) {
+                        out = got;
+                    } else {
+                        out.grow(got.getCount());
+                    }
+                    amount -= got.getCount();
                 }
-                amount -= got.getCount();
             }
-            refresh(s);
         }
         return out;
-    }
-
-    /** Frees every container assigned to an item, but only once none of it is left. */
-    public boolean unassign(ItemStack item) {
-        long total = 0;
-        for (Slot s : slots) {
-            if (s.holds(item)) total += s.count;
-        }
-        if (total > 0) {
-            return false;
-        }
-        ConcordData data = ConcordData.get(level.getServer());
-        for (Slot s : slots) {
-            if (s.holds(item)) {
-                data.setFilter(dim, s.pos, ItemStack.EMPTY);
-                refresh(s);
-            }
-        }
-        return true;
-    }
-
-    private void assign(Slot s, ItemStack item) {
-        ConcordData.get(level.getServer()).setFilter(dim, s.pos, item);
-        s.filter = item.copyWithCount(1);
     }
 
     private BlockPos lastFilled;
@@ -380,11 +420,10 @@ public final class Stockpile {
 
     private ItemStack fill(Slot s, ItemStack stack) {
         ItemStack left = stack;
-        if (!stack.isEmpty()) lastFilled = s.pos;
         for (int i = 0; i < s.handler.getSlots() && !left.isEmpty(); i++) {
             left = s.handler.insertItem(i, left, false);
         }
-        refresh(s);
+        if (left.getCount() < stack.getCount()) lastFilled = s.pos;
         return left;
     }
 }

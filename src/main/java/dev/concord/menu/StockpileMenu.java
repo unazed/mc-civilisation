@@ -93,7 +93,7 @@ public class StockpileMenu extends AbstractContainerMenu {
     }
 
     /** Runs a grid click on the server. */
-    public void handle(StockpileActionPayload.Action action, ItemStack item) {
+    public void handle(StockpileActionPayload.Action action, ItemStack item, BlockPos container) {
         Optional<Stockpile> opt = stockpile();
         if (opt.isEmpty()) {
             return;
@@ -116,7 +116,6 @@ public class StockpileMenu extends AbstractContainerMenu {
                     if (!back.isEmpty()) player.drop(back, false);
                 }
             }
-            case UNASSIGN -> sp.unassign(item);
             case INSERT_ALL -> setCarried(sp.insert(carried));
             case INSERT_ONE -> {
                 if (carried.isEmpty()) break;
@@ -124,14 +123,7 @@ public class StockpileMenu extends AbstractContainerMenu {
                 if (left.isEmpty()) carried.shrink(1);
                 setCarried(carried);
             }
-            case ASSIGN_INSERT -> {
-                if (carried.isEmpty()) break;
-                sp.assignFree(carried);
-                setCarried(sp.insert(carried));
-            }
-            case ASSIGN_GHOST -> {
-                if (!item.isEmpty()) sp.assignFree(item);
-            }
+            case KEEP -> sp.keep(container, item);
         }
         broadcastChanges();
         sendView(sp);

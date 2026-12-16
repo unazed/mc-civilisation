@@ -3,9 +3,7 @@ package dev.concord.settlement;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Putting produce into a settlement's stockpiles. A haul goes in whole or not at all: if the
@@ -15,29 +13,23 @@ public final class Haul {
     private Haul() {
     }
 
-    /** Whether the stockpiles could take all of these (each item type into its own or a free container). */
+    /**
+     * Whether the stockpiles could take all of these, put in as storing them would (each into the
+     * containers kept for it, then the free ones): tried against a stand-in of every container, so
+     * two goods after the same free slots aren't both counted in.
+     */
     public static boolean fits(List<Stockpile> stockpiles, List<ItemStack> items) {
-        List<ItemStack> types = new ArrayList<>();
-        List<Long> counts = new ArrayList<>();
+        List<List<Stockpile.Trial>> trials = new ArrayList<>();
+        for (Stockpile sp : stockpiles) trials.add(sp.trials());
         for (ItemStack it : items) {
             if (it.isEmpty()) continue;
-            int i = indexOf(types, it);
-            if (i < 0) {
-                types.add(it.copyWithCount(1));
-                counts.add((long) it.getCount());
-            } else {
-                counts.set(i, counts.get(i) + it.getCount());
-            }
-        }
-        Set<Stockpile.Slot> used = new HashSet<>();
-        for (int i = 0; i < types.size(); i++) {
-            ItemStack item = types.get(i);
-            long left = counts.get(i);
-            for (Stockpile sp : stockpiles) left -= sp.spare(item);
-            for (Stockpile sp : stockpiles) {
-                for (Stockpile.Slot s : sp.freeSlots()) {
-                    if (left <= 0) break;
-                    if (used.add(s)) left -= s.capacity(item);
+            int left = it.getCount();
+            for (List<Stockpile.Trial> one : trials) { // a stockpile at a time, as store() goes
+                for (int pass = 0; pass < 2 && left > 0; pass++) {
+                    for (Stockpile.Trial t : one) {
+                        if (left <= 0) break;
+                        if (pass == 0 ? t.kept(it) : t.free()) left = t.put(it, left);
+                    }
                 }
             }
             if (left > 0) return false;
@@ -63,12 +55,5 @@ public final class Haul {
             }
         }
         return most;
-    }
-
-    private static int indexOf(List<ItemStack> types, ItemStack it) {
-        for (int i = 0; i < types.size(); i++) {
-            if (ItemStack.isSameItemSameComponents(types.get(i), it)) return i;
-        }
-        return -1;
     }
 }

@@ -14,10 +14,11 @@ import java.util.List;
 
 /**
  * Server to client: what an open stockpile holds. One entry per item type, merged across
- * containers; then the containers left out for holding mixed items; then the free containers.
- * Container positions are included so they can be highlighted in the world.
+ * containers (one a container's kept for is there with none of it too); then each container:
+ * what it's kept for, how full it is, what's in it. Container positions are included so they can
+ * be highlighted in the world.
  */
-public record StockpileViewPayload(List<Entry> entries, List<Mixed> mixed, List<BlockPos> free, FarmViewPayload.Place place)
+public record StockpileViewPayload(List<Entry> entries, List<Container> containers, FarmViewPayload.Place place)
         implements CustomPacketPayload {
 
     public String name() {
@@ -30,12 +31,19 @@ public record StockpileViewPayload(List<Entry> entries, List<Mixed> mixed, List<
 
     /** The same view, named for its stockpile. */
     public StockpileViewPayload at(FarmViewPayload.Place place) {
-        return new StockpileViewPayload(entries, mixed, free, place);
+        return new StockpileViewPayload(entries, containers, place);
+    }
+
+    /** The containers that take anything. */
+    public List<BlockPos> free() {
+        List<BlockPos> out = new java.util.ArrayList<>();
+        for (Container c : containers) if (c.kept().isEmpty()) out.add(c.pos());
+        return out;
     }
 
     private static final StreamCodec<ByteBuf, List<BlockPos>> POSITIONS = BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list());
 
-    /** item is a single of the type; count can be 0 for a type with no items left. */
+    /** item is a single of the type; count can be 0 for a type a container's kept for; capacity is what there'd be room for in all. */
     public record Entry(ItemStack item, long count, long capacity, List<BlockPos> containers) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
                 ItemStack.STREAM_CODEC, Entry::item,
@@ -45,7 +53,7 @@ public record StockpileViewPayload(List<Entry> entries, List<Mixed> mixed, List<
                 Entry::new);
     }
 
-    /** One item type in a mixed container: a single of the item, and how many there are. */
+    /** One item type in a container: a single of the item, and how many there are. */
     public record Content(ItemStack item, long count) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Content> STREAM_CODEC = StreamCodec.composite(
                 ItemStack.STREAM_CODEC, Content::item,
@@ -53,12 +61,16 @@ public record StockpileViewPayload(List<Entry> entries, List<Mixed> mixed, List<
                 Content::new);
     }
 
-    /** A container left out of the stockpile, and what it holds. */
-    public record Mixed(BlockPos pos, List<Content> contents) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, Mixed> STREAM_CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Mixed::pos,
-                Content.STREAM_CODEC.apply(ByteBufCodecs.list()), Mixed::contents,
-                Mixed::new);
+    /** One container: the block it is (as an item, for its icon and name), its slots used and in all, what it's kept for (empty: anything), and what's in it. */
+    public record Container(BlockPos pos, ItemStack block, int used, int slots, ItemStack kept, List<Content> contents) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, Container> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Container::pos,
+                ItemStack.OPTIONAL_STREAM_CODEC, Container::block,
+                ByteBufCodecs.VAR_INT, Container::used,
+                ByteBufCodecs.VAR_INT, Container::slots,
+                ItemStack.OPTIONAL_STREAM_CODEC, Container::kept,
+                Content.STREAM_CODEC.apply(ByteBufCodecs.list()), Container::contents,
+                Container::new);
     }
 
     public static final Type<StockpileViewPayload> TYPE =
@@ -66,8 +78,7 @@ public record StockpileViewPayload(List<Entry> entries, List<Mixed> mixed, List<
 
     public static final StreamCodec<RegistryFriendlyByteBuf, StockpileViewPayload> STREAM_CODEC = StreamCodec.composite(
             Entry.STREAM_CODEC.apply(ByteBufCodecs.list()), StockpileViewPayload::entries,
-            Mixed.STREAM_CODEC.apply(ByteBufCodecs.list()), StockpileViewPayload::mixed,
-            POSITIONS, StockpileViewPayload::free,
+            Container.STREAM_CODEC.apply(ByteBufCodecs.list()), StockpileViewPayload::containers,
             FarmViewPayload.Place.STREAM_CODEC.cast(), StockpileViewPayload::place,
             StockpileViewPayload::new);
 

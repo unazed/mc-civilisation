@@ -635,11 +635,9 @@ public final class Logistics {
         return new Round(stops, spare, !order.isEmpty() && !unseen);
     }
 
-    /** Room a stockpile has for an item: in the containers holding it, and in its free ones. */
+    /** Room a stockpile has for an item: in the containers kept for it, and in its free ones. */
     private static long room(Stockpile sp, ItemStack item) {
-        long n = sp.spare(item);
-        for (Stockpile.Slot slot : sp.freeSlots()) n += slot.capacity(item);
-        return n;
+        return sp.spare(item);
     }
 
     /** What a villager is carrying (copies): their body's load, or without one the load kept for them. */

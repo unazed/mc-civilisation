@@ -84,17 +84,10 @@ public final class ControllerDebug {
             if (sp.isPresent()) {
                 StockpileViewPayload view = sp.get().view();
                 long stored = 0;
-                for (StockpileViewPayload.Entry e : view.entries()) {
-                    containers.addAll(e.containers());
-                    stored += e.count();
-                }
-                containers.addAll(view.free());
-                for (StockpileViewPayload.Mixed m : view.mixed()) {
-                    mixed.add(m.pos());
-                }
+                for (StockpileViewPayload.Entry e : view.entries()) stored += e.count();
+                for (StockpileViewPayload.Container c : view.containers()) containers.add(c.pos());
                 line(player, "Stockpile", view.entries().size() + " type(s), " + stored + " items, "
-                        + containers.size() + " container(s) + " + mixed.size() + " mixed, "
-                        + view.free().size() + " free, scan " + ms(openUs));
+                        + containers.size() + " container(s), " + view.free().size() + " free, scan " + ms(openUs));
             } else {
                 line(player, "Stockpile", Stockpile.problem(level, pos).orElse("unavailable"));
             }
