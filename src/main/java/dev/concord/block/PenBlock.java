@@ -119,6 +119,10 @@ public class PenBlock extends Block implements ControllerBlock, Wrenchable {
     @Override
     protected net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
                                                                           net.minecraft.world.phys.shapes.CollisionContext context) {
+        // A plain block to a player (an unseen half block over a cube is odd to walk into); tall to everything else, and to the pathfinder.
+        if (context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext ec && ec.getEntity() instanceof Player) {
+            return net.minecraft.world.phys.shapes.Shapes.block();
+        }
         return TALL;
     }
 
