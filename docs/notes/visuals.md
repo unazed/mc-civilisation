@@ -70,6 +70,55 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   front of the column. Full size; drawn before the plumes so smoke lies over it. `heatHaze` turns
   it off. Shares the plume's vertex shader, ray-box and depth reading.
 
+## The sky (`visuals/Sky`, `SkyLook`)
+
+- The overworld's sky and clouds are the addon's, in place of vanilla's (`sky` in the settings; with a
+  shaderpack on, the pack's). `Sky.registerEffects` puts its own `OverworldEffects` over vanilla's
+  (`RegisterDimensionSpecialEffectsEvent`): `renderSky` and `renderClouds` say "done" and draw nothing.
+- It's drawn after the cutout blocks, as one quad over the screen at the far end of the view (depth 1,
+  `LEQUAL`, no depth written): so only pixels the land left empty are worked out. Each pixel's ray comes
+  from the inverse of the projection, turned by the camera's (`sky.vsh`).
+- `sky.fsh`: bands of sky by height, warmer toward the sun, a few steps between each two colours dithered
+  into each other (Bayer, pinned to the screen); thin high streaks that are only ever a dither; stars (one
+  to a small square of a cube's face, turning with the sun) and a plain moon; and the clouds, real blocks:
+  the ray is walked from cell to cell of a grid (48 wide, half as tall, doubling every 48 steps) until it
+  meets a full one. Where cloud is comes from one warped noise map (how tall, by how far inside), eaten
+  away in three dimensions toward its outside. A block's tone goes by how high it is in its cloud, whether
+  the sun reaches it (three samples toward the sun) and a little by which face; a low sun lights bellies
+  and leaves tops dull, and well under the horizon only the high streaks keep any light.
+- The shader works in the sketch's lengths, three to a block (`Sky.SCALE`: the eye's place is divided by
+  it): a cloud block is 16 blocks wide and 8 tall, the base at 320 (over the build limit), the tallest
+  cloud 190 more, the streaks at 800. From the ground it's the sketch's sky; climbing, the clouds come
+  nearer and can be flown through (at 900 blocks up they seemed fixed to the player). They're drawn only
+  where nothing else was, so a cloud never covers land. They drift east, 0.3 blocks a tick of game time.
+- The 2D noise (where cloud is, how tall) is drawn once into a 1024 × 1024 texture, a texel to a cell,
+  wrapped (`sky_map`, `Sky.chart`; again when the eye's gone 200 cells from its middle): working it out
+  for every cell of every ray took the game to 30 fps.
+- The land takes some of the sky's colour: `adjustLightmapColors` multiplies light by `SkyLook.light`
+  (the hue of lit cloud and low sky, brightness taken out), by `TINT` (0.7) × how much of the light there
+  is the sky's and not a lamp's. Worked out once a frame, in the fog step.
+- The colours are `SkyLook`'s (no game in it): ramps written by hand at five heights of the sun, blended
+  between; a sunset's family (ember, the usual, and peach, gold, violet, crimson after the owner's
+  photographs) swaps the sunset's ramps and pulls dusk's and the golden hour's its way. The ramps are
+  lists, which a core shader's json can't name: `Sky` sets every uniform of its own straight through GL
+  after `apply()`.
+- Each sunrise and each sunset has its own dice (`SkyLook.roll`, by the count of half days): how special
+  (mostly not), haze from that, cloud, streaks, a family and a share of a second one. Haze, cloud and
+  streaks ease from one roll to the next through the day or night between; the family changes at noon
+  and midnight, when it doesn't show. It follows nothing in the simulation on purpose: quiet variety.
+- Looking through them: `/sky` says what the sunrise or sunset showing rolled; `/sky next`, `/sky back` and
+  `/sky roll <number>` show another's (this client only, until it's closed), `/sky reset` the day's own.
+- Rain greys and dims the ramps, thickens the cloud and hides the sun, stars and streaks (a first guess).
+- Far land fades into the sky behind it. The fog's colour is the sky's horizon the way the eye's turned
+  (`ViewportEvent.ComputeFogColor`), but that's one colour for the whole screen and the horizon isn't (pale
+  toward the sun, dark away): land faded to it stood out flat against the sky. So the sky's drawn a second
+  time, after the translucent blocks, over the land: each pixel by the game's own fog for how far off the
+  scene's depth says it is. (Under Fabulous the translucent layers are put on afterwards, and aren't covered.)
+- The sketch all of this was settled in is a web page with dials (kept outside the repo); the numbers at the
+  top of `Sky` are its dials.
+- Not done: the moon's phases, the dark under the horizon when below sea level, lightning's flash,
+  clouds from the weather.
+
 ## Still to come
 
 - Pipes shimmering with flow, firebox glow, windmill blur.

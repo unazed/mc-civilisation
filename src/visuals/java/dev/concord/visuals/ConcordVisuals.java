@@ -22,6 +22,11 @@ public final class ConcordVisuals {
     public ConcordVisuals(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, VisualsConfig.SPEC);
         modBus.addListener(Plumes::registerShaders);
+        modBus.addListener(Sky::registerShaders);
+        modBus.addListener(Sky::registerEffects);
+        NeoForge.EVENT_BUS.addListener(Sky::render);
+        NeoForge.EVENT_BUS.addListener(Sky::fog);
+        NeoForge.EVENT_BUS.addListener(Sky::commands);
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingIn.class,
                 e -> PacketDistributor.sendToServer(new VisualsHelloPayload()));
         NeoForge.EVENT_BUS.addListener(Plumes::render);

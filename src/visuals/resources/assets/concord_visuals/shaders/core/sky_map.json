@@ -1,0 +1,7 @@
+{
+    "vertex": "concord_visuals:plume_blit",
+    "fragment": "concord_visuals:sky_map",
+    "attributes": [ "Position" ],
+    "samplers": [],
+    "uniforms": []
+}

@@ -344,7 +344,11 @@ final class Plumes {
 
     /** Particles instead of the volumetric plume: asked for, or a shaderpack's in use. */
     private static boolean particlesInstead() {
-        if (VisualsConfig.PARTICLES.get() || shader == null || blit == null) return true;
+        return VisualsConfig.PARTICLES.get() || shader == null || blit == null || shaderpack();
+    }
+
+    /** A shaderpack's in use (Iris): asked once a second. */
+    static boolean shaderpack() {
         long now = System.currentTimeMillis();
         if (now - irisCheckedAt > 1000) {
             irisCheckedAt = now;
