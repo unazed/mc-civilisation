@@ -51,7 +51,7 @@ hand; the pen adopts what's inside.
   the grass beside it. With Serene Seasons nothing is grazed in winter (`Pens.winter`).
 - How well fed a kind is (`ConcordData.Pen.fed`, 0 to 1, new animals 1) follows what they're getting
   over a quarter-day (`FED_OVER`): well at 0.8 and over, short, hungry under 0.4. Under well they
-  give nothing (below) and are to stop breeding (a step to come); nothing dies of it.
+  give nothing and aren't paired off (below); nothing dies of it. (A player can still breed them by hand.)
 - The trough is in the pen's block (`ConcordData.Kept.pen`: fodder by item, saved in "pens"; it drops
   when the block's broken). Animals with the same fodder share one share of it (`Husbandry.Trough`:
   cows and sheep, the wheat); a share is kept at two days of what they eat, grazers too (it's what
@@ -93,12 +93,26 @@ hand; the pen adopts what's inside.
 `WorkedScreen`: a problem line (its fence is open: Show gaps, beside Done, outlines them; or its
 trough is low and nothing's in stock for it), a Herd tab (Pasture: how much of its ground is grass;
 Trough: what it holds and what it's kept at; a row a kind: grown, young, Fed, with what it eats on
-hover; Gives: "Milk 3 a day", grey with a dash while they're not well fed), Herders and Distribution.
+hover; Keep: a stepper, grey while no number's set; Gives: "Milk 3 a day", grey with a dash while they're not well fed), Herders and Distribution.
 The problem line also says when its herder can't get in, or there's no bucket in stock to milk into.
 
-## To come (agreed with the owner)
+## How many are kept (the owner left the rules to Claude, 2026-12-17)
 
-- Herd sizes: Keep (a stepper a kind, defaulting to what was lured in), breeding up to it, culling
-   over it for meat and leather (the oldest first, never the last breeding pair).
+- **Keep**, a number a kind (`ConcordData.Pen.keep`, set by the screen's stepper: `PenPayload` →
+  `Pens.act`). None set (`Husbandry.AS_IS`) and the kind is left as it is: nothing bred, nothing
+  culled, so luring animals in never gets one slaughtered until a number's been chosen. The first
+  step starts from how many there are.
+- **Under it** (`Husbandry.breeds`: counting the young, with two grown ones ready, well fed, two of
+  their fodder in the trough) the herder's **pairing** duty goes in and pairs off the nearest with
+  the nearest other of its kind (`Pens.pair`: each fed one from the trough, then vanilla's own
+  breeding and its five-minute rest).
+- **Over it** (`Husbandry.culled`) the **culling** duty slaughters grown ones, the longest in a pen
+  first (`concord_since` on the animal, set when it's first seen there): never the young, and never
+  the last pair unless fewer than two are to be kept. What it gives is the animal's own loot table
+  (`Pens.cull`), into the herder's hands (room for five wanted) and hauled; the pen's goods list
+  the meat of a kind once it has a number.
+
+## To come
+
 - The worked or automatic switch moves from the tar still's own table into `WorkedScreen` when the
   pen wants it.

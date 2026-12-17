@@ -86,6 +86,27 @@ public final class Husbandry {
         return fed >= WELL ? "well" : fed >= HUNGRY ? "short" : "hungry";
     }
 
+    // ---- how many are kept ----
+
+    /** No number's been set for a kind: it's left as it is, nothing bred and nothing culled. */
+    public static final int AS_IS = -1;
+    /** The most of a kind a pen can be told to keep. */
+    public static final int MOST_KEPT = 64;
+
+    /** Whether a kind is bred: under the number kept, counting its young, with a pair of grown ones. */
+    public static boolean breeds(int grown, int young, int keep) {
+        return keep != AS_IS && grown >= 2 && grown + young < keep;
+    }
+
+    /**
+     * How many grown ones are culled: what's over the number kept, never the young, and never the
+     * last pair (unless fewer than two are to be kept at all).
+     */
+    public static int culled(int grown, int young, int keep) {
+        if (keep == AS_IS) return 0;
+        return Math.max(0, Math.min(grown + young - keep, grown - Math.min(2, keep)));
+    }
+
     // ---- what they give ----
 
     /** A grown cow is milked once in so long and a grown sheep shorn once in so long (ticks); a hen lays about so often (vanilla's 6000 to 12000). */

@@ -592,6 +592,8 @@ public final class ConcordData extends SavedData {
     public static final class Pen {
         public final Map<String, Double> fodder = new HashMap<>();
         public final Map<String, Double> fed = new HashMap<>();
+        /** How many of a kind to keep (by its id); a kind with none set is left as it is. */
+        public final Map<String, Integer> keep = new HashMap<>();
         public long ate;
         /** Grass eaten that hasn't yet cost the pasture a block. */
         public double grazed;
@@ -1385,6 +1387,9 @@ public final class ConcordData extends SavedData {
                 k.pen.fed.forEach(fed::putDouble);
                 m.put("fodder", fodder);
                 m.put("fed", fed);
+                CompoundTag keep = new CompoundTag();
+                k.pen.keep.forEach(keep::putInt);
+                m.put("keep", keep);
                 pens.add(m);
             }
             if (k.keeps != null) k.keeps.forEach((item, amount) -> {
@@ -1597,6 +1602,8 @@ public final class ConcordData extends SavedData {
             CompoundTag fodder = m.getCompound("fodder"), fed = m.getCompound("fed");
             for (String item : fodder.getAllKeys()) pen.fodder.put(item, fodder.getDouble(item));
             for (String kind : fed.getAllKeys()) pen.fed.put(kind, fed.getDouble(kind));
+            CompoundTag keep = m.getCompound("keep");
+            for (String kind : keep.getAllKeys()) pen.keep.put(kind, keep.getInt(kind));
         }
         for (Tag t : tag.getList("keeps", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

@@ -76,6 +76,47 @@ public final class HerderTests {
                         .then(() -> y.log("round: %s", state(y, v))));
     }
 
+    /** Two cows told to be three are paired off and calve; told to be none, both grown ones are slaughtered and the beef comes in. */
+    @GameTest(template = Yard.TEMPLATE, batch = "herder_keep", timeoutTicks = 7000)
+    public static void aHerderBreedsACowUpToTheNumberKeptAndSlaughtersOverIt(GameTestHelper helper) {
+        Yard y = Yard.found(helper, true, "pen keep");
+        if (y == null) return;
+        for (int x = 4; x <= 8; x++) for (int z = 8; z <= 12; z++) {
+            helper.setBlock(new BlockPos(x, -1, z), Blocks.GRASS_BLOCK);
+            if (x == 4 || x == 8 || z == 8 || z == 12) helper.setBlock(new BlockPos(x, 0, z), Blocks.OAK_FENCE);
+        }
+        helper.setBlock(new BlockPos(6, 0, 8), Blocks.OAK_FENCE_GATE);
+        y.place(PEN, ConcordRegistry.PEN.get());
+        helper.setBlock(PEN, ConcordRegistry.PEN.get().defaultBlockState().setValue(PenBlock.FACING, Direction.EAST));
+        Pens.forget(y.level, y.abs(PEN));
+        helper.spawn(EntityType.COW, new BlockPos(5, 0, 9));
+        helper.spawn(EntityType.COW, new BlockPos(7, 0, 11));
+        y.stock(Items.WHEAT, WHEAT);
+        y.clock(9, 0);
+        VillagerRecord v = y.worker();
+        java.util.function.Supplier<String> cows = () -> {
+            int grown = 0, young = 0;
+            for (var a : Pens.herd(y.level, y.abs(PEN)).getOrDefault(dev.concord.sim.Husbandry.COW, java.util.List.of())) {
+                if (a.isBaby()) young++;
+                else grown++;
+            }
+            return grown + " grown " + young + " young";
+        };
+        y.run(until("the cows are in the pen", 100, () -> cows.get().equals("2 grown 0 young") ? null : state(y, v))
+                        .then(() -> {
+                            y.staff(PEN, v);
+                            y.data.pen(y.dim, y.abs(PEN)).keep.put("cow", 3);
+                        }),
+                until("a calf", 3000, () -> {
+                    String e = y.embodied(v);
+                    if (e != null) return e;
+                    return cows.get().equals("2 grown 1 young") ? null : cows.get() + ", " + state(y, v);
+                }).then(() -> y.data.pen(y.dim, y.abs(PEN)).keep.put("cow", 0)),
+                until("both grown cows slaughtered and their beef in the stockpile", 3000,
+                        () -> cows.get().equals("0 grown 1 young") && y.stocked(Items.BEEF) >= 2 ? null
+                                : cows.get() + ", " + y.stocked(Items.BEEF) + " beef, " + state(y, v)));
+    }
+
     @GameTest(template = Yard.TEMPLATE, batch = "herder_body", timeoutTicks = 7000)
     public static void aHerderFeedsMilksAndShearsWithABody(GameTestHelper helper) {
         round(helper, true, "pen, body");

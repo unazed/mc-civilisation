@@ -285,6 +285,7 @@ public final class Pens {
                 else kept.fodder.put(f, has - n);
             }
             kept.fed.put(kind.id(), m.fed());
+            for (Animal a : herd.get(kind)) if (!a.getPersistentData().contains(SINCE)) a.getPersistentData().putLong(SINCE, now);
             // A hen that's short doesn't lay: her egg is put off while she is.
             if (kind == Husbandry.CHICKEN && m.fed() < Husbandry.WELL) {
                 for (Animal a : herd.get(kind)) if (a instanceof net.minecraft.world.entity.animal.Chicken c) c.eggTime = Math.max(c.eggTime, 1200);
@@ -486,6 +487,123 @@ public final class Pens {
         return List.of(new ItemStack(net.minecraft.world.item.Items.EGG, got));
     }
 
+    // ---- how many are kept ----
+
+    /** When an animal was first seen in a pen (game time), kept on it: the longest kept go first. */
+    private static final String SINCE = "concord_since";
+    /** How long pairing two off and slaughtering one take; a pairing costs each of the two one of its fodder. */
+    public static final double PAIR_TICKS = 60, CULL_TICKS = 100;
+    /** What a slaughter can come to (a cow's three beef and two leather): hands want room for it. */
+    public static final int CARCASS = 5;
+
+    /** How many of a kind a pen's told to keep, or Husbandry.AS_IS. */
+    public static int keep(ServerLevel level, ConcordData data, BlockPos pen, Husbandry.Kind kind) {
+        ConcordData.Pen kept = data.penOf(SettlementService.dimensionId(level), pen);
+        return kept == null ? Husbandry.AS_IS : kept.keep.getOrDefault(kind.id(), Husbandry.AS_IS);
+    }
+
+    private static double fodderFor(ServerLevel level, ConcordData data, BlockPos pen, Husbandry.Kind kind) {
+        double held = 0;
+        for (String f : kind.fodder()) held += held(level, data, pen).getOrDefault(f, 0.0);
+        return held;
+    }
+
+    /** The grown animals to pair off now: of a kind under its number, well fed, with two of its fodder in the trough, and two of them ready. */
+    public static List<Animal> suitors(ServerLevel level, ConcordData data, BlockPos pen) {
+        List<Animal> out = new ArrayList<>();
+        herd(level, pen).forEach((kind, animals) -> {
+            int young = 0;
+            List<Animal> ready = new ArrayList<>();
+            for (Animal a : animals) {
+                if (a.isBaby()) young++;
+                else if (a.getAge() == 0 && !a.isInLove()) ready.add(a);
+            }
+            if (ready.size() >= 2 && Husbandry.breeds(animals.size() - young, young, keep(level, data, pen, kind))
+                    && well(level, data, pen, kind) && fodderFor(level, data, pen, kind) >= 2) out.addAll(ready);
+        });
+        return out;
+    }
+
+    /** Pairs off the one nearest where the herder stands with the nearest other of its kind, each fed one of its fodder from the trough. */
+    public static boolean pair(ServerLevel level, ConcordData data, BlockPos pen, BlockPos at) {
+        List<Animal> suitors = suitors(level, data, pen);
+        Animal one = nearest(suitors, at, HAND);
+        if (one == null) return false;
+        Husbandry.Kind kind = Husbandry.byEntity(BuiltInRegistries.ENTITY_TYPE.getKey(one.getType()).toString());
+        List<Animal> others = new ArrayList<>();
+        for (Animal a : suitors) if (a != one && a.getType() == one.getType()) others.add(a);
+        Animal other = nearest(others, one.blockPosition(), 64);
+        if (kind == null || other == null) return false;
+        ConcordData.Pen kept = data.pen(SettlementService.dimensionId(level), pen);
+        double take = 2;
+        for (String f : kind.fodder()) {
+            double has = kept.fodder.getOrDefault(f, 0.0), n = Math.min(has, take);
+            if (n <= 0) continue;
+            take -= n;
+            if (has - n < 1e-6) kept.fodder.remove(f);
+            else kept.fodder.put(f, has - n);
+        }
+        data.penChanged();
+        one.setInLove(null);
+        other.setInLove(null);
+        return true;
+    }
+
+    /** The grown animals over their kind's number, the longest kept first. */
+    public static List<Animal> surplus(ServerLevel level, ConcordData data, BlockPos pen) {
+        List<Animal> out = new ArrayList<>();
+        herd(level, pen).forEach((kind, animals) -> {
+            List<Animal> grown = new ArrayList<>();
+            for (Animal a : animals) if (!a.isBaby()) grown.add(a);
+            int n = Husbandry.culled(grown.size(), animals.size() - grown.size(), keep(level, data, pen, kind));
+            if (n <= 0) return;
+            grown.sort(java.util.Comparator.comparingLong(a -> a.getPersistentData().contains(SINCE) ? a.getPersistentData().getLong(SINCE) : Long.MAX_VALUE));
+            out.addAll(grown.subList(0, n));
+        });
+        return out;
+    }
+
+    /** Slaughters the surplus animal nearest where the herder stands: what it drops (its own loot), or null if none's near enough any more. */
+    public static List<ItemStack> cull(ServerLevel level, ConcordData data, Settlement s, BlockPos pen, BlockPos at) {
+        Animal a = nearest(surplus(level, data, pen), at, HAND);
+        if (a == null) return null;
+        net.minecraft.world.level.storage.loot.LootParams params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, a)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, a.position())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ENTITY);
+        List<ItemStack> drops = new ArrayList<>(level.getServer().reloadableRegistries().getLootTable(a.getLootTable()).getRandomItems(params));
+        drops.removeIf(ItemStack::isEmpty);
+        int total = 0;
+        for (ItemStack d : drops) total += d.getCount();
+        for (ItemStack d : drops) Economy.made(level.getServer(), s, pen, Planting.id(d.getItem()), d.getCount(), CULL_TICKS * d.getCount() / Math.max(1, total));
+        a.playSound(net.minecraft.sounds.SoundEvents.GENERIC_DEATH, 1f, 1f);
+        a.discard();
+        return drops;
+    }
+
+    /** A change from the pen's screen: a kind's number kept a step up or down (from how many it has, the first time). */
+    public static void act(net.minecraft.server.level.ServerPlayer player, dev.concord.network.PenPayload p) {
+        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.pen().getCenter()) > 16 * 16) return;
+        if (!(level.getBlockState(p.pen()).getBlock() instanceof PenBlock)) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        Settlement s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.pen())).filter(st -> SettlementService.canBuild(player, data, st)).orElse(null);
+        if (s == null) return;
+        Husbandry.Kind kind = Husbandry.byId(p.kind());
+        if (kind == null) return;
+        int now = keep(level, data, p.pen(), kind);
+        if (now == Husbandry.AS_IS) now = herd(level, p.pen()).getOrDefault(kind, List.of()).size();
+        data.pen(dim, p.pen()).keep.put(kind.id(), Math.max(0, Math.min(Husbandry.MOST_KEPT, now + p.step())));
+        data.penChanged();
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, view(level, data, s, p.pen()));
+    }
+
+    /** What a kind's slaughter gives, for the pen's list of goods. */
+    private static final Map<Husbandry.Kind, List<String>> MEAT = Map.of(
+            Husbandry.COW, List.of("minecraft:beef", "minecraft:leather"), Husbandry.SHEEP, List.of("minecraft:mutton"),
+            Husbandry.PIG, List.of("minecraft:porkchop"), Husbandry.CHICKEN, List.of("minecraft:chicken", "minecraft:feather"));
+
     /** When a pen's herder last found no way in to its animals (game time, by dimension and pen): its screen says so for a while. */
     private static final Map<String, Long> SHUT_OUT = new HashMap<>();
 
@@ -530,6 +648,7 @@ public final class Pens {
                 if (a instanceof net.minecraft.world.entity.animal.Sheep sheep) out.add("minecraft:" + sheep.getColor().getName() + "_wool");
             }
             if (herd.containsKey(Husbandry.CHICKEN)) out.add(EGG);
+            for (Husbandry.Kind kind : herd.keySet()) if (keep(level, data, at, kind) != Husbandry.AS_IS) out.addAll(MEAT.getOrDefault(kind, List.of()));
             out.addAll(new java.util.TreeSet<>(data.rulesOf(SettlementService.dimensionId(level), at).keySet()));
             return new ArrayList<>(out);
         }
@@ -594,7 +713,7 @@ public final class Pens {
         List<PenViewPayload.Row> rows = new ArrayList<>();
         heads(herd(level, pen)).forEach((kind, n) -> {
             Husbandry.Gives gives = Husbandry.gives(kind, n[0]);
-            rows.add(new PenViewPayload.Row(kind.id(), n[0], n[1], kept == null ? 1 : kept.fed.getOrDefault(kind.id(), 1.0),
+            rows.add(new PenViewPayload.Row(kind.id(), new PenViewPayload.Heads(n[0], n[1], keep(level, data, pen, kind)), kept == null ? 1 : kept.fed.getOrDefault(kind.id(), 1.0),
                     Husbandry.daily(kind, n[0], n[1]), gives == null ? PenViewPayload.Yield.NONE : new PenViewPayload.Yield(gives.what(), gives.daily())));
         });
         String wants = low(level, data, pen) && !stocked(level, data, s, pen) ? "no_fodder" : shutOutNow(level, pen) ? "no_way_in"

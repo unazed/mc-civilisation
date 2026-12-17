@@ -207,6 +207,11 @@ public final class ConcordNetwork {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Kilns.act(player, payload);
                 }));
 
+        registrar.playToServer(PenPayload.TYPE, PenPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Pens.act(player, payload);
+                }));
+
         registrar.playToServer(ForestPayload.TYPE, ForestPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Forests.act(player, payload);

@@ -30,6 +30,11 @@ public class PenScreen extends WorkedScreen {
             .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.have"), 50, r -> String.valueOf(r.have())).right())
             .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.young"), 50, r -> String.valueOf(r.young()))
                     .colour(r -> r.young() > 0 ? WHITE : GREY).right())
+            .column(Table.Column.<Row>cells(Component.translatable("concord.screen.pen.col.keep"), 70,
+                    r -> dev.concord.client.ui.Cell.stepper(String.valueOf(r.keep() == Husbandry.AS_IS ? r.have() + r.young() : r.keep()),
+                            r.keep() == Husbandry.AS_IS ? GREY : WHITE, (dir, big) -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                                    new dev.concord.network.PenPayload(pos(), r.kind(), big ? dir * 5 : dir))))
+                    .tip(r -> List.of(Component.translatable(r.keep() == Husbandry.AS_IS ? "concord.screen.pen.tip.keep_unset" : "concord.screen.pen.tip.keep"))).centre())
             .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.fed"), 60,
                     r -> Component.translatable("concord.screen.pen.fed." + Husbandry.fedness(r.fed())).getString())
                     .colour(r -> switch (Husbandry.fedness(r.fed())) {

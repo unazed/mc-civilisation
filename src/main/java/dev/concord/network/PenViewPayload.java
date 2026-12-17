@@ -28,11 +28,31 @@ public record PenViewPayload(BlockPos pos, FarmViewPayload.Place place, Body bod
                 Yield::new);
     }
 
-    public record Row(String kind, int have, int young, double fed, double daily, Yield gives) {
+    /** A kind's grown ones, its young, and how many it's told to keep (Husbandry.AS_IS: no number set). */
+    public record Heads(int have, int young, int keep) {
+        public static final StreamCodec<ByteBuf, Heads> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Heads::have,
+                ByteBufCodecs.VAR_INT, Heads::young,
+                ByteBufCodecs.INT, Heads::keep,
+                Heads::new);
+    }
+
+    public record Row(String kind, Heads heads, double fed, double daily, Yield gives) {
+        public int have() {
+            return heads.have();
+        }
+
+        public int young() {
+            return heads.young();
+        }
+
+        public int keep() {
+            return heads.keep();
+        }
+
         public static final StreamCodec<ByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Row::kind,
-                ByteBufCodecs.VAR_INT, Row::have,
-                ByteBufCodecs.VAR_INT, Row::young,
+                Heads.STREAM_CODEC, Row::heads,
                 ByteBufCodecs.DOUBLE, Row::fed,
                 ByteBufCodecs.DOUBLE, Row::daily,
                 Yield.STREAM_CODEC, Row::gives,

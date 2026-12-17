@@ -148,6 +148,20 @@ class HusbandryTest {
     }
 
     @Test
+    void aKindIsBredUpToTheNumberKeptAndCulledOverItButNeverItsYoungOrItsLastPair() {
+        assertFalse(Husbandry.breeds(4, 0, Husbandry.AS_IS));
+        assertEquals(0, Husbandry.culled(40, 0, Husbandry.AS_IS));
+        assertTrue(Husbandry.breeds(2, 1, 4));
+        assertFalse(Husbandry.breeds(2, 2, 4)); // the young count
+        assertFalse(Husbandry.breeds(1, 0, 4)); // no pair
+        assertEquals(3, Husbandry.culled(6, 1, 4));
+        assertEquals(0, Husbandry.culled(2, 3, 2)); // only its young are over: they're left
+        assertEquals(0, Husbandry.culled(2, 0, 2));
+        assertEquals(2, Husbandry.culled(4, 4, 2)); // down to the pair
+        assertEquals(3, Husbandry.culled(3, 0, 0)); // told to keep none
+    }
+
+    @Test
     void anAnimalIsKnownByItsEntity() {
         assertEquals(Husbandry.SHEEP, Husbandry.byEntity("minecraft:sheep"));
         assertNull(Husbandry.byEntity("minecraft:wolf"));

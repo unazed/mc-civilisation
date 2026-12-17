@@ -13,7 +13,8 @@ import java.util.List;
  * once its trough is under a day of what its animals eat they fill it from the stockpiles the pen
  * draws from, an armful at a time, up to two days. Inside it, through its gate: they milk the cows
  * that are due (a bucket from the stockpiles each), shear the sheep, and gather the eggs lying
- * about, then carry it all in. The rest of their shift they tend the herd.
+ * about, slaughter what's over the number the pen keeps of a kind and pair off two of a kind
+ * that's under it, then carry it all in. The rest of their shift they tend the herd.
  */
 public final class HerderWork extends WorkPlan {
     /** A while with the herd, before a breather. */
@@ -47,6 +48,13 @@ public final class HerderWork extends WorkPlan {
                 int lying = Pens.eggs(t.level(), t.here());
                 return lying >= EGGS || lying > 0 && t.carrying() ? to(t, Pens.lying(t.level(), t.here())) : null;
             }, once(t -> take(t, Pens.gather(t.level(), t.data(), t.s(), t.here(), t.at(), t.hands().room())))),
+            // Over the number kept, the longest kept go; under it, two are paired off (each fed from the trough).
+            duty("culling", t -> !t.hands().fits(Pens.CARCASS) ? null : to(t, Pens.surplus(t.level(), t.data(), t.here())),
+                    after(t -> Pens.CULL_TICKS / skill(t), t -> take(t, Pens.cull(t.level(), t.data(), t.s(), t.here(), t.at())))),
+            duty("pairing", t -> t.carrying() ? null : to(t, Pens.suitors(t.level(), t.data(), t.here())),
+                    after(t -> Pens.PAIR_TICKS, t -> {
+                        if (Pens.pair(t.level(), t.data(), t.here(), t.at())) t.hands().gesture();
+                    })),
             HAUL,
             duty("tending", this::by, stay(TEND_TICKS, t -> !Pens.low(t.level(), t.data(), t.here()), (t, ticks) -> { })));
 
