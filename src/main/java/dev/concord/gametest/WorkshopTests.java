@@ -238,8 +238,8 @@ public final class WorkshopTests {
     // ---- the smithy ----
 
     /**
-     * A forge on a burning firebox and a smith's anvil in the workshop, three copper ingots and two
-     * sticks stocked: the copper is fetched and heated on the forge, the billets and sticks taken to the
+     * A forge on a burning firebox and a smith's anvil in the workshop, a copper ingot and two
+     * sticks stocked: the copper is fetched and heated on the forge, the billet and sticks taken to the
      * anvil, a pickaxe hammered out by hand and carried back.
      */
     @GameTest(template = Yard.TEMPLATE, batch = "shop_smithy", timeoutTicks = 8200)
@@ -254,7 +254,7 @@ public final class WorkshopTests {
         Workshops.changed();
         y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(anvil), "concord:forging_copper_pick");
         net.minecraft.world.item.Item pick = ConcordRegistry.COPPER_PICK.get();
-        y.stock(Items.COPPER_INGOT, 3);
+        y.stock(Items.COPPER_INGOT, 1);
         y.stock(Items.STICK, 2);
         dev.concord.block.ForgeBlockEntity forge = helper.getBlockEntity(QUERN.above());
         long[] first = {-1};

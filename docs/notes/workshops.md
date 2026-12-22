@@ -66,8 +66,8 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   hearth lets 60 W/K through and has little mass (8 kJ/K), so it follows its fire some 150 K behind:
   a bare firebox lit cold is four to five minutes bringing it to 400 °C, a billet then about twenty
   seconds. The anvil (`SmithsAnvilBlockEntity`) is a hand machine (trains smithing): up to two
-  things in, each in its own slot in the recipe's order, one out (`forging_copper_*.json`: 3 billets
-  and 2 sticks to a pickaxe or an axe, 2 and 2 to a hoe, 0.15 h). Its recipes share their inputs, so
+  things in, each in its own slot in the recipe's order, one out (`forging_copper_*.json`: a billet
+  and 2 sticks to a pickaxe, an axe or a hoe, 0.15 h: one piece of metal a head, the owner's call). Its recipes share their inputs, so
   the workshop's pick tells it which (`Machine.recipe`); it makes one tool and waits for it to be
   taken (a tool doesn't stack). Neither has a screen of its own yet. Game test:
   `WorkshopTests.aWorkshopForgesACopperPickaxe`.
