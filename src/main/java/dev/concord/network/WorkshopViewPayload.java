@@ -12,8 +12,7 @@ import java.util.List;
 
 /**
  * Server to client: a workshop's screen. Its flow in theory (sim/process/Flow): nodes are imports
- * ("in"), machine groups ("group") and exports ("out"); links carry an item at a rate a game hour, in a
- * state (Flow.State's ordinal).
+ * ("in"), machine groups ("group") and exports ("out"); links carry an item, in a state (Flow.State's ordinal).
  */
 public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links,
                                   Staff staff, Lines lines) implements CustomPacketPayload {
@@ -99,10 +98,10 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
     }
 
     /**
-     * kind: in, group, out or box (a container; nums: how many items it holds). label: the item, or the block id. recipe: its id ("" for
-     * none). nums: for a group count, capacity, running, power (W), by hand, by shaft, by heat,
-     * running measured (-1: none); for an import its rate, 1 if it's to be had (0 not), its plan
-     * (-1: none) and measured (-1: none); for an export its rate, 1, -1, measured.
+     * kind: in, piped, group, out or box (a container). label: the item, or the block id. recipe: its id
+     * ("" for none). nums: a group's count, power (W), and how many are worked by hand, by shaft, by heat; an
+     * import's 1 if it's to be had (0 not), a piped one's too and the litres in the tanks; an export's stock,
+     * how many to keep (-1: no limit) and 1 if that's enough; how many items a container holds.
      */
     public record Node(String id, String kind, String label, String recipe, String output, List<Float> nums) {
         public static final StreamCodec<ByteBuf, Node> STREAM_CODEC = StreamCodec.composite(
@@ -119,15 +118,13 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
         }
     }
 
-    /** rate: in theory (-1: none, a line to or from a container); actual: measured over the last game hour (-1: nothing measured yet). */
-    public record Link(String from, String to, String item, float rate, int state, float actual) {
+    /** A line carrying an item, in a state (Flow.State's ordinal). */
+    public record Link(String from, String to, String item, int state) {
         public static final StreamCodec<ByteBuf, Link> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Link::from,
                 ByteBufCodecs.STRING_UTF8, Link::to,
                 ByteBufCodecs.STRING_UTF8, Link::item,
-                ByteBufCodecs.FLOAT, Link::rate,
                 ByteBufCodecs.VAR_INT, Link::state,
-                ByteBufCodecs.FLOAT, Link::actual,
                 Link::new);
     }
 

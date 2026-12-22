@@ -196,10 +196,6 @@ public class ForgeBlockEntity extends MachineBlockEntity implements HeatBody, de
             var was = state();
             var now = Batches.run(was, r.spec(), HOLDS, draw * seconds, 0);
             int made = now.out()[0] - was.out()[0];
-            if (level != null) {
-                dev.concord.settlement.Workshops.counted(level, worldPosition, inId, true, was.in()[0] - now.in()[0]);
-                dev.concord.settlement.Workshops.counted(level, worldPosition, outId, false, made);
-            }
             hold(IN, Planting.item(inId), now.in()[0]);
             hold(OUT, Planting.item(outId), now.out()[0]);
             progress = now.progress();

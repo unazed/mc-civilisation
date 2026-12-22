@@ -346,9 +346,7 @@ public final class Workshops {
         });
         markGroups(level, data, controller, stock);
         List<dev.concord.sim.process.Flow.Machine> ms = machines(level, data, dim, controller, at, stock);
-        var flow = dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller), data.flowLines(dim, controller));
-        Map<String, List<BlockPos>> members = new java.util.HashMap<>();
-        for (int i = 0; i < at.size(); i++) members.computeIfAbsent(flow.machineGroups().get(i), k -> new ArrayList<>()).add(at.get(i));
+        var flow = dev.concord.sim.process.Flow.of(ms, stock, data.flowLines(dim, controller));
         List<dev.concord.network.WorkshopViewPayload.Node> nodes = new ArrayList<>();
         for (var g : flow.groups()) {
             int hand = 0, shaft = 0, heat = 0;
@@ -366,47 +364,33 @@ public final class Workshops {
                 }
             }
             String out = g.recipe() == null || g.recipe().outputs().isEmpty() ? "" : g.recipe().outputs().get(0).item();
-            double made = out.isEmpty() ? -1 : measured(level, members.getOrDefault(g.id(), List.of()), out, false);
-            double perBatch = g.recipe() == null || g.recipe().outputs().isEmpty() ? 1 : g.recipe().outputs().get(0).count();
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node(g.id(), "group", g.type(), g.recipe() == null ? "" : g.recipe().id(), out,
-                    List.of((float) g.count(), (float) g.capacity(), (float) g.running(), (float) power, (float) hand, (float) shaft, (float) heat,
-                            (float) (made < 0 ? -1 : made / perBatch))));
+                    List.of((float) g.count(), (float) power, (float) hand, (float) shaft, (float) heat)));
         }
-        Map<String, Double> plans = data.plans(dim, controller);
         List<dev.concord.network.WorkshopViewPayload.Link> links = new ArrayList<>();
-        for (var e : flow.edges()) links.add(new dev.concord.network.WorkshopViewPayload.Link(e.from(), e.to(), e.item(), (float) e.rate(), e.state().ordinal(),
-                (float) actual(level, flow, members, e)));
+        for (var e : flow.edges()) links.add(new dev.concord.network.WorkshopViewPayload.Link(e.from(), e.to(), e.item(), e.state().ordinal()));
         for (var e : flow.imports()) {
-            double got = -1;
-            for (var l : links) if (l.from().equals("in:" + e.item()) && l.actual() >= 0) got = Math.max(0, got) + l.actual();
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node("in:" + e.item(), "in", e.item(), "", e.item(),
-                    List.of((float) e.rate(), e.available() ? 1f : 0f, plans.containsKey(e.item()) ? plans.get(e.item()).floatValue() : -1f, (float) got)));
+                    List.of(e.available() ? 1f : 0f)));
         }
         // Imports nobody's linked: a node each, so a line can be pulled from it again.
         for (String item : flow.unlinked()) {
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node("in:" + item, "in", item, "", item,
-                    List.of(0f, stock.contains(item) ? 1f : 0f, plans.containsKey(item) ? plans.get(item).floatValue() : -1f, -1f)));
+                    List.of(stock.contains(item) ? 1f : 0f)));
         }
         // Liquids its recipes take come from tanks, not stockpiles: a node each beside the imports (on the map only;
-        // logistics never fetches them). Litres a game hour as things run, and what the workshop's tanks hold.
-        Map<String, Double> wanted = new java.util.LinkedHashMap<>();
-        for (var g : flow.groups()) {
-            if (g.recipe() == null) continue;
-            for (var l : g.recipe().fluids()) wanted.merge(l.fluid(), g.running() * l.litres(), Double::sum);
-        }
-        if (!wanted.isEmpty()) {
+        // logistics never fetches them), with what the workshop's tanks hold.
+        java.util.Set<String> piped = new java.util.LinkedHashSet<>();
+        for (var g : flow.groups()) if (g.recipe() != null) for (var l : g.recipe().fluids()) piped.add(l.fluid());
+        if (!piped.isEmpty()) {
             List<BlockPos> tanks = tanks(level, controller);
-            for (var w : wanted.entrySet()) {
-                double held = w.getKey().equals("water")
-                        ? dev.concord.liquid.LiquidStores.freshIn(level, tanks, dev.concord.sim.Thirst.FRESH) : 0;
-                String id = "fluid:" + w.getKey();
-                nodes.add(new dev.concord.network.WorkshopViewPayload.Node(id, "piped", w.getKey(), "", "",
-                        List.of(w.getValue().floatValue(), held > 0 ? 1f : 0f, (float) held)));
+            for (String fluid : piped) {
+                double held = fluid.equals("water") ? dev.concord.liquid.LiquidStores.freshIn(level, tanks, dev.concord.sim.Thirst.FRESH) : 0;
+                String id = "fluid:" + fluid;
+                nodes.add(new dev.concord.network.WorkshopViewPayload.Node(id, "piped", fluid, "", "", List.of(held > 0 ? 1f : 0f, (float) held)));
+                var state = held > 0 ? dev.concord.sim.process.Flow.State.OK : dev.concord.sim.process.Flow.State.MISSING;
                 for (var g : flow.groups()) {
-                    double litres = g.recipe() == null ? 0 : g.recipe().litres(w.getKey());
-                    if (litres <= 0) continue;
-                    var state = held > 0 ? dev.concord.sim.process.Flow.State.OK : dev.concord.sim.process.Flow.State.MISSING;
-                    links.add(new dev.concord.network.WorkshopViewPayload.Link(id, g.id(), id, (float) (g.running() * litres), state.ordinal(), -1f));
+                    if (g.recipe() != null && g.recipe().litres(fluid) > 0) links.add(new dev.concord.network.WorkshopViewPayload.Link(id, g.id(), id, state.ordinal()));
                 }
             }
         }
@@ -416,16 +400,14 @@ public final class Workshops {
         java.util.function.Function<String, List<Float>> kept = item -> List.of((float) counts.getOrDefault(item, 0L),
                 (float) keeps.getOrDefault(item, -1), keeps.containsKey(item) && counts.getOrDefault(item, 0L) >= keeps.get(item) ? 1f : 0f);
         for (var e : flow.exports()) {
-            double got = -1;
-            for (var l : links) if (l.to().equals("out:" + e.item()) && l.actual() >= 0) got = Math.max(0, got) + l.actual();
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.item(), "out", e.item(), "", e.item(),
-                    nums(List.of((float) e.rate(), 1f, -1f, (float) got), kept.apply(e.item()))));
+                    kept.apply(e.item())));
         }
         // What it could also make from its other allowed members: nothing now, in theory.
         for (var e : alsoMakes(level, data, controller, flow)) {
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node("out:" + e.getValue(), "out", e.getValue(), "", e.getValue(),
-                    nums(List.of(0f, 1f, -1f, -1f), kept.apply(e.getValue()))));
-            links.add(new dev.concord.network.WorkshopViewPayload.Link(e.getKey(), "out:" + e.getValue(), e.getValue(), 0f, 0, -1f));
+                    kept.apply(e.getValue())));
+            links.add(new dev.concord.network.WorkshopViewPayload.Link(e.getKey(), "out:" + e.getValue(), e.getValue(), 0));
         }
         // Power in through the room's wall bearings.
         List<String> bearings = new ArrayList<>();
@@ -461,10 +443,19 @@ public final class Workshops {
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node(id, "box", BuiltInRegistries.BLOCK.getKey(b).toString(), "", "",
                     List.of((float) inIt.values().stream().mapToLong(Long::longValue).sum())));
             var box = dev.concord.sim.process.Box.of(id, data.boxLines(dim, controller), flow);
-            for (var l : box.in()) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), -1f, 0, -1f));
-            for (var l : box.out()) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), -1f, 0, -1f));
+            for (var l : box.in()) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), 0));
+            for (var l : box.out()) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), 0));
             for (var l : box.out()) problems.remove("unlinked:" + l.item()); // it comes from here
         }
+        // Nothing in the flow brings it, but a container open to any machine is linked for it or has some.
+        problems.removeIf(code -> {
+            if (!code.startsWith("unlinked:")) return false;
+            String item = code.substring("unlinked:".length());
+            return stores.stream().anyMatch(p -> {
+                var b = WorkshopStores.box(level, data, controller, p);
+                return b.out().isEmpty() && (b.asks(item::equals) || Stores.contents(level, p).keySet().stream().anyMatch(x -> WorkshopStores.is(level, data, controller, x).test(item)));
+            });
+        });
         exportLinks(level, data, controller, links, problems);
         for (BlockPos p : at) {
             // Dry with nothing to be done about it: plumbed and still short, or carried with no water in the workshop's tanks.
@@ -542,7 +533,7 @@ public final class Workshops {
                     gone = true;
                 } else if (WorkshopStores.exports(level, data, controller, p, l.item())) {
                     gone = true;
-                    if (drawn.add(p.asLong() + l.item())) links.add(new dev.concord.network.WorkshopViewPayload.Link(WorkshopStores.id(p), l.to(), l.item(), -1f, 0, -1f));
+                    if (drawn.add(p.asLong() + l.item())) links.add(new dev.concord.network.WorkshopViewPayload.Link(WorkshopStores.id(p), l.to(), l.item(), 0));
                 }
             }
             if (!gone && !problems.contains("hanging:" + l.item())) problems.add("hanging:" + l.item());
@@ -560,44 +551,6 @@ public final class Workshops {
         boolean byItself = box || WorkshopStores.linkedFrom(level, data, controller, from, item).isEmpty();
         data.setExportLines(dim, controller, dev.concord.sim.process.Exports.with(data.exportLines(dim, controller), from, item, byItself, on));
         return true;
-    }
-
-    /**
-     * An edge's measured rate: what the taking group took in (from an import), the taking group's
-     * intake shared by what each maker made (inside), or what a maker made past what was taken inside
-     * (to an export); -1 if nothing was measured.
-     */
-    private static double actual(ServerLevel level, dev.concord.sim.process.Flow.Result flow, Map<String, List<BlockPos>> members,
-                                 dev.concord.sim.process.Flow.Edge e) {
-        String item = e.item();
-        if (e.from().startsWith("in:")) return measured(level, members.getOrDefault(e.to(), List.of()), item, true);
-        double madeAll = 0, takenAll = 0;
-        boolean any = false;
-        java.util.Set<String> makers = new java.util.HashSet<>(), takers = new java.util.HashSet<>();
-        for (var x : flow.edges()) {
-            if (!x.item().equals(item)) continue;
-            if (!x.from().startsWith("in:")) makers.add(x.from());
-            if (!x.to().startsWith("out:")) takers.add(x.to());
-        }
-        for (String m : makers) {
-            double v = measured(level, members.getOrDefault(m, List.of()), item, false);
-            if (v >= 0) {
-                any = true;
-                madeAll += v;
-            }
-        }
-        for (String t : takers) {
-            double v = measured(level, members.getOrDefault(t, List.of()), item, true);
-            if (v >= 0) {
-                any = true;
-                takenAll += v;
-            }
-        }
-        if (!any) return -1;
-        double made = Math.max(0, measured(level, members.getOrDefault(e.from(), List.of()), item, false));
-        double share = madeAll > 0 ? made / madeAll : 0;
-        if (e.to().startsWith("out:")) return Math.max(0, made - takenAll * share);
-        return share * Math.max(0, measured(level, members.getOrDefault(e.to(), List.of()), item, true));
     }
 
     /** A grouped import counts as in stock while one of its allowed members is. */
@@ -670,33 +623,6 @@ public final class Workshops {
     public static void changed() {
         PLANS.clear();
         WorkshopStores.clear();
-    }
-
-    private static List<Float> nums(List<Float> a, List<Float> b) {
-        List<Float> out = new ArrayList<>(a);
-        out.addAll(b);
-        return out;
-    }
-
-    /** A plan typed in the workshop screen for one of its imports ("" clears it). */
-    public static void plan(net.minecraft.server.level.ServerPlayer player, dev.concord.network.PlanPayload p) {
-        if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.pos().getCenter()) > 16 * 16) return;
-        if (!(level.getBlockState(p.pos()).getBlock() instanceof dev.concord.block.WorkshopBlock)) return;
-        ConcordData data = ConcordData.get(level.getServer());
-        String dim = SettlementService.dimensionId(level);
-        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.pos()));
-        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
-        Double rate = null;
-        if (!p.rate().isBlank()) {
-            try {
-                rate = Double.parseDouble(p.rate().trim());
-            } catch (NumberFormatException e) {
-                return;
-            }
-            if (!Double.isFinite(rate) || rate < 0) return;
-        }
-        data.setPlan(dim, p.pos(), p.item(), rate);
-        sendView(player, level, p.pos());
     }
 
     /**
@@ -862,69 +788,6 @@ public final class Workshops {
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, view(level, pos));
     }
 
-    // ---- what the machines really did ----
-
-    private static final int BUCKET = 50, BUCKETS = 20;
-
-    private record MeterKey(String dim, long pos, String item, boolean in) {
-    }
-
-    private static final class Ring {
-        final double[] b = new double[BUCKETS];
-        long last = Long.MIN_VALUE;
-
-        void advance(long slot) {
-            if (last == Long.MIN_VALUE) {
-                last = slot;
-                return;
-            }
-            for (long s = Math.max(last + 1, slot - BUCKETS + 1); s <= slot; s++) b[(int) Math.floorMod(s, (long) BUCKETS)] = 0;
-            last = Math.max(last, slot);
-        }
-
-        double sum() {
-            double n = 0;
-            for (double v : b) n += v;
-            return n;
-        }
-    }
-
-    private static final Map<MeterKey, Ring> METER = new java.util.HashMap<>();
-
-    /** A machine took in (in) or put out so many of an item: measured over the last game hour, in 50-tick buckets. */
-    public static void counted(net.minecraft.world.level.Level level, BlockPos machine, String item, boolean in, double n) {
-        if (n <= 0 || level.isClientSide) return;
-        long slot = Math.floorDiv(level.getGameTime(), BUCKET);
-        Ring r = METER.computeIfAbsent(new MeterKey(level.dimension().location().toString(), machine.asLong(), item, in), k -> new Ring());
-        r.advance(slot);
-        r.b[(int) Math.floorMod(slot, (long) BUCKETS)] += n;
-    }
-
-    /** What a machine took in or put out of an item over the last game hour, or -1 if it never has. */
-    private static double perHour(ServerLevel level, BlockPos machine, String item, boolean in) {
-        Ring r = METER.get(new MeterKey(level.dimension().location().toString(), machine.asLong(), item, in));
-        if (r == null) return -1;
-        r.advance(Math.floorDiv(level.getGameTime(), BUCKET));
-        return r.sum();
-    }
-
-    /** Over machines: the total, or -1 if none of them was ever measured. */
-    private static double measured(ServerLevel level, List<BlockPos> machines, String item, boolean in) {
-        double sum = 0;
-        boolean any = false;
-        for (BlockPos p : machines) {
-            double v = perHour(level, p, item, in);
-            if (v < 0) continue;
-            any = true;
-            sum += v;
-        }
-        return any ? sum : -1;
-    }
-
-    public static void clear() {
-        METER.clear();
-    }
-
     public static void clearCaches() {
         SPACES.clear();
         PLANS.clear();
@@ -1031,7 +894,7 @@ public final class Workshops {
         });
         markGroups(level, data, controller, stock);
         List<dev.concord.sim.process.Flow.Machine> ms = machines(level, data, dim, controller, at, stock);
-        var worked = dev.concord.sim.process.Flow.of(ms, stock, data.plans(dim, controller), data.flowLines(dim, controller));
+        var worked = dev.concord.sim.process.Flow.of(ms, stock, data.flowLines(dim, controller));
         Plan plan = new Plan(at, worked, enough(worked, full(level, data, controller)));
         // A machine that has to know its recipe (another mod's pot, stocked by the batch) is told it.
         Map<String, Recipe> on = new java.util.HashMap<>();

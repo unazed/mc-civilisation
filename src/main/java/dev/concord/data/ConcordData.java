@@ -62,8 +62,6 @@ public final class ConcordData extends SavedData {
         Map<String, List<String>> allowed;
         /** A mine's target in units a day. */
         Double mineTarget;
-        /** A workshop's planned import rates (items a game hour), by item. */
-        Map<String, Double> plans;
         /** How many of each thing a workshop makes it keeps in stock before it stops making it, by item. */
         Map<String, Integer> keeps;
         /** A pen's trough (fodder by item, eaten a little at a time), how well fed each kind of its animals is (0 to 1, by Husbandry.Kind id), and when they last ate. */
@@ -104,7 +102,7 @@ public final class ConcordData extends SavedData {
         boolean isEmpty() {
             return !hasMarks() && name.isEmpty() && workplace == null && mix == null && links == null
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
-                    && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
+                    && (allowed == null || allowed.isEmpty()) && mineTarget == null
                     && (keeps == null || keeps.isEmpty()) && pen == null
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
                     && clamp == null && kiln == null && oven == null && smelter == null && automatic == null && cuts == null
@@ -582,23 +580,6 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
-    /** A workshop's planned import rates (items a game hour): an import without one is taken as whatever's in stock. */
-    public Map<String, Double> plans(String dimension, BlockPos workshop) {
-        Kept k = kept(dimension, workshop);
-        return k == null || k.plans == null ? Map.of() : k.plans;
-    }
-
-    /** Plans an import's rate (null: no plan). */
-    public void setPlan(String dimension, BlockPos workshop, String item, Double rate) {
-        Kept k = keep(dimension, workshop);
-        if (k.plans == null) k.plans = new HashMap<>();
-        Map<String, Double> m = k.plans;
-        if (rate == null) m.remove(item);
-        else m.put(item, Math.max(0, rate));
-        tidy(dimension, workshop);
-        setDirty();
-    }
-
     /** What a pen keeps: its trough, how well fed its animals are, and the game time they last ate (0: never yet). */
     public static final class Pen {
         public final Map<String, Double> fodder = new HashMap<>();
@@ -969,8 +950,7 @@ public final class ConcordData extends SavedData {
 
     /**
      * Forgets everything kept for a structure at a controller (its marks, name, priority and cap,
-     * crop or mineral mix, links and their rules, what it sent, allowed imports, mine target and
-     * import plan) in one go. Called when the controller goes, so one placed there later starts clean.
+     * crop or mineral mix, links and their rules, what it sent, allowed imports, mine target) in one go. Called when the controller goes, so one placed there later starts clean.
      */
     public void forgetStructure(String dimension, BlockPos controller) {
         Map<Long, Kept> dim = structures.get(dimension);
@@ -1311,7 +1291,7 @@ public final class ConcordData extends SavedData {
         // Each structure's settings are saved as before, a list per setting.
         ListTag toolList = new ListTag();
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(), boxes = new ListTag(), exportList = new ListTag(), partNames = new ListTag(),
+                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(), boxes = new ListTag(), exportList = new ListTag(), partNames = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1535,14 +1515,6 @@ public final class ConcordData extends SavedData {
                 m.putInt("amount", amount);
                 kp.add(m);
             });
-            if (k.plans != null) k.plans.forEach((item, rate) -> {
-                CompoundTag m = new CompoundTag();
-                m.putString("dimension", dim);
-                m.putLong("workshop", pos);
-                m.putString("item", item);
-                m.putDouble("rate", rate);
-                pl.add(m);
-            });
             if (k.workplace != null) {
                 CompoundTag t = new CompoundTag();
                 t.putString("dimension", dim);
@@ -1581,7 +1553,6 @@ public final class ConcordData extends SavedData {
         tag.put("tools", toolList);
         tag.put("automatic", autos);
         tag.put("stillCuts", stillCuts);
-        tag.put("plans", pl);
         tag.put("keeps", kp);
         tag.put("pens", pens);
         tag.put("workshopRecipes", rc);
@@ -1750,12 +1721,6 @@ public final class ConcordData extends SavedData {
             Kept k = data.keep(m.getString("dimension"), m.getLong("workshop"));
             if (k.keeps == null) k.keeps = new HashMap<>();
             k.keeps.put(m.getString("item"), m.getInt("amount"));
-        }
-        for (Tag t : tag.getList("plans", Tag.TAG_COMPOUND)) {
-            CompoundTag m = (CompoundTag) t;
-            Kept k = data.keep(m.getString("dimension"), m.getLong("workshop"));
-            if (k.plans == null) k.plans = new HashMap<>();
-            k.plans.put(m.getString("item"), m.getDouble("rate"));
         }
         for (Tag t : tag.getList("stores", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

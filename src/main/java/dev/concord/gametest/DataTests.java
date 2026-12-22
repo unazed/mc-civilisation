@@ -34,7 +34,7 @@ public final class DataTests {
     private static final BlockPos AT = new BlockPos(5, 64, -7), STORE = new BlockPos(9, 64, -7);
     /** The lists each structure's settings are saved in. */
     private static final List<String> LISTS = List.of("marks", "names", "cropMix", "links", "linkDraws", "linkRules", "linkSent",
-            "allowed", "mineTargets", "plans", "workplaces");
+            "allowed", "mineTargets", "workplaces");
 
     private static CompoundTag at(String key) {
         CompoundTag t = new CompoundTag();
@@ -87,9 +87,6 @@ public final class DataTests {
         allowed.put("items", list(StringTag.valueOf("minecraft:coal"), StringTag.valueOf("minecraft:charcoal")));
         CompoundTag target = at("mine");
         target.putDouble("target", 24);
-        CompoundTag plan = at("workshop");
-        plan.putString("item", "minecraft:wheat");
-        plan.putDouble("rate", 3.5);
         CompoundTag work = at("pos");
         work.putInt("prio", 2);
         work.putInt("cap", 4);
@@ -102,7 +99,6 @@ public final class DataTests {
         tag.put("linkSent", list(sent));
         tag.put("allowed", list(allowed));
         tag.put("mineTargets", list(target));
-        tag.put("plans", list(plan));
         tag.put("workplaces", list(work));
         return tag;
     }
@@ -133,7 +129,6 @@ public final class DataTests {
         check(helper, data.sentOn(DIM, AT, "minecraft:wheat", String.valueOf(STORE.asLong()), 12) == 9, "sent");
         check(helper, List.of("minecraft:coal", "minecraft:charcoal").equals(data.allowed(DIM, AT, "concord:fuel")), "allowed");
         check(helper, data.mineTarget(DIM, AT).orElse(-1.0) == 24, "mine target");
-        check(helper, data.plans(DIM, AT).equals(Map.of("minecraft:wheat", 3.5)), "plans");
         check(helper, data.priority(DIM, AT) == 2 && data.cap(DIM, AT) == 4, "priority and cap");
 
         CompoundTag again = data.save(new CompoundTag(), registries);
@@ -147,7 +142,7 @@ public final class DataTests {
         check(helper, data.links(DIM, AT, ConcordData.LINK_FROM) == null && data.draws(DIM, AT, STORE) == null
                 && data.rulesOf(DIM, AT).isEmpty() && data.allowed(DIM, AT, "concord:fuel") == null, "links kept");
         check(helper, data.sentOn(DIM, AT, "minecraft:wheat", String.valueOf(STORE.asLong()), 12) == 0, "sent kept");
-        check(helper, data.mineTarget(DIM, AT).isEmpty() && data.plans(DIM, AT).isEmpty(), "target or plan kept");
+        check(helper, data.mineTarget(DIM, AT).isEmpty(), "target kept");
         check(helper, data.priority(DIM, AT) == dev.concord.sim.JobAllocation.NORMAL && data.cap(DIM, AT) == -1, "workplace kept");
         CompoundTag none = data.save(new CompoundTag(), registries);
         for (String list : LISTS) check(helper, none.getList(list, Tag.TAG_COMPOUND).isEmpty(), list + " still saved");

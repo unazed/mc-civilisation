@@ -443,6 +443,39 @@ public final class WorkshopTests {
                 until("carted", 600, () -> y.stocked(flour) == 72 ? null : state.get()));
     }
 
+    /**
+     * A forge and an anvil with a barrel between them and no line from one to the other: the hot blooms are put
+     * in the barrel and the anvil is filled from it, though nothing's linked out of it; none leaves by the stockpile.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_between", timeoutTicks = 3200)
+    public static void aWorkshopFillsAnAnvilThroughItsBarrel(GameTestHelper helper) {
+        Shop w = shop(helper, false, "shop between", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos shop = y.abs(SHOP), anvil = new BlockPos(12, 0, 3), at = new BlockPos(14, 0, 3), barrel = y.abs(at);
+        helper.setBlock(QUERN, ConcordRegistry.FORGE.get());
+        helper.setBlock(anvil, ConcordRegistry.SMITHS_ANVIL.get());
+        helper.setBlock(at, Blocks.BARREL);
+        dev.concord.block.ForgeBlockEntity forge = helper.getBlockEntity(QUERN);
+        forge.slots().setItem(dev.concord.block.ForgeBlockEntity.OUT, new net.minecraft.world.item.ItemStack(ConcordRegistry.HOT_IRON_BLOOM.get(), 2));
+        y.data.setRecipe(y.dim, shop, y.abs(QUERN), "concord:heating_iron_bloom");
+        y.data.setRecipe(y.dim, shop, y.abs(anvil), "concord:hammering_iron_bloom");
+        y.data.setFlowLines(y.dim, shop, java.util.List.of());
+        Workshops.changed();
+        Workshops.Plan p = Workshops.plan(y.level, shop);
+        String group = p.flow().machineGroups().get(p.machines().indexOf(y.abs(QUERN)));
+        helper.assertTrue(Workshops.join(y.level, shop, new dev.concord.sim.process.Flow.Line(group, "box:" + barrel.asLong(), "concord:hot_iron_bloom"), true), "the barrel couldn't be linked");
+        dev.concord.block.SmithsAnvilBlockEntity on = helper.getBlockEntity(anvil);
+        y.run(until("hammered out of the barrel", 3000, () -> {
+            helper.assertTrue(y.stocked(ConcordRegistry.HOT_IRON_BLOOM.get()) == 0, "a bloom was carted off");
+            helper.assertTrue(Workshops.view(y.level, shop).header().problems().stream().noneMatch(x -> x.endsWith("concord:hot_iron_bloom")),
+                    "it's called a problem: " + Workshops.view(y.level, shop).header().problems());
+            int iron = y.stocked(ConcordRegistry.WROUGHT_IRON.get()) + (int) Stores.held(y.level, barrel, i -> i.is(ConcordRegistry.WROUGHT_IRON.get()));
+            return iron == 2 ? null : "forge " + forge.holds() + ", barrel " + Stores.contents(y.level, barrel) + ", anvil " + on.holds()
+                    + ", holds " + y.hands(w.v()).carried() + ", status " + Workshops.status(w.v().id());
+        }));
+    }
+
     // ---- water by the pail ----
 
     /**

@@ -226,13 +226,11 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
         }
         hold(IN, Planting.item(inId), now.in());
         BlockPos shop = workshop();
-        if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, inId, true, used);
         for (int i = 0; i < now.out().length; i++) {
             String outId = r.outputs().get(i).item();
             int made = now.out()[i] - was.out()[i];
             part[i] = now.part()[i];
             hold(OUT + i, Planting.item(outId), now.out()[i]);
-            if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, outId, false, made);
             // The batch's work goes on its product; the by-product comes free with it. Off a shaft nobody's hours go in.
             if (shop != null && made > 0 && level instanceof ServerLevel sl) {
                 dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, byHand && i == 0 ? spec.time() / Math.max(1e-9, spec.out()[0]) : 0);

@@ -136,24 +136,15 @@ public final class Flow {
     }
 
     public static Result of(List<Machine> machines, Collection<String> stock) {
-        return of(machines, stock, Map.of());
-    }
-
-    /**
-     * plans: imports' rates as the chief plans them (items a game hour): the flow takes them as that
-     * import's supply, whatever's in stock. Without a plan an import is unlimited if there's any in stock.
-     */
-    public static Result of(List<Machine> machines, Collection<String> stock, Map<String, Double> plans) {
-        return of(machines, stock, plans, null);
+        return of(machines, stock, null);
     }
 
     /**
      * lines: the chief's (null: left to itself). One that doesn't fit what's there now (a group gone,
      * an item it no longer makes or takes, an import of something made inside) is left out.
      */
-    public static Result of(List<Machine> machines, Collection<String> stock, Map<String, Double> plans, List<Line> lines) {
+    public static Result of(List<Machine> machines, Collection<String> stock, List<Line> lines) {
         Set<String> had = new HashSet<>(stock);
-        had.addAll(plans.keySet());
         stock = had;
         // Recipes: settle what each machine runs, internal outputs counting as they turn up.
         Set<String> have = new HashSet<>(stock);
@@ -250,7 +241,7 @@ public final class Flow {
         double[] given = new double[drawn.size()];
         Map<String, Double> got = new HashMap<>(), has = new HashMap<>();
         for (int round = 0; round < 20; round++) {
-            share(drawn, want, running, recipeOf, makers, had, plans, given, got, has);
+            share(drawn, want, running, recipeOf, makers, had, given, got, has);
             boolean moved = false;
             for (String g : cap.keySet()) {
                 Recipe r = recipeOf.get(g);
@@ -268,7 +259,7 @@ public final class Flow {
             }
             if (!moved) break;
         }
-        share(drawn, want, running, recipeOf, makers, had, plans, given, got, has);
+        share(drawn, want, running, recipeOf, makers, had, given, got, has);
         // Edges, ends and problems.
         Map<String, Double> left = new HashMap<>(has);
         for (int i = 0; i < drawn.size(); i++) left.merge(drawn.get(i).from() + ">" + drawn.get(i).item(), -given[i], Double::sum);
@@ -281,7 +272,7 @@ public final class Flow {
             boolean imported = l.from().startsWith("in:");
             double spare = left.getOrDefault(l.from() + ">" + l.item(), 0.0);
             State st = imported && !stock.contains(l.item()) ? State.MISSING : got.get(key) < want.get(key) - 1e-6 ? State.STARVED
-                    : (!imported || plans.containsKey(l.item())) && Double.isFinite(spare) && spare > 1e-6 ? State.OVER : State.OK;
+                    : !imported && Double.isFinite(spare) && spare > 1e-6 ? State.OVER : State.OK;
             edges.add(new Edge(l.from(), l.to(), l.item(), given[i], st));
         }
         Set<String> counted = new HashSet<>();
@@ -334,11 +325,11 @@ public final class Flow {
 
     /**
      * Shares each source's goods over its lines: by what each taker wants, never more than it wants.
-     * An import's is its plan, or all that's wanted while there's some in stock. given: each line's
+     * An import's is all that's wanted while there's some in stock. given: each line's
      * rate; got: each taker's of an item ("group>item"); has: each source's of an item.
      */
     private static void share(List<Line> drawn, Map<String, Double> want, Map<String, Double> running, Map<String, Recipe> recipeOf,
-                              Map<String, List<String>> makers, Set<String> stock, Map<String, Double> plans,
+                              Map<String, List<String>> makers, Set<String> stock,
                               double[] given, Map<String, Double> got, Map<String, Double> has) {
         has.clear();
         got.clear();
@@ -349,7 +340,7 @@ public final class Flow {
         for (Line l : drawn) {
             String src = l.from() + ">" + l.item();
             if (l.from().startsWith("in:")) {
-                has.putIfAbsent(src, plans.containsKey(l.item()) ? plans.get(l.item()) : stock.contains(l.item()) ? Double.POSITIVE_INFINITY : 0);
+                has.putIfAbsent(src, stock.contains(l.item()) ? Double.POSITIVE_INFINITY : 0);
             }
             asked.merge(src, want.get(l.to() + ">" + l.item()), Double::sum);
         }

@@ -91,7 +91,6 @@ public class SolarStillBlockEntity extends BlockEntity implements dev.concord.st
         if (made > 0) {
             salt += made;
             pan = new SolarStill.State(pan.pan(), crust, pan.kept());
-            dev.concord.settlement.Workshops.counted(sl, worldPosition, SALT, false, made);
             BlockPos shop = dev.concord.settlement.Workshops.stationOf(sl, worldPosition);
             if (shop != null) dev.concord.settlement.Workshops.made(sl, shop, ConcordRegistry.SALT.get(), made, 0);
         }

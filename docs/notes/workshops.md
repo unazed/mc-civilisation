@@ -183,9 +183,9 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   problem of its own ("reach"): nobody can load or empty it, so the task board leaves it out (it
   once had workers fetch for it and give up at its side: a sunk firebox whose stoking pit was
   outside the marks).
-- An import's rate can be typed (`PlanPayload` → `Workshops.plan`, `ConcordData.plans`): the flow
-  takes it as that import's supply whatever the stock. Machines count what they take and make
-  (`Workshops.counted`), so lines show "theory · measured".
+- The page shows no rates, and an import's can't be planned (the owner's call, 2026-12-22: too crowded; it
+  once had both, with a meter of what each machine really did). The flow still works its own out, for a line's
+  colour, "not enough", and how many workers are wanted.
 - **Keep** (the owner's ask, 2026-12-16: a pot turned every bowl into cooked rice nobody had eaten
   yet): for each thing a workshop gives, how many the settlement keeps in stock before it stops
   making it (`ConcordData.keeps`, typed on the product's box in the Flow tab: `KeepPayload` →

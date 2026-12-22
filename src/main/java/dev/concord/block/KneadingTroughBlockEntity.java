@@ -164,10 +164,6 @@ public class KneadingTroughBlockEntity extends MachineBlockEntity implements dev
         int made = now.out()[0] - was.out()[0];
         if (made == 0 && now.progress() == was.progress() && now.in()[0] == was.in()[0]) return;
         water.take(made * perBatch());
-        if (level != null) {
-            dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:flour", true, was.in()[0] - now.in()[0]);
-            dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:dough", false, made);
-        }
         hold(FLOUR, ConcordRegistry.FLOUR.get(), now.in()[0]);
         hold(DOUGH, ConcordRegistry.DOUGH.get(), now.out()[0]);
         progress = now.progress();

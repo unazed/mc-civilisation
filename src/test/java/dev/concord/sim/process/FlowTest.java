@@ -61,27 +61,6 @@ class FlowTest {
     }
 
     @Test
-    void aPlannedImportIsTheSupplyWhateverTheStock() {
-        Flow.Result f = Flow.of(List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("quern", List.of(MILL), 0),
-                new Flow.Machine("oven", List.of(BAKE), 80)), Set.of(), java.util.Map.of("wheat", 30.0));
-        Flow.Edge wheat = f.edges().stream().filter(e -> e.item().equals("wheat")).findFirst().orElseThrow();
-        assertEquals(Flow.State.STARVED, wheat.state()); // two querns want 100
-        Flow.Edge flour = f.edges().stream().filter(e -> e.item().equals("flour") && e.to().startsWith("oven")).findFirst().orElseThrow();
-        assertEquals(30, flour.rate(), 1e-9);
-        assertEquals(Flow.State.STARVED, flour.state());
-        assertEquals(3, f.machineGroups().size());
-        assertEquals(f.machineGroups().get(0), f.machineGroups().get(1));
-    }
-
-    @Test
-    void aPlanPastWhatTheMachinesTakeIsOversupply() {
-        Flow.Result f = Flow.of(List.of(new Flow.Machine("oven", List.of(BAKE), 80)), Set.of(), java.util.Map.of("flour", 200.0));
-        Flow.Edge flour = f.edges().stream().filter(e -> e.item().equals("flour")).findFirst().orElseThrow();
-        assertEquals(Flow.State.OVER, flour.state());
-        assertEquals(60, flour.rate(), 1e-9); // one oven takes 60 an hour however much comes
-    }
-
-    @Test
     void aFireboxBurnsFuelAsAnImport() {
         Recipe burning = r("c:burning", "firebox", "x", 0, "ash", 0.1, "burn", 1);
         burning = new Recipe(burning.id(), burning.machine(), List.of(), burning.outputs(), burning.effort());
@@ -125,18 +104,18 @@ class FlowTest {
         List<Flow.Machine> ms = List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("oven", List.of(BAKE), 80));
         String quern = "quern|c:milling", oven = "oven|c:baking";
         // Wheat in, but the flour not taken to the oven: it all leaves, and the oven stands.
-        Flow.Result f = Flow.of(ms, Set.of("wheat"), java.util.Map.of(), List.of(new Flow.Line("in:wheat", quern, "wheat")));
+        Flow.Result f = Flow.of(ms, Set.of("wheat"), List.of(new Flow.Line("in:wheat", quern, "wheat")));
         assertEquals(50, f.exports().stream().filter(e -> e.item().equals("flour")).findFirst().orElseThrow().rate(), 1e-9);
         Flow.Group o = f.groups().stream().filter(g -> g.id().equals(oven)).findFirst().orElseThrow();
         assertEquals(0, o.running(), 1e-9);
         assertTrue(f.problems().contains("unlinked:flour"));
         // No line in for the wheat: it isn't an import (nobody fetches it), and the quern stands.
-        Flow.Result g = Flow.of(ms, Set.of("wheat"), java.util.Map.of(), List.of(new Flow.Line(quern, oven, "flour")));
+        Flow.Result g = Flow.of(ms, Set.of("wheat"), List.of(new Flow.Line(quern, oven, "flour")));
         assertTrue(g.imports().isEmpty());
         assertEquals(List.of("wheat"), g.unlinked());
         assertEquals(0, g.groups().stream().filter(x -> x.id().equals(quern)).findFirst().orElseThrow().running(), 1e-9);
         // Both: as left to itself.
-        Flow.Result h = Flow.of(ms, Set.of("wheat"), java.util.Map.of(),
+        Flow.Result h = Flow.of(ms, Set.of("wheat"),
                 List.of(new Flow.Line("in:wheat", quern, "wheat"), new Flow.Line(quern, oven, "flour")));
         Flow.Result auto = Flow.of(ms, Set.of("wheat"));
         assertEquals(new java.util.HashSet<>(auto.edges()), new java.util.HashSet<>(h.edges()));
@@ -149,7 +128,7 @@ class FlowTest {
         Flow.Machine q = new Flow.Machine("quern", List.of(MILL), 0);
         Flow.Machine o = new Flow.Machine("oven", List.of(BAKE), 80);
         Flow.Machine big = new Flow.Machine("big_oven", List.of(r("c:big", "big_oven", "flour", 3, "bread", 1, "heat", 200)), 80);
-        Flow.Result f = Flow.of(List.of(q, o, big), Set.of("wheat"), java.util.Map.of(), List.of(new Flow.Line("in:wheat", "quern|c:milling", "wheat"),
+        Flow.Result f = Flow.of(List.of(q, o, big), Set.of("wheat"), List.of(new Flow.Line("in:wheat", "quern|c:milling", "wheat"),
                 new Flow.Line("quern|c:milling", "oven|c:baking", "flour"), new Flow.Line("quern|c:milling", "big_oven|c:big", "flour")));
         double toOven = f.edges().stream().filter(e -> e.to().equals("oven|c:baking")).findFirst().orElseThrow().rate();
         double toBig = f.edges().stream().filter(e -> e.to().equals("big_oven|c:big")).findFirst().orElseThrow().rate();
@@ -160,7 +139,7 @@ class FlowTest {
     @Test
     void aLineThatNoLongerFitsIsLeftOut() {
         List<Flow.Machine> ms = List.of(new Flow.Machine("quern", List.of(MILL), 0));
-        Flow.Result f = Flow.of(ms, Set.of("wheat"), java.util.Map.of(),
+        Flow.Result f = Flow.of(ms, Set.of("wheat"),
                 List.of(new Flow.Line("in:wheat", "quern|c:milling", "wheat"), new Flow.Line("quern|c:milling", "oven|c:baking", "flour")));
         assertEquals(2, f.edges().size()); // the wheat in, the flour out
         assertTrue(f.edges().stream().anyMatch(e -> e.to().equals("out:flour")));

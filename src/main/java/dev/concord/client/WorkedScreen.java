@@ -479,10 +479,10 @@ public abstract class WorkedScreen extends KitScreen {
     /** Where the open tab's parts are at its scroll, and how tall they are together. */
     private List<Rect> rects(Tab tab, int[] total) {
         List<Rect> out = new ArrayList<>();
-        int y = bodyTop() - scrolls.getOrDefault(tab.key(), 0), start = y;
+        int scroll = scrolls.getOrDefault(tab.key(), 0), y = bodyTop() - scroll, start = y;
         for (Part p : tab.parts()) {
             if (p.heading() != null) y += HEADING;
-            int h = p.fills() ? Math.max(0, bottom() - y) : p.height();
+            int h = p.fills() ? Math.max(0, bottom() - y - scroll) : p.height(); // the room left unscrolled, or scrolling would make more to scroll
             out.add(new Rect(left(), y, p.fills() ? wide() : Math.min(wide(), WIDTH), Math.max(0, h)));
             y += h + (p.fills() ? 0 : GAP);
         }

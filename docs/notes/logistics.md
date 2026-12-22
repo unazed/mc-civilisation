@@ -103,6 +103,8 @@ rule is `WorkPlan`'s, once, for every job: no job's picker knows of it.
   up in the machine till that stops, or in the container, and the page warns ("hanging"; "full" when a linked
   container has no room, which stops the maker too). A line drawn from the maker as well as its container is the
   overflow. What's left from an older recipe always goes.
+  What's linked in and taken by a machine here stays for it, though nothing's linked out: an open store is any
+  machine's, whatever the chief's own lines are.
   Lines go by item, so two groups making the same thing share the stores linked for it.
   Topped up three ways (`WorkshopWork`): what's linked in, before anything on the board, under a quarter
   of a load (`stockUp(t, true)`); a fetch from a stockpile brings more if there's room in their hands

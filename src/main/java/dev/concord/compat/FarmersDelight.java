@@ -411,13 +411,11 @@ final class FarmersDelight {
             ItemStack taken = draw(larder, in, 1);
             if (cut == null || taken.isEmpty()) return;
             BlockPos pos = at.pos();
-            dev.concord.settlement.Workshops.counted(level, pos, in, true, 1);
             BlockPos shop = dev.concord.settlement.Workshops.stationOf(level, pos);
             boolean first = true;
             for (ChanceResult c : cut.getRollableResults()) {
                 ItemStack got = c.rollOutput(level.random, 0);
                 if (got.isEmpty()) continue;
-                dev.concord.settlement.Workshops.counted(level, pos, id(got), false, got.getCount());
                 // The work of a cut is credited to the first thing it gives.
                 if (first && shop != null) {
                     dev.concord.settlement.Workshops.made(level, shop, got.getItem(), got.getCount(), r.effort().amount() * Recipe.WORK_PER_HOUR / got.getCount());

@@ -234,8 +234,7 @@ public final class WorkshopWork extends WorkPlan {
 
     /**
      * The flow's lines, and one in from the workshop's own stores for each input a machine may have from
-     * there: what a line on the flow page brings it, and what's made inside where nothing else is said
-     * (blooms put by while the anvil was full).
+     * there: one linked to it, or one with nothing linked out of it, whose things are any machine's.
      */
     private static List<Flow.Edge> edges(ServerLevel level, ConcordData data, BlockPos house, Flow.Result flow) {
         List<Flow.Edge> out = new ArrayList<>(flow.edges());
@@ -246,8 +245,7 @@ public final class WorkshopWork extends WorkPlan {
             if (g.recipe() == null) continue;
             for (var in : g.recipe().inputs()) {
                 if (Workshops.imported(flow, in.item(), g.id())) continue;
-                boolean made = flow.edges().stream().anyMatch(e -> e.to().equals(g.id()) && e.item().equals(in.item()));
-                if (made || WorkshopStores.linked(level, data, house, in.item(), g.id())) out.add(new Flow.Edge("in:" + in.item(), g.id(), in.item(), 0, Flow.State.OK));
+                if (WorkshopStores.feeds(level, data, house, in.item(), g.id())) out.add(new Flow.Edge("in:" + in.item(), g.id(), in.item(), 0, Flow.State.OK));
             }
         }
         return out;

@@ -293,10 +293,8 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         String outId = r.outputs().get(0).item();
         for (int i = 0; i < was.in().length; i++) {
             String inId = r.inputs().get(i).item();
-            if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, inId, true, was.in()[i] - now.in()[i]);
             hold(i, Planting.item(inId), now.in()[i]);
         }
-        if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, outId, false, made);
         hold(OUT, Planting.item(outId), now.out()[0]);
         progress = now.progress();
         BlockPos shop = workshop();
@@ -315,7 +313,6 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         if (whole <= 0) return;
         Item item = Planting.item(by.item());
         hold(SLAG, item, count(SLAG) + whole);
-        if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, by.item(), false, whole);
         // The hours went on the piece itself.
         if (shop != null && level instanceof ServerLevel sl) dev.concord.settlement.Workshops.made(sl, shop, item, whole, 0);
     }

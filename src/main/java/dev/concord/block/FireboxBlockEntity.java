@@ -528,7 +528,6 @@ public class FireboxBlockEntity extends MachineBlockEntity implements dev.concor
         if (f == null) return;
         fuel = Planting.id(next.getItem());
         onGrate += f.mass();
-        if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, dev.concord.settlement.Workshops.FUEL, true, 1);
     }
 
     @Override
@@ -629,7 +628,6 @@ public class FireboxBlockEntity extends MachineBlockEntity implements dev.concor
         if (items <= 0) return 0;
         put(ASH, new ItemStack(ConcordRegistry.ASH.get(), items));
         grateAsh -= items * ASH_ITEM;
-        if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:ash", false, items);
         setChanged();
         return items * ASH_ITEM;
     }

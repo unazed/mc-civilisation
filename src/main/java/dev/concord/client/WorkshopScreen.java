@@ -25,8 +25,8 @@ import java.util.Map;
 
 /**
  * A workshop: its processes as a graph, imports on the left, its machines grouped by what they
- * make, exports on the right, each line an item at its rate a game hour in theory (amber where it's
- * short, green where it's over, red where an import has nothing to be had). Click a box for its
+ * make, exports on the right, each line an item (amber where it's short,
+ * green where it's over, red where an import has nothing to be had). Click a box for its
  * details: a group's recipe can be picked there, and its lines in and out taken away (×). Pull a
  * line from one box onto another to link them (a popup asks which good when several fit). Its
  * containers stand in a row under the machines: anything in and out until they're linked. The
@@ -37,9 +37,7 @@ public class WorkshopScreen extends WorkedScreen {
     private static final int GREEN = 0xFF80E080, MARGIN = 14;
 
     private WorkshopViewPayload view;
-    private final TitleEdit planEdit = new TitleEdit(60);
-    /** Where the picked import's plan was drawn (click to type it), or null. */
-    private Rect planAt;
+    private final TitleEdit edit = new TitleEdit(60);
     /** Where a product's "keep" is typed, while its box is picked. */
     private Rect keepAt;
     private final Graph graph = new Graph("workshop").spacing(80).links(this::canLink, this::link);
@@ -205,7 +203,7 @@ public class WorkshopScreen extends WorkedScreen {
         Component text = Component.literal(shown);
         dev.concord.client.ui.Page.text(g, font, over ? text.copy().withStyle(net.minecraft.ChatFormatting.UNDERLINE) : text, x, y, w, colour);
         if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.rename_tip")));
-        hits.add(new Hit(at, () -> planEdit.open(font, new Rect(x, y - 1, 110, 10), given, 24, name -> flow("name", String.valueOf(part.asLong()), name, ""))));
+        hits.add(new Hit(at, () -> edit.open(font, new Rect(x, y - 1, 110, 10), given, 24, name -> flow("name", String.valueOf(part.asLong()), name, ""))));
     }
 
     /** Outlines a machine or container in the world while the pointer's on it (null: none). */
@@ -358,10 +356,10 @@ public class WorkshopScreen extends WorkedScreen {
 
     @Override
     protected void over(GuiGraphics g) {
-        planEdit.renderOpen(g, mouseX(), mouseY());
+        edit.renderOpen(g, mouseX(), mouseY());
     }
 
-    /** The side panel's own: a grouped import's ticks and arrows, and the numbers typed there (a product's keep, an import's plan). */
+    /** The side panel's own: a grouped import's ticks and arrows, and the numbers typed there (a product's keep). */
     @Override
     protected boolean first(double x, double y, int button) {
         if (!openKey().equals("flow") || !panelAt.contains(x, y)) return false; // nothing scrolled out of sight
@@ -379,18 +377,8 @@ public class WorkshopScreen extends WorkedScreen {
             if (button == 1) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, ""));
             } else if (button == 0) {
-                planEdit.open(font, keepAt, picked.num(5) >= 0 ? String.valueOf(Math.round(picked.num(5))) : "", 6,
+                edit.open(font, keepAt, picked.num(1) >= 0 ? String.valueOf(Math.round(picked.num(1))) : "", 6,
                         text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, text)));
-            }
-            return true;
-        }
-        if (planAt != null && picked != null && picked.kind().equals("in") && planAt.contains(x, y)) {
-            String item = picked.label();
-            if (button == 1) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.PlanPayload(view.pos(), item, ""));
-            } else if (button == 0) {
-                planEdit.open(font, planAt, picked.num(2) >= 0 ? String.valueOf(Math.round(picked.num(2) * 10) / 10.0).replaceAll("\\.0$", "") : "", 7,
-                        text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.PlanPayload(view.pos(), item, text)));
             }
             return true;
         }
@@ -407,21 +395,8 @@ public class WorkshopScreen extends WorkedScreen {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)).getName().getString();
     }
 
-    /** "59/h", or "59 · 41/h" with a measured rate beside the theory. */
-    static String rates(double theory, double actual) {
-        if (actual < 0) return rate(theory);
-        String t = rate(theory);
-        return t.substring(0, t.length() - 2) + " · " + rate(actual);
-    }
-
-    /** "12 L/h", "0.5 L/h". */
-    static String litres(double v) {
-        return (v >= 10 || Math.abs(v - Math.rint(v)) < 1e-6 ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v)) + " L/h";
-    }
-
-    static String rate(double v) {
-        String n = v >= 10 || Math.abs(v - Math.rint(v)) < 1e-6 ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v);
-        return n + "/h";
+    private static boolean box(Link l) {
+        return dev.concord.sim.process.Box.isBox(l.from()) || dev.concord.sim.process.Box.isBox(l.to());
     }
 
     private static int tint(int state) {
@@ -484,24 +459,23 @@ public class WorkshopScreen extends WorkedScreen {
                 case "in" -> {
                     titleText = itemName(n.label());
                     title = titleText.getString();
-                    sub = n.num(2) >= 0 ? Component.translatable("concord.screen.workshop.planned", rate(n.num(2))).getString()
-                            : Component.translatable("concord.screen.workshop.import").getString();
+                    sub = Component.translatable("concord.screen.workshop.import").getString();
                     var grp = groupOf(n.label());
                     if (grp != null) sub += " · " + Component.translatable("concord.screen.workshop.of", grp.allowedCount(), grp.members().size()).getString();
-                    if (n.num(1) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
+                    if (n.num(0) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
                 }
                 case "piped" -> {
                     titleText = Component.translatable("concord.fluid." + n.label());
                     title = titleText.getString();
                     sub = Component.translatable("concord.screen.workshop.from_tanks").getString();
-                    if (n.num(1) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
+                    if (n.num(0) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
                 }
                 default -> {
                     titleText = itemName(n.label());
                     title = titleText.getString();
                     sub = Component.translatable("concord.screen.workshop.export").getString();
                     if (view.header().problems().contains("hanging:" + n.label())) note = Component.translatable("concord.screen.workshop.not_exported").getString();
-                    else if (n.nums().size() > 6 && n.num(6) > 0) note = Component.translatable("concord.screen.workshop.enough").getString();
+                    else if (n.num(2) > 0) note = Component.translatable("concord.screen.workshop.enough").getString();
                 }
             }
             nodes.add(new Graph.Node(n.id(), c, r, title, sub, n.kind().equals("group") || n.kind().equals("box"), note, false, titleText, subText));
@@ -517,7 +491,7 @@ public class WorkshopScreen extends WorkedScreen {
         List<Graph.Edge> edges = new ArrayList<>();
         for (int i = 0; i < kept.size(); i++) {
             Link l = kept.get(i);
-            String label = l.rate() < 0 ? itemName(l.item()).getString() : l.from().startsWith("fluid:") ? litres(l.rate()) : rates(l.rate(), l.actual());
+            String label = box(l) ? itemName(l.item()).getString() : null;
             edges.add(new Graph.Edge(l.from(), l.to(), false, false, label, routes.get(i), tint(l.state())));
         }
         graph.set(nodes, edges);
@@ -529,8 +503,7 @@ public class WorkshopScreen extends WorkedScreen {
             case "missing" -> Component.translatable("concord.screen.workshop.problem.missing", itemName(p[1] + ":" + p[2]));
             case "short" -> {
                 int cut = p[2].lastIndexOf(':');
-                yield Component.translatable("concord.screen.workshop.problem.short", itemName(p[1] + ":" + p[2].substring(0, cut)),
-                        rate(Double.parseDouble(p[2].substring(cut + 1))));
+                yield Component.translatable("concord.screen.workshop.problem.short", itemName(p[1] + ":" + p[2].substring(0, cut)));
             }
             case "hanging", "full" -> Component.translatable("concord.screen.workshop.problem." + p[0], itemName(p[1] + ":" + p[2]));
             case "idle" -> Component.translatable("concord.screen.workshop.problem.idle", blockName(p[1] + ":" + p[2]));
@@ -548,7 +521,6 @@ public class WorkshopScreen extends WorkedScreen {
     private void panel(GuiGraphics g, Rect r) {
         Node n = graph.selected() == null ? null : byId.get(graph.selected());
         int x = r.x(), y = r.y() + 2 - panelScroll;
-        planAt = null;
         keepAt = null;
         hits.clear();
         panelTall = 0;
@@ -607,13 +579,11 @@ public class WorkshopScreen extends WorkedScreen {
                     y += 12;
                 }
                 List<String> efforts = new ArrayList<>();
-                if (n.num(4) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_hand", Math.round(n.num(4))).getString());
-                if (n.num(5) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_shaft", Math.round(n.num(5))).getString());
-                if (n.num(6) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_heat", Math.round(n.num(6))).getString());
+                if (n.num(2) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_hand", Math.round(n.num(2))).getString());
+                if (n.num(3) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_shaft", Math.round(n.num(3))).getString());
+                if (n.num(4) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_heat", Math.round(n.num(4))).getString());
                 y = row(g, x, y, "effort", efforts.isEmpty() ? "—" : String.join(", ", efforts), GREY);
-                y = row(g, x, y, "capacity", rate(n.num(1)), GREY);
-                y = row(g, x, y, "running", rates(n.num(2), n.num(7)), n.num(2) < n.num(1) - 1e-3 ? AMBER : GREEN);
-                if (n.num(5) > 0) y = row(g, x, y, "power", Math.round(n.num(3)) + " W", GREY);
+                if (n.num(3) > 0) y = row(g, x, y, "power", Math.round(n.num(1)) + " W", GREY);
                 var c = view.lines().of(n.id());
                 if (c != null) y = recipe(g, n, c, x, y + 4, r.right());
                 if (c != null) {
@@ -645,15 +615,7 @@ public class WorkshopScreen extends WorkedScreen {
             case "in" -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);
                 y += 14;
-                y = row(g, x, y, "wanted", rate(n.num(0)), GREY);
-                String plan = n.num(2) >= 0 ? rate(n.num(2)) : Component.translatable("concord.screen.workshop.no_plan").getString();
-                planAt = new Rect(x + 62, y - 1, Math.max(40, font.width(plan) + 4), 10);
-                boolean over = planAt.contains(mouseX(), mouseY());
-                if (over) g.fill(planAt.x(), planAt.y(), planAt.right(), planAt.bottom(), 0x30FFFFFF);
-                y = row(g, x, y, "plan", plan + " ✎", n.num(2) >= 0 ? WHITE : DIM);
-                if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.plan_tip")));
-                if (n.num(3) >= 0) y = row(g, x, y, "measured", rate(n.num(3)), GREY);
-                y = row(g, x, y, "to_be_had", Component.translatable(n.num(1) > 0 ? "gui.yes" : "gui.no").getString(), n.num(1) > 0 ? GREEN : RED);
+                y = row(g, x, y, "to_be_had", Component.translatable(n.num(0) > 0 ? "gui.yes" : "gui.no").getString(), n.num(0) > 0 ? GREEN : RED);
                 y += 4;
                 boolean any = false;
                 for (Link l : view.links()) {
@@ -672,8 +634,7 @@ public class WorkshopScreen extends WorkedScreen {
             case "piped" -> {
                 g.drawString(font, Component.translatable("concord.fluid." + n.label()), x, y, GOLD);
                 y += 14;
-                y = row(g, x, y, "wanted", litres(n.num(0)), GREY);
-                y = row(g, x, y, "in_tanks", Math.round(n.num(2)) + " L", n.num(1) > 0 ? GREEN : RED);
+                y = row(g, x, y, "in_tanks", Math.round(n.num(1)) + " L", n.num(0) > 0 ? GREEN : RED);
             }
             default -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);
@@ -689,14 +650,13 @@ public class WorkshopScreen extends WorkedScreen {
                     y += 11;
                 }
                 y += 4;
-                y = row(g, x, y, "leaving", rates(n.num(0), n.num(3)), GREY);
-                if (n.nums().size() > 6) {
-                    y = row(g, x, y, "in_stock", String.valueOf(Math.round(n.num(4))), n.num(6) > 0 ? GREEN : GREY);
-                    String keep = n.num(5) >= 0 ? String.valueOf(Math.round(n.num(5))) : Component.translatable("concord.screen.workshop.no_limit").getString();
+                if (n.nums().size() > 2) {
+                    y = row(g, x, y, "in_stock", String.valueOf(Math.round(n.num(0))), n.num(2) > 0 ? GREEN : GREY);
+                    String keep = n.num(1) >= 0 ? String.valueOf(Math.round(n.num(1))) : Component.translatable("concord.screen.workshop.no_limit").getString();
                     keepAt = new Rect(x + 62, y - 1, Math.max(40, font.width(keep) + 14), 10);
                     boolean over = keepAt.contains(mouseX(), mouseY());
                     if (over) g.fill(keepAt.x(), keepAt.y(), keepAt.right(), keepAt.bottom(), 0x30FFFFFF);
-                    row(g, x, y, "keep", keep + " ✎", n.num(5) >= 0 ? WHITE : DIM);
+                    row(g, x, y, "keep", keep + " ✎", n.num(1) >= 0 ? WHITE : DIM);
                     if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.keep_tip")));
                 }
             }

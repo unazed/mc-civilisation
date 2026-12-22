@@ -149,10 +149,6 @@ public class OvenBlockEntity extends MachineBlockEntity implements HeatBody, dev
             var was = new Batches.State(new int[]{count(DOUGH)}, new int[]{count(BREAD)}, 0, 0, progress);
             var now = Batches.run(was, spec(), HOLDS, draw * seconds, 0);
             int made = now.out()[0] - was.out()[0];
-            if (level != null) {
-                dev.concord.settlement.Workshops.counted(level, worldPosition, "concord:dough", true, was.in()[0] - now.in()[0]);
-                dev.concord.settlement.Workshops.counted(level, worldPosition, "minecraft:bread", false, made);
-            }
             hold(DOUGH, ConcordRegistry.DOUGH.get(), now.in()[0]);
             hold(BREAD, Items.BREAD, now.out()[0]);
             progress = now.progress();

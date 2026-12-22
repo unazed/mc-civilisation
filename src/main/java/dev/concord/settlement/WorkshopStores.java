@@ -132,7 +132,12 @@ public final class WorkshopStores {
 
     /** Whether something in a store stays there for the machines. */
     static boolean keeps(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store, String item) {
-        return box(level, data, controller, store).keeps(is(level, data, controller, item), Workshops.FREIGHT.uses(level, data, controller, item));
+        Box b = box(level, data, controller, store);
+        Predicate<String> is = is(level, data, controller, item);
+        // Linked here and taken by a machine here (blooms on their way to the anvil): as good as an import.
+        boolean used = Workshops.FREIGHT.uses(level, data, controller, item) || b.asks(is) && Workshops.plan(level, controller).flow().groups().stream()
+                .anyMatch(g -> g.recipe() != null && g.recipe().inputs().stream().anyMatch(in -> is.test(in.item())));
+        return b.keeps(is, used);
     }
 
     /** The stores a line brings something to from a group. */
@@ -203,12 +208,9 @@ public final class WorkshopStores {
         return n;
     }
 
-    /** Whether a line takes something (a flow's name for it) from a store to a group. */
-    static boolean linked(ServerLevel level, ConcordData data, BlockPos controller, String name, String group) {
-        for (Flow.Line l : data.boxLines(SettlementService.dimensionId(level), controller)) {
-            if (Box.isBox(l.from()) && l.to().equals(group) && l.item().equals(name) && of(level, data, controller).stream().anyMatch(p -> id(p).equals(l.from()))) return true;
-        }
-        return false;
+    /** Whether some store may fill a group's machines with something (a flow's name for it). */
+    static boolean feeds(ServerLevel level, ConcordData data, BlockPos controller, String name, String group) {
+        return of(level, data, controller).stream().anyMatch(p -> box(level, data, controller, p).gives(group, name::equals));
     }
 
     /** What the lines bring into the stores from the stockpiles (the flow's names). */
