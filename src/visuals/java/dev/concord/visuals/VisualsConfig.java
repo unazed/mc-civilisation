@@ -25,15 +25,5 @@ public final class VisualsConfig {
             .comment("Use plain smoke particles instead of the volumetric plume. With a shaderpack on (Iris), particles are used anyway.")
             .define("particlesOnly", false);
 
-    public static final ModConfigSpec.BooleanValue SKY = B
-            .comment("Draw the addon's own sky and clouds in the overworld, in place of vanilla's. With a shaderpack on (Iris), the pack's are used.")
-            .define("sky", true);
-    public static final ModConfigSpec.IntValue SKY_REACH = B
-            .comment("How many cloud blocks each ray is walked through: more shows clouds further off and costs more.")
-            .defineInRange("skyReach", 144, 48, 288);
-    public static final ModConfigSpec.IntValue SKY_PIXEL = B
-            .comment("The size of the sky's dither dots, in screen pixels.")
-            .defineInRange("skyDots", 1, 1, 6);
-
     public static final ModConfigSpec SPEC = B.build();
 }

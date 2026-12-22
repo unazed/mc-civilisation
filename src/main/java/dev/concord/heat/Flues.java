@@ -370,11 +370,6 @@ public final class Flues {
         PLUMES.add(p.getUUID());
     }
 
-    /** This player's client has the visuals addon. */
-    public static boolean wantsVisuals(ServerPlayer p) {
-        return PLUMES.contains(p.getUUID());
-    }
-
     /** Every vent breathing out near each player who wants them (see dev.concord.network.PlumesPayload). */
     private static void sendPlumes(ServerLevel level) {
         if (PLUMES.isEmpty()) return;
