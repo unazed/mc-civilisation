@@ -1,8 +1,8 @@
 # Concord: notes for Claude
 
 NeoForge 1.21.1 mod (NeoForge 21.1.268, Java 21): settlements, villagers, trade, a research web,
-and realistic power, heat and water. `docs/concord.html` is the design source of truth; `README.md`
-describes what's actually built. Owner: Mindaugas ("mindy", he/him).
+and realistic power, heat and water. `docs/concord.html` is the design source of truth; `docs/guide.md`
+describes what's actually built (parts are behind); `README.md` is a short intro: keep it bite-size. Owner: Mindaugas ("mindy", he/him).
 
 This file is what every chat needs. Each system's own notes are in `docs/notes/`: **read the note
 for a system before working on it**, and keep it up to date as you change that system.
@@ -40,7 +40,7 @@ for a system before working on it**, and keep it up to date as you change that s
   configured in the world goes through the wrench (`block/Wrenchable`), not sneak-with-an-empty-hand.
 - Terminology: a **plot** is one farmland block; a **field** is a connected group of plots.
 - British spelling. Units written properly.
-- Batch small fixes; update README/concord.html at milestones or when asked, not every commit.
+- Batch small fixes; update guide.md/concord.html at milestones or when asked, not every commit.
 - Don't add "not run/tested yet" caveats to replies: it's obvious that he runs it.
 - The owner prefers things realistic but not harsh: when a realistic rule would punish, soften the
   numbers, not the rule.

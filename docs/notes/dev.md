@@ -291,7 +291,7 @@ feature's finished, name its test for the owner to run there.
 - `/concord deposit here|dig <hours>|survey|reset`.
 - `/concord trace`, `/concord forecast export|run`.
 
-See the README's list for the rest.
+See `docs/guide.md` (Commands) for the rest.
 
 ## Hot swap
 
