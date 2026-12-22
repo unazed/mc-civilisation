@@ -2592,6 +2592,8 @@
   "item.concord.copper_coin": "Copper Coin",
   "concord.tech.coinage": "Coinage",
   "concord.tech.coinage.does": "The coining bench: copper billets struck into your settlement's own coin, with a name and a face you choose",
+  "concord.coin.struck": "Struck in %s",
+  "concord.coin.struck_colony": "Struck in %s, %s",
   "concord.coin.design": "Design coin",
   "concord.coin.name": "Name",
   "concord.coin.raised": "Raised",

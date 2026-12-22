@@ -21,7 +21,7 @@ import java.util.UUID;
  * time, raised, flat or cut (hold and drag), mirrored or not, with the coin beside it. Goes back where it came from.
  */
 public class CoinDesignScreen extends KitScreen {
-    private static final int W = 236, H = 196, PIXEL = 12, GOLD = 0xFFFFD27F, GREY = 0xFFA0A0A0, SIDE = 70;
+    private static final int W = 236, H = 206, PIXEL = 12, GOLD = 0xFFFFD27F, GREY = 0xFFA0A0A0, SIDE = 70;
     private static final char[] LEVELS = {CoinFace.RAISED, CoinFace.FLAT, CoinFace.CUT};
     private static final String[] NAMES = {"raised", "flat", "cut"};
     private static final int[] COLOURS = {0xFFFC9982, 0xFFE77C56, 0xFF8A4129};
@@ -52,12 +52,12 @@ public class CoinDesignScreen extends KitScreen {
 
     private Rect grid() {
         Rect b = box();
-        return new Rect(b.x() + 16, b.y() + 48, CoinFace.SIZE * PIXEL, CoinFace.SIZE * PIXEL);
+        return new Rect(b.x() + 16, b.y() + 57, CoinFace.SIZE * PIXEL, CoinFace.SIZE * PIXEL);
     }
 
     private Rect side(int i) {
         Rect b = box();
-        return new Rect(b.right() - 8 - SIDE, b.y() + 42 + i * 17, SIDE, 15);
+        return new Rect(b.right() - 8 - SIDE, b.y() + 45 + i * 17, SIDE, 15);
     }
 
     private void button(Rect r, String label, Runnable click) {

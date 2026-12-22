@@ -19,9 +19,10 @@ public final class MarketHistory {
     private MarketHistory() {
     }
 
-    private static boolean exists(String item) {
+    /** Whether an item's listed: one that exists, and a good rather than a coin. */
+    private static boolean listed(String item) {
         var id = net.minecraft.resources.ResourceLocation.tryParse(item);
-        return id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id);
+        return id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id) && !Mint.coin(item);
     }
 
     public static void send(ServerPlayer player, java.util.UUID settlement, String item) {
@@ -30,7 +31,7 @@ public final class MarketHistory {
         if (s == null || !data.colony(s.colonyId()).map(c -> c.owner().equals(player.getUUID())).orElse(false)) return;
         History h = EconomyData.get(player.server).settlement(s.id()).history;
         // Not one whose item is gone (renamed, or its mod taken out): its history fades by itself.
-        List<String> items = h.items().stream().filter(MarketHistory::exists).toList();
+        List<String> items = h.items().stream().filter(MarketHistory::listed).toList();
         String pick = items.contains(item) ? item : items.isEmpty() ? "" : items.get(0);
         MarketPayload.Ring hours = pick.isEmpty() ? MarketPayload.Ring.EMPTY : new MarketPayload.Ring(h.lastHour, floats(h.hours(pick)));
         MarketPayload.Ring days = pick.isEmpty() ? MarketPayload.Ring.EMPTY : new MarketPayload.Ring(h.lastDay, floats(h.dayValues(pick)));

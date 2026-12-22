@@ -133,8 +133,8 @@ back to the treasury; the mint keeps two days' wages. What it showed:
 ## Currency (agreed 2026-12-22): the first step built, the rest the plan
 
 Built (`settlement/Mint`): the **Coinage** tech (after Smelting) unlocks the coining bench (workshops.md), which strikes a
-copper billet into 20 copper coins. A coin carries (`item/Coin`, a data component) its settlement, and its name and face as
-they were when it was struck. The design is the settlement's (`SettlementEcon.coinName`, `coinFace`), made in
+copper billet into 20 copper coins. A coin carries (`item/Coin`, a data component) its settlement, and its name and face and
+the settlement's and colony's names (its tooltip) as they were when it was struck. The design is the settlement's (`SettlementEcon.coinName`, `coinFace`), made in
 `client/CoinDesignScreen` from the Currency tab: a level a pixel (raised, flat, cut: `sim/coin/CoinFace`), drawn by
 `client/CoinModel` from the metal's own textures. A new design is for coins struck from then on, and doesn't stack with the
 old; never designed, it's a plain Copper Coin. On no claim a bench strikes coins that are nobody's. The treasury is a
@@ -170,4 +170,5 @@ optional: a village with neither keeps its baskets.
   cover (births).
 - **The admin menu's Economy page** gets a Currency tab, first, once a mint runs: each coin's cost and what it buys,
   the treasury (and days of wages), what's in purses, struck today, worn away, a chart of the price level. Wages: paid
-  in basket or coin, by profession. Prices in coin.
+  in basket or coin, by profession. Prices in coin: the coin itself isn't among the goods there (`Mint.coin`; the
+  owner's call), it's what they're pinned against once it circulates.

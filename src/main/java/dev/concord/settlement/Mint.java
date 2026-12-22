@@ -28,6 +28,11 @@ public final class Mint {
     private Mint() {
     }
 
+    /** Whether an item's a coin, of any metal: money, not one of the goods it's paid for. */
+    public static boolean coin(String item) {
+        return Economy.item(item) instanceof dev.concord.item.CoinItem;
+    }
+
     private static Optional<Settlement> at(ServerLevel level, BlockPos pos) {
         return ConcordData.get(level.getServer()).claimOwner(SettlementService.dimensionId(level), ChunkPos.asLong(pos));
     }
@@ -36,7 +41,8 @@ public final class Mint {
     public static ItemStack stamp(ServerLevel level, BlockPos pos, ItemStack coin) {
         at(level, pos).ifPresent(s -> {
             SettlementEcon se = EconomyData.get(level.getServer()).settlement(s.id());
-            coin.set(ConcordRegistry.COIN.get(), new Coin(s.id(), se.coinName, se.coinFace));
+            String colony = ConcordData.get(level.getServer()).colony(s.colonyId()).map(c -> c.name()).orElse("");
+            coin.set(ConcordRegistry.COIN.get(), new Coin(s.id(), se.coinName, se.coinFace, s.name(), colony));
         });
         return coin;
     }

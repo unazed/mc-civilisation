@@ -289,7 +289,7 @@ public final class WorkshopTests {
         var se = dev.concord.data.EconomyData.get(y.level.getServer()).settlement(s.id());
         se.coinName = "Test Penny";
         se.coinFace = dev.concord.sim.coin.CoinFace.set(dev.concord.sim.coin.CoinFace.BLANK, 4, 4, dev.concord.sim.coin.CoinFace.RAISED, true);
-        var want = new dev.concord.item.Coin(s.id(), se.coinName, se.coinFace);
+        var want = new dev.concord.item.Coin(s.id(), se.coinName, se.coinFace, s.name(), y.data.colony(s.colonyId()).orElseThrow().name());
         helper.setBlock(QUERN, ConcordRegistry.COINING_BENCH.get());
         Workshops.changed();
         y.stock(ConcordRegistry.COPPER_BILLET.get(), 1);
