@@ -5,6 +5,7 @@ import dev.concord.data.EconomyData;
 import dev.concord.data.EconomyData.ColonyEcon;
 import dev.concord.data.EconomyData.SettlementEcon;
 import dev.concord.data.Settlement;
+import dev.concord.network.GranaryActionPayload;
 import dev.concord.network.GranaryViewPayload;
 import dev.concord.sim.Market;
 import net.minecraft.core.BlockPos;
@@ -23,8 +24,9 @@ import java.util.Set;
 
 /**
  * The Granary: a Stockpile accessory (inside its working space or lining it, like a container),
- * unlocked by the Granary tech. Its screen sets what a serving of each food is, in half items,
- * and shows each food's demand, days of cover and value.
+ * unlocked by the Granary tech. It runs the Town Hall's meals: whether they're served at all (people with coin
+ * buy their own), and what a serving of each food is, in half items;
+ * and it shows each food's demand, days of cover and value.
  */
 public final class Granary {
     private Granary() {
@@ -60,6 +62,13 @@ public final class Granary {
         ConcordData data = ConcordData.get(level.getServer());
         Optional<Settlement> s = usable(player, level, data, pos, true);
         if (s.isEmpty() || steps == 0) return;
+        if (item.equals(GranaryActionPayload.MEALS)) {
+            EconomyData eco = EconomyData.get(level.getServer());
+            eco.settlement(s.get().id()).hallShut = steps < 0;
+            eco.setDirty();
+            PacketDistributor.sendToPlayer(player, view(level, data, s.get(), pos));
+            return;
+        }
         ItemStack food = new ItemStack(Economy.item(item));
         if (food.isEmpty() || Meals.points(level, food) <= 0) return;
         double now = Economy.portion(level, data, s.get(), food);
@@ -99,7 +108,7 @@ public final class Granary {
                     new GranaryViewPayload.Market(List.of(d[0], d[1], d[2]), cover, Economy.labour(level, ce, id),
                             Economy.scarcity(se, stock, id), Economy.workedChain(ce, id))));
         }
-        return new GranaryViewPayload(pos, new GranaryViewPayload.Header(s.name(), Economy.servingsInStore(level, data, s),
-                Economy.mealsPerDay(level, data, s)), rows);
+        return new GranaryViewPayload(pos, new GranaryViewPayload.Header(s.name(), Economy.servingsHeld(level, data, s),
+                Economy.mealsPerDay(level, data, s), !se.hallShut, Markets.sellsFood(level, data, s)), rows);
     }
 }

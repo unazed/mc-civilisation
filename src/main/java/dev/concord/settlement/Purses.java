@@ -87,15 +87,23 @@ public final class Purses {
         bank(level, s, se);
     }
 
-    /** They're dead: what was in their purse is the settlement's again. */
+    /** They're dead: what was in their purse and their larder is the settlement's again. */
     static void inherit(ServerLevel level, VillagerRecord v) {
         EconomyData eco = EconomyData.get(level.getServer());
         VillagerEcon ve = eco.villager(v.id());
         Settlement s = ConcordData.get(level.getServer()).settlement(v.settlementId()).orElse(null);
-        if (s == null || ve.purse.isEmpty()) return;
-        for (ItemStack c : ve.purse) add(eco.settlement(s.id()).till, c);
+        if (s == null || ve.purse.isEmpty() && ve.larder.isEmpty()) return;
+        SettlementEcon se = eco.settlement(s.id());
+        for (ItemStack c : ve.purse) add(se.till, c);
+        ve.larder.forEach((item, n) -> add(se.till, new ItemStack(Economy.item(item), n)));
         ve.purse.clear();
+        ve.larder.clear();
         eco.setDirty();
+    }
+
+    /** Something else on its way back to the stockpiles (a bowl eaten from at home). */
+    static void keep(SettlementEcon se, ItemStack stack) {
+        add(se.till, stack);
     }
 
     /** What's in the till goes into the stockpiles, as far as there's room. */

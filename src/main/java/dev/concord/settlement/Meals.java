@@ -63,8 +63,8 @@ public final class Meals {
         return props == null ? ItemStack.EMPTY : props.usingConvertsTo().map(ItemStack::copy).orElse(ItemStack.EMPTY);
     }
 
-    /** Food in a settlement's stockpiles (plus leftovers), in servings at their portions. */
+    /** Food in a settlement (its stockpiles, leftovers, markets' shelves and people's own), in servings. */
     public static double foodServings(ServerLevel level, ConcordData data, Settlement s) {
-        return Economy.servingsInStore(level, data, s);
+        return Economy.servingsHeld(level, data, s);
     }
 }

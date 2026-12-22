@@ -23,6 +23,11 @@ public interface Payroll<V> {
     /** Recent meals, each 0..1. */
     double[] meals(V v);
 
+    /** The part of what they've eaten today that they were given (0 to 1); the rest they bought. */
+    default double given(V v) {
+        return 1;
+    }
+
     /** Their profession from where they work, or null without work. */
     String profession(V v);
 

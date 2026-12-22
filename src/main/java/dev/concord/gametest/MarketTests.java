@@ -117,6 +117,37 @@ public final class MarketTests {
                 }));
     }
 
+    /** With the Town Hall's meals off, someone with coin buys their food, takes it home and eats it at their next sitting. */
+    @GameTest(template = Yard.TEMPLATE, batch = "market_food", timeoutTicks = 5000)
+    public static void aVillagerBuysTheirFoodAndEatsIt(GameTestHelper helper) {
+        Yard y = Yard.found(helper, false, "market, food");
+        if (y == null) return;
+        Yard.house(helper, 11, 0);
+        helper.setBlock(SHELF, Blocks.BARREL);
+        helper.setBlock(COUNTER, ConcordRegistry.MARKET_COUNTER.get().defaultBlockState().setValue(MarketCounterBlock.FACING, Direction.SOUTH));
+        y.place(MARKET, ConcordRegistry.MARKET.get());
+        var s = y.data.claimOwner(y.dim, ChunkPos.asLong(y.abs(MARKET))).orElseThrow();
+        EconomyData eco = EconomyData.get(y.level.getServer());
+        eco.settlement(s.id()).hallShut = true;
+        y.stock(Items.BREAD, 40);
+        ConcordData.Sale sale = new ConcordData.Sale();
+        sale.keep = 32;
+        y.data.shop(y.dim, y.abs(MARKET)).goods.put("minecraft:bread", sale);
+        y.clock(18, 0);
+        VillagerRecord keeper = y.worker(), customer = y.data.villagersOf(s).get(1);
+        y.staff(MARKET, keeper);
+        var buyer = eco.villager(customer.id());
+        for (int i = 0; i < 4; i++) buyer.purse.add(Mint.stamp(y.level, y.abs(MARKET), new ItemStack(ConcordRegistry.COPPER_COIN.get(), 64)));
+        int[] bought = {0};
+        y.run(until("they've bought bread", 3000, () -> buyer.larder.getOrDefault("minecraft:bread", 0) > 0 ? null
+                : "nothing at home, purse " + Purses.count(buyer) + ", keeper " + WorkPlan.status(keeper.id()) + ", customer " + WorkPlan.status(customer.id())).then(() -> {
+                    bought[0] = buyer.larder.get("minecraft:bread");
+                    buyer.accrued = 1;
+                    y.clock(5, 59); // on waking is their next sitting
+                }), until("eaten at home", 1500, () -> buyer.ownMeals > 0 && buyer.hallMeals == 0 && buyer.larder.getOrDefault("minecraft:bread", 0) < bought[0] ? null
+                        : "ate " + buyer.ownMeals + " of their own, " + buyer.hallMeals + " of the Hall's, at " + y.level.getDayTime() % 24000 + ", has " + buyer.larder));
+    }
+
     @GameTest(template = Yard.TEMPLATE, batch = "market_body", timeoutTicks = 5000)
     public static void aMarketSellsToAVillagerPaidInCoinWithABody(GameTestHelper helper) {
         trades(helper, true, "market, body");

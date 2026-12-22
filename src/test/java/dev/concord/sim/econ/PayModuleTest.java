@@ -156,6 +156,12 @@ class PayModuleTest {
     }
 
     @Test
+    void mealsTheyBoughtThemselvesAreNoPay() {
+        assertEquals(1, PayModule.owed(1, 2, 0, new double[]{1}, 0.5, RULES).meals(), 1e-12);
+        assertEquals(2, PayModule.owed(1, 2, 0, new double[]{1}, 0.5, RULES).going(), 1e-12);
+    }
+
+    @Test
     void theLongestServingArePaidFirst() {
         Staff s = new Staff();
         Worker late = new Worker("late", 200, "farmer", 0), early = new Worker("early", 100, "farmer", 0);
@@ -223,10 +229,11 @@ class PayModuleTest {
 
     @Test
     void coinTopsMealsUpToTheGoingWageButNeverPastADaysWork() {
-        assertEquals(20, PayModule.coins(new PayModule.Owed(2, 3, 3, 1), 0.1, 8, 999));
-        assertEquals(0, PayModule.coins(new PayModule.Owed(2, 3, 3, 3.6), 0.1, 8, 999)); // well fed: nothing's missing
-        assertEquals(80, PayModule.coins(new PayModule.Owed(2, 23, 23, 0), 0.1, 8, 999)); // a famine
-        assertEquals(0, PayModule.coins(new PayModule.Owed(2, 3, 3, 1), 0, 8, 999));
+        assertEquals(20, PayModule.coins(new PayModule.Owed(2, 3, 3, 1), 0.1, 50, 8, 999));
+        assertEquals(0, PayModule.coins(new PayModule.Owed(2, 3, 3, 3.6), 0.1, 30, 8, 999)); // well fed, and a day's wage put by: nothing's missing
+        assertEquals(30, PayModule.coins(new PayModule.Owed(2, 3, 3, 3.6), 0.1, 0, 8, 999)); // fed for nothing with an empty purse: enough to start buying
+        assertEquals(80, PayModule.coins(new PayModule.Owed(2, 23, 23, 0), 0.1, 0, 8, 999)); // a famine
+        assertEquals(0, PayModule.coins(new PayModule.Owed(2, 3, 3, 1), 0, 0, 8, 999));
     }
 
     @Test

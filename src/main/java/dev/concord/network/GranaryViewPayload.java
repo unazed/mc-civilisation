@@ -16,12 +16,14 @@ import java.util.List;
  */
 public record GranaryViewPayload(BlockPos pos, Header header, List<Row> rows) implements CustomPacketPayload {
 
-    /** Servings in store and meals needed a day. */
-    public record Header(String settlement, double servings, double perDay) {
+    /** Servings the settlement has and meals needed a day, whether the Town Hall serves meals, and whether a market sells food. */
+    public record Header(String settlement, double servings, double perDay, boolean hall, boolean market) {
         public static final StreamCodec<ByteBuf, Header> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Header::settlement,
                 ByteBufCodecs.DOUBLE, Header::servings,
                 ByteBufCodecs.DOUBLE, Header::perDay,
+                ByteBufCodecs.BOOL, Header::hall,
+                ByteBufCodecs.BOOL, Header::market,
                 Header::new);
 
         public double days() {

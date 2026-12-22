@@ -54,6 +54,16 @@ public final class EconomyData extends SavedData {
         /** Their purse: the coins themselves (settlement/Purses); and the day they last went shopping (day time / 24000; -1: never). */
         public final List<ItemStack> purse = new ArrayList<>();
         public long shopped = -1;
+        /** Food they've bought and not yet eaten, by item id; and the household things they own, by kind: when each wears out (game time). */
+        public final Map<String, Integer> larder = new java.util.TreeMap<>();
+        public final Map<String, Long> owns = new java.util.TreeMap<>();
+        /** Standard meals eaten since payday, the Town Hall's and their own; and the Hall's part of them the last day they ate. */
+        public double hallMeals, ownMeals, given = 1;
+
+        /** The part of what they eat that the Town Hall gives them. */
+        public double given() {
+            return hallMeals + ownMeals > 0 ? hallMeals / (hallMeals + ownMeals) : given;
+        }
 
         @Override
         public double hunger() {
@@ -156,6 +166,8 @@ public final class EconomyData extends SavedData {
     public static final class SettlementEcon {
         /** Granary portions: item id to items per serving. Unset foods use the standard (a meal's nutrition). */
         public final Map<String, Double> portions = new HashMap<>();
+        /** The Town Hall serves no meals (the Granary's switch): people eat what they've bought. */
+        public boolean hallShut;
         /** Wage baskets per profession ("farmer", "scholar"). */
         public final Map<String, List<WageLine>> wages = new HashMap<>();
         /** Daily demand per item (rolling average): meal, wage, use. */
@@ -355,6 +367,14 @@ public final class EconomyData extends SavedData {
             t.putDouble("basket", v.slip.basket());
             if (!v.purse.isEmpty()) t.put("purse", stacks(v.purse, registries));
             if (v.shopped >= 0) t.putLong("shopped", v.shopped);
+            CompoundTag larder = new CompoundTag(), owns = new CompoundTag();
+            v.larder.forEach(larder::putInt);
+            v.owns.forEach(owns::putLong);
+            t.put("larder", larder);
+            t.put("owns", owns);
+            t.putDouble("hallMeals", v.hallMeals);
+            t.putDouble("ownMeals", v.ownMeals);
+            t.putDouble("given", v.given);
             vt.put(id.toString(), t);
         });
         tag.put("villagers", vt);
@@ -402,6 +422,7 @@ public final class EconomyData extends SavedData {
             }
             if (s.coinWorth > 0) t.putDouble("coinWorth", s.coinWorth);
             t.putDouble("coinGot", s.coinGot);
+            if (s.hallShut) t.putBoolean("hallShut", true);
             if (!s.till.isEmpty()) t.put("till", stacks(s.till, registries));
             if (s.birthStreak > 0) {
                 t.putInt("birthStreak", s.birthStreak);
@@ -496,6 +517,12 @@ public final class EconomyData extends SavedData {
             v.slip = new Payslip(t.getDouble("going"), t.getDouble("meals"), t.getDouble("basket"));
             stacks(t.getList("purse", Tag.TAG_COMPOUND), registries, v.purse);
             v.shopped = t.contains("shopped") ? t.getLong("shopped") : -1;
+            CompoundTag larder = t.getCompound("larder"), owns = t.getCompound("owns");
+            for (String item : larder.getAllKeys()) v.larder.put(item, larder.getInt(item));
+            for (String kind : owns.getAllKeys()) v.owns.put(kind, owns.getLong(kind));
+            v.hallMeals = t.getDouble("hallMeals");
+            v.ownMeals = t.getDouble("ownMeals");
+            v.given = t.contains("given") ? t.getDouble("given") : 1;
             d.villagers.put(UUID.fromString(k), v);
         }
         CompoundTag st = tag.getCompound("settlements");
@@ -533,6 +560,7 @@ public final class EconomyData extends SavedData {
             for (String prof : cw.getAllKeys()) s.coinWages.put(prof, cw.getInt(prof));
             s.coinWorth = t.getDouble("coinWorth");
             s.coinGot = t.contains("coinGot") ? t.getDouble("coinGot") : 1;
+            s.hallShut = t.getBoolean("hallShut");
             stacks(t.getList("till", Tag.TAG_COMPOUND), registries, s.till);
             s.birthStreak = t.getInt("birthStreak");
             s.birthFirst = t.contains("birthFirst") ? t.getDouble("birthFirst") : Double.NaN;

@@ -165,13 +165,14 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
     }
 
     /** Pay: the factor (recent paydays against the going wage), and the last payday in labour-hours: going wage, meals' share, basket; and the coins in their purse. */
-    public record PayView(double factor, double going, double meals, double basket, int purse) {
+    public record PayView(double factor, double going, double meals, double basket, int purse, double pantry) {
         public static final StreamCodec<ByteBuf, PayView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, PayView::factor,
                 ByteBufCodecs.DOUBLE, PayView::going,
                 ByteBufCodecs.DOUBLE, PayView::meals,
                 ByteBufCodecs.DOUBLE, PayView::basket,
                 ByteBufCodecs.VAR_INT, PayView::purse,
+                ByteBufCodecs.DOUBLE, PayView::pantry,
                 PayView::new);
     }
 
@@ -1041,7 +1042,8 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                         v.workToday() / 1000.0);
                 var slip = dev.concord.settlement.Economy.slip(player.server, v);
                 PayView pay = new PayView(loyal.pay(), slip.going(), slip.meals(), slip.basket(),
-                        dev.concord.settlement.Purses.count(dev.concord.data.EconomyData.get(player.server).villager(v.id())));
+                        dev.concord.settlement.Purses.count(dev.concord.data.EconomyData.get(player.server).villager(v.id())),
+                        dev.concord.settlement.Economy.larderDays(level, data, v));
                 Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now),
                         dev.concord.settlement.Births.restIn(v, now), kin);
                 villagers.add(new VillagerView(v.id(), who, new Factors(new Needs(loyal.food(), loyal.housing(), loyal.water()), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),

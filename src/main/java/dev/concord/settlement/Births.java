@@ -46,7 +46,7 @@ public final class Births {
                 se.birthFirst = first;
             }
         };
-        Trace.BirthCheck check = BirthModule.close(streak, Economy.servingsInStore(level, data, s), Economy.mealsPerDay(level, data, s),
+        Trace.BirthCheck check = BirthModule.close(streak, Economy.servingsHeld(level, data, s), Economy.mealsPerDay(level, data, s),
                 villagers.size(), eligible, rules, level.random::nextDouble, level.getGameTime(), s.id().toString(), se.day,
                 Traces.probe());
         eco.setDirty();

@@ -251,6 +251,9 @@ public final class PeoplePage implements Page {
             String coins = String.valueOf(pay.purse());
             g.drawString(font, coins, x + 70, y, WHITE);
             dev.concord.client.ui.Icon.draw(g, coin(), x + 72 + font.width(coins), y - 1, dev.concord.client.ui.Icon.SIZE);
+            y += ROW;
+            g.drawString(font, Component.translatable("concord.screen.admin.pantry"), x, y, WHITE);
+            g.drawString(font, Component.translatable("concord.screen.admin.pantry.days", fmt(pay.pantry())), x + 70, y, pay.pantry() > 0 ? WHITE : GREY);
             y += ROW + 4;
         }
         g.drawString(font, Component.translatable("concord.screen.admin.meals"), x, y, WHITE);

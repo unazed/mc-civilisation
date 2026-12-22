@@ -58,7 +58,7 @@ public final class Wages {
                 workers++;
                 dev.concord.sim.econ.PayModule.Owed o = Economy.owed(level, data, v, mv);
                 going += o.going();
-                int auto = coins == null ? 0 : auto(level, ce, o);
+                int auto = coins == null ? 0 : auto(level, ce, o, Purses.count(eco.villager(v.id())));
                 autos += auto;
                 offered += o.meals() + basket + coin * (coins == null ? 0 : coins == AUTO ? auto : coins);
                 pay += Economy.payFactor(level.getServer(), v);
@@ -85,11 +85,11 @@ public final class Wages {
     static final int AUTO = 0;
 
     /**
-     * Coins that make up what a worker's meals leave of the going wage. A coin's reckoned at the work in it, not
+     * Coins that make up what the meals a worker was given leave of the going wage (PayModule.coins). A coin's reckoned at the work in it, not
      * at what it's lately bought: a bare market would otherwise have everyone paid more, and it emptied faster.
      */
-    static int auto(ServerLevel level, ColonyEcon ce, dev.concord.sim.econ.PayModule.Owed owed) {
-        return dev.concord.sim.econ.PayModule.coins(owed, Markets.made(level, ce), dev.concord.ConcordConfig.FATIGUE_BASELINE.get(), MOST_COINS);
+    static int auto(ServerLevel level, ColonyEcon ce, dev.concord.sim.econ.PayModule.Owed owed, long purse) {
+        return dev.concord.sim.econ.PayModule.coins(owed, Markets.made(level, ce), purse, dev.concord.ConcordConfig.FATIGUE_BASELINE.get(), MOST_COINS);
     }
 
     /**

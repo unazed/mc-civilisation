@@ -10,6 +10,7 @@ import dev.concord.sim.coin.Basket;
 import dev.concord.sim.econ.TravelModule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,14 +22,17 @@ import java.util.UUID;
  * Villagers shopping: once a day, off shift and awake, one with coin goes to an open market (WorkPlan's
  * errand, with a body or without) if there's time there and back before their next shift or bed. With
  * more than one open they go where what they'd buy costs least, the walk counted in coin at what their
- * time earns. What they buy is used up at home, as what a wage basket holds is.
+ * time earns. Food goes in their larder, a few days' worth when it's running low (Economy eats from it); a household
+ * thing is owned till it wears out (Household); the rest is used up, as what a wage basket holds is.
  */
 public final class Shopping {
     /** They set off some time in this long after they could, so they don't all come at once; how long until another look after one that came to nothing. */
     private static final int SPREAD = 1500, AGAIN = 600;
     /** How long being served takes, and the time to spare a trip must leave. */
     static final int SERVED = 60, SPARE = 300;
-    /** The share of their purse spent on a trip: the far-sighted hold more back. */
+    /** They buy food when they've less than this many days of it at home, up to so many. */
+    private static final double LOW = 1.5, FULL = 3;
+    /** The share of their purse spent on a trip, food aside: the far-sighted hold more back. */
     private static final double THRIFTY = 0.3, SPENDING = 0.4;
 
     private Shopping() {
@@ -78,11 +82,14 @@ public final class Shopping {
         VillagerEcon ve = eco.villager(v.id());
         double hour = ve.slip.going() > 0 ? ve.slip.going() / Math.max(1, ConcordConfig.FATIGUE_BASELINE.get()) : 0.15;
         double worth = Markets.worth(level, eco.colony(s.colonyId()), eco.settlement(s.id()));
-        String profession = Economy.profession(level, data, v);
+        double need = need(level, data, v), most = 0;
+        int purse = Purses.count(ve);
         long free = free(level, v);
         List<Trip> trips = new ArrayList<>();
         List<Basket.Stall> stalls = new ArrayList<>();
         for (BlockPos m : Markets.open(level, data, s)) {
+            List<Basket.Good> goods = Markets.stall(level, data, s, m, v, need);
+            if (goods.stream().noneMatch(g -> g.like() > 0)) continue; // nothing they want: no walk to plan
             for (BlockPos c : Markets.fittings(level, m).counters()) {
                 Access.Destination to = Markets.counter(level, c, true);
                 Walking.Walk walk = to == null ? null : Walking.walk(level, at, to);
@@ -90,15 +97,22 @@ public final class Shopping {
                 double ticks = 2 * TravelModule.ticks(walk.blocks(), Walking.rules(), 1);
                 if (ticks + SERVED + SPARE <= free) {
                     trips.add(new Trip(m, to));
-                    stalls.add(new Basket.Stall(Markets.stall(level, data, s, m, profession), ticks / 1000 * hour / worth));
+                    stalls.add(new Basket.Stall(goods, ticks / 1000 * hour / worth));
+                    most = Math.max(most, Basket.outlay(goods, need, purse, spend(v)));
                 }
                 break;
             }
         }
-        int best = Basket.cheapest(stalls, Purses.count(ve) * spend(v));
+        int best = Basket.cheapest(stalls, most);
         if (best >= 0) return trips.get(best);
         later(level, v);
         return null;
+    }
+
+    /** The meals they're short of at home (0: enough for now). */
+    private static double need(ServerLevel level, ConcordData data, VillagerRecord v) {
+        double days = Economy.larderDays(level, data, v);
+        return days >= LOW ? 0 : (FULL - days) * Economy.mealsPerDay(level, data, v);
     }
 
     private static double spend(VillagerRecord v) {
@@ -118,11 +132,20 @@ public final class Shopping {
         }
         EconomyData eco = EconomyData.get(level.getServer());
         VillagerEcon ve = eco.villager(v.id());
-        List<Basket.Line> lines = Basket.shop(Markets.stall(level, data, s, market, Economy.profession(level, data, v)),
+        List<Basket.Line> lines = Basket.shop(Markets.stall(level, data, s, market, v, need(level, data, v)), need(level, data, v),
                 Purses.count(ve), spend(v), level.random::nextDouble);
         ve.shopped = day(level);
         NEXT.remove(v.id());
-        if (!lines.isEmpty()) Purses.spend(level, s, ve, Markets.serve(level, data, s, market, lines));
+        if (!lines.isEmpty()) {
+            Markets.Served served = Markets.serve(level, data, s, market, lines);
+            Purses.spend(level, s, ve, served.coins());
+            served.got().forEach((item, n) -> {
+                ItemStack st = new ItemStack(Economy.item(item));
+                String kind = Household.kind(st);
+                if (Meals.points(level, st) > 0) ve.larder.merge(item, n, Integer::sum);
+                else if (kind != null) ve.owns.put(kind, level.getGameTime() + n * Household.days(st) * 24000L);
+            });
+        }
         eco.setDirty();
     }
 }

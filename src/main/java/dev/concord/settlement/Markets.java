@@ -50,10 +50,9 @@ import java.util.UUID;
  */
 public final class Markets {
     /** Household things villagers buy that no profession asks for in its wages. */
-    private static final TagKey<Item> HOUSEHOLD = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("concord", "market_goods"));
     /** Shelves holding this many days of what's wanted are comfortable: a good's price is just the work in it. */
     private static final double SHELF_DAYS = 2;
-    /** Food stays in the stockpiles while the Town Hall has less than this many days of meals. */
+    /** Food stays in the stockpiles while the Town Hall serves meals and has less than this many days of them. */
     private static final double MEALS_FIRST = 2;
     /** A day's trade in the average, and a pass's look at the shelf. */
     private static final double DAY_WEIGHT = 0.3, PASS_WEIGHT = 0.02;
@@ -175,7 +174,7 @@ public final class Markets {
     static boolean sells(ServerLevel level, String item) {
         ItemStack st = new ItemStack(Economy.item(item));
         if (st.isEmpty() || Mint.coin(item)) return false;
-        if (st.is(HOUSEHOLD) || Meals.points(level, st) > 0) return true;
+        if (Household.kind(st) != null || Meals.points(level, st) > 0) return true;
         for (String p : Professions.ids()) if (Economy.wanted(p, st)) return true;
         return false;
     }
@@ -196,7 +195,7 @@ public final class Markets {
             int most = e.getValue().keep, n = (int) Math.min(most - on, stock.getOrDefault(e.getKey(), 0L));
             if (n <= 0 || on > 0 && on > most * 0.75) continue; // not a walk a loaf
             if (food(level, e.getKey())) {
-                if (fed == null) fed = Economy.servingsInStore(level, data, s) >= MEALS_FIRST * Economy.mealsPerDay(level, data, s);
+                if (fed == null) fed = EconomyData.get(level.getServer()).settlement(s.id()).hallShut || Economy.servingsInStore(level, data, s) >= MEALS_FIRST * Economy.mealsPerDay(level, data, s);
                 if (!fed) continue;
             }
             lacking.put(e.getKey(), n);
@@ -267,28 +266,60 @@ public final class Markets {
         return Market.scarcity(Math.max(0, sale.shelf), sale.wanted, new Market.Params(SHELF_DAYS, p.exponent(), Math.max(0.5, p.min()), p.max()));
     }
 
-    /** Its goods as a customer of a profession (null: none) sees them. */
-    static List<Basket.Good> stall(ServerLevel level, ConcordData data, Settlement s, BlockPos market, String profession) {
+    /** Whether some food can be bought in the settlement. */
+    static boolean sellsFood(ServerLevel level, ConcordData data, Settlement s) {
+        for (BlockPos m : of(level, data, s)) {
+            if (problem(level, m).isEmpty() && goods(level, data, m).keySet().stream().anyMatch(item -> food(level, item))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Its goods as a customer sees them: food while they're short of it (need, in meals), what their profession wants, and
+     * a household thing they haven't one of. What they don't want they've no liking for (0).
+     */
+    static List<Basket.Good> stall(ServerLevel level, ConcordData data, Settlement s, BlockPos market, VillagerRecord v, double need) {
+        String profession = Economy.profession(level, data, v);
+        Map<String, Long> owns = EconomyData.get(level.getServer()).villager(v.id()).owns;
+        long now = level.getGameTime();
+        java.util.Set<String> kinds = new java.util.HashSet<>();
         EconomyData eco = EconomyData.get(level.getServer());
         ColonyEcon ce = eco.colony(s.colonyId());
         double worth = worth(level, ce, eco.settlement(s.id()));
         Map<String, Long> on = shelved(level, data, s, market);
         List<Basket.Good> out = new ArrayList<>();
         goods(level, data, market).forEach((item, sale) -> {
-            double hours = Economy.labour(level, ce, item);
-            out.add(new Basket.Good(item, Economy.wanted(profession, new ItemStack(Economy.item(item))) ? 1 : 0.4, hours,
-                    Prices.tag(hours, scarcity(sale), worth), (int) Math.min(Integer.MAX_VALUE, on.getOrDefault(item, 0L))));
+            if (!sells(level, item)) return;
+            ItemStack st = new ItemStack(Economy.item(item));
+            double hours = Economy.labour(level, ce, item), meals = Meals.points(level, st) / Economy.mealPoints();
+            Prices.Tag price = Prices.tag(hours, scarcity(sale), worth);
+            int there = (int) Math.min(Integer.MAX_VALUE, on.getOrDefault(item, 0L)), most = Basket.MOST;
+            double like = Economy.wanted(profession, st) ? 1 : 0;
+            if (meals > 0) {
+                like = need > 0 ? 1 + like : 0;
+            } else if (like == 0) {
+                String kind = Household.kind(st);
+                // One of a kind at a time, the first that's there.
+                if (kind != null && owns.getOrDefault(kind, 0L) <= now && there >= price.units() && kinds.add(kind)) like = 0.4;
+                most = 1;
+            }
+            out.add(new Basket.Good(item, like, hours, price, there, meals, most));
         });
         return out;
     }
 
     // ---- trade ----
 
-    /** A customer's served: what they got leaves the shelves, and what they went without is remembered. The coins it cost. */
-    static int serve(ServerLevel level, ConcordData data, Settlement s, BlockPos market, List<Basket.Line> lines) {
+    /** What a customer came away with, by item, and the coins it cost. */
+    record Served(int coins, Map<String, Integer> got) {
+    }
+
+    /** A customer's served: what they got leaves the shelves, and what they went without is remembered. */
+    static Served serve(ServerLevel level, ConcordData data, Settlement s, BlockPos market, List<Basket.Line> lines) {
         ConcordData.Shop shop = data.shop(SettlementService.dimensionId(level), market);
         ColonyEcon ce = EconomyData.get(level.getServer()).colony(s.colonyId());
         int coins = 0;
+        Map<String, Integer> bought = new LinkedHashMap<>();
         boolean went = false;
         for (Basket.Line l : lines) {
             ConcordData.Sale sale = shop.goods.get(l.id());
@@ -303,6 +334,7 @@ public final class Markets {
             if (got > 0) {
                 coins += Math.round(l.coins() * (got / (float) l.got()));
                 Economy.sold(level.getServer(), s, new ItemStack(item), got);
+                bought.merge(l.id(), got, Integer::sum);
             }
             sale.sold += got;
             sale.missed += missed;
@@ -316,7 +348,7 @@ public final class Markets {
         if (went) shop.without++;
         data.shopChanged();
         changed(level, market);
-        return coins;
+        return new Served(coins, bought);
     }
 
     /** Each pass: the shelves' averages move on, and coins still in the till are put away. */
@@ -326,6 +358,11 @@ public final class Markets {
             if (shop == null) continue;
             Map<String, Long> on = shelved(level, data, s, m);
             shop.goods.forEach((item, sale) -> sale.shelf = Market.blend(sale.shelf, on.getOrDefault(item, 0L), PASS_WEIGHT, sale.shelf < 0));
+            shop.goods.keySet().removeIf(item -> {
+                if (sells(level, item)) return false;
+                shop.dropped.add(item); // it was once something people bought
+                return true;
+            });
             shop.dropped.removeIf(item -> on.getOrDefault(item, 0L) <= 0);
             data.shopChanged();
         }

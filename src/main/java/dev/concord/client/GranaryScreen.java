@@ -21,16 +21,29 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A Granary: the settlement's food in days and meals a day, then a row per food: stock, portion
+ * A Granary: the settlement's food in days and meals a day, whether the Town Hall serves meals, then a row per food: stock, portion
  * (a stepper, half an item a click), what that portion is in standard meals, demand a day,
  * days of cover and value. Scarcest first. Refreshes every second.
  */
 public class GranaryScreen extends KitScreen {
-    private static final int WIDTH = 420, TOP = 34;
+    private static final int WIDTH = 420, TOP = 50;
     private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, RED = 0xFFFF6060,
             GREEN = 0xFF80E080, AMBER = 0xFFE0C060;
 
     private GranaryViewPayload view;
+    /** The Town Hall's meals, on or off. */
+    private final Table<String> hall = new Table<String>(r -> r).form()
+            .column(new Table.Column<String>(Component.empty(), 100, r -> Component.translatable("concord.screen.granary.hall").getString()))
+            .column(Table.Column.<String>cells(Component.empty(), 40, r -> Cell.link(Component.translatable(serves() ? "concord.ui.on" : "concord.ui.off").getString(),
+                    serves() ? GREEN : RED, () -> PacketDistributor.sendToServer(new GranaryActionPayload(view.pos(), GranaryActionPayload.MEALS, serves() ? -1 : 1))))
+                    .tip(r -> List.of(Component.translatable("concord.screen.granary.tip.hall"))))
+            .column(new Table.Column<String>(Component.empty(), 0, r -> serves() || view.header().market() ? ""
+                    : Component.translatable("concord.screen.granary.no_market").getString()).colour(r -> RED));
+
+    private boolean serves() {
+        return view.header().hall();
+    }
+
     private int ticks;
 
     private final Table<Row> table = new Table<Row>(Row::item)
@@ -140,6 +153,10 @@ public class GranaryScreen extends KitScreen {
         return width / 2 - WIDTH / 2;
     }
 
+    private Rect hallRect() {
+        return new Rect(left(), 32, WIDTH, 14);
+    }
+
     private Rect tableRect() {
         return new Rect(left(), TOP, WIDTH, height - 40 - TOP);
     }
@@ -173,6 +190,8 @@ public class GranaryScreen extends KitScreen {
                 List.of(Component.translatable("concord.screen.granary.tip.header", fmt(h.servings()))));
         List<Row> rows = new ArrayList<>(view.rows());
         rows.sort(Comparator.comparingDouble(GranaryScreen::coverKey).thenComparing(r -> name(r.item())));
+        hall.setRows(List.of("hall"));
+        hall.render(g, this, hallRect());
         table.setRows(rows);
         table.render(g, this, tableRect());
     }
@@ -184,6 +203,6 @@ public class GranaryScreen extends KitScreen {
 
     @Override
     protected boolean pressed(double x, double y, int button) {
-        return table.click(this, tableRect(), x, y, button);
+        return hall.click(this, hallRect(), x, y, button) || table.click(this, tableRect(), x, y, button);
     }
 }

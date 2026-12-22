@@ -7,7 +7,8 @@ import java.util.Map;
 import java.util.function.DoubleSupplier;
 
 /**
- * What a villager buys, and at which market. They put part of their purse to the goods they like, by how much
+ * What a villager buys, and at which market. Food first, as much as they're short of and can pay for, more of what's
+ * cheap for what it feeds; then they put part of what's left in their purse to the goods they like, by how much
  * they like each, so a dearer one is bought less often; and they go where all of it costs least, the walk
  * counted in coin. Plain Java, unit tested.
  */
@@ -20,8 +21,23 @@ public final class Basket {
     private Basket() {
     }
 
-    /** A good for sale: how much they like it, the hours in one, its price, and how many are on the shelf. */
-    public record Good(String id, double like, double hours, Prices.Tag price, int shelf) {
+    /** A good for sale: how much they like it, the hours in one, its price, how many are on the shelf, the meals in one (0: not food) and the most they'd take. */
+    public record Good(String id, double like, double hours, Prices.Tag price, int shelf, double meals, int most) {
+        public Good(String id, double like, double hours, Prices.Tag price, int shelf) {
+            this(id, like, hours, price, shelf, 0, MOST);
+        }
+
+        private boolean food() {
+            return like > 0 && meals > 0;
+        }
+
+        private double perMeal() {
+            return price.each() / meals;
+        }
+
+        private double lot() {
+            return price.units() * meals;
+        }
     }
 
     /** What they wanted of a good and what they got (units, in whole bundles). */
@@ -33,15 +49,21 @@ public final class Basket {
      * time: what the money won't quite stretch to is bought as often as it would be over the days.
      */
     public static List<Line> shop(List<Good> goods, long purse, double spend, DoubleSupplier chance) {
+        return shop(goods, 0, purse, spend, chance);
+    }
+
+    /** The same, short of so many meals. */
+    public static List<Line> shop(List<Good> goods, double need, long purse, double spend, DoubleSupplier chance) {
+        List<Line> out = food(goods, need, purse, chance);
+        for (Line l : out) purse -= l.coins();
         double likes = 0, left = 0, budget = purse * spend;
-        for (Good g : goods) likes += g.like();
-        List<Line> out = new ArrayList<>();
+        for (Good g : goods) if (!g.food()) likes += g.like();
         for (Good g : goods) {
-            if (g.like() <= 0) continue;
+            if (g.like() <= 0 || g.food()) continue;
             left += budget * g.like() / likes;
             int coins = g.price().coins(), units = g.price().units();
             long lots = (long) Math.floor(left / coins + chance.getAsDouble());
-            lots = Math.min(lots, Math.min(purse / coins, Math.max(1, MOST / units)));
+            lots = Math.min(lots, Math.min(purse / coins, Math.max(1, g.most() / units)));
             if (lots <= 0) continue;
             int got = (int) Math.min(lots, g.shelf() / units);
             out.add(new Line(g.id(), (int) lots * units, got * units, got * coins));
@@ -49,6 +71,43 @@ public final class Basket {
             left -= got * coins;
         }
         return out;
+    }
+
+    /** Some of every food, more of what's cheap for what it feeds, then the cheapest there is for what that leaves; what the shelves hadn't got is still wanted. */
+    private static List<Line> food(List<Good> goods, double need, long purse, DoubleSupplier chance) {
+        List<Good> foods = new ArrayList<>(goods.stream().filter(Good::food).toList());
+        if (need <= 1e-9 || foods.isEmpty()) return new ArrayList<>();
+        foods.sort(java.util.Comparator.comparingDouble(Good::perMeal));
+        double weights = 0, short_ = need;
+        for (Good g : foods) weights += g.like() / g.perMeal();
+        long[] lots = new long[foods.size()];
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < lots.length && short_ > 1e-9; i++) {
+                Good g = foods.get(i);
+                double part = pass == 0 ? Math.floor(need * g.like() / g.perMeal() / weights / g.lot() + chance.getAsDouble()) : Math.ceil(short_ / g.lot() - 1e-9);
+                long n = Math.min((long) part, Math.min(purse / g.price().coins(), g.shelf() / g.price().units() - lots[i]));
+                if (n <= 0) continue;
+                lots[i] += n;
+                purse -= n * g.price().coins();
+                short_ -= n * g.lot();
+            }
+        }
+        Good cheapest = foods.get(0);
+        long without = short_ <= 1e-9 ? 0 : Math.min((long) Math.ceil(short_ / cheapest.lot() - 1e-9), purse / cheapest.price().coins());
+        List<Line> out = new ArrayList<>();
+        for (int i = 0; i < lots.length; i++) {
+            Good g = foods.get(i);
+            long wanted = lots[i] + (i == 0 ? without : 0);
+            if (wanted > 0) out.add(new Line(g.id(), (int) wanted * g.price().units(), (int) lots[i] * g.price().units(), (int) lots[i] * g.price().coins()));
+        }
+        return out;
+    }
+
+    /** About what they'd spend here: the food they're short of, and their part of the rest. */
+    public static double outlay(List<Good> goods, double need, long purse, double spend) {
+        double least = goods.stream().filter(Good::food).mapToDouble(Good::perMeal).min().orElse(0);
+        double food = Math.min(purse, least * need);
+        return food + (goods.stream().anyMatch(g -> g.like() > 0 && !g.food()) ? (purse - food) * spend : 0);
     }
 
     /** A market to choose from: its goods, and the walk there and back in coin. */

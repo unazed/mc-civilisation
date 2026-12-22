@@ -41,6 +41,25 @@ class BasketTest {
         assertEquals(new Basket.Line("bread", 5, 0, 0), bare.get(0));
     }
 
+    private static Basket.Good food(String id, int coins, int units, int shelf, double meals) {
+        return new Basket.Good(id, 1, 0.1, new Prices.Tag(coins, units), shelf, meals, Basket.MOST);
+    }
+
+    /** Food comes before anything else, the whole purse if need be: some of each, more of the cheap, never much over. */
+    @Test
+    void foodComesFirst() {
+        List<Basket.Good> goods = List.of(good("pot", 1, 1, 9), food("bread", 4, 1, 50, 1), food("carrot", 1, 1, 50, 0.5));
+        List<Basket.Line> l = Basket.shop(goods, 6, 1000, 0, () -> 0);
+        double meals = 0;
+        for (Basket.Line x : l) meals += x.got() * (x.id().equals("bread") ? 1 : 0.5);
+        assertTrue(meals >= 6 && meals <= 7, "" + l);
+        assertTrue(l.stream().anyMatch(x -> x.id().equals("bread")) && l.stream().anyMatch(x -> x.id().equals("carrot")), "" + l);
+        int coins = Basket.shop(goods, 6, 10, 1, () -> 0).stream().mapToInt(Basket.Line::coins).sum();
+        assertTrue(coins <= 10 && coins >= 9, "" + coins);
+        List<Basket.Line> bare = Basket.shop(List.of(food("bread", 4, 1, 2, 1)), 6, 100, 0, () -> 0);
+        assertEquals(new Basket.Line("bread", 6, 2, 8), bare.get(0));
+    }
+
     /** The near market if it's not much dearer, the far one if it is; neither if the walk's the bigger cost. */
     @Test
     void theyCountTheWalk() {

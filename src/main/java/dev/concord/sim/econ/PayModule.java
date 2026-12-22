@@ -65,19 +65,26 @@ public final class PayModule {
     }
 
     public static Owed owed(double perDay, double mealValue, double valueMade, double[] meals, Rules r) {
+        return owed(perDay, mealValue, valueMade, meals, 1, r);
+    }
+
+    /** given: the part of what they've eaten that they were given (what they bought themselves is no pay). */
+    public static Owed owed(double perDay, double mealValue, double valueMade, double[] meals, double given, Rules r) {
         double subsistence = perDay * mealValue;
         double going = Market.goingWage(subsistence, Math.max(0, valueMade), r.wageShare());
-        double paid = Math.min(FED_CAP, Loyalty.foodFactor(meals)) * subsistence;
+        double paid = Math.min(FED_CAP, Loyalty.foodFactor(meals)) * subsistence * given;
         return new Owed(perDay, subsistence, going, paid);
     }
 
     /**
-     * Coins that top a day's meals up to the going wage, at so many hours a coin: never more than a day's
-     * work comes to (in a famine a meal, and so the going wage, can be worth far more than that).
+     * Coins that top the meals they were given up to the going wage, at so many hours a coin; and whatever they were
+     * given, never left with less than a day's wage in their purse (someone fed for nothing could otherwise never
+     * start buying their own). Never more than a day's work comes to (in a famine a meal, and so the going wage, can
+     * be worth far more than that).
      */
-    public static int coins(Owed o, double each, double dayHours, int most) {
+    public static int coins(Owed o, double each, long purse, double dayHours, int most) {
         if (each <= 0) return 0;
-        double hours = Math.min(dayHours, Math.max(0, o.going() - o.meals()));
+        double hours = Math.min(dayHours, Math.max(0, Math.max(o.going() - o.meals(), o.going() - purse * each)));
         return (int) Math.min(most, Math.ceil(hours / each - 1e-9));
     }
 
@@ -138,7 +145,7 @@ public final class PayModule {
         List<Trace.Pay> pays = new ArrayList<>();
         List<Owed> owed = new ArrayList<>();
         for (V v : villagers) {
-            owed.add(owed(perDay(p.workHours(v), p.farmWorked(v), p.studyWorked(v), r.hunger()), mv, p.pay(v).valueMade(), p.meals(v), r));
+            owed.add(owed(perDay(p.workHours(v), p.farmWorked(v), p.studyWorked(v), r.hunger()), mv, p.pay(v).valueMade(), p.meals(v), p.given(v), r));
         }
         List<List<Due>> dues = dues(p, villagers, owed);
         for (int i = 0; i < villagers.size(); i++) {
