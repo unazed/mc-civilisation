@@ -112,7 +112,8 @@ The problem line also says when its herder can't get in, or there's no bucket in
   (`Pens.cull`), into the herder's hands (room for five wanted) and hauled; the pen's goods list
   the meat of a kind once it has a number.
 
-## To come
+## Not wanted
 
-- The worked or automatic switch moves from the tar still's own table into `WorkedScreen` when the
-  pen wants it.
+- A worked or automatic switch (the owner, 2026-12-22): automatic means a machine's outputs gather in an
+  output hatch to be piped on to another machine, not hauled to stock. A pen is early game and feeds
+  nothing by pipe, so it has none; its herder hauls.
