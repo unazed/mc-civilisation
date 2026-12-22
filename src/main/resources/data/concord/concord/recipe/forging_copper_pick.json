@@ -1,0 +1,23 @@
+{
+  "machine": "concord:smiths_anvil",
+  "inputs": [
+    {
+      "item": "concord:copper_billet",
+      "count": 3
+    },
+    {
+      "item": "minecraft:stick",
+      "count": 2
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:copper_pick",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "worker",
+    "amount": 0.15
+  }
+}

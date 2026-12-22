@@ -235,6 +235,43 @@ public final class WorkshopTests {
         }).then(() -> y.log("fried: %d steak", y.stocked(Items.COOKED_BEEF))));
     }
 
+    // ---- the smithy ----
+
+    /**
+     * A forge on a burning firebox and a smith's anvil in the workshop, three copper ingots and two
+     * sticks stocked: the copper is fetched and heated on the forge, the billets and sticks taken to the
+     * anvil, a pickaxe hammered out by hand and carried back.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_smithy", timeoutTicks = 8200)
+    public static void aWorkshopForgesACopperPickaxe(GameTestHelper helper) {
+        Shop w = shop(helper, true, "shop smithy, body", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos anvil = new BlockPos(12, 0, 3);
+        dev.concord.block.FireboxBlockEntity fire = Build.firebox(helper, QUERN, Items.CHARCOAL, 48);
+        helper.setBlock(QUERN.above(), ConcordRegistry.FORGE.get());
+        helper.setBlock(anvil, ConcordRegistry.SMITHS_ANVIL.get());
+        Workshops.changed();
+        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(anvil), "concord:forging_copper_pick");
+        net.minecraft.world.item.Item pick = ConcordRegistry.COPPER_PICK.get();
+        y.stock(Items.COPPER_INGOT, 3);
+        y.stock(Items.STICK, 2);
+        dev.concord.block.ForgeBlockEntity forge = helper.getBlockEntity(QUERN.above());
+        long[] first = {-1};
+        long began = y.level.getGameTime();
+        y.run(until("forged and stocked", 8000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            if (first[0] < 0 && forge.holds().getOrDefault("concord:copper_billet", 0) > 0) first[0] = y.level.getGameTime() - began;
+            boolean done = y.stocked(pick) == 1 && y.stocked(Items.COPPER_INGOT) == 0 && y.hands(w.v()).carriedCount() == 0;
+            return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d ingots %d sticks %d picks, forge %s at %.0f °C, fire %.0f °C, anvil %s, fire lit %s, %s holds %s, status %s",
+                    y.stocked(Items.COPPER_INGOT), y.stocked(Items.STICK), y.stocked(pick), forge.holds(), forge.temperature() - 273.15, fire.temperature() - 273.15,
+                    dev.concord.structure.Machine.at(y.level, y.abs(anvil)).holds(),
+                    fire.getBlockState().getValue(dev.concord.block.FireboxBlock.LIT), w.v().name(), y.hands(w.v()).carried(), Workshops.status(w.v().id()));
+        }).then(() -> y.log("forged: %d pickaxe after %d ticks (the first billet after %d), forge at %.0f °C, fire %.0f °C", y.stocked(pick), y.level.getGameTime() - began, first[0],
+                forge.temperature() - 273.15, fire.temperature() - 273.15)));
+    }
+
     // ---- water by the pail ----
 
     /**

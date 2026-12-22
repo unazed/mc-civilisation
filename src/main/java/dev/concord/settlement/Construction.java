@@ -75,6 +75,8 @@ public final class Construction {
             new Recipe("concord:quern", List.of(new Cost("minecraft:cobblestone", 4), new Cost("minecraft:stick", 2))),
             new Recipe("concord:kneading_trough", List.of(new Cost("#minecraft:planks", 5), new Cost("#minecraft:logs", 1))),
             new Recipe("concord:oven", List.of(new Cost("minecraft:bricks", 4), new Cost("minecraft:iron_ingot", 2))),
+            new Recipe("concord:forge", List.of(new Cost("minecraft:bricks", 6), new Cost("minecraft:clay_ball", 4))),
+            new Recipe("concord:smiths_anvil", List.of(new Cost("minecraft:iron_ingot", 4), new Cost("#minecraft:logs", 1))),
             new Recipe("concord:firebox", List.of(new Cost("minecraft:bricks", 6), new Cost("minecraft:furnace", 1),
                     new Cost("minecraft:iron_bars", 2))),
             new Recipe("concord:mine", List.of(new Cost("#minecraft:logs", 4), new Cost("minecraft:ladder", 8),
@@ -203,7 +205,7 @@ public final class Construction {
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
             "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:pen", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:shaft_furnace", "concord:tuyere", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:tar_still", "concord:still_worm", "concord:still_receiver", "concord:pitch_bay", "concord:granary", "concord:workshop", "concord:mine"),
-            "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery", "concord:washing_table"),
+            "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery", "concord:washing_table", "concord:forge", "concord:smiths_anvil"),
             "heat", List.of("concord:firebox", "concord:gas_burner", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),
             "metals", List.of("concord:pig_iron", "concord:wrought_iron", "concord:lead_ingot"),

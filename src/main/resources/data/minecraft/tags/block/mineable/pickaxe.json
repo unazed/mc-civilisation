@@ -69,6 +69,8 @@
     "concord:copper_pipe_25",
     "concord:copper_pipe_40",
     "concord:copper_pipe_50",
-    "concord:pipe_reducer"
+    "concord:pipe_reducer",
+    "concord:forge",
+    "concord:smiths_anvil"
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/smiths_anvil"
+    },
+    "facing=east": {
+      "model": "concord:block/smiths_anvil",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/smiths_anvil",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "concord:block/smiths_anvil",
+      "y": 270
+    }
+  }
+}

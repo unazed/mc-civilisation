@@ -33,7 +33,7 @@ anything); with none its people work at the rate they always did, so a tool only
   to whatever the kind's `Freight` says, so no kind's Freight names a tool. It wants one for each
   worker without.
 - Copper's are made at the Workbench (Tools group) once Smelting is researched, from copper ingots
-  and sticks.
+  and sticks, or by a workshop with a forge and a smith's anvil (workshops.md: the smithy).
 - Game test: `MineTests.aMineDrawsItsMinerAPickFromTheStockpile`.
 
 ## On the screens (the owner's yes, 2026-12-22)

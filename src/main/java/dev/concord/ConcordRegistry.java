@@ -540,6 +540,23 @@ public final class ConcordRegistry {
             () -> new dev.concord.block.FluePortBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED).strength(2.0f, 6.0f).sound(SoundType.STONE)));
 
+    /** A forge: a brick hearth on a firebox, where metal is brought to a working heat. */
+    public static final DeferredBlock<dev.concord.block.ForgeBlock> FORGE = BLOCKS.register("forge",
+            () -> new dev.concord.block.ForgeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.0f, 6.0f)
+                    .sound(SoundType.STONE)
+                    .requiresCorrectToolForDrops()
+                    .lightLevel(s -> s.getValue(dev.concord.block.ForgeBlock.LIT) ? 11 : 0)));
+    /** A smith's anvil: hot metal hammered into tools by hand. */
+    public static final DeferredBlock<dev.concord.block.SmithsAnvilBlock> SMITHS_ANVIL = BLOCKS.register("smiths_anvil",
+            () -> new dev.concord.block.SmithsAnvilBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(4.0f, 12.0f)
+                    .sound(SoundType.ANVIL)
+                    .requiresCorrectToolForDrops()
+                    .noOcclusion()));
+
     public static final DeferredBlock<dev.concord.block.OvenBlock> OVEN = BLOCKS.register("oven",
             () -> new dev.concord.block.OvenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
@@ -622,6 +639,10 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> QUERN_ITEM = ITEMS.registerSimpleBlockItem("quern", QUERN);
 
     public static final DeferredItem<BlockItem> OVEN_ITEM = ITEMS.registerSimpleBlockItem("oven", OVEN);
+    public static final DeferredItem<BlockItem> FORGE_ITEM = ITEMS.registerSimpleBlockItem("forge", FORGE);
+    public static final DeferredItem<BlockItem> SMITHS_ANVIL_ITEM = ITEMS.registerSimpleBlockItem("smiths_anvil", SMITHS_ANVIL);
+    /** Copper brought to a working heat on a forge, for the anvil. */
+    public static final DeferredItem<Item> COPPER_BILLET = ITEMS.register("copper_billet", () -> new Item(new Item.Properties()));
     public static final DeferredItem<BlockItem> KNEADING_TROUGH_ITEM = ITEMS.registerSimpleBlockItem("kneading_trough", KNEADING_TROUGH);
 
     public static final DeferredItem<BlockItem> STAMP_BATTERY_ITEM = ITEMS.registerSimpleBlockItem("stamp_battery", STAMP_BATTERY);
@@ -818,6 +839,9 @@ public final class ConcordRegistry {
                         out.accept(QUERN_ITEM);
                         out.accept(KNEADING_TROUGH_ITEM);
                         out.accept(OVEN_ITEM);
+                        out.accept(FORGE_ITEM);
+                        out.accept(SMITHS_ANVIL_ITEM);
+                        out.accept(COPPER_BILLET);
                         out.accept(STAMP_BATTERY_ITEM);
                         out.accept(WASHING_TABLE_ITEM);
                         out.accept(FIREBOX_ITEM);
@@ -1043,6 +1067,15 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.QuernBlockEntity>> QUERN_ENTITY =
             BLOCK_ENTITIES.register("quern", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.QuernBlockEntity::new, QUERN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.ForgeBlockEntity>> FORGE_ENTITY =
+            BLOCK_ENTITIES.register("forge", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.ForgeBlockEntity::new, FORGE.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.SmithsAnvilBlockEntity>> SMITHS_ANVIL_ENTITY =
+            BLOCK_ENTITIES.register("smiths_anvil", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.SmithsAnvilBlockEntity::new, SMITHS_ANVIL.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.KneadingTroughBlockEntity>> KNEADING_TROUGH_ENTITY =

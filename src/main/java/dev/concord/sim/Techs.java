@@ -163,7 +163,8 @@ public final class Techs {
     /** Smelting: the shaft furnace, ore and charcoal burnt together in a brick shaft for their copper (after the clamp, and ore from Mining). */
     public static final Tech SMELTING = new Tech("smelting", List.of("charcoal_burning", "mining"), 200,
             List.of(new Sample("concord:malachite", 8), new Sample("minecraft:charcoal", 8)),
-            List.of("concord:shaft_furnace", "concord:tuyere", "concord:copper_pick", "concord:copper_felling_axe", "concord:copper_hoe"));
+            List.of("concord:shaft_furnace", "concord:tuyere", "concord:copper_pick", "concord:copper_felling_axe", "concord:copper_hoe",
+                    "concord:forge", "concord:smiths_anvil"));
 
     /** Charcoal kilns: a brick chamber burnt through its vents, its heat held by its burner (beehive kilns, after the clamp). */
     public static final Tech KILNS = new Tech("charcoal_kilns", List.of("charcoal_burning"), 200,

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "front": "concord:block/forge_front",
+    "side": "concord:block/forge_side",
+    "top": "concord:block/forge_top",
+    "bottom": "concord:block/forge_bottom"
+  }
+}

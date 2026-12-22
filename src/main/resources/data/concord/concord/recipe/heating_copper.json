@@ -1,0 +1,20 @@
+{
+  "machine": "concord:forge",
+  "inputs": [
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:copper_billet",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "heat",
+    "amount": 150000,
+    "temperature": 400
+  }
+}

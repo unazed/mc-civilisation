@@ -59,6 +59,18 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   underneath. A pipe set against one opens toward it (`PipeBlock.joins`). And `Machine.dry()` is how
   the workshop hears of it. The workshop screen's problems say so ("dry"). Its own screen shows its water in a `FluidTray`
   (data 1 to 3: held, a batch's and the most it holds, mL), the batch marked, outlined red when short of one.
+- The smithy (2026-12-22) is a workshop with a forge and a smith's anvil, no kind of its own. The
+  forge (`ForgeBlockEntity`, on a firebox as an oven is) brings metal to a working heat: one item in,
+  one out, by the item in its slot (`heating_copper.json`: a copper ingot to a copper billet, 150 kJ
+  at 400 °C, copper's annealing heat, softened from a red heat so a bare firebox does). Its open
+  hearth lets 60 W/K through and has little mass (8 kJ/K), so it follows its fire some 150 K behind:
+  a bare firebox lit cold is four to five minutes bringing it to 400 °C, a billet then about twenty
+  seconds. The anvil (`SmithsAnvilBlockEntity`) is a hand machine (trains smithing): up to two
+  things in, each in its own slot in the recipe's order, one out (`forging_copper_*.json`: 3 billets
+  and 2 sticks to a pickaxe or an axe, 2 and 2 to a hoe, 0.15 h). Its recipes share their inputs, so
+  the workshop's pick tells it which (`Machine.recipe`); it makes one tool and waits for it to be
+  taken (a tool doesn't stack). Neither has a screen of its own yet. Game test:
+  `WorkshopTests.aWorkshopForgesACopperPickaxe`.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
   things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.

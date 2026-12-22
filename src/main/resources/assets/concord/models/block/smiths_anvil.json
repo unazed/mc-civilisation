@@ -1,0 +1,86 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "concord:block/smiths_anvil_iron",
+    "side": "concord:block/smiths_anvil_side",
+    "end": "concord:block/smiths_anvil_end",
+    "top": "concord:block/smiths_anvil_top",
+    "stump": "concord:block/smiths_anvil_stump",
+    "iron": "concord:block/smiths_anvil_iron"
+  },
+  "elements": [
+    {
+      "__comment": "the stump",
+      "from": [3, 0, 3],
+      "to": [13, 8, 13],
+      "faces": {
+        "north": {"uv": [13, 8, 3, 16], "texture": "#side"},
+        "south": {"uv": [3, 8, 13, 16], "texture": "#side"},
+        "west": {"uv": [3, 8, 13, 16], "texture": "#end"},
+        "east": {"uv": [3, 8, 13, 16], "texture": "#end"},
+        "up": {"uv": [3, 3, 13, 13], "texture": "#stump"},
+        "down": {"uv": [3, 3, 13, 13], "texture": "#stump", "cullface": "down"}
+      }
+    },
+    {
+      "__comment": "the foot",
+      "from": [4, 8, 5],
+      "to": [12, 10, 11],
+      "faces": {
+        "north": {"uv": [12, 6, 4, 8], "texture": "#side"},
+        "south": {"uv": [4, 6, 12, 8], "texture": "#side"},
+        "west": {"uv": [5, 6, 11, 8], "texture": "#end"},
+        "east": {"uv": [5, 6, 11, 8], "texture": "#end"},
+        "up": {"uv": [4, 5, 12, 11], "texture": "#iron"}
+      }
+    },
+    {
+      "__comment": "the waist",
+      "from": [5, 10, 6],
+      "to": [11, 12, 10],
+      "faces": {
+        "north": {"uv": [11, 4, 5, 6], "texture": "#side"},
+        "south": {"uv": [5, 4, 11, 6], "texture": "#side"},
+        "west": {"uv": [6, 4, 10, 6], "texture": "#end"},
+        "east": {"uv": [6, 4, 10, 6], "texture": "#end"}
+      }
+    },
+    {
+      "__comment": "the face, the heel overhanging west",
+      "from": [0, 12, 4],
+      "to": [11, 14, 12],
+      "faces": {
+        "north": {"uv": [11, 2, 0, 4], "texture": "#side"},
+        "south": {"uv": [0, 2, 11, 4], "texture": "#side"},
+        "west": {"uv": [4, 2, 12, 4], "texture": "#end"},
+        "east": {"uv": [4, 2, 12, 4], "texture": "#end"},
+        "up": {"uv": [0, 4, 11, 12], "texture": "#top"},
+        "down": {"uv": [0, 4, 11, 12], "texture": "#iron"}
+      }
+    },
+    {
+      "__comment": "the horn",
+      "from": [11, 12.5, 5.5],
+      "to": [14, 14, 10.5],
+      "faces": {
+        "north": {"uv": [14, 2, 11, 3.5], "texture": "#side"},
+        "south": {"uv": [11, 2, 14, 3.5], "texture": "#side"},
+        "east": {"uv": [5.5, 2, 10.5, 3.5], "texture": "#end"},
+        "up": {"uv": [11, 5.5, 14, 10.5], "texture": "#top"},
+        "down": {"uv": [11, 5.5, 14, 10.5], "texture": "#iron"}
+      }
+    },
+    {
+      "__comment": "the horn's tip",
+      "from": [14, 13, 7],
+      "to": [16, 14, 9],
+      "faces": {
+        "north": {"uv": [16, 2, 14, 3], "texture": "#side"},
+        "south": {"uv": [14, 2, 16, 3], "texture": "#side"},
+        "east": {"uv": [7, 2, 9, 3], "texture": "#end"},
+        "up": {"uv": [14, 7, 16, 9], "texture": "#top"},
+        "down": {"uv": [14, 7, 16, 9], "texture": "#iron"}
+      }
+    }
+  ]
+}

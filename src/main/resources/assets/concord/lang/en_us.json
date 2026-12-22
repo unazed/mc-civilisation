@@ -2464,6 +2464,7 @@
   "concord.timetable.kind.furnace": "furnace",
   "concord.screen.timetables.tip.window.furnace": "Furnaces can be worked %s",
   "concord.profession.smelter": "Smelter",
+  "concord.work.smithing": "Smithing",
   "concord.work.smelting": "Smelting",
   "concord.smelter.tapping": "tapping the furnace",
   "concord.smelter.blowing": "working the blower",
@@ -2545,5 +2546,8 @@
   "concord.screen.tools.rate": "Rate",
   "concord.screen.tools.stock": "In stock",
   "concord.screen.tools.none": "No tools of its sort in the stockpiles it draws from",
-  "concord.screen.tools.tip": "The quickest allowed is taken first. One enchanted or named is never taken"
+  "concord.screen.tools.tip": "The quickest allowed is taken first. One enchanted or named is never taken",
+  "block.concord.forge": "Forge",
+  "block.concord.smiths_anvil": "Smith's Anvil",
+  "item.concord.copper_billet": "Copper Billet"
 }

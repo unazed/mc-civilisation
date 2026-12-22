@@ -402,6 +402,34 @@ changed into `src/main/resources/assets/concord/textures`.
   folder of vanilla's item textures (unpacked from the resources jar in `build/moddev/artifacts`, outside the
   repo), the sheet `_tools.png` puts each between vanilla's stone and iron one at 8x, and all nine in inventory
   rows at 2x on three grounds and at 1x.
+- `tools/textures/smithy.py`: the forge, the smith's anvil and the copper billet, with their models, blockstates
+  and item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
+  - The forge is a machine, not a controller: the oven's brick (`blocks.oven_bricks`, so it runs on from the
+    firebox under it), an `orientable_with_bottom` turned and lit as the oven is (`forge`, `forge_on`).
+    `forge_front` has a wide low arch (columns 2 to 13, rows 4 to 13, `MOUTH`) over a stone sill, a heap of
+    charcoal in it (`HEAP`), soot above; `forge_top` a rim of eight bricks laid as a pinwheel round a sunk
+    10 x 10 bed of charcoal lumps (a Voronoi: each lit on its top left shoulder, dark gaps); `forge_side` the
+    bond sooted along the top, `forge_bottom` the bond a tone down. Lit, `forge_front_on` and `forge_top_on`
+    are six frame strips at the oven's pace (their `.mcmeta` written too): the gaps and most lumps glow in
+    blocks.py's flame, hottest in the middle, a few lumps black, the bricks round the mouth warmed; the flicker
+    is a sine that comes round in the six frames.
+  - The anvil is a model of six boxes, built for `facing=north` with its long axis along x, the heel west and
+    the horn east; the blockstate turns it by y, so it lies across the facing as `SmithsAnvilBlock`'s shapes
+    do. A stump [3, 0, 3] to [13, 8, 13]; a foot [4, 8, 5] to [12, 10, 11]; a waist [5, 10, 6] to [11, 12, 10];
+    the face [0, 12, 4] to [11, 14, 12]; the horn in two steps out to x 16, its top flush with the face. Faces
+    read their textures by where they sit: `smiths_anvil_side` (from the south, x across, rows heights; the
+    north faces read it backwards so u stays x), `_end` (west and east, alike), `_top` (from above: the face
+    rubbed bright where the hammer lands, a 2 x 2 hardy hole by the heel, the horn greyer), `_stump` (the
+    stump's cut top and foot: rings, a check), `_iron` (plain, for undersides and the foot's top). The iron is
+    pump.py's a step darker (`DARKIRON`), the bark blocks.py's DARKWOOD, the cut its WOOD. No transparency, so
+    no render type. The item is the block model as it is.
+  - `copper_billet` is pipes.py's ingot made longer and slimmer in tools.py's copper, the far (right) end at
+    working heat: dull red, then red, then yellow on the end face, the outline going dark red with it.
+  - `check()` asserts nothing is green, the block textures have no holes, the lit strips move and differ from
+    the cold faces, every blockstate and model names something written, the anvil stays inside Java's shape
+    and every uv in its texture, and the billet keeps clear of the slot's edge. The sheet `_smithy.png` has
+    the forge's faces and cubes cold and lit, the same on a firebox with three frames of each strip, the
+    anvil's textures and its model traced four ways, and the billet beside the lead and wrought iron icons.
 - `tools/textures/solar_still.py`: the solar still and the salt, with the still's model, blockstate and both
   item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
   - The still is a basin still, the block's footprint and 10 px tall, with no facing: a pan of oak boards

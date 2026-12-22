@@ -36,7 +36,9 @@ public final class Works {
     public static final Work HERDING = new Work("herding", true);
     /** Smelting: charging a furnace, working its blower, tapping it. */
     public static final Work SMELTING = new Work("smelting", true);
-    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING, HERDING, SMELTING);
+    /** Smithing: hammering hot metal into tools at an anvil. */
+    public static final Work SMITHING = new Work("smithing", true);
+    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING, HERDING, SMELTING, SMITHING);
 
     public static Work of(String id) {
         for (Work w : ALL) if (w.id().equals(id)) return w;

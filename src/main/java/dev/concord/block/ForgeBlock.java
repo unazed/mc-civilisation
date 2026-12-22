@@ -1,0 +1,87 @@
+package dev.concord.block;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+
+/**
+ * A Forge: a brick hearth set on a firebox, where metal is brought to a working heat for the anvil
+ * (ForgeBlockEntity). Inside a Workshop's working space, or lining it, it's one of the workshop's
+ * machines, filled and emptied by its workers. Its own screen isn't built yet (it wants the owner's yes).
+ */
+public class ForgeBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
+    public static final MapCodec<ForgeBlock> CODEC = simpleCodec(ForgeBlock::new);
+
+    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** Heating metal right now: the hearth glows and gives off light. */
+    public static final BooleanProperty LIT = BlockStateProperties.LIT;
+
+    public ForgeBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(LIT, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, LIT);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    public MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        dev.concord.settlement.Workshops.changed();
+        if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) {
+            boolean in = dev.concord.settlement.Workshops.stationOf(sl, pos) != null;
+            player.sendSystemMessage(Component.translatable(in ? "concord.station.placed" : "concord.station.outside", Component.translatable("block.concord.forge")));
+        }
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new ForgeBlockEntity(pos, state);
+    }
+
+    /** Broken: what it held falls out. */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+            net.minecraft.world.Containers.dropContents(level, pos, machine.contents());
+        }
+        if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+}
