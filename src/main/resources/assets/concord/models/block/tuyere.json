@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "minecraft:block/bricks",
+    "north": "concord:block/tuyere_front",
+    "south": "concord:block/tuyere_back",
+    "east": "minecraft:block/bricks",
+    "west": "minecraft:block/bricks",
+    "up": "minecraft:block/bricks",
+    "down": "minecraft:block/bricks"
+  }
+}

@@ -1,0 +1,70 @@
+# Smelting
+
+`sim/Smelting` (pure, tested: the smelt), `settlement/Smelters`, `settlement/SmelterWork`,
+`block/ShaftFurnaceBlock` (the top, the controller), `block/ShaftFurnaceBlockEntity` (the smelt as a
+heat body), `block/TuyereBlock`. The owner's design, 2026-12-22: copper first (tech Smelting:
+Charcoal Burning and Mining, in Hand and Hearth). Raw malachite smelts; crushed and washed it gives
+more (the owner's call).
+
+## The furnace
+
+- Built: a top on a shaft one block across and 2 to 4 high inside (`Smelting.LOWEST`, `HIGHEST`;
+  the flood is a kiln's, `Kiln.scan`, and `Smelters.shaft` holds it to a straight column), walled in
+  masonry (`concord:masonry`, as a kiln) on any floor that won't burn; a flue on the top; a tuyere at
+  the foot of a wall, facing out (set facing whoever places it, turned with the wrench). A gap or a
+  wall that isn't masonry is "open"; anything wider or taller is "no shaft".
+- Its charge is in the top's block entity, not blocks in the shaft: ore by item id and charcoal,
+  8 ore a cell (`PER_CELL`: a three-high shaft holds 24). Ore or charcoal used on the top charges it
+  by hand; flint and steel or a torch lights whatever's in it. Breaking the top drops what isn't lit.
+- In the flue network the top is where a firebox would be (`heat/FlueFire`): its tuyeres the inlet
+  (`TUYERE_LOSS`, twenty kiln vents' loss each: a hand's width; plugged when it isn't burning), the
+  hot shaft a push of its own (`Kiln.draught`), no mouth. Capped for 30 s it goes out.
+- A blower set against a tuyere's face (its `FACING` toward it) adds its push (`blown`, spread over
+  the tuyeres). Off a shaft it's `BlowerBlockEntity.pascals`; with none, its smelter's hand while
+  they're at it: `HAND_PA × Smelting.STROKE` (0.6 of a full crank, kept up). The blower's load on
+  its shaft is by the furnace's air (`BlowerBlockEntity.furnace`).
+- Tapped at the tuyere with an empty hand once it's done: copper ingots and slag. Part ingots and
+  part slag are kept for the next tapping; charcoal not burnt stays in for the next charge.
+
+## The smelt (`Smelting.Burn`)
+
+- The air burns charcoal (25 MJ/kg: short of air on purpose, part of it only to carbon monoxide);
+  while there's charcoal the ore is reduced, a share a second rising with heat (1/600 at 1000 °C,
+  E/R 9000, nothing under 500 °C), taking 0.9 MJ a kg of ore.
+- What's reduced only gets to the hearth as the slag lets it down: 30% of it under 950 °C (beads
+  picked out), all of it by 1175 °C (`runs`; the temperature is the shaft's as a whole, and before
+  the tuyere it's hotter, which is why that's under copper's 1085 °C). Copper reduced cool runs down
+  once the shaft's hot enough. The slag keeps 0.04 kg a kg of rock melted.
+- Malachite as mined is half copper (softened), copper concentrate three quarters.
+- The heat body is the charge and the shaft's gas; its walls a body beside it (`WALL_HEAT` 4 kJ/K a
+  face, `WALL_LINK` 50 W/K, `WALL_LOSS` 4.5 W/K: softened, as an oven's). Its temperature settles
+  where the air's heat meets what the gas and walls take, so it's the draught that sets it, and a
+  furnace kept going is hotter and cheaper than its first charge.
+- Done when 97% is reduced, or its charcoal's gone (short: what was reduced is all it gives, the
+  rest of the ore is slag).
+- Where the numbers sit (24 malachite, a three-high shaft; `SmeltingTest`'s stand-in under 4 m of
+  flue, third charge): its own draught 1000 °C, 4 ingots (41%), 12 charcoal, 0.6 days; a smelter's
+  hand at a blower 1070 °C, 7 ingots; a shaft blower at 60 rpm 1125 °C, 9; at 240 Pa 1180 °C, 11;
+  washed ore off a shaft 14. A first cold charge takes about twice the charcoal and time. The game
+  test (3 flues, cold, on its draught): 922 °C at most, 3 ingots and 10 slag after 1873 s, 27
+  charcoal burnt.
+- The usual charge is 1.5 charcoal to an ore (`Smelting.Setting`, kept in `ConcordData.Kept.smelter`:
+  the ratio and "keep it going"; nothing sets them until it has a screen).
+
+## The smelter (`Professions.SMELTER`, any hour, heavy; skill `Works.SMELTING`)
+
+`SmelterWork`'s duties, in order: tap it when it's done and their hands have room; haul; stop for
+what's wrong with how it's built; work the blower while it burns, if one's there with no shaft to it
+(`Smelters.watch`: the furnace is tended for a while, as a kiln is); wait while it smelts; charge it
+from the stockpiles it draws from, 16 at a go, the richest ore first, then charcoal for what's in
+it; light it once it holds a full charge of ore, or half of one with no more in stock.
+
+## Ore dressing
+
+Malachite is a crushable (`crushing_malachite.json`, the stamp battery) and crushed malachite washes
+to 0.8 of a copper concentrate (`washing_malachite.json`, `_powered`), as cassiterite does.
+
+## To come
+
+Its screen (not built: wants the owner's yes on the layout). Chalcopyrite, roasted first. A use for
+slag. Other metals.

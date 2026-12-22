@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/tuyere"
+    },
+    "facing=east": {
+      "model": "concord:block/tuyere",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/tuyere",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "concord:block/tuyere",
+      "y": 270
+    }
+  }
+}

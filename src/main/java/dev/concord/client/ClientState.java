@@ -97,6 +97,7 @@ public final class ClientState {
         if (!at.getNamespace().equals(dev.concord.Concord.MODID)) return true;
         String path = at.getPath(), from = dev.concord.ConcordRegistry.CRUSHED_FROM.get(path);
         if (path.equals("tin_concentrate")) from = "cassiterite";
+        if (path.equals("copper_concentrate")) from = "malachite";
         if (from == null && !dev.concord.ConcordRegistry.MINERAL_IDS.contains(path)) return true;
         Double done = LORE.get(dev.concord.Concord.MODID + ":" + (from == null ? path : from));
         return done != null && done >= dev.concord.sim.mining.Lore.COST;

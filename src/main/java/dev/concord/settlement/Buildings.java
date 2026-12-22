@@ -111,5 +111,6 @@ public final class Buildings {
     static final KindRules.Standing CLAMP = (level, data, s, c, homes) -> status("clamp_" + Clamps.state(level, data, c), Clamps.problem(level, data, c).isEmpty());
     static final KindRules.Standing KILN = (level, data, s, c, homes) -> status("kiln_" + Kilns.state(level, data, c), Kilns.problem(level, data, c).isEmpty());
     static final KindRules.Standing BEEHIVE = (level, data, s, c, homes) -> status("beehive_" + Beehives.state(level, data, c), Beehives.problem(level, data, c).isEmpty());
+    static final KindRules.Standing FURNACE = (level, data, s, c, homes) -> status("furnace_" + Smelters.state(level, data, c), Smelters.problem(level, data, c).isEmpty());
     static final KindRules.Standing STILL = (level, data, s, c, homes) -> status("still_" + TarStills.state(level, c), TarStills.problem(level, data, c).isEmpty());
 }

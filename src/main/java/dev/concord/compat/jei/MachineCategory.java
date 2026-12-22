@@ -150,6 +150,12 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
         double dry = 10 * 5 * 0.7; // Kilns' log: 5 kg, three tenths of it water
         out.add(new Page("concord:kiln_crown", List.of(items(logs, 10)),
                 List.of(items(charcoal, Math.round(dry * Kiln.yield(Kiln.DEFAULT_C + 273.15) / Kiln.CHARCOAL_KG))), List.of(line("at", Kiln.DEFAULT_C))));
+        // A three-high furnace's charge of raw ore, on its own draught.
+        int ore = dev.concord.sim.Smelting.holds(3);
+        double[] smelt = dev.concord.sim.Smelting.gives(dev.concord.sim.Smelting.MALACHITE, ore * dev.concord.sim.Smelting.ORE_KG, dev.concord.sim.Smelting.ON_DRAUGHT);
+        out.add(new Page("concord:shaft_furnace", List.of(items("concord:malachite", ore), items(charcoal, Math.ceil(ore * dev.concord.sim.Smelting.USUAL))),
+                List.of(items("minecraft:copper_ingot", Math.floor(smelt[0] / dev.concord.sim.Smelting.INGOT_KG)), items("concord:slag", Math.floor(smelt[1] / dev.concord.sim.Smelting.SLAG_KG))),
+                List.of(line("at", Math.round(dev.concord.sim.Smelting.ON_DRAUGHT - 273.15)))));
         int charge = Coking.FULL;
         double[] y = Coking.yields(charge * Coking.COAL_KG, false);
         long cokes = Math.round(y[0] / Coking.COKE_KG);

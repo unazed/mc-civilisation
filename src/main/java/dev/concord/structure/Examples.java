@@ -139,6 +139,7 @@ public final class Examples {
         out.add(clamp());
         out.add(kiln(3, 2));
         out.add(kiln(5, 3));
+        out.add(furnace());
         out.add(beehive(3));
         out.add(beehive(5));
         out.add(byProductOven());
@@ -227,6 +228,21 @@ public final class Examples {
             dev.concord.settlement.Kilns.forget(level, at);
             String st = dev.concord.settlement.Kilns.state(level, data(level), at);
             return st.equals("ready") ? null : st;
+        });
+    }
+
+    /** A shaft furnace: a brick shaft one block across and three high, a tuyere at its foot, its top under a chimney. */
+    private static Example furnace() {
+        B b = new B();
+        b.shell(0, 0, 0, 2, 4, 2, Blocks.BRICKS.defaultBlockState());
+        b.set(0, 1, 1, of(ConcordRegistry.TUYERE).setValue(dev.concord.block.TuyereBlock.FACING, Direction.WEST));
+        b.set(1, 4, 1, of(ConcordRegistry.SHAFT_FURNACE));
+        chimney(b, 1, 5, 1, 3);
+        BlockPos top = b.at(1, 4, 1);
+        return b.done("furnace", "1 × 1 × 3", ConcordRegistry.SHAFT_FURNACE.get(), (level, c) -> {
+            BlockPos at = c.offset(top);
+            dev.concord.settlement.Smelters.forget(level, at);
+            return dev.concord.settlement.Smelters.problem(level, data(level), at).orElse(null);
         });
     }
 

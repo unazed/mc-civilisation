@@ -972,6 +972,8 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                                         .map(kiln -> dev.concord.settlement.Kilns.worker(level, v, kiln)))
                                 .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Beehives.of(level, data, v) : null)
                                         .map(oven -> dev.concord.settlement.Beehives.worker(level, v, oven)))
+                                .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Smelters.of(level, data, v) : null)
+                                        .map(furnace -> dev.concord.settlement.Smelters.worker(level, v, furnace)))
                                 .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.TarStills.of(level, data, v) : null)
                                         .map(still -> dev.concord.settlement.TarStills.worker(level, v, still)))
                                 .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Pens.of(level, data, v) : null)

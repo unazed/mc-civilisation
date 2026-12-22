@@ -52,6 +52,8 @@ changed into `src/main/resources/assets/concord/textures`.
   checks out to a charred bark rim. Both states of `yields` use the one model. The sheet `_charcoal.png` traces
   the stake both ways and from behind, the stack beside an oak log, a coal block, basalt and vanilla's charcoal,
   a clamp cut open round a lit stake, and a line of all of them for scale.
+- `tools/textures/smelting.py`: the shaft furnace's top (its side carries the controller's plaque; `PLAQUE = False` gives plain
+  banded brick) and the tuyere, with their models and blockstates; crushed malachite, copper concentrate and slag.
 - `tools/textures/kiln.py`: the brick charcoal kiln's crown and vent, with their models, blockstates and item
   models (written by the script into a folder that mirrors `assets/concord`, so copy them too). The kiln is walled
   in vanilla's bricks, so its brick is laid in vanilla's bond (mortar rows at 3, 7, 11, 15) in tones near vanilla's.

@@ -92,14 +92,14 @@ public abstract class WorkPlan {
     private record Trade(Supplier<WorkPlan> plan, Accrual accrue) {
     }
 
-    private static final Map<Professions.Profession, Trade> TRADES = Map.of(
-            Professions.FARMER, new Trade(FarmerWork::new, Economy::farmWork),
-            Professions.MINER, new Trade(MinerWork::new, Economy::mineWork),
-            Professions.WORKSHOP, new Trade(WorkshopWork::new, Economy::workshopWork),
-            Professions.FORESTER, new Trade(ForesterWork::new, Economy::forestWork),
-            Professions.COLLIER, new Trade(CollierWork::new, Economy::clampWork),
-            Professions.STILLMAN, new Trade(StillmanWork::new, Economy::stillWork),
-            Professions.HERDER, new Trade(HerderWork::new, Economy::penWork));
+    private static final Map<Professions.Profession, Trade> TRADES = Map.ofEntries(Map.entry(Professions.SMELTER, new Trade(SmelterWork::new, Economy::furnaceWork)),
+            Map.entry(Professions.FARMER, new Trade(FarmerWork::new, Economy::farmWork)),
+            Map.entry(Professions.MINER, new Trade(MinerWork::new, Economy::mineWork)),
+            Map.entry(Professions.WORKSHOP, new Trade(WorkshopWork::new, Economy::workshopWork)),
+            Map.entry(Professions.FORESTER, new Trade(ForesterWork::new, Economy::forestWork)),
+            Map.entry(Professions.COLLIER, new Trade(CollierWork::new, Economy::clampWork)),
+            Map.entry(Professions.STILLMAN, new Trade(StillmanWork::new, Economy::stillWork)),
+            Map.entry(Professions.HERDER, new Trade(HerderWork::new, Economy::penWork)));
 
     /** The profession worked through a plan at a place (a loaded farm, mine or workshop), or null. */
     public static Professions.Profession plannedAt(ServerLevel level, BlockPos pos) {

@@ -82,7 +82,9 @@ public class BlowerBlockEntity extends BlockEntity implements dev.concord.struct
         if (w < 0.1) return 0;
         double rpm = w * 60 / (2 * Math.PI), push = SHAFT_PA * rpm * rpm;
         FireboxBlockEntity f = firebox();
-        double volume = f != null ? f.air() / AIR_DENSITY : NOZZLE * Math.sqrt(2 * push / AIR_DENSITY);
+        ShaftFurnaceBlockEntity furnace = f != null ? null : furnace();
+        double volume = f != null ? f.air() / AIR_DENSITY : furnace != null ? furnace.air() / Math.max(1, furnace.tuyeres()) / AIR_DENSITY
+                : NOZZLE * Math.sqrt(2 * push / AIR_DENSITY);
         return push * volume / (EFFICIENCY * w);
     }
 
@@ -115,6 +117,13 @@ public class BlowerBlockEntity extends BlockEntity implements dev.concord.struct
         BlockState s = level.getBlockState(at);
         if (!s.hasProperty(FireboxBlock.FACING) || s.getValue(FireboxBlock.FACING) != facing.getOpposite()) return null;
         return level.getBlockEntity(at) instanceof FireboxBlockEntity f ? f : null;
+    }
+
+    /** The shaft furnace whose tuyere it's set against, or null. */
+    public ShaftFurnaceBlockEntity furnace() {
+        if (level == null) return null;
+        BlockPos at = worldPosition.relative(getBlockState().getValue(BlowerBlock.FACING));
+        return TuyereBlock.blower(level, at) == this ? TuyereBlock.furnace(level, at) : null;
     }
 
     /** Whether a hand's cranking is wanted: its firebox heats something short of its heat. */

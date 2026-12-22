@@ -259,6 +259,23 @@ public final class ConcordRegistry {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.STONE)));
 
+    /** A shaft furnace's top, its controller: set on its shaft, a flue over it. */
+    public static final DeferredBlock<dev.concord.block.ShaftFurnaceBlock> SHAFT_FURNACE = BLOCKS.register("shaft_furnace",
+            () -> new dev.concord.block.ShaftFurnaceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.0f, 6.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    /** A shaft furnace's tuyere: at the foot of its wall, its air in and its copper out. */
+    public static final DeferredBlock<dev.concord.block.TuyereBlock> TUYERE = BLOCKS.register("tuyere",
+            () -> new dev.concord.block.TuyereBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.0f, 6.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)));
+
     /** A beehive coke oven's top, its controller: set in the roof of its chamber, a flue over it. */
     public static final DeferredBlock<dev.concord.block.BeehiveOvenBlock> BEEHIVE_OVEN = BLOCKS.register("beehive_oven",
             () -> new dev.concord.block.BeehiveOvenBlock(BlockBehaviour.Properties.of()
@@ -586,6 +603,8 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> PEN_ITEM = ITEMS.registerSimpleBlockItem("pen", PEN);
     public static final DeferredItem<BlockItem> KILN_CROWN_ITEM = ITEMS.registerSimpleBlockItem("kiln_crown", KILN_CROWN);
     public static final DeferredItem<BlockItem> KILN_VENT_ITEM = ITEMS.registerSimpleBlockItem("kiln_vent", KILN_VENT);
+    public static final DeferredItem<BlockItem> SHAFT_FURNACE_ITEM = ITEMS.registerSimpleBlockItem("shaft_furnace", SHAFT_FURNACE);
+    public static final DeferredItem<BlockItem> TUYERE_ITEM = ITEMS.registerSimpleBlockItem("tuyere", TUYERE);
     public static final DeferredItem<BlockItem> BEEHIVE_OVEN_ITEM = ITEMS.registerSimpleBlockItem("beehive_oven", BEEHIVE_OVEN);
     public static final DeferredItem<BlockItem> BEEHIVE_DOOR_ITEM = ITEMS.registerSimpleBlockItem("beehive_door", BEEHIVE_DOOR);
     public static final DeferredItem<BlockItem> FIREBRICKS_ITEM = ITEMS.registerSimpleBlockItem("firebricks", FIREBRICKS);
@@ -713,6 +732,7 @@ public final class ConcordRegistry {
      */
     public static final java.util.Map<String, String> CRUSHED_FROM = Util.make(new java.util.LinkedHashMap<>(), m -> {
         m.put("crushed_cassiterite", "cassiterite");
+        m.put("crushed_malachite", "malachite");
         m.put("crushed_gold_ore", "gold");
         m.put("quartz_sand", "quartz");
         m.put("pumice_powder", "pumice");
@@ -725,6 +745,11 @@ public final class ConcordRegistry {
 
     /** Washed cassiterite: what a Washing Table leaves of the crushed ore, for the smelter to come. */
     public static final DeferredItem<Item> TIN_CONCENTRATE = ITEMS.register("tin_concentrate", () -> new dev.concord.item.MineralItem(new Item.Properties()));
+
+    /** Washed malachite: richer than the ore as mined, so a furnace gives more copper for it and less slag. */
+    public static final DeferredItem<Item> COPPER_CONCENTRATE = ITEMS.register("copper_concentrate", () -> new dev.concord.item.MineralItem(new Item.Properties()));
+    /** Slag: the rock a furnace melts out of its ore, and the copper it holds back. */
+    public static final DeferredItem<Item> SLAG = ITEMS.registerSimpleItem("slag");
 
     /** Salt: what a Solar Still's pan is left with, a kilogram an item. */
     public static final DeferredItem<Item> SALT = ITEMS.registerSimpleItem("salt");
@@ -777,6 +802,8 @@ public final class ConcordRegistry {
                         out.accept(CLAMP_STAKE_ITEM);
                         out.accept(KILN_CROWN_ITEM);
                         out.accept(KILN_VENT_ITEM);
+                        out.accept(SHAFT_FURNACE_ITEM);
+                        out.accept(TUYERE_ITEM);
                         out.accept(BEEHIVE_OVEN_ITEM);
                         out.accept(BEEHIVE_DOOR_ITEM);
                         out.accept(OFFTAKE_ITEM);
@@ -890,6 +917,8 @@ public final class ConcordRegistry {
                         out.accept(FIREBRICK);
                         CRUSHED.values().forEach(out::accept);
                         out.accept(TIN_CONCENTRATE);
+                        out.accept(COPPER_CONCENTRATE);
+                        out.accept(SLAG);
                         out.accept(SALT);
                     })
                     .build());
@@ -1028,6 +1057,11 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.KilnBlockEntity>> KILN_ENTITY =
             BLOCK_ENTITIES.register("kiln", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.KilnBlockEntity::new, KILN_CROWN.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.ShaftFurnaceBlockEntity>> SHAFT_FURNACE_ENTITY =
+            BLOCK_ENTITIES.register("shaft_furnace", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.ShaftFurnaceBlockEntity::new, SHAFT_FURNACE.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.BeehiveOvenBlockEntity>> BEEHIVE_OVEN_ENTITY =

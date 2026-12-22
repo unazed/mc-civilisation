@@ -247,6 +247,7 @@ public final class TickSchedule {
                 part("clamps", () -> dev.concord.settlement.Clamps.tick(level, data, s));
                 part("kilns", () -> dev.concord.settlement.Kilns.tick(level, data, s));
                 part("ovens", () -> dev.concord.settlement.Beehives.tick(level, data, s));
+                part("furnaces", () -> dev.concord.settlement.Smelters.tick(level, data, s));
                 part("pens", () -> dev.concord.settlement.Pens.tick(level, data, s));
                 part("walking", () -> Walking.tick(level, data, s));
             }

@@ -1,0 +1,378 @@
+package dev.concord.block;
+
+import dev.concord.ConcordRegistry;
+import dev.concord.heat.FlueFire;
+import dev.concord.heat.Heat;
+import dev.concord.heat.Readings;
+import dev.concord.settlement.Smelters;
+import dev.concord.sim.Kiln;
+import dev.concord.sim.Smelting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * A shaft furnace's top, and the furnace as a heat body (the owner's design, 2026-12-22): the charge
+ * and the shaft's gas at one temperature, its walls a body of their own beside it (they hold the
+ * heat from one charge to the next: sim/Smelting), losing heat only through them and with the gas up
+ * its flue. In the flue network it sits where a firebox would, as a kiln's crown does: its tuyeres
+ * the inlet, the hot shaft a push of its own, and any blower at a tuyere another. What it's charged
+ * with waits in it until it's lit; what it made waits in it until it's tapped. The rules are
+ * sim/Smelting's; its place in the world, Smelters.
+ */
+public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
+    private final Smelting.Burn burn = new Smelting.Burn();
+    private double temperature = Double.NaN, walls = Double.NaN;
+    /** The flue's last reading: air through the tuyeres (kg/s; NaN: no flue), draught (Pa), what its gas takes (W/K). */
+    private double flueAir = Double.NaN, draught, flueLoss;
+    /** How far its air goes toward what its flue draws each second (as a coke oven's). */
+    private static final double EASE = 0.4;
+    private boolean outlet;
+    private int smothered;
+    /** Burning this long with its flue capped or gone, it goes out (s). */
+    private static final int SMOTHERS = 30;
+    /** Its shaft as last looked at: wall faces, tuyeres, height, cells. */
+    private int faces, tuyeres, height, cells;
+    /** Charged and not yet lit: ore by item id, and charcoal (items). */
+    private final Map<String, Integer> ores = new LinkedHashMap<>();
+    private int charcoal;
+    /** Part of an ingot and of a slag left over from the last tapping (kg): in the next. */
+    private double copperLeft, slagLeft;
+    /** Its smelter is at its blowers until this game time. */
+    private long tendedUntil;
+    private final Readings readings = new Readings(3);
+
+    public ShaftFurnaceBlockEntity(BlockPos pos, BlockState state) {
+        super(ConcordRegistry.SHAFT_FURNACE_ENTITY.get(), pos, state);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide) {
+            Heat.add(level, worldPosition);
+            dev.concord.heat.Flues.changed(level, worldPosition);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide) Heat.remove(level, worldPosition);
+    }
+
+    public Smelting.Burn burn() {
+        return burn;
+    }
+
+    private void look() {
+        if (!(level instanceof ServerLevel sl)) return;
+        Kiln.Scan s = Smelters.scan(sl, worldPosition);
+        faces = s.faces();
+        tuyeres = s.vents();
+        height = s.height();
+        cells = Smelters.shaft(s) ? s.cells() : 0;
+    }
+
+    // ---- its charge ----
+
+    /** Ore charged and not yet lit, by item id. */
+    public Map<String, Integer> ores() {
+        return java.util.Collections.unmodifiableMap(ores);
+    }
+
+    public int ore() {
+        int n = 0;
+        for (int c : ores.values()) n += c;
+        return n;
+    }
+
+    public int charcoal() {
+        return charcoal;
+    }
+
+    /** Ore its shaft holds (items). */
+    public int holds() {
+        look();
+        return Smelting.holds(cells);
+    }
+
+    /** Puts ore in while it isn't lit: how many went in. */
+    public int addOre(String id, int count) {
+        if (burn.phase == Smelting.Phase.BURNING || burn.phase == Smelting.Phase.DONE || Smelting.ore(id) == null) return 0;
+        int in = Math.max(0, Math.min(count, holds() - ore()));
+        if (in > 0) {
+            ores.merge(id, in, Integer::sum);
+            setChanged();
+        }
+        return in;
+    }
+
+    /** Puts charcoal in, up to so many in all: how many went in. */
+    public int addCharcoal(int count, int upTo) {
+        int in = Math.max(0, Math.min(count, upTo - charcoal));
+        if (in > 0) {
+            charcoal += in;
+            setChanged();
+        }
+        return in;
+    }
+
+    /** Lit with what it holds (gone out, it carries on with what it had, and what's been put in since stays for the next). */
+    public void lit() {
+        if (burn.phase != Smelting.Phase.OUT) {
+            double kg = 0, copper = 0;
+            for (Map.Entry<String, Integer> e : ores.entrySet()) {
+                Smelting.Ore o = Smelting.ore(e.getKey());
+                kg += e.getValue() * Smelting.ORE_KG;
+                copper += e.getValue() * Smelting.ORE_KG * (o == null ? 0 : o.copper());
+            }
+            burn.light(kg, copper, charcoal);
+            ores.clear();
+            charcoal = 0;
+        } else {
+            burn.light(0, 0, 0);
+        }
+        setChanged();
+    }
+
+    /** What tapping it now would give: ingots and slag (items), with what was left from the last. */
+    public int[] tapped() {
+        double copper = burn.copper() + copperLeft, slag = burn.slagKg() + burn.ore0 * (1 - burn.reduced) + slagLeft;
+        return new int[]{(int) Math.floor(copper / Smelting.INGOT_KG + 1e-9), (int) Math.floor(slag / Smelting.SLAG_KG + 1e-9)};
+    }
+
+    /** Tapped and raked out: the ingots and slag it gives. Charcoal not burnt stays in for the next charge. */
+    public int[] tap() {
+        if (burn.phase != Smelting.Phase.DONE) return new int[]{0, 0};
+        int[] out = tapped();
+        copperLeft = burn.copper() + copperLeft - out[0] * Smelting.INGOT_KG;
+        slagLeft = burn.slagKg() + burn.ore0 * (1 - burn.reduced) + slagLeft - out[1] * Smelting.SLAG_KG;
+        charcoal += burn.unburnt();
+        burn.emptied();
+        setChanged();
+        return out;
+    }
+
+    /** Its smelter works its blowers for so long. */
+    public void tend(long ticks) {
+        if (level != null) tendedUntil = Math.max(tendedUntil, level.getGameTime() + ticks);
+    }
+
+    public boolean tended() {
+        return level != null && level.getGameTime() < tendedUntil;
+    }
+
+    // ---- its flue and air ----
+
+    public boolean flued() {
+        return !Double.isNaN(flueAir);
+    }
+
+    public boolean outlet() {
+        return flued() && outlet;
+    }
+
+    /** Air its charge gets (kg/s): none unless its flue lets the gas out. */
+    public double air() {
+        return outlet() && burn.phase == Smelting.Phase.BURNING ? Smelting.air(flueAir, tuyeres) : 0;
+    }
+
+    public double draught() {
+        return flued() ? draught : Double.NaN;
+    }
+
+    public int tuyeres() {
+        return tuyeres;
+    }
+
+    /** The push of the blowers at its tuyeres (Pa), spread over them (one with none is open to the air at nothing). */
+    public double blown() {
+        if (!(level instanceof ServerLevel sl) || tuyeres <= 0) return 0;
+        double sum = 0;
+        for (BlockPos t : Smelters.tuyeres(sl, worldPosition)) {
+            BlowerBlockEntity b = TuyereBlock.blower(sl, t);
+            if (b == null) continue;
+            double hand = tended() && !b.powered() ? BlowerBlockEntity.HAND_PA * Smelting.STROKE : 0;
+            sum += Math.max(b.pascals(), hand);
+        }
+        return sum / tuyeres;
+    }
+
+    /** Blowers stand at its tuyeres (any, and any of them off a shaft). */
+    public boolean[] blowers() {
+        boolean any = false, powered = false;
+        if (level instanceof ServerLevel sl) {
+            for (BlockPos t : Smelters.tuyeres(sl, worldPosition)) {
+                BlowerBlockEntity b = TuyereBlock.blower(sl, t);
+                any |= b != null;
+                powered |= b != null && b.powered();
+            }
+        }
+        return new boolean[]{any, powered};
+    }
+
+    private double ambient() {
+        return level == null ? 288.15 : Heat.ambient(level, worldPosition);
+    }
+
+    /** Its walls' temperature (K). */
+    public double walls() {
+        if (Double.isNaN(walls)) walls = ambient();
+        return walls;
+    }
+
+    /** Its walls (and shaft) set to a temperature, as a furnace kept going has them (game tests). */
+    public void warm(double kelvin) {
+        walls = temperature = kelvin;
+        setChanged();
+    }
+
+    // ---- as a heat body ----
+
+    @Override
+    public double temperature() {
+        if (Double.isNaN(temperature) && level != null) temperature = ambient();
+        return Double.isNaN(temperature) ? 288.15 : temperature;
+    }
+
+    @Override
+    public void temperature(double kelvin) {
+        temperature = kelvin;
+    }
+
+    @Override
+    public double capacity() {
+        return Math.max(1e4, burn.capacity() + cells * 1206.0);
+    }
+
+    /** Its walls carry its heat out (heatIn's exchange with them): the shaft itself barely loses any. */
+    @Override
+    public double loss() {
+        return 1;
+    }
+
+    @Override
+    public double exhaust() {
+        return flued() ? flueLoss : 0;
+    }
+
+    @Override
+    public double heatIn() {
+        look();
+        burn.step(temperature(), air(), 1);
+        return burn.heat + Smelting.fromWalls(faces, walls(), temperature());
+    }
+
+    @Override
+    public void heated(double seconds) {
+        walls = Smelting.walls(faces, walls(), temperature(), ambient(), seconds);
+        smothered = burn.phase == Smelting.Phase.BURNING && !outlet() ? smothered + 1 : 0;
+        if (smothered > SMOTHERS) {
+            burn.out();
+            smothered = 0;
+        }
+        burn.settle();
+        if (level != null) readings.add(level.getGameTime() / 1000.0, temperature() - 273.15, walls - 273.15, air() * 1000);
+        setChanged();
+    }
+
+    @Override
+    public float[][] history() {
+        return readings.snapshot();
+    }
+
+    // ---- in its flue network ----
+
+    @Override
+    public double flueFuel() {
+        return burn.gas;
+    }
+
+    /** Its tuyeres: open while it smelts, plugged with clay otherwise (never quite: as a kiln's vents shut). */
+    @Override
+    public double inletLoss() {
+        double loss = Smelting.tuyereLoss(tuyeres);
+        return burn.open() > 0 ? loss : loss * 1e4;
+    }
+
+    @Override
+    public double inletBlown() {
+        return Kiln.draught(height, temperature(), ambient()) + (burn.open() > 0 ? blown() : 0);
+    }
+
+    /** No mouth: its tuyeres are its only way in. */
+    @Override
+    public double mouthLoss() {
+        return 1e9;
+    }
+
+    @Override
+    public void flue(double air, double pascals, double kelvin, double exhaust) {
+        double drawn = Math.max(0, air);
+        flueAir = Double.isNaN(flueAir) ? drawn : flueAir + EASE * (drawn - flueAir);
+        draught = pascals;
+        flueLoss = Math.max(0, exhaust);
+    }
+
+    @Override
+    public void noFlue() {
+        flueAir = Double.NaN;
+        outlet = false;
+    }
+
+    @Override
+    public void outlet(boolean any) {
+        outlet = any;
+    }
+
+    // ---- saved ----
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (!Double.isNaN(temperature)) tag.putDouble("temperature", temperature);
+        if (!Double.isNaN(walls)) tag.putDouble("walls", walls);
+        tag.putString("phase", burn.phase.name());
+        tag.putDouble("ore0", burn.ore0);
+        tag.putDouble("copper0", burn.copper0);
+        tag.putDouble("burning", burn.charcoal);
+        tag.putDouble("reduced", burn.reduced);
+        tag.putDouble("hearth", burn.hearth);
+        tag.putInt("charcoal", charcoal);
+        tag.putDouble("copperLeft", copperLeft);
+        tag.putDouble("slagLeft", slagLeft);
+        CompoundTag held = new CompoundTag();
+        ores.forEach(held::putInt);
+        tag.put("ores", held);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains("temperature")) temperature = tag.getDouble("temperature");
+        if (tag.contains("walls")) walls = tag.getDouble("walls");
+        try {
+            burn.phase = Smelting.Phase.valueOf(tag.getString("phase"));
+        } catch (IllegalArgumentException e) {
+            burn.phase = Smelting.Phase.UNLIT;
+        }
+        burn.ore0 = tag.getDouble("ore0");
+        burn.copper0 = tag.getDouble("copper0");
+        burn.charcoal = tag.getDouble("burning");
+        burn.reduced = tag.getDouble("reduced");
+        burn.hearth = tag.getDouble("hearth");
+        charcoal = tag.getInt("charcoal");
+        copperLeft = tag.getDouble("copperLeft");
+        slagLeft = tag.getDouble("slagLeft");
+        ores.clear();
+        CompoundTag held = tag.getCompound("ores");
+        for (String id : held.getAllKeys()) if (held.getInt(id) > 0) ores.put(id, held.getInt(id));
+    }
+}

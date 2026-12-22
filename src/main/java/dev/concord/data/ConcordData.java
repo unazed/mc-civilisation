@@ -80,6 +80,8 @@ public final class ConcordData extends SavedData {
         dev.concord.sim.Kiln.Setting kiln;
         /** A beehive coke oven's coal a bed as last lit, and whether it's kept going (null: as new). */
         dev.concord.sim.Coking.Setting oven;
+        /** A shaft furnace's charcoal to an ore, and whether it's kept going (null: as new). */
+        dev.concord.sim.Smelting.Setting smelter;
         /** Whether it runs itself, everything piped or otherwise joined up, instead of being worked (null: worked). Any controller that can. */
         Boolean automatic;
         /** A tar still's cuts (°C, each cut's top; null: the defaults). */
@@ -97,7 +99,7 @@ public final class ConcordData extends SavedData {
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null && (plans == null || plans.isEmpty())
                     && (keeps == null || keeps.isEmpty()) && pen == null
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
-                    && clamp == null && kiln == null && oven == null && automatic == null && cuts == null
+                    && clamp == null && kiln == null && oven == null && smelter == null && automatic == null && cuts == null
                     && (stores == null || stores.isEmpty());
         }
     }
@@ -744,6 +746,17 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A shaft furnace's setting (NONE: as new). */
+    public dev.concord.sim.Smelting.Setting smelter(String dimension, BlockPos top) {
+        Kept k = kept(dimension, top);
+        return k == null || k.smelter == null ? dev.concord.sim.Smelting.Setting.NONE : k.smelter;
+    }
+
+    public void setSmelter(String dimension, BlockPos top, dev.concord.sim.Smelting.Setting smelter) {
+        keep(dimension, top).smelter = smelter;
+        setDirty();
+    }
+
     /** A beehive coke oven's setting (NONE: as new). */
     public dev.concord.sim.Coking.Setting oven(String dimension, BlockPos top) {
         Kept k = kept(dimension, top);
@@ -1194,7 +1207,7 @@ public final class ConcordData extends SavedData {
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1323,6 +1336,14 @@ public final class ConcordData extends SavedData {
                 m.putBoolean("low", k.oven.low());
                 ovens.add(m);
             }
+            if (k.smelter != null) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("top", pos);
+                m.putDouble("charcoal", k.smelter.charcoal());
+                m.putBoolean("keepGoing", k.smelter.keepGoing());
+                smelters.add(m);
+            }
             if (Boolean.TRUE.equals(k.automatic)) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1442,6 +1463,7 @@ public final class ConcordData extends SavedData {
         tag.put("clamps", clamps);
         tag.put("kilns", kilns);
         tag.put("ovens", ovens);
+        tag.put("smelters", smelters);
         tag.put("automatic", autos);
         tag.put("stillCuts", stillCuts);
         tag.put("plans", pl);
@@ -1660,6 +1682,10 @@ public final class ConcordData extends SavedData {
         for (Tag t : tag.getList("ovens", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;
             data.keep(m.getString("dimension"), m.getLong("top")).oven = new dev.concord.sim.Coking.Setting(m.getInt("bed"), m.getBoolean("keepGoing"), m.getBoolean("low"));
+        }
+        for (Tag t : tag.getList("smelters", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            data.keep(m.getString("dimension"), m.getLong("top")).smelter = new dev.concord.sim.Smelting.Setting(m.getDouble("charcoal"), m.getBoolean("keepGoing"));
         }
         for (Tag t : tag.getList("automatic", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

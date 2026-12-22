@@ -37,7 +37,7 @@ public interface Crew {
     Crew WORKSHOP = whileWanted((level, data, at) -> Workshops.wanted(level, at));
     Crew MINE = whileWanted(Mines::wanted);
     Crew LODGE = whileWanted(Forests::wanted);
-    /** A clamp, a kiln and a coke oven: one collier each. */
+    /** A clamp, a kiln and a coke oven: one collier each; a furnace, one smelter. */
     Crew ONE = (level, data, at) -> 1;
     /** A tar still: a stillman, unless it runs by itself. */
     Crew STILL = (level, data, at) -> TarStills.automatic(level, at) ? 0 : 1;

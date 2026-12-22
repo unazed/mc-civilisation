@@ -58,8 +58,8 @@
   `ConcordRegistry.MINERAL_IDS`; ids match the family files). No vanilla resource comes out of the
   ground: coal is lignite, bituminous coal and anthracite; redstone's mineral is cinnabar; gold,
   diamond, quartz, amethyst, basalt and obsidian are the mod's own items.
-- The three coals are furnace fuels (800, 1600, 2400 ticks). Only the coals and the stamp
-  battery's six crushables have a use so far.
+- The three coals are furnace fuels (800, 1600, 2400 ticks). Only the coals, the stamp
+  battery's seven crushables and malachite (smelted for copper: smelting.md) have a use so far.
 - Every item of the mod is in the Concord creative tab (`ConcordRegistry.TAB`): add new ones to
   its list.
 

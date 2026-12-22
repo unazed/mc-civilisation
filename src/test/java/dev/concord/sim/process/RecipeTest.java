@@ -66,7 +66,7 @@ class RecipeTest {
                 assertEquals(1, r.outputs().size(), name);
             }
         }
-        assertEquals(6, stamps);
+        assertEquals(7, stamps);
         // A crushing's joules are its hours of hand work at the quern's rate: 0.02 h is 1200 J.
         assertEquals(0.05 * 60000, file("crushing_cassiterite").effort().amount(), 1e-9);
     }

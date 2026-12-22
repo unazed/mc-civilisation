@@ -55,6 +55,15 @@ public final class JournalFigures {
         FIGURES.put("pump.lift.full", () -> whole(dev.concord.sim.flows.Pumping.LIFT_FULL));
         FIGURES.put("pump.lift.none", () -> whole(dev.concord.sim.flows.Pumping.LIFT_NONE));
         FIGURES.put("pump.lift.most", () -> whole(dev.concord.sim.flows.Pumping.RELIEF / (1000 * 9.81)));
+        // A furnace: how tall its shaft can be, what a three-high one holds, where copper melts and runs freely, what raw and washed ore give on its own draught and run hot.
+        FIGURES.put("furnace.lowest", () -> whole(Smelting.LOWEST));
+        FIGURES.put("furnace.highest", () -> whole(Smelting.HIGHEST));
+        FIGURES.put("furnace.holds", () -> whole(Smelting.holds(3)));
+        FIGURES.put("furnace.melts", () -> celsius(Smelting.MELTS));
+        FIGURES.put("furnace.runs", () -> celsius(Smelting.RUNS_FREE));
+        FIGURES.put("furnace.draught", () -> whole(Smelting.gives(Smelting.MALACHITE, Smelting.holds(3) * Smelting.ORE_KG, Smelting.ON_DRAUGHT)[0] / Smelting.INGOT_KG));
+        FIGURES.put("furnace.hot", () -> whole(Smelting.gives(Smelting.MALACHITE, Smelting.holds(3) * Smelting.ORE_KG, Smelting.RUNS_FREE)[0] / Smelting.INGOT_KG));
+        FIGURES.put("furnace.washed", () -> whole(Smelting.gives(Smelting.CONCENTRATE, Smelting.holds(3) * Smelting.ORE_KG, Smelting.RUNS_FREE)[0] / Smelting.INGOT_KG));
         // A pen: how far its ground's followed, what each kind eats a day, how often a sheep's shorn.
         FIGURES.put("pen.range", () -> whole(Husbandry.RANGE));
         FIGURES.put("pen.feeds.cow", () -> whole(Husbandry.COW.appetite()));

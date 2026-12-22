@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "concord:block/shaft_furnace_side",
+    "top": "concord:block/shaft_furnace_top",
+    "bottom": "concord:block/shaft_furnace_bottom"
+  }
+}

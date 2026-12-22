@@ -1,0 +1,268 @@
+package dev.concord.sim;
+
+/**
+ * A shaft furnace's rules (the owner's design, 2026-12-22: copper first). Ore and charcoal charged
+ * together in a narrow shaft; air let in low burns the charcoal, and in the hot gas it leaves the ore
+ * gives up its copper. That part goes at a dull red heat; but the copper only runs together into the
+ * hearth, to be tapped, once it's melted (1085 °C) and the slag over it runs freely enough to let it
+ * down. Cooler than that it's left as beads in the slag, and most of it is lost. So what a smelt gives is a matter of how hot the furnace runs: on its own draught
+ * it runs a little short (a poor yield, softened from none); blown, it runs over. Ore crushed and
+ * washed first has less rock in it, so it carries more copper an item and leaves less slag to hold
+ * copper back. Pure: the game hands it the air and the temperature, it hands back the heat, the gas
+ * and the masses.
+ */
+public final class Smelting {
+    private Smelting() {
+    }
+
+    /** What an item of ore, of charcoal and of slag is, and an ingot (kg). */
+    public static final double ORE_KG = 1, CHARCOAL_KG = Kiln.CHARCOAL_KG, SLAG_KG = 2, INGOT_KG = 1;
+
+    /**
+     * An ore as charged: the share of an item that's copper (softened upward: hand-picked malachite is
+     * rich, but nothing like this). Washed concentrate is the same mineral with most of the rock gone.
+     */
+    public record Ore(String id, double copper) {
+        public double gangue() {
+            return 1 - copper;
+        }
+    }
+
+    public static final Ore MALACHITE = new Ore("concord:malachite", 0.5), CONCENTRATE = new Ore("concord:copper_concentrate", 0.75);
+    /** What a furnace smelts, the richest first (it's charged with that first). */
+    public static final java.util.List<Ore> ORES = java.util.List.of(CONCENTRATE, MALACHITE);
+
+    public static Ore ore(String id) {
+        for (Ore o : ORES) if (o.id().equals(id)) return o;
+        return null;
+    }
+
+    /**
+     * The shaft: one block across inside, LOWEST to HIGHEST cells from its floor to its top (a taller
+     * one draws harder and holds more), PER_CELL ore a cell.
+     */
+    public static final int LOWEST = 2, HIGHEST = 4, PER_CELL = 8;
+
+    /** Ore a shaft of so many cells holds (items). */
+    public static int holds(int cells) {
+        return Math.max(0, Math.min(HIGHEST, cells)) * PER_CELL;
+    }
+
+    /** A smelter's hand at a blower, as a share of a full crank's push: a steady stroke kept up, not a burst. */
+    public static final double STROKE = 0.6;
+
+    /**
+     * Copper melts at 1085 °C (MELTS, K), and gets down through the slag only as the slag itself runs.
+     * The furnace's temperature is its shaft's as a whole, and before the tuyere it's a good hundred
+     * degrees hotter: so nothing to speak of runs with the shaft under RUNS_FROM (950 °C: beads), all
+     * of it by RUNS_FREE (1175 °C). Copper reduced while it was cooler runs down once it's hot enough.
+     */
+    public static final double MELTS = 1358.15, RUNS_FROM = 1223.15, RUNS_FREE = 1448.15;
+    /** The share of copper reduced too cool to run that's still got out of the slag (softened: picked from it by hand). */
+    public static final double BEADS = 0.3;
+    /** Copper the slag holds back, a kg of rock melted (kg): more rock, more lost. */
+    public static final double SLAG_HOLDS = 0.04;
+
+    /**
+     * The ore's reduction: the share of a charge a second at T0 (1/600 at 1000 °C, so a smelt is about
+     * a game day; softened), rising with temperature as E/R; nothing under FROM
+     * (500 °C), and nothing without charcoal left to make the gas that does it.
+     */
+    private static final double RATE = 1 / 600.0, T0 = 1273.15, E_R = 9_000;
+    public static final double FROM = 773.15;
+    /**
+     * Charcoal burning in a shaft: J/kg, and the kg of air a kg takes. Less heat than on a grate: the
+     * fire's kept short of air on purpose, so part of the charcoal burns only as far as carbon monoxide,
+     * which is the gas that takes the ore's oxygen (it burns off blue at the furnace's top).
+     */
+    private static final double CHARCOAL_HEAT = 25e6, CHARCOAL_AIR = 11.5;
+    /** Heat the ore takes breaking down and its rock melting, a kg of ore (J), and the gas it gives off (kg a kg: its water and carbon dioxide). */
+    private static final double ORE_TAKES = 0.9e6, ORE_GAS = 0.2;
+    /** Heat a kg holds a kelvin (J/kgK): ore and slag, charcoal. */
+    private static final double ORE_CP = 900, CHARCOAL_CP = 1000;
+    /** Done once this much of the ore's reduced. */
+    public static final double DONE_AT = 0.97;
+    /**
+     * The walls, a face of them each (softened, as an oven's: Coking): the J/K of their hot inner
+     * part, the W/K through them to the air outside, and the W/K between them and the shaft.
+     */
+    public static final double WALL_HEAT = 4e3, WALL_LOSS = 4.5, WALL_LINK = 50;
+    /**
+     * A tuyere (the hole low in the shaft the air comes in by): a hand's width across, under a quarter
+     * of a kiln vent's area, so its loss on the flue graph's bore is twenty times a vent's. It's what
+     * holds a furnace on its own draught back.
+     */
+    public static final double TUYERE_LOSS = Kiln.VENT_LOSS * 20;
+    /** Air a lit charge draws by itself (kg/s a tuyere), whatever its flue does. */
+    public static final double KINDLES = 0.01;
+    /** Charcoal charged to an item of ore, as it's set (the least, the most, the step) and to begin with. */
+    public static final double LEAST = 0.5, MOST = 3, STEP = 0.25, USUAL = 1.5;
+
+    /** Not lit; smelting; done (tapped and drawn next); gone out (opened). */
+    public enum Phase { UNLIT, BURNING, DONE, OUT }
+
+    /** What's kept for a furnace (ConcordData): charcoal to an ore, and whether it's charged again as soon as it's drawn. */
+    public record Setting(double charcoal, boolean keepGoing) {
+        public static final Setting NONE = new Setting(USUAL, true);
+
+        public Setting with(double perOre) {
+            return new Setting(Math.max(LEAST, Math.min(MOST, Math.round(perOre / STEP) * STEP)), keepGoing);
+        }
+
+        public Setting going(boolean on) {
+            return new Setting(charcoal, on);
+        }
+    }
+
+    /** The air its charge gets (kg/s): what the flue draws (or a blower pushes) through its tuyeres, or the fire's own pull if that's more. */
+    public static double air(double drawn, int tuyeres) {
+        return Math.max(drawn, KINDLES * tuyeres);
+    }
+
+    /** Its tuyeres' loss coefficient together (their areas add). */
+    public static double tuyereLoss(int tuyeres) {
+        int n = Math.max(1, tuyeres);
+        return TUYERE_LOSS / (n * n);
+    }
+
+    /** The share of a charge reduced a second at a temperature (K). */
+    public static double rate(double kelvin) {
+        if (kelvin < FROM) return 0;
+        return Math.min(0.02, RATE * Math.exp(-E_R * (1 / kelvin - 1 / T0)));
+    }
+
+    /** The share of copper reduced at a temperature (K) that runs down into the hearth. */
+    public static double runs(double kelvin) {
+        return BEADS + (1 - BEADS) * Math.max(0, Math.min(1, (kelvin - RUNS_FROM) / (RUNS_FREE - RUNS_FROM)));
+    }
+
+    /** Copper so much of an ore gives (kg) smelted right through with the shaft at a temperature (K), and the slag it leaves (kg). */
+    public static double[] gives(Ore ore, double oreKg, double kelvin) {
+        double copper = oreKg * ore.copper(), rock = oreKg * ore.gangue();
+        double out = Math.max(0, copper * runs(kelvin) - SLAG_HOLDS * rock);
+        return new double[]{out, rock + copper - out};
+    }
+
+    /** About where a shaft on its own draught settles, kept going (K: 1000 °C; SmeltingTest's, under 4 m of flue). */
+    public static final double ON_DRAUGHT = 1273.15;
+
+    /** Heat its walls give the shaft (W; negative: they take it). */
+    public static double fromWalls(int faces, double wallK, double kelvin) {
+        return faces * WALL_LINK * (wallK - kelvin);
+    }
+
+    /** Its walls' temperature a while on (s): warmed by the shaft, cooled by the air outside. */
+    public static double walls(int faces, double wallK, double kelvin, double outside, double seconds) {
+        if (faces <= 0) return outside;
+        double flow = faces * WALL_LINK * (kelvin - wallK) - faces * WALL_LOSS * (wallK - outside);
+        return wallK + seconds * flow / (faces * WALL_HEAT);
+    }
+
+    /**
+     * A furnace's charge (kept by the game): its phase, what it holds (kg: the ore it was lit with, the
+     * copper in that, the charcoal left), how much of the ore's reduced, the copper that's run into the
+     * hearth; and the last second's heat (W), gas (kg/s up its flue) and charcoal burnt (kg).
+     */
+    public static final class Burn {
+        public Phase phase = Phase.UNLIT;
+        public double ore0, copper0, charcoal, reduced, hearth;
+        public double heat, gas, burnt;
+
+        /** Lit with so much ore (kg, so much of it copper) and charcoal (items); gone out, it carries on with what it had. */
+        public void light(double oreKg, double copperKg, int charcoalItems) {
+            if (phase != Phase.OUT) {
+                ore0 = oreKg;
+                copper0 = Math.min(oreKg, copperKg);
+                charcoal = charcoalItems * CHARCOAL_KG;
+                reduced = hearth = 0;
+            }
+            phase = Phase.BURNING;
+        }
+
+        /** Opened while it smelts: it goes out. */
+        public void out() {
+            if (phase != Phase.BURNING) return;
+            phase = Phase.OUT;
+            heat = gas = burnt = 0;
+        }
+
+        /** Drawn: empty, ready to charge again. */
+        public void emptied() {
+            phase = Phase.UNLIT;
+            ore0 = copper0 = charcoal = reduced = hearth = heat = gas = burnt = 0;
+        }
+
+        /** J/K its charge holds. */
+        public double capacity() {
+            return ore0 * ORE_CP + charcoal * CHARCOAL_CP;
+        }
+
+        /** How far it's got, 0 to 1. */
+        public double progress() {
+            if (phase == Phase.DONE) return 1;
+            return Math.max(0, Math.min(1, reduced / DONE_AT));
+        }
+
+        /** Its rock (kg). */
+        public double gangue() {
+            return ore0 - copper0;
+        }
+
+        /** Copper it would give now (kg): what's in the hearth, less what the slag holds back. */
+        public double copper() {
+            return Math.max(0, hearth - SLAG_HOLDS * gangue() * reduced);
+        }
+
+        /** Whole ingots it would give now. */
+        public int ingots() {
+            return (int) Math.floor(copper() / INGOT_KG + 1e-9);
+        }
+
+        /** Its slag now (kg): the rock that's melted, and the copper it holds. */
+        public double slagKg() {
+            return gangue() * reduced + Math.max(0, copper0 * reduced - copper());
+        }
+
+        /** The share of its ore's copper it would give now. */
+        public double recovery() {
+            return copper0 <= 0 ? 0 : copper() / copper0;
+        }
+
+        /** Whole charcoal not burnt. */
+        public int unburnt() {
+            return (int) Math.floor(charcoal / CHARCOAL_KG + 1e-9);
+        }
+
+        /**
+         * A while at a temperature (K) with the air its tuyeres let in (kg/s): the air burns charcoal,
+         * and while there's charcoal the ore's reduced, its copper running into the hearth as far as
+         * it's hot enough to.
+         */
+        public void step(double kelvin, double air, double seconds) {
+            heat = gas = burnt = 0;
+            if (seconds <= 0 || phase != Phase.BURNING || charcoal <= 0) return;
+            burnt = Math.min(charcoal, Math.max(0, air) / CHARCOAL_AIR * seconds);
+            charcoal -= burnt;
+            double red = Math.min(1 - reduced, rate(kelvin) * seconds);
+            reduced += red;
+            hearth = Math.max(hearth, copper0 * reduced * runs(kelvin));
+            heat = (burnt * CHARCOAL_HEAT - ore0 * red * ORE_TAKES) / seconds;
+            gas = (burnt + ore0 * red * ORE_GAS) / seconds;
+        }
+
+        /** Its second: done once the ore's reduced, or its charcoal's burnt out (short: what's reduced is all it gives). */
+        public void settle() {
+            if (phase == Phase.BURNING && (reduced >= DONE_AT || charcoal <= 0)) phase = Phase.DONE;
+        }
+
+        /** It ran out of charcoal before its ore was through. */
+        public boolean shortOfFuel() {
+            return phase == Phase.DONE && reduced < DONE_AT;
+        }
+
+        /** The tuyeres as the flue network sees them: open while it smelts, plugged once it's done or out. */
+        public double open() {
+            return phase == Phase.BURNING ? 1 : 0;
+        }
+    }
+}

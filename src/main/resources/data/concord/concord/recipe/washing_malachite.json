@@ -1,0 +1,34 @@
+{
+  "machine": "concord:washing_table",
+  "inputs": [
+    {
+      "item": "concord:crushed_malachite",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "water",
+      "litres": 5
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:copper_concentrate",
+      "count": 0.8
+    }
+  ],
+  "fluids_out": [
+    {
+      "fluid": "water",
+      "litres": 5,
+      "carries": {
+        "silt": 0.05
+      }
+    }
+  ],
+  "effort": {
+    "kind": "worker",
+    "amount": 0.05
+  }
+}

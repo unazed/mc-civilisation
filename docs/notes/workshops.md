@@ -63,7 +63,7 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
   things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.
 - The stamp battery (`StampBatteryBlock`, after Mining): a horizontal camshaft, 750 N·m while
-  crushing, shaft only. Six crushing recipes (`crushing_*.json`) and their products
+  crushing, shaft only. Seven crushing recipes (`crushing_*.json`) and their products
   (`ConcordRegistry.CRUSHED`); its input is the tagged group `#concord:crushables`.
 - The washing table (`WashingTableBlock(Entity)`, with Stamping; the owner's calls, 2026-12-11: by
   hand or by a shaft, its two outputs side by side): crushed ore raked under running water. By hand

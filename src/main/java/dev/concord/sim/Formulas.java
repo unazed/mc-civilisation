@@ -40,6 +40,7 @@ public final class Formulas {
             Map.entry("concord:beryl", "Be₃Al₂Si₆O₁₈"), Map.entry("concord:garnet", "Fe₃Al₂(SiO₄)₃"), Map.entry("concord:jade", "NaAlSi₂O₆"),
             Map.entry("concord:lazurite", "Na₃Ca(Al₃Si₃O₁₂)S"), Map.entry("concord:diamond", "C"),
             Map.entry("concord:crushed_cassiterite", "SnO₂"), Map.entry("concord:tin_concentrate", "SnO₂"),
+            Map.entry("concord:crushed_malachite", "Cu₂CO₃(OH)₂"), Map.entry("concord:copper_concentrate", "Cu₂CO₃(OH)₂"),
             Map.entry("concord:crushed_gold_ore", "Au"), Map.entry("concord:quartz_sand", "SiO₂"),
             Map.entry("concord:garnet_abrasive", "Fe₃Al₂(SiO₄)₃"), Map.entry("concord:salt", "NaCl"), Map.entry("concord:coke", "C"),
             Map.entry("concord:peat", "C₂H₂O?"), Map.entry("concord:lignite", "C₃H₂O?"), Map.entry("concord:bituminous_coal", "C₅H₃?"),

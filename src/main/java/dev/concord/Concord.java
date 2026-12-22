@@ -85,6 +85,8 @@ public final class Concord {
             event.accept(ConcordRegistry.CLAMP_STAKE_ITEM);
             event.accept(ConcordRegistry.KILN_CROWN_ITEM);
             event.accept(ConcordRegistry.KILN_VENT_ITEM);
+            event.accept(ConcordRegistry.SHAFT_FURNACE_ITEM);
+            event.accept(ConcordRegistry.TUYERE_ITEM);
             event.accept(ConcordRegistry.BEEHIVE_OVEN_ITEM);
             event.accept(ConcordRegistry.BEEHIVE_DOOR_ITEM);
             event.accept(ConcordRegistry.GRANARY_ITEM);

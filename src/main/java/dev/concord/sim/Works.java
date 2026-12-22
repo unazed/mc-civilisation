@@ -34,7 +34,9 @@ public final class Works {
     public static final Work WASHING = new Work("washing", true);
     /** Herding: keeping a pen's trough filled and its animals tended. */
     public static final Work HERDING = new Work("herding", true);
-    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING, HERDING);
+    /** Smelting: charging a furnace, working its blower, tapping it. */
+    public static final Work SMELTING = new Work("smelting", true);
+    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING, HERDING, SMELTING);
 
     public static Work of(String id) {
         for (Work w : ALL) if (w.id().equals(id)) return w;

@@ -175,6 +175,7 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   grate: by hand a crank's push (80 Pa) fading over 4 s, off a shaft 120 Pa at 60 rpm growing as
   rpm², no cap. A workshop worker cranks it while what its firebox heats is short of its
   temperature. Blown harder than its flue carries, smoke comes out of the firebox's mouth.
+- A blower set against a shaft furnace's tuyere blows into the furnace instead (smelting.md).
 - The pressure gauge (`PressureGaugeItem`): held, a flue's Pa and g/s, a firebox's draught or the
   room's smoke; used, the thermometer's popup in its gas kind. `item/Instruments`: the reading
   tools pass through machine screens.

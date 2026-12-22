@@ -60,7 +60,10 @@ public final class StructureKinds {
     /** A pen: open-air, the ground its fence encloses (sim/Husbandry), nothing marked; a herder keeps its trough. */
     public static final StructureKind PEN = new StructureKind("pen", dev.concord.block.PenBlock.class, StructureKind.of(),
             StructureKind.Room.NONE, Professions.HERDER, true, true);
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN, BEEHIVE, STILL, PEN);
+    /** A shaft furnace: its top on a shaft one block across (sim/Smelting), a tuyere at its foot; worked by a smelter. */
+    public static final StructureKind FURNACE = new StructureKind("furnace", dev.concord.block.ShaftFurnaceBlock.class, StructureKind.of(),
+            StructureKind.Room.NONE, Professions.SMELTER, true, true);
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN, BEEHIVE, STILL, PEN, FURNACE);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

@@ -39,6 +39,7 @@ public final class Professions {
                 case "collier" -> Works.CHARRING;
                 case "stillman" -> Works.DISTILLING;
                 case "herder" -> Works.HERDING;
+                case "smelter" -> Works.SMELTING;
                 default -> Works.FARMING;
             };
         }
@@ -61,7 +62,9 @@ public final class Professions {
     public static final Profession STILLMAN = new Profession("stillman", "still", "still", true, true, 0, 24, 0xFF6A5A3A, 1.1);
     /** A pen's herder: by day, as a farmer. */
     public static final Profession HERDER = new Profession("herder", "pen", "pen", true, false, 6, 18, 0xFFC9A66B, 1.0);
-    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER, FORESTER, COLLIER, STILLMAN, HERDER);
+    /** A furnace's smelter: a smelt runs on once it's lit, so any hour; heavy, hot work. */
+    public static final Profession SMELTER = new Profession("smelter", "furnace", "furnace", true, false, 0, 24, 0xFFC87F4A, 1.1);
+    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER, FORESTER, COLLIER, STILLMAN, HERDER, SMELTER);
 
     public static Profession byId(String id) {
         for (Profession p : ALL) if (p.id().equals(id)) return p;

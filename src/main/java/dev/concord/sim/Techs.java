@@ -160,6 +160,11 @@ public final class Techs {
             List.of(new Sample("minecraft:oak_log", 8), new Sample("minecraft:dirt", 8)),
             List.of("concord:clamp_stake"));
 
+    /** Smelting: the shaft furnace, ore and charcoal burnt together in a brick shaft for their copper (after the clamp, and ore from Mining). */
+    public static final Tech SMELTING = new Tech("smelting", List.of("charcoal_burning", "mining"), 200,
+            List.of(new Sample("concord:malachite", 8), new Sample("minecraft:charcoal", 8)),
+            List.of("concord:shaft_furnace", "concord:tuyere"));
+
     /** Charcoal kilns: a brick chamber burnt through its vents, its heat held by its burner (beehive kilns, after the clamp). */
     public static final Tech KILNS = new Tech("charcoal_kilns", List.of("charcoal_burning"), 200,
             List.of(new Sample("minecraft:bricks", 16), new Sample("minecraft:charcoal", 8)),
@@ -196,7 +201,7 @@ public final class Techs {
      * placeholders.
      */
     public static final List<Tech> ALL = List.of(WORKBENCH, MILLWRIGHTING, WINDMILLS, GEARING, JOINERY, ROPE_DRIVES, FIRE, FORCED_DRAUGHT,
-            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, HUSBANDRY, CHARCOAL, KILNS, COKE_OVENS, BY_PRODUCT, TAR_DISTILLING, TIMEKEEPING);
+            AGRICULTURE, GRANARY, LOGISTICS, IRRIGATION, BAKING, PLUMBING, PUMPS, WELL_SINKING, STEAM, STEAM_ENGINES, CONDENSING, MINING, STAMPING, FORESTRY, HUSBANDRY, CHARCOAL, SMELTING, KILNS, COKE_OVENS, BY_PRODUCT, TAR_DISTILLING, TIMEKEEPING);
 
     /**
      * The ages the web is shown in, a tab each (the owner's call, 2026-12-06): labels by what does the
@@ -213,7 +218,7 @@ public final class Techs {
     private static final Map<String, Age> AGE = new LinkedHashMap<>();
 
     static {
-        for (String id : List.of("workbench", "agriculture", "granary", "logistics", "irrigation", "fire", "baking", "mining", "forestry", "charcoal_burning")) AGE.put(id, Age.HAND_AND_HEARTH);
+        for (String id : List.of("workbench", "agriculture", "granary", "logistics", "irrigation", "fire", "baking", "mining", "forestry", "charcoal_burning", "smelting")) AGE.put(id, Age.HAND_AND_HEARTH);
         for (String id : List.of("millwrighting", "windmills", "gearing", "joinery", "forced_draught", "plumbing", "pumps", "stamping", "timekeeping"))
             AGE.put(id, Age.WATER_AND_WIND);
         for (String id : List.of("steam", "steam_engines", "condensing", "rope_drives", "well_sinking", "by_product_coking", "tar_distilling")) AGE.put(id, Age.STEAM);

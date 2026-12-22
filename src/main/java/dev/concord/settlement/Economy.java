@@ -202,6 +202,13 @@ public final class Economy {
         f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.HERDER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
 
+    /** A smelter's hours at a furnace, weighted as a collier's are. */
+    public static void furnaceWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos furnace, long ticks) {
+        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(furnace.asLong(), k -> new FarmDay());
+        f.ticks += ticks;
+        f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.SMELTER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
+    }
+
     public static void clampWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos clamp, long ticks) {
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(clamp.asLong(), k -> new FarmDay());
         f.ticks += ticks;
