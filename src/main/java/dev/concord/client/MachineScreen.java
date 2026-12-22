@@ -58,7 +58,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
      * frame, a square a kind with something of it drawn in, the one it's on sunk. Only on its own: in a
      * workshop the flow page says what it makes, and the panel isn't there.
      */
-    private static final int KIND = 20, KIND_PAD = 4;
+    private static final int KIND = 20, KIND_PAD = 4, KIND_RIGHT = 3;
 
     private boolean picks() {
         return menu.kind() == MachineMenu.Kind.ANVIL && menu.reading(1) >= 0 && !menu.makes().isEmpty();
@@ -66,7 +66,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
 
     private dev.concord.client.ui.Rect kindsPanel() {
         int n = menu.makes().size();
-        return new dev.concord.client.ui.Rect(leftPos + imageWidth + 2, topPos, KIND + 2 * KIND_PAD, n * KIND + (n - 1) * 2 + 2 * KIND_PAD);
+        return new dev.concord.client.ui.Rect(leftPos + imageWidth + 2, topPos, KIND + 2 * KIND_PAD + KIND_RIGHT, n * KIND + (n - 1) * 2 + 2 * KIND_PAD);
     }
 
     private dev.concord.client.ui.Rect kindRect(int i) {
