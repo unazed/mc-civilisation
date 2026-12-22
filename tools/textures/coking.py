@@ -1,12 +1,12 @@
 """The beehive coke oven: its controller (in the chamber's roof, a flue over it), its door, the coal and coke beds
-on its floor, and the coke itself; and firebrick, the block and the item.
+on its floor, and the coke itself; and the firebricks block (the firebrick item is clay.py's).
 
 python tools/textures/coking.py <dir>   writes
   beehive_oven_side.png, beehive_oven_top.png, beehive_oven_bottom.png             (textures/block)
   beehive_door_front.png, beehive_door_front_open.png, beehive_door_back.png      (textures/block)
   firebricks.png                                                                  (textures/block)
   coal_bed_top.png, coal_bed_side.png, coke_bed_top.png, coke_bed_side.png        (textures/block)
-  coke.png, firebrick.png                                                         (textures/item)
+  coke.png                                                                        (textures/item)
   models/block/beehive_oven.json, beehive_door.json, beehive_door_open.json, firebricks.json
   models/block/coal_bed/layers_<1..16>.json, models/block/coke_bed/layers_<1..16>.json
   models/item/beehive_oven.json, beehive_door.json, coke.json, firebricks.json, firebrick.json
@@ -24,7 +24,7 @@ under a soldier course, an air slot near its top; open, the door stands edge on 
 from a bed of hot coke on the floor up to dark under the dome. The beds are layers as vanilla's snow is: layers n
 is n px tall, its sides reading the bottom n rows of the side texture, so those textures work cut at any height
 and tile every way. Coal is black lumps with bright glints; coke silver-grey, porous, split into upright fingers.
-The firebricks block is the plain bond, lightly sooted; the firebrick item one buff brick, specked with iron.
+The firebricks block is the plain bond, lightly sooted.
 """
 import math
 import os
@@ -545,58 +545,6 @@ def coke_icon(seed=95):
     return im
 
 
-# ---- the firebrick item ----
-
-FB_LINE = hexc('#3a2b18')  # the outline, darker than the ramp
-SPECK = R('#74502e', '#9a6c44')  # iron specks burnt out of the clay: on the faces in shade, on the top
-
-BRICK = (1, 7, 11, 5, 3)  # the long face's left column, top row, width and height; how far back the brick runs
-
-
-def firebrick_icon(seed=97):
-    """One firebrick lying long face to the viewer, its top and right end running back on the diagonal: the top
-    lightest (its near edge brightest), the long face mid (lit down its left, darker along its foot), the end in
-    shade. A few brown specks of iron, as fired fireclay has, and a dark outline as minerals.py's have."""
-    x0, y0, w, h, d = BRICK
-    shape = {}
-    for y in range(y0, y0 + h):
-        for x in range(x0, x0 + w):
-            shape[(x, y)] = 'long'
-    for k in range(1, d + 1):  # each row of the top, and each column of the end, k px back
-        for x in range(x0 + k, x0 + w + k):
-            shape[(x, y0 - k)] = 'top'
-        for y in range(y0 + 1 - k, y0 + h - k):
-            shape[(x0 + w - 1 + k, y)] = 'end'
-    rnd = random.Random(seed)
-    px = {}
-    for (x, y), f in shape.items():
-        if f == 'top':
-            i = 5 if y == y0 - 1 else 4 if rnd.random() < 0.8 else 3
-        elif f == 'long':
-            i = 3 if x == x0 else 1 if y == y0 + h - 1 else 2 if rnd.random() < 0.93 else 3
-        else:
-            i = 2 if (x, y) == (x0 + w, y0) else 1
-        px[(x, y)] = FIREBRICK[i]
-    for f, n, c in (('top', 2, SPECK[1]), ('long', 2, SPECK[0])):
-        spots = [p for p, g in shape.items() if g == f and all(shape.get((p[0] + dx, p[1] + dy)) == f
-                                                                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
-        rnd.shuffle(spots)
-        made = []
-        for p in spots:
-            if len(made) < n and all(abs(p[0] - q[0]) + abs(p[1] - q[1]) >= 4 for q in made):
-                px[p] = c
-                made.append(p)
-    im = Image.new('RGBA', (N, N), (0, 0, 0, 0))
-    for (x, y) in shape:
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            q = (x + dx, y + dy)
-            if q not in shape and 0 <= q[0] < N and 0 <= q[1] < N:
-                im.putpixel(q, FB_LINE + (255,))
-    for p, c in px.items():
-        im.putpixel(p, c + (255,))
-    return im
-
-
 # ---- models ----
 
 def bed_model(kind, n):
@@ -785,12 +733,15 @@ def preview(path, made, oven_faces, written):
     row7.append(small.resize((small.width * 2, small.height * 2), Image.NEAREST))
     # the firebrick beside vanilla's brick, Concord's fireclay and vanilla's clay ball; a firebricks wall
     # beside vanilla's bricks
-    items = [made['firebrick'], tex('minecraft:item/brick')]
-    clay = os.path.join(HERE, '..', '..', 'src', 'main', 'resources', 'assets', 'concord', 'textures', 'item',
-                        'fireclay.png')
-    if os.path.exists(clay):
-        items.append(Image.open(clay).convert('RGBA'))
-    items.append(tex('minecraft:item/clay_ball'))
+    items = []
+    for ref in ('firebrick', 'minecraft:item/brick', 'fireclay', 'minecraft:item/clay_ball'):
+        if ':' in ref:
+            items.append(tex(ref))
+            continue
+        mine = os.path.join(HERE, '..', '..', 'src', 'main', 'resources', 'assets', 'concord', 'textures', 'item',
+                            ref + '.png')  # clay.py's, as they are in the repo
+        if os.path.exists(mine):
+            items.append(Image.open(mine).convert('RGBA'))
     row8 = [i.resize((N * k, N * k), Image.NEAREST) for i in items]
     small = Image.new('RGBA', (N * 4 + 3 * 8, N), (0, 0, 0, 0))
     for i, im in enumerate(items):
@@ -837,7 +788,7 @@ def main(out):
             'beehive_door_back': img(door_back()), 'firebricks': img(brick()),
             'coal_bed_top': img(coal_top()), 'coal_bed_side': img(coal_side()),
             'coke_bed_top': img(coke_top()), 'coke_bed_side': img(coke_side())}
-    items = {'coke': coke_icon(), 'firebrick': firebrick_icon()}
+    items = {'coke': coke_icon()}
     written = models()
     check(dict(made, **items), written)
     for name, im in made.items():

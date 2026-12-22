@@ -73,8 +73,8 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   to slide it by) and south (`kiln_vent_back`: the hole, the same place through the block, sooted round and up);
   the blockstate turns north to `facing` (the outside) by y. The sheet `_kiln.png` traces both, a vent in a brick
   wall from both sides and turned every way, and the crown in a brick roof bare and with a stand-in flue.
-- `tools/textures/coking.py`: the beehive coke oven's blocks and the coke, and firebrick (the `firebricks` block and
-  the `firebrick` item), with their models, blockstates and item models (written by the script into a folder that
+- `tools/textures/coking.py`: the beehive coke oven's blocks and the coke, and the `firebricks` block (the
+  `firebrick` item's icon is clay.py's; this script writes only its item model), with their models, blockstates and item models (written by the script into a folder that
   mirrors `assets/concord`, so copy them too). Everything is sooty firebrick, a pale buff (yellower and paler than
   the kiln's red), laid in the kiln's bond so courses run on into either; `firebricks` is the plain block (`cube_all`),
   lightly sooted. The oven (`beehive_oven`) is a controller (blocks.py's
@@ -92,16 +92,13 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   every way: each lump lit on its top left shoulder, a dark gap where lumps meet, a glint on most. `coke_bed_top` is
   the same in silver-grey with pores; `coke_bed_side` upright fingers 3 to 5 px wide between wavering fissures (whole
   periods, so it tiles), each lit down its left edge, cracked across now and then, pitted. The item `coke` is a
-  knobbly silver-grey lump, pitted, with minerals.py's dark outline. The item `firebrick` is one buff brick, long
-  face to the viewer and its top and right end running back on the diagonal (not vanilla's slanted pose): the top
-  lightest with its near edge brightest, the long face mid, the end in shade, a few brown iron specks, the same
-  outline. `check()` asserts the door reaches the floor
+  knobbly silver-grey lump, pitted, with minerals.py's dark outline. `check()` asserts the door reaches the floor
   inside the brick, the hole is at least 6 px across, every bed height's uv, and that every blockstate names a written
   model. The sheet `_coking.png` traces the oven beside the kiln crown, the door shut and open in a firebrick wall and
   turned every way from both sides, beds of coal and coke at eight heights, 3 x 3 of each at 16 and 8 for the tiling,
   the oven in a firebrick roof with a stand-in flue, the coke beside vanilla's coal and charcoal and
-  `bituminous_coal`, and the firebrick beside vanilla's brick, `fireclay` and the clay ball, with a firebricks wall
-  against vanilla bricks. The door's blockstate has `lit` as well, which doesn't change its model.
+  `bituminous_coal`, and the firebrick and `fireclay` (as they are in the repo) beside vanilla's brick and clay
+  ball, with a firebricks wall against vanilla bricks. The door's blockstate has `lit` as well, which doesn't change its model.
 - `tools/textures/byproduct.py`: the by-product coke oven's offtake and heating wall, its gas cooler's gas outlet
   and tar tap, and the free-standing gas burner, with their models, blockstates and item models (written by the script into a folder that mirrors
   `assets/concord`, so copy them too). The oven's two are coking.py's firebrick with pump.py's cast iron; the
@@ -177,7 +174,7 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   the filling ones from below, three stands against vanilla barrels, and the item.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
-- `tools/textures/minerals.py`: the 46 minerals, 16 × 16.
+- `tools/textures/minerals.py`: the minerals, 16 × 16 (45: `fireclay`'s icon is clay.py's, its ramp still here).
 - `tools/textures/crushed.py`: the stamp battery's products.
 - `tools/textures/washing.py`: the washing table and the tin concentrate, with their models, blockstate and item
   models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
@@ -419,6 +416,17 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
     `_ingots.png` is one inventory row (vanilla iron, tin, lead, wrought iron, pig iron, vanilla netherite,
     vanilla copper, the copper billet, bronze, the bronze billet, vanilla gold) at 8x, in slots at 2x on
     three grounds, and at 1x on each.
+- `tools/textures/clay.py`: the `firebrick` and `fireclay` icons; their item models are `item/generated`
+  (firebrick's written by coking.py, fireclay's by hand). A firebrick is vanilla's brick and fireclay vanilla's
+  clay ball: `BRICK` and `BALL` are where vanilla's sprite has each of its tones (seven and eight), measured
+  from the client jar, drawn in our own ramps (`ICONS`: an icon a line). `BUFF` is coking.py's `FIREBRICK`
+  (two brown outlines, the block's three darker tones for the side and near end, its lightest for the top, a
+  cream rim), so item and block match; `CLAY` is minerals.py's fireclay ramp, a warm grey-buff a step paler
+  than vanilla's grey-blue clay. `check()` asserts each layout in vanilla's tones is vanilla's sprite (when the
+  jar is there), each ramp dark to light, nothing green, the firebrick's top well off vanilla's brick, nether
+  brick and gold ingot, and fireclay warm and paler than the clay ball. The sheet `_clay.png` is one row
+  (vanilla brick, firebrick, vanilla nether brick, the bronze ingot, vanilla gold and copper ingots, vanilla
+  clay ball, fireclay, dough, kaolin, vanilla snowball) at 8x, in slots at 2x on three grounds, and at 1x on each.
 - `tools/textures/wrench.py`: the wrench's icon, a plain iron spanner (a placeholder: drawn from a pixel map).
 - `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom

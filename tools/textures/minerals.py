@@ -375,14 +375,6 @@ def m_fluorite(c):
         c.px[(x, 11)] = P['fluorite'][2]
 
 
-def m_fireclay(c):
-    rng = random.Random(3)
-    m = blob(rng, 7.5, 8.0, 5.6, 5.0, 14, 0.07)
-    s = smooth(m, shine=False)
-    specks(rng, s, [P['fireclay'][2], P['fireclay'][4], hexc('#8f7f68')], 10, keep_edge=False)
-    c.paint(s, P['fireclay'])
-
-
 def m_siderite(c):
     rng, s = chunk('siderite', 9, rx=6.2, ry=5.2, n=6, k=6, jit=0.24, jitter=0.9, rot=0.2)
     for (x, y) in list(s):
@@ -860,10 +852,11 @@ def t_prospectors_pick(c):
 
 TOOLS = ['prospectors_pick']
 
+# Fireclay's icon is clay.py's (vanilla's clay ball in P['fireclay']); its ramp stays here.
 ORDER = ['hematite', 'magnetite', 'limonite', 'siderite', 'pyrite', 'chalcopyrite', 'malachite', 'galena',
          'sphalerite', 'cassiterite', 'wolframite', 'chromite', 'pentlandite', 'bauxite', 'pyrolusite',
          'gold', 'placer_gold', 'cinnabar', 'graphite', 'sulfur', 'peat', 'lignite', 'bituminous_coal', 'anthracite', 'halite', 'sylvite', 'gypsum', 'borax', 'nitre',
-         'fluorite', 'limestone', 'dolomite', 'marble', 'basalt', 'obsidian', 'pumice', 'fireclay', 'kaolin', 'mica',
+         'fluorite', 'limestone', 'dolomite', 'marble', 'basalt', 'obsidian', 'pumice', 'kaolin', 'mica',
          'quartz', 'amethyst', 'beryl', 'garnet', 'jade', 'lazurite', 'diamond']
 
 if __name__ == '__main__':
