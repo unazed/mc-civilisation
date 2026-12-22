@@ -238,8 +238,10 @@ public final class MarketPage implements Page {
         MarketPayload m = view();
         if (pick != null && pick.contains(x, y) && m != null) {
             List<String> items = m.items();
-            List<Component> labels = items.stream().map(c -> (Component) Component.literal(itemName(c))).toList();
-            ui.popup(new Popup(pick.x(), pick.bottom() + 2, labels, items.indexOf(m.item()), i -> {
+            List<dev.concord.client.ui.Picker.Row> rows = items.stream().map(c -> dev.concord.client.ui.Picker.Row.of(
+                    new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(c))),
+                    Component.literal(itemName(c)), Component.empty())).toList();
+            ui.popup(new dev.concord.client.ui.Picker(pick.x(), pick.bottom() + 2, rows, items.indexOf(m.item()), i -> {
                 item = items.get(i);
                 asked = 0;
             }));

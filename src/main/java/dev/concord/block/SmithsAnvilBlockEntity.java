@@ -84,12 +84,21 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         return out;
     }
 
-    /** Picked in its own screen: the recipe at that place among its recipes. */
+    /**
+     * Picked in its screen: the recipe at that place among its recipes. A workshop's machines stay open
+     * to players, so in one this is the workshop's pick for it (as picked in the workshop's own screen).
+     */
     public void pick(int index) {
         List<Recipe> all = recipes();
         if (index < 0 || index >= all.size()) return;
         picked = all.get(index).id();
         setChanged();
+        BlockPos shop = workshop();
+        if (shop != null && level instanceof ServerLevel sl) {
+            dev.concord.data.ConcordData.get(sl.getServer()).setRecipe(dev.concord.settlement.SettlementService.dimensionId(sl), shop, worldPosition, picked);
+            dev.concord.settlement.Workshops.changed();
+            told = picked;
+        }
     }
 
     @Override
