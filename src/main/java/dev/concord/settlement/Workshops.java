@@ -266,6 +266,27 @@ public final class Workshops {
         return out;
     }
 
+    /**
+     * What a machine holds from a recipe it's no longer on: something it makes by another of its recipes
+     * (hot blooms on a forge since set to copper), or an input its recipe doesn't take. No line carries
+     * these, so the board clears them (Tasks).
+     */
+    static java.util.Set<String> left(ServerLevel level, BlockPos pos, dev.concord.structure.Machine m, dev.concord.sim.process.Flow.Result flow, String group) {
+        Recipe on = flow.groups().stream().filter(g -> g.id().equals(group)).findFirst().map(dev.concord.sim.process.Flow.Group::recipe).orElse(null);
+        if (on == null) return java.util.Set.of();
+        java.util.Set<String> out = new java.util.HashSet<>();
+        String type = null;
+        for (String item : m.holds().keySet()) {
+            String in = Groups.groupOf(item);
+            if (on.takes(item) > 0 && !m.stray(item) || in != null && on.takes(in) > 0) continue;
+            if (on.outputs().stream().anyMatch(o -> o.item().equals(item))) continue;
+            if (type == null) type = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
+            String t = type;
+            if (m.stray(item) || Processes.all().stream().anyMatch(r -> r.machine().equals(t) && r.outputs().stream().anyMatch(o -> o.item().equals(item)))) out.add(item);
+        }
+        return out;
+    }
+
     /** The flow's name for a heat machine's fuel, whichever of the allowed fuels it is. */
     public static final String FUEL = "concord:fuel";
 

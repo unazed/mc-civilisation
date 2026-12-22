@@ -185,7 +185,8 @@ public final class WorkshopWork extends WorkPlan {
             double thirst = m.thirst();
             thirsty |= thirst > 0;
             ms.add(new Tasks.Machine(mid, plan.flow().machineGroups().get(i), m.holds(), room, m.size(), m.hand(), m.ready() && !plan.held(i),
-                    others.contains("work|" + mid), thirst, thirst + 1e-9));
+                    others.contains("work|" + mid), thirst, thirst + 1e-9,
+                    Workshops.left(level, p, m, plan.flow(), plan.flow().machineGroups().get(i))));
         }
         Map<String, Long> stores = new HashMap<>();
         for (var e : plan.flow().edges()) {

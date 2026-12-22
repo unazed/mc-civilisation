@@ -26,7 +26,7 @@ class TasksTest {
 
     @Test
     void aMachineWantingWaterGetsAPailWhileTheTanksHaveSome() {
-        Tasks.Machine trough = new Tasks.Machine("t1", "t", Map.of(), Map.of(), 64, true, false, false, 4, 4);
+        Tasks.Machine trough = new Tasks.Machine("t1", "t", Map.of(), Map.of(), 64, true, false, false, 4, 4, Set.of());
         List<Tasks.Task> b = Tasks.board(List.of(trough), List.of(), Map.of(), 32, Set.of(), 500, 10);
         assertEquals(1, b.size());
         assertEquals(Tasks.Kind.WATER, b.get(0).kind());
@@ -43,6 +43,27 @@ class TasksTest {
         List<Tasks.Task> b = Tasks.board(List.of(quern(10, 20, true), oven(0, 0)), EDGES, Map.of("wheat", 100L), 32, Set.of());
         assertEquals(Tasks.Kind.MOVE, b.get(0).kind()); // an empty oven is the most pressing
         assertEquals(20, b.get(0).amount());
+    }
+
+    @Test
+    void whatsLeftFromAnotherRecipeGoesToWhoeverTakesItElseOut() {
+        // A quern no longer on flour: no line carries it from there.
+        List<Flow.Edge> edges = List.of(new Flow.Edge("in:flour", "o", "flour", 50, Flow.State.OK));
+        Tasks.Machine left = new Tasks.Machine("q1", "q", Map.of("flour", 20), Map.of(), 64, true, false, false, 0, 0, Set.of("flour"));
+        List<Tasks.Task> b = Tasks.board(List.of(left, oven(60, 0)), edges, Map.of(), 32, Set.of());
+        assertEquals(1, b.size(), b.toString());
+        assertEquals(Tasks.Kind.MOVE, b.get(0).kind());
+        assertEquals(4, b.get(0).amount());
+        assertTrue(Tasks.board(List.of(left, oven(64, 0)), edges, Map.of(), 32, Set.of()).isEmpty()); // full for now: it waits
+        b = Tasks.board(List.of(left), List.of(), Map.of(), 32, Set.of());
+        assertEquals(Tasks.Kind.HAUL, b.get(0).kind()); // nobody here wants it
+        assertEquals(20, b.get(0).amount());
+    }
+
+    @Test
+    void ofTwoMakersTheFullerIsEmptiedFirst() {
+        Tasks.Machine few = quern(0, 1, true), many = new Tasks.Machine("q2", "q", Map.of("flour", 26), Map.of(), 64, true, false, true);
+        assertEquals("q2", Tasks.board(List.of(few, many, oven(0, 0)), EDGES, Map.of(), 32, Set.of()).get(0).from());
     }
 
     @Test

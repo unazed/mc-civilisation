@@ -238,7 +238,25 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
             ItemStack out = stack(slot);
             if (!out.isEmpty() && Planting.id(out.getItem()).equals(item)) return take(slot, n);
         }
-        return ItemStack.EMPTY;
+        int slot = strayIn(item);
+        return slot < 0 ? ItemStack.EMPTY : take(slot, n);
+    }
+
+    @Override
+    public boolean stray(String item) {
+        return strayIn(item) >= 0;
+    }
+
+    /** The input slot holding an item the recipe it's on doesn't take there (the chief changed it), or -1. */
+    private int strayIn(String item) {
+        Recipe r = current();
+        if (r == null) return -1;
+        for (int slot : new int[]{A, B}) {
+            ItemStack s = stack(slot);
+            if (s.isEmpty() || !Planting.id(s.getItem()).equals(item)) continue;
+            if (slot >= r.inputs().size() || !r.inputs().get(slot).item().equals(item)) return slot;
+        }
+        return -1;
     }
 
     @Override

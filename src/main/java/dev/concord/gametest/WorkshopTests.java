@@ -301,6 +301,32 @@ public final class WorkshopTests {
         helper.succeed();
     }
 
+    /**
+     * Two hot blooms on a forge since set to copper, and two copper billets on an anvil since set to
+     * wrought iron: the billets are cleared off to the stockpile, the blooms taken over and hammered.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_left", timeoutTicks = 3200)
+    public static void aWorkshopClearsWhatAnOlderRecipeLeft(GameTestHelper helper) {
+        Shop w = shop(helper, false, "shop left", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos anvil = new BlockPos(12, 0, 3);
+        helper.setBlock(QUERN, ConcordRegistry.FORGE.get());
+        helper.setBlock(anvil, ConcordRegistry.SMITHS_ANVIL.get());
+        dev.concord.block.ForgeBlockEntity forge = helper.getBlockEntity(QUERN);
+        dev.concord.block.SmithsAnvilBlockEntity on = helper.getBlockEntity(anvil);
+        forge.slots().setItem(dev.concord.block.ForgeBlockEntity.OUT, new net.minecraft.world.item.ItemStack(ConcordRegistry.HOT_IRON_BLOOM.get(), 2));
+        on.slots().setItem(dev.concord.block.SmithsAnvilBlockEntity.A, new net.minecraft.world.item.ItemStack(ConcordRegistry.COPPER_BILLET.get(), 2));
+        Workshops.changed();
+        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(QUERN), "concord:heating_copper");
+        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(anvil), "concord:hammering_iron_bloom");
+        y.run(until("cleared and hammered", 3000, () -> {
+            boolean done = y.stocked(ConcordRegistry.WROUGHT_IRON.get()) == 2 && y.stocked(ConcordRegistry.COPPER_BILLET.get()) == 2;
+            return done ? null : "forge " + forge.holds() + ", anvil " + on.holds() + ", stocked iron " + y.stocked(ConcordRegistry.WROUGHT_IRON.get())
+                    + ", billets " + y.stocked(ConcordRegistry.COPPER_BILLET.get()) + ", holds " + y.hands(w.v()).carried() + ", status " + Workshops.status(w.v().id());
+        }));
+    }
+
     // ---- water by the pail ----
 
     /**

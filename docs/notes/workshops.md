@@ -206,7 +206,10 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
 - Work (`sim/process/Tasks`, `settlement/WorkshopWork`): workers aren't given machines. A task
   exists only while its conditions hold and a free worker takes the most pressing: WORK (a hand
   machine ready with nobody at it), MOVE (an internal edge), FETCH (an import, several stops), HAUL
-  (an export, by the rules). Claims keep two workers off one task (200 ticks, renewed). It's the
+  (an export, by the rules). What a machine holds from a recipe it's no longer on (`Workshops.left`:
+  what another of its recipes makes, or an input its own doesn't take) has no line, so it's a MOVE to
+  a machine here that takes it (waiting while that's full), else a HAUL. Of two as pressing the bigger
+  load goes first, so a row of forges is emptied evenly. Claims keep two workers off one task (200 ticks, renewed). It's the
   workshop's part of `WorkPlan` (villagers.md), with a body (`entity/WorkGoal`) or without
   (`Unseen`); unlike a farm's or a mine's, a haul's end has no breather after it.
 - Staffing (`Workshops.wanted`): a worker a hand machine, plus one carrier for every 60 items an

@@ -15,22 +15,24 @@ import java.util.Set;
  * <li>MOVE: an internal edge, a maker holding the item and a taker with room for it;</li>
  * <li>FETCH: an import edge, a taker with room and some of it in the stores;</li>
  * <li>HAUL: an export edge, a maker holding the item, past what the takers inside have room for;</li>
+ * <li>what a machine holds that its recipe has no part in (left from the one it was on before) goes as a
+ * MOVE to a machine inside that takes it, else as a HAUL;</li>
  * <li>WATER: a machine wanting water carried to it (nothing plumbs it), and some in the workshop's tanks: a pail.</li>
  * </ul>
  * Pressing: a taker that's emptier, a maker that's fuller (a machine about to stop either way); work
- * at a hand machine counts as half pressing. Amounts are what one load can be: at most carry.
+ * at a hand machine counts as half pressing. Of two as pressing, the bigger load goes first. Amounts are what one load can be: at most carry.
  */
 public final class Tasks {
     private Tasks() {
     }
 
-    /** A machine as the board sees it: its group in the flow, what it holds and has room for by item, whether it's a hand machine. */
+    /** A machine as the board sees it: its group in the flow, what it holds and has room for by item, whether it's a hand machine, and what's left in it from another recipe. */
     public record Machine(String id, String group, Map<String, Integer> holds, Map<String, Integer> room, int size,
-                          boolean hand, boolean ready, boolean manned, double thirst, double waterHolds) {
+                          boolean hand, boolean ready, boolean manned, double thirst, double waterHolds, Set<String> left) {
         /** One that wants no water carried. */
         public Machine(String id, String group, Map<String, Integer> holds, Map<String, Integer> room, int size,
                        boolean hand, boolean ready, boolean manned) {
-            this(id, group, holds, room, size, hand, ready, manned, 0, 0);
+            this(id, group, holds, room, size, hand, ready, manned, 0, 0, Set.of());
         }
 
         int held(String item) {
@@ -100,7 +102,22 @@ public final class Tasks {
                 }
             }
         }
+        for (Machine m : machines) {
+            for (String item : m.left()) {
+                if (m.held(item) <= 0 || claimed.contains("out|" + m.id() + "|" + item)) continue;
+                boolean taken = false; // a machine here takes it: it's kept for that, though it's full just now
+                for (Machine t : machines) {
+                    if (t == m || !t.room().containsKey(item)) continue;
+                    taken = true;
+                    int n = Math.min(Math.min(m.held(item), t.roomFor(item)), carry);
+                    if (n <= 0 || claimed.contains("in|" + t.id() + "|" + item)) continue;
+                    out.add(new Task(Kind.MOVE, m.id(), t.id(), item, n, 1)); // it's in the way of what the machine's on now
+                }
+                if (!taken) out.add(new Task(Kind.HAUL, m.id(), null, item, Math.min(m.held(item), carry), 1));
+            }
+        }
         out.sort(Comparator.comparingDouble((Task t) -> -t.pressing()).thenComparing(t -> t.kind().ordinal())
+                .thenComparingInt(t -> -t.amount())
                 .thenComparing(t -> String.valueOf(t.to())).thenComparing(t -> String.valueOf(t.from())));
         return out;
     }

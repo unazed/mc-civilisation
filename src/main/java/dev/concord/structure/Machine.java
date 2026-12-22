@@ -31,6 +31,11 @@ public interface Machine {
     /** Takes up to n of an item out. */
     ItemStack take(String item, int n);
 
+    /** Whether an item in it is an input its recipe has no use for (it was on another when it was brought): {@link #take} gives it back. */
+    default boolean stray(String item) {
+        return false;
+    }
+
     /** The most a slot holds. */
     int size();
 
