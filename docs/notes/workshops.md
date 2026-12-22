@@ -239,3 +239,8 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
 
 Kinds, machines and recipes, process work and wall bearings are done. Next: flues and pipes as
 ports, then the rest of the ore works.
+
+## The journal
+
+- "The smithy" (Mining, straight after the shaft furnace; Smelting): its tasks are a forge, a smith's anvil and a
+  copper pickaxe held. It speaks of the lone anvil's panel and of the Flow tab's recipe and Keep.

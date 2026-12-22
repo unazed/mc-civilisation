@@ -101,3 +101,8 @@ to 0.8 of a copper concentrate (`washing_malachite.json`, `_powered`), as cassit
 
 Chalcopyrite, roasted first. A use for
 slag. Other metals. A crucible (metals melted together, tin ingots' use). A setting for what a furnace makes.
+
+## The journal
+
+- "Bronze" (Mining, after the shaft furnace, the smithy and the tools; Smelting): its tasks are a bronze ingot and a
+  bronze pickaxe held. `bronze.tin` is `Alloys.added` for a three-high shaft of malachite and cassiterite.

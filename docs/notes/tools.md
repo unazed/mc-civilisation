@@ -58,4 +58,10 @@ tool and its wear on a second line (`FarmViewPayload.Capacity.tool`).
 ## To come
 
 - A controller broken or a settlement disbanded loses its tools with its settings (not dropped).
-- A toolmaker; tools for other works; a journal entry.
+- A toolmaker; tools for other works.
+
+## The journal
+
+- "Tools for the job" (Mining, after the smithy; Smelting): its tasks are a copper axe and a copper hoe held (the
+  pickaxe is the smithy's). Nothing checks that a villager has drawn one. Its figures (`tools.<metal>.quicker`,
+  `.days`) come from `Tools`, the metals' tiers and the config's working day.

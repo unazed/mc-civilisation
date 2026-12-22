@@ -32,6 +32,11 @@ public final class JournalFigures {
         return Math.round(kelvin - 273.15) + " °C";
     }
 
+    /** The standard working days a villager's tool with so many uses lasts (the config's day; an hour is 1000 ticks). */
+    private static String workingDays(int uses) {
+        return whole(Tools.life(uses) / (dev.concord.ConcordConfig.FATIGUE_BASELINE.get() * 1000));
+    }
+
     static {
         // Charcoal: logs to the charcoal in a clamp, watched and not; a kiln's yield cool and hot.
         FIGURES.put("clamp.logs.tended", () -> whole(1 / Charring.TENDED));
@@ -64,6 +69,12 @@ public final class JournalFigures {
         FIGURES.put("furnace.draught", () -> whole(Smelting.gives(Smelting.MALACHITE, Smelting.holds(3) * Smelting.ORE_KG, Smelting.ON_DRAUGHT)[0] / Smelting.INGOT_KG));
         FIGURES.put("furnace.hot", () -> whole(Smelting.gives(Smelting.MALACHITE, Smelting.holds(3) * Smelting.ORE_KG, Smelting.RUNS_FREE)[0] / Smelting.INGOT_KG));
         FIGURES.put("furnace.washed", () -> whole(Smelting.gives(Smelting.CONCENTRATE, Smelting.holds(3) * Smelting.ORE_KG, Smelting.RUNS_FREE)[0] / Smelting.INGOT_KG));
+        // Villagers' tools: how much quicker work goes with one and how long it lasts, by its metal; tin ore in a three-high furnace's charge for bronze.
+        FIGURES.put("tools.copper.quicker", () -> percent(Tools.speed(dev.concord.ConcordRegistry.COPPER_TIER.getSpeed()) - 1));
+        FIGURES.put("tools.copper.days", () -> workingDays(dev.concord.ConcordRegistry.COPPER_TIER.getUses()));
+        FIGURES.put("tools.bronze.quicker", () -> percent(Tools.speed(dev.concord.ConcordRegistry.BRONZE_TIER.getSpeed()) - 1));
+        FIGURES.put("tools.bronze.days", () -> workingDays(dev.concord.ConcordRegistry.BRONZE_TIER.getUses()));
+        FIGURES.put("bronze.tin", () -> whole(Alloys.added(Alloys.BRONZE, Smelting.holds(3), Smelting.MALACHITE.copper(), Smelting.CASSITERITE.copper())));
         // A pen: how far its ground's followed, what each kind eats a day, how often a sheep's shorn.
         FIGURES.put("pen.range", () -> whole(Husbandry.RANGE));
         FIGURES.put("pen.feeds.cow", () -> whole(Husbandry.COW.appetite()));

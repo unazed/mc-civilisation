@@ -85,6 +85,9 @@ public final class Journal {
             new Topic("mining", List.of(
                     entry("prospecting", "mining", "", research("mining"), hold("concord:prospectors_pick"), hold("concord:mine")),
                     entry("furnace", "smelting", "furnace", research("smelting"), form("furnace"), hold("minecraft:copper_ingot")),
+                    entry("smithy", "smelting", "", hold("concord:forge"), hold("concord:smiths_anvil"), hold("concord:copper_pickaxe")),
+                    entry("tools", "smelting", "", hold("concord:copper_axe"), hold("concord:copper_hoe")),
+                    entry("bronze", "smelting", "", hold("concord:bronze_ingot"), hold("concord:bronze_pickaxe")),
                     entry("stamping", "stamping", "", research("stamping"), hold("concord:stamp_battery")))),
             new Topic("water", List.of(
                     entry("pipes", "plumbing", "tank", research("plumbing"), make("concord:pipe_medium"), hold("concord:tank")),
