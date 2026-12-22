@@ -319,13 +319,14 @@ public final class Villagers {
     public static Component statusLine(ServerLevel level, ConcordData data, VillagerRecord v) {
         Optional<Settlement> s = data.settlement(v.settlementId());
         if (s.isEmpty()) return Component.literal(v.name());
-        double housing = Homes.compute(level, data, s.get()).housing(v.id());
+        Homes.Bed bed = Homes.compute(level, data, s.get()).homes().get(v.id());
+        double housing = bed == null ? 0 : bed.quality();
         Loyalty.Factors f = Productivity.loyalty(level.getServer(), data, v, housing);
         double food = f.food(), score = f.score();
         return Component.translatable("concord.villager.status", v.name(), s.get().name(), Math.round(score),
                 Component.translatable("concord.loyalty." + Loyalty.band(score).name().toLowerCase()),
                 Math.round(food * 100),
-                Component.translatable(housing >= 1 ? "concord.villager.housed" : housing > 0 ? "concord.villager.makeshift" : "concord.villager.unhoused"))
+                Component.translatable(bed != null && bed.house() != null ? "concord.villager.housed" : bed != null ? "concord.villager.makeshift" : "concord.villager.unhoused"))
                 .withStyle(ChatFormatting.WHITE)
                 .append(Component.translatable(Shifts.employed(data, v) ? "concord.villager.employed" : "concord.villager.unemployed"))
                 .append(Stranded.state(v.id()).map(st -> Component.translatable("concord.villager.stranded",

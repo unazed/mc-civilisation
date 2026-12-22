@@ -460,7 +460,7 @@ public final class PeoplePage implements Page {
         if (!home.has()) {
             g.drawString(font, Component.translatable("concord.screen.admin.bed.none"), x + 70, y, RED);
         } else {
-            boolean house = home.quality() >= 1;
+            boolean house = home.house();
             Component bed = Component.translatable(house ? "concord.screen.admin.bed.house" : "concord.screen.admin.bed.makeshift");
             links.act(g, ui, bed, x + 70, y, house ? LINK : AMBER, () -> ClientState.highlight(List.of(home.bed()), false));
             BlockPos b = home.bed();

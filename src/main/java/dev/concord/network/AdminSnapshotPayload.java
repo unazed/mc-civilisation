@@ -176,11 +176,12 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 PayView::new);
     }
 
-    /** Where a villager sleeps: the bed's head (ZERO: none) and its quality (1 in a House, less makeshift, 0 none). */
-    public record Home(BlockPos bed, double quality) {
+    /** Where a villager sleeps: the bed's head (ZERO: none) and its quality (0 none), and whether it's in a House (else makeshift). */
+    public record Home(BlockPos bed, double quality, boolean house) {
         public static final StreamCodec<ByteBuf, Home> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Home::bed,
                 ByteBufCodecs.DOUBLE, Home::quality,
+                ByteBufCodecs.BOOL, Home::house,
                 Home::new);
 
         public boolean has() {
@@ -1003,7 +1004,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 List<Double> meals = new ArrayList<>();
                 for (double m : v.meals()) meals.add(m);
                 Homes.Bed bed = homes == null ? null : homes.homes().get(v.id());
-                Home home = bed == null ? new Home(BlockPos.ZERO, 0) : new Home(bed.head(), bed.quality());
+                Home home = bed == null ? new Home(BlockPos.ZERO, 0, false) : new Home(bed.head(), bed.quality(), bed.house() != null);
                 java.util.Optional<FarmViewPayload.Worker> farmer = java.util.Optional.empty();
                 BlockPos farm = work ? dev.concord.settlement.Shifts.farmOf(level, data, v) : null;
                 if (farm != null) {

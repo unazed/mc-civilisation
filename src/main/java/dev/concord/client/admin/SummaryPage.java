@@ -89,7 +89,7 @@ public final class SummaryPage implements Page {
         List<Component> bedTip = new ArrayList<>();
         for (VillagerView v : s.villagers()) {
             if (v.housing() <= 0) bedTip.add(Component.translatable("concord.screen.admin.tip.no_bed", v.name()).withColor(RED));
-            else if (v.housing() < 1) bedTip.add(Component.translatable("concord.screen.admin.tip.makeshift", v.name()).withColor(AMBER));
+            else if (!v.factors().home().house()) bedTip.add(Component.translatable("concord.screen.admin.tip.makeshift", v.name()).withColor(AMBER));
         }
         ui.tooltipIf(new Rect(vx, y - 1, font.width(bedsValue), 10), bedTip);
         y = row(g, ui, left, vx, y, "beds_needed", bedsValue, beds < n ? RED : beds < n + expecting.size() ? AMBER : GREEN);

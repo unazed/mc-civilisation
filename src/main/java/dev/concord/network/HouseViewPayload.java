@@ -10,8 +10,8 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 
-/** Server to client: open a House's screen with its floor, capacity rule and every bed. */
-public record HouseViewPayload(BlockPos pos, FarmViewPayload.Place place, int floorArea, int capacity, Rule rule,
+/** Server to client: open a House's screen with its floor, capacity rule, how it is to live in and every bed. */
+public record HouseViewPayload(BlockPos pos, FarmViewPayload.Place place, Floor floor, Living living,
                                List<Slot> slots) implements CustomPacketPayload {
 
     public String settlement() {
@@ -20,6 +20,36 @@ public record HouseViewPayload(BlockPos pos, FarmViewPayload.Place place, int fl
 
     public String name() {
         return place.name();
+    }
+
+    public int floorArea() {
+        return floor.area();
+    }
+
+    public int capacity() {
+        return floor.capacity();
+    }
+
+    public Rule rule() {
+        return floor.rule();
+    }
+
+    /** The floor (m²), how many it sleeps and the rule for that. */
+    public record Floor(int area, int capacity, Rule rule) {
+        public static final StreamCodec<ByteBuf, Floor> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Floor::area,
+                ByteBufCodecs.VAR_INT, Floor::capacity,
+                Rule.STREAM_CODEC, Floor::rule,
+                Floor::new);
+    }
+
+    /** Lamplight over the floor on average, the air (°C) and how many live there: what its quality is made of (sim/Housing). */
+    public record Living(double light, double celsius, int people) {
+        public static final StreamCodec<ByteBuf, Living> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Living::light,
+                ByteBufCodecs.DOUBLE, Living::celsius,
+                ByteBufCodecs.VAR_INT, Living::people,
+                Living::new);
     }
 
     /** The space rule: floor for the first resident, and for each one after. */
@@ -46,9 +76,8 @@ public record HouseViewPayload(BlockPos pos, FarmViewPayload.Place place, int fl
     public static final StreamCodec<ByteBuf, HouseViewPayload> STREAM_CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, HouseViewPayload::pos,
             FarmViewPayload.Place.STREAM_CODEC, HouseViewPayload::place,
-            ByteBufCodecs.VAR_INT, HouseViewPayload::floorArea,
-            ByteBufCodecs.VAR_INT, HouseViewPayload::capacity,
-            Rule.STREAM_CODEC, HouseViewPayload::rule,
+            Floor.STREAM_CODEC, HouseViewPayload::floor,
+            Living.STREAM_CODEC, HouseViewPayload::living,
             Slot.STREAM_CODEC.apply(ByteBufCodecs.list()), HouseViewPayload::slots,
             HouseViewPayload::new);
 

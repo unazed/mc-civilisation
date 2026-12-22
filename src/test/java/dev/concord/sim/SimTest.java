@@ -74,5 +74,8 @@ class SimTest {
         assertEquals(2, Housing.capacity(11, 6.5, 3.7));   // 10.2 m² is two people
         assertEquals(6, Housing.capacity(25, 6.5, 3.7));   // a 5 x 5 floor: 6.5 + 5 x 3.7 = 25
         assertEquals(17, Housing.capacity(66, 6.5, 3.7));
+        assertEquals(0.65, Housing.quality(0, -5, 25, 6, 6.5, 3.7).factor(), 1e-9);   // dark, freezing, full
+        assertEquals(1.2, Housing.quality(12, 21, 50, 6, 6.5, 3.7).factor(), 1e-9);   // bright, warm, roomy
+        assertEquals(1.0125 - 0.10 + 0.05, Housing.quality(12, 15, 25, 6, 6.5, 3.7).factor(), 1e-9); // 15 °C is all but warm
     }
 }

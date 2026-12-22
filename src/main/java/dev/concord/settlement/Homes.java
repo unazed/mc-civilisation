@@ -28,7 +28,8 @@ import java.util.UUID;
 
 /**
  * Where a settlement's villagers sleep. Beds in a House count fully, up to what its floor area
- * allows; beds lining any other structure's working space are makeshift and count half. A bed only
+ * allows, more or less by how the House is to live in (its light, warmth and space: sim/Housing);
+ * beds lining any other structure's working space are makeshift and count half. A bed only
  * counts if there's floor beside it inside the working space ({@link Access}).
  *
  * <p>Reach is judged from the Town Hall alone, every housing pass ({@link #checkFromHall}): one
@@ -47,7 +48,7 @@ import java.util.UUID;
  * everyone their own bed back.
  */
 public final class Homes {
-    /** A bed (its head block), how good a home it is (1 or makeshift), the House it's in, if any, and the structure whose room it's in. */
+    /** A bed (its head block), how good a home it is (its House's quality, or makeshift), the House it's in, if any, and the structure whose room it's in. */
     public record Bed(BlockPos head, double quality, BlockPos house, Access.Destination access, BlockPos building) {
     }
 
@@ -58,8 +59,12 @@ public final class Homes {
     public record Slot(BlockPos head, BlockPos foot, State state, String resident) {
     }
 
-    /** One House: its floor, how many it can sleep, and each of its beds. */
-    public record House(BlockPos controller, int floorArea, int capacity, List<Slot> slots) {
+    /** What a House's quality goes by besides its floor: lamplight over it (0 to 15 on average), its air (°C), and how many live there. */
+    public record Living(double light, double celsius, int people) {
+    }
+
+    /** One House: its floor, how many it can sleep, how it is to live in, and each of its beds. */
+    public record House(BlockPos controller, int floorArea, int capacity, Living living, List<Slot> slots) {
         /** Beds with floor beside them (whether or not they're within capacity or reachable). */
         public int beds() {
             return (int) slots.stream().filter(sl -> sl.state() != State.NO_FLOOR).count();
@@ -151,6 +156,7 @@ public final class Homes {
         Map<BlockPos, List<BlockPos>> noFloor = new LinkedHashMap<>();
         Map<BlockPos, List<Bed>> over = new LinkedHashMap<>();
         Map<BlockPos, int[]> houseStats = new LinkedHashMap<>();
+        Map<BlockPos, double[]> air = new HashMap<>();
         int overcrowded = 0;
         Set<BlockPos> owned = new java.util.HashSet<>();
         for (VillagerRecord v : data.villagersOf(s)) if (v.bed() != null) owned.add(v.bed());
@@ -189,6 +195,7 @@ public final class Homes {
                 over.put(c, extra);
                 noFloor.put(c, blocked);
                 houseStats.put(c, new int[]{floor, cap});
+                air.put(c, air(level, c, working));
             } else {
                 for (Access.Destination b : beds) makeshift.add(new Bed(b.key(), makeshiftQuality, null, b, c));
             }
@@ -227,6 +234,17 @@ public final class Homes {
             }
         }
 
+        // How each House is to live in, now it's known how many do.
+        Map<BlockPos, Living> living = new HashMap<>();
+        Map<BlockPos, Double> quality = new HashMap<>();
+        houseStats.forEach((c, st) -> {
+            int people = (int) homes.values().stream().filter(b -> c.equals(b.house())).count();
+            Living l = new Living(air.get(c)[0], air.get(c)[1], people);
+            living.put(c, l);
+            quality.put(c, Housing.quality(l.light(), l.celsius(), st[0], people, ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get()).factor());
+        });
+        homes.replaceAll((v, b) -> b.house() == null ? b : new Bed(b.head(), quality.get(b.house()), b.house(), b.access(), b.building()));
+
         List<House> houses = new ArrayList<>();
         houseStats.forEach((c, st) -> {
             List<Slot> slots = new ArrayList<>();
@@ -239,11 +257,25 @@ public final class Homes {
             }
             for (Bed b : over.get(c)) slots.add(new Slot(b.head(), foot(level, b.head()), State.OVER_CAPACITY, ""));
             for (BlockPos h : noFloor.get(c)) slots.add(new Slot(h, foot(level, h), State.NO_FLOOR, ""));
-            houses.add(new House(c, st[0], st[1], slots));
+            houses.add(new House(c, st[0], st[1], living.get(c), slots));
         });
         List<Bed> usable = new ArrayList<>(proper);
         usable.addAll(makeshift);
         return new Result(homes, houses, proper.size(), makeshift.size(), overcrowded, usable);
+    }
+
+    /** Lamplight over a House's floor (daylight aside: it's evenings that count), on average, and its air's temperature (°C). */
+    private static double[] air(ServerLevel level, BlockPos controller, Set<Long> working) {
+        double light = 0;
+        int n = 0;
+        BlockPos in = controller;
+        for (long p : working) {
+            if (!RoomBoxes.isFloor(working, p)) continue;
+            in = new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p));
+            light += level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, in);
+            n++;
+        }
+        return new double[]{n == 0 ? 0 : light / n, dev.concord.heat.Heat.roomTemperature(level, in) - 273.15};
     }
 
     private static BlockPos foot(ServerLevel level, BlockPos head) {

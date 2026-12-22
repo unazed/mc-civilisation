@@ -100,10 +100,13 @@ public final class RoomBoxes {
      */
     public static int floorArea(Set<Long> cells) {
         int n = 0;
-        for (long p : cells) {
-            int x = RoomScanner.unpackX(p), y = RoomScanner.unpackY(p), z = RoomScanner.unpackZ(p);
-            if (!cells.contains(RoomScanner.pack(x, y - 1, z)) && cells.contains(RoomScanner.pack(x, y + 1, z))) n++;
-        }
+        for (long p : cells) if (isFloor(cells, p)) n++;
         return n;
+    }
+
+    /** Whether one of the cells is floor. */
+    public static boolean isFloor(Set<Long> cells, long p) {
+        int x = RoomScanner.unpackX(p), y = RoomScanner.unpackY(p), z = RoomScanner.unpackZ(p);
+        return !cells.contains(RoomScanner.pack(x, y - 1, z)) && cells.contains(RoomScanner.pack(x, y + 1, z));
     }
 }

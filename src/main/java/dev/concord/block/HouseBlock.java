@@ -121,8 +121,9 @@ public class HouseBlock extends Block implements ControllerBlock {
             List<HouseViewPayload.Slot> slots = h.slots().stream()
                     .map(sl2 -> new HouseViewPayload.Slot(sl2.head(), sl2.foot(), sl2.state().ordinal(), sl2.resident()))
                     .toList();
-            PacketDistributor.sendToPlayer(sp, new HouseViewPayload(pos, dev.concord.settlement.Naming.place(sl, pos), h.floorArea(), h.capacity(),
-                    new HouseViewPayload.Rule(ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get()), slots));
+            PacketDistributor.sendToPlayer(sp, new HouseViewPayload(pos, dev.concord.settlement.Naming.place(sl, pos),
+                    new HouseViewPayload.Floor(h.floorArea(), h.capacity(), new HouseViewPayload.Rule(ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get())),
+                    new HouseViewPayload.Living(h.living().light(), h.living().celsius(), h.living().people()), slots));
         }
     }
 

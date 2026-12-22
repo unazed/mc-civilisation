@@ -138,6 +138,12 @@ setting off starts over a few ticks, not one. Something new that plans a path as
   building it can't get to has every bed out of reach and everyone in it is unhoused.
 - A bed is its villager's own (`VillagerRecord.bed`), kept while it's still a usable bed the Hall
   can reach. Only villagers without one are given a bed (longest-serving first).
+- A House's **quality** (`sim/Housing.quality`) is the housing factor of those living there, 0.65 to 1.2: 1, and its
+  light (lamplight over the floor, never daylight: −0.10 to +0.05), warmth (the room's air, `Heat.roomTemperature`: −0.15 at
+  2 °C to +0.05 from 18; outdoors goes by biome alone, not the season;
+  8 charcoal in a firebox took a 3 × 3 room from 15 to 19.7 °C over a day, 8 planks a 6 × 6 one to 16.8, the walls holding it after) and space (−0.10 at the least floor the rule allows
+  those living there, +0.10 at twice it). Beds past what the floor allows still don't count, and makeshift is a flat 0.5: so
+  a bed is in a House by `Bed.house`, never by its quality being 1.
 - Placing or breaking a bed on a settlement's ground re-runs housing next tick.
 
 ## Lives

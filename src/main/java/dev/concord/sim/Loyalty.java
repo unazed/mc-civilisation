@@ -24,7 +24,7 @@ public final class Loyalty {
 
     /**
      * What a villager's loyalty is made of. food: recent meals (foodFactor); housing: 1 in a bed of
-     * their own, less makeshift; pay: against the going wage (up to 1.25 when overpaid); work: 1
+     * their own in a House, more or less by how it is to live in (Housing.quality), less makeshift; pay: against the going wage (up to 1.25 when overpaid); work: 1
      * with a job (less for strain and night work); water: how well they've been watered at their
      * sittings, 0 to 1 (Thirst.factor).
      */
