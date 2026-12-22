@@ -8,6 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ToolsTest {
+    private static Tools.Held pick(double digs, double uses, double used) {
+        return Tools.taken("a:pick", Works.MINING, digs, uses, used);
+    }
+
     @Test
     void noToolIsTheRateItAlwaysWas() {
         assertEquals(1.0, Tools.speed(null, Works.MINING));
@@ -15,27 +19,29 @@ class ToolsTest {
 
     @Test
     void aToolOnlyHelpsTheWorkItIsFor() {
-        Tools.Held pick = Tools.fresh(Tools.COPPER_PICK);
-        assertTrue(Tools.speed(pick, Works.MINING) > 1);
+        Tools.Held pick = pick(5, 190, 0);
+        assertEquals(1.25, Tools.speed(pick, Works.MINING), 1e-9);
         assertEquals(1.0, Tools.speed(pick, Works.FARMING));
     }
 
     @Test
-    void aToolWearsOutOverItsLifeAndNotBefore() {
-        Tools.Held pick = Tools.fresh(Tools.COPPER_PICK);
-        assertEquals(1.0, pick.share());
-        Tools.Held half = pick.worn(Tools.COPPER_LIFE / 2);
-        assertNotNull(half);
-        assertEquals(0.5, half.share(), 1e-9);
-        assertNull(half.worn(Tools.COPPER_LIFE / 2));
+    void aBetterMaterialIsQuickerAndAnyToolBeatsNone() {
+        assertTrue(pick(2, 59, 0).speed() > 1);
+        assertTrue(pick(6, 250, 0).speed() > pick(4, 131, 0).speed());
     }
 
     @Test
-    void everyToolIsForAWorkThereIsAndBetterThanNone() {
-        for (Tools.Tool t : Tools.ALL) {
-            assertNotNull(Works.of(t.work().id()), t.item());
-            assertTrue(t.speed() > 1 && t.life() > 0, t.item());
-            assertTrue(Tools.forWork(t.work()).contains(t), t.item());
-        }
+    void aToolWearsOutOverItsLifeAndNotBefore() {
+        Tools.Held pick = pick(5, 190, 0);
+        assertEquals(1.0, pick.share());
+        Tools.Held half = pick.worn(pick.life() / 2);
+        assertNotNull(half);
+        assertEquals(0.5, half.share(), 1e-9);
+        assertNull(half.worn(pick.life() / 2));
+    }
+
+    @Test
+    void aUsedToolIsTakenUpWithWhatIsLeftInIt() {
+        assertEquals(0.5, pick(5, 190, 95).share(), 1e-9);
     }
 }

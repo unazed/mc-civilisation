@@ -202,6 +202,8 @@ public final class Logistics {
 
     /** Imports standing for every fuel a structure is allowed, and for anything villagers eat. */
     public static final String FUEL = "fuel", FOOD = "food";
+    /** A workplace's tools as one import: any of the sort its work takes (settlement/Toolkits). */
+    public static final String TOOLS = "tools";
 
     /**
      * A structure's imports, each of which a draw link can be given or not: a workshop's, from its
@@ -219,7 +221,7 @@ public final class Logistics {
 
     /** The import an item is drawn as by a structure, or null: not one of its imports (any link gives it). */
     private static String importOf(ServerLevel level, ConcordData data, BlockPos structure, String item) {
-        if (Toolkits.takes(level, structure, item)) return item;
+        if (Toolkits.takes(level, structure, item)) return TOOLS;
         return Freight.at(level, structure).importOf(level, data, structure, item);
     }
 
@@ -858,6 +860,13 @@ public final class Logistics {
                 for (dev.concord.network.StockpileViewPayload.Entry e : there) {
                     String item = Planting.id(e.item().getItem());
                     if (e.count() > 0 && allowed.contains(item)) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(item, "HELD", 0, e.count()));
+                }
+                if (lines.size() == before) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(good, "HELD", 0, 0));
+            } else if (good.equals(TOOLS)) {
+                int before = lines.size();
+                for (dev.concord.network.StockpileViewPayload.Entry e : there) {
+                    String item = Planting.id(e.item().getItem());
+                    if (e.count() > 0 && Toolkits.takes(level, structure, item)) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(item, "HELD", 0, e.count()));
                 }
                 if (lines.size() == before) lines.add(new dev.concord.network.AdminSnapshotPayload.LinkLine(good, "HELD", 0, 0));
             } else if (good.equals(FOOD)) {

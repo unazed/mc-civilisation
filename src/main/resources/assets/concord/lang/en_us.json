@@ -1127,6 +1127,7 @@
   "concord.screen.logistics.drawn": "drawn",
   "concord.screen.logistics.in_room": "in room",
   "concord.screen.logistics.fuel": "Fuel",
+  "concord.screen.logistics.tools": "Tools",
   "concord.screen.logistics.food": "Food",
   "concord.screen.logistics.tip.sent": "%1$s: %2$s, %3$s today",
   "concord.screen.logistics.tip.held": "%1$s: %2$s here",

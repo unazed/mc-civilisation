@@ -10,10 +10,12 @@ import dev.concord.sim.Tools;
 import dev.concord.sim.Works;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TieredItem;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -24,14 +26,23 @@ import java.util.UUID;
 /**
  * A workplace's tools (sim/Tools; the owner's design, 2026-12-22: no controller of their own, a
  * workplace imports them as it imports anything, and without one its people work at the rate they
- * always did). Each worker has one, kept with the workplace's settings (ConcordData.Kept.tools, by
- * villager): drawn from a stockpile it takes from while they're on shift, worn by their time on
- * shift, gone when spent. One whose worker has left is the next worker's. With a body or without:
- * it all hangs off {@link WorkPlan#worked}.
+ * always did). Any tool of the right sort will do (his ask): a pickaxe for mining, an axe for
+ * forestry, a hoe for farming, by the game's own item tags, so vanilla's and other mods' count;
+ * how good one is comes of its material's speed and its uses. Each worker has one, kept with the
+ * workplace's settings (ConcordData.Kept.tools, by villager): drawn from a stockpile it takes from
+ * while they're on shift (the quickest there is, used or new), worn by their time on shift, gone
+ * when spent. One whose worker has left is the next worker's. With a body or without: it all hangs
+ * off {@link WorkPlan#worked}.
  */
 public final class Toolkits {
     private Toolkits() {
     }
+
+    /** The tag an item wears to be a work's tool. */
+    private static final Map<String, TagKey<Item>> SORTS = Map.of(
+            Works.MINING.id(), ItemTags.PICKAXES,
+            Works.FORESTRY.id(), ItemTags.AXES,
+            Works.FARMING.id(), ItemTags.HOES);
 
     /** How often a worker with no tool looks for one (ticks). */
     private static final long LOOK = 200;
@@ -47,6 +58,29 @@ public final class Toolkits {
         return p == null ? null : p.work();
     }
 
+    /** Whether a work has tools at all. */
+    public static boolean tooled(Works.Work work) {
+        return work != null && SORTS.containsKey(work.id());
+    }
+
+    /** Whether an item is a tool for a work: of its sort, and one that wears. */
+    public static boolean fits(Item item, Works.Work work) {
+        TagKey<Item> sort = work == null ? null : SORTS.get(work.id());
+        if (sort == null || item == null) return false;
+        ItemStack one = new ItemStack(item);
+        return one.is(sort) && one.isDamageableItem();
+    }
+
+    /** How fast an item's material digs (one made its own way: as stone). */
+    private static double digs(Item item) {
+        return item instanceof TieredItem t ? t.getTier().getSpeed() : Tools.PLAIN_SPEED;
+    }
+
+    /** A stack taken up as a worker's tool. */
+    private static Tools.Held taken(ItemStack stack, Works.Work work) {
+        return Tools.taken(Planting.id(stack.getItem()), work, digs(stack.getItem()), stack.getMaxDamage(), stack.getDamageValue());
+    }
+
     /** How much quicker a villager works at a place for the tool they have there (none: 1). */
     public static double speed(ServerLevel level, ConcordData data, VillagerRecord v, BlockPos at) {
         if (at == null) return 1;
@@ -57,8 +91,7 @@ public final class Toolkits {
     /** A pass on shift: their tool wears; with none (or it just went), they look for one. */
     public static void worked(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos at, long ticks) {
         Works.Work work = work(level, at);
-        List<Tools.Tool> kinds = Tools.forWork(work);
-        if (kinds.isEmpty()) return;
+        if (!tooled(work)) return;
         String dim = SettlementService.dimensionId(level);
         Tools.Held held = data.tool(dim, at, v.id());
         if (held != null) {
@@ -70,7 +103,7 @@ public final class Toolkits {
         long now = level.getGameTime();
         if (!looked.due(now, LOOK)) return;
         looked.mark(now);
-        if (!inherit(data, s, dim, v, at)) draw(level, data, s, dim, v, at, kinds);
+        if (!inherit(data, s, dim, v, at)) draw(level, data, s, dim, v, at, work);
     }
 
     /** A tool left by someone who no longer works here becomes theirs. */
@@ -89,17 +122,22 @@ public final class Toolkits {
         return false;
     }
 
-    /** The best tool a stockpile it takes from has, taken out for them. */
-    private static void draw(ServerLevel level, ConcordData data, Settlement s, String dim, VillagerRecord v, BlockPos at, List<Tools.Tool> kinds) {
-        Map<String, Long> stock = Economy.stock(level, data, s);
-        for (Tools.Tool kind : kinds) {
-            if (stock.getOrDefault(kind.item(), 0L) <= 0) continue;
-            Item item = Planting.item(kind.item());
-            for (Stockpile sp : Logistics.sources(level, data, s, at, kind.item())) {
-                ItemStack taken = sp.extract(new ItemStack(item), 1);
+    /** The quickest tool of its sort the stock has, taken out of a stockpile it draws from for them. */
+    private static void draw(ServerLevel level, ConcordData data, Settlement s, String dim, VillagerRecord v, BlockPos at, Works.Work work) {
+        List<Item> kinds = new java.util.ArrayList<>();
+        for (Map.Entry<String, Long> e : Economy.stock(level, data, s).entrySet()) {
+            if (e.getValue() <= 0) continue;
+            Item item = Planting.item(e.getKey());
+            if (fits(item, work)) kinds.add(item);
+        }
+        kinds.sort(java.util.Comparator.comparingDouble((Item i) -> -digs(i)));
+        for (Item item : kinds) {
+            for (Stockpile sp : Logistics.sources(level, data, s, at, Planting.id(item))) {
+                ItemStack taken = sp.extractOne(item);
                 if (taken.isEmpty()) continue;
                 Economy.drew(level.getServer(), s, taken, taken.getCount(), EconomyData.USE);
-                data.setTool(dim, at, v.id(), Tools.fresh(kind));
+                Tools.Held held = taken(taken, work);
+                if (held.left() > 0) data.setTool(dim, at, v.id(), held);
                 return;
             }
         }
@@ -112,29 +150,25 @@ public final class Toolkits {
                 : new dev.concord.network.StaffView.Tool(held.item(), (float) held.share(), (float) Tools.speed(held, work(level, at)));
     }
 
-    // ---- as imports (Logistics adds these to whatever the kind's Freight says) ----
+    // ---- as an import (Logistics adds it to whatever the kind's Freight says) ----
 
-    /** The tools a workplace takes (item ids). */
+    /** Its tools as one import (Logistics.TOOLS), where its work has any. */
     public static List<String> imports(ServerLevel level, BlockPos at) {
-        List<String> out = new ArrayList<>();
-        for (Tools.Tool t : Tools.forWork(work(level, at))) out.add(t.item());
-        return out;
+        return tooled(work(level, at)) ? List.of(Logistics.TOOLS) : List.of();
     }
 
     /** Whether an item is a tool this workplace takes. */
     public static boolean takes(ServerLevel level, BlockPos at, String item) {
-        Tools.Tool t = Tools.of(item);
-        Works.Work work = t == null ? null : work(level, at);
-        return work != null && t.work().id().equals(work.id());
+        Works.Work work = work(level, at);
+        return tooled(work) && fits(Planting.item(item), work);
     }
 
-    /** How many it's short of: its workers without one (asked of its best kind). */
+    /** How many it's short of: its workers without one. */
     public static Map<String, Double> wants(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
-        List<Tools.Tool> kinds = Tools.forWork(work(level, at));
-        if (kinds.isEmpty()) return Map.of();
+        if (!tooled(work(level, at))) return Map.of();
         Map<UUID, Tools.Held> all = data.tools(SettlementService.dimensionId(level), at);
         int without = 0;
         for (VillagerRecord w : Jobs.workersOf(data, s, at)) if (!all.containsKey(w.id())) without++;
-        return Map.of(kinds.get(0).item(), (double) without);
+        return Map.of(Logistics.TOOLS, (double) without);
     }
 }

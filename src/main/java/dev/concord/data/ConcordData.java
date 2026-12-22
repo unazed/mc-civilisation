@@ -1372,7 +1372,10 @@ public final class ConcordData extends SavedData {
                     m.putLong("top", pos);
                     m.putUUID("villager", e.getKey());
                     m.putString("item", e.getValue().item());
+                    m.putString("work", e.getValue().work());
+                    m.putDouble("speed", e.getValue().speed());
                     m.putDouble("left", e.getValue().left());
+                    m.putDouble("life", e.getValue().life());
                     toolList.add(m);
                 }
             }
@@ -1728,7 +1731,7 @@ public final class ConcordData extends SavedData {
             CompoundTag m = (CompoundTag) t;
             Kept k = data.keep(m.getString("dimension"), m.getLong("top"));
             if (k.tools == null) k.tools = new HashMap<>();
-            k.tools.put(m.getUUID("villager"), new dev.concord.sim.Tools.Held(m.getString("item"), m.getDouble("left")));
+            k.tools.put(m.getUUID("villager"), new dev.concord.sim.Tools.Held(m.getString("item"), m.getString("work"), m.getDouble("speed"), m.getDouble("left"), m.getDouble("life")));
         }
         for (Tag t : tag.getList("smelters", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

@@ -143,6 +143,7 @@ public final class LogisticsPage implements Page {
     private static Component goodName(String id) {
         if (id.equals(dev.concord.settlement.Logistics.FUEL)) return Component.translatable("concord.screen.logistics.fuel");
         if (id.equals(dev.concord.settlement.Logistics.FOOD)) return Component.translatable("concord.screen.logistics.food");
+        if (id.equals(dev.concord.settlement.Logistics.TOOLS)) return Component.translatable("concord.screen.logistics.tools");
         return dev.concord.client.ClientState.goodName(id);
     }
 

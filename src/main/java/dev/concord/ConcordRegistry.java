@@ -1199,10 +1199,17 @@ public final class ConcordRegistry {
 
     /** Held, shows every settlement plot round by its soil's water, and the aimed one's numbers above the hotbar. Made at the Workbench once Plumbing is researched. */
     public static final DeferredItem<Item> SOIL_PROBE = ITEMS.register("soil_probe", () -> new Item(new Item.Properties().stacksTo(1)));
-    /** Villagers' work tools (sim/Tools): a workplace draws them from stock; they wear out in use there, so they stack as new. */
-    public static final DeferredItem<Item> COPPER_PICK = ITEMS.register("copper_pick", () -> new Item(new Item.Properties().stacksTo(16)));
-    public static final DeferredItem<Item> COPPER_FELLING_AXE = ITEMS.register("copper_felling_axe", () -> new Item(new Item.Properties().stacksTo(16)));
-    public static final DeferredItem<Item> COPPER_HOE = ITEMS.register("copper_hoe", () -> new Item(new Item.Properties().stacksTo(16)));
+    /** Copper as a tool's material: between stone and iron, and it digs what stone digs. */
+    public static final net.minecraft.world.item.Tier COPPER_TIER = new net.neoforged.neoforge.common.SimpleTier(
+            net.minecraft.tags.BlockTags.INCORRECT_FOR_STONE_TOOL, 190, 5.0f, 1.5f, 8,
+            () -> net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.world.item.Items.COPPER_INGOT));
+    /** Copper tools: real ones (a pickaxe, an axe, a hoe, in the game's tags), made for villagers' work (settlement/Toolkits). */
+    public static final DeferredItem<Item> COPPER_PICK = ITEMS.register("copper_pick", () -> new net.minecraft.world.item.PickaxeItem(COPPER_TIER,
+            new Item.Properties().attributes(net.minecraft.world.item.PickaxeItem.createAttributes(COPPER_TIER, 1.0f, -2.8f))));
+    public static final DeferredItem<Item> COPPER_FELLING_AXE = ITEMS.register("copper_felling_axe", () -> new net.minecraft.world.item.AxeItem(COPPER_TIER,
+            new Item.Properties().attributes(net.minecraft.world.item.AxeItem.createAttributes(COPPER_TIER, 7.0f, -3.2f))));
+    public static final DeferredItem<Item> COPPER_HOE = ITEMS.register("copper_hoe", () -> new net.minecraft.world.item.HoeItem(COPPER_TIER,
+            new Item.Properties().attributes(net.minecraft.world.item.HoeItem.createAttributes(COPPER_TIER, -1.0f, -2.0f))));
 
     /** Turns a block to a side picked on the face it's used on, or sneaking, opens and closes that side's connection (block/Wrenchable). */
     public static final DeferredItem<dev.concord.item.WrenchItem> WRENCH = ITEMS.register("wrench",
