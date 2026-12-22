@@ -6,8 +6,8 @@ import java.util.List;
 /**
  * Which of a workshop's goods leave it, and from where (the owner's rule, 2026-12-22): an export is a
  * line like any other, from a group or a container ({@link Box}). By itself whatever no machine inside
- * takes is exported by its maker, or by the container it's linked to instead. The chief can take such a
- * line away or draw one; what's then left with nowhere to go builds up where it is, and the page says so.
+ * takes and no container's linked for is exported by its maker, and what's in a container unasked by the
+ * container; what's linked to one stays in it. The chief can take such a line away or draw one; what's then left with nowhere to go builds up where it is, and the page says so.
  * Only what differs from that is kept: a line to "out:item" for one drawn, to "held:item" for one taken away.
  */
 public final class Exports {

@@ -162,9 +162,14 @@ public final class WorkshopStores {
         return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), group, item, byItself(level, data, controller, group, item));
     }
 
-    /** Whether something in a store is carted away: unless said otherwise, what the machines have no use for. */
+    /** Whether something stays in a store with nothing said: it's linked there, or the machines have a use for it. */
+    static boolean stays(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store, String item) {
+        return box(level, data, controller, store).asks(is(level, data, controller, item)) || wanted(level, data, controller, store, item);
+    }
+
+    /** Whether something in a store is carted away: unless said otherwise, what isn't linked there and the machines have no use for. */
     static boolean exports(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store, String item) {
-        return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), id(store), item, !wanted(level, data, controller, store, item));
+        return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), id(store), item, !stays(level, data, controller, store, item));
     }
 
     /** How many of something a group makes may be carried out of its machines now: any number if it's exported, else what the stores linked for it have room for. */

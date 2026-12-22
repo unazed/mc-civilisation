@@ -492,7 +492,7 @@ public final class Workshops {
         boolean there = box ? Stores.out(level, data, controller).stream().anyMatch(p -> WorkshopStores.id(p).equals(from))
                 : plan(level, controller).flow().groups().stream().anyMatch(g -> g.id().equals(from));
         if (!there || Planting.item(item) == null) return false;
-        boolean byItself = box ? !WorkshopStores.wanted(level, data, controller, BlockPos.of(Long.parseLong(from.substring(dev.concord.sim.process.Box.PREFIX.length()))), item)
+        boolean byItself = box ? !WorkshopStores.stays(level, data, controller, BlockPos.of(Long.parseLong(from.substring(dev.concord.sim.process.Box.PREFIX.length()))), item)
                 : WorkshopStores.byItself(level, data, controller, from, item);
         data.setExportLines(dim, controller, dev.concord.sim.process.Exports.with(data.exportLines(dim, controller), from, item, byItself, on));
         return true;

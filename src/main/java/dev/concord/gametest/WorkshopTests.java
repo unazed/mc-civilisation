@@ -468,7 +468,15 @@ public final class WorkshopTests {
         goes.accept(quern, java.util.Set.of(out));
         helper.assertTrue(WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of(box)), "couldn't go to the barrel");
         goes.accept(quern, java.util.Set.of(box));
+        // Sent to the barrel it stays there, till the barrel's told to export it.
+        goes.accept(box, java.util.Set.of());
+        var loaf = new net.minecraft.world.item.ItemStack(ConcordRegistry.FLOUR.get());
+        helper.assertTrue(!Stores.going(y.level, y.data, shop, barrel).test(loaf), "flour sent to the barrel is carted off");
+        helper.assertTrue(!Workshops.view(y.level, shop).header().problems().contains("hanging:" + flour), "flour kept in the barrel is called piling up");
+        helper.assertTrue(WorkshopLines.send(y.level, shop, box, flour, java.util.Set.of(out)), "the barrel couldn't be told to export it");
         goes.accept(box, java.util.Set.of(out));
+        helper.assertTrue(Stores.going(y.level, y.data, shop, barrel).test(loaf), "the barrel keeps what it's told to export");
+        helper.assertTrue(WorkshopLines.send(y.level, shop, box, flour, java.util.Set.of()), "the barrel couldn't be told to keep it");
         helper.assertTrue(WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of()), "couldn't be kept");
         goes.accept(quern, java.util.Set.of());
         helper.assertTrue(Workshops.view(y.level, shop).header().problems().contains("hanging:" + flour), "kept flour isn't called piling up");

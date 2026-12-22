@@ -141,7 +141,8 @@ public final class WorkshopLines {
             List<String> options = new ArrayList<>();
             if (!group) options.add(Good.EXPORT);
             options.addAll(takers(flow, item));
-            out.add(new Good(item, List.copyOf(to), open, options, to.isEmpty() && open.isEmpty() ? Good.NOWHERE : Good.FINE, List.of()));
+            out.add(new Good(item, List.copyOf(to), open, options,
+                    to.isEmpty() && open.isEmpty() && !box.asks(WorkshopStores.is(level, data, controller, item)) ? Good.NOWHERE : Good.FINE, List.of()));
         }
         return out;
     }
@@ -152,13 +153,11 @@ public final class WorkshopLines {
      */
     static void problems(ServerLevel level, ConcordData data, BlockPos controller, String group, List<Good> makes, List<String> problems) {
         for (Good m : makes) {
-            boolean gone = m.places().stream().anyMatch(p -> !Box.isBox(p));
             for (BlockPos p : WorkshopStores.linkedFrom(level, data, controller, group, m.item())) {
-                gone |= WorkshopStores.wanted(level, data, controller, p, m.item()) || WorkshopStores.exports(level, data, controller, p, m.item());
                 boolean full = Stores.room(level, p, new ItemStack(Planting.item(m.item()))) <= 0;
                 if (full && !problems.contains("full:" + m.item())) problems.add("full:" + m.item());
             }
-            if (!gone && !problems.contains("hanging:" + m.item())) problems.add("hanging:" + m.item());
+            if (m.places().isEmpty() && !problems.contains("hanging:" + m.item())) problems.add("hanging:" + m.item());
         }
     }
 
