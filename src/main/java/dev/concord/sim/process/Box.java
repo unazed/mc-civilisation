@@ -75,8 +75,13 @@ public record Box(String id, List<Flow.Line> in, List<Flow.Line> out) {
         return out.isEmpty() || feeds(group, is);
     }
 
-    /** Whether it stays here till a machine takes it, and isn't carted on. used: it's one of the workshop's imports. */
+    /** Whether a line brings it here from a group. */
+    public boolean from(String group, String item) {
+        return in.stream().anyMatch(l -> l.from().equals(group) && l.item().equals(item));
+    }
+
+    /** Whether it stays here till a machine takes it, and isn't carted on (an import linked here isn't carted straight back). used: it's one of the workshop's imports. */
     public boolean keeps(Predicate<String> is, boolean used) {
-        return out.isEmpty() ? used : out.stream().anyMatch(l -> is.test(l.item()));
+        return out.isEmpty() ? used : out.stream().anyMatch(l -> is.test(l.item())) || in.stream().anyMatch(l -> l.from().startsWith("in:") && is.test(l.item()));
     }
 }

@@ -413,6 +413,36 @@ public final class WorkshopTests {
         }).then(() -> y.log("linked: %s", state.get())));
     }
 
+    /**
+     * The quern's export taken away: its flour stays in it, then goes once the line's back. Linked to a barrel
+     * whose own export is taken away: more than a load stays there, and is carted once that's back.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_exports", timeoutTicks = 5200)
+    public static void aWorkshopKeepsWhatIsntExported(GameTestHelper helper) {
+        Shop w = shop(helper, false, "shop exports", 8, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos shop = y.abs(SHOP), barrel = y.abs(new BlockPos(12, 0, 3));
+        net.minecraft.world.item.Item flour = ConcordRegistry.FLOUR.get();
+        Workshops.Plan p = Workshops.plan(y.level, shop);
+        String quern = p.flow().machineGroups().get(p.machines().indexOf(y.abs(QUERN))), box = "box:" + barrel.asLong(), item = "concord:flour";
+        helper.assertTrue(Workshops.export(y.level, shop, quern, item, false), "the export couldn't be taken away");
+        java.util.function.Supplier<String> state = () -> w.state() + ", barrel " + Stores.contents(y.level, barrel);
+        y.run(until("milled", 2000, () -> w.quernFlour() == 8 ? null : state.get()),
+                hold("kept in the quern", 300, () -> w.quernFlour() == 8 ? null : state.get()).then(() -> Workshops.export(y.level, shop, quern, item, true)),
+                until("exported", 600, () -> y.stocked(flour) == 8 && y.hands(w.v()).carriedCount() == 0 ? null : state.get()).then(() -> {
+                    helper.setBlock(new BlockPos(12, 0, 3), Blocks.BARREL);
+                    Workshops.changed();
+                    helper.assertTrue(Workshops.join(y.level, shop, new dev.concord.sim.process.Flow.Line(quern, box, item), true), "the barrel couldn't be linked");
+                    helper.assertTrue(Workshops.export(y.level, shop, box, item, false), "the barrel's export couldn't be taken away");
+                    Stores.put(y.level, barrel, new net.minecraft.world.item.ItemStack(flour, 64));
+                    y.stock(Items.WHEAT, 4);
+                }), until("put with the rest in the barrel", 900, () -> Stores.held(y.level, barrel, i -> i.is(flour)) == 68 ? null : state.get()),
+                hold("kept in the barrel", 200, () -> Stores.held(y.level, barrel, i -> i.is(flour)) == 68 && y.stocked(flour) == 8 ? null : state.get())
+                        .then(() -> Workshops.export(y.level, shop, box, item, true)),
+                until("carted", 600, () -> y.stocked(flour) == 72 ? null : state.get()));
+    }
+
     // ---- water by the pail ----
 
     /**

@@ -95,6 +95,12 @@ public class WorkshopScreen extends WorkedScreen {
     /** The goods a line from one box to another could carry that none does yet. */
     private List<String> goods(String from, String to) {
         Node t = byId.get(to);
+        if (t != null && t.kind().equals("out")) { // what it makes, or what's linked to a container
+            String item = t.label();
+            boolean has = from.startsWith(dev.concord.sim.process.Box.PREFIX) ? view.links().stream().anyMatch(l -> l.to().equals(from) && l.item().equals(item) && !l.from().startsWith("in:"))
+                    : makes(from).contains(item) && !from.startsWith("in:");
+            return has && view.links().stream().noneMatch(l -> l.from().equals(from) && l.to().equals(to)) ? List.of(item) : List.of();
+        }
         var c = t != null && t.kind().equals("group") ? view.lines().of(to) : null;
         boolean box = t != null && t.kind().equals("box");
         if (c == null && !box || box && from.startsWith(dev.concord.sim.process.Box.PREFIX)) return List.of();
@@ -119,8 +125,12 @@ public class WorkshopScreen extends WorkedScreen {
             return;
         }
         List<Component> names = new ArrayList<>();
+        names.add(Component.translatable("concord.screen.workshop.link_all"));
         for (String item : goods) names.add(itemName(item));
-        popup(new dev.concord.client.ui.Popup(mouseX(), mouseY(), names, -1, i -> flow("link", from, to, goods.get(i))));
+        popup(new dev.concord.client.ui.Popup(mouseX(), mouseY(), names, -1, i -> {
+            if (i > 0) flow("link", from, to, goods.get(i - 1));
+            else for (String item : goods) flow("link", from, to, item);
+        }));
     }
 
     /** From so many recipes on, the list has a search box. */
@@ -490,7 +500,8 @@ public class WorkshopScreen extends WorkedScreen {
                     titleText = itemName(n.label());
                     title = titleText.getString();
                     sub = Component.translatable("concord.screen.workshop.export").getString();
-                    if (n.nums().size() > 6 && n.num(6) > 0) note = Component.translatable("concord.screen.workshop.enough").getString();
+                    if (view.header().problems().contains("hanging:" + n.label())) note = Component.translatable("concord.screen.workshop.not_exported").getString();
+                    else if (n.nums().size() > 6 && n.num(6) > 0) note = Component.translatable("concord.screen.workshop.enough").getString();
                 }
             }
             nodes.add(new Graph.Node(n.id(), c, r, title, sub, n.kind().equals("group") || n.kind().equals("box"), note, false, titleText, subText));
@@ -521,6 +532,7 @@ public class WorkshopScreen extends WorkedScreen {
                 yield Component.translatable("concord.screen.workshop.problem.short", itemName(p[1] + ":" + p[2].substring(0, cut)),
                         rate(Double.parseDouble(p[2].substring(cut + 1))));
             }
+            case "hanging", "full" -> Component.translatable("concord.screen.workshop.problem." + p[0], itemName(p[1] + ":" + p[2]));
             case "idle" -> Component.translatable("concord.screen.workshop.problem.idle", blockName(p[1] + ":" + p[2]));
             case "dry" -> Component.translatable("concord.screen.workshop.problem.dry", blockName(p[1] + ":" + p[2]));
             case "unlinked" -> Component.translatable("concord.screen.workshop.problem.unlinked", itemName(p[1] + ":" + p[2]));
@@ -564,8 +576,9 @@ public class WorkshopScreen extends WorkedScreen {
                 }
                 for (Link l : view.links()) {
                     if (!l.from().equals(n.id())) continue;
-                    y = line(g, x, y, r.right(), Component.empty().append("→ ").append(boxName(l.to())).append(" (" + itemName(l.item()).getString() + ")"), l);
-                    out = true;
+                    y = line(g, x, y, r.right(), Component.empty().append("→ ").append(l.to().startsWith("out:") ? Component.translatable("concord.screen.workshop.leaves", itemName(l.item()))
+                            : Component.empty().append(boxName(l.to())).append(" (" + itemName(l.item()).getString() + ")")), l);
+                    out |= !l.to().startsWith("out:");
                 }
                 if (!out) {
                     g.drawString(font, Component.translatable("concord.screen.workshop.anything_out"), x, y, GREY);
@@ -621,8 +634,7 @@ public class WorkshopScreen extends WorkedScreen {
                     for (Link l : view.links()) {
                         if (!l.from().equals(n.id())) continue;
                         if (l.to().startsWith("out:")) {
-                            g.drawString(font, Component.empty().append("→ ").append(Component.translatable("concord.screen.workshop.leaves", itemName(l.item()))), x, y, GREY);
-                            y += 11;
+                            y = line(g, x, y, r.right(), Component.empty().append("→ ").append(Component.translatable("concord.screen.workshop.leaves", itemName(l.item()))), l);
                         } else {
                             y = line(g, x, y, r.right(), Component.empty().append("→ ").append(boxName(l.to())).append(" (" + itemName(l.item()).getString() + ")"), l);
                         }
@@ -666,6 +678,17 @@ public class WorkshopScreen extends WorkedScreen {
             default -> {
                 g.drawString(font, itemName(n.label()), x, y, GOLD);
                 y += 14;
+                boolean any = false;
+                for (Link l : view.links()) {
+                    if (!l.to().equals(n.id())) continue;
+                    y = line(g, x, y, r.right(), Component.empty().append("← ").append(boxName(l.from())), l);
+                    any = true;
+                }
+                if (!any) {
+                    g.drawString(font, Component.translatable("concord.screen.workshop.not_exported"), x, y, AMBER);
+                    y += 11;
+                }
+                y += 4;
                 y = row(g, x, y, "leaving", rates(n.num(0), n.num(3)), GREY);
                 if (n.nums().size() > 6) {
                     y = row(g, x, y, "in_stock", String.valueOf(Math.round(n.num(4))), n.num(6) > 0 ? GREEN : GREY);

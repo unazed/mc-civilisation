@@ -465,6 +465,7 @@ public final class Workshops {
             for (var l : box.out()) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), -1f, 0, -1f));
             for (var l : box.out()) problems.remove("unlinked:" + l.item()); // it comes from here
         }
+        exportLinks(level, data, controller, links, problems);
         for (BlockPos p : at) {
             // Dry with nothing to be done about it: plumbed and still short, or carried with no water in the workshop's tanks.
             if (dev.concord.structure.Machine.at(level, p) instanceof dev.concord.structure.Machine t && t.dry()
@@ -513,9 +514,52 @@ public final class Workshops {
             }
             choices.add(new dev.concord.network.WorkshopViewPayload.Choice(g.id(), takes, makes, options, all && pinned != null ? pinned : "", each));
         }
-        var lines = new dev.concord.network.WorkshopViewPayload.Lines(data.flowLines(dim, controller) != null || !data.boxLines(dim, controller).isEmpty(), choices, boxes);
+        var lines = new dev.concord.network.WorkshopViewPayload.Lines(data.flowLines(dim, controller) != null || !data.boxLines(dim, controller).isEmpty()
+                || !data.exportLines(dim, controller).isEmpty(), choices, boxes);
         return new dev.concord.network.WorkshopViewPayload(controller, data.structureName(dim, controller), s.map(x -> x.name()).orElse(""),
                 header, nodes, links, staff(level, data, s.orElse(null), controller), lines);
+    }
+
+    /**
+     * The export lines as they are (WorkshopStores.exports): a maker's own where it sends the thing away
+     * itself, else out of the containers linked for it. A thing left with nowhere to go is a problem
+     * ("hanging"), and so is a container with no room for what's linked to it ("full").
+     */
+    private static void exportLinks(ServerLevel level, ConcordData data, BlockPos controller, List<dev.concord.network.WorkshopViewPayload.Link> links,
+                                    List<String> problems) {
+        List<dev.concord.network.WorkshopViewPayload.Link> made = links.stream().filter(l -> l.to().startsWith("out:")).toList();
+        links.removeAll(made);
+        java.util.Set<String> drawn = new java.util.HashSet<>();
+        for (var l : made) {
+            List<BlockPos> boxes = WorkshopStores.linkedFrom(level, data, controller, l.from(), l.item());
+            boolean gone = WorkshopStores.exports(level, data, controller, l.from(), l.item());
+            if (gone) links.add(l);
+            for (BlockPos p : boxes) {
+                if (Stores.room(level, p, new net.minecraft.world.item.ItemStack(Planting.item(l.item()))) <= 0 && !problems.contains("full:" + l.item())) {
+                    problems.add("full:" + l.item());
+                }
+                if (WorkshopStores.keeps(level, data, controller, p, l.item())) { // a machine here takes it from there
+                    gone = true;
+                } else if (WorkshopStores.exports(level, data, controller, p, l.item())) {
+                    gone = true;
+                    if (drawn.add(p.asLong() + l.item())) links.add(new dev.concord.network.WorkshopViewPayload.Link(WorkshopStores.id(p), l.to(), l.item(), -1f, 0, -1f));
+                }
+            }
+            if (!gone && !problems.contains("hanging:" + l.item())) problems.add("hanging:" + l.item());
+        }
+    }
+
+    /** Draws an export's line from a group or a container, or takes it away. False: it has none of that to send. */
+    public static boolean export(ServerLevel level, BlockPos controller, String from, String item, boolean on) {
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        boolean box = dev.concord.sim.process.Box.isBox(from);
+        boolean there = box ? Stores.out(level, data, controller).stream().anyMatch(p -> WorkshopStores.id(p).equals(from))
+                : plan(level, controller).flow().groups().stream().anyMatch(g -> g.id().equals(from));
+        if (!there || Planting.item(item) == null) return false;
+        boolean byItself = box || WorkshopStores.linkedFrom(level, data, controller, from, item).isEmpty();
+        data.setExportLines(dim, controller, dev.concord.sim.process.Exports.with(data.exportLines(dim, controller), from, item, byItself, on));
+        return true;
     }
 
     /**
@@ -693,6 +737,7 @@ public final class Workshops {
                     };
                     if (lines != null) data.setFlowLines(dim, p.pos(), move.apply(lines));
                     data.setBoxLines(dim, p.pos(), move.apply(data.boxLines(dim, p.pos())));
+                    data.setExportLines(dim, p.pos(), move.apply(data.exportLines(dim, p.pos())));
                 }
             }
             case "machine" -> {
@@ -711,6 +756,10 @@ public final class Workshops {
             }
             case "link", "unlink" -> {
                 var drawn = new dev.concord.sim.process.Flow.Line(p.a(), p.b(), p.c());
+                if (p.b().startsWith("out:")) {
+                    if (!p.b().equals("out:" + p.c()) || !export(level, p.pos(), p.a(), p.c(), p.action().equals("link"))) return;
+                    break;
+                }
                 if (dev.concord.sim.process.Box.on(drawn)) { // the flow's own lines stay as they are
                     if (!join(level, p.pos(), drawn, p.action().equals("link"))) return;
                     break;
@@ -726,6 +775,7 @@ public final class Workshops {
             case "auto" -> {
                 data.setFlowLines(dim, p.pos(), null);
                 data.setBoxLines(dim, p.pos(), List.of());
+                data.setExportLines(dim, p.pos(), List.of());
             }
             default -> {
                 return;
@@ -750,7 +800,8 @@ public final class Workshops {
         PLANS.remove(level.dimension().location() + "@" + controller.asLong());
         var lines = data.flowLines(dim, controller);
         var boxLines = data.boxLines(dim, controller);
-        if (lines == null && boxLines.isEmpty()) return;
+        var exports = data.exportLines(dim, controller);
+        if (lines == null && boxLines.isEmpty() && exports.isEmpty()) return;
         Plan after = plan(level, controller);
         int j = after.machines().indexOf(machine);
         if (j < 0) return;
@@ -760,6 +811,7 @@ public final class Workshops {
         if (r == null) return;
         if (lines != null) data.setFlowLines(dim, controller, copied(lines, old, now, r));
         data.setBoxLines(dim, controller, copied(boxLines, old, now, r));
+        data.setExportLines(dim, controller, copied(exports, old, now, r));
         PLANS.remove(level.dimension().location() + "@" + controller.asLong());
     }
 

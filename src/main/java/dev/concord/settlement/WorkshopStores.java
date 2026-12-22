@@ -3,6 +3,7 @@ package dev.concord.settlement;
 import dev.concord.data.ConcordData;
 import dev.concord.room.RoomScanner;
 import dev.concord.sim.process.Box;
+import dev.concord.sim.process.Exports;
 import dev.concord.sim.process.Flow;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -132,6 +133,32 @@ public final class WorkshopStores {
     /** Whether something in a store stays there for the machines. */
     static boolean keeps(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store, String item) {
         return box(level, data, controller, store).keeps(is(level, data, controller, item), Workshops.FREIGHT.uses(level, data, controller, item));
+    }
+
+    /** The stores a line brings something to from a group. */
+    static List<BlockPos> linkedFrom(ServerLevel level, ConcordData data, BlockPos controller, String group, String item) {
+        if (data.boxLines(SettlementService.dimensionId(level), controller).isEmpty()) return List.of();
+        return of(level, data, controller).stream().filter(p -> box(level, data, controller, p).from(group, item)).toList();
+    }
+
+    /** Whether a group sends what it makes away itself: unless said otherwise, when no store is linked for it. */
+    static boolean exports(ServerLevel level, ConcordData data, BlockPos controller, String group, String item) {
+        return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), group, item, linkedFrom(level, data, controller, group, item).isEmpty());
+    }
+
+    /** Whether something in a store may be carted away: unless said otherwise, yes. */
+    static boolean exports(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store, String item) {
+        return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), id(store), item, true);
+    }
+
+    /** How many of something a group makes may be carried out of its machines now: any number if it's exported, else what the stores linked for it have room for. */
+    static int outlet(ServerLevel level, ConcordData data, BlockPos controller, String group, String item, int most) {
+        if (exports(level, data, controller, group, item)) return most;
+        int room = 0;
+        for (BlockPos p : linkedFrom(level, data, controller, group, item)) {
+            if (Stores.by(level, p) != null) room += Stores.room(level, p, new ItemStack(Planting.item(item), most));
+        }
+        return Math.min(most, room);
     }
 
     /** The stores something may be put in: those a line brings it to first, then those that keep it, then the rest. */

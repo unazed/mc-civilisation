@@ -92,6 +92,8 @@ public final class ConcordData extends SavedData {
         Map<Long, String> stores;
         /** The lines the chief drew to and from a workshop's containers (sim/process/Box). */
         List<dev.concord.sim.process.Flow.Line> boxLines;
+        /** What's said of a workshop's exports, where it differs from what it does by itself (sim/process/Exports). */
+        List<dev.concord.sim.process.Flow.Line> exportLines;
         /** Names given to a workshop's machines and containers, by place (BlockPos.asLong). */
         Map<Long, String> partNames;
 
@@ -106,7 +108,7 @@ public final class ConcordData extends SavedData {
                     && (keeps == null || keeps.isEmpty()) && pen == null
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
                     && clamp == null && kiln == null && oven == null && smelter == null && automatic == null && cuts == null
-                    && (boxLines == null || boxLines.isEmpty()) && (partNames == null || partNames.isEmpty())
+                    && (boxLines == null || boxLines.isEmpty()) && (exportLines == null || exportLines.isEmpty()) && (partNames == null || partNames.isEmpty())
                     && (stores == null || stores.isEmpty()) && (tools == null || tools.isEmpty());
         }
     }
@@ -726,6 +728,19 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** What's said of a workshop's exports (sim/process/Exports). */
+    public List<dev.concord.sim.process.Flow.Line> exportLines(String dimension, BlockPos workshop) {
+        Kept k = kept(dimension, workshop);
+        return k == null || k.exportLines == null ? List.of() : k.exportLines;
+    }
+
+    public void setExportLines(String dimension, BlockPos workshop, List<dev.concord.sim.process.Flow.Line> lines) {
+        Kept k = keep(dimension, workshop);
+        k.exportLines = new ArrayList<>(lines);
+        tidy(dimension, workshop);
+        setDirty();
+    }
+
     /** Names given to a workshop's machines and containers, by place (BlockPos.asLong). */
     public Map<Long, String> partNames(String dimension, BlockPos workshop) {
         Kept k = kept(dimension, workshop);
@@ -1296,7 +1311,7 @@ public final class ConcordData extends SavedData {
         // Each structure's settings are saved as before, a list per setting.
         ListTag toolList = new ListTag();
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(), boxes = new ListTag(), partNames = new ListTag(),
+                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(), boxes = new ListTag(), exportList = new ListTag(), partNames = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1487,6 +1502,7 @@ public final class ConcordData extends SavedData {
             });
             if (k.flowLines != null) flows.add(lines(dim, pos, k.flowLines));
             if (k.boxLines != null && !k.boxLines.isEmpty()) boxes.add(lines(dim, pos, k.boxLines));
+            if (k.exportLines != null && !k.exportLines.isEmpty()) exportList.add(lines(dim, pos, k.exportLines));
             if (k.partNames != null) k.partNames.forEach((part, name) -> {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1572,6 +1588,7 @@ public final class ConcordData extends SavedData {
         tag.put("stores", st);
         tag.put("workshopLines", flows);
         tag.put("workshopBoxLines", boxes);
+        tag.put("workshopExportLines", exportList);
         tag.put("workshopPartNames", partNames);
         tag.put("workplaces", wl);
         ListTag vl = new ListTag();
@@ -1759,6 +1776,10 @@ public final class ConcordData extends SavedData {
         for (Tag t : tag.getList("workshopBoxLines", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;
             data.keep(m.getString("dimension"), m.getLong("workshop")).boxLines = lines(m);
+        }
+        for (Tag t : tag.getList("workshopExportLines", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            data.keep(m.getString("dimension"), m.getLong("workshop")).exportLines = lines(m);
         }
         for (Tag t : tag.getList("workshopPartNames", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

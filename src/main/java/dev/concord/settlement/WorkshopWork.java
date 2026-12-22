@@ -238,8 +238,10 @@ public final class WorkshopWork extends WorkPlan {
      * (blooms put by while the anvil was full).
      */
     private static List<Flow.Edge> edges(ServerLevel level, ConcordData data, BlockPos house, Flow.Result flow) {
-        if (Stores.out(level, data, house).isEmpty()) return flow.edges();
         List<Flow.Edge> out = new ArrayList<>(flow.edges());
+        // What's neither exported nor linked to a store with room stays where it's made.
+        out.removeIf(e -> e.to().startsWith("out:") && WorkshopStores.outlet(level, data, house, e.from(), e.item(), 1) <= 0);
+        if (Stores.out(level, data, house).isEmpty()) return out;
         for (Flow.Group g : flow.groups()) {
             if (g.recipe() == null) continue;
             for (var in : g.recipe().inputs()) {
@@ -396,6 +398,14 @@ public final class WorkshopWork extends WorkPlan {
                 Machine m = task == null ? null : machine(level, task.from());
                 if (m != null) {
                     int n = Math.min(task.amount(), handsFree(hands));
+                    if (task.kind() == Tasks.Kind.HAUL && n > 0) {
+                        // For a store linked to it, no more than fits; what's left from an older recipe always goes.
+                        Workshops.Plan plan = Workshops.plan(level, shop);
+                        String group = groupOf(plan, task.from());
+                        if (group != null && !Workshops.left(level, pos(task.from()), m, plan.flow(), group).contains(task.item())) {
+                            n = WorkshopStores.outlet(level, data, shop, group, task.item(), n);
+                        }
+                    }
                     ItemStack out = n > 0 ? m.take(task.item(), n) : ItemStack.EMPTY;
                     if (!out.isEmpty()) {
                         hands.carry(List.of(out));

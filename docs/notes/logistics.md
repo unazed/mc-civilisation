@@ -97,6 +97,12 @@ rule is `WorkPlan`'s, once, for every job: no job's picker knows of it.
   group, which then stays till that group takes it, made here or not. A thing goes to a store linked
   for it first, and is fetched from one linked to the machine first, before any stockpile. A machine's
   direct line still runs beside them: a store gets what the takers inside have no room for.
+  **Exports are lines too** (the owner's rule, 2026-12-22; `sim/process/Exports`, `ConcordData.exportLines`:
+  only what differs from the default): whatever no machine inside takes is exported by its maker, or by the
+  container it's linked to instead (`WorkshopStores.exports`). Taken away (×), nothing carries it off: it builds
+  up in the machine till that stops, or in the container, and the page warns ("hanging"; "full" when a linked
+  container has no room, which stops the maker too). A line drawn from the maker as well as its container is the
+  overflow. What's left from an older recipe always goes.
   Lines go by item, so two groups making the same thing share the stores linked for it.
   Topped up three ways (`WorkshopWork`): what's linked in, before anything on the board, under a quarter
   of a load (`stockUp(t, true)`); a fetch from a stockpile brings more if there's room in their hands

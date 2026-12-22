@@ -113,7 +113,7 @@ public final class Stores {
         boolean shop = Workshops.isWorkshop(level, controller);
         Freight freight = Freight.at(level, controller);
         Map<String, Boolean> asked = new HashMap<>();
-        return in -> !asked.computeIfAbsent(Planting.id(in.getItem()), id -> shop ? WorkshopStores.keeps(level, data, controller, store, id)
+        return in -> !asked.computeIfAbsent(Planting.id(in.getItem()), id -> shop ? WorkshopStores.keeps(level, data, controller, store, id) || !WorkshopStores.exports(level, data, controller, store, id)
                 : freight.uses(level, data, controller, id));
     }
 
