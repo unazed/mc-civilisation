@@ -252,7 +252,7 @@ public final class WorkshopTests {
         helper.setBlock(QUERN.above(), ConcordRegistry.FORGE.get());
         helper.setBlock(anvil, ConcordRegistry.SMITHS_ANVIL.get());
         Workshops.changed();
-        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(anvil), "concord:forging_copper_pick");
+        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(anvil), "concord:forging_copper_pickaxe");
         net.minecraft.world.item.Item pick = ConcordRegistry.COPPER_PICK.get();
         y.stock(Items.COPPER_INGOT, 1);
         y.stock(Items.STICK, 2);

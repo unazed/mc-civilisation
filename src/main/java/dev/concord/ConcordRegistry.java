@@ -1250,9 +1250,9 @@ public final class ConcordRegistry {
             net.minecraft.tags.BlockTags.INCORRECT_FOR_STONE_TOOL, 190, 5.0f, 1.5f, 8,
             () -> net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.world.item.Items.COPPER_INGOT));
     /** Copper tools: real ones (a pickaxe, an axe, a hoe, in the game's tags), made for villagers' work (settlement/Toolkits). */
-    public static final DeferredItem<Item> COPPER_PICK = ITEMS.register("copper_pick", () -> new net.minecraft.world.item.PickaxeItem(COPPER_TIER,
+    public static final DeferredItem<Item> COPPER_PICK = ITEMS.register("copper_pickaxe", () -> new net.minecraft.world.item.PickaxeItem(COPPER_TIER,
             new Item.Properties().attributes(net.minecraft.world.item.PickaxeItem.createAttributes(COPPER_TIER, 1.0f, -2.8f))));
-    public static final DeferredItem<Item> COPPER_FELLING_AXE = ITEMS.register("copper_felling_axe", () -> new net.minecraft.world.item.AxeItem(COPPER_TIER,
+    public static final DeferredItem<Item> COPPER_FELLING_AXE = ITEMS.register("copper_axe", () -> new net.minecraft.world.item.AxeItem(COPPER_TIER,
             new Item.Properties().attributes(net.minecraft.world.item.AxeItem.createAttributes(COPPER_TIER, 7.0f, -3.2f))));
     public static final DeferredItem<Item> COPPER_HOE = ITEMS.register("copper_hoe", () -> new net.minecraft.world.item.HoeItem(COPPER_TIER,
             new Item.Properties().attributes(net.minecraft.world.item.HoeItem.createAttributes(COPPER_TIER, -1.0f, -2.0f))));
@@ -1261,7 +1261,7 @@ public final class ConcordRegistry {
     public static final net.minecraft.world.item.Tier BRONZE_TIER = new net.neoforged.neoforge.common.SimpleTier(
             net.minecraft.tags.BlockTags.INCORRECT_FOR_IRON_TOOL, 230, 5.75f, 2.0f, 12,
             () -> net.minecraft.world.item.crafting.Ingredient.of(BRONZE_INGOT.get()));
-    public static final DeferredItem<Item> BRONZE_PICK = ITEMS.register("bronze_pick", () -> new net.minecraft.world.item.PickaxeItem(BRONZE_TIER,
+    public static final DeferredItem<Item> BRONZE_PICK = ITEMS.register("bronze_pickaxe", () -> new net.minecraft.world.item.PickaxeItem(BRONZE_TIER,
             new Item.Properties().attributes(net.minecraft.world.item.PickaxeItem.createAttributes(BRONZE_TIER, 1.0f, -2.8f))));
     public static final DeferredItem<Item> BRONZE_AXE = ITEMS.register("bronze_axe", () -> new net.minecraft.world.item.AxeItem(BRONZE_TIER,
             new Item.Properties().attributes(net.minecraft.world.item.AxeItem.createAttributes(BRONZE_TIER, 6.5f, -3.15f))));

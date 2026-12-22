@@ -41,6 +41,22 @@ public class WaterWheelBlock extends KineticBlock {
         return CODEC;
     }
 
+    /** The hub as it's drawn: a drum 12 across about the axle, a pixel short of each end, and the axle out of both. */
+    private static final net.minecraft.world.phys.shapes.VoxelShape
+            HUB_X = net.minecraft.world.phys.shapes.Shapes.or(box(1, 2, 2, 15, 14, 14), box(0, 6, 6, 16, 10, 10)),
+            HUB_Y = net.minecraft.world.phys.shapes.Shapes.or(box(2, 1, 2, 14, 15, 14), box(6, 0, 6, 10, 16, 10)),
+            HUB_Z = net.minecraft.world.phys.shapes.Shapes.or(box(2, 2, 1, 14, 14, 15), box(6, 6, 0, 10, 10, 16));
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
+                                                                  net.minecraft.world.phys.shapes.CollisionContext context) {
+        return switch (state.getValue(AXIS)) {
+            case X -> HUB_X;
+            case Y -> HUB_Y;
+            case Z -> HUB_Z;
+        };
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(AXIS);

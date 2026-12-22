@@ -2,7 +2,7 @@
   "machine": "concord:smiths_anvil",
   "inputs": [
     {
-      "item": "concord:copper_billet",
+      "item": "concord:bronze_billet",
       "count": 1
     },
     {
@@ -12,7 +12,7 @@
   ],
   "outputs": [
     {
-      "item": "concord:copper_pick",
+      "item": "concord:bronze_pickaxe",
       "count": 1
     }
   ],

@@ -515,7 +515,7 @@ def preview(path, block, item, model):
                  list(tex.values()), views))
     slot = (139, 139, 139, 255)
     beside = [i for i in (item['lead_ingot'], item['copper_billet'], item['wrought_iron'],
-                          existing('item', 'copper_pick')) if i]
+                          existing('item', 'copper_pickaxe')) if i]
     line = Image.new('RGBA', (len(beside) * 70 + 8 + len(beside) * 20, 70), bg)
     for i, img in enumerate(beside):
         for size, x, y in ((4, i * 70, 0), (1, len(beside) * 70 + 8 + i * 20, 0), (2, len(beside) * 70 + 8 + i * 20, 24)):
@@ -571,7 +571,7 @@ def metals_sheet(path, item):
     bars = [vanilla('copper_ingot') or swatch, item['bronze_ingot'], vanilla('gold_ingot'), item['tin_ingot'],
               item['lead_ingot'], item['wrought_iron'], vanilla('iron_ingot')]
     worked = [item['copper_billet'], item['bronze_billet']] + [tool[n] for n in (
-        'copper_pick', 'bronze_pick', 'copper_felling_axe', 'bronze_axe', 'copper_hoe', 'bronze_hoe')]
+        'copper_pickaxe', 'bronze_pickaxe', 'copper_axe', 'bronze_axe', 'copper_hoe', 'bronze_hoe')]
     rows = [('ingots: vanilla copper, bronze, vanilla gold, tin, lead, wrought iron, vanilla iron', [i for i in bars if i]),
             ('billets and tools: copper, then bronze', worked)]
     k, pad = 8, 12

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/handheld",
   "textures": {
-    "layer0": "concord:item/bronze_pick"
+    "layer0": "concord:item/bronze_pickaxe"
   }
 }

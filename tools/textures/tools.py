@@ -1,5 +1,5 @@
-"""The copper and bronze tools, as item icons (16 x 16): copper_pick, copper_felling_axe, copper_hoe,
-bronze_pick, bronze_axe, bronze_hoe. The bronze ones are the copper ones in another ramp.
+"""The copper and bronze tools, as item icons (16 x 16): copper_pickaxe, copper_axe, copper_hoe,
+bronze_pickaxe, bronze_axe, bronze_hoe. The bronze ones are the copper ones in another ramp.
 
 Drawn to sit in a row with vanilla's tools: the same footprint (columns 2 to 14, a clear pixel at the
 slot's edge), the same haft (a 3 px diagonal from the bottom left: a shaded pixel, a lit one, a dark one),
@@ -102,8 +102,8 @@ HOE = [
 ]
 
 # name: (the head, the row the haft's tip is on, the head's metal)
-TOOLS = {'copper_pick': (PICK, 3, COPPER), 'copper_felling_axe': (AXE, 4, COPPER), 'copper_hoe': (HOE, 3, COPPER),
-         'bronze_pick': (PICK, 3, BRONZE), 'bronze_axe': (AXE, 4, BRONZE), 'bronze_hoe': (HOE, 3, BRONZE)}
+TOOLS = {'copper_pickaxe': (PICK, 3, COPPER), 'copper_axe': (AXE, 4, COPPER), 'copper_hoe': (HOE, 3, COPPER),
+         'bronze_pickaxe': (PICK, 3, BRONZE), 'bronze_axe': (AXE, 4, BRONZE), 'bronze_hoe': (HOE, 3, BRONZE)}
 
 FOOT = 14  # the row of the haft's foot
 
@@ -145,14 +145,14 @@ def check(imgs):
         assert seen & set(TOOLS[name][2]) and seen & set(HAFT), name
         x0, y0, x1, y1 = img.getbbox()
         assert x0 == 2 and y0 >= 1 and x1 <= 15 and y1 == 15, (name, img.getbbox())
-    for copper, bronze in (('copper_pick', 'bronze_pick'), ('copper_felling_axe', 'bronze_axe'), ('copper_hoe', 'bronze_hoe')):
+    for copper, bronze in (('copper_pickaxe', 'bronze_pickaxe'), ('copper_axe', 'bronze_axe'), ('copper_hoe', 'bronze_hoe')):
         assert list(imgs[copper].getchannel('A').getdata()) == list(imgs[bronze].getchannel('A').getdata()), bronze
         assert imgs[copper].tobytes() != imgs[bronze].tobytes(), bronze
 
 
 # Vanilla's tools to stand beside each of ours on the sheet.
-BESIDE = {'copper_pick': ('stone_pickaxe', 'iron_pickaxe'), 'copper_felling_axe': ('stone_axe', 'iron_axe'),
-          'copper_hoe': ('stone_hoe', 'iron_hoe'), 'bronze_pick': ('golden_pickaxe', 'iron_pickaxe'),
+BESIDE = {'copper_pickaxe': ('stone_pickaxe', 'iron_pickaxe'), 'copper_axe': ('stone_axe', 'iron_axe'),
+          'copper_hoe': ('stone_hoe', 'iron_hoe'), 'bronze_pickaxe': ('golden_pickaxe', 'iron_pickaxe'),
           'bronze_axe': ('golden_axe', 'iron_axe'), 'bronze_hoe': ('golden_hoe', 'iron_hoe')}
 SLOT = (139, 139, 139, 255)
 
@@ -171,7 +171,7 @@ def sheet(imgs, folder=None):
         rows.append([i for i in (a, img, b) if i is not None])
     line = [i for k in range(3) for row in rows if k < len(row) for i in [row[k]]]
     if folder is None:  # ours alone: copper then bronze, each tool beside its twin
-        line = [imgs[n] for n in ('copper_pick', 'bronze_pick', 'copper_felling_axe', 'bronze_axe', 'copper_hoe', 'bronze_hoe')]
+        line = [imgs[n] for n in ('copper_pickaxe', 'bronze_pickaxe', 'copper_axe', 'bronze_axe', 'copper_hoe', 'bronze_hoe')]
     w = pad + max(3 * (big + pad), len(line) * 36 + pad)
     h = pad + len(rows) * (big + pad) + 3 * (36 + pad) + 18 + pad
     out = Image.new('RGBA', (w, h), (60, 60, 64, 255))
