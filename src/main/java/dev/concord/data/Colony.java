@@ -127,6 +127,10 @@ public final class Colony {
         return java.util.Optional.ofNullable(surveys.getOrDefault(dimension, java.util.Map.of()).get(chunk));
     }
 
+    java.util.Map<Long, dev.concord.sim.mining.Survey> surveys(String dimension) {
+        return java.util.Collections.unmodifiableMap(surveys.getOrDefault(dimension, java.util.Map.of()));
+    }
+
     void putSurvey(String dimension, long chunk, dev.concord.sim.mining.Survey s) {
         surveys.computeIfAbsent(dimension, k -> new java.util.HashMap<>()).put(chunk, s);
     }

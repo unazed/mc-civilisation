@@ -26,7 +26,7 @@ class ClaimGrowthTest {
         Set<Long> claimed = start();
         Map<Long, Integer> when = new HashMap<>();
         for (int i = 1; i <= n; i++) {
-            Long c = ClaimGrowth.next(claimed, HALL, wanted, free, r -> rich.getOrDefault(r, 0.0));
+            Long c = ClaimGrowth.next(claimed, HALL, wanted, free, rich);
             assertTrue(c != null && !claimed.contains(c) && free.test(c));
             assertTrue(ClaimGrowth.about(claimed, c) >= ClaimGrowth.BESIDE, "taken in a line");
             claimed.add(c);
@@ -73,8 +73,17 @@ class ClaimGrowthTest {
     }
 
     @Test
+    void thePathToAWantedChunkIsTheWayItGrows() {
+        Set<Long> wanted = Set.of(at(0, 5));
+        var path = ClaimGrowth.path(start(), HALL, wanted, c -> true, Map.of(), at(0, 5), 400);
+        assertTrue(path.size() > 3 && path.get(path.size() - 1) == at(0, 5));
+        assertTrue(ClaimGrowth.next(start(), HALL, wanted, c -> true, Map.of()).equals(path.get(0)));
+        assertTrue(ClaimGrowth.path(start(), HALL, wanted, c -> true, Map.of(), at(0, 5), path.size() - 1).isEmpty());
+    }
+
+    @Test
     void hemmedInItStops() {
         Set<Long> all = start();
-        assertNull(ClaimGrowth.next(all, HALL, Set.of(), c -> false, r -> 0));
+        assertNull(ClaimGrowth.next(all, HALL, Set.of(), c -> false, Map.of()));
     }
 }

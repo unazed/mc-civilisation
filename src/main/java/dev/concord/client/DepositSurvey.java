@@ -27,7 +27,7 @@ final class DepositSurvey implements Survey {
 
     @Override
     public void request(int radius) {
-        PacketDistributor.sendToServer(new dev.concord.network.DepositMapRequestPayload(ClientState.depositFamily, radius));
+        PacketDistributor.sendToServer(new dev.concord.network.DepositMapRequestPayload(ClientState.depositFamily, ClientState.mapCentre(), radius));
     }
 
     private static DepositMapPayload forArea(Area a) {

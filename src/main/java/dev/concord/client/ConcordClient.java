@@ -209,13 +209,14 @@ public final class ConcordClient {
             if (chunk != lastBorderChunk || ticksSinceBorderRequest >= ClientState.BORDER_REFRESH_TICKS) {
                 lastBorderChunk = chunk;
                 ticksSinceBorderRequest = 0;
-                PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.BORDER_RADIUS, false));
+                PacketDistributor.sendToServer(new ClaimsRequestPayload(chunk, ClientState.BORDER_RADIUS, false));
             }
         }
     }
 
     public static void openMap() {
-        PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapRadius, true));
+        ClientState.mapDragged = null;
+        PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapCentre(), ClientState.mapRadius, true));
     }
 
     public static void toggleBorders() {

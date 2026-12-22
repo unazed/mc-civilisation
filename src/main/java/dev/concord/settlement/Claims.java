@@ -5,6 +5,7 @@ import dev.concord.TickSchedule;
 import dev.concord.data.Colony;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
+import dev.concord.network.ClaimPathPayload;
 import dev.concord.network.ClaimsPayload;
 import dev.concord.sim.ClaimGrowth;
 import net.minecraft.ChatFormatting;
@@ -29,6 +30,8 @@ import java.util.UUID;
 public final class Claims {
     /** How far from a Town Hall a chunk can be wanted (chunks), and how many at once. */
     public static final int REACH = 24, MOST_WANTED = 32;
+    /** The most chunks a path to one that's wanted is worked out over. */
+    private static final int LONGEST = 400;
     /** How long the next chunk picked stands before it's looked at again (ticks), if nothing here changed it sooner. */
     private static final int FRESH = 1200;
 
@@ -51,8 +54,13 @@ public final class Claims {
 
     /** The most chunks it grows to: what it was founded on, and one for so many people. */
     public static int cap(ConcordData data, Settlement s) {
+        return start() + data.villagersOf(s).size() / ConcordConfig.CLAIM_PEOPLE.get();
+    }
+
+    /** How many chunks a claim starts with. */
+    private static int start() {
         int side = 2 * ConcordConfig.CLAIM_RADIUS.get() + 1;
-        return side * side + data.villagersOf(s).size() / ConcordConfig.CLAIM_PEOPLE.get();
+        return side * side;
     }
 
     /** The chunk it's growing into, or null: at its most, or with nowhere to go. */
@@ -61,15 +69,50 @@ public final class Claims {
         long now = level.getGameTime();
         Next k = NEXT.get(s.id());
         if (k != null && now >= k.at() && now - k.at() < FRESH && (k.chunk() == null || data.claimOwner(s.dimension(), k.chunk()).isEmpty())) return k.chunk();
-        Set<Long> claimed = new HashSet<>(), wanted = new HashSet<>();
-        for (long c : s.chunks()) claimed.add(ours(c));
-        for (long c : wanted(data, s)) wanted.add(ours(c));
-        Colony colony = data.colony(s.colonyId()).orElse(null);
-        Long c = ClaimGrowth.next(claimed, ours(ChunkPos.asLong(s.townHall())), wanted, x -> free(level, data, s, theirs(x)),
-                x -> colony == null ? 0 : rich(data, colony, s.dimension(), theirs(x)));
+        Land l = land(data, s);
+        Long c = ClaimGrowth.next(l.claimed(), l.hall(), l.wanted(), x -> free(level, data, s, theirs(x)), l.rich());
         Long chunk = c == null ? null : theirs(c);
         NEXT.put(s.id(), new Next(chunk, now));
         return chunk;
+    }
+
+    /** What a claim's growth goes by, in ClaimGrowth's own chunks. */
+    private record Land(Set<Long> claimed, long hall, Set<Long> wanted, Map<Long, Double> rich) {
+    }
+
+    private static Land land(ConcordData data, Settlement s) {
+        Set<Long> claimed = new HashSet<>(), wanted = new HashSet<>();
+        for (long c : s.chunks()) claimed.add(ours(c));
+        for (long c : wanted(data, s)) wanted.add(ours(c));
+        Map<Long, Double> rich = new HashMap<>();
+        // Its best mineral, as far as the colony knows.
+        data.colony(s.colonyId()).ifPresent(colony -> data.surveys(colony, s.dimension()).forEach((chunk, survey) -> {
+            double most = 0;
+            for (double a : survey.abundance().values()) most = Math.max(most, a);
+            if (most > 0) rich.put(ours(chunk), Math.min(1, most));
+        }));
+        return new Land(claimed, ours(ChunkPos.asLong(s.townHall())), wanted, rich);
+    }
+
+    /** How the player's claim would grow to a chunk they want, as things are now; null if none of theirs wants it. */
+    public static ClaimPathPayload path(ServerPlayer player, long chunk) {
+        ServerLevel level = player.serverLevel();
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        Colony colony = data.colonyOf(player.getUUID()).orElse(null);
+        if (colony == null) return null;
+        for (Settlement s : data.settlementsOf(colony)) {
+            if (!s.dimension().equals(dim) || !s.wanted().contains(chunk)) continue;
+            Land l = land(data, s);
+            Map<Long, Boolean> free = new HashMap<>();
+            List<Long> path = ClaimGrowth.path(l.claimed(), l.hall(), l.wanted(), x -> free.computeIfAbsent(x, c -> free(level, data, s, theirs(c))),
+                    l.rich(), ours(chunk), LONGEST).stream().map(Claims::theirs).toList();
+            double ticks = -s.grown();
+            for (long c : path) ticks += ticks(s, c);
+            int people = (s.chunkCount() + path.size() - start()) * ConcordConfig.CLAIM_PEOPLE.get();
+            return new ClaimPathPayload(chunk, path, Math.max(0, (long) ticks), Math.max(0, cap(data, s) - s.chunkCount()), Math.max(0, people));
+        }
+        return null;
     }
 
     /** The chunks wanted that are still free: one another settlement has taken since pulls no more. */
@@ -87,14 +130,6 @@ public final class Claims {
 
     private static boolean free(ServerLevel level, ConcordData data, Settlement s, long chunk) {
         return data.claimOwner(s.dimension(), chunk).isEmpty() && level.getWorldBorder().isWithinBounds(new ChunkPos(chunk));
-    }
-
-    /** How rich a chunk is as far as the colony knows, 0 to 1: its best mineral. */
-    private static double rich(ConcordData data, Colony colony, String dimension, long chunk) {
-        double most = 0;
-        var survey = data.survey(colony, dimension, chunk);
-        if (survey.isPresent()) for (double a : survey.get().abundance().values()) most = Math.max(most, a);
-        return Math.min(1, most);
     }
 
     /** Ticks a chunk takes to claim: the same for the first ring past where it was founded, then longer for each further out. */

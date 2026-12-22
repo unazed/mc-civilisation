@@ -1,9 +1,11 @@
 package dev.concord.sim;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.LongPredicate;
-import java.util.function.ToDoubleFunction;
 
 /**
  * Which chunk a settlement's claim grows into next. It heads for the chunks its chief wants, then for rich ones, and
@@ -38,9 +40,9 @@ public final class ClaimGrowth {
      * The next chunk, or null with nowhere to go.
      *
      * @param free whether a chunk may be claimed at all (nobody else's)
-     * @param rich how rich a chunk is, 0 to 1
+     * @param rich how rich a chunk is, 0 to 1, for those that are
      */
-    public static Long next(Set<Long> claimed, long hall, Set<Long> wanted, LongPredicate free, ToDoubleFunction<Long> rich) {
+    public static Long next(Set<Long> claimed, long hall, Set<Long> wanted, LongPredicate free, Map<Long, Double> rich) {
         Set<Long> edge = new HashSet<>();
         for (long c : claimed) for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             long n = at(x(c) + d[0], z(c) + d[1]);
@@ -62,6 +64,20 @@ public final class ClaimGrowth {
         return best;
     }
 
+    /** The chunks it would take, in order, up to and with the one asked about; empty if it isn't there within so many. */
+    public static List<Long> path(Set<Long> claimed, long hall, Set<Long> wanted, LongPredicate free, Map<Long, Double> rich, long to, int most) {
+        Set<Long> has = new HashSet<>(claimed);
+        List<Long> path = new ArrayList<>();
+        while (path.size() < most) {
+            Long c = next(has, hall, wanted, free, rich);
+            if (c == null) break;
+            has.add(c);
+            path.add(c);
+            if (c == to) return path;
+        }
+        return List.of();
+    }
+
     /** How many of the eight chunks about one are claimed. */
     public static int about(Set<Long> claimed, long c) {
         return about(claimed, c, 1);
@@ -75,17 +91,15 @@ public final class ClaimGrowth {
         return n;
     }
 
-    private static double score(Set<Long> claimed, long hall, Set<Long> wanted, LongPredicate free, ToDoubleFunction<Long> rich, long c) {
+    private static double score(Set<Long> claimed, long hall, Set<Long> wanted, LongPredicate free, Map<Long, Double> rich, long c) {
         double score = FILL * about(claimed, c, 2) - FAR * Math.hypot(x(c) - x(hall), z(c) - z(hall)), draw = 0;
         for (long w : wanted) {
             double d = apart(c, w);
             if (!claimed.contains(w) && free.test(w) && d <= WANTED_REACH) draw = Math.max(draw, WANTED * (1 - d / (WANTED_REACH + 1)));
         }
-        for (int dx = -RICH_REACH; dx <= RICH_REACH; dx++) for (int dz = -RICH_REACH; dz <= RICH_REACH; dz++) {
-            long r = at(x(c) + dx, z(c) + dz);
-            double d = Math.hypot(dx, dz);
-            if (d > RICH_REACH || claimed.contains(r) || !free.test(r)) continue;
-            draw = Math.max(draw, rich.applyAsDouble(r) * (1 - d / (RICH_REACH + 1)));
+        for (Map.Entry<Long, Double> r : rich.entrySet()) {
+            double d = apart(c, r.getKey());
+            if (d <= RICH_REACH && !claimed.contains(r.getKey()) && free.test(r.getKey())) draw = Math.max(draw, r.getValue() * (1 - d / (RICH_REACH + 1)));
         }
         return score + draw;
     }

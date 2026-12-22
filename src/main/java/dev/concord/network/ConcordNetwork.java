@@ -40,7 +40,7 @@ public final class ConcordNetwork {
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {
                         PacketDistributor.sendToPlayer(player,
-                                ClaimsPayload.around(player, payload.radius(), payload.openMap()));
+                                ClaimsPayload.around(player, at(payload.centre()), payload.radius(), payload.openMap()));
                     }
                 }));
 
@@ -49,31 +49,40 @@ public final class ConcordNetwork {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Claims.want(player, payload.chunk());
                 }));
 
+        registrar.playToServer(ClaimPathRequestPayload.TYPE, ClaimPathRequestPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (!(ctx.player() instanceof ServerPlayer player)) return;
+                    ClaimPathPayload path = dev.concord.settlement.Claims.path(player, payload.chunk());
+                    if (path != null) PacketDistributor.sendToPlayer(player, path);
+                }));
+        registrar.playToClient(ClaimPathPayload.TYPE, ClaimPathPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onClaimPath(payload)));
+
         registrar.playToServer(DepositMapRequestPayload.TYPE, DepositMapRequestPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
-                        PacketDistributor.sendToPlayer(player, depositMap(player, payload.family(), payload.radius()));
+                        PacketDistributor.sendToPlayer(player, depositMap(player, payload.family(), at(payload.centre()), payload.radius()));
                     }
                 }));
 
         registrar.playToServer(WindMapRequestPayload.TYPE, WindMapRequestPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
-                        PacketDistributor.sendToPlayer(player, windMap(player, payload.radius()));
+                        PacketDistributor.sendToPlayer(player, windMap(player, at(payload.centre()), payload.radius()));
                     }
                 }));
 
         registrar.playToServer(WaterMapRequestPayload.TYPE, WaterMapRequestPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
-                        dev.concord.liquid.Wells.survey(player, payload.radius());
+                        dev.concord.liquid.Wells.survey(player, at(payload.centre()), payload.radius());
                     }
                 }));
 
         registrar.playToServer(HumidityMapRequestPayload.TYPE, HumidityMapRequestPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
-                        PacketDistributor.sendToPlayer(player, dev.concord.settlement.Soils.map(player, payload.radius()));
+                        PacketDistributor.sendToPlayer(player, dev.concord.settlement.Soils.map(player, at(payload.centre()), payload.radius()));
                     }
                 }));
 
@@ -461,12 +470,18 @@ public final class ConcordNetwork {
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onMarks(payload)));
     }
 
-    /** The wind over the square around the player, at the reference height. */
-    private static WindMapPayload windMap(ServerPlayer player, int radius) {
+    /** The chunk a map is asked for round, kept inside the world. */
+    private static net.minecraft.world.level.ChunkPos at(long centre) {
+        int most = net.minecraft.world.level.Level.MAX_LEVEL_SIZE / 16;
+        return new net.minecraft.world.level.ChunkPos(net.minecraft.util.Mth.clamp(net.minecraft.world.level.ChunkPos.getX(centre), -most, most),
+                net.minecraft.util.Mth.clamp(net.minecraft.world.level.ChunkPos.getZ(centre), -most, most));
+    }
+
+    /** The wind over a square of chunks, at the reference height. */
+    private static WindMapPayload windMap(ServerPlayer player, net.minecraft.world.level.ChunkPos centre, int radius) {
         int r = net.minecraft.util.Mth.clamp(radius, 1, ClaimsPayload.DEPOSIT_RADIUS);
         int sub = r <= 32 ? 4 : r <= 64 ? 2 : 1;
         net.minecraft.server.level.ServerLevel level = player.serverLevel();
-        net.minecraft.world.level.ChunkPos centre = player.chunkPosition();
         double base = dev.concord.power.Winds.base(level);
         double spread = dev.concord.sim.wind.Wind.LOCAL;
         float lo = (float) (base * (1 - spread)), hi = (float) (base * (1 + spread));
@@ -486,12 +501,11 @@ public final class ConcordNetwork {
         return new WindMapPayload(centre.toLong(), r, sub, new WindMapPayload.Scale(lo, hi, today), speeds, froms);
     }
 
-    /** One family's abundance over the square around the player. */
-    private static DepositMapPayload depositMap(ServerPlayer player, int family, int radius) {
+    /** One family's abundance over a square of chunks. */
+    private static DepositMapPayload depositMap(ServerPlayer player, int family, net.minecraft.world.level.ChunkPos centre, int radius) {
         java.util.List<dev.concord.world.Family> families = dev.concord.settlement.Deposits.families();
         java.util.List<String> ids = families.stream().map(dev.concord.world.Family::id).toList();
         int r = net.minecraft.util.Mth.clamp(radius, 1, ClaimsPayload.DEPOSIT_RADIUS);
-        net.minecraft.world.level.ChunkPos centre = player.chunkPosition();
         if (families.isEmpty()) {
             return new DepositMapPayload(ids, 0, centre.toLong(), r, new byte[(2 * r + 1) * (2 * r + 1)], new DepositMapPayload.Band(0, 0));
         }

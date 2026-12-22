@@ -236,12 +236,11 @@ public final class Soils {
         return new Soil.Climate(rainfall, biome.value().getBaseTemperature());
     }
 
-    /** How humid it is over the square of chunks round a player, at sea level; far out only every few chunks are looked at. */
-    public static dev.concord.network.HumidityMapPayload map(ServerPlayer player, int radius) {
+    /** How humid it is over the square of chunks round one, at sea level; far out only every few chunks are looked at. */
+    public static dev.concord.network.HumidityMapPayload map(ServerPlayer player, ChunkPos centre, int radius) {
         int r = net.minecraft.util.Mth.clamp(radius, 1, dev.concord.network.ClaimsPayload.DEPOSIT_RADIUS);
         int step = r <= 24 ? 1 : r <= 48 ? 2 : r <= 96 ? 4 : 8;
         ServerLevel level = player.serverLevel();
-        ChunkPos centre = player.chunkPosition();
         int across = dev.concord.network.WaterMapPayload.across(r, step), n = 2 * r + 1;
         byte[] humidity = new byte[across * across];
         // Straight from the generator: a wide map is thousands of chunks, most never loaded.

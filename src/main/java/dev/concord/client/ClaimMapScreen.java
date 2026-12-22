@@ -38,7 +38,7 @@ import java.util.Map;
 /**
  * A top-down map of the chunks around the player: the terrain as the client has seen it (like a
  * vanilla map), with claims tinted and outlined in their settlement's colour, Town Halls, and the
- * player as an arrow. North is up. Scroll or use − / + to zoom. The side column is the Map tab
+ * player as an arrow. North is up. Scroll or use − / + to zoom, drag to move it. The side column is the Map tab
  * (claims and structures, the settlements, a picked structure's details) and, for those who may see
  * them, the Survey tab: the survey views (one on at a time) and the panel of the one that's on.
  */
@@ -70,6 +70,19 @@ public class ClaimMapScreen extends Screen {
     /** Pixels per chunk (fractional: the map square stays the same size at every zoom), the square's corner and size, chunks across. */
     private double cell;
     private int gridX, gridY, mapSize, n;
+    /** The map square's corner; the grid's is this and however far it's being dragged. */
+    private int frameX, frameY;
+    /** The mouse is down on the map: where, whether it has moved enough to be a drag, and how far the map is off by (pixels). */
+    private boolean pressed, dragged;
+    private double pressX, pressY, offX, offY;
+    /** The map on screen last frame: its centre and radius, so a drag carries on over the new one. */
+    private long lastCentre;
+    private int lastRadius = -1;
+    /** A map asked for while dragging hasn't come yet. */
+    private boolean asked;
+    /** A wanted chunk whose path stays up (clicked), the one last asked about, and the answer. */
+    private Long pinned, pathOf;
+    private dev.concord.network.ClaimPathPayload path;
 
     public ClaimMapScreen() {
         super(Component.translatable("concord.screen.map.title"));
@@ -85,6 +98,10 @@ public class ClaimMapScreen extends Screen {
         int right = panelX + panelW - 10;
         addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.literal("−"), b -> zoom(1)).bounds(panelX + 10, by, 20, 20).build());
         addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.literal("+"), b -> zoom(-1)).bounds(panelX + 34, by, 20, 20).build());
+        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.map.centre"), b -> {
+            ClientState.mapDragged = null;
+            request();
+        }).bounds(panelX + 58, by, 50, 20).build());
         addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
                 .bounds(right - 80, by, 80, 20).build());
         addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.map.refresh"), b -> request())
@@ -243,7 +260,7 @@ public class ClaimMapScreen extends Screen {
     }
 
     private static void request() {
-        PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapRadius, true));
+        PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapCentre(), ClientState.mapRadius, true));
         // The server only answers those who may see it.
         Survey view = Survey.of(ClientState.surveyView);
         if (view != null) view.request(ClientState.mapRadius);
@@ -254,8 +271,18 @@ public class ClaimMapScreen extends Screen {
         int mapArea = Math.min(panelH - 70, panelW - LEGEND - 30);
         mapSize = mapArea;
         cell = mapArea / (double) n;
-        gridX = panelX + 12;
-        gridY = panelY + 30;
+        frameX = panelX + 12;
+        frameY = panelY + 30;
+        if (lastRadius != claims.radius()) {
+            offX = offY = 0;
+        } else if (lastCentre != claims.centre()) {
+            offX = pressed ? offX + (ChunkPos.getX(claims.centre()) - ChunkPos.getX(lastCentre)) * cell : 0;
+            offY = pressed ? offY + (ChunkPos.getZ(claims.centre()) - ChunkPos.getZ(lastCentre)) * cell : 0;
+        }
+        lastCentre = claims.centre();
+        lastRadius = claims.radius();
+        gridX = frameX + (int) Math.round(offX);
+        gridY = frameY + (int) Math.round(offY);
     }
 
     // ---- terrain ----
@@ -362,7 +389,11 @@ public class ClaimMapScreen extends Screen {
             return;
         }
         layout(claims);
-        if (built != claims) buildTerrain(claims);
+        if (built != claims) {
+            buildTerrain(claims);
+            asked = false;
+            pathOf = null; // another map: the path may have changed with it
+        }
         String zoom = Component.translatable("concord.screen.map.zoom", n, n).getString();
         g.drawString(font, zoom, panelX + panelW - LEGEND - 14 - font.width(zoom), panelY + 8, 0xFF909090);
 
@@ -371,8 +402,9 @@ public class ClaimMapScreen extends Screen {
         int size = mapSize;
 
         // Terrain, with unexplored chunks dark underneath.
-        g.fill(gridX - 1, gridY - 1, gridX + size + 1, gridY + size + 1, 0xFF000000);
-        g.fill(gridX, gridY, gridX + size, gridY + size, UNEXPLORED);
+        g.fill(frameX - 1, frameY - 1, frameX + size + 1, frameY + size + 1, 0xFF000000);
+        g.fill(frameX, frameY, frameX + size, frameY + size, UNEXPLORED);
+        g.enableScissor(frameX, frameY, frameX + size, frameY + size);
         if (terrain != null) {
             g.blit(TERRAIN, gridX, gridY, size, size, 0, 0, terrainSize, terrainSize, terrainSize, terrainSize);
         }
@@ -411,6 +443,16 @@ public class ClaimMapScreen extends Screen {
         }
 
         int hover = hoverChunk(mouseX, mouseY, claims);
+        Long pointed = hover < 0 ? null : wanted(claims, ChunkPos.asLong(centre.x - r + hover % n, centre.z - r + hover / n));
+        if (pinned != null && wanted(claims, pinned) == null) pinned = null;
+        Long shown = !ClientState.layerClaims ? null : pointed != null ? pointed : pinned;
+        if (shown != null) {
+            if (!shown.equals(pathOf)) {
+                pathOf = shown;
+                PacketDistributor.sendToServer(new dev.concord.network.ClaimPathRequestPayload(shown));
+            }
+            if (path != null && path.chunk() == shown) drawPath(g, centre, r);
+        }
         ClaimsPayload.Structure hoverStructure = ClientState.layerStructures ? structureAt(mouseX, mouseY, claims) : null;
 
         // Structures: footprint of their working space when zoomed in enough, and their block as an icon.
@@ -455,11 +497,13 @@ public class ClaimMapScreen extends Screen {
             g.pose().popPose();
         }
 
+        g.disableScissor();
+
         // Compass.
-        g.drawCenteredString(font, "N", gridX + size / 2, gridY - 10, 0xFFFFFFFF);
-        g.drawCenteredString(font, "S", gridX + size / 2, gridY + size + 3, 0xFF909090);
-        g.drawString(font, "W", gridX - 8, gridY + size / 2 - 4, 0xFF909090);
-        g.drawString(font, "E", gridX + size + 3, gridY + size / 2 - 4, 0xFF909090);
+        g.drawCenteredString(font, "N", frameX + size / 2, frameY - 10, 0xFFFFFFFF);
+        g.drawCenteredString(font, "S", frameX + size / 2, frameY + size + 3, 0xFF909090);
+        g.drawString(font, "W", frameX - 8, frameY + size / 2 - 4, 0xFF909090);
+        g.drawString(font, "E", frameX + size + 3, frameY + size / 2 - 4, 0xFF909090);
 
         hoveredRow = null;
         if (tabs != null) tabs.render(g, ui(mouseX, mouseY), tabStrip());
@@ -473,6 +517,7 @@ public class ClaimMapScreen extends Screen {
         }
 
         // What's under the mouse.
+        if (dragged) return;
         if (hoveredRow != null) {
             g.renderComponentTooltip(font, List.of(Component.translatable(hoveredRow.travel()
                     ? "concord.screen.map.legend_hint_travel" : "concord.screen.map.legend_hint")), mouseX, mouseY);
@@ -493,6 +538,14 @@ public class ClaimMapScreen extends Screen {
                 long at = ChunkPos.asLong(cx, cz);
                 for (ClaimsPayload.Growth w : claims.growth()) {
                     if (w.ticks() >= 0 && w.next() == at) lines.add(Component.translatable("concord.screen.map.claimed_in", time(w.ticks())).withStyle(ChatFormatting.WHITE));
+                }
+                if (pointed != null && path != null && path.chunk() == at) {
+                    if (path.path().isEmpty()) {
+                        lines.add(Component.translatable("concord.screen.map.no_path").withStyle(ChatFormatting.WHITE));
+                    } else {
+                        lines.add(Component.translatable("concord.screen.map.reached_in", time(path.ticks())).withStyle(ChatFormatting.WHITE));
+                        lines.add(Component.translatable("concord.screen.map.path_needs", path.path().size(), path.people()).withStyle(ChatFormatting.GRAY));
+                    }
                 }
                 if (wantable(claims, cx, cz)) {
                     boolean wanted = claims.growth().stream().anyMatch(w -> w.wanted().contains(at));
@@ -525,11 +578,41 @@ public class ClaimMapScreen extends Screen {
     }
 
     /** "2 days", or hours when it's under one. */
-    private static Component time(int ticks) {
-        int days = Math.round(ticks / 24000f), hours = Math.max(1, Math.round(ticks / 1000f));
+    private static Component time(long ticks) {
+        long days = Math.round(ticks / 24000.0), hours = Math.max(1, Math.round(ticks / 1000.0));
         boolean d = hours >= 24;
-        int many = d ? days : hours;
+        long many = d ? days : hours;
         return Component.translatable("concord.screen.map." + (d ? "day" : "hour") + (many == 1 ? "" : "s"), many);
+    }
+
+    /** The chunk, if one of the viewer's settlements wants it, or null. */
+    private static Long wanted(ClaimsPayload claims, long chunk) {
+        for (ClaimsPayload.Growth w : claims.growth()) if (w.wanted().contains(chunk)) return chunk;
+        return null;
+    }
+
+    /** The server's answer to how a claim would grow to a wanted chunk. */
+    public void showPath(dev.concord.network.ClaimPathPayload payload) {
+        path = payload;
+    }
+
+    /** The chunks on the way to a wanted one, in order: fainter past what its people allow, numbered where there's room. */
+    private void drawPath(GuiGraphics g, ChunkPos centre, int r) {
+        for (int i = 0; i < path.path().size(); i++) {
+            long c = path.path().get(i);
+            int dx = ChunkPos.getX(c) - centre.x + r, dz = ChunkPos.getZ(c) - centre.z + r;
+            if (dx < 0 || dz < 0 || dx >= n || dz >= n) continue;
+            boolean allowed = i < path.allowed();
+            g.fill(px(dx), py(dz), px(dx + 1), py(dz + 1), allowed ? 0x60FFD27F : 0x28FFD27F);
+            if (cell < 12) continue;
+            String at = Integer.toString(i + 1);
+            float scale = Math.min(1, (float) (cell - 4) / Math.max(12, font.width(at)));
+            g.pose().pushPose();
+            g.pose().translate(gridX + (dx + 0.5) * cell, gridY + (dz + 0.5) * cell, 0);
+            g.pose().scale(scale, scale, 1);
+            g.drawString(font, at, -font.width(at) / 2, -4, allowed ? 0xFFFFFFFF : 0xFFB0B0B0);
+            g.pose().popPose();
+        }
     }
 
     /** Whether a chunk's free and near enough one of the viewer's Town Halls to be wanted. */
@@ -660,7 +743,8 @@ public class ClaimMapScreen extends Screen {
 
     /** Index (row * n + column) of the chunk under the mouse, or -1. */
     private int hoverChunk(double mx, double my, ClaimsPayload claims) {
-        if (cell <= 0 || mx < gridX || my < gridY || mx >= gridX + mapSize || my >= gridY + mapSize) return -1;
+        if (cell <= 0 || mx < frameX || my < frameY || mx >= frameX + mapSize || my >= frameY + mapSize) return -1;
+        if (mx < gridX || my < gridY || mx >= gridX + mapSize || my >= gridY + mapSize) return -1; // dragged past what's been sent
         return (int) ((my - gridY) / cell) * n + (int) ((mx - gridX) / cell);
     }
 
@@ -753,12 +837,63 @@ public class ClaimMapScreen extends Screen {
             return true;
         }
         if (button != 0 || claims == null || hoverChunk(mouseX, mouseY, claims) < 0) return false;
+        // A click or the start of a drag: which, is known once it moves or lets go.
+        pressed = true;
+        dragged = false;
+        pressX = mouseX;
+        pressY = mouseY;
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        if (!pressed || button != 0) return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+        if (!dragged) {
+            if (Math.hypot(mouseX - pressX, mouseY - pressY) < 3) return true;
+            dragged = true;
+            dx = mouseX - pressX;
+            dy = mouseY - pressY;
+        }
+        offX += dx;
+        offY += dy;
+        // New ground as it comes in, an eighth of the map at a time; a survey view's waits for the drag to end.
+        if (!asked && survey() == null && Math.max(Math.abs(offX), Math.abs(offY)) >= Math.max(1, n / 8) * cell) moveTo();
+        return true;
+    }
+
+    /** Asks for the map round wherever it's been dragged to; false if that's where it is. */
+    private boolean moveTo() {
+        int x = (int) Math.round(-offX / cell), z = (int) Math.round(-offY / cell);
+        if (x == 0 && z == 0) return false;
+        ClientState.mapDragged = ChunkPos.asLong(ChunkPos.getX(lastCentre) + x, ChunkPos.getZ(lastCentre) + z);
+        asked = true;
+        request();
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (!pressed || button != 0) return super.mouseReleased(mouseX, mouseY, button);
+        pressed = false;
+        if (!dragged) return clickMap(mouseX, mouseY);
+        dragged = false;
+        if (!moveTo()) offX = offY = 0;
+        return true;
+    }
+
+    /** A click on the map: a structure's details, or a wanted chunk's path kept up; anywhere else puts both away. */
+    private boolean clickMap(double mouseX, double mouseY) {
+        ClaimsPayload claims = ClientState.map().payload();
+        int over = claims == null ? -1 : hoverChunk(mouseX, mouseY, claims);
+        if (over < 0) return false;
+        ChunkPos centre = new ChunkPos(claims.centre());
         ClaimsPayload.Structure st = ClientState.layerStructures ? structureAt(mouseX, mouseY, claims) : null;
         if (st != null && hasControlDown()) {
             ClientState.highlight(List.of(st.pos()), false);
             onClose();
             return true;
         }
+        pinned = st != null ? null : wanted(claims, ChunkPos.asLong(centre.x - claims.radius() + over % n, centre.z - claims.radius() + over / n));
         select(st == null ? null : st.pos());
         return true;
     }

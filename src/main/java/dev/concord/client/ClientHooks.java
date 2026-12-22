@@ -261,6 +261,10 @@ public final class ClientHooks {
         }
     }
 
+    public static void onClaimPath(dev.concord.network.ClaimPathPayload payload) {
+        if (Minecraft.getInstance().screen instanceof ClaimMapScreen map) map.showPath(payload);
+    }
+
     public static void onMarks(MarksPayload payload) {
         ClientState.setMarks(payload);
     }

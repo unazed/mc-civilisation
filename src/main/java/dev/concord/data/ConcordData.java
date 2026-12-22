@@ -594,6 +594,11 @@ public final class ConcordData extends SavedData {
         return c.survey(dimension, chunk);
     }
 
+    /** Every chunk a colony has surveyed in a dimension. */
+    public Map<Long, dev.concord.sim.mining.Survey> surveys(Colony c, String dimension) {
+        return c.surveys(dimension);
+    }
+
     public void setSurvey(Colony c, String dimension, long chunk, dev.concord.sim.mining.Survey s) {
         c.putSurvey(dimension, chunk, s);
         setDirty();

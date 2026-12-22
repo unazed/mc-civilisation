@@ -16,12 +16,19 @@ settlement's colour, Town Halls, the player. A plain `Screen` that uses the kit'
 
 - A claim grows a chunk at a time while its owner's online, up to its starting chunks and one for every 2 people
   (`claimPeoplePerChunk`). At its most it stands still; it never shrinks. Operators' `/concord claim` goes past that.
-- A chunk by the starting claim takes a day, each further from the Town Hall 1.5 times longer.
+- A chunk by the starting claim takes half a day, each further from the Town Hall 1.5 times longer.
 - Which: the pull of chunks the chief wants (up to 24 chunks off), then of ore, less for distance, more for claimed chunks
   within two: so an arm thickens as it goes. And at least 3 of the 8 about a chunk must be claimed (the owner's rule:
   never a line to what it's after), fewer only when it's hemmed in.
 - Ore counts only where the colony's surveyed (a pick or a mine): growing toward the rest would give it away.
 - On the map: right-click a free chunk to want it (gold outline), the next one dashed, "13 of 15 chunks" in the side column.
+- Hovering a wanted chunk (or clicking it, to keep it up) shows the chunks taken on the way, in order: `ClaimGrowth.path`,
+  the same choice run ahead as things are now, asked of the server for that chunk alone. Fainter past what its people allow.
+
+## Moving the map
+
+Drag it; `Centre` goes back to the player. Every map request carries its centre (`ClientState.mapCentre`), survey views too,
+as each is drawn only over a map of the same centre and radius. Ground the client hasn't loaded is dark.
 
 ## Survey views (`client/Survey`)
 

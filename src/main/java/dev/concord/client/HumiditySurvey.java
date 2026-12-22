@@ -20,7 +20,7 @@ final class HumiditySurvey implements Survey {
 
     @Override
     public void request(int radius) {
-        PacketDistributor.sendToServer(new dev.concord.network.HumidityMapRequestPayload(radius));
+        PacketDistributor.sendToServer(new dev.concord.network.HumidityMapRequestPayload(ClientState.mapCentre(), radius));
     }
 
     private static HumidityMapPayload forArea(Area a) {

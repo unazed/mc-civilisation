@@ -42,6 +42,7 @@ public final class ClaimTests {
             return;
         }
         Claims.want(chief, wanted);
+        var path = Claims.path(chief, wanted);
         List<Long> got = new ArrayList<>();
         ChunkPos to = way;
         long want = wanted;
@@ -55,6 +56,7 @@ public final class ClaimTests {
             Yard.LOG.info("claim test: {} to {} of {}, first toward it {}, wanted {}", start, s.chunkCount(), cap, toward, s.wanted());
             if (s.chunkCount() != cap) y.fail("grew to " + s.chunkCount() + ", its most is " + cap);
             else if (!toward) y.fail("its first chunk wasn't toward the one wanted");
+            else if (path == null || path.path().isEmpty() || !path.path().get(0).equals(got.get(0))) y.fail("it didn't go the way the map said");
             else if (!s.wanted().contains(want)) y.fail("what was wanted was forgotten before it was claimed");
             else y.succeed();
         });

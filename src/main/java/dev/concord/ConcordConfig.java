@@ -23,7 +23,7 @@ public final class ConcordConfig {
 
     public static final ModConfigSpec.DoubleValue CLAIM_DAYS = BUILDER
             .comment("Days a claim takes to grow by a chunk beside the starting one.")
-            .defineInRange("claimGrowthDays", 1.0, 0.0, 1000.0);
+            .defineInRange("claimGrowthDays", 0.5, 0.0, 1000.0);
 
     public static final ModConfigSpec.DoubleValue CLAIM_FAR = BUILDER
             .comment("How many times longer each chunk further from the Town Hall takes.")

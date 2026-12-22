@@ -28,7 +28,7 @@ final class WaterSurvey implements Survey {
 
     @Override
     public void request(int radius) {
-        PacketDistributor.sendToServer(new dev.concord.network.WaterMapRequestPayload(radius));
+        PacketDistributor.sendToServer(new dev.concord.network.WaterMapRequestPayload(ClientState.mapCentre(), radius));
     }
 
     private static WaterMapPayload forArea(Area a) {

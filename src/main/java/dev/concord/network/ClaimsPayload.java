@@ -29,7 +29,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Server to client: who owns each claimed chunk in a square around the player.
+ * Server to client: who owns each claimed chunk in a square of the map.
  * Unclaimed chunks are simply absent from the cell list.
  */
 public record ClaimsPayload(String dimension, long centre, int radius, List<Owner> owners, List<Cell> cells,
@@ -137,13 +137,12 @@ public record ClaimsPayload(String dimension, long centre, int radius, List<Owne
     /** Furthest the map zooms out with the deposit layer on, in chunks. */
     public static final int DEPOSIT_RADIUS = 128;
 
-    public static ClaimsPayload around(ServerPlayer player, int requestedRadius, boolean openMap) {
+    public static ClaimsPayload around(ServerPlayer player, ChunkPos centre, int requestedRadius, boolean openMap) {
         // Wider for the deposit layer, which those allowed to see it can zoom far out on.
         int max = dev.concord.settlement.Deposits.canView(player) ? DEPOSIT_RADIUS : ConcordConfig.MAX_VIEW_RADIUS.get();
         int r = Mth.clamp(requestedRadius, 1, Math.max(max, ConcordConfig.MAX_VIEW_RADIUS.get()));
         ConcordData data = ConcordData.get(player.server);
         String dim = SettlementService.dimensionId(player.level());
-        ChunkPos centre = player.chunkPosition();
         UUID me = player.getUUID();
 
         Map<UUID, Integer> ownerIndex = new HashMap<>();

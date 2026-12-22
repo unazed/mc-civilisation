@@ -182,6 +182,15 @@ public final class ClientState {
     public static final int MAP_RADIUS = 8;
     /** The claim map's current zoom (radius in chunks); remembered between openings. */
     public static int mapRadius = MAP_RADIUS;
+    /** The chunk the claim map was dragged to, or null while it's round the player. */
+    public static Long mapDragged;
+
+    /** The chunk the claim map is round. */
+    public static long mapCentre() {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        return mapDragged != null ? mapDragged : player == null ? 0 : player.chunkPosition().toLong();
+    }
+
     /** Claim map layers that are switched on; remembered between openings. */
     public static boolean layerClaims = true, layerStructures = true;
     /** The survey view that's on (a Survey's id; "" for none), remembered between openings. */

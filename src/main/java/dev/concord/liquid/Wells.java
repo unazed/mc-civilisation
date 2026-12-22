@@ -109,16 +109,15 @@ public final class Wells {
     }
 
     /**
-     * Works out the ground water over the square of chunks round a player, for the claim map's survey,
+     * Works out the ground water over the square of chunks round one, for a player with the claim map's survey,
      * and sends it when it's done: on its own thread, as a wide map of new ground is a second or more
      * of the generator's time. Far out only every few chunks are worked out, and always the same ones
      * (those at whole multiples of the step), so moving or zooming asks for few it hasn't already.
      */
-    public static void survey(net.minecraft.server.level.ServerPlayer player, int radius) {
+    public static void survey(net.minecraft.server.level.ServerPlayer player, ChunkPos centre, int radius) {
         int r = net.minecraft.util.Mth.clamp(radius, 1, dev.concord.network.ClaimsPayload.DEPOSIT_RADIUS);
         int step = r <= 24 ? 1 : r <= 48 ? 2 : r <= 96 ? 4 : 8;
         ServerLevel level = player.serverLevel();
-        ChunkPos centre = player.chunkPosition();
         String dimension = SettlementService.dimensionId(level);
         Map<String, Water> into = sites;
         int asked = ASKED.merge(player.getUUID(), 1, Integer::sum);

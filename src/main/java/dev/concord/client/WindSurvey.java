@@ -23,7 +23,7 @@ final class WindSurvey implements Survey {
 
     @Override
     public void request(int radius) {
-        PacketDistributor.sendToServer(new dev.concord.network.WindMapRequestPayload(radius));
+        PacketDistributor.sendToServer(new dev.concord.network.WindMapRequestPayload(ClientState.mapCentre(), radius));
     }
 
     private static WindMapPayload forArea(Area a) {
