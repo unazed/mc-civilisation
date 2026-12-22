@@ -112,6 +112,11 @@ The problem line also says when its herder can't get in, or there's no bucket in
   (`Pens.cull`), into the herder's hands (room for five wanted) and hauled; the pen's goods list
   the meat of a kind once it has a number.
 
+## The journal
+
+- "The Pen" (Food, after Irrigation; Husbandry): its task is a sound pen within 8 blocks (`Journals.formed`:
+  `Pens.state` is "pen"). Its figures (`pen.range`, `pen.feeds.<kind>`, `pen.shear.days`) come from `Husbandry`.
+
 ## Not wanted
 
 - A worked or automatic switch (the owner, 2026-12-22): automatic means a machine's outputs gather in an

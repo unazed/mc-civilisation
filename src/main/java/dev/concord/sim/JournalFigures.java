@@ -55,6 +55,13 @@ public final class JournalFigures {
         FIGURES.put("pump.lift.full", () -> whole(dev.concord.sim.flows.Pumping.LIFT_FULL));
         FIGURES.put("pump.lift.none", () -> whole(dev.concord.sim.flows.Pumping.LIFT_NONE));
         FIGURES.put("pump.lift.most", () -> whole(dev.concord.sim.flows.Pumping.RELIEF / (1000 * 9.81)));
+        // A pen: how far its ground's followed, what each kind eats a day, how often a sheep's shorn.
+        FIGURES.put("pen.range", () -> whole(Husbandry.RANGE));
+        FIGURES.put("pen.feeds.cow", () -> whole(Husbandry.COW.appetite()));
+        FIGURES.put("pen.feeds.sheep", () -> whole(Husbandry.SHEEP.appetite()));
+        FIGURES.put("pen.feeds.pig", () -> whole(Husbandry.PIG.appetite()));
+        FIGURES.put("pen.feeds.chicken", () -> whole(Husbandry.CHICKEN.appetite()));
+        FIGURES.put("pen.shear.days", () -> whole(Husbandry.SHEAR_EVERY / 24000.0));
         // A well's headings: how far out one counts, and the wet blocks into a chunk that reach all its ground.
         FIGURES.put("heading.reach", () -> whole(dev.concord.sim.flows.Headings.REACH));
         FIGURES.put("heading.full", () -> whole(dev.concord.sim.flows.Headings.FULL));

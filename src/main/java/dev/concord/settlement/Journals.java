@@ -58,6 +58,7 @@ public final class Journals {
             var scan = Clamps.scan(level, p);
             return !scan.charge().isEmpty() && scan.sealed();
         }));
+        m.put("pen", new Formed(ConcordRegistry.PEN.get(), (level, p) -> "pen".equals(Pens.state(level, p))));
         m.put("kiln", new Formed(ConcordRegistry.KILN_CROWN.get(), (level, p) -> !unbuilt.contains(Kilns.state(level, data(level), p))));
         m.put("beehive", new Formed(ConcordRegistry.BEEHIVE_OVEN.get(), (level, p) -> !unbuilt.contains(Beehives.state(level, data(level), p))));
         m.put("by_product_oven", new Formed(ConcordRegistry.BEEHIVE_OVEN.get(), (level, p) -> {
