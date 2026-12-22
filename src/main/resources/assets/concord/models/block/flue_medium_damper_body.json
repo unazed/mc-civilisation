@@ -1,0 +1,39 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "concord:block/flue_medium_damper",
+    "t": "concord:block/flue_medium_damper"
+  },
+  "elements": [
+    {
+      "from": [4, 4, 4],
+      "to": [12, 12, 12],
+      "faces": {
+        "north": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#t"
+        },
+        "south": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#t"
+        },
+        "east": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#t"
+        },
+        "west": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#t"
+        },
+        "up": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#t"
+        },
+        "down": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#t"
+        }
+      }
+    }
+  ]
+}

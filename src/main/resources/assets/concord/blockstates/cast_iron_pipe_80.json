@@ -60,7 +60,16 @@
     },
     {
       "when": {
-        "valve": "3"
+        "valve": "0|1|2|3"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_body"
+      }
+    },
+    {
+      "when": {
+        "valve": "3",
+        "up": "false"
       },
       "apply": {
         "model": "concord:block/pipes/valve_5_3"
@@ -68,7 +77,76 @@
     },
     {
       "when": {
-        "valve": "2"
+        "valve": "3",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_3",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "3",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_3",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "valve": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_3",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_3",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "valve": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_3",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "valve": "2",
+        "up": "false"
       },
       "apply": {
         "model": "concord:block/pipes/valve_5_2"
@@ -76,7 +154,76 @@
     },
     {
       "when": {
-        "valve": "1"
+        "valve": "2",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_2",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "2",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_2",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "valve": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_2",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_2",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "valve": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_2",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "valve": "1",
+        "up": "false"
       },
       "apply": {
         "model": "concord:block/pipes/valve_5_1"
@@ -84,10 +231,147 @@
     },
     {
       "when": {
-        "valve": "0"
+        "valve": "1",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_1",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "1",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_1",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "valve": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_1",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_1",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "valve": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_1",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "valve": "0",
+        "up": "false"
       },
       "apply": {
         "model": "concord:block/pipes/valve_5_0"
+      }
+    },
+    {
+      "when": {
+        "valve": "0",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_0",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "0",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_0",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "valve": "0",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_0",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "valve": "0",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_0",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "valve": "0",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "concord:block/pipes/valve_5_0",
+        "x": 180
       }
     },
     {

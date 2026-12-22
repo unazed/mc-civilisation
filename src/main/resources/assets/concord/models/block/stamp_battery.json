@@ -1,7 +1,12 @@
 {
-  "parent": "minecraft:block/cube_column",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "end": "minecraft:block/stripped_dark_oak_log_top",
-    "side": "minecraft:block/dark_oak_planks"
+    "particle": "concord:block/stamp_battery_front",
+    "north": "concord:block/stamp_battery_end",
+    "south": "concord:block/stamp_battery_end",
+    "east": "concord:block/stamp_battery_front",
+    "west": "concord:block/stamp_battery_front",
+    "up": "concord:block/stamp_battery_top",
+    "down": "concord:block/casing"
   }
 }

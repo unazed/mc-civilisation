@@ -1,7 +1,10 @@
 {
   "textures": {
-    "particle": "minecraft:block/terracotta",
-    "lining": "minecraft:block/terracotta"
+    "particle": "concord:block/channel_side",
+    "floor": "minecraft:block/clay",
+    "side": "concord:block/channel_side",
+    "inner": "concord:block/channel_inner",
+    "top": "concord:block/channel_top"
   },
   "elements": [
     {
@@ -17,23 +20,23 @@
       ],
       "faces": {
         "down": {
-          "texture": "#lining",
+          "texture": "#side",
           "cullface": "down"
         },
         "up": {
-          "texture": "#lining"
-        },
-        "north": {
-          "texture": "#lining"
-        },
-        "south": {
-          "texture": "#lining"
+          "texture": "#top"
         },
         "west": {
-          "texture": "#lining"
+          "texture": "#side"
         },
         "east": {
-          "texture": "#lining"
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#inner"
+        },
+        "north": {
+          "texture": "#side"
         }
       }
     }

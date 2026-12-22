@@ -60,7 +60,16 @@
     },
     {
       "when": {
-        "damper": "3"
+        "damper": "0|1|2|3"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_body"
+      }
+    },
+    {
+      "when": {
+        "damper": "3",
+        "up": "false"
       },
       "apply": {
         "model": "concord:block/flue_large_damper_3"
@@ -68,7 +77,76 @@
     },
     {
       "when": {
-        "damper": "2"
+        "damper": "3",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_3",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "damper": "3",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_3",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "damper": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_3",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "damper": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_3",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "damper": "3",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_3",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "damper": "2",
+        "up": "false"
       },
       "apply": {
         "model": "concord:block/flue_large_damper_2"
@@ -76,7 +154,76 @@
     },
     {
       "when": {
-        "damper": "1"
+        "damper": "2",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_2",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "damper": "2",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_2",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "damper": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_2",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "damper": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_2",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "damper": "2",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_2",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "damper": "1",
+        "up": "false"
       },
       "apply": {
         "model": "concord:block/flue_large_damper_1"
@@ -84,10 +231,147 @@
     },
     {
       "when": {
-        "damper": "0"
+        "damper": "1",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_1",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "damper": "1",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_1",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "damper": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_1",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "damper": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_1",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "damper": "1",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_1",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "damper": "0",
+        "up": "false"
       },
       "apply": {
         "model": "concord:block/flue_large_damper_0"
+      }
+    },
+    {
+      "when": {
+        "damper": "0",
+        "up": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_0",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "damper": "0",
+        "up": "true",
+        "north": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_0",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "damper": "0",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_0",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "damper": "0",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_0",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "damper": "0",
+        "up": "true",
+        "north": "true",
+        "south": "true",
+        "east": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "concord:block/flue_large_damper_0",
+        "x": 180
       }
     }
   ]

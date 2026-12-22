@@ -1,39 +1,244 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/yellow_concrete",
-    "t": "minecraft:block/yellow_concrete"
+    "particle": "concord:block/valve/wheel_10",
+    "t": "concord:block/valve/wheel_10",
+    "stem": "concord:block/valve/stem"
   },
   "elements": [
     {
       "from": [
-        2.5,
-        2.5,
-        2.5
+        5.0,
+        16.5,
+        3.0
       ],
       "to": [
-        13.5,
-        13.5,
-        13.5
+        11.0,
+        17.5,
+        13.0
       ],
       "faces": {
         "north": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            1.0
+          ],
           "texture": "#t"
         },
         "south": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            1.0
+          ],
           "texture": "#t"
         },
         "east": {
+          "uv": [
+            0.0,
+            0.0,
+            10.0,
+            1.0
+          ],
           "texture": "#t"
         },
         "west": {
+          "uv": [
+            0.0,
+            0.0,
+            10.0,
+            1.0
+          ],
           "texture": "#t"
         },
         "up": {
+          "uv": [
+            5.0,
+            3.0,
+            11.0,
+            13.0
+          ],
           "texture": "#t"
         },
         "down": {
+          "uv": [
+            5.0,
+            3.0,
+            11.0,
+            13.0
+          ],
           "texture": "#t"
+        }
+      }
+    },
+    {
+      "from": [
+        3.0,
+        16.5,
+        5.0
+      ],
+      "to": [
+        5.0,
+        17.5,
+        11.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            1.0
+          ],
+          "texture": "#t"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            1.0
+          ],
+          "texture": "#t"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            1.0
+          ],
+          "texture": "#t"
+        },
+        "up": {
+          "uv": [
+            3.0,
+            5.0,
+            5.0,
+            11.0
+          ],
+          "texture": "#t"
+        },
+        "down": {
+          "uv": [
+            3.0,
+            5.0,
+            5.0,
+            11.0
+          ],
+          "texture": "#t"
+        }
+      }
+    },
+    {
+      "from": [
+        11.0,
+        16.5,
+        5.0
+      ],
+      "to": [
+        13.0,
+        17.5,
+        11.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            1.0
+          ],
+          "texture": "#t"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            1.0
+          ],
+          "texture": "#t"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            1.0
+          ],
+          "texture": "#t"
+        },
+        "up": {
+          "uv": [
+            11.0,
+            5.0,
+            13.0,
+            11.0
+          ],
+          "texture": "#t"
+        },
+        "down": {
+          "uv": [
+            11.0,
+            5.0,
+            13.0,
+            11.0
+          ],
+          "texture": "#t"
+        }
+      }
+    },
+    {
+      "from": [
+        7.0,
+        13.5,
+        7.0
+      ],
+      "to": [
+        9.0,
+        16.5,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            3.0
+          ],
+          "texture": "#stem"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            3.0
+          ],
+          "texture": "#stem"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            3.0
+          ],
+          "texture": "#stem"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            3.0
+          ],
+          "texture": "#stem"
         }
       }
     }

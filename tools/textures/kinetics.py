@@ -13,7 +13,7 @@ python tools/textures/kinetics.py <dir>   writes a folder that mirrors assets/co
                    fantail_side                                           (the windmill)
                    baffle
   textures/item/   tachometer
-  models/block/    gearbox, clutch, clutch_off, freewheel, wall_bearing, cogwheel_rotor,
+  models/block/    shaft_rotor, gearbox, clutch, clutch_off, freewheel, wall_bearing, cogwheel_rotor,
                    large_cogwheel_rotor, paddle, wheel_paddle, wheel_spoke, wheel_hub, windmill,
                    sail, windmill_sail, fantail, baffle
   models/item/     tachometer
@@ -21,7 +21,8 @@ python tools/textures/kinetics.py <dir>   writes a folder that mirrors assets/co
   _wheel_hubs.png  the water wheel's hub as written, in whole wheels, beside the old one and the two not picked
 Copy the textures and models in; the sheets stay out.
 
-One timber: what turns on the axle's line is oak (vanilla's stripped oak log for every axle, oak
+One timber: what turns on the axle's line is oak (vanilla's stripped oak log for every axle, a strip
+of it 4 px wide on each long face and the middle of its end grain on the ends, a texel a pixel; oak
 boards for a cogwheel's disc), what holds or frames it spruce (casings, teeth, paddles, stocks, sail
 frames). One iron (blocks.py's, the joinery straps' too) for jaws, ratchets, nails and the wall
 bearing's plate. The palettes are vanilla's own tones, measured from the client jar, and the wood is
@@ -665,6 +666,10 @@ def tex(name):
     return 'concord:block/' + name
 
 
+# The plain shaft's timber: vanilla's stripped oak log, by name. joinery.py's `axle` is the box that reads it.
+AXLE = {'axle': 'minecraft:block/stripped_oak_log', 'end': 'minecraft:block/stripped_oak_log_top'}
+
+
 def coupling(side):
     """A cube whose sides read `side` with its top turned toward north (the input) on every face."""
     faces = {'north': {'uv': WHOLE, 'texture': '#end', 'cullface': 'north'},
@@ -679,15 +684,14 @@ def coupling(side):
 
 
 def cog_model(g, plain, face):
-    """The plain rotor's own boxes: its shaft as it was, its disc and teeth reading by where they sit."""
+    """The plain rotor's own boxes: the shaft, its disc and teeth reading by where they sit."""
     o, S = g['o'], g['S']
     lo, hi = (g['lo'], 6, g['lo']), (g['hi'], 10, g['hi'])
     faces = {f: {'uv': jn.box_uv(f, lo, hi, o, S), 'texture': '#face'} for f in ('up', 'down')}
     faces.update({s: {'uv': jn.box_uv(s, lo, hi, o, S), 'texture': '#side'} for s in jn.SIDES})
-    return {'textures': {'axle': 'minecraft:block/stripped_oak_log', 'end': 'minecraft:block/stripped_oak_log_top',
-                         'face': tex(face), 'side': tex('cog_side'), 'teeth': tex('cog_teeth'),
+    return {'textures': {**AXLE, 'face': tex(face), 'side': tex('cog_side'), 'teeth': tex('cog_teeth'),
                          'particle': 'minecraft:block/oak_planks'},
-            'elements': [plain['elements'][0], jn.el(lo, hi, faces)] + jn.teeth_from(plain)}
+            'elements': [jn.axle(), jn.el(lo, hi, faces)] + jn.teeth_from(plain)}
 
 
 def by_place(lo, hi, texture, sides=None):
@@ -699,8 +703,6 @@ def by_place(lo, hi, texture, sides=None):
 def hub_model():
     """The water wheel's hub, along Y as the renderer turns it: the shaft's own box in oak, so shafts
     meet it, through a drum of stepped boxes. block/block gives the item its turn in a slot."""
-    axle = jn.el((6, 0, 6), (10, 16, 10), {**{s: {'uv': WHOLE, 'texture': '#axle'} for s in jn.SIDES},
-                                            'up': {'uv': WHOLE, 'texture': '#end'}, 'down': {'uv': WHOLE, 'texture': '#end'}})
     drum = []
     for x1, z1, x2, z2 in jn.boxes(HUB):
         lo, hi = (x1, HUB_Y[0], z1), (x2, HUB_Y[1], z2)
@@ -708,9 +710,8 @@ def hub_model():
         f.update({s: {'uv': jn.box_uv(s, lo, hi), 'texture': '#top'} for s in ('up', 'down')})
         drum.append(jn.el(lo, hi, f))
     return {'parent': 'minecraft:block/block',
-            'textures': {'axle': 'minecraft:block/stripped_oak_log', 'end': 'minecraft:block/stripped_oak_log_top',
-                         'side': tex('wheel_hub_side'), 'top': tex('wheel_hub_end'), 'particle': tex('wheel_hub_side')},
-            'elements': [axle] + drum}
+            'textures': {**AXLE, 'side': tex('wheel_hub_side'), 'top': tex('wheel_hub_end'), 'particle': tex('wheel_hub_side')},
+            'elements': [jn.axle()] + drum}
 
 
 def models(plain):
@@ -722,6 +723,7 @@ def models(plain):
     sail['textures'] = {'cloth': tex('windmill_sail'), 'frame': tex('wheel_spoke'), 'particle': tex('windmill_sail')}
     side = {f: tex('casing') for f in ('east', 'west', 'up', 'down')}
     return {
+        'shaft_rotor': {'textures': {**AXLE, 'particle': AXLE['axle']}, 'elements': [jn.axle()]},
         'gearbox': {'parent': 'minecraft:block/cube_column', 'textures': {'side': tex('gearbox_side'), 'end': tex('gearbox_end')}},
         'clutch': coupling('clutch_side'),
         'clutch_off': coupling('clutch_side_off'),
@@ -819,6 +821,11 @@ def check(made, icon, mods):
     # spoke starts inside it, so it comes out through the staves.
     hub, sp = mods['wheel_hub']['elements'], mods['wheel_spoke']['elements'][0]
     assert (hub[0]['from'], hub[0]['to']) == ([6, 0, 6], [10, 16, 10]), hub[0]
+    # Every shaft reads the log a texel a pixel: a 4 px strip down each long face, 4 x 4 of end grain.
+    for name in ('shaft_rotor', 'cogwheel_rotor', 'large_cogwheel_rotor', 'wheel_hub'):
+        faces = mods[name]['elements'][0]['faces']
+        assert all(faces[s] == {'uv': [6, 0, 10, 16], 'texture': '#axle'} for s in jn.SIDES), (name, faces)
+        assert all(faces[s] == {'uv': [6, 6, 10, 10], 'texture': '#end'} for s in ('up', 'down')), (name, faces)
     for e in hub[1:]:
         assert all(2 <= v <= 14 for v in (e['from'][0], e['from'][2], e['to'][0], e['to'][2])), e
         assert (e['from'][1], e['to'][1]) == HUB_Y, e

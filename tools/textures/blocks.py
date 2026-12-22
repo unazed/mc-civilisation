@@ -2,7 +2,7 @@
 
 python tools/textures/blocks.py <dir> writes the PNGs (animated ones as vertical strips; their .mcmeta files
 live beside them in textures/block and aren't written here), _sheet.png and _accessories.png at 8x with cube
-previews, _quern.gif / _oven.gif, and _kneading_trough.png (its faces and its model, ray traced from
+previews (the tables traced from their models), _quern.gif / _oven.gif, and _kneading_trough.png (its faces and its model, ray traced from
 models/block/kneading_trough.json; needs numpy). Copy what changed into src/main/resources/assets/concord/textures/block.
 """
 import math, os, random, sys
@@ -366,6 +366,16 @@ EMBLEMS = {
         '##......',
         '#.......',
     ],
+    'workshop': [  # a cogwheel
+        '..#..#..',
+        '.######.',
+        '###..###',
+        '.#....#.',
+        '.#....#.',
+        '###..###',
+        '.######.',
+        '..#..#..',
+    ],
 }
 
 LODGE_BARK = R('#221a12', '#3e3427', '#54483a', '#6c604c')  # grey brown, weathered
@@ -384,6 +394,8 @@ MATERIALS = {
         'bottom': lambda t: end_grain(t, LODGE_WOOD, LODGE_BARK, 10),
     },
     'mine': lambda t: stone(t, R('#2e2e30', '#555558', '#6e6e72', '#88888c', '#a0a0a4'), 6),
+    # vanilla's spruce planks' tones (measured), so it sits with the machines' spruce casings
+    'workshop': lambda t: planks(t, R('#553a1f', '#614b2e', '#7a5a34', '#886539'), 12),
 }
 
 
@@ -671,6 +683,31 @@ def table_side(ramp, seed):
     return t.image()
 
 
+LEG_COLS = {1: 3, 2: 2, 3: 1, 12: 3, 13: 2, 14: 1}  # the tone of each column a leg's face reads
+
+
+def table_leg(ramp, seed):
+    """A table's legs, in its own wood. The models' legs are 3 x 3 posts at the corners (1 to 4 and
+    12 to 15) and 12 px tall, and every face reads by where it sits: columns 1 to 3 and 12 to 14,
+    rows 4 to 15. Each is lit down its left, dark down its right, in shadow under the top, worn
+    at the foot. The rest is filler for the undersides."""
+    rnd = random.Random(seed)
+    t = Tex()
+    for y in range(N):
+        for x in range(N):
+            tone = LEG_COLS.get(x, 2)
+            if x in LEG_COLS and 5 < y < 14 and rnd.random() < 0.18:
+                tone = max(1, tone - 1)  # a fleck of grain
+            if y == 4:
+                tone = 0  # under the table top
+            elif y == 5:
+                tone = max(1, tone - 1)
+            elif y == 15:
+                tone = max(0, tone - 1)
+            t.set(x, y, ramp[tone])
+    return t.image()
+
+
 def workbench_top():
     t = Tex()
     boards(t, WOOD, 61)
@@ -894,6 +931,15 @@ def kneading_trough():
 SHADE = {'up': 1.0, 'down': 0.5, 'north': 0.8, 'south': 0.8, 'east': 0.6, 'west': 0.6}
 
 
+def default_uv(name, lo, hi):
+    """The uv the game gives a face that names none: where the face sits in its block."""
+    x1, y1, z1 = lo
+    x2, y2, z2 = hi
+    return {'down': (x1, 16 - z2, x2, 16 - z1), 'up': (x1, z1, x2, z2),
+            'north': (16 - x2, 16 - y2, 16 - x1, 16 - y1), 'south': (x1, 16 - y2, x2, 16 - y1),
+            'west': (z1, 16 - y2, z2, 16 - y1), 'east': (16 - z2, 16 - y2, 16 - z1, 16 - y1)}[name]
+
+
 def render_model(model, textures, view=(1, 1.1, -1), k=8, up=(0, 1, 0), shade=None):
     """Draws a block model's elements (no rotations) as the game shades them, seen along -view.
     textures: name in the model's texture map -> 16 x 16 image. For a model turned by its blockstate,
@@ -946,7 +992,7 @@ def render_model(model, textures, view=(1, 1.1, -1), k=8, up=(0, 1, 0), shade=No
                 'west': ((z - z1) / (z2 - z1), (y2 - y) / (y2 - y1)),
                 'east': ((z2 - z) / (z2 - z1), (y2 - y) / (y2 - y1)),
             }[name]
-            u1, v1, u2, v2 = face['uv']
+            u1, v1, u2, v2 = face.get('uv') or default_uv(name, lo, hi)
             tu = np.floor(u1 + s * (u2 - u1)).astype(int)
             tv = np.floor(v1 + w * (v2 - v1)).astype(int)
             tu = np.clip(tu, math.floor(min(u1, u2)), math.ceil(max(u1, u2)) - 1)
@@ -1018,12 +1064,18 @@ def accessories(out):
 
     wt, ws, wb = workbench_top(), table_side(WOOD, 62), plank_bottom(WOOD, 63)
     wt.save(os.path.join(out, 'workbench_top.png')); ws.save(os.path.join(out, 'workbench_side.png')); wb.save(os.path.join(out, 'workbench_bottom.png'))
-    rows.append(('workbench', [wt, ws, wb], iso(wt, ws, ws, 6)))
+    wl = table_leg(WOOD, 64)
+    wl.save(os.path.join(out, 'workbench_leg.png'))
+    rows.append(('workbench', [wt, ws, wb, wl], model_views(os.path.join(MODELS, 'workbench.json'),
+                                                           {'top': wt, 'side': ws, 'bottom': wb, 'leg': wl}, 6)))
 
     st = [study_top(i) for i in range(4)]
     ss, sb = table_side(DARKWOOD, 72), plank_bottom(DARKWOOD, 73)
     strip(st).save(os.path.join(out, 'study_desk_top.png')); ss.save(os.path.join(out, 'study_desk_side.png')); sb.save(os.path.join(out, 'study_desk_bottom.png'))
-    rows.append(('study desk', [st[0], ss, sb, st[1], st[2]], iso(st[0], ss, ss, 6)))
+    sl = table_leg(DARKWOOD, 74)
+    sl.save(os.path.join(out, 'study_desk_leg.png'))
+    rows.append(('study desk', [st[0], ss, sb, sl, st[1]], model_views(os.path.join(MODELS, 'study_desk.json'),
+                                                                     {'top': st[0], 'side': ss, 'bottom': sb, 'leg': sl}, 6)))
 
     kt = kneading_trough()
     for face, img in kt.items():

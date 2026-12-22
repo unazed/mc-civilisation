@@ -15,6 +15,12 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   oak frame, iron corner brackets, a brass plaque with the structure's emblem on all four sides
   and the top; no facing). The quern animates while it turns, the oven shows fire while baking,
   the study desk's candle flickers. Animated textures are vertical strips with a `.mcmeta`.
+  The workshop is a controller like the rest (its emblem a cogwheel, on boards in vanilla's spruce
+  planks' tones, so it sits with the machines' casings; `cube_bottom_top`, the model by hand; it wore
+  vanilla's crafter). The workbench's and study desk's legs are `workbench_leg` and `study_desk_leg`
+  (`table_leg`: the table's own wood, each 3 px post lit down its left and dark down its right, in
+  shadow under the top; the faces read columns 1 to 3 and 12 to 14, rows 4 to 15); they wore
+  vanilla's spruce log. `_accessories.png` traces the tables from their models.
   The kneading trough is a model of elements (`models/block/kneading_trough.json`: a tub of oak
   boards on four legs, iron corner straps, a handle at each end, a lump of dough on a floury floor;
   long along x, 9 px tall). Its textures are drawn in block space, each face reading the part of
@@ -177,7 +183,9 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   low on the right and a dusting of flour.
 - `tools/textures/minerals.py`: the minerals vanilla has nothing like, 16 x 16 (18: pyrite, cinnabar, graphite,
   sulfur, peat, halite, sylvite, gypsum, borax, fluorite, limestone, dolomite, marble, basalt, obsidian, pumice,
-  mica, garnet) and the prospector's pick. Every mineral's ramp is still its `P` (an outline and five tones),
+  mica, garnet) and the prospector's pick (held as vanilla's tools are: tools.py's haft, vanilla's stick, with a
+  hammer-pick head, `HAMMER_PICK`, a square face up and left and a point down the right, in vanilla's iron
+  tools' tones from wrench.py). Every mineral's ramp is still its `P` (an outline and five tones),
   which lumps.py and clay.py draw the rest from.
 - `tools/textures/lumps.py`: the 39 minerals and powders that are a kind of thing vanilla has; their item models
   are `item/generated`, as they were. It took over from minerals.py's lumps and from crushed.py, which is gone.
@@ -243,13 +251,18 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
     `_washing.png` has every texture, the table traced from both ends, above, level and below, all four
     facings, two side by side against a stone block, the item, and the icon beside `crushed_cassiterite`.
 - `tools/textures/gears.py`: the shaft's and cogwheels' flat item icons: the shaft and the cogs' discs oak, the
-  teeth spruce, as the blocks are. `WOOD` (spruce) and `OAK` are five of vanilla's planks' seven tones each;
+  teeth spruce, as the blocks are. The shaft is vanilla's stick (`rod`: its slant, rows and shading, measured),
+  told from a stick by being 4 px across where the stick is 3, cut square at both ends and the pale oak of the
+  block; joinery.py's is the same rod in dark oak with two iron hoops a pixel proud. `WOOD` (spruce) and `OAK` are five of vanilla's planks' seven tones each;
   `WOOD` is shared by `rope_drive.py`, `large_pulley.py`, `step_up_gearbox.py` and `take_up.py`, so run those
   again after changing it.
 - `tools/textures/kinetics.py`: the plain kinetic parts as one family, with their models (written by the script
   into a folder that mirrors `assets/concord`, so copy them too), and the tachometer's icon.
-  - One timber: what turns on the axle's line is oak (every axle is vanilla's stripped oak log, by name, the
-    whole texture on the 4 x 4 box as all the rotors have it; a cogwheel's disc is oak boards), what holds or
+  - One timber: what turns on the axle's line is oak (every axle is vanilla's stripped oak log, by name, read a
+    texel a pixel: joinery.py's `axle` is the box every rotor has, [6, 0, 6] to [10, 16, 10], its long faces
+    the log's columns 6 to 10 and its ends the middle 4 x 4 of the end grain, so a line of shafts runs on as a
+    log's side tiles; the whole log on a 4 px face squashed the grain. The script writes `shaft_rotor` too. A
+    cogwheel's disc is oak boards), what holds or
     frames it is spruce (casings, teeth, paddles, stocks, sail frames). One iron, blocks.py's (the joinery
     straps'), for jaws, ratchets, nails and plates. The palettes (`OAKP`, `SPRP`, `SOAK`, `SSPR`, `STONE`,
     `WOOL`) are vanilla's own tones, measured from the client jar, and `planks`, `stripped`, `cloth` and `ashlar`
@@ -318,10 +331,10 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   in a square round the shaft, with dark windows between them and a rim of felloes. Its faces read
   `joinery_cog_face` (16 x 16, the block from above) or `joinery_large_cog_face` (32 x 32, x and z from -8 to
   24) by where they sit; `joinery_cog_side`'s rows are heights (6 to 9 the edge, 5 and 10 the arms). The shaft
-  is vanilla stripped dark oak with two wrought iron hoops (`joinery_hoop`) 0.5 px proud at y 3.5 and 11.5, so
+  is vanilla stripped dark oak (`axle`, a 4 px strip of the log a texel a pixel, as the plain one) with two wrought iron hoops (`joinery_hoop`) 0.5 px proud at y 3.5 and 11.5, so
   they stay 8 px apart down a line; the cogs carry the same shaft. The gearbox is a `cube_column`: a dark oak
   frame round a sunk board panel, iron straps over the corners and a thin cherry bush round a bore the shaft's
-  size (`gearbox(end, bearing=False)` leaves the bore out, for the step-up gearbox). Icons as gears.py's, in dark oak with cherry teeth. The rope pulley (`joinery_rope_pulley_rotor`) takes
+  size (`gearbox(end, bearing=False)` leaves the bore out, for the step-up gearbox). Icons as gears.py's, in dark oak with cherry teeth (the shaft's is gears.py's `rod`, hooped). The rope pulley (`joinery_rope_pulley_rotor`) takes
   rope_drive.py's circles, so its disc, groove and hub are box for box the plain pulley's and the rope sits the
   same; in dark oak, the hub's sides an iron band with rivets, the joinery shaft through it, and 1 px clasp arms
   0.5 px proud of each face in a # round the hub (their sides read `joinery_cog_side`). `joinery_rope_pulley_face`,
@@ -338,7 +351,8 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   walls. No light from one side on it, so nothing spins with the wheel. `textures/entity/rope.png` is the
   drive rope: three strands laid right-handed, four identical 4 px columns (one per face of the rope's
   square tube, the lay running on round the corners), repeating every 4 rows so it scrolls along v. Item
-  icons: the pulley face on, and a coil of the same rope. The sheet ray traces the model (numpy).
+  icons: the pulley face on, and `drive_rope`, vanilla's lead (`LEAD`, where its sprite has each tone, measured)
+  in the rope's hemp, whipped with tarred twine where the lead has its grey knot. The sheet ray traces the model (numpy).
 - `tools/textures/large_pulley.py`: the large rope pulley, plain and joinery, with its rotors, block models,
   blockstates and item models (written by the script, so copy them too). The small pulley at twice the size,
   built along Y and turned by KineticRenderer: a disc 28 px across (x and z from -6 to 22) and 4 px thick
@@ -374,29 +388,59 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
 - `tools/textures/pump.py`: the pump's faces (green in, orange out, an arrow along the sides).
 - `tools/textures/ports.py`: the flue port, the pipe port and the intake, with their block models (written by
   the script into a folder that mirrors `assets/concord`, so copy them too; the item is the block model and the
-  blockstates are by hand). One family of iron fittings set in vanilla's materials, each a `cube_all`, since a
+  blockstates are by hand). One family of iron fittings set in vanilla's materials, every face alike, since a
   pipe or flue may meet any face.
   - What they share: `ring` (a square iron ring 2 px wide, its outer line lit along the top and left and dark
     along the bottom and right, a bolt in each corner with its shadow under it), `bore` (the opening: deepest
-    under its top and left edges, a lit lip at the bottom and right, as the kiln vent's hole), `cast_shadow`
-    (the ring's shadow on the wall under and right of it) and `IRON`, the seven tones of vanilla's hopper and
-    cauldron (measured), so they sit beside those and beside a flue, which wears the anvil's.
-  - `flue_port`: kiln.py's brick (vanilla's bond, so it sits in a wall of vanilla's bricks as the kiln vent
-    does), a collar from 3 to 12 round a 6 px bore (the medium flue's size), the bore warm black, a little
-    soot on the brick round the collar.
-  - `pipe_port`: the collar a size smaller (4 to 11, a 4 px bore, the medium pipe's, a cool black) in stone
-    bricks. `stone_bricks` draws vanilla's by rule in its seven tones (measured): two courses of 7 rows over a
-    dark mortar row, the upper joint in column 15 and the lower in column 7, each brick lit along its top and
-    left with a row of shade at its foot. It was smooth stone; its recipe is stone and iron.
+    under its top and left edges, a lit lip at the bottom and right, as the kiln vent's hole) and `IRON`, the
+    seven tones of vanilla's hopper and cauldron (measured), which flues.py draws the flues, dampers and
+    valves from too.
+  - The ports' walls are vanilla's own textures by name (`minecraft:block/bricks`, `stone_bricks`), so a
+    resource pack's carry through. The model is two boxes in one place, the wall and then `#overlay`, as
+    vanilla's grass block lays its side overlay, `cutout_mipped` so the wall keeps its mipmaps. `flue_port`
+    and `pipe_port` are only the overlay, clear elsewhere: the collar (3 to 12 round a 6 px warm black bore,
+    the medium flue's; 4 to 11 round a 4 px cool black bore, the medium pipe's), its shadow under and right
+    of it as one flat tone (`cast_shadow`: an overlay can cover the wall, not darken it), and on the flue
+    port specks of soot over the collar.
   - `intake`: the ring at the block's edge, three upright bars in vanilla's iron bars' tones with a cross bar
-    behind them, clear between (the model is still `minecraft:cutout`, so the water it holds shows), and a
+    behind them, clear between (the model is `minecraft:cutout`, so the water it holds shows), and a
     green arrowhead on each side of the ring pointing in: an inlet, as on the pump.
-  - `check()` asserts the ports have no holes and no green or orange, the pipe port keeps its mortar row,
-    the intake's edge is whole, its grille centred, and its only colour four green arrowheads. The sheet
-    `_ports.png` has each face before and after, the kiln vent, tuyere and pump inlet beside vanilla's stone
-    bricks, hopper and furnace, each block alone before and after, each port in a wall of its vanilla block
-    beside a furnace (before, after, with a stand-in flue or pipe) and face on in a 3 x 3, the intake on gravel
-    beside a hopper dry and holding water, and the items as a slot shows them at 1x and 2x on three grounds.
+  - The kiln vent and tuyere are not overlays: their soot and shadows darken the brick under them by
+    degrees, which a cutout can't, so their faces stay kiln.py's redrawn brick.
+  - `check()` asserts the overlays are whole inside the collar and clear 3 px away from it, have no green or
+    orange and look the same turned, the intake's edge is whole, its grille centred, and its only colour four
+    green arrowheads. The sheet `_ports.png` (needs git: "before" is the last commit) has each port before,
+    its overlay, and the overlay on vanilla's wall, the kiln vent, tuyere and pump inlet beside vanilla's
+    stone bricks, hopper and furnace, each block alone, each port in a wall of its vanilla block beside a
+    furnace and face on in a 3 x 3, the intake on gravel beside a hopper dry and holding water, and the items
+    as a slot shows them at 1x and 2x on three grounds.
+- `tools/textures/flues.py`: the flues, their dampers and the pipes' valves, with the flues' models, item
+  models and blockstates (written by the script into a folder that mirrors `assets/concord`, so copy them
+  too). The valves' models and textures are drawn here but written by pipes.py.
+  - A flue is square sheet iron in ports.py's `IRON`. `flue_<size>` is the block face on with all four
+    arms open, a cross, and every face of the core, arms and collars reads it by where it sits (the uvs are
+    written out), so sheets and seams line up however a part is turned: the core a lapped panel with a rivet
+    in each corner, an arm plain sheet lighter down its middle, a collar band at each edge. The arm model
+    has a collar box 1 px long and 1 px proud at the block's edge, so two sections meet in a 2 px collar;
+    its end reads `flue_<size>_end`, the rim round a sooty bore, which shows wherever an open side meets
+    nothing. The item is a length standing up with a collar at each end.
+  - A damper or valve not fully open is a body (a cube 2 px wider than the flue or pipe: ports.py's ring
+    and bolts round a sunk plate; `flue_<size>_damper`, `valve/body_<width>`) and a handle. How far the
+    handle stands out is how far open it is: 3 px at three quarters, 2 at a half, 1 at a quarter, flat on the
+    body when shut, with a small red mark. Fully open has no model, as before. The damper's is a steel pull,
+    a bar on a rod (`flue_<size>_pull`, an atlas); the valve's a steel handwheel on a rising brass stem
+    (`valve/wheel_<4|6|8|10>` and `_shut`, read by where the wheel sits, row 0 its edge; `valve/stem`).
+    These replaced flat cubes of yellow, orange, red and black concrete.
+  - `handle_parts` writes the blockstate entries: the body for 0 to 3, and each step's handle on the first
+    side that isn't open (up, north, south, east, west, down), turned from the model's up. With all six
+    sides open there is only the body. A large flue's pull at three quarters and the widest pipes' wheels
+    stand a little past the block.
+  - `check()` runs every flue state through the blockstate (one body and one handle on a shut side unless
+    fully open), asserts no green or orange, red only as a mark, and that every face reads drawn texels. The
+    sheet `_flues.png` (needs numpy and git) has vanilla's hopper, cauldron, iron block and anvil, the
+    textures, a run with a bend and an open end before and after in each size, every damper and valve step
+    before and after on level runs, up a chimney and a riser, on a tee and with all sides open, each port in
+    a 3 x 3 of vanilla's wall, a flue and a pipe into their ports, and the items.
 - `tools/textures/check_valve.py`: the check valve, and its model, blockstate and item model (written by the
   script, so copy them too). A plain cast iron swing check (pump.py's iron) inline in a medium pipe: built with
   the outlet north, a flange 6 px across and 1 px thick flush with each end and a neck the pipe's size (6 to 10)
@@ -515,9 +559,10 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   drum with a wooden block clamped on each side (green, in). Those two are their shaft face only
   (`north` in the model, turned by `facing` in the blockstate); their other faces are `*_side`, a
   shut plate with an orange or green band.
-- `tools/textures/pipes.py` (run from the repo root, no argument: it writes into `src/main/resources`):
+- `tools/textures/pipes.py` (run from the repo root; with no argument it writes into `src/main/resources`
+  and the lang file, with a folder it writes the same tree there instead, to compare before copying in):
   every liquid pipe's blockstate, models, loot, tags and names from `sim/flows/PipeMaterial`, the
-  reducer's, and the textures: `block/pipe_<material>.png` (a plain noisy metal from a five-step ramp:
+  reducer's, the valves (flues.py's models and `textures/block/valve`, a set a width), and the textures: `block/pipe_<material>.png` (a plain noisy metal from a five-step ramp:
   wrought iron the boiler's blue plate, cast iron near black, lead a dull blue-grey, copper; a bored log
   wears vanilla's oak log). Plain on purpose: placeholders a step up from the copper block the pipes wore.
   The three metals' icons (`item/pig_iron`, `wrought_iron`, `lead_ingot`) are ingots.py's; pipes.py writes only
@@ -557,21 +602,33 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   brick and gold ingot, and fireclay warm and paler than the clay ball. The sheet `_clay.png` is one row
   (vanilla brick, firebrick, vanilla nether brick, the bronze ingot, vanilla gold and copper ingots, vanilla
   clay ball, fireclay, dough, kaolin, vanilla snowball) at 8x, in slots at 2x on three grounds, and at 1x on each.
-- `tools/textures/wrench.py`: the wrench's icon, a plain iron spanner (a placeholder: drawn from a pixel map).
+- `tools/textures/wrench.py`: the wrench's icon, an iron spanner held as vanilla's tools are (`item/handheld`):
+  their slant and footprint (columns 2 to 14), vanilla's iron tools' tones (`IRON`, measured: the far outline,
+  the lit outline, five greys to white; the prospector's pick's head takes them too), a bar as wide as the
+  sword's blade, the jaw opening upward at the top right. A pixel map. `check()` asserts it is grey and inside
+  the footprint.
+- `tools/textures/pressure_gauge.py`: the pressure gauge's icon and item model (`item/generated`; it was
+  `item/handheld`), written into a folder that mirrors `assets/concord`. The tachometer's sibling: vanilla's
+  clock's outline and the same dial, but an iron case, the needle up to the left, ticks round to a red last
+  quarter and the brass union at its foot. `check()` asserts the tachometer's silhouette.
+- `tools/textures/shaft_sheet.py`: draws nothing of its own; two sheets from the other scripts. `_shafts.png`:
+  the last commit's shafts over these along x, z and y (shafts, a wall bearing, a gearbox, a cogwheel, the
+  wheel's hub), the joinery tier and the pulleys. `_last_icons.png`: shaft, joinery shaft, prospector's pick,
+  drive rope, wrench and pressure gauge beside the vanilla sprite each follows, at 8x, 2x and 1x on three grounds.
 - `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
 - `tools/textures/tools.py`: the metals' ramps and the tools' icons. The ramps are seven tones each (a dark
   edge, five, a pale highlight): `COPPER`, `BRONZE` (a golden brown, yellower and a little darker than copper,
   well short of gold) and `TIN` (a pale silver-white, a little blue); the tools take them from here (the
-  ingots have ramps of their own in ingots.py, laid out as vanilla's ingot). The copper tools (`copper_pick`, `copper_felling_axe`, `copper_hoe`: the
+  ingots have ramps of their own in ingots.py, laid out as vanilla's ingot). The copper tools (`copper_pickaxe`, `copper_axe`, `copper_hoe`: the
   Copper Pickaxe, Axe and Hoe) are held as vanilla's tools are (`item/handheld`, by hand) and drawn to vanilla's
   proportions so they sit in a row with its tools: columns 2 to 14, the haft a 3 px diagonal from the bottom left
   in the tones of vanilla's stick (measured; not blocks.py's oak), drawn by rule. Each head is a pixel map laid
   over it in pipes.py's copper (the ingot's), the size of vanilla's, with a 1 px outline (paler on the lit side,
   dark on the far side) and a pale highlight, lit from the top left: the pick a thin arc over the haft's end, the
   axe an ordinary axe (the blade to the upper left, a short poll to the lower right), the hoe a narrow blade out
-  to the upper left. The bronze tools (`bronze_pick`, `bronze_axe`, `bronze_hoe`) are the same maps in `BRONZE`
+  to the upper left. The bronze tools (`bronze_pickaxe`, `bronze_axe`, `bronze_hoe`) are the same maps in `BRONZE`
   (`TOOLS` names a head, its haft's row and its ramp), their models `item/handheld` by hand too. `check()`
   asserts nothing is green, each keeps vanilla's footprint, and each bronze tool has its copper twin's shape.
   Given a second folder of vanilla's item textures (unpacked from the resources jar in `build/moddev/artifacts`,
@@ -634,6 +691,40 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
     blocks.py's with turned elements and faces laid over one another far to near), and the salt on light
     and dark grounds and beside the flour at 4x, 2x and 1x.
 
-Still vanilla placeholders: flues, the well head, the
-mine, the stamp battery, the irrigation channel, table legs. Farmland's in-between looks are
+- `tools/textures/yard.py`: the well head, the irrigation channel and the stamp battery, with their models
+  and the battery's blockstate (written by the script into a folder that mirrors `assets/concord`, so copy
+  them too). Vanilla's materials: `COBBLE`, `BRICK` and `MORTAR` are measured from the client jar, the oak
+  and spruce are kinetics.py's, the iron blocks.py's.
+  - The well head is a `cube_bottom_top`: `well_side` a kerb of cobblestone (`cobble`: stones of mixed
+    sizes, lit along the top, dark joints under and right, drawn by rule) under an oak curb 4 rows tall,
+    the four beams lapped as a pinwheel, so each side shows one beam's length, the next one's end grain at
+    its left and an iron dog at its right. `well_top` looks down the shaft: the curb, the stone lining,
+    the dark, a beam across rows 6 to 9 carrying an iron collar with a 4 px bore for the rising main.
+    `well_bottom` is the same from inside the shaft, in the dark.
+  - The channel is brick with a clay floor; its three models keep their boxes and only name other
+    textures. The floor and underside are vanilla's `clay` by name. `channel_side`'s rows are heights: a
+    coping of headers in rows 6 to 8 (`JOINTS`, the same from either side and from above), a mortar row,
+    a course of stretchers. `channel_inner` (the rim's inside) is the coping in shade with damp clay at
+    its foot. `channel_top` is the coping from above in rows 0 and 1 (14 and 15 for the item's far rim);
+    its ends are one tone and it has no light from one side, since two rims' tops share each corner and
+    the blockstate turns one of them. The water is as it was.
+  - The stamp battery is now a `cube` built with the camshaft along z, the blockstate turning it by y 90
+    for x (it was a `cube_column` on its side, which lays the sides' texture over). `stamp_battery_end`
+    (north and south) is kinetics.py's casing with its bearing, where the shaft comes in.
+    `stamp_battery_front` (east and west) is the casing's frame open on two stamps: pale oak stems 2 px
+    wide (`STEMS`), the oak camshaft behind them on rows 6 to 9 (the shaft's line), an iron cam beside each
+    stem and a tappet on the stem over it, an iron shoe 4 px wide at each foot over the mortar's dull iron
+    lip; one stamp is lifted a pixel. `stamp_battery_top` is the casing with a guide beam along the
+    camshaft and the two stems' ends; the bottom is `casing` itself. Run it again after kinetics.py's
+    casing changes.
+  - `check()` asserts nothing is green or orange and nothing has holes, the channel's boxes are the
+    repo's, the coping's ends are one tone and read the same from both ends, the bore and camshaft are on
+    the shaft's line, north and south lie along `axis`, every texture named is written or there, and
+    (with the jar) the palettes are vanilla's. The sheet `_yard.png` (needs numpy and the jar) has
+    vanilla's materials, each block's faces and the block before and after, the well on grass with a
+    stand-in pipe, a channel run in a field dry and wet, batteries on a line of shafts by a gearbox, the
+    workshop beside the Town Hall and the mine, the tables before and after, and the items as a slot
+    shows them at 1x and 2x.
+
+No block wears a vanilla texture as a placeholder now. Farmland's in-between looks are
 vanilla's own texture tinted (farming.md).

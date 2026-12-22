@@ -1,35 +1,59 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/anvil",
-    "t": "minecraft:block/anvil"
+    "particle": "concord:block/flue_large",
+    "t": "concord:block/flue_large",
+    "end": "concord:block/flue_large_end"
   },
   "elements": [
     {
-      "from": [
-        4.0,
-        4.0,
-        0
-      ],
-      "to": [
-        12.0,
-        12.0,
-        4.0
-      ],
+      "from": [4, 4, 0],
+      "to": [12, 12, 4],
       "faces": {
-        "north": {
-          "texture": "#t"
-        },
         "east": {
+          "uv": [12, 4, 16, 12],
           "texture": "#t"
         },
         "west": {
+          "uv": [0, 4, 4, 12],
           "texture": "#t"
         },
         "up": {
+          "uv": [4, 0, 12, 4],
           "texture": "#t"
         },
         "down": {
+          "uv": [4, 12, 12, 16],
+          "texture": "#t"
+        }
+      }
+    },
+    {
+      "from": [3, 3, 0],
+      "to": [13, 13, 1],
+      "faces": {
+        "north": {
+          "uv": [3, 3, 13, 13],
+          "texture": "#end"
+        },
+        "south": {
+          "uv": [3, 3, 13, 13],
+          "texture": "#end"
+        },
+        "east": {
+          "uv": [15, 3, 16, 13],
+          "texture": "#t"
+        },
+        "west": {
+          "uv": [0, 3, 1, 13],
+          "texture": "#t"
+        },
+        "up": {
+          "uv": [3, 0, 13, 1],
+          "texture": "#t"
+        },
+        "down": {
+          "uv": [3, 15, 13, 16],
           "texture": "#t"
         }
       }

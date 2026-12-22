@@ -4,7 +4,7 @@
     "particle": "concord:block/workbench_top",
     "top": "concord:block/workbench_top",
     "side": "concord:block/workbench_side",
-    "leg": "minecraft:block/spruce_log",
+    "leg": "concord:block/workbench_leg",
     "bottom": "concord:block/workbench_bottom"
   },
   "elements": [

@@ -1,11 +1,14 @@
 """Every liquid pipe's files, from the one table in sim/flows/PipeMaterial.java.
 
 python tools/textures/pipes.py        (from the repo root; writes into src/main/resources, and can be run again)
+python tools/textures/pipes.py <dir>  writes the same files under <dir> instead (assets/concord and data, as
+                                      under src/main/resources), to look at or compare before copying in
 
 For each material's bores it writes the blockstate, the models (models/block/pipes: a core, an arm, a
 spout, and the item), the loot table, the mining tag and the name; and for the reducer the same. The
-valve's mark (a cube two pixels wider than the pipe: yellow, orange, red, black as it shuts) is one set a
-width. A pipe's width in pixels is `across` below, the same table as PipeBlock.across.
+valve is flues.py's (an iron body two pixels wider than the pipe, and a handwheel on a stem that stands
+lower as it shuts): one set of models a width and its textures (textures/block/valve), written here. A
+pipe's width in pixels is `across` below, the same table as PipeBlock.across.
 
 Textures (16 x 16): block/pipe_<material>.png, a plain noisy metal from a five-step ramp (a bored log
 wears vanilla's oak log). The three metals' icons (item/pig_iron, wrought_iron, lead_ingot) are drawn by
@@ -16,11 +19,16 @@ import json
 import os
 import random
 import re
+import sys
 
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import flues  # noqa: E402  the valve
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RES = os.path.join(ROOT, 'src', 'main', 'resources')
+SRC = os.path.join(ROOT, 'src', 'main', 'resources')  # the tags and names are read from here
+RES = sys.argv[1] if __name__ == '__main__' and len(sys.argv) > 1 else SRC  # and everything written here
 ASSETS = os.path.join(RES, 'assets', 'concord')
 JAVA = os.path.join(ROOT, 'src', 'main', 'java', 'dev', 'concord', 'sim', 'flows', 'PipeMaterial.java')
 
@@ -97,10 +105,15 @@ def parts(name, texture, w, core=None):
 
 
 def valves(w):
-    lo, hi = 8 - (w + 2) / 2, 8 + (w + 2) / 2
-    for n, colour in enumerate(('black', 'red', 'orange', 'yellow')):
-        t = 'minecraft:block/%s_concrete' % colour
-        write(os.path.join(ASSETS, 'models', 'block', 'pipes', 'valve_%s_%d.json' % (tag(w), n)), model(t, [box([lo, lo, lo], [hi, hi, hi])]))
+    for name, m in flues.valve_models(w).items():
+        write(os.path.join(ASSETS, 'models', 'block', 'pipes', name + '.json'), m)
+    save(flues.valve_body(w), 'valve/body_' + tag(w))
+
+
+def save(im, name):
+    path = os.path.join(ASSETS, 'textures', 'block', name + '.png')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    im.save(path)
 
 
 def blockstate(name, w):
@@ -108,8 +121,8 @@ def blockstate(name, w):
     out = [{'apply': {'model': m + '_core'}}]
     for side, turn in (('north', {}), ('south', {'y': 180}), ('east', {'y': 90}), ('west', {'y': 270}), ('up', {'x': 270}), ('down', {'x': 90})):
         out.append({'when': {side: 'true'}, 'apply': dict(model=m + '_arm', **turn)})
-    for n in (3, 2, 1, 0):
-        out.append({'when': {'valve': str(n)}, 'apply': {'model': 'concord:block/pipes/valve_%s_%d' % (tag(w), n)}})
+    v = 'concord:block/pipes/valve_%s_' % tag(w)
+    out += flues.handle_parts('valve', v + 'body', lambda n: v + str(n))
     for side, turn in (('north', {}), ('east', {'y': 90}), ('south', {'y': 180}), ('west', {'y': 270})):
         out.append({'when': {'spout': side}, 'apply': dict(model=m + '_spout', **turn)})
     write(os.path.join(ASSETS, 'blockstates', name + '.json'), {'multipart': out})
@@ -124,8 +137,9 @@ def loot(name):
 
 
 def mined(tool, names):
-    path = os.path.join(RES, 'data', 'minecraft', 'tags', 'block', 'mineable', tool + '.json')
-    data = json.load(open(path, encoding='utf-8'))
+    rel = os.path.join('data', 'minecraft', 'tags', 'block', 'mineable', tool + '.json')
+    path = os.path.join(RES, rel)
+    data = json.load(open(os.path.join(SRC, rel), encoding='utf-8'))
     for n in names:
         if 'concord:' + n not in data['values']:
             data['values'].append('concord:' + n)
@@ -150,7 +164,7 @@ def main():
     for key, stem, bores in materials():
         texture = 'minecraft:block/oak_log' if key == 'log' else 'concord:block/pipe_' + key
         if key != 'log':
-            metal(key, 'pipe ' + key).save(os.path.join(ASSETS, 'textures', 'block', 'pipe_%s.png' % key))
+            save(metal(key, 'pipe ' + key), 'pipe_' + key)
         for mm in bores:
             name = LEGACY.get((key, mm), '%s_%d' % (stem, mm))
             w = across(key, mm)
@@ -169,12 +183,14 @@ def main():
     names['block.concord.pipe_reducer'] = 'Pipe Reducer'
     for w in sorted(widths):
         valves(w)
+    for name, im in flues.valve_textures().items():
+        save(im, name)
     mined('pickaxe', stone)
     mined('axe', wood)
     for item in INGOTS:
         write(os.path.join(ASSETS, 'models', 'item', item + '.json'), {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'concord:item/' + item}})
     names.update({
-        'item.concord.pig_iron': 'Pig Iron', 'item.concord.wrought_iron': 'Wrought Iron', 'item.concord.lead_ingot': 'Lead Ingot',
+        'item.concord.pig_iron': 'Pig Iron Ingot', 'item.concord.wrought_iron': 'Wrought Iron Ingot', 'item.concord.lead_ingot': 'Lead Ingot',
         'concord.liquid.material.log': 'bored log', 'concord.liquid.material.lead': 'lead',
         'concord.liquid.material.wrought_iron': 'wrought iron', 'concord.liquid.material.cast_iron': 'cast iron',
         'concord.liquid.material.copper': 'copper',
@@ -189,7 +205,7 @@ def main():
     for key, name in NAMES.items():
         names['concord.pipe.name.' + key] = name
     path = os.path.join(ASSETS, 'lang', 'en_us.json')
-    lang = json.load(open(path, encoding='utf-8'), object_pairs_hook=collections.OrderedDict)
+    lang = json.load(open(os.path.join(SRC, 'assets', 'concord', 'lang', 'en_us.json'), encoding='utf-8'), object_pairs_hook=collections.OrderedDict)
     lang.update(names)
     write(path, lang)
     print(len(stone) + len(wood), 'blocks,', len(widths), 'widths')

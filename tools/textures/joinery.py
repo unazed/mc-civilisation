@@ -22,8 +22,9 @@ The rotors are built along Y like the plain ones and turned by KineticRenderer. 
 plain rotors' tooth bars, copied from their models, so they mesh with plain cogs and the half-tooth
 offset holds. The body stays inside the plain disc (y 6 to 10) but is round, built of stepped boxes,
 so all its teeth show. Four clasp arms stand 0.5 px proud of each face, crossing in a square round
-the shaft. The shaft is vanilla's stripped dark oak with two iron hoops 0.5 px proud, 8 px apart so
-they stay evenly spaced down a line of shafts.
+the shaft. The shaft is vanilla's stripped dark oak (`axle`: a strip of the log 4 px wide on each long
+face and the middle of its end grain on the ends, a texel a pixel) with two iron hoops 0.5 px proud,
+8 px apart so they stay evenly spaced down a line of shafts.
 
 The body's faces read their texture by where they sit, seen from above (the small cog's texture is
 the block, the large one's 32 x 32 covers x and z from -8 to 24). The side texture's rows are heights:
@@ -51,7 +52,7 @@ import zipfile
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gears import EDGE  # noqa: E402  the kinetic icons' outline
+from gears import EDGE, rod  # noqa: E402  the kinetic icons' outline, the shaft's icon
 from blocks import DARKWOOD, IRON, SHADE, hexc  # noqa: E402  the shared dark oak and iron
 import rope_drive as rd  # noqa: E402  the plain pulley's circles
 
@@ -317,11 +318,21 @@ def el(lo, hi, faces, rotation=None):
 SIDES = ('north', 'south', 'east', 'west')
 
 
+AXLE = ((6, 0, 6), (10, 16, 10))  # every shaft's box, along Y
+
+
+def axle():
+    """A shaft's box, every face reading the log where it sits, a texel a pixel: the long faces a strip
+    4 px wide and the log's height (columns 6 to 10, so a line of shafts runs on as a log's side tiles),
+    the ends the middle 4 x 4 of the end grain. The whole log on a 4 px face squashed its grain."""
+    lo, hi = AXLE
+    return el(lo, hi, {**{s: {'uv': box_uv(s, lo, hi), 'texture': '#axle'} for s in SIDES},
+                       **{s: {'uv': box_uv(s, lo, hi), 'texture': '#end'} for s in ('up', 'down')}})
+
+
 def shaft_elements():
     """The plain shaft's box in dark oak, and two iron hoops 0.5 px proud, 1 px wide, 8 px apart."""
-    whole = [0, 0, 16, 16]
-    out = [el((6, 0, 6), (10, 16, 10), {**{s: {'uv': whole, 'texture': '#axle'} for s in SIDES},
-                                         'up': {'uv': whole, 'texture': '#end'}, 'down': {'uv': whole, 'texture': '#end'}})]
+    out = [axle()]
     for i, y in enumerate((3.5, 11.5)):
         faces = {s: {'uv': [num(j * 5 % 15), 0, num(j * 5 % 15 + 5), 1], 'texture': '#hoop'} for j, s in enumerate(SIDES, i)}
         faces['up'] = faces['down'] = {'uv': [0, 2, 5, 7], 'texture': '#hoop'}
@@ -458,25 +469,9 @@ def cog_icon(teeth, body, tip, width, arm, rim):
 
 
 def shaft_icon():
-    """The shaft on a slant like the plain one's, in dark oak with two iron hoops standing proud."""
-    img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
-    for i in range(1, 15):
-        x, y = i, 15 - i
-        for o, col in ((-1, EDGE), (0, DARKWOOD[4]), (1, DARKWOOD[3]), (2, EDGE)):
-            yy = y + o - 1
-            if 0 <= yy < 16:
-                img.putpixel((x, yy), col + (255,))
-        if i % 4 == 2:
-            img.putpixel((x, y - 1), hexc('#7e6044') + (255,))
-    img.putpixel((1, 14), EDGE + (255,)); img.putpixel((2, 14), EDGE + (255,))
-    img.putpixel((14, 0), EDGE + (255,)); img.putpixel((13, 0), EDGE + (255,))
-    for i in (4, 11):
-        x, y = i, 15 - i
-        for o, col in ((-2, EDGE), (-1, IRON[3]), (0, IRON[2]), (1, IRON[1]), (2, IRON[0]), (3, EDGE)):
-            yy = y + o - 1
-            if 0 <= yy < 16:
-                img.putpixel((x, yy), col + (255,))
-    return img
+    """The plain shaft's icon (gears.py's rod, vanilla's stick a pixel thicker) in dark oak, with the
+    two iron hoops standing a pixel proud."""
+    return rod([DARKWOOD[0], DARKWOOD[1], DARKWOOD[3], DARKWOOD[4], hexc('#7e6044')], hoops=(-6, 4))
 
 
 # ---- the rope pulley ----

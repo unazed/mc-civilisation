@@ -498,16 +498,44 @@ def m_obsidian(c):
     c.px[(6, 5)] = hexc('#ffffff')
 
 
+# The prospector's pick's head, in tools.py's letters ('u' the outline on the lit side, 'k' on the far
+# side, then dark to the white highlight): a square hammer face up and left of the haft's end, a pick
+# drawn down to a point on the right, as a geologist's hammer has them.
+HAMMER_PICK = [
+    "................",
+    "................",
+    ".....uuuu.......",
+    "....uhCCcuuu....",
+    "....uCccmccCu...",
+    "....kcmmkkkcCu..",
+    ".....kkk...kcck.",
+    "............kck.",
+    "............kmk.",
+    ".............k..",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+]
+
+
 def t_prospectors_pick(c):
-    wood = R('#2a1a0c', '#4e3418', '#6b4a24', '#886232', '#a67c44', '#c49a5c')
-    steel = P['galena']
-    c.paint(blade(1.2, 14.8, 10.5, 5.5, 2.3, lv=(4, 2)), wood)
-    # the head across the handle's end: a point one way, a square face the other
-    c.paint(blade(13.6, 9.6, 9.0, 5.0, 4.4, lv=(4, 2)), steel)
-    c.paint(blade(11.0, 7.0, 3.6, -0.4, 4.2, lv=(5, 3), point=True), steel)
-    for p in ((12, 9), (13, 10), (13, 9)):
-        if p in c.px and c.px[p] != steel[0]:
-            c.px[p] = steel[1]
+    """Held as vanilla's tools are: tools.py's haft (vanilla's stick, as the copper and bronze tools
+    have it) and a hammer-pick head in vanilla's iron tools' tones (wrench.py's)."""
+    import tools
+    import wrench
+    img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    tools.haft(img.load(), 4)
+    for y, row in enumerate(HAMMER_PICK):
+        for x, ch in enumerate(row):
+            if ch != '.':
+                img.putpixel((x, y), wrench.IRON[tools.INK[ch]] + (255,))
+    for y in range(N):
+        for x in range(N):
+            if img.getpixel((x, y))[3]:
+                c.px[(x, y)] = img.getpixel((x, y))[:3]
 
 
 TOOLS = ['prospectors_pick']

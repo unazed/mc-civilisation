@@ -178,9 +178,7 @@ def rotor(joinery):
     if joinery:
         elements = jn.shaft_elements()
     else:
-        sides4 = {s: {'uv': [0, 0, 16, 16], 'texture': '#axle'} for s in jn.SIDES}
-        elements = [jn.el((6, 0, 6), (10, 16, 10), {**sides4, 'up': {'uv': [0, 0, 16, 16], 'texture': '#end'},
-                                                     'down': {'uv': [0, 0, 16, 16], 'texture': '#end'}})]
+        elements = [jn.axle()]
 
     def box(lo, hi, faces, small=False):
         f = {}

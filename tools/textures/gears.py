@@ -1,4 +1,5 @@
-"""Item icons for the kinetic parts (16 x 16): the cogwheels face on, the shaft on a slant.
+"""Item icons for the kinetic parts (16 x 16): the cogwheels face on, the shaft as vanilla's stick is
+(its slant and shading, a pixel thicker and cut square at both ends, in the shaft's oak).
 
 python tools/textures/gears.py <dir>   writes cogwheel.png, large_cogwheel.png, shaft.png and _gears.png (8x)
 """
@@ -79,22 +80,42 @@ def cog(teeth, body, tip, hub, width=1.1, spokes=0, ring=0):
     return img
 
 
-def shaft():
+# The shaft's oak in an icon, laid out as vanilla's stick's four tones (its dark outline, its shaded
+# edge, its two lit tones) with one lighter, since a shaft is a pixel thicker than a stick.
+ROD_OAK = [(0x3e, 0x2f, 0x18), (0x67, 0x50, 0x2c), (0xa2, 0x80, 0x4b), (0xb9, 0x95, 0x58), (0xc9, 0xa8, 0x6c)]
+HOOP = [(0x2c, 0x2c, 0x30), (0x5a, 0x5a, 0x62), (0x8a, 0x8a, 0x94), (0xb8, 0xb8, 0xc2)]  # blocks.py's iron
+
+
+def rod(ramp, hoops=()):
+    """A shaft as vanilla draws a stick: the same slant, rows and shading (a shaded edge up and left,
+    a lit middle whose tone changes row by row, a dark edge down and right, a dark foot), but 4 px
+    across where the stick is 3, and both ends cut square. `hoops` are iron bands across it, a pixel
+    proud each side, by how far along (0 the middle, 11 an end). Vanilla's stick is the pixels where
+    x + y is 15 to 17 and |x - y| is at most 12; this is x + y from 14 to 17 and |x - y| at most 11."""
+    dark, edge, mid, light, pale = ramp
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
     px = img.load()
-    for i in range(1, 15):
-        # A rod from the bottom left to the top right, three pixels thick.
-        x, y = i, 15 - i
-        for o, col in ((-1, EDGE), (0, OAK[3]), (1, OAK[2]), (2, EDGE)):
-            yy = y + o - 1
-            if 0 <= yy < 16:
-                px[x, yy] = col
-        if i % 4 == 2:
-            px[x, y - 1] = OAK[4]
-    # Square ends.
-    px[1, 14], px[2, 14] = EDGE, EDGE
-    px[14, 0], px[13, 0] = EDGE, EDGE
+    for y in range(16):
+        for x in range(16):
+            across, along = x + y, x - y
+            if not (14 <= across <= 17 and abs(along) <= 11):
+                continue
+            # the lit row is pale on the rows where vanilla's stick has its lighter tone
+            c = (edge, pale if y in (3, 4, 6, 8, 10, 12, 13) else light, mid, dark)[across - 14]
+            if along <= -10 and across >= 16:
+                c = dark  # the foot, as the stick's
+            px[x, y] = c
+    for at in hoops:
+        for y in range(16):
+            for x in range(16):
+                across, along = x + y, x - y
+                if 13 <= across <= 18 and along in (at, at + 1):
+                    px[x, y] = (HOOP[2], HOOP[3], HOOP[3], HOOP[2], HOOP[1], HOOP[0])[across - 13]
     return img
+
+
+def shaft():
+    return rod(ROD_OAK)
 
 
 def icons():

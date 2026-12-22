@@ -1,38 +1,36 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/anvil",
-    "t": "minecraft:block/anvil"
+    "particle": "concord:block/flue_medium",
+    "t": "concord:block/flue_medium"
   },
   "elements": [
     {
-      "from": [
-        5.0,
-        5.0,
-        5.0
-      ],
-      "to": [
-        11.0,
-        11.0,
-        11.0
-      ],
+      "from": [5, 5, 5],
+      "to": [11, 11, 11],
       "faces": {
         "north": {
+          "uv": [5, 5, 11, 11],
           "texture": "#t"
         },
         "south": {
+          "uv": [5, 5, 11, 11],
           "texture": "#t"
         },
         "east": {
+          "uv": [5, 5, 11, 11],
           "texture": "#t"
         },
         "west": {
+          "uv": [5, 5, 11, 11],
           "texture": "#t"
         },
         "up": {
+          "uv": [5, 5, 11, 11],
           "texture": "#t"
         },
         "down": {
+          "uv": [5, 5, 11, 11],
           "texture": "#t"
         }
       }

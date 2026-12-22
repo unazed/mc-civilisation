@@ -1,0 +1,77 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "concord:block/valve/body_9_5",
+    "t": "concord:block/valve/body_9_5"
+  },
+  "elements": [
+    {
+      "from": [
+        2.25,
+        2.25,
+        2.25
+      ],
+      "to": [
+        13.75,
+        13.75,
+        13.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.25,
+            2.25,
+            13.75,
+            13.75
+          ],
+          "texture": "#t"
+        },
+        "south": {
+          "uv": [
+            2.25,
+            2.25,
+            13.75,
+            13.75
+          ],
+          "texture": "#t"
+        },
+        "east": {
+          "uv": [
+            2.25,
+            2.25,
+            13.75,
+            13.75
+          ],
+          "texture": "#t"
+        },
+        "west": {
+          "uv": [
+            2.25,
+            2.25,
+            13.75,
+            13.75
+          ],
+          "texture": "#t"
+        },
+        "up": {
+          "uv": [
+            2.25,
+            2.25,
+            13.75,
+            13.75
+          ],
+          "texture": "#t"
+        },
+        "down": {
+          "uv": [
+            2.25,
+            2.25,
+            13.75,
+            13.75
+          ],
+          "texture": "#t"
+        }
+      }
+    }
+  ]
+}

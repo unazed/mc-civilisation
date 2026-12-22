@@ -170,7 +170,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   up and down; kinetic parts keep their cog rules and rebuild); a rope pulley only with no rope on
   it. Sneaking, use opens a pipe's valve or a flue's
   damper a quarter and a hit shuts it one (`Wrenchable.step`; it stops at each end). A valve or
-  damper not fully open shows as a band on the block: yellow ¾, orange ½, red ¼, black shut.
+  damper not fully open shows as an iron body with a handle (a damper's pull bar, a valve's handwheel)
+  on the first side that isn't open, standing a pixel lower each quarter shut; shut, it lies flat with a red mark.
   With it in hand pipes and flues are picked as whole blocks, so every square can be reached.
 - `PipeBlock` (25, 50, 100 mm; the wrench, sneaking, steps its valve in quarters), `PipePortBlock` (crosses a
   room's wall), `TankBlock` (1 m³; a box of them is one vessel; `client/TankScreen`),

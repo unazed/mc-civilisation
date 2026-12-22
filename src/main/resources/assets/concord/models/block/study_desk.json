@@ -4,7 +4,7 @@
     "particle": "concord:block/study_desk_top",
     "top": "concord:block/study_desk_top",
     "side": "concord:block/study_desk_side",
-    "leg": "minecraft:block/spruce_log",
+    "leg": "concord:block/study_desk_leg",
     "bottom": "concord:block/study_desk_bottom"
   },
   "elements": [

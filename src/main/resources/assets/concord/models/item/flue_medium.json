@@ -1,58 +1,97 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/anvil",
-    "t": "minecraft:block/anvil"
+    "particle": "concord:block/flue_medium",
+    "t": "concord:block/flue_medium",
+    "end": "concord:block/flue_medium_end"
   },
   "display": {
     "gui": {
-      "rotation": [
-        30,
-        225,
-        0
-      ],
-      "translation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        0.625,
-        0.625,
-        0.625
-      ]
+      "rotation": [30, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.625, 0.625, 0.625]
     }
   },
   "elements": [
     {
-      "from": [
-        5.0,
-        0,
-        5.0
-      ],
-      "to": [
-        11.0,
-        16,
-        11.0
-      ],
+      "from": [5, 0, 5],
+      "to": [11, 16, 11],
       "faces": {
         "north": {
+          "uv": [5, 0, 11, 16],
           "texture": "#t"
         },
         "south": {
+          "uv": [5, 0, 11, 16],
           "texture": "#t"
         },
         "east": {
+          "uv": [5, 0, 11, 16],
           "texture": "#t"
         },
         "west": {
+          "uv": [5, 0, 11, 16],
+          "texture": "#t"
+        }
+      }
+    },
+    {
+      "from": [4, 0, 4],
+      "to": [12, 1, 12],
+      "faces": {
+        "north": {
+          "uv": [4, 15, 12, 16],
+          "texture": "#t"
+        },
+        "south": {
+          "uv": [4, 15, 12, 16],
+          "texture": "#t"
+        },
+        "east": {
+          "uv": [4, 15, 12, 16],
+          "texture": "#t"
+        },
+        "west": {
+          "uv": [4, 15, 12, 16],
           "texture": "#t"
         },
         "up": {
-          "texture": "#t"
+          "uv": [4, 4, 12, 12],
+          "texture": "#end"
         },
         "down": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#end"
+        }
+      }
+    },
+    {
+      "from": [4, 15, 4],
+      "to": [12, 16, 12],
+      "faces": {
+        "north": {
+          "uv": [4, 0, 12, 1],
           "texture": "#t"
+        },
+        "south": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#t"
+        },
+        "east": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#t"
+        },
+        "west": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#t"
+        },
+        "up": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#end"
+        },
+        "down": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#end"
         }
       }
     }

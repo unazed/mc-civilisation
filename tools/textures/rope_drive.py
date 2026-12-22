@@ -161,21 +161,20 @@ def uv(face_name, lo, hi):
     }[face_name]
 
 
-def element(lo, hi, textures, whole=False):
-    """A box; textures maps face name to texture key (faces left out aren't drawn). Whole: every face
-    reads its whole texture, as the shaft's do in shaft_rotor."""
+def element(lo, hi, textures):
+    """A box; textures maps face name to texture key (faces left out aren't drawn)."""
     num = lambda v: int(v) if float(v).is_integer() else v
     lo, hi = [num(v) for v in lo], [num(v) for v in hi]
     return {
         'from': lo, 'to': hi,
-        'faces': {f: {'uv': [0, 0, 16, 16] if whole else [num(v) for v in uv(f, lo, hi)], 'texture': '#' + t}
-                  for f, t in textures.items()},
+        'faces': {f: {'uv': [num(v) for v in uv(f, lo, hi)], 'texture': '#' + t} for f, t in textures.items()},
     }
 
 
 def rotor_model():
     sides = ('north', 'south', 'east', 'west')
-    elements = [element((6, 0, 6), (10, 16, 10), {**{s: 'axle' for s in sides}, 'up': 'end', 'down': 'end'}, whole=True)]
+    # The shaft reads the log where it sits (a 4 px strip, the middle of the end grain), as joinery.py's axle does.
+    elements = [element((6, 0, 6), (10, 16, 10), {**{s: 'axle' for s in sides}, 'up': 'end', 'down': 'end'})]
     for y0, y1, outer, inner in ((6, 7, 'down', 'up'), (9, 10, 'up', 'down')):  # the two flanges
         for x1, z1, x2, z2 in boxes(RIM):
             elements.append(element((x1, y0, z1), (x2, y1, z2), {**{s: 'side' for s in sides}, outer: 'face', inner: 'groove'}))
@@ -262,42 +261,42 @@ def pulley_icon():
     return img
 
 
+# Where vanilla's lead has each of its eight tones, measured from the client jar: 0, 1, 3 and 5 its rope
+# from dark to light, and 2, 4, 6 and 7 the grey of its knot and its end.
+LEAD = (
+    "................",
+    "................",
+    "....1555531.....",
+    "...151100031....",
+    "...051....051...",
+    "...013.....051..",
+    "....013....130..",
+    ".....003333150..",
+    ".......0001760..",
+    "..........062...",
+    "..........150...",
+    "..........150...",
+    "...3....1530....",
+    "...13553500.....",
+    "...400000.......",
+    "................",
+)
+LEAD_TONES = ('#5e2f10', '#85461b', '#726054', '#a6673d', '#8b705f', '#ae734b', '#a69b93', '#b5a89f')
+TAR = [(0x2a, 0x22, 0x1a), (0x4a, 0x3e, 0x30)]  # tarred twine, for the whipping
+
+
 def coil_icon():
-    """A coil of hemp rope: two turns face on, laid like the drive rope (its strands slant across each
-    turn), lit from the top left, with the end trailing out at the bottom right."""
+    """A coil of drive rope: vanilla's lead (its loop, its tail and the turn at the foot, pixel for
+    pixel in shape) in the drive rope's hemp, the tones spaced as the lead's are. Where the lead has
+    its grey knot the rope is whipped with tarred twine, and its end is cut pale."""
+    rope = {'0': HEMP[0], '1': HEMP[1], '3': HEMP[3], '5': HEMP[4],
+            '2': TAR[0], '6': TAR[1], '7': TAR[1], '4': HEMP[4]}
     img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
     px = img.load()
-    c = (7.5, 7.0)
-    turns = ((5.1, 7.5), (2.8, 5.1))  # each turn's inner and outer radius
-    for y in range(N):
-        for x in range(N):
-            dx, dy = x - c[0], y - c[1]
-            r = math.hypot(dx, dy)
-            for r0, r1 in turns:
-                if r0 <= r < r1:
-                    break
-            else:
-                continue
-            across = (r - r0) / (r1 - r0) * 3  # 0..3 across the turn
-            along = (math.atan2(dy, dx) + math.pi) * (r0 + r1) / 2  # px round the turn
-            phase = int(across + along) % 4
-            idx = [0, 4, 3, 2][phase]
-            lit = -(dx + dy) / ((r or 1) * math.sqrt(2))
-            if lit < -0.3:
-                idx = max(0, idx - 1)  # the side away from the light
-            if r1 - r < 0.8 and lit < 0.2:
-                idx = max(0, idx - 1)  # the outer edge turning away
-            if r0 > 4 and r - r0 < 0.7:
-                idx = min(idx, 1)  # where the outer turn lies on the inner one
-            px[x, y] = HEMP[idx] + (255,)
-    # the end, trailing out of the bottom right with a frayed tip
-    for x, y in ((12, 12), (13, 13), (14, 14)):
-        px[x, y] = HEMP[3] + (255,)
-        px[x - 1, y + 1] = HEMP[1] + (255,)
-    px[13, 13] = HEMP[0] + (255,)
-    px[15, 15] = HEMP[4] + (255,)
-    px[15, 14] = HEMP[3] + (255,)
-    px[14, 15] = HEMP[2] + (255,)
+    for y, row in enumerate(LEAD):
+        for x, ch in enumerate(row):
+            if ch != '.':
+                px[x, y] = rope[ch] + (255,)
     return img
 
 
