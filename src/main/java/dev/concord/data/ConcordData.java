@@ -1282,6 +1282,7 @@ public final class ConcordData extends SavedData {
         if (claimOwner(s.dimension(), chunk).isPresent()) return false;
         long[] now = java.util.Arrays.copyOf(s.chunks(), s.chunkCount() + 1);
         now[now.length - 1] = chunk;
+        for (Settlement o : settlements.values()) if (o.dimension().equals(s.dimension())) o.want(chunk, false); // got, or gone
         reclaim(s, now);
         return true;
     }
@@ -1292,6 +1293,19 @@ public final class ConcordData extends SavedData {
         if (net.minecraft.world.level.ChunkPos.asLong(s.townHall()) == chunk) return false;
         reclaim(s, java.util.Arrays.stream(s.chunks()).filter(c -> c != chunk).toArray());
         return true;
+    }
+
+    /** A chunk wanted for a settlement's claim, or not: whether that changed anything. */
+    public boolean want(Settlement s, long chunk, boolean on) {
+        boolean changed = s.want(chunk, on);
+        if (changed) setDirty();
+        return changed;
+    }
+
+    /** Ticks a settlement's claim has grown toward its next chunk. */
+    public void setGrown(Settlement s, double ticks) {
+        s.setGrown(ticks);
+        setDirty();
     }
 
     private void reclaim(Settlement s, long[] chunks) {

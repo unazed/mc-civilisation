@@ -18,6 +18,9 @@ public final class Settlement {
     private final long foundedGameTime;
     private long[] chunks;
     private boolean enclosed = true;
+    /** Chunks its chief wants its claim to grow to, and the ticks it's grown toward its next (settlement/Claims). */
+    private final java.util.Set<Long> wanted = new java.util.LinkedHashSet<>();
+    private double grown;
     /** Policy id to chosen option; anything missing uses the policy's default. */
     private final java.util.Map<String, String> policies = new java.util.HashMap<>();
     /** Nutrition points left over from the last meal (a steak doesn't split into whole meals). */
@@ -79,6 +82,22 @@ public final class Settlement {
         return chunks.clone();
     }
 
+    public java.util.Set<Long> wanted() {
+        return java.util.Collections.unmodifiableSet(wanted);
+    }
+
+    boolean want(long chunk, boolean on) {
+        return on ? wanted.add(chunk) : wanted.remove(chunk);
+    }
+
+    public double grown() {
+        return grown;
+    }
+
+    void setGrown(double ticks) {
+        grown = ticks;
+    }
+
     void setChunks(long[] chunks) {
         this.chunks = chunks.clone();
     }
@@ -131,6 +150,8 @@ public final class Settlement {
         tag.putLong("founded", foundedGameTime);
         tag.putLongArray("chunks", chunks);
         tag.putBoolean("enclosed", enclosed);
+        tag.putLongArray("wanted", wanted.stream().mapToLong(Long::longValue).toArray());
+        tag.putDouble("grown", grown);
         CompoundTag p = new CompoundTag();
         policies.forEach(p::putString);
         tag.put("policies", p);
@@ -145,6 +166,8 @@ public final class Settlement {
                 tag.getString("dimension"), hall, tag.getBoolean("capital"), tag.getLong("founded"),
                 tag.getLongArray("chunks"));
         s.enclosed = !tag.contains("enclosed") || tag.getBoolean("enclosed");
+        for (long c : tag.getLongArray("wanted")) s.wanted.add(c);
+        s.grown = tag.getDouble("grown");
         CompoundTag p = tag.getCompound("policies");
         for (String k : p.getAllKeys()) s.policies.put(k, p.getString(k));
         s.foodBalance = tag.getDouble("foodBalance");

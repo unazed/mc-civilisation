@@ -17,6 +17,18 @@ public final class ConcordConfig {
             .comment("Chunks claimed around a new Town Hall in each direction. 1 gives the 3 x 3 starting claim.")
             .defineInRange("startingClaimRadius", 1, 0, 8);
 
+    public static final ModConfigSpec.IntValue CLAIM_PEOPLE = BUILDER
+            .comment("People for each chunk a claim may grow past its starting one.")
+            .defineInRange("claimPeoplePerChunk", 2, 1, 1000);
+
+    public static final ModConfigSpec.DoubleValue CLAIM_DAYS = BUILDER
+            .comment("Days a claim takes to grow by a chunk beside the starting one.")
+            .defineInRange("claimGrowthDays", 1.0, 0.0, 1000.0);
+
+    public static final ModConfigSpec.DoubleValue CLAIM_FAR = BUILDER
+            .comment("How many times longer each chunk further from the Town Hall takes.")
+            .defineInRange("claimGrowthFar", 1.5, 1.0, 10.0);
+
     public static final ModConfigSpec.IntValue MAX_ROOM_VOLUME = BUILDER
             .comment("Largest interior (in blocks) the room check will flood-fill before deciding the room leaks.")
             .defineInRange("maxRoomVolume", 4096, 8, 65536);

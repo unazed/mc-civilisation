@@ -48,11 +48,27 @@ public record ClaimsPayload(String dimension, long centre, int radius, List<Owne
                 Structure::new);
     }
 
-    /** Whether this answer should open the map, and the structures in view. */
-    public record Extra(boolean openMap, List<Structure> structures) {
+    /**
+     * How the viewer's own settlement (its index in the owners) is growing: its chunks and the most it may have, the chunks
+     * wanted, and the next with the ticks until it's claimed (-1: there's none).
+     */
+    public record Growth(int owner, int chunks, int cap, List<Long> wanted, long next, int ticks) {
+        public static final StreamCodec<ByteBuf, Growth> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Growth::owner,
+                ByteBufCodecs.VAR_INT, Growth::chunks,
+                ByteBufCodecs.VAR_INT, Growth::cap,
+                ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list()), Growth::wanted,
+                ByteBufCodecs.VAR_LONG, Growth::next,
+                ByteBufCodecs.VAR_INT, Growth::ticks,
+                Growth::new);
+    }
+
+    /** Whether this answer should open the map, the structures in view, and how the viewer's settlements are growing. */
+    public record Extra(boolean openMap, List<Structure> structures, List<Growth> growth) {
         public static final StreamCodec<ByteBuf, Extra> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Extra::openMap,
                 Structure.STREAM_CODEC.apply(ByteBufCodecs.list()), Extra::structures,
+                Growth.STREAM_CODEC.apply(ByteBufCodecs.list()), Extra::growth,
                 Extra::new);
     }
 
@@ -62,6 +78,10 @@ public record ClaimsPayload(String dimension, long centre, int radius, List<Owne
 
     public List<Structure> structures() {
         return extra.structures();
+    }
+
+    public List<Growth> growth() {
+        return extra.growth();
     }
 
     /**
@@ -141,9 +161,10 @@ public record ClaimsPayload(String dimension, long centre, int radius, List<Owne
         }
         // The viewer's own settlements in this dimension are always listed, even far out of view,
         // so the legend can take them there.
+        List<Growth> growth = new ArrayList<>();
         data.colonyOf(me).ifPresent(colony -> {
             for (Settlement s : data.settlementsOf(colony)) {
-                if (s.dimension().equals(dim)) ownerOf(data, s, me, owners, ownerIndex);
+                if (s.dimension().equals(dim)) growth.add(dev.concord.settlement.Claims.view(player.serverLevel(), data, s, ownerOf(data, s, me, owners, ownerIndex)));
             }
         });
         // Structures: every controller with a working boundary in the square, if its chunk is loaded.
@@ -158,7 +179,7 @@ public record ClaimsPayload(String dimension, long centre, int radius, List<Owne
             int idx = s.map(st -> ownerIndex.getOrDefault(st.id(), -1)).orElse(-1);
             structures.add(new Structure(BuiltInRegistries.BLOCK.getKey(block).toString(), c, idx, data.marks(dim, c)));
         }
-        return new ClaimsPayload(dim, centre.toLong(), r, owners, cells, new Extra(openMap, structures));
+        return new ClaimsPayload(dim, centre.toLong(), r, owners, cells, new Extra(openMap, structures, growth));
     }
 
     /** Index of a settlement in the owners list, adding it if it isn't there yet. */

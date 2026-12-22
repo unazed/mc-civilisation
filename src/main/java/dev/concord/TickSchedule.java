@@ -255,6 +255,7 @@ public final class TickSchedule {
             case 4 -> {
                 Homes.Result homes = HOMES.remove(s.id()); // none: loaded part way through a pass
                 if (homes != null) part("productivity", () -> Productivity.update(level, data, s, homes));
+                part("claim", () -> dev.concord.settlement.Claims.tick(level, data, s));
             }
             default -> {
             }

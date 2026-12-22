@@ -168,6 +168,7 @@ public final class SettlementService {
         if (!add) ChunkLoading.release(level.getServer(), s);
         boolean done = add ? data.claim(s, chunk) : data.unclaim(s, chunk);
         ChunkLoading.claim(level.getServer(), s);
+        Claims.changed(s);
         if (done) dev.concord.block.Grates.changed(level); // a grate ends at a claim's edge
         return done;
     }

@@ -405,6 +405,11 @@ public class ClaimMapScreen extends Screen {
             if (owner(claims, cp.x + 1, cp.z) != c.owner()) g.fill(x + cw - edge, y, x + cw, y + ch, solid);
         }
 
+        if (ClientState.layerClaims) for (ClaimsPayload.Growth w : claims.growth()) {
+            for (long c : w.wanted()) outline(g, c, centre, r, 0xFFFFD27F, false);
+            if (w.ticks() >= 0) outline(g, w.next(), centre, r, 0xFF000000 | claims.owners().get(w.owner()).colour(), true);
+        }
+
         int hover = hoverChunk(mouseX, mouseY, claims);
         ClaimsPayload.Structure hoverStructure = ClientState.layerStructures ? structureAt(mouseX, mouseY, claims) : null;
 
@@ -485,6 +490,14 @@ public class ClaimMapScreen extends Screen {
             List<Component> lines = new ArrayList<>();
             if (idx < 0) {
                 lines.add(Component.translatable("concord.screen.map.unclaimed").withStyle(ChatFormatting.GRAY));
+                long at = ChunkPos.asLong(cx, cz);
+                for (ClaimsPayload.Growth w : claims.growth()) {
+                    if (w.ticks() >= 0 && w.next() == at) lines.add(Component.translatable("concord.screen.map.claimed_in", time(w.ticks())).withStyle(ChatFormatting.WHITE));
+                }
+                if (wantable(claims, cx, cz)) {
+                    boolean wanted = claims.growth().stream().anyMatch(w -> w.wanted().contains(at));
+                    lines.add(Component.translatable(wanted ? "concord.screen.map.unwant_hint" : "concord.screen.map.want_hint").withStyle(ChatFormatting.DARK_GRAY));
+                }
             } else {
                 ClaimsPayload.Owner o = claims.owners().get(idx);
                 lines.add(Component.literal(o.settlement() + (o.capital() ? " ★" : "")).withStyle(ChatFormatting.WHITE));
@@ -494,6 +507,40 @@ public class ClaimMapScreen extends Screen {
             lines.add(Component.translatable("concord.screen.map.chunk", cx, cz, cx * 16, cz * 16).withStyle(ChatFormatting.DARK_GRAY));
             g.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
+    }
+
+    /** A chunk outlined just inside its edges: solid, or dashed. */
+    private void outline(GuiGraphics g, long chunk, ChunkPos centre, int r, int colour, boolean dashed) {
+        int dx = ChunkPos.getX(chunk) - centre.x + r, dz = ChunkPos.getZ(chunk) - centre.z + r;
+        if (dx < 0 || dz < 0 || dx >= n || dz >= n) return;
+        int x1 = px(dx), y1 = py(dz), x2 = px(dx + 1), y2 = py(dz + 1), dash = dashed ? 3 : Math.max(1, x2 - x1), step = dashed ? 5 : dash;
+        for (int x = x1; x < x2; x += step) {
+            g.fill(x, y1, Math.min(x2, x + dash), y1 + 1, colour);
+            g.fill(x, y2 - 1, Math.min(x2, x + dash), y2, colour);
+        }
+        for (int y = y1; y < y2; y += step) {
+            g.fill(x1, y, x1 + 1, Math.min(y2, y + dash), colour);
+            g.fill(x2 - 1, y, x2, Math.min(y2, y + dash), colour);
+        }
+    }
+
+    /** "2 days", or hours when it's under one. */
+    private static Component time(int ticks) {
+        int days = Math.round(ticks / 24000f), hours = Math.max(1, Math.round(ticks / 1000f));
+        boolean d = hours >= 24;
+        int many = d ? days : hours;
+        return Component.translatable("concord.screen.map." + (d ? "day" : "hour") + (many == 1 ? "" : "s"), many);
+    }
+
+    /** Whether a chunk's free and near enough one of the viewer's Town Halls to be wanted. */
+    private static boolean wantable(ClaimsPayload claims, int cx, int cz) {
+        if (owner(claims, cx, cz) >= 0) return false;
+        int reach = dev.concord.settlement.Claims.REACH;
+        for (ClaimsPayload.Growth w : claims.growth()) {
+            ChunkPos hall = new ChunkPos(claims.owners().get(w.owner()).hall());
+            if (Math.max(Math.abs(hall.x - cx), Math.abs(hall.z - cz)) <= reach) return true;
+        }
+        return false;
     }
 
     /** A small white arrow with a dark outline, pointing up before rotation. */
@@ -563,6 +610,11 @@ public class ClaimMapScreen extends Screen {
                     String name = font.plainSubstrByWidth(o.settlement(), LEGEND - 34) + (o.capital() ? " ★" : "");
                     g.drawString(font, name, x + 16, y, 0xFFFFFFFF);
                     y += 11;
+                    for (ClaimsPayload.Growth w : claims.growth()) {
+                        if (claims.owners().get(w.owner()) != o || y > bottom - 12) continue;
+                        g.drawString(font, Component.translatable("concord.screen.map.chunks", w.chunks(), w.cap()), x + 16, y, w.chunks() >= w.cap() ? 0xFFE0C060 : 0xFF909090);
+                        y += 11;
+                    }
                 }
                 y += 6;
             }
@@ -692,6 +744,14 @@ public class ClaimMapScreen extends Screen {
             }
         }
         ClaimsPayload claims = ClientState.map().payload();
+        if (claims != null && button == 1 && hoverChunk(mouseX, mouseY, claims) >= 0) {
+            ChunkPos centre = new ChunkPos(claims.centre());
+            int at = hoverChunk(mouseX, mouseY, claims), cx = centre.x - claims.radius() + at % n, cz = centre.z - claims.radius() + at / n;
+            if (!wantable(claims, cx, cz)) return false;
+            PacketDistributor.sendToServer(new dev.concord.network.ClaimWantPayload(ChunkPos.asLong(cx, cz)));
+            request();
+            return true;
+        }
         if (button != 0 || claims == null || hoverChunk(mouseX, mouseY, claims) < 0) return false;
         ClaimsPayload.Structure st = ClientState.layerStructures ? structureAt(mouseX, mouseY, claims) : null;
         if (st != null && hasControlDown()) {

@@ -10,6 +10,19 @@ settlement's colour, Town Halls, the player. A plain `Screen` that uses the kit'
   (`ClientState.surveyView`; clicking the one that's on turns it off), and under it that view's own
   panel. A view left on is asked for again when the map opens.
 
+## Growing
+
+`settlement/Claims` (a part of the settlement's pass) and `sim/ClaimGrowth` (which chunk, pure).
+
+- A claim grows a chunk at a time while its owner's online, up to its starting chunks and one for every 2 people
+  (`claimPeoplePerChunk`). At its most it stands still; it never shrinks. Operators' `/concord claim` goes past that.
+- A chunk by the starting claim takes a day, each further from the Town Hall 1.5 times longer.
+- Which: the pull of chunks the chief wants (up to 24 chunks off), then of ore, less for distance, more for claimed chunks
+  within two: so an arm thickens as it goes. And at least 3 of the 8 about a chunk must be claimed (the owner's rule:
+  never a line to what it's after), fewer only when it's hemmed in.
+- Ore counts only where the colony's surveyed (a pick or a mine): growing toward the rest would give it away.
+- On the map: right-click a free chunk to want it (gold outline), the next one dashed, "13 of 15 chunks" in the side column.
+
 ## Survey views (`client/Survey`)
 
 A view is one class, listed in `Survey.ALL`: its request, its layer over the map (`SurveyShade`,

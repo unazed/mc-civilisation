@@ -44,6 +44,11 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(ClaimWantPayload.TYPE, ClaimWantPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Claims.want(player, payload.chunk());
+                }));
+
         registrar.playToServer(DepositMapRequestPayload.TYPE, DepositMapRequestPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player && dev.concord.settlement.Deposits.canView(player)) {
