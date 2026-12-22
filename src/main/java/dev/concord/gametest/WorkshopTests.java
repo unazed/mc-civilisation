@@ -472,6 +472,7 @@ public final class WorkshopTests {
         helper.assertTrue(WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of()), "couldn't be kept");
         goes.accept(quern, java.util.Set.of());
         helper.assertTrue(Workshops.view(y.level, shop).header().problems().contains("hanging:" + flour), "kept flour isn't called piling up");
+        helper.assertTrue(!dev.concord.settlement.Freight.at(y.level, shop).sending(y.level, y.data, y.data.claimOwner(y.dim, net.minecraft.world.level.ChunkPos.asLong(shop)).orElseThrow(), shop).contains(flour), "kept flour is still shared out");
         helper.assertTrue(!WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of("nowhere")), "it went nowhere");
         helper.assertTrue(WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of(out)), "couldn't be exported again");
         helper.setBlock(new BlockPos(12, 0, 3), ConcordRegistry.KNEADING_TROUGH.get());

@@ -175,6 +175,7 @@ villagers hold. `Economy.held` is both, plus what machines hold: the market's sa
   today's count, a drawn link's imports held there. Dashed means a drawn link.
 - A room with two or more controllers is drawn as a dashed box round them (rooms.md); a link inside
   one is labelled "in room".
+- A workshop's Distribution lists only what it's set to export now (`Freight.sending`), not all it makes.
 - A worked structure's screen has a Distribution section, the shared `client/DistributionList`
   (an amount is typed over with `TitleEdit.open`).
 - Clicking a link's length draws the walk in the world for 30 s.

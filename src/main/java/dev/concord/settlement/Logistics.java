@@ -439,7 +439,8 @@ public final class Logistics {
         List<BlockPos> order = deliveryOrder(level, data, s, farm, farm);
         for (BlockPos c : order) places.add(new dev.concord.network.FarmViewPayload.Dest(id(c), Naming.of(level, c)));
         List<dev.concord.network.FarmViewPayload.Good> goods = new ArrayList<>();
-        for (String good : goods(level, data, farm)) {
+        // A workshop's only what it's set to export: what stays inside has nowhere to be shared out to.
+        for (String good : holds(level, farm) ? Freight.at(level, farm).sending(level, data, s, farm) : goods(level, data, farm)) {
             List<Distribution.Rule> list = rules(level, data, s, farm, good, order);
             List<dev.concord.network.FarmViewPayload.Rule> rows = new ArrayList<>();
             for (Distribution.Rule r : list) rows.add(new dev.concord.network.FarmViewPayload.Rule(r.to(), r.kind().name(), r.value()));
