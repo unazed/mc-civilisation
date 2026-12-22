@@ -40,6 +40,11 @@ public interface Freight {
         return List.of();
     }
 
+    /** Which of its goods it's set to give as it is now (a furnace charged with iron, no copper): all, unless its kind knows better. */
+    default List<String> sending(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
+        return goods(level, data, at);
+    }
+
     /** How much of each import it's short of now (an import not named: none). */
     default Map<String, Double> wants(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
         return Map.of();

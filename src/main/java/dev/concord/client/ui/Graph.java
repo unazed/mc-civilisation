@@ -59,6 +59,7 @@ public final class Graph {
     private List<Node> nodes = List.of();
     private List<Edge> edges = List.of();
     private List<List<String>> groups = List.of();
+    private List<Tag> tags = List.of();
     private String selected;
     private Consumer<String> onSelect = id -> {
     };
@@ -116,6 +117,14 @@ public final class Graph {
         this.nodes = nodes;
         this.edges = edges;
         if (selected != null && node(selected) == null) select(null);
+    }
+
+    /** A word under a node's left corner (what comes in from off the picture) or its right one (what leaves it), with a tooltip. */
+    public record Tag(String node, boolean right, String text, int colour, List<net.minecraft.network.chat.Component> tip) {
+    }
+
+    public void tags(List<Tag> tags) {
+        this.tags = tags;
     }
 
     /** Nodes drawn in one box each (lay them out next to each other: see Layout's groups). */
@@ -304,6 +313,15 @@ public final class Graph {
                 else Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, dim ? DIM : GREY);
             }
             if (n.note() != null) g.drawString(font, n.note(), b.x() + b.w() / 2 - font.width(n.note()) / 2, b.bottom() + 2, AMBER);
+        }
+        for (Tag t : tags) {
+            Node n = node(t.node());
+            if (n == null) continue;
+            Rect b = box(o, n);
+            int w = font.width(t.text());
+            Rect at = new Rect(t.right() ? b.right() - w : b.x(), b.bottom() + 2, w, 9);
+            g.drawString(font, t.text(), at.x(), at.y(), t.colour());
+            if (!pulling && r.contains(ui.mouseX(), ui.mouseY())) ui.tooltipIf(at, t.tip());
         }
         g.disableScissor();
     }

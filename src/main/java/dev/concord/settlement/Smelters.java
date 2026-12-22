@@ -555,6 +555,26 @@ public final class Smelters {
             return new ArrayList<>(out);
         }
 
+        /** What's in it comes out as; empty, what it would be charged with next. */
+        @Override
+        public List<String> sending(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
+            ShaftFurnaceBlockEntity k = entity(level, at);
+            java.util.Set<String> out = new java.util.LinkedHashSet<>();
+            if (k != null) out.addAll(k.tapped().ingots().keySet());
+            if (out.isEmpty()) {
+                Map<String, Double> metals = new LinkedHashMap<>();
+                if (k != null) k.ores().forEach((ore, n) -> {
+                    Smelting.Ore o = Smelting.ore(ore);
+                    if (o != null) metals.merge(o.metal(), (double) n, Double::sum);
+                });
+                Smelting.Ore next = metals.isEmpty() ? richest(level, data, s, at, charging(level, data, s, at)) : null;
+                if (next != null) metals.put(next.metal(), 1.0);
+                out.addAll(dev.concord.sim.Alloys.cast(metals).keySet());
+            }
+            if (!out.isEmpty()) out.add(SLAG);
+            return new ArrayList<>(out);
+        }
+
         @Override
         public Map<String, Double> wants(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
             int[] shortOf = shortOf(level, at);

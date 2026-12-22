@@ -5,6 +5,7 @@ import dev.concord.ConcordRegistry;
 import dev.concord.block.QuernBlockEntity;
 import dev.concord.data.VillagerRecord;
 import dev.concord.settlement.Stores;
+import dev.concord.settlement.WorkshopLines;
 import dev.concord.settlement.Workshops;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -441,6 +442,52 @@ public final class WorkshopTests {
                 hold("kept in the barrel", 200, () -> Stores.held(y.level, barrel, i -> i.is(flour)) == 68 && y.stocked(flour) == 8 ? null : state.get())
                         .then(() -> Workshops.export(y.level, shop, box, item, true)),
                 until("carted", 600, () -> y.stocked(flour) == 72 ? null : state.get()));
+    }
+
+    /**
+     * Where a quern's flour goes and a trough's comes from, set by place: exported by itself until something here
+     * takes it, to a barrel, kept, exported from the barrel though the trough could use it, and never to nowhere it fits.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_places")
+    public static void aWorkshopSendsThingsWhereItsTold(GameTestHelper helper) {
+        Shop w = shop(helper, false, "shop places", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos shop = y.abs(SHOP), barrel = y.abs(new BlockPos(14, 0, 3));
+        String flour = "concord:flour", box = "box:" + barrel.asLong(), in = "in", out = "out";
+        Workshops.Plan p = Workshops.plan(y.level, shop);
+        String quern = p.flow().machineGroups().get(p.machines().indexOf(y.abs(QUERN)));
+        helper.setBlock(new BlockPos(14, 0, 3), Blocks.BARREL);
+        Workshops.changed();
+        java.util.function.BiConsumer<String, java.util.Set<String>> goes = (from, to) -> {
+            var lines = Workshops.view(y.level, shop).lines();
+            var goods = lines.of(from) != null ? lines.of(from).makes() : lines.box(from).gives();
+            var places = goods.stream().filter(g -> g.item().equals(flour)).findFirst().map(g -> java.util.Set.copyOf(g.places())).orElse(null);
+            helper.assertTrue(to.equals(places), from + " sends its flour to " + places + ", not " + to);
+        };
+        goes.accept(quern, java.util.Set.of(out));
+        helper.assertTrue(WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of(box)), "couldn't go to the barrel");
+        goes.accept(quern, java.util.Set.of(box));
+        goes.accept(box, java.util.Set.of(out));
+        helper.assertTrue(WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of()), "couldn't be kept");
+        goes.accept(quern, java.util.Set.of());
+        helper.assertTrue(Workshops.view(y.level, shop).header().problems().contains("hanging:" + flour), "kept flour isn't called piling up");
+        helper.assertTrue(!WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of("nowhere")), "it went nowhere");
+        helper.assertTrue(WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of(out)), "couldn't be exported again");
+        helper.setBlock(new BlockPos(12, 0, 3), ConcordRegistry.KNEADING_TROUGH.get());
+        Workshops.changed();
+        p = Workshops.plan(y.level, shop);
+        String trough = p.flow().machineGroups().get(p.machines().indexOf(y.abs(new BlockPos(12, 0, 3))));
+        goes.accept(quern, java.util.Set.of(trough));
+        helper.assertTrue(WorkshopLines.send(y.level, shop, quern, flour, java.util.Set.of(box)), "couldn't go to the barrel past the trough");
+        helper.assertTrue(WorkshopLines.bring(y.level, shop, trough, flour, java.util.Set.of(in, box)), "couldn't come from the stockpiles and the barrel");
+        goes.accept(quern, java.util.Set.of(box));
+        goes.accept(box, java.util.Set.of(trough));
+        helper.assertTrue(Workshops.imports(y.level, shop).contains(flour), "flour isn't imported");
+        helper.assertTrue(WorkshopLines.send(y.level, shop, box, flour, java.util.Set.of(out)), "couldn't be exported from the barrel");
+        goes.accept(box, java.util.Set.of(out));
+        helper.assertTrue(Stores.going(y.level, y.data, shop, barrel).test(new net.minecraft.world.item.ItemStack(ConcordRegistry.FLOUR.get())), "the barrel keeps what it's to export");
+        helper.succeed();
     }
 
     /**

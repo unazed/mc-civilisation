@@ -240,6 +240,14 @@ public final class WorkshopWork extends WorkPlan {
         List<Flow.Edge> out = new ArrayList<>(flow.edges());
         // What's neither exported nor linked to a store with room stays where it's made.
         out.removeIf(e -> e.to().startsWith("out:") && WorkshopStores.outlet(level, data, house, e.from(), e.item(), 1) <= 0);
+        // One a machine here takes too, but that's exported or put in a store as well: what the machine has no room for.
+        for (Flow.Group g : flow.groups()) {
+            if (g.recipe() == null) continue;
+            for (var made : g.recipe().outputs()) {
+                if (flow.edges().stream().anyMatch(e -> e.from().equals(g.id()) && e.item().equals(made.item()) && e.to().startsWith("out:"))) continue;
+                if (WorkshopStores.outlet(level, data, house, g.id(), made.item(), 1) > 0) out.add(new Flow.Edge(g.id(), "out:" + made.item(), made.item(), 0, Flow.State.OK));
+            }
+        }
         if (Stores.out(level, data, house).isEmpty()) return out;
         for (Flow.Group g : flow.groups()) {
             if (g.recipe() == null) continue;

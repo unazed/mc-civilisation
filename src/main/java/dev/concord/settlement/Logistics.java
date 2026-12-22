@@ -750,8 +750,9 @@ public final class Logistics {
             }
             List<dev.concord.network.AdminSnapshotPayload.Made> made = new ArrayList<>();
             if (!c.equals(s.townHall())) {
+                List<String> sending = freight.sending(level, data, s, c);
                 for (String good : goods(level, data, c)) {
-                    made.add(new dev.concord.network.AdminSnapshotPayload.Made(good, data.sentTotal(dim, c, good, day)));
+                    made.add(new dev.concord.network.AdminSnapshotPayload.Made(good, data.sentTotal(dim, c, good, day), sending.contains(good)));
                 }
             }
             out.add(new dev.concord.network.AdminSnapshotPayload.Node(c, wants, made));

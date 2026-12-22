@@ -34,7 +34,7 @@ public final class Picker extends Popup {
         }
     }
 
-    private static final int ROW = 14, SHOWN = 10, MAX_W = 300, ICON = 14;
+    private static final int ROW = 14, SHOWN = 10, MAX_W = 300, ICON = 14, TICK = 12;
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, GOLD = 0xFFFFD27F;
 
     private final List<Row> rows;
@@ -47,6 +47,9 @@ public final class Picker extends Popup {
     private int top, cursor;
     /** The search box's height: 0 without one. */
     private int search = 14;
+    /** The rows ticked, where several may be (null: one is picked), and who's told. */
+    private java.util.TreeSet<Integer> ticked;
+    private java.util.function.Consumer<java.util.Set<Integer>> picked;
 
     public Picker(int x, int y, List<Row> rows, int current, IntConsumer pick) {
         super(x, y, List.of(), current, pick);
@@ -59,6 +62,20 @@ public final class Picker extends Popup {
         filter();
         cursor = Math.max(0, found.indexOf(current));
         show(cursor);
+    }
+
+    /**
+     * Several may be picked: a tick box a row (but the pinned ones). Clicking a box takes the row in or out and
+     * leaves the list open; clicking a name picks that one alone, a pinned one none, and closes it.
+     */
+    public Picker ticks(java.util.Set<Integer> on, java.util.function.Consumer<java.util.Set<Integer>> picked) {
+        this.ticked = new java.util.TreeSet<>(on);
+        this.picked = picked;
+        return this;
+    }
+
+    private void only(int row) {
+        picked.accept(rows.get(row).pinned() ? java.util.Set.of() : java.util.Set.of(row));
     }
 
     /** Without the search box: a list short enough to take in at once. */
@@ -95,7 +112,7 @@ public final class Picker extends Popup {
     private Rect bounds(Font font, int screenW, int screenH) {
         int detail = 0;
         for (Row r : rows) detail = Math.max(detail, font.width(r.detail()));
-        int w = Math.max(140, Math.min(MAX_W, ICON + 4 + nameWidth(font) + (detail > 0 ? 10 + detail : 0) + 14));
+        int w = Math.max(140, Math.min(MAX_W, (ticked == null ? 0 : TICK) + ICON + 4 + nameWidth(font) + (detail > 0 ? 10 + detail : 0) + 14));
         w = Math.min(w, screenW - 4);
         int h = search + shown() * ROW + 4;
         return new Rect(Math.max(2, Math.min(x, screenW - w - 2)), Math.max(2, Math.min(y, screenH - h - 2)), w, h);
@@ -125,16 +142,22 @@ public final class Picker extends Popup {
             int ry = listY + i * ROW;
             boolean hover = mx >= r.x() && mx < r.right() && my >= ry && my < ry + ROW;
             if (hover || top + i == cursor) g.fill(r.x() + 1, ry, r.right() - 1, ry + ROW, hover ? 0x40FFFFFF : 0x20FFFFFF);
-            int tx = r.x() + 5;
+            int tx = r.x() + 5, left = r.x();
+            if (ticked != null && !row.pinned()) {
+                left += TICK;
+                boolean on = hover && mx < left + 2;
+                g.renderOutline(r.x() + 4, ry + 3, 8, 8, on ? WHITE : GREY);
+                if (ticked.contains(index)) g.fill(r.x() + 6, ry + 5, r.x() + 10, ry + 9, GOLD);
+            }
             if (!row.pinned()) {
                 if (!row.icon().isEmpty()) {
                     g.pose().pushPose();
-                    g.pose().translate(r.x() + 3, ry + 1, 0);
+                    g.pose().translate(left + 3, ry + 1, 0);
                     g.pose().scale(0.75f, 0.75f, 1);
                     g.renderItem(row.icon(), 0, 0);
                     g.pose().popPose();
                 }
-                tx = r.x() + 3 + ICON + 2;
+                tx = left + 3 + ICON + 2;
             }
             Page.text(g, font, row.name(), tx, ry + 3, right - tx, index == current ? GOLD : WHITE);
             int dx = tx + nameW + 10;
@@ -163,7 +186,16 @@ public final class Picker extends Popup {
         if (!r.contains(mx, my)) return true;
         int i = (int) Math.floor((my - r.y() - search - 2) / ROW);
         if (my < r.y() + search + 2 || i < 0 || i >= shown() || top + i >= found.size()) return false;
-        pick.accept(found.get(top + i));
+        int row = found.get(top + i);
+        if (ticked == null) {
+            pick.accept(row);
+        } else if (rows.get(row).pinned() || mx >= r.x() + TICK + 2) {
+            only(row);
+        } else {
+            if (!ticked.remove(row)) ticked.add(row);
+            picked.accept(java.util.Set.copyOf(ticked));
+            return false;
+        }
         return true;
     }
 
@@ -179,7 +211,10 @@ public final class Picker extends Popup {
             case GLFW.GLFW_KEY_DOWN -> cursor = Math.min(found.size() - 1, cursor + 1);
             case GLFW.GLFW_KEY_UP -> cursor = Math.max(0, cursor - 1);
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
-                if (cursor >= 0 && cursor < found.size()) pick.accept(found.get(cursor));
+                if (cursor >= 0 && cursor < found.size()) {
+                    if (ticked == null) pick.accept(found.get(cursor));
+                    else only(found.get(cursor));
+                }
                 return true;
             }
             case GLFW.GLFW_KEY_BACKSPACE -> {

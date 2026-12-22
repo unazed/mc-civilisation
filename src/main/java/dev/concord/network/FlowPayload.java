@@ -10,7 +10,8 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Client to server: a change to a workshop's flow (settlement/Workshops.edit): "recipe" (a: the
- * group, b: the recipe, "" to infer it), "machine" (the same for one: a its BlockPos as a long), "link" and "unlink" (a: from, b: to, c: the item), "auto",
+ * group, b: the recipe, "" to infer it), "machine" (the same for one: a its BlockPos as a long), "send" (a: a group or container, b: the places
+ * its thing c goes to, commas between) and "bring" (the same for where it comes from), "auto",
  * "name" (a: a machine's or container's BlockPos as a long, b: its name, "" for none).
  */
 public record FlowPayload(BlockPos pos, String action, String a, String b, String c) implements CustomPacketPayload {

@@ -141,7 +141,7 @@ public final class Flow {
 
     /**
      * lines: the chief's (null: left to itself). One that doesn't fit what's there now (a group gone,
-     * an item it no longer makes or takes, an import of something made inside) is left out.
+     * an item it no longer makes or takes) is left out; an import may be linked beside what's made inside.
      */
     public static Result of(List<Machine> machines, Collection<String> stock, List<Line> lines) {
         Set<String> had = new HashSet<>(stock);
@@ -227,8 +227,7 @@ public final class Flow {
             }
         } else {
             for (Line l : lines) {
-                boolean from = l.from().equals("in:" + l.item()) ? !makers.containsKey(l.item())
-                        : makers.getOrDefault(l.item(), List.of()).contains(l.from());
+                boolean from = l.from().equals("in:" + l.item()) || makers.getOrDefault(l.item(), List.of()).contains(l.from());
                 if (from && takers.getOrDefault(l.item(), List.of()).contains(l.to()) && seen.add(l)) drawn.add(l);
             }
         }
@@ -289,18 +288,16 @@ public final class Flow {
             for (String t : to) {
                 if (!want.containsKey(t + ">" + item) && !unfed.contains(item)) unfed.add(item);
             }
-            if (imported) {
-                double d = 0;
-                boolean linked = false;
-                for (Line l : drawn) {
-                    if (!l.from().equals("in:" + item)) continue;
-                    linked = true;
-                    d += want.get(l.to() + ">" + item);
-                }
-                if (linked) imports.add(new End(item, d, stock.contains(item)));
-                else unlinked.add(item);
-                continue;
+            double d = 0;
+            boolean linked = false;
+            for (Line l : drawn) {
+                if (!l.from().equals("in:" + item)) continue;
+                linked = true;
+                d += want.get(l.to() + ">" + item);
             }
+            if (linked) imports.add(new End(item, d, stock.contains(item)));
+            else if (imported) unlinked.add(item);
+            if (imported) continue;
             double out = 0;
             boolean anyLine = false;
             for (String m : makers.get(item)) {

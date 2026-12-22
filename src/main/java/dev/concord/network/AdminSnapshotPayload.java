@@ -604,11 +604,12 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 Want::new);
     }
 
-    /** One export of a structure, and how many have gone out along its links today. */
-    public record Made(String good, long today) {
+    /** One export of a structure, how many have gone out along its links today, and whether it's giving it as it's set now. */
+    public record Made(String good, long today, boolean now) {
         public static final StreamCodec<ByteBuf, Made> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Made::good,
                 ByteBufCodecs.VAR_LONG, Made::today,
+                ByteBufCodecs.BOOL, Made::now,
                 Made::new);
     }
 

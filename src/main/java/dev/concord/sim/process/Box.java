@@ -39,7 +39,7 @@ public record Box(String id, List<Flow.Line> in, List<Flow.Line> out) {
 
     private static boolean brings(Flow.Result flow, Flow.Line l) {
         if (l.from().equals("in:" + l.item())) {
-            return flow.unlinked().contains(l.item()) || flow.imports().stream().anyMatch(e -> e.item().equals(l.item()));
+            return flow.groups().stream().anyMatch(g -> g.recipe() != null && g.recipe().takes(l.item()) > 0);
         }
         Recipe r = recipe(flow, l.from());
         return r != null && r.outputs().stream().anyMatch(s -> s.item().equals(l.item()));

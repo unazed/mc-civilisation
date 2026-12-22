@@ -130,8 +130,13 @@ public final class WorkshopStores {
         return box(level, data, controller, store).accepts(is(level, data, controller, item));
     }
 
-    /** Whether something in a store stays there for the machines. */
+    /** Whether something in a store stays there for the machines: they've a use for it, and it isn't set to be exported. */
     static boolean keeps(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store, String item) {
+        return wanted(level, data, controller, store, item) && !exports(level, data, controller, store, item);
+    }
+
+    /** Whether the machines have a use for something in a store. */
+    static boolean wanted(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store, String item) {
         Box b = box(level, data, controller, store);
         Predicate<String> is = is(level, data, controller, item);
         // Linked here and taken by a machine here (blooms on their way to the anvil): as good as an import.
@@ -146,14 +151,20 @@ public final class WorkshopStores {
         return of(level, data, controller).stream().filter(p -> box(level, data, controller, p).from(group, item)).toList();
     }
 
-    /** Whether a group sends what it makes away itself: unless said otherwise, when no store is linked for it. */
-    static boolean exports(ServerLevel level, ConcordData data, BlockPos controller, String group, String item) {
-        return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), group, item, linkedFrom(level, data, controller, group, item).isEmpty());
+    /** Whether a group sends what it makes away with nothing said: no store and no machine here is linked for it. */
+    static boolean byItself(ServerLevel level, ConcordData data, BlockPos controller, String group, String item) {
+        return Workshops.plan(level, controller).flow().edges().stream().noneMatch(e -> e.from().equals(group) && e.item().equals(item) && !e.to().startsWith("out:"))
+                && linkedFrom(level, data, controller, group, item).isEmpty();
     }
 
-    /** Whether something in a store may be carted away: unless said otherwise, yes. */
+    /** Whether a group sends what it makes away itself. */
+    static boolean exports(ServerLevel level, ConcordData data, BlockPos controller, String group, String item) {
+        return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), group, item, byItself(level, data, controller, group, item));
+    }
+
+    /** Whether something in a store is carted away: unless said otherwise, what the machines have no use for. */
     static boolean exports(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store, String item) {
-        return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), id(store), item, true);
+        return Exports.from(data.exportLines(SettlementService.dimensionId(level), controller), id(store), item, !wanted(level, data, controller, store, item));
     }
 
     /** How many of something a group makes may be carried out of its machines now: any number if it's exported, else what the stores linked for it have room for. */

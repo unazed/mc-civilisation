@@ -99,7 +99,9 @@ rule is `WorkPlan`'s, once, for every job: no job's picker knows of it.
   direct line still runs beside them: a store gets what the takers inside have no room for.
   **Exports are lines too** (the owner's rule, 2026-12-22; `sim/process/Exports`, `ConcordData.exportLines`:
   only what differs from the default): whatever no machine inside takes is exported by its maker, or by the
-  container it's linked to instead (`WorkshopStores.exports`). Taken away (×), nothing carries it off: it builds
+  container it's linked to instead (`WorkshopStores.exports`, `byItself`). What a machine does take isn't, over or
+  not, unless it's set to be as well: then what the machine has no room for goes. Out of a container it's what no
+  machine has a use for (`wanted`), and one set to be exported goes though one has. Not exported, it builds
   up in the machine till that stops, or in the container, and the page warns ("hanging"; "full" when a linked
   container has no room, which stops the maker too). A line drawn from the maker as well as its container is the
   overflow. What's left from an older recipe always goes.
@@ -164,7 +166,8 @@ villagers hold. `Economy.held` is both, plus what machines hold: the market's sa
   line from one node onto another to link: a worked structure onto a stockpile carries (a panel asks
   which goods), a stockpile onto a structure draws (a panel asks which imports). × in the side
   panel unlinks (`LinkPayload`, `Logistics.act`). A selected node's panel lists its Imports (amber
-  where nothing linked has any) and Exports (sent today). Tooltips: a carried link's rules and
+  where nothing linked has any) and Exports (sent today): those it gives as it's set now (`Freight.sending`: a
+  furnace by its charge, a workshop by what's set to be exported) or has sent today, the rest folded. Tooltips: a carried link's rules and
   today's count, a drawn link's imports held there. Dashed means a drawn link.
 - A room with two or more controllers is drawn as a dashed box round them (rooms.md); a link inside
   one is labelled "in room".

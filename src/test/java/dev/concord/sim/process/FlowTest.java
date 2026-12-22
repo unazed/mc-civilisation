@@ -137,6 +137,16 @@ class FlowTest {
     }
 
     @Test
+    void whatsMadeInsideCanBeImportedToo() {
+        String quern = "quern|c:milling", oven = "oven|c:baking";
+        Flow.Result f = Flow.of(List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("oven", List.of(BAKE), 80)), Set.of("wheat", "flour"),
+                List.of(new Flow.Line("in:wheat", quern, "wheat"), new Flow.Line("in:flour", oven, "flour")));
+        assertTrue(f.imports().stream().anyMatch(e -> e.item().equals("flour")));
+        assertTrue(f.edges().stream().anyMatch(e -> e.from().equals(quern) && e.to().equals("out:flour"))); // its own goes out
+        assertTrue(f.unlinked().isEmpty());
+    }
+
+    @Test
     void aLineThatNoLongerFitsIsLeftOut() {
         List<Flow.Machine> ms = List.of(new Flow.Machine("quern", List.of(MILL), 0));
         Flow.Result f = Flow.of(ms, Set.of("wheat"),

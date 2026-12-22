@@ -174,8 +174,8 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   every group that takes it, and an item nothing inside makes is an import. The chief's first
   edit turns that into their own list (`ConcordData.flowLines`, `Flow.Line`: a group or "in:item"
   to a group, an item), and then only those lines carry: an input with none is "nothing brings
-  it in" (the group stands), an import with none isn't fetched, and what a maker's lines don't
-  take leaves as an export. A source shares over its lines by what each taker wants, never more
+  it in" (the group stands), an import with none isn't fetched (one can be linked for what's made
+  inside too), and what a maker's lines don't take leaves only if it's exported (logistics.md). A source shares over its lines by what each taker wants, never more
   than it wants. "Lines back to auto" drops the list. Lines that no longer fit (a group gone, its
   recipe changed) are left out; a group's lines follow it when its recipe is picked.
   Edges are OK, STARVED, OVER or MISSING; problems come worst first.
@@ -188,16 +188,16 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   colour, "not enough", and how many workers are wanted.
 - **Keep** (the owner's ask, 2026-12-16: a pot turned every bowl into cooked rice nobody had eaten
   yet): for each thing a workshop gives, how many the settlement keeps in stock before it stops
-  making it (`ConcordData.keeps`, typed on the product's box in the Flow tab: `KeepPayload` →
+  making it (`ConcordData.keeps`, typed under the product's row in the Flow tab: `KeepPayload` →
   `Workshops.keep`; no limit unless set). The count is the settlement's whole stock, so two
   workshops keeping 16 of a thing stop at 16 between them. A group whose recipe makes something
   there's enough of is *held* (`Workshops.Plan.enough`, `held`): nothing more is brought to its
   machines and no hand machine of it is worked (`WorkshopWork`), and a station with a larder starts
   nothing new from it (`Machine.hold`); the recipe stays in the flow, so what's made is still
-  carried off and a batch begun is finished (it can end a few over). The box says "enough". Game
+  carried off and a batch begun is finished (it can end a few over). The stock under the row goes green. Game
   test: `WorkshopTests.aWorkshopStopsMakingWhatThereIsEnoughOf`.
 - Grouped imports (`settlement/Groups`): recipes whose input is in a group show as one import, and
-  the chief picks members in that import's side panel (a tick each, stock, ▲▼ for priority).
+  the chief picks members under its row (click its name; a tick each, stock, ▲▼ for priority).
   Groups: `FUEL` (every furnace fuel; the coals and charcoal allowed by default) and tagged groups.
   The fuel list on the screen is only what burns in the stockpiles drawn from (held, or a container kept for it):
   an allowed fuel no stockpile has isn't listed till one does (the owner's call).
@@ -216,17 +216,21 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   hour flowing; at least one.
 - It's a Logistics node: imports from its flow, goods its flow's exports. It's never a destination
   of its own, so its lists have no "itself".
-- `client/WorkshopScreen`: tabs Flow (the graph with tinted edges, a side panel; pull a line from
-  a box onto another to link them, a popup asking which good when several fit; a group's panel
-  has its recipe (a popup: Auto or one of its machines'), for all of them, and with two or more
-  machines a row each for its own (`Workshops.pick`: one picked apart gets its own box, and copies of
-  the chief's lines that still fit; numbered by type and place, outlined in the world on hover); the
-  panel scrolls; its lines in and out with × each; an
-  import's its lines out; its containers in a row under the machines (logistics.md, a structure's own
-  stores: "anything ⇄" until linked, the panel has what's in it and its lines); a machine's or a container's
-  name is typed on it there (`ConcordData.partNames`); `FlowPayload` → `Workshops.edit`), Workers, and
-  Distribution once Logistics is researched. Header: machines, kW in (from its wall bearings),
-  workers against wanted, the worst problem.
+- `client/WorkshopScreen`: tabs Flow (the graph with tinted edges, a side panel), Workers, and
+  Distribution once Logistics is researched. Header: machines, kW in (from its wall bearings), the worst problem.
+  - The graph is machines, with the containers in a row under them. Imports and exports aren't boxes (the owner's
+    ask, 2026-12-22): "in" or "out" under a box, its things on hover, amber or red where one's amiss.
+  - A group's panel has its recipe (a popup: Auto or one of its machines'), for all of them, and with two or more
+    machines a row each for its own (`Workshops.pick`: one picked apart gets its own box, and copies of the chief's
+    lines that still fit; numbered by type and place, outlined in the world on hover).
+  - Then a row for each thing it takes, with where from, and each it makes, with where to (`Good`, worked out and
+    applied by `settlement/WorkshopLines`): a list with a tick a place (`Picker.ticks`; a click on a name picks
+    that one alone). From: "Imports" (which stockpile is the Logistics page's), then the machines that make it and
+    the containers; to: Export, the machines that take it, the containers, or "Keep here" for none. A container's
+    panel has the same two lists: "Anything" till something's linked in. They're the lines the graph draws:
+    pulling one from box to box does the same.
+  - A machine's or a container's name is typed on it there (`ConcordData.partNames`). All of it is
+    `FlowPayload` → `Workshops.edit`.
 
 ## Skills and labour
 

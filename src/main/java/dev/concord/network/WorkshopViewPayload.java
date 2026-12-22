@@ -11,8 +11,9 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 /**
- * Server to client: a workshop's screen. Its flow in theory (sim/process/Flow): nodes are imports
- * ("in"), machine groups ("group") and exports ("out"); links carry an item, in a state (Flow.State's ordinal).
+ * Server to client: a workshop's screen. Its flow in theory (sim/process/Flow): nodes are machine
+ * groups ("group") and containers ("box"); links carry an item between them, in a state (Flow.State's
+ * ordinal). What comes in from the stockpiles and goes out to them is in each one's goods.
  */
 public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links,
                                   Staff staff, Lines lines) implements CustomPacketPayload {
@@ -28,27 +29,54 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
     }
 
     /**
+     * A thing a group or container takes or gives, as a row of the side panel (settlement/WorkshopLines): the
+     * places it comes from or goes to (IMPORTS, EXPORT, or a node's id), those that do so only by being open
+     * to anything, and all it could be set to (none: nothing to pick). nums: for a made thing its stock, how
+     * many to keep (-1: no limit) and 1 if that's enough; for a liquid the litres in the tanks.
+     */
+    public record Good(String item, List<String> places, List<String> open, List<String> options, int state, List<Float> nums) {
+        public static final String IMPORTS = "in", EXPORT = "out", FLUID = "fluid:";
+        /** SHORT: less than it wants; NONE: none to be had; NOWHERE: it comes from, or goes, nowhere. */
+        public static final int FINE = 0, SHORT = 1, NONE = 2, NOWHERE = 3;
+
+        public static final StreamCodec<ByteBuf, Good> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Good::item,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Good::places,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Good::open,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Good::options,
+                ByteBufCodecs.VAR_INT, Good::state,
+                ByteBufCodecs.FLOAT.apply(ByteBufCodecs.list()), Good::nums,
+                Good::new);
+
+        public float num(int i) {
+            return i < nums.size() ? nums.get(i) : 0;
+        }
+    }
+
+    /**
      * A group as the chief changes it: the items it takes and makes, the recipes its machines could
      * run ("id|in,in|out,out"), the one picked for all of them ("" for none: inferred), and each machine.
      */
-    public record Choice(String id, List<String> takes, List<String> makes, List<String> options, String pinned, List<Each> machines) {
+    public record Choice(String id, List<Good> takes, List<Good> makes, List<String> options, String pinned, List<Each> machines) {
         public static final StreamCodec<ByteBuf, Choice> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Choice::id,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::takes,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::makes,
+                Good.STREAM_CODEC.apply(ByteBufCodecs.list()), Choice::takes,
+                Good.STREAM_CODEC.apply(ByteBufCodecs.list()), Choice::makes,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::options,
                 ByteBufCodecs.STRING_UTF8, Choice::pinned,
                 Each.STREAM_CODEC.apply(ByteBufCodecs.list()), Choice::machines,
                 Choice::new);
     }
 
-    /** One of its containers: its number among those of its block (0: the only one), the name given it ("" for none) and what's in it, most first. */
-    public record Box(BlockPos pos, int number, String name, List<FarmViewPayload.Held> holds) {
+    /** One of its containers: its number among those of its block (0: the only one), the name given it ("" for none), what's in it, most first, and what it's set to take and where what's in it goes. */
+    public record Box(BlockPos pos, int number, String name, List<FarmViewPayload.Held> holds, List<Good> takes, List<Good> gives) {
         public static final StreamCodec<ByteBuf, Box> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Box::pos,
                 ByteBufCodecs.VAR_INT, Box::number,
                 ByteBufCodecs.STRING_UTF8, Box::name,
                 FarmViewPayload.Held.STREAM_CODEC.apply(ByteBufCodecs.list()), Box::holds,
+                Good.STREAM_CODEC.apply(ByteBufCodecs.list()), Box::takes,
+                Good.STREAM_CODEC.apply(ByteBufCodecs.list()), Box::gives,
                 Box::new);
 
         /** Its box's id in the flow (sim/process/Box). */
@@ -98,10 +126,8 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
     }
 
     /**
-     * kind: in, piped, group, out or box (a container). label: the item, or the block id. recipe: its id
-     * ("" for none). nums: a group's count, power (W), and how many are worked by hand, by shaft, by heat; an
-     * import's 1 if it's to be had (0 not), a piped one's too and the litres in the tanks; an export's stock,
-     * how many to keep (-1: no limit) and 1 if that's enough; how many items a container holds.
+     * kind: group or box (a container). label: the block id. recipe: its id ("" for none). nums: a group's
+     * count, power (W), and how many are worked by hand, by shaft, by heat; how many items a container holds.
      */
     public record Node(String id, String kind, String label, String recipe, String output, List<Float> nums) {
         public static final StreamCodec<ByteBuf, Node> STREAM_CODEC = StreamCodec.composite(

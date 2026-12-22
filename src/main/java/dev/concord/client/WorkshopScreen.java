@@ -6,6 +6,7 @@ import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.Split;
 import dev.concord.client.ui.TitleEdit;
 import dev.concord.network.WorkshopViewPayload;
+import dev.concord.network.WorkshopViewPayload.Good;
 import dev.concord.network.WorkshopViewPayload.Link;
 import dev.concord.network.WorkshopViewPayload.Node;
 import dev.concord.sim.logistics.Layout;
@@ -18,35 +19,41 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * A workshop: its processes as a graph, imports on the left, its machines grouped by what they
- * make, exports on the right, each line an item (amber where it's short,
- * green where it's over, red where an import has nothing to be had). Click a box for its
- * details: a group's recipe can be picked there, and its lines in and out taken away (×). Pull a
- * line from one box onto another to link them (a popup asks which good when several fit). Its
- * containers stand in a row under the machines: anything in and out until they're linked. The
- * header has its machines and the power coming in through its wall bearings (hover: each), and the
- * worst problem (hover: all of them). Refreshes every second.
+ * A workshop: its machines grouped by what they make, as a graph with its containers in a row under
+ * them, each line an item (amber where it's short, green where it's over). What comes in from the
+ * stockpiles and what's exported is a word under a box, not a box of its own. Click a box for its
+ * details: a group's recipe is picked there, and where each thing it takes comes from and each it
+ * makes goes (a list of places with a tick each); a container's the same. Pulling a line from one box
+ * onto another does it too (a popup asks which good when several fit). The header has its machines
+ * and the power coming in through its wall bearings (hover: each), and the worst problem (hover: all
+ * of them). Refreshes every second.
  */
 public class WorkshopScreen extends WorkedScreen {
     private static final int GREEN = 0xFF80E080, MARGIN = 14;
 
     private WorkshopViewPayload view;
     private final TitleEdit edit = new TitleEdit(60);
-    /** Where a product's "keep" is typed, while its box is picked. */
-    private Rect keepAt;
+    /** Grouped imports (fuel) whose members are shown under their row. */
+    private final dev.concord.client.ui.Folds folds = dev.concord.client.ui.Folds.closed();
     private final Graph graph = new Graph("workshop").width(124).spacing(88).labelsWhenPicked().links(this::canLink, this::link);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
     private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker> workers = staffTable();
 
-    /** Clickable bits of the side panel this frame: a grouped import's ticks and its priority arrows. */
-    private record Hit(Rect at, Runnable act) {
+    /** Clickable bits of the side panel this frame, with what a right click does (null: nothing). */
+    private record Hit(Rect at, Runnable act, Runnable other) {
+        Hit(Rect at, Runnable act) {
+            this(at, act, null);
+        }
     }
 
     private final List<Hit> hits = new ArrayList<>();
@@ -76,38 +83,26 @@ public class WorkshopScreen extends WorkedScreen {
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.FlowPayload(view.pos(), action, a, b, c));
     }
 
-    /** What a box sends along its lines: an import its item, a group what it makes. */
-    private List<String> makes(String id) {
-        Node n = byId.get(id);
-        if (n == null) return List.of();
-        if (n.kind().equals("in")) return List.of(n.label());
-        if (n.kind().equals("box")) { // anything a machine here takes
-            java.util.Set<String> all = new java.util.LinkedHashSet<>();
-            for (var g : view.lines().groups()) all.addAll(g.takes());
-            return List.copyOf(all);
-        }
-        var c = n.kind().equals("group") ? view.lines().of(id) : null;
-        return c == null ? List.of() : c.makes();
+    /** What a box takes or gives, as rows. */
+    private List<Good> goods(String id, boolean takes) {
+        var c = view.lines().of(id);
+        if (c != null) return takes ? c.takes() : c.makes();
+        var b = view.lines().box(id);
+        return b == null ? List.of() : takes ? b.takes() : b.gives();
+    }
+
+    private static Good of(List<Good> goods, String item) {
+        for (Good x : goods) if (x.item().equals(item)) return x;
+        return null;
     }
 
     /** The goods a line from one box to another could carry that none does yet. */
     private List<String> goods(String from, String to) {
-        Node t = byId.get(to);
-        if (t != null && t.kind().equals("out")) { // what it makes, or what's linked to a container
-            String item = t.label();
-            boolean has = from.startsWith(dev.concord.sim.process.Box.PREFIX) ? view.links().stream().anyMatch(l -> l.to().equals(from) && l.item().equals(item) && !l.from().startsWith("in:"))
-                    : makes(from).contains(item) && !from.startsWith("in:");
-            return has && view.links().stream().noneMatch(l -> l.from().equals(from) && l.to().equals(to)) ? List.of(item) : List.of();
-        }
-        var c = t != null && t.kind().equals("group") ? view.lines().of(to) : null;
-        boolean box = t != null && t.kind().equals("box");
-        if (c == null && !box || box && from.startsWith(dev.concord.sim.process.Box.PREFIX)) return List.of();
         List<String> out = new ArrayList<>();
-        for (String item : makes(from)) {
-            if (!box && !c.takes().contains(item)) continue;
-            boolean there = false;
-            for (Link l : view.links()) if (l.from().equals(from) && l.to().equals(to) && l.item().equals(item)) there = true;
-            if (!there) out.add(item);
+        if (view.lines().of(to) != null) {
+            for (Good t : goods(to, true)) if (t.options().contains(from) && !t.places().contains(from)) out.add(t.item());
+        } else {
+            for (Good m : goods(from, false)) if (m.options().contains(to) && !m.places().contains(to)) out.add(m.item());
         }
         return out;
     }
@@ -119,16 +114,24 @@ public class WorkshopScreen extends WorkedScreen {
     private void link(String from, String to) {
         List<String> goods = goods(from, to);
         if (goods.size() == 1) {
-            flow("link", from, to, goods.get(0));
+            draw(from, to, goods.get(0));
             return;
         }
         List<Component> names = new ArrayList<>();
         names.add(Component.translatable("concord.screen.workshop.link_all"));
         for (String item : goods) names.add(itemName(item));
         popup(new dev.concord.client.ui.Popup(mouseX(), mouseY(), names, -1, i -> {
-            if (i > 0) flow("link", from, to, goods.get(i - 1));
-            else for (String item : goods) flow("link", from, to, item);
+            if (i > 0) draw(from, to, goods.get(i - 1));
+            else for (String item : goods) draw(from, to, item);
         }));
+    }
+
+    /** A pulled line: one more place the thing comes from. */
+    private void draw(String from, String to, String item) {
+        Good now = of(goods(to, true), item);
+        Set<String> places = new LinkedHashSet<>(now == null ? List.of() : now.places());
+        places.add(from);
+        flow("bring", to, String.join(",", places), item);
     }
 
     /** From so many recipes on, the list has a search box. */
@@ -175,11 +178,12 @@ public class WorkshopScreen extends WorkedScreen {
         return cut < 0 ? option : option.substring(0, cut);
     }
 
-    /** A box's name in a list of lines: its machines, or its item. */
-    private Component boxName(String id) {
+    /** A place a thing comes from or goes to, by name. */
+    private Component place(String id) {
+        if (id.equals(Good.IMPORTS)) return Component.translatable("concord.screen.workshop.imports");
+        if (id.equals(Good.EXPORT)) return Component.translatable("concord.screen.workshop.export");
         Node n = byId.get(id);
-        if (n == null) return Component.literal(id);
-        return n.kind().equals("group") ? Component.literal(groupName(n)) : n.kind().equals("box") ? Component.literal(partName(n)) : itemName(n.label());
+        return Component.literal(n == null ? id : n.kind().equals("group") ? groupName(n) : partName(n));
     }
 
     /** "3 × Forge", or the name given to one on its own. */
@@ -363,23 +367,10 @@ public class WorkshopScreen extends WorkedScreen {
     @Override
     protected boolean first(double x, double y, int button) {
         if (!openKey().equals("flow") || !panelAt.contains(x, y)) return false; // nothing scrolled out of sight
-        if (button == 0) {
-            for (Hit h : hits) {
-                if (h.at().contains(x, y)) {
-                    h.act().run();
-                    return true;
-                }
-            }
-        }
-        Node picked = graph.selected() == null ? null : byId.get(graph.selected());
-        if (keepAt != null && picked != null && picked.kind().equals("out") && keepAt.contains(x, y)) {
-            String item = picked.label();
-            if (button == 1) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, ""));
-            } else if (button == 0) {
-                edit.open(font, keepAt, picked.num(1) >= 0 ? String.valueOf(Math.round(picked.num(1))) : "", 6,
-                        text -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, text)));
-            }
+        for (Hit h : hits) {
+            Runnable act = button == 0 ? h.act() : button == 1 ? h.other() : null;
+            if (act == null || !h.at().contains(x, y)) continue;
+            act.run();
             return true;
         }
         return false;
@@ -387,6 +378,7 @@ public class WorkshopScreen extends WorkedScreen {
 
     /** A good's name as the player reads it (a mineral partly in signs), or "Fuel". Build onto it from Component.empty(). */
     private static Component itemName(String id) {
+        if (id.startsWith(Good.FLUID)) return Component.translatable("concord.fluid." + id.substring(Good.FLUID.length()));
         if (id.equals("concord:fuel")) return Component.translatable("concord.screen.workshop.fuel");
         return ClientState.goodName(id);
     }
@@ -408,13 +400,12 @@ public class WorkshopScreen extends WorkedScreen {
         };
     }
 
-    /** Lays the flow out: imports, then machines by how far down the chain they are, then exports. */
+    /** Lays the flow out: machines by how far down the chain they are, containers under them. */
     private void build() {
         byId = new LinkedHashMap<>();
         for (Node n : view.nodes()) byId.put(n.id(), n);
         Map<String, Integer> col = new HashMap<>();
-        for (Node n : view.nodes()) if (n.kind().equals("in") || n.kind().equals("piped")) col.put(n.id(), 0);
-        for (Node n : view.nodes()) if (n.kind().equals("group")) col.put(n.id(), 1);
+        for (Node n : view.nodes()) if (n.kind().equals("group")) col.put(n.id(), 0);
         for (int round = 0; round < view.nodes().size(); round++) {
             boolean moved = false;
             for (Link l : view.links()) {
@@ -428,9 +419,8 @@ public class WorkshopScreen extends WorkedScreen {
             }
             if (!moved) break;
         }
-        int last = 1;
-        for (int c : col.values()) last = Math.max(last, c);
-        for (Node n : view.nodes()) if (n.kind().equals("out")) col.put(n.id(), last + 1);
+        int cols = 1;
+        for (int c : col.values()) cols = Math.max(cols, c + 1);
         // Containers: a row of their own under the machines.
         Map<Integer, Integer> tall = new HashMap<>();
         for (Node n : view.nodes()) if (n.kind().equals("group")) tall.merge(col.get(n.id()), 1, Integer::sum);
@@ -441,45 +431,26 @@ public class WorkshopScreen extends WorkedScreen {
         List<Graph.Node> nodes = new ArrayList<>();
         for (Node n : view.nodes()) {
             boolean box = n.kind().equals("box");
-            int c = box ? 1 + boxes % last : col.get(n.id()), r = box ? under + boxes++ / last : rows.merge(c, 1, Integer::sum) - 1;
+            int c = box ? boxes % cols : col.get(n.id()), r = box ? under + boxes++ / cols : rows.merge(c, 1, Integer::sum) - 1;
             cells.put(n.id(), new Layout.Cell(c, r));
-            String title, sub, note = null;
-            Component titleText = null, subText = null;
-            switch (n.kind()) {
-                case "group" -> {
-                    title = groupName(n);
-                    sub = n.output().isEmpty() ? "" : "→ " + itemName(n.output()).getString();
-                    if (!n.output().isEmpty()) subText = Component.empty().append("→ ").append(itemName(n.output()));
-                }
-                case "box" -> {
-                    title = partName(n);
-                    boolean linked = view.links().stream().anyMatch(l -> l.from().equals(n.id()) || l.to().equals(n.id()));
-                    sub = (linked ? "" : Component.translatable("concord.screen.workshop.anything").getString() + " · ") + Math.round(n.num(0));
-                }
-                case "in" -> {
-                    titleText = itemName(n.label());
-                    title = titleText.getString();
-                    sub = Component.translatable("concord.screen.workshop.import").getString();
-                    var grp = groupOf(n.label());
-                    if (grp != null) sub += " · " + Component.translatable("concord.screen.workshop.of", grp.allowedCount(), grp.members().size()).getString();
-                    if (n.num(0) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
-                }
-                case "piped" -> {
-                    titleText = Component.translatable("concord.fluid." + n.label());
-                    title = titleText.getString();
-                    sub = Component.translatable("concord.screen.workshop.from_tanks").getString();
-                    if (n.num(0) == 0) note = Component.translatable("concord.screen.workshop.none_to_be_had").getString();
-                }
-                default -> {
-                    titleText = itemName(n.label());
-                    title = titleText.getString();
-                    sub = Component.translatable("concord.screen.workshop.export").getString();
-                    if (view.header().problems().contains("hanging:" + n.label())) note = Component.translatable("concord.screen.workshop.not_exported").getString();
-                    else if (n.num(2) > 0) note = Component.translatable("concord.screen.workshop.enough").getString();
-                }
+            String title, sub;
+            Component subText = null;
+            if (box) {
+                title = partName(n);
+                sub = (goods(n.id(), true).isEmpty() ? Component.translatable("concord.screen.workshop.anything").getString() + " · " : "") + Math.round(n.num(0));
+            } else {
+                title = groupName(n);
+                sub = n.output().isEmpty() ? "" : "→ " + itemName(n.output()).getString();
+                if (!n.output().isEmpty()) subText = Component.empty().append("→ ").append(itemName(n.output()));
             }
-            nodes.add(new Graph.Node(n.id(), c, r, title, sub, n.kind().equals("group") || n.kind().equals("box"), note, false, titleText, subText));
+            nodes.add(new Graph.Node(n.id(), c, r, title, sub, true, null, false, null, subText));
         }
+        List<Graph.Tag> tags = new ArrayList<>();
+        for (Node n : view.nodes()) {
+            tag(tags, n.id(), true);
+            tag(tags, n.id(), false);
+        }
+        graph.tags(tags);
         List<Routes.Link> lines = new ArrayList<>();
         List<Link> kept = new ArrayList<>();
         for (Link l : view.links()) {
@@ -495,6 +466,25 @@ public class WorkshopScreen extends WorkedScreen {
             edges.add(new Graph.Edge(l.from(), l.to(), false, false, label, routes.get(i), tint(l.state())));
         }
         graph.set(nodes, edges);
+    }
+
+    /** "in" or "out" under a box: what it has from the stockpiles or tanks, or exports; in amber or red where something's amiss. */
+    private void tag(List<Graph.Tag> tags, String id, boolean in) {
+        List<Component> tip = new ArrayList<>();
+        int colour = GREY;
+        for (Good x : goods(id, in)) {
+            boolean off = x.places().contains(in ? Good.IMPORTS : Good.EXPORT) || x.item().startsWith(Good.FLUID);
+            if (x.state() == Good.NOWHERE) {
+                tip.add(Component.empty().append(itemName(x.item())).append(": ").append(Component.translatable("concord.screen.workshop." + (in ? "nothing" : "stays")))
+                        .withStyle(net.minecraft.ChatFormatting.GOLD));
+            } else if (off) {
+                tip.add(Component.empty().append(itemName(x.item())).withStyle(x.state() == Good.NONE ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.WHITE));
+            } else {
+                continue;
+            }
+            colour = colour == RED || x.state() == Good.NONE ? RED : colour == AMBER || x.state() != Good.FINE ? AMBER : colour;
+        }
+        if (!tip.isEmpty()) tags.add(new Graph.Tag(id, !in, Component.translatable("concord.screen.workshop.tag." + (in ? "in" : "out")).getString(), colour, tip));
     }
 
     private static Component problem(String code) {
@@ -521,11 +511,10 @@ public class WorkshopScreen extends WorkedScreen {
     private void panel(GuiGraphics g, Rect r) {
         Node n = graph.selected() == null ? null : byId.get(graph.selected());
         int x = r.x(), y = r.y() + 2 - panelScroll;
-        keepAt = null;
         hits.clear();
         panelTall = 0;
-        if (n == null || !n.kind().equals("group") && !n.kind().equals("box")) outline(null);
         if (n == null) {
+            outline(null);
             dev.concord.client.ui.Page.wrapped(g, font, Component.translatable("concord.screen.workshop.pick"), x, y, r.w() - 4, DIM);
             return;
         }
@@ -536,26 +525,13 @@ public class WorkshopScreen extends WorkedScreen {
                 outline(panelAt.contains(mouseX(), mouseY()) ? b.pos() : null);
                 named(g, partName(n), b.name(), b.pos(), x, y, r.w() - 4, GOLD);
                 y += 16;
-                boolean in = false, out = false;
-                for (Link l : view.links()) {
-                    if (!l.to().equals(n.id())) continue;
-                    y = line(g, x, y, r.right(), Component.empty().append("← ").append(boxName(l.from())).append(l.from().startsWith("in:") ? "" : " (" + itemName(l.item()).getString() + ")"), l);
-                    in = true;
-                }
-                if (!in) {
-                    g.drawString(font, Component.translatable("concord.screen.workshop.anything_in"), x, y, GREY);
+                y = goods(g, n.id(), b.takes(), true, x, y, r.right());
+                if (b.takes().isEmpty()) {
+                    g.drawString(font, Component.translatable("concord.screen.workshop.anything"), x, y, GREY);
                     y += 11;
                 }
-                for (Link l : view.links()) {
-                    if (!l.from().equals(n.id())) continue;
-                    y = line(g, x, y, r.right(), Component.empty().append("→ ").append(l.to().startsWith("out:") ? Component.translatable("concord.screen.workshop.leaves", itemName(l.item()))
-                            : Component.empty().append(boxName(l.to())).append(" (" + itemName(l.item()).getString() + ")")), l);
-                    out |= !l.to().startsWith("out:");
-                }
-                if (!out) {
-                    g.drawString(font, Component.translatable("concord.screen.workshop.anything_out"), x, y, GREY);
-                    y += 11;
-                }
+                y = add(g, n.id(), b, x, y);
+                if (!b.gives().isEmpty()) y = goods(g, n.id(), b.gives(), false, x, y + 6, r.right());
                 y += 6;
                 if (b.holds().isEmpty()) {
                     g.drawString(font, Component.translatable("concord.screen.workshop.box_empty"), x, y, DIM);
@@ -574,10 +550,6 @@ public class WorkshopScreen extends WorkedScreen {
                 if (one != null && one.machines().size() == 1) named(g, groupName(n), one.machines().get(0).name(), one.machines().get(0).pos(), x, y, r.w() - 4, GOLD);
                 else g.drawString(font, groupName(n), x, y, GOLD);
                 y += 14;
-                if (!n.output().isEmpty()) {
-                    g.drawString(font, Component.empty().append("→ ").append(itemName(n.output())), x, y, WHITE);
-                    y += 12;
-                }
                 List<String> efforts = new ArrayList<>();
                 if (n.num(2) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_hand", Math.round(n.num(2))).getString());
                 if (n.num(3) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_shaft", Math.round(n.num(3))).getString());
@@ -588,77 +560,12 @@ public class WorkshopScreen extends WorkedScreen {
                 if (c != null) y = recipe(g, n, c, x, y + 4, r.right());
                 if (c != null) {
                     y += 4;
-                    for (String item : c.takes()) {
-                        boolean any = false;
-                        for (Link l : view.links()) {
-                            if (!l.to().equals(n.id()) || !l.item().equals(item) || l.from().startsWith("fluid:")) continue;
-                            y = line(g, x, y, r.right(), Component.empty().append("← ").append(boxName(l.from()))
-                                    .append(item.equals(l.from().substring(Math.min(3, l.from().length()))) ? "" : " (" + itemName(item).getString() + ")"), l);
-                            any = true;
-                        }
-                        if (!any) {
-                            g.drawString(font, Component.translatable("concord.screen.workshop.nothing_brings", itemName(item)), x, y, AMBER);
-                            y += 11;
-                        }
-                    }
-                    for (Link l : view.links()) {
-                        if (!l.from().equals(n.id())) continue;
-                        if (l.to().startsWith("out:")) {
-                            y = line(g, x, y, r.right(), Component.empty().append("→ ").append(Component.translatable("concord.screen.workshop.leaves", itemName(l.item()))), l);
-                        } else {
-                            y = line(g, x, y, r.right(), Component.empty().append("→ ").append(boxName(l.to())).append(" (" + itemName(l.item()).getString() + ")"), l);
-                        }
-                    }
+                    if (!c.takes().isEmpty()) y = goods(g, n.id(), c.takes(), true, x, y, r.right()) + 6;
+                    if (!c.makes().isEmpty()) y = goods(g, n.id(), c.makes(), false, x, y, r.right());
                 }
                 auto(g, x, y + 4);
-            }
-            case "in" -> {
-                g.drawString(font, itemName(n.label()), x, y, GOLD);
-                y += 14;
-                y = row(g, x, y, "to_be_had", Component.translatable(n.num(0) > 0 ? "gui.yes" : "gui.no").getString(), n.num(0) > 0 ? GREEN : RED);
-                y += 4;
-                boolean any = false;
-                for (Link l : view.links()) {
-                    if (!l.from().equals(n.id())) continue;
-                    y = line(g, x, y, r.right(), Component.empty().append("→ ").append(boxName(l.to())), l);
-                    any = true;
-                }
-                if (!any) {
-                    g.drawString(font, Component.translatable("concord.screen.workshop.goes_nowhere"), x, y, AMBER);
-                    y += 11;
-                }
-                var grp = groupOf(n.label());
-                if (grp != null) y = members(g, grp, x, y + 6, r.right());
-                auto(g, x, y + 4);
-            }
-            case "piped" -> {
-                g.drawString(font, Component.translatable("concord.fluid." + n.label()), x, y, GOLD);
-                y += 14;
-                y = row(g, x, y, "in_tanks", Math.round(n.num(1)) + " L", n.num(0) > 0 ? GREEN : RED);
             }
             default -> {
-                g.drawString(font, itemName(n.label()), x, y, GOLD);
-                y += 14;
-                boolean any = false;
-                for (Link l : view.links()) {
-                    if (!l.to().equals(n.id())) continue;
-                    y = line(g, x, y, r.right(), Component.empty().append("← ").append(boxName(l.from())), l);
-                    any = true;
-                }
-                if (!any) {
-                    g.drawString(font, Component.translatable("concord.screen.workshop.not_exported"), x, y, AMBER);
-                    y += 11;
-                }
-                y += 4;
-                if (n.nums().size() > 2) {
-                    y = row(g, x, y, "in_stock", String.valueOf(Math.round(n.num(0))), n.num(2) > 0 ? GREEN : GREY);
-                    String keep = n.num(1) >= 0 ? String.valueOf(Math.round(n.num(1))) : Component.translatable("concord.screen.workshop.no_limit").getString();
-                    keepAt = new Rect(x + 62, y - 1, Math.max(40, font.width(keep) + 14), 10);
-                    boolean over = keepAt.contains(mouseX(), mouseY());
-                    if (over) g.fill(keepAt.x(), keepAt.y(), keepAt.right(), keepAt.bottom(), 0x30FFFFFF);
-                    row(g, x, y, "keep", keep + " ✎", n.num(1) >= 0 ? WHITE : DIM);
-                    if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.keep_tip")));
-                }
             }
         }
         panelTall = y + 16 + panelScroll - r.y(); // the way back to its own lines is under y
@@ -748,15 +655,114 @@ public class WorkshopScreen extends WorkedScreen {
         return y + 12;
     }
 
-    /** A line in the side panel, with an × that takes it away. */
-    private int line(GuiGraphics g, int x, int y, int right, Component text, Link l) {
-        Rect cross = new Rect(right - 9, y - 1, 9, 10);
-        boolean over = cross.contains(mouseX(), mouseY());
-        dev.concord.client.ui.Page.text(g, font, text, x, y, right - x - 12, l.state() == 1 ? AMBER : l.state() == 3 ? RED : WHITE);
-        g.drawString(font, "×", cross.x() + 1, y, over ? RED : GREY);
-        if (over) tooltip(List.of(Component.translatable("concord.screen.workshop.unlink")));
-        hits.add(0, new Hit(cross, () -> flow("unlink", l.from(), l.to(), l.item())));
-        return y + 11;
+    /** A list of goods: what's taken and from where, or what's given and to where. */
+    private int goods(GuiGraphics g, String id, List<Good> goods, boolean in, int x, int y, int right) {
+        g.drawString(font, Component.translatable("concord.screen.workshop." + (in ? "takes" : view.lines().box(id) != null ? "gives" : "makes")), x, y, GREY);
+        Component to = Component.translatable("concord.screen.workshop." + (in ? "takes_from" : "makes_to"));
+        g.drawString(font, to, right - 4 - font.width(to), y, GREY);
+        g.fill(x, y + 10, right - 4, y + 11, 0xFF3A3A3A);
+        y += 14;
+        for (Good x1 : goods) y = good(g, id, x1, in, x, y, right - 4);
+        return y;
+    }
+
+    /** One good: its name, and the place it comes from or goes to (click for the others); under it a grouped import's members, or a product's keep. */
+    private int good(GuiGraphics g, String id, Good good, boolean in, int x, int y, int right) {
+        boolean fluid = good.item().startsWith(Good.FLUID), nowhere = good.places().isEmpty();
+        List<String> shown = nowhere ? good.open() : good.places();
+        Component where = fluid ? Component.translatable("concord.screen.workshop.tanks", Math.round(good.num(0)))
+                : shown.isEmpty() ? Component.translatable("concord.screen.workshop." + (in ? "nothing" : "stays"))
+                : shown.size() > 1 ? Component.translatable("concord.screen.workshop.places", shown.size()) : place(shown.get(0));
+        int colour = good.state() == Good.NONE ? RED : good.state() != Good.FINE ? AMBER : fluid || nowhere ? GREY : WHITE;
+        Component value = fluid ? where : Component.empty().append(where).append(" ▾");
+        int w = Math.min(font.width(value), (right - x) * 3 / 5);
+        Rect at = new Rect(right - w - 1, y - 1, w + 2, 10);
+        var grp = in ? groupOf(good.item()) : null;
+        Component name = Component.empty().append(grp == null ? "" : folds.isOpen(good.item()) ? "▾ " : "▸ ").append(itemName(good.item()));
+        Rect named = new Rect(x, y - 1, at.x() - x - 4, 10);
+        dev.concord.client.ui.Page.text(g, font, name, x, y, named.w(), WHITE);
+        if (grp != null) hits.add(new Hit(named, () -> folds.toggle(good.item())));
+        boolean over = !fluid && at.contains(mouseX(), mouseY()) && panelAt.contains(mouseX(), mouseY());
+        if (over) g.fill(at.x(), at.y(), at.right(), at.bottom(), 0x30FFFFFF);
+        dev.concord.client.ui.Page.text(g, font, value, at.x() + 1, y, w, colour);
+        if (over && shown.size() > 1) tooltip(shown.stream().map(this::place).toList());
+        else if (over && good.state() == Good.NONE) tooltip(List.of(Component.translatable("concord.screen.workshop.none_to_be_had")));
+        if (!fluid) hits.add(new Hit(at, () -> places(id, good, in, at)));
+        y += 11;
+        if (grp != null && folds.isOpen(good.item())) y = members(g, grp, x + 6, y + 1, right) + 3;
+        if (!in && good.nums().size() > 2) y = keep(g, good, x + 6, y);
+        return y;
+    }
+
+    /** The places a good could come from or go to, a tick each. */
+    private void places(String id, Good good, boolean in, Rect at) {
+        List<String> options = good.options();
+        List<dev.concord.client.ui.Picker.Row> rows = new ArrayList<>();
+        Set<Integer> on = new HashSet<>();
+        for (int i = 0; i < options.size(); i++) {
+            String o = options.get(i);
+            Node n = byId.get(o);
+            var icon = n == null ? net.minecraft.world.item.ItemStack.EMPTY
+                    : new net.minecraft.world.item.ItemStack(BuiltInRegistries.BLOCK.get(ResourceLocation.parse(n.label())));
+            // Which of two forges: what it makes. A container that gives to any machine says so.
+            Component detail = n == null ? Component.empty() : n.kind().equals("group") ? Component.empty().append("→ ").append(itemName(n.output()))
+                    : good.open().contains(o) ? Component.translatable("concord.screen.workshop.open") : Component.empty();
+            rows.add(dev.concord.client.ui.Picker.Row.of(icon, place(o), detail));
+            if (good.places().contains(o)) on.add(i);
+        }
+        rows.add(dev.concord.client.ui.Picker.Row.pinned(Component.translatable("concord.screen.workshop." + (in ? "nothing" : "stays"))));
+        var picker = new dev.concord.client.ui.Picker(at.x(), at.bottom() + 1, rows, -1, i -> {
+        }).ticks(on, set -> flow(in ? "bring" : "send", id, String.join(",", set.stream().sorted().map(options::get).toList()), good.item()));
+        popup(options.size() >= LONG_LIST ? picker : picker.plain());
+    }
+
+    /** What the settlement has of a product, and how many it keeps before no more is made (click to type it). */
+    private int keep(GuiGraphics g, Good good, int x, int y) {
+        Component stock = Component.translatable("concord.screen.workshop.stock", Math.round(good.num(0)));
+        g.drawString(font, stock, x, y, good.num(2) > 0 ? GREEN : DIM);
+        Component keep = good.num(1) >= 0 ? Component.translatable("concord.screen.workshop.keep", Math.round(good.num(1))) : Component.translatable("concord.screen.workshop.keep_any");
+        Component text = Component.empty().append(keep).append(" ✎");
+        Rect at = new Rect(x + font.width(stock) + 6, y - 1, font.width(text) + 2, 10);
+        boolean over = at.contains(mouseX(), mouseY()) && panelAt.contains(mouseX(), mouseY());
+        if (over) {
+            g.fill(at.x(), at.y(), at.right(), at.bottom(), 0x30FFFFFF);
+            tooltip(List.of(Component.translatable("concord.screen.workshop.keep_tip")));
+        }
+        g.drawString(font, text, at.x() + 1, y, good.num(1) >= 0 ? GREY : DIM);
+        hits.add(new Hit(at, () -> edit.open(font, new Rect(at.x(), at.y(), Math.max(40, at.w()), 10), good.num(1) >= 0 ? String.valueOf(Math.round(good.num(1))) : "", 6,
+                text1 -> keep(good.item(), text1)), () -> keep(good.item(), "")));
+        return y + 12;
+    }
+
+    private void keep(String item, String amount) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.KeepPayload(view.pos(), item, amount));
+    }
+
+    /** One more thing linked into a container: from whoever makes it here, or else from the stockpiles. */
+    private int add(GuiGraphics g, String id, WorkshopViewPayload.Box b, int x, int y) {
+        Map<String, List<String>> from = new LinkedHashMap<>();
+        for (var c : view.lines().groups()) {
+            for (Good m : c.makes()) if (m.options().contains(id)) from.computeIfAbsent(m.item(), k -> new ArrayList<>()).add(c.id());
+        }
+        for (var c : view.lines().groups()) for (Good t : c.takes()) if (!t.item().startsWith(Good.FLUID)) from.putIfAbsent(t.item(), List.of(Good.IMPORTS));
+        for (Good t : b.takes()) from.remove(t.item());
+        if (from.isEmpty()) return y;
+        Component text = Component.translatable("concord.screen.workshop.add");
+        Rect at = new Rect(x - 1, y - 1, font.width(text) + 2, 10);
+        g.drawString(font, text, x, y, at.contains(mouseX(), mouseY()) ? WHITE : DIM);
+        hits.add(new Hit(at, () -> {
+            List<String> items = List.copyOf(from.keySet());
+            List<dev.concord.client.ui.Picker.Row> rows = new ArrayList<>();
+            for (String item : items) {
+                var key = ResourceLocation.tryParse(item);
+                var icon = key == null ? net.minecraft.world.item.ItemStack.EMPTY : new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(key));
+                List<String> places = from.get(item);
+                rows.add(dev.concord.client.ui.Picker.Row.of(icon, itemName(item), places.size() == 1 ? place(places.get(0)) : Component.translatable("concord.screen.workshop.places", places.size())));
+            }
+            var picker = new dev.concord.client.ui.Picker(at.x(), at.bottom() + 1, rows, -1, i -> flow("bring", id, String.join(",", from.get(items.get(i))), items.get(i)));
+            popup(items.size() >= LONG_LIST ? picker : picker.plain());
+        }));
+        return y + 12;
     }
 
     /** Once the lines are the chief's: a way back to every maker feeding every taker. */

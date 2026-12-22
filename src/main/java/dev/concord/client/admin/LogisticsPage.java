@@ -67,6 +67,10 @@ public final class LogisticsPage implements Page {
     private record Hit(Rect at, Runnable run) {
     }
 
+    /** What each structure could also make: folded till asked for. Where the picked one's fold is drawn, or null. */
+    private final dev.concord.client.ui.Folds folds = dev.concord.client.ui.Folds.closed();
+    private Rect alsoAt;
+    private BlockPos alsoOf;
     private Pending pending;
     private final List<Hit> hits = new ArrayList<>();
 
@@ -352,6 +356,7 @@ public final class LogisticsPage implements Page {
     /** The selected structure: what it is, then where its goods come from and go to. */
     private void panel(GuiGraphics g, UiContext ui, Rect r, SettlementView s) {
         BuildingView b = graph.selected() == null ? null : byId.get(graph.selected());
+        alsoAt = null;
         if (b == null) {
             Page.wrapped(g, ui.font(), Component.translatable("concord.screen.logistics.pick"), r.x(), r.y() + 2, r.w(), GREY);
             return;
@@ -418,12 +423,27 @@ public final class LogisticsPage implements Page {
         return y;
     }
 
-    /** What the structure has sent out of each of its goods today. */
+    /** What the structure gives as it's set now, or has sent today, and how much of it today; the rest it can make is folded away. */
     private int exports(GuiGraphics g, UiContext ui, Rect r, int y, AdminSnapshotPayload.Node node) {
         if (node.exports().isEmpty()) return y;
         y = heading(g, ui, r, y, "concord.screen.logistics.exports", "concord.screen.logistics.today");
+        List<AdminSnapshotPayload.Made> rest = new ArrayList<>();
         for (AdminSnapshotPayload.Made m : node.exports()) {
+            if (!m.now() && m.today() == 0) {
+                rest.add(m);
+                continue;
+            }
             row(g, ui, r, y, m.good(), String.valueOf(m.today()), WHITE);
+            y += ROW;
+        }
+        if (rest.isEmpty()) return y;
+        String text = folds.label(node.structure(), Component.translatable("concord.screen.logistics.also", rest.size()).getString());
+        alsoAt = new Rect(r.x(), y - 1, ui.font().width(text), 10);
+        alsoOf = node.structure();
+        g.drawString(ui.font(), text, r.x(), y, alsoAt.contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
+        y += ROW;
+        if (folds.isOpen(node.structure())) for (AdminSnapshotPayload.Made m : rest) {
+            Page.text(g, ui.font(), goodName(m.good()), r.x() + 8, y, r.w() - 8, DIM);
             y += ROW;
         }
         return y;
@@ -509,6 +529,10 @@ public final class LogisticsPage implements Page {
         }
         if (links.click(ui, x, y)) return true;
         if (button != 0) return false;
+        if (alsoAt != null && alsoAt.contains(x, y)) {
+            folds.toggle(alsoOf);
+            return true;
+        }
         if (split.press(body(a), x, y)) {
             if (!split.dragging()) ui.rebuild();
             return true;
