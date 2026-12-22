@@ -8,8 +8,9 @@ import sys
 
 from PIL import Image
 
-# Spruce, dark to light, and the outline.
-WOOD = [(0x4a, 0x31, 0x1b), (0x63, 0x43, 0x26), (0x7c, 0x57, 0x33), (0x96, 0x6c, 0x42), (0xad, 0x81, 0x52)]
+# Spruce and oak, dark to light, in the tones of vanilla's planks (measured from the client jar), and the outline.
+WOOD = [(0x55, 0x3a, 0x1f), (0x61, 0x4b, 0x2e), (0x70, 0x52, 0x2e), (0x7a, 0x5a, 0x34), (0x88, 0x65, 0x39)]
+OAK = [(0x67, 0x50, 0x2c), (0x7e, 0x62, 0x37), (0x96, 0x74, 0x41), (0xaf, 0x8f, 0x55), (0xc2, 0x9d, 0x62)]
 EDGE = (0x2b, 0x1c, 0x0f)
 IRON = [(0x4c, 0x4c, 0x52), (0x7a, 0x7a, 0x82), (0xb4, 0xb4, 0xbc)]
 
@@ -62,17 +63,19 @@ def cog(teeth, body, tip, hub, width=1.1, spokes=0, ring=0):
         dx, dy = x - c, y - c
         r = math.hypot(dx, dy) or 1
         outside = [grid.get((x + ox, y + oy), 0) == 0 for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        # The disc is oak and the teeth spruce, as the block's are.
+        wood = WOOD if r > body + 0.4 else OAK
         if v == 2:
             px[x, y] = IRON[2] if dx < 0 and dy < 0 else IRON[1]
         elif any(outside) and r > body - 0.6:
             px[x, y] = EDGE  # the outline round the teeth
         elif any(outside):
-            px[x, y] = WOOD[0]  # the inner edge of a spoked rim, a spoke's side
+            px[x, y] = OAK[0]  # the inner edge of a spoked rim, a spoke's side
         elif r < hub + 1.1:
-            px[x, y] = WOOD[1]  # the boss
+            px[x, y] = WOOD[2]  # the boss
         else:
             lit = -(dx + dy) / (r * math.sqrt(2))
-            px[x, y] = WOOD[2 + (lit > 0.35) - (lit < -0.35)]
+            px[x, y] = wood[2 + (lit > 0.35) - (lit < -0.35)]
     return img
 
 
@@ -82,29 +85,32 @@ def shaft():
     for i in range(1, 15):
         # A rod from the bottom left to the top right, three pixels thick.
         x, y = i, 15 - i
-        for o, col in ((-1, EDGE), (0, WOOD[3]), (1, WOOD[2]), (2, EDGE)):
+        for o, col in ((-1, EDGE), (0, OAK[3]), (1, OAK[2]), (2, EDGE)):
             yy = y + o - 1
             if 0 <= yy < 16:
                 px[x, yy] = col
         if i % 4 == 2:
-            px[x, y - 1] = WOOD[4]
+            px[x, y - 1] = OAK[4]
     # Square ends.
     px[1, 14], px[2, 14] = EDGE, EDGE
     px[14, 0], px[13, 0] = EDGE, EDGE
     return img
 
 
-def main(out):
-    os.makedirs(out, exist_ok=True)
-    icons = {
+def icons():
+    return {
         'cogwheel': cog(teeth=8, body=5.0, tip=7.4, hub=1.4, width=1.2),
         'large_cogwheel': cog(teeth=12, body=6.3, tip=8.0, hub=1.6, width=0.9, spokes=4, ring=1.7),
         'shaft': shaft(),
     }
-    for name, img in icons.items():
+
+
+def main(out):
+    os.makedirs(out, exist_ok=True)
+    for name, img in icons().items():
         img.save(os.path.join(out, name + '.png'))
-    sheet = Image.new('RGBA', (16 * 8 * len(icons) + 8 * (len(icons) + 1), 16 * 8 + 16), (0x8b, 0x8b, 0x8b, 255))
-    for i, img in enumerate(icons.values()):
+    sheet = Image.new('RGBA', (16 * 8 * 3 + 8 * 4, 16 * 8 + 16), (0x8b, 0x8b, 0x8b, 255))
+    for i, img in enumerate(icons().values()):
         sheet.alpha_composite(img.resize((128, 128), Image.NEAREST), (8 + i * 136, 8))
     sheet.save(os.path.join(out, '_gears.png'))
 

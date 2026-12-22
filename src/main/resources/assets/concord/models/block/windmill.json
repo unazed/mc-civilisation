@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "front": "minecraft:block/barrel_bottom",
-    "side": "minecraft:block/spruce_planks",
-    "top": "minecraft:block/stripped_spruce_log_top"
+    "particle": "concord:block/casing",
+    "north": "concord:block/windmill_front",
+    "south": "concord:block/gearbox_end",
+    "east": "concord:block/casing",
+    "west": "concord:block/casing",
+    "up": "concord:block/casing",
+    "down": "concord:block/casing"
   }
 }

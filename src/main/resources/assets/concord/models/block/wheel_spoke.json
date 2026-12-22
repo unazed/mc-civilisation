@@ -1,75 +1,18 @@
 {
   "textures": {
-    "spoke": "minecraft:block/stripped_spruce_log",
-    "particle": "minecraft:block/stripped_spruce_log"
+    "spoke": "concord:block/wheel_spoke",
+    "particle": "concord:block/wheel_spoke"
   },
   "elements": [
     {
-      "from": [
-        8,
-        7,
-        7
-      ],
-      "to": [
-        24,
-        9,
-        9
-      ],
+      "from": [8, 7, 7], "to": [24, 9, 9],
       "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#spoke"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#spoke"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#spoke"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#spoke"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#spoke"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#spoke"
-        }
+        "north": {"uv": [0, 0, 16, 2], "texture": "#spoke"},
+        "south": {"uv": [0, 0, 16, 2], "texture": "#spoke"},
+        "up": {"uv": [0, 2, 16, 4], "texture": "#spoke"},
+        "down": {"uv": [0, 2, 16, 4], "texture": "#spoke"},
+        "east": {"uv": [0, 4, 2, 6], "texture": "#spoke"},
+        "west": {"uv": [0, 4, 2, 6], "texture": "#spoke"}
       }
     }
   ]

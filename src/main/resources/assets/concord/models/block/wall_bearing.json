@@ -2,6 +2,6 @@
   "parent": "minecraft:block/cube_column",
   "textures": {
     "side": "minecraft:block/stone_bricks",
-    "end": "minecraft:block/chiseled_stone_bricks"
+    "end": "concord:block/wall_bearing_end"
   }
 }

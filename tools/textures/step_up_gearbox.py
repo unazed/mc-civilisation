@@ -11,8 +11,8 @@ python tools/textures/step_up_gearbox.py <dir>   (from the repo root) writes
 Copy the PNGs to textures/block, the models to models/block and models/item, the blockstates to
 blockstates.
 
-The model has its fast end north. Its casing is the gearbox's own (vanilla stripped spruce and spruce
-planks, or joinery.py's gearbox side and end drawn without their bore), its long sides turned so the grain runs along the shaft. Each
+The model has its fast end north. Its casing is the gearbox's own (kinetics.py's `casing`, a stripped spruce
+frame round spruce boards with no bore, or joinery.py's gearbox side and end drawn without their bore), its long sides turned so the grain runs along the shaft. Each
 end is a 2 px frame flush with the block round a panel sunk 1 px, so the block keeps a cube's outline
 and the bosses stand 1 px off the panel, flush with the frame. The fast end's collar is 6 px across,
 the slow end's boss 10 px with four bolts. The bosses' textures are the end as seen from outside, lit
@@ -176,11 +176,11 @@ def model(joinery):
             els.append(jn.el(lo, hi, faces))
     pre = 'joinery_' if joinery else ''
     tex = {
-        'side': 'concord:block/joinery_step_up_gearbox_side' if joinery else 'minecraft:block/stripped_spruce_log',
-        'end': 'concord:block/joinery_step_up_gearbox_end' if joinery else 'minecraft:block/spruce_planks',
+        'side': 'concord:block/joinery_step_up_gearbox_side' if joinery else 'concord:block/casing',  # kinetics.py's
+        'end': 'concord:block/joinery_step_up_gearbox_end' if joinery else 'concord:block/casing',
         'fast': f'concord:block/{pre}step_up_gearbox_fast',
         'slow': f'concord:block/{pre}step_up_gearbox_slow',
-        'particle': 'minecraft:block/dark_oak_planks' if joinery else 'minecraft:block/spruce_planks',
+        'particle': 'minecraft:block/dark_oak_planks' if joinery else 'concord:block/casing',
     }
     return {'textures': tex, 'elements': els}
 
@@ -257,7 +257,7 @@ def sheet(out, tex, models):
     if np is not None:
         T = jn.resolver(tex)
         I = np.eye(3)
-        gb = {False: jn.cube('minecraft:block/stripped_spruce_log', 'minecraft:block/spruce_planks'),
+        gb = {False: jn.cube('concord:block/gearbox_side', 'concord:block/gearbox_end'),
               True: jn.cube('concord:block/joinery_gearbox_side', 'concord:block/joinery_gearbox_end')}
         for j in (False, True):
             m = models['joinery_step_up_gearbox' if j else 'step_up_gearbox']

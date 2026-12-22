@@ -759,8 +759,13 @@ def trace(scene, view=(1, 1.1, -1), k=6, up=(0, 1, 0)):
                     'east': ((z2 - z) / (z2 - z1), (y2 - y) / (y2 - y1)),
                 }[name]
                 u1, v1, u2, v2 = face.get('uv', [0, 0, 16, 16])
-                if face.get('rotation', 0) == 90:
+                turn = face.get('rotation', 0)
+                if turn == 90:
                     tu, tv = u1 + w * (u2 - u1), v2 - s * (v2 - v1)
+                elif turn == 180:
+                    tu, tv = u2 - s * (u2 - u1), v2 - w * (v2 - v1)
+                elif turn == 270:
+                    tu, tv = u2 - w * (u2 - u1), v1 + s * (v2 - v1)
                 else:
                     tu, tv = u1 + s * (u2 - u1), v1 + w * (v2 - v1)
                 ref = face['texture'].lstrip('#')
@@ -906,7 +911,7 @@ def sheet(out, tex, icons, plain, models):
     if np is not None:
         T = resolver(tex)
         I = np.eye(3)
-        gb_plain = cube('minecraft:block/stripped_spruce_log', 'minecraft:block/spruce_planks')
+        gb_plain = cube('concord:block/gearbox_side', 'concord:block/gearbox_end')  # kinetics.py's
         gb_join = cube('concord:block/joinery_gearbox_side', 'concord:block/joinery_gearbox_end')
         pairs = [('shaft_rotor', 'joinery_shaft_rotor'), ('cogwheel_rotor', 'joinery_cogwheel_rotor'),
                  ('large_cogwheel_rotor', 'joinery_large_cogwheel_rotor')]

@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/cube_column",
-  "render_type": "minecraft:cutout",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "side": "minecraft:block/spruce_trapdoor",
-    "end": "minecraft:block/spruce_planks"
+    "particle": "concord:block/casing",
+    "up": "concord:block/casing",
+    "down": "concord:block/gearbox_end",
+    "north": "concord:block/fantail_side",
+    "south": "concord:block/fantail_side",
+    "east": "concord:block/fantail_side",
+    "west": "concord:block/fantail_side"
   }
 }

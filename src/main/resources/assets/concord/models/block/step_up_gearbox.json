@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "side": "minecraft:block/stripped_spruce_log",
-    "end": "minecraft:block/spruce_planks",
+    "side": "concord:block/casing",
+    "end": "concord:block/casing",
     "fast": "concord:block/step_up_gearbox_fast",
     "slow": "concord:block/step_up_gearbox_slow",
-    "particle": "minecraft:block/spruce_planks"
+    "particle": "concord:block/casing"
   },
   "elements": [
     {
