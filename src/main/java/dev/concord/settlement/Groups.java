@@ -102,6 +102,10 @@ public final class Groups {
     /** A member ticked, unticked or moved up or down the priority list in the workshop screen. */
     public static void act(ServerPlayer player, dev.concord.network.GroupPayload p) {
         if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.structure().getCenter()) > 16 * 16) return;
+        if (p.group().equals(Logistics.TOOLS)) {
+            Toolkits.act(player, level, p);
+            return;
+        }
         if (!Workshops.isWorkshop(level, p.structure()) || !isGroup(p.group()) || !member(p.group(), p.item())) return;
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);

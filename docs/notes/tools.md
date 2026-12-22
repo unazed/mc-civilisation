@@ -43,8 +43,18 @@ A Tool column at the end of the Workers tab of a mine and a lodge (`WorkedScreen
 A farm's worker table has no room: the tool is a part of its Load tooltip ("× 1.25 tool") with the
 tool and its wear on a second line (`FarmViewPayload.Capacity.tool`).
 
+## Which it may take (the owner's yes, 2026-12-22)
+
+- A workplace may take any tool of its sort unless told not to: the ones it may not are a list
+  (`Toolkits.DENIED` in `ConcordData.Kept.allowed`, so nothing new is saved). Unticking stops more
+  being drawn; one in a worker's hands is used up.
+- **One enchanted or given a name is never taken** (`Toolkits.plain`): that's somebody's own.
+- Under the workers on the Workers tab of a mine, lodge and farm (`WorkedScreen.toolTable`): a
+  toggle, the tool, its rate, how many the stockpiles it draws from hold; quickest first. Listed are
+  those in those stockpiles and any unticked. Sent as a `GroupPayload` for the group "tools"
+  (`Groups.act` hands it to `Toolkits.act`).
+
 ## To come
 
 - A controller broken or a settlement disbanded loses its tools with its settings (not dropped).
-- A toolmaker; tools for other works; a journal entry. A workplace takes any tool of its sort in
-  the stockpiles it draws from, the player's good pickaxe too: nothing yet says which it may take.
+- A toolmaker; tools for other works; a journal entry.

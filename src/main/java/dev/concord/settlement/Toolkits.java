@@ -44,6 +44,60 @@ public final class Toolkits {
             Works.FORESTRY.id(), ItemTags.AXES,
             Works.FARMING.id(), ItemTags.HOES);
 
+    /** Where a workplace's tools it may not take are kept (ConcordData.Kept.allowed: none kept, it may take any). */
+    public static final String DENIED = "concord:tools_denied";
+
+    /**
+     * Whether a stack is the settlement's to take: not one enchanted or given a name (the owner's
+     * rule, 2026-12-22: that's somebody's own, whatever the list says).
+     */
+    public static boolean plain(ItemStack stack) {
+        return !stack.isEnchanted() && !stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+    }
+
+    /** The tools a workplace may not take (item ids). */
+    public static List<String> denied(ServerLevel level, ConcordData data, BlockPos at) {
+        List<String> d = data.allowed(SettlementService.dimensionId(level), at, DENIED);
+        return d == null ? List.of() : d;
+    }
+
+    /** A tool ticked or unticked on a workplace's screen (by someone who may build there, standing near). */
+    public static void act(net.minecraft.server.level.ServerPlayer player, ServerLevel level, dev.concord.network.GroupPayload p) {
+        if (!takes(level, p.structure(), p.item())) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.structure()));
+        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
+        List<String> next = new java.util.ArrayList<>(denied(level, data, p.structure()));
+        next.remove(p.item());
+        if (p.action().equals("deny")) next.add(p.item());
+        data.setAllowed(dim, p.structure(), DENIED, next);
+    }
+
+    /**
+     * The tools a workplace could take, quickest first: those of its sort in the stockpiles it draws
+     * from (the settlement's to take), and any it may not take, there or not. None: its work has no tools.
+     */
+    public static List<dev.concord.network.StaffView.Choice> choices(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
+        Works.Work work = work(level, at);
+        if (!tooled(work)) return List.of();
+        List<String> denied = denied(level, data, at);
+        Map<String, Long> held = new java.util.TreeMap<>();
+        for (String d : denied) held.put(d, 0L);
+        for (BlockPos c : Logistics.sourcePlaces(level, data, s, at)) {
+            Stockpile.open(level, c).ifPresent(sp -> {
+                for (var e : sp.view().entries()) {
+                    if (e.count() > 0 && fits(e.item().getItem(), work) && plain(e.item())) held.merge(Planting.id(e.item().getItem()), e.count(), Long::sum);
+                }
+            });
+        }
+        List<dev.concord.network.StaffView.Choice> out = new java.util.ArrayList<>();
+        held.forEach((item, n) -> out.add(new dev.concord.network.StaffView.Choice(item, !denied.contains(item),
+                (float) Tools.speed(digs(Planting.item(item))), n)));
+        out.sort(java.util.Comparator.comparingDouble((dev.concord.network.StaffView.Choice c) -> -c.speed()));
+        return out;
+    }
+
     /** How often a worker with no tool looks for one (ticks). */
     private static final long LOOK = 200;
     private static final Map<String, Since> LOOKED = new HashMap<>();
@@ -125,15 +179,16 @@ public final class Toolkits {
     /** The quickest tool of its sort the stock has, taken out of a stockpile it draws from for them. */
     private static void draw(ServerLevel level, ConcordData data, Settlement s, String dim, VillagerRecord v, BlockPos at, Works.Work work) {
         List<Item> kinds = new java.util.ArrayList<>();
+        List<String> denied = denied(level, data, at);
         for (Map.Entry<String, Long> e : Economy.stock(level, data, s).entrySet()) {
-            if (e.getValue() <= 0) continue;
+            if (e.getValue() <= 0 || denied.contains(e.getKey())) continue;
             Item item = Planting.item(e.getKey());
             if (fits(item, work)) kinds.add(item);
         }
         kinds.sort(java.util.Comparator.comparingDouble((Item i) -> -digs(i)));
         for (Item item : kinds) {
             for (Stockpile sp : Logistics.sources(level, data, s, at, Planting.id(item))) {
-                ItemStack taken = sp.extractOne(item);
+                ItemStack taken = sp.extractOne(item, Toolkits::plain);
                 if (taken.isEmpty()) continue;
                 Economy.drew(level.getServer(), s, taken, taken.getCount(), EconomyData.USE);
                 Tools.Held held = taken(taken, work);

@@ -185,7 +185,7 @@ public final class FarmView {
                     new FarmViewPayload.Care(tenders.getOrDefault(fi, List.of()), Soils.reading(level, all))));
         }
         int wanted = Labour.wanted(level, data, farm);
-        return new FarmViewPayload(farm, Naming.place(level, farm), problem, new FarmViewPayload.Staff(workers, wanted, Labour.staffingLoad(level, data, farm)),
+        return new FarmViewPayload(farm, Naming.place(level, farm), problem, new FarmViewPayload.Staff(workers, wanted, Labour.staffingLoad(level, data, farm), Toolkits.choices(level, data, s, farm)),
                 new FarmViewPayload.Land(rows, fields), Logistics.sharing(level, data, s, farm));
     }
 

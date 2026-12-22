@@ -50,6 +50,7 @@ public class MineScreen extends WorkedScreen {
                     .colour(r -> GREY).right());
 
     private final Table<Worker> workers = staffTable(true);
+    private final Table<dev.concord.network.StaffView.Choice> tools = toolTable();
 
     public MineScreen(MineViewPayload view) {
         super(Component.translatable("block.concord.mine"));
@@ -123,8 +124,9 @@ public class MineScreen extends WorkedScreen {
     @Override
     protected Tab workers() {
         workers.setRows(view.body().staff().workers());
+        tools.setRows(view.body().staff().tools());
         return new Tab("workers", Component.translatable("concord.screen.farm.workers", view.body().staff().workers().size(), view.body().staff().wanted()),
-                table(workers));
+                table(workers), table(tools));
     }
 
     @Override

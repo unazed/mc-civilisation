@@ -47,6 +47,8 @@ public class FarmScreen extends WorkedScreen {
                     .colour(c -> c.seeds() + c.carried() == 0 && c.target() > 0 ? RED : GREY).right()
                     .tip(c -> c.carried() == 0 ? null : List.of(Component.translatable("concord.stock.split", c.seeds(), c.carried()))));
 
+    private final Table<dev.concord.network.StaffView.Choice> tools = toolTable();
+
     private final Table<FarmViewPayload.Worker> workers = new Table<FarmViewPayload.Worker>(FarmViewPayload.Worker::name)
             .empty(Component.translatable("concord.screen.farm.no_workers"))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.admin.col.name"), 70,
@@ -152,6 +154,7 @@ public class FarmScreen extends WorkedScreen {
     protected Tab workers() {
         FarmViewPayload.Staff staff = view.staff();
         workers.setRows(staff.workers());
+        tools.setRows(staff.tools());
         return new Tab("workers", Component.translatable("concord.screen.farm.workers", staff.workers().size(), staff.wanted()),
                 drawn(() -> 10 - GAP + 2, (g, r) -> {
                     Component load = Component.translatable("concord.screen.farm.load", Math.round(staff.load()), Math.round(staff.capacity()));
@@ -160,7 +163,7 @@ public class FarmScreen extends WorkedScreen {
                             Component.translatable("concord.screen.farm.tip.load", Math.round(staff.load()), Math.round(staff.capacity())),
                             Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY)));
                 }),
-                table(workers));
+                table(workers), table(tools));
     }
 
     @Override

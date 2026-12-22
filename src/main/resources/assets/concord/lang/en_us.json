@@ -2541,5 +2541,10 @@
   "concord.screen.col.tool": "Tool",
   "concord.screen.tip.tool": "Their work goes %s× as fast with it. It wears as they work",
   "concord.screen.tip.tool.none": "None in the stockpiles it takes from: they work at the usual rate",
-  "concord.screen.farm.tip.tool": "tool"
+  "concord.screen.farm.tip.tool": "tool",
+  "concord.screen.tools.may": "Tools it may take",
+  "concord.screen.tools.rate": "Rate",
+  "concord.screen.tools.stock": "In stock",
+  "concord.screen.tools.none": "No tools of its sort in the stockpiles it draws from",
+  "concord.screen.tools.tip": "The quickest allowed is taken first. One enchanted or named is never taken"
 }

@@ -154,11 +154,12 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
     }
 
     /** Who works the farm, how many it staffs, and its total load. */
-    public record Staff(List<Worker> workers, int wanted, double load) {
+    public record Staff(List<Worker> workers, int wanted, double load, List<StaffView.Choice> tools) {
         public static final StreamCodec<ByteBuf, Staff> STREAM_CODEC = StreamCodec.composite(
                 Worker.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::workers,
                 ByteBufCodecs.VAR_INT, Staff::wanted,
                 ByteBufCodecs.DOUBLE, Staff::load,
+                StaffView.Choice.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::tools,
                 Staff::new);
 
         public double capacity() {

@@ -334,7 +334,8 @@ public final class Mines {
                 new dev.concord.network.MineViewPayload.Plan(chunk.x, chunk.z, surveyed < 0 ? -1 : Math.max(0, level.getDayTime() - surveyed),
                         new dev.concord.network.MineViewPayload.Target(target, set, one, problem.isEmpty() ? Digging.crew(target, lodes, shares, dayHours()) : 0),
                         !mix.isEmpty()),
-                rows, new dev.concord.network.StaffView.Staff(workers, problem.isEmpty() ? Digging.crew(target, lodes, shares, dayHours()) : 0),
+                rows, new dev.concord.network.StaffView.Staff(workers, problem.isEmpty() ? Digging.crew(target, lodes, shares, dayHours()) : 0,
+                        Toolkits.choices(level, data, s, mine)),
                 known.isPresent() ? Logistics.sharing(level, data, s, mine) : dev.concord.network.FarmViewPayload.Sharing.NONE);
     }
 

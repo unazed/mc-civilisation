@@ -640,7 +640,7 @@ public final class Forests {
         List<StaffView.Worker> workers = new ArrayList<>();
         for (VillagerRecord v : data.villagersOf(s)) if (Shifts.placesOf(data, v).contains(lodge)) workers.add(worker(level, v, lodge));
         return new ForestViewPayload(lodge, Naming.place(level, lodge), new ForestViewPayload.Problem(problem, blocked),
-                new ForestViewPayload.Body(trees, rows, new StaffView.Staff(workers, Forestry.wanted(all.size() - blocked))),
+                new ForestViewPayload.Body(trees, rows, new StaffView.Staff(workers, Forestry.wanted(all.size() - blocked), Toolkits.choices(level, data, s, lodge))),
                 Logistics.sharing(level, data, s, lodge));
     }
 

@@ -41,10 +41,26 @@ public final class StaffView {
                 Worker::new);
     }
 
-    public record Staff(List<Worker> workers, int wanted) {
+    /** A tool a workplace could take: its item, whether it may, how much quicker it makes the work, and how many the stockpiles it draws from hold. */
+    public record Choice(String item, boolean allowed, float speed, long stock) {
+        public static final StreamCodec<ByteBuf, Choice> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Choice::item,
+                ByteBufCodecs.BOOL, Choice::allowed,
+                ByteBufCodecs.FLOAT, Choice::speed,
+                ByteBufCodecs.VAR_LONG, Choice::stock,
+                Choice::new);
+    }
+
+    /** A workplace's workers, how many it wants, and the tools it could take (none: its work has no tools). */
+    public record Staff(List<Worker> workers, int wanted, List<Choice> tools) {
+        public Staff(List<Worker> workers, int wanted) {
+            this(workers, wanted, List.of());
+        }
+
         public static final StreamCodec<ByteBuf, Staff> STREAM_CODEC = StreamCodec.composite(
                 Worker.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::workers,
                 ByteBufCodecs.VAR_INT, Staff::wanted,
+                Choice.STREAM_CODEC.apply(ByteBufCodecs.list()), Staff::tools,
                 Staff::new);
     }
 

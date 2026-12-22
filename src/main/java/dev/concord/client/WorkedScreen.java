@@ -272,6 +272,29 @@ public abstract class WorkedScreen extends KitScreen {
         return t;
     }
 
+    /**
+     * The tools a workplace may take (the owner's yes, 2026-12-22), for under its workers: a tick, the
+     * tool, its rate, how many the stockpiles it draws from hold. Ticked or not is sent at once.
+     */
+    protected Table<StaffView.Choice> toolTable() {
+        return new Table<StaffView.Choice>(StaffView.Choice::item)
+                .unselectable()
+                .empty(Component.translatable("concord.screen.tools.none"))
+                .column(Table.Column.<StaffView.Choice>cells(Component.empty(), 28, c -> dev.concord.client.ui.Cell.toggle(c.allowed(), () -> {
+                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.GroupPayload(pos(), "tools", c.item(), c.allowed() ? "deny" : "allow"));
+                    ClientState.refresh(refreshKey(), pos());
+                })))
+                .column(Table.Column.<StaffView.Choice>cells(Component.translatable("concord.screen.tools.may"), 0, c -> {
+                    net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(
+                            net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(c.item())));
+                    return dev.concord.client.ui.Cell.item(stack, stack.getHoverName().getString(), c.allowed() ? WHITE : DIM);
+                }).tip(c -> List.of(Component.translatable("concord.screen.tools.tip").withColor(GREY))))
+                .column(new Table.Column<StaffView.Choice>(Component.translatable("concord.screen.tools.rate"), 44,
+                        c -> String.format(java.util.Locale.ROOT, "%.2f×", c.speed()).replace("0×", "×")).colour(c -> c.allowed() ? GREY : DIM).right())
+                .column(new Table.Column<StaffView.Choice>(Component.translatable("concord.screen.tools.stock"), 56,
+                        c -> String.valueOf(c.stock())).colour(c -> !c.allowed() ? DIM : c.stock() == 0 ? AMBER : GREY).right());
+    }
+
     /** "Copper Pick 62%", or a dash. */
     public static String toolText(StaffView.Tool tool) {
         if (tool.none()) return "—";

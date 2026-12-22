@@ -387,13 +387,14 @@ public final class Stockpile {
         return false;
     }
 
-    /** Takes one of an item whatever it carries (a tool, worn or new): out of the free containers first. */
-    public ItemStack extractOne(net.minecraft.world.item.Item item) {
+    /** Takes one of an item whatever it carries (a tool, worn or new) that passes: out of the free containers first. */
+    public ItemStack extractOne(net.minecraft.world.item.Item item, java.util.function.Predicate<ItemStack> passes) {
         for (int pass = 0; pass < 2; pass++) {
             for (Slot s : slots) {
                 if (s.free() != (pass == 0)) continue;
                 for (int i = s.handler.getSlots() - 1; i >= 0; i--) {
-                    if (!s.handler.getStackInSlot(i).is(item)) continue;
+                    ItemStack in = s.handler.getStackInSlot(i);
+                    if (!in.is(item) || !passes.test(in)) continue;
                     ItemStack got = s.handler.extractItem(i, 1, false);
                     if (!got.isEmpty()) return got;
                 }

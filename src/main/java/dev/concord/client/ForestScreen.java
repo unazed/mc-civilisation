@@ -40,6 +40,7 @@ public class ForestScreen extends WorkedScreen {
                             : t.coppiced() ? "concord.screen.forest.tip.coppice" : "concord.screen.forest.tip.fell").withColor(GREY))));
 
     private final Table<Worker> workers = staffTable(true);
+    private final Table<dev.concord.network.StaffView.Choice> tools = toolTable();
 
     private final Table<Stands> stands = new Table<Stands>(Stands::sapling)
             .unselectable()
@@ -114,8 +115,9 @@ public class ForestScreen extends WorkedScreen {
     @Override
     protected Tab workers() {
         workers.setRows(view.body().staff().workers());
+        tools.setRows(view.body().staff().tools());
         return new Tab("workers", Component.translatable("concord.screen.forest.workers", view.body().staff().workers().size(), view.body().staff().wanted()),
-                table(workers));
+                table(workers), table(tools));
     }
 
     @Override
