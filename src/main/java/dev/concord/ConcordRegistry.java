@@ -650,7 +650,6 @@ public final class ConcordRegistry {
     public static final DeferredItem<Item> PIG_IRON = ITEMS.register("pig_iron", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> WROUGHT_IRON = ITEMS.register("wrought_iron", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> LEAD_INGOT = ITEMS.register("lead_ingot", () -> new Item(new Item.Properties()));
-    public static final DeferredItem<Item> COPPER_INGOT = ITEMS.register("copper_ingot", () -> new Item(new Item.Properties()));
     public static final DeferredItem<BlockItem> PIPE_PORT_ITEM = ITEMS.registerSimpleBlockItem("pipe_port", PIPE_PORT);
     public static final DeferredItem<BlockItem> TANK_ITEM = ITEMS.registerSimpleBlockItem("tank", TANK);
     public static final DeferredItem<BlockItem> INTAKE_ITEM = ITEMS.registerSimpleBlockItem("intake", INTAKE);
@@ -913,7 +912,6 @@ public final class ConcordRegistry {
                         out.accept(PIG_IRON);
                         out.accept(WROUGHT_IRON);
                         out.accept(LEAD_INGOT);
-                        out.accept(COPPER_INGOT);
                         out.accept(PITCH);
                         out.accept(BARREL);
                         FULL_BARRELS.values().forEach(out::accept);

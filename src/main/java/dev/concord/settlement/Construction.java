@@ -92,11 +92,10 @@ public final class Construction {
             new Recipe("concord:flue_port", List.of(new Cost("minecraft:bricks", 2))),
             new Recipe("concord:blower", List.of(new Cost("#minecraft:planks", 4), new Cost("minecraft:leather", 3), new Cost("minecraft:iron_ingot", 1))),
             new Recipe("concord:pipe_reducer", 2, List.of(new Cost("concord:wrought_iron", 1))),
-            // Stand-ins until the works that make them exist (a blast furnace, puddling, lead and copper smelting).
+            // Stand-ins until the works that make them exist (a blast furnace, puddling, lead smelting).
             new Recipe("concord:pig_iron", List.of(new Cost("minecraft:iron_ingot", 1))),
             new Recipe("concord:wrought_iron", List.of(new Cost("minecraft:iron_ingot", 1))),
             new Recipe("concord:lead_ingot", List.of(new Cost("concord:galena", 2))),
-            new Recipe("concord:copper_ingot", List.of(new Cost("minecraft:copper_ingot", 1))),
             new Recipe("concord:pipe_port", List.of(new Cost("minecraft:stone", 2), new Cost("minecraft:iron_ingot", 1))),
             new Recipe("concord:tank", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:iron_ingot", 2))),
             new Recipe("concord:intake", List.of(new Cost("minecraft:iron_bars", 2), new Cost("minecraft:iron_ingot", 2))),
@@ -207,7 +206,7 @@ public final class Construction {
             "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery", "concord:washing_table"),
             "heat", List.of("concord:firebox", "concord:gas_burner", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),
-            "metals", List.of("concord:pig_iron", "concord:wrought_iron", "concord:lead_ingot", "concord:copper_ingot"),
+            "metals", List.of("concord:pig_iron", "concord:wrought_iron", "concord:lead_ingot"),
             "water", List.of("concord:pipe_port", "concord:tank",
                     "concord:intake", "concord:pump", "concord:check_valve", "concord:stop_valve", "concord:barrel", "concord:barrel_stand", "concord:solar_still", "concord:gasholder", "concord:well", "concord:channel", "concord:pressure_gauge"),
             "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve", "concord:blowdown_valve",

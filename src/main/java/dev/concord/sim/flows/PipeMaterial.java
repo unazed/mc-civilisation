@@ -24,7 +24,7 @@ public enum PipeMaterial {
     /** Cast iron, poured in lengths: wide, cheap for its size, rough, brittle; mains for water and gas. */
     CAST_IRON("cast_iron", "cast_iron_pipe", "concord:pig_iron", 3.0e6, 0.006, 0.04, 7200, 2.6e-4, Double.POSITIVE_INFINITY, 80, 100, 150, 200, 300),
     /** Copper tube, drawn: thin, smooth and dear; its joints are soldered, which is what the heat finds first. */
-    COPPER("copper", "copper_pipe", "concord:copper_ingot", 1.2e7, 0.001, 0.02, 8940, 1.5e-6, 673.15, 15, 25, 40, 50);
+    COPPER("copper", "copper_pipe", "minecraft:copper_ingot", 1.2e7, 0.001, 0.02, 8940, 1.5e-6, 673.15, 15, 25, 40, 50);
 
     /** An ingot's metal (kg): about a litre of iron. */
     public static final double INGOT = 8;

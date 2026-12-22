@@ -384,8 +384,8 @@ changed into `src/main/resources/assets/concord/textures`.
   every liquid pipe's blockstate, models, loot, tags and names from `sim/flows/PipeMaterial`, the
   reducer's, and the textures: `block/pipe_<material>.png` (a plain noisy metal from a five-step ramp:
   wrought iron the boiler's blue plate, cast iron near black, lead a dull blue-grey, copper; a bored log
-  wears vanilla's oak log) and the four metals' icons (`item/pig_iron`, `wrought_iron`, `lead_ingot`,
-  `copper_ingot`: one bar from a pixel map, lit top left, a ramp each). Plain on purpose: placeholders
+  wears vanilla's oak log) and the three metals' icons (`item/pig_iron`, `wrought_iron`, `lead_ingot`;
+  copper pipe is made of the game's own ingot, smelted in the shaft furnace: one bar from a pixel map, lit top left, a ramp each). Plain on purpose: placeholders
   a step up from the copper block the pipes wore.
 - `tools/textures/wrench.py`: the wrench's icon, a plain iron spanner (a placeholder: drawn from a pixel map).
 - `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
