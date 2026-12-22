@@ -69,6 +69,14 @@ class LoreTest {
     }
 
     @Test
+    void rawComesFreeWithTheFirstLetterOfTheOre() {
+        assertEquals(0, Lore.readable("Raw Hematite", 0.1));
+        assertEquals(5, Lore.readable("Raw Hematite", 0.125));
+        assertEquals(8, Lore.readable("Raw Hematite", 0.5));
+        assertEquals(12, Lore.readable("Raw Hematite", 1));
+    }
+
+    @Test
     void aSpaceGoesWithTheLetterBeforeIt() {
         // 14 letters; 10 of them is "Bituminous" and the space after it.
         assertEquals(11, Lore.readable("Bituminous Coal", 10 / 14.0));

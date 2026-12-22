@@ -62,13 +62,20 @@ public final class Lore {
         return finished;
     }
 
+    private static final String RAW = "Raw ";
+
     /**
      * How many of a name's characters can be read at this fraction, counted from its start: its
      * letters come one at a time, and spaces go with the letter before them. The whole name at 1,
-     * none of it under 0.
+     * none of it under 0. A metal ore's "Raw" says nothing of which it is, so it comes free with the
+     * first letter after it.
      */
     public static int readable(String name, double fraction) {
         if (fraction >= 1) return name.length();
+        if (name.startsWith(RAW)) {
+            int rest = readable(name.substring(RAW.length()), fraction);
+            return rest == 0 ? 0 : RAW.length() + rest;
+        }
         int letters = 0;
         for (int i = 0; i < name.length(); i++) if (name.charAt(i) != ' ') letters++;
         int show = fraction <= 0 ? 0 : (int) Math.floor(letters * fraction + 1e-9);
