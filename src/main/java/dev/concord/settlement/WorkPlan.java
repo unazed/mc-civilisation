@@ -78,6 +78,8 @@ public abstract class WorkPlan {
     private boolean carting;
     /** Where they were last on shift, until they've taken a load from its store on leaving (null: not since). */
     private BlockPos leftWork;
+    /** The workplace whose store a load is being taken from. */
+    private BlockPos cartedFrom;
     /** What they're waiting for when there's nothing to do (a status; null: just waiting), and whether a duty said so this pick. */
     private String waiting;
     private boolean blocked;
@@ -531,7 +533,8 @@ public abstract class WorkPlan {
         } else if (step == Step.STORE) {
             putAway(t);
         } else if (step == Step.CART) {
-            hands.carry(Stores.take(level, target.key(), hands.room()));
+            BlockPos of = t.here() != null ? t.here() : cartedFrom;
+            hands.carry(Stores.take(level, target.key(), hands.room(), of == null ? x -> true : Stores.going(level, data, of)));
             carting = hands.carriedCount() > 0;
             if (carting) hands.gesture();
         } else {
@@ -636,13 +639,19 @@ public abstract class WorkPlan {
         }
     }
 
-    /** To the first of a workplace's out stores holding at least so many items, to take a load from it. */
+    /** To the first of a workplace's out stores holding at least so many items to send on (or full up, with any), to take a load from it. */
     private boolean cart(Turn t, BlockPos work, int atLeast) {
-        for (BlockPos store : Stores.out(t.level(), t.data(), work)) {
-            if (skipped(t.level(), store) || Stores.held(t.level(), store) < atLeast) continue;
+        List<BlockPos> stores = Stores.out(t.level(), t.data(), work);
+        if (stores.isEmpty()) return false;
+        Predicate<ItemStack> going = Stores.going(t.level(), t.data(), work);
+        for (BlockPos store : stores) {
+            if (skipped(t.level(), store)) continue;
+            int held = Stores.held(t.level(), store, going);
+            if (held <= 0 || held < atLeast && !Stores.crowded(t.level(), store)) continue;
             Access.Destination by = Stores.by(t.level(), store);
             if (by == null) continue;
             target = by;
+            cartedFrom = work;
             return go(Step.CART);
         }
         return false;
@@ -651,7 +660,9 @@ public abstract class WorkPlan {
     /** Off shift with a load to take from the store of the workplace they've just left: so a villager with empty hands is still asked. */
     public boolean leaving(ServerLevel level, ConcordData data) {
         if (leftWork == null) return false;
-        for (BlockPos store : Stores.out(level, data, leftWork)) if (Stores.held(level, store) > 0) return true;
+        List<BlockPos> stores = Stores.out(level, data, leftWork);
+        Predicate<ItemStack> going = stores.isEmpty() ? null : Stores.going(level, data, leftWork);
+        for (BlockPos store : stores) if (Stores.held(level, store, going) > 0) return true;
         leftWork = null;
         return false;
     }

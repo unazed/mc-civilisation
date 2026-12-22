@@ -13,17 +13,20 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * A structure's own stores (the owner's design, 2026-12-13): containers in its range (a chest, a
  * barrel: anything that holds items) marked with the marking tool, for a kind that can have them
  * ({@link KindRules#stores}). An out store is where its workers put what they've made instead of
  * walking each load to a stockpile; they cart it on a load at a time once it holds a load, and one
- * more as they leave work (settlement/WorkPlan: the same for every job). What's in a store isn't the
+ * more as they leave work (settlement/WorkPlan: the same for every job). A workshop's is where it
+ * keeps materials too ({@link Freight#uses}): those stay, and are fetched before any stockpile's. What's in a store isn't the
  * settlement's stock until it's carted. Nothing here is a screen: a store is an ordinary container.
  */
 public final class Stores {
@@ -42,8 +45,9 @@ public final class Stores {
         return open(level, pos) != null;
     }
 
-    /** Whether a place is where a structure's store may stand: in its range, on its claim. */
+    /** Whether a place is where a structure's store may stand: in its range, on its claim; a workshop's, in its working space or lining it. */
     public static boolean within(ServerLevel level, BlockPos controller, BlockPos pos) {
+        if (Workshops.isWorkshop(level, controller)) return Workshops.about(level, controller).contains(RoomScanner.pack(pos.getX(), pos.getY(), pos.getZ()));
         return Farms.range(controller).contains(pos.getX(), pos.getY(), pos.getZ()) && Farms.claim(level, controller).test(ChunkPos.asLong(pos));
     }
 
@@ -62,10 +66,46 @@ public final class Stores {
 
     /** How many items a store holds. */
     public static int held(Level level, BlockPos store) {
+        return held(level, store, x -> true);
+    }
+
+    /** How many items of those that pass a store holds. */
+    public static int held(Level level, BlockPos store, Predicate<ItemStack> which) {
         IItemHandler h = open(level, store);
         int n = 0;
-        if (h != null) for (int i = 0; i < h.getSlots(); i++) n += h.getStackInSlot(i).getCount();
+        if (h != null) for (int i = 0; i < h.getSlots(); i++) {
+            ItemStack in = h.getStackInSlot(i);
+            if (!in.isEmpty() && which.test(in)) n += in.getCount();
+        }
         return n;
+    }
+
+    /** Whether every slot of a store has something in it (27 pickaxes fill a barrel long before they're a load). */
+    public static boolean crowded(Level level, BlockPos store) {
+        IItemHandler h = open(level, store);
+        if (h == null) return false;
+        for (int i = 0; i < h.getSlots(); i++) if (h.getStackInSlot(i).isEmpty()) return false;
+        return true;
+    }
+
+    /** What a structure's stores hold together, by item id. */
+    public static Map<String, Long> contents(ServerLevel level, ConcordData data, BlockPos controller) {
+        Map<String, Long> out = new HashMap<>();
+        for (BlockPos store : out(level, data, controller)) {
+            IItemHandler h = open(level, store);
+            for (int i = 0; i < h.getSlots(); i++) {
+                ItemStack in = h.getStackInSlot(i);
+                if (!in.isEmpty()) out.merge(Planting.id(in.getItem()), (long) in.getCount(), Long::sum);
+            }
+        }
+        return out;
+    }
+
+    /** What in a structure's stores is carted on: all but what it uses itself. */
+    public static Predicate<ItemStack> going(ServerLevel level, ConcordData data, BlockPos controller) {
+        Freight freight = Freight.at(level, controller);
+        Map<String, Boolean> asked = new HashMap<>();
+        return in -> !asked.computeIfAbsent(Planting.id(in.getItem()), id -> freight.uses(level, data, controller, id));
     }
 
     /** How many of a stack a store has room for. */
@@ -80,12 +120,14 @@ public final class Stores {
         return h == null ? stack : ItemHandlerHelper.insertItemStacked(h, stack, false);
     }
 
-    /** Takes up to so many items out, whatever they are. */
-    public static List<ItemStack> take(Level level, BlockPos store, int most) {
+    /** Takes up to so many items out, of those that pass. */
+    public static List<ItemStack> take(Level level, BlockPos store, int most, Predicate<ItemStack> which) {
         IItemHandler h = open(level, store);
         List<ItemStack> out = new ArrayList<>();
         if (h == null) return out;
         for (int i = 0; i < h.getSlots() && most > 0; i++) {
+            ItemStack in = h.getStackInSlot(i);
+            if (in.isEmpty() || !which.test(in)) continue;
             ItemStack got = h.extractItem(i, most, false);
             if (got.isEmpty()) continue;
             most -= got.getCount();

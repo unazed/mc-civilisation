@@ -64,12 +64,18 @@ public final class Workshops {
         return List.copyOf(found);
     }
 
-    /** The machines of the workshop at pos: in its working space or lining it. */
-    public static List<BlockPos> machines(ServerLevel level, BlockPos controller) {
+    /** Where what belongs to a workshop stands: its working space and what lines it. */
+    static java.util.Set<Long> about(ServerLevel level, BlockPos controller) {
         var space = working(level, controller);
-        List<BlockPos> out = new ArrayList<>();
         java.util.Set<Long> look = new java.util.HashSet<>(space);
         look.addAll(RoomBoxes.lining(space));
+        return look;
+    }
+
+    /** The machines of the workshop at pos: in its working space or lining it. */
+    public static List<BlockPos> machines(ServerLevel level, BlockPos controller) {
+        List<BlockPos> out = new ArrayList<>();
+        java.util.Set<Long> look = about(level, controller);
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (long c : look) {
             p.set(RoomScanner.unpackX(c), RoomScanner.unpackY(c), RoomScanner.unpackZ(c));
@@ -142,7 +148,7 @@ public final class Workshops {
                 dev.concord.structure.Machine at = dev.concord.structure.Machine.at(level, pos);
                 Map<String, Integer> held = at == null ? Map.of() : at.holds();
                 Map<String, Long> counts = data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(controller))
-                        .map(s -> Economy.stock(level, data, s)).orElse(Map.of());
+                        .map(s -> onHand(level, data, s, controller)).orElse(Map.of());
                 rs = dev.concord.compat.Kitchen.fitted(rs, item -> held.getOrDefault(item, 0) + counts.getOrDefault(item, 0L), held);
             }
             if (rs.stream().anyMatch(r -> r.effort().kind() == Recipe.Kind.BURN)) {
@@ -295,8 +301,22 @@ public final class Workshops {
         return Groups.pick(level, data, controller, group, m -> stored(level, data, s, controller, m) > 0);
     }
 
-    /** How many of an item the stockpiles a workshop draws from hold. */
+    /** What there is for a workshop to go by: the settlement's stock, and what's in the workshop's own stores (which isn't stock). */
+    private static Map<String, Long> onHand(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
+        Map<String, Long> stock = Economy.stock(level, data, s), own = Stores.contents(level, data, controller);
+        if (own.isEmpty()) return stock;
+        Map<String, Long> out = new java.util.HashMap<>(stock);
+        own.forEach((item, n) -> out.merge(item, n, Long::sum));
+        return out;
+    }
+
+    /** How many of an item its workers can fetch: from its own stores, and the stockpiles it draws from. */
     public static long stored(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String item) {
+        return Stores.contents(level, data, controller).getOrDefault(item, 0L) + piled(level, data, s, controller, item);
+    }
+
+    /** How many of an item the stockpiles a workshop draws from hold. */
+    static long piled(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String item) {
         long n = 0;
         for (Stockpile sp : Logistics.sources(level, data, s, controller, item)) {
             for (var en : sp.view().entries()) if (Planting.id(en.item().getItem()).equals(item)) n += en.count();
@@ -311,7 +331,7 @@ public final class Workshops {
         var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller));
         List<BlockPos> at = machines(level, controller);
         java.util.Set<String> stock = new java.util.HashSet<>();
-        if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((k, v) -> {
+        if (s.isPresent()) onHand(level, data, s.get(), controller).forEach((k, v) -> {
             if (v > 0) stock.add(k);
         });
         markGroups(level, data, controller, stock);
@@ -381,7 +401,7 @@ public final class Workshops {
             }
         }
         // For each thing it gives: what the settlement has of it, how many it's set to keep (-1: no limit), and whether that's enough.
-        Map<String, Long> counts = s.map(x -> Economy.stock(level, data, x)).orElse(Map.of());
+        Map<String, Long> counts = s.map(x -> onHand(level, data, x, controller)).orElse(Map.of());
         Map<String, Integer> keeps = data.keeps(dim, controller);
         java.util.function.Function<String, List<Float>> kept = item -> List.of((float) counts.getOrDefault(item, 0L),
                 (float) keeps.getOrDefault(item, -1), keeps.containsKey(item) && counts.getOrDefault(item, 0L) >= keeps.get(item) ? 1f : 0f);
@@ -808,7 +828,7 @@ public final class Workshops {
         Map<String, Integer> keeps = data.keeps(dim, controller);
         if (keeps.isEmpty()) return java.util.Set.of();
         Map<String, Long> counts = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller))
-                .map(s -> Economy.stock(level, data, s)).orElse(Map.of());
+                .map(s -> onHand(level, data, s, controller)).orElse(Map.of());
         java.util.Set<String> out = new java.util.HashSet<>();
         keeps.forEach((item, n) -> {
             if (counts.getOrDefault(item, 0L) >= n) out.add(item);
@@ -864,7 +884,7 @@ public final class Workshops {
         var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller));
         List<BlockPos> at = machines(level, controller);
         java.util.Set<String> stock = new java.util.HashSet<>();
-        if (s.isPresent()) Economy.stock(level, data, s.get()).forEach((item, n) -> {
+        if (s.isPresent()) onHand(level, data, s.get(), controller).forEach((item, n) -> {
             if (n > 0) stock.add(item);
         });
         markGroups(level, data, controller, stock);
@@ -1065,6 +1085,12 @@ public final class Workshops {
         @Override
         public boolean holds() {
             return true;
+        }
+
+        /** Its imports stay in its own store till they're used. */
+        @Override
+        public boolean uses(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at, String item) {
+            return importOf(level, data, at, item) != null;
         }
 
         @Override

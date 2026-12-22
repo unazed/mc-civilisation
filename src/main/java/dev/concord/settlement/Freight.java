@@ -71,6 +71,11 @@ public interface Freight {
         return null;
     }
 
+    /** Whether something in one of its own stores stays there to be used (a workshop's materials) rather than being carted on. */
+    default boolean uses(ServerLevel level, ConcordData data, BlockPos at, String item) {
+        return false;
+    }
+
     // ---- what it plants, kept for itself where structures supply themselves (a farm's seed, a lodge's sapling) ----
 
     default boolean sows() {

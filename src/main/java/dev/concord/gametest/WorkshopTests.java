@@ -4,6 +4,7 @@ import dev.concord.Concord;
 import dev.concord.ConcordRegistry;
 import dev.concord.block.QuernBlockEntity;
 import dev.concord.data.VillagerRecord;
+import dev.concord.settlement.Stores;
 import dev.concord.settlement.Workshops;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -325,6 +326,46 @@ public final class WorkshopTests {
             return done ? null : "forge " + forge.holds() + ", anvil " + on.holds() + ", stocked iron " + y.stocked(ConcordRegistry.WROUGHT_IRON.get())
                     + ", billets " + y.stocked(ConcordRegistry.COPPER_BILLET.get()) + ", holds " + y.hands(w.v()).carried() + ", status " + Workshops.status(w.v().id());
         }));
+    }
+
+    // ---- its own store ----
+
+    /**
+     * A barrel in the workshop is its store, eight wheat in it and none in the stockpile: they're milled
+     * from there and the flour is put there, under a load. With wheat stocked, some is kept in the
+     * barrel for the quern (and stays), and the flour is carted on to the stockpile once it's a load.
+     */
+    private static void ownStore(GameTestHelper helper, boolean bodies, String name) {
+        Shop w = shop(helper, bodies, name, 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos at = new BlockPos(12, 0, 3), barrel = y.abs(at);
+        helper.setBlock(at, Blocks.BARREL);
+        y.data.setStore(y.dim, y.abs(SHOP), barrel, Stores.OUT);
+        Workshops.changed();
+        net.minecraft.world.item.Item flour = ConcordRegistry.FLOUR.get();
+        helper.assertTrue(Stores.within(y.level, y.abs(SHOP), barrel), "the barrel isn't in the workshop");
+        Stores.put(y.level, barrel, new net.minecraft.world.item.ItemStack(Items.WHEAT, 8));
+        java.util.function.Supplier<String> state = () -> w.state() + ", barrel " + Stores.contents(y.level, y.data, y.abs(SHOP));
+        y.run(until("milled out of the barrel and back into it", 2000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            return Stores.held(y.level, barrel, i -> i.is(flour)) == 8 && y.stocked(flour) == 0 ? null : state.get();
+        }).then(() -> y.stock(Items.WHEAT, 240)), until("wheat kept by, flour carted on", 5000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            return Stores.held(y.level, barrel, i -> i.is(Items.WHEAT)) >= 8 && y.stocked(flour) >= 64 ? null : state.get();
+        }).then(() -> y.log("own store: %s", state.get())));
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_store_body", timeoutTicks = 7200)
+    public static void aWorkshopKeepsMaterialsAndGoodsInItsBarrelWithABody(GameTestHelper helper) {
+        ownStore(helper, true, "shop store, body");
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_store_unseen", timeoutTicks = 7200)
+    public static void aWorkshopKeepsMaterialsAndGoodsInItsBarrelWithoutABody(GameTestHelper helper) {
+        ownStore(helper, false, "shop store, unseen");
     }
 
     // ---- water by the pail ----

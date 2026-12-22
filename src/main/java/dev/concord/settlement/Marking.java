@@ -160,8 +160,15 @@ public final class Marking {
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
         boolean was = data.stores(dim, controller).containsKey(clicked.asLong());
+        if (!was && Workshops.isWorkshop(level, controller)) {
+            if (Workshops.machines(level, controller).contains(clicked)) return false; // an oven holds items too: it's one of its machines
+            if (Barrels.stockpileOf(level, clicked) != null) {
+                player.displayClientMessage(Component.translatable("concord.mark.store.stockpile", what), true);
+                return true;
+            }
+        }
         data.setStore(dim, controller, clicked, was ? null : Stores.OUT);
-        player.displayClientMessage(Component.translatable(was ? "concord.mark.store.none" : "concord.mark.store.out", what, whose), true);
+        player.displayClientMessage(Component.translatable(was ? "concord.mark.store.none" : Workshops.isWorkshop(level, controller) ? "concord.mark.store.both" : "concord.mark.store.out", what, whose), true);
         return true;
     }
 

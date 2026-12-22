@@ -46,7 +46,7 @@ public record KindRules(Freight freight, Crew crew, Standing standing, Marks mar
             Map.entry(StructureKinds.LIBRARY, new KindRules(Freight.NONE, null, Buildings.LIBRARY, Marks.ROOM, null)),
             Map.entry(StructureKinds.FARM, new KindRules(Farms.FREIGHT, Crew.FARM, Buildings.FARM, Marks.GROUND, null, true)),
             Map.entry(StructureKinds.MINE, new KindRules(Mines.FREIGHT, Crew.MINE, Buildings.MINE, Marks.NONE, null)),
-            Map.entry(StructureKinds.WORKSHOP, new KindRules(Workshops.FREIGHT, Crew.WORKSHOP, Buildings.WORKSHOP, Marks.ROOM, null)),
+            Map.entry(StructureKinds.WORKSHOP, new KindRules(Workshops.FREIGHT, Crew.WORKSHOP, Buildings.WORKSHOP, Marks.ROOM, null, true)),
             Map.entry(StructureKinds.LODGE, new KindRules(Forests.FREIGHT, Crew.LODGE, Buildings.LODGE, Marks.GROUND, null, true)),
             Map.entry(StructureKinds.CLAMP, new KindRules(Clamps.FREIGHT, Crew.ONE, Buildings.CLAMP, Marks.NONE, Clamps.CHARGE)),
             Map.entry(StructureKinds.KILN, new KindRules(Kilns.FREIGHT, Crew.ONE, Buildings.KILN, Marks.NONE, Kilns.CHARGE)),

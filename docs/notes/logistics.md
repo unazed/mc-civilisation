@@ -83,9 +83,16 @@ The owner's design (2026-12-13), the first part of it built. A structure is a bu
 its work, an out store; below a low mark it fetches, above a high mark it carts, else it works. The
 rule is `WorkPlan`'s, once, for every job: no job's picker knows of it.
 
-- A kind that can have stores says so (`KindRules.stores`: a farm, a lodge). A monolith (kiln, clamp,
-  oven, still) has none: its charge is inside it. Still to come: a mine's, a workshop's containers
-  as scratch space, and in stores (seed kept on site).
+- A kind that can have stores says so (`KindRules.stores`: a farm, a lodge, a workshop). A monolith (kiln, clamp,
+  oven, still) has none: its charge is inside it. Still to come: a mine's, and seed kept on site.
+- **A workshop's** is both parts in one container (the owner's ask, 2026-12-22), marked in its working
+  space or lining it (not one of its machines, nor a stockpile's container). What it uses
+  (`Freight.uses`: its imports) stays in it and is never carted; the rest is goods, carted as below.
+  A fetch goes there before any stockpile. It's topped up two ways (`WorkshopWork`): a fetch from a
+  stockpile brings a load if there's room in their hands (`spare`), and a worker with nothing on
+  the board brings some of what's under half a load (`stockUp`). To a load of each material, and
+  never over half of what the stockpiles have. What's in it counts for the workshop's flow, its
+  Keep and its screen's "in stock" (`Workshops.onHand`), nobody else's.
 - **Marking**: the bound marking tool on a container (anything holding items: `Stores.container`) in
   the structure's range and on its claim makes it the out store, or stops it being one, at once
   (`Marking.store`; not part of the draft; mid-box the click is a corner as ever). Kept in
@@ -95,7 +102,7 @@ rule is `WorkPlan`'s, once, for every job: no job's picker knows of it.
   on (`Logistics.sending`: what a haul planned now would carry off, so not seed it keeps; and where
   farms don't sow from their own harvest, not what it plants, which has to reach a stockpile to be
   sown from: so without the Logistics research a farmer still walks the seed in).
-- **Carting** (`Step.CART`): on shift with empty hands and a store holding a load (`Carrier.limit`),
+- **Carting** (`Step.CART`): on shift with empty hands and a store holding a load (`Carrier.limit`) or with no slot free,
   they take a load and haul it by the structure's rules before anything else. And on leaving work
   (off shift, hands empty, once) one load of whatever's there goes with them (`WorkPlan.leaving`
   is how a villager with no body and no load is still asked).

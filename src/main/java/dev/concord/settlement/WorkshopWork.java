@@ -19,7 +19,6 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,15 +34,19 @@ import java.util.Set;
  * haul's end isn't followed by a breather: outputs come off the machines all shift.
  */
 public final class WorkshopWork extends WorkPlan {
-    /** What a task has them doing at its target: turning a machine, taking from one, at a stockpile or tank, putting into one. */
-    private enum Stage { WORK, TAKE, FETCH, PUT }
+    /** What a task has them doing at its target: turning a machine, taking from one, at a stockpile or tank, putting into one, stocking the workshop's own store. */
+    private enum Stage { WORK, TAKE, FETCH, PUT, STOCK }
 
     /** A task under way goes on; what's in hand otherwise leaves by the workshop's rules; then the board's most pressing task. */
     private final List<Duty> duties = List.of(
             duty(t -> said(), this::carryOn, this::doTask),
             HAUL,
             stopIf(t -> t.carrying() ? QUIETLY : null),
-            duty(t -> said(), this::fromBoard, this::doTask));
+            duty(t -> said(), this::fromBoard, this::doTask),
+            duty(t -> said(), this::stockUp, this::doTask));
+
+    /** The least worth a walk to bring to the workshop's own store. */
+    private static final int WORTH = 8;
 
     private Stage stage;
     private Tasks.Task task;
@@ -52,6 +55,8 @@ public final class WorkshopWork extends WorkPlan {
     private BlockPos shop;
     private final ArrayDeque<Fetch> fetches = new ArrayDeque<>();
     private int swings;
+    /** The workshop's own store materials are being brought to, or null. */
+    private BlockPos stocking;
     /** A water task's tank, and the water in the pail: as warm as the tank's, carrying what it did. */
     private BlockPos tank;
     private dev.concord.sim.flows.Parcel pail = dev.concord.sim.flows.Parcel.none("water");
@@ -92,6 +97,7 @@ public final class WorkshopWork extends WorkPlan {
     @Override
     public void keep(ServerLevel level, VillagerRecord v) {
         if (task != null && shop != null) Workshops.claim(level, shop, v.id(), Tasks.claims(task));
+        else if (stocking != null && shop != null) Workshops.claim(level, shop, v.id(), List.of("stock|" + moving));
     }
 
     @Override
@@ -104,6 +110,7 @@ public final class WorkshopWork extends WorkPlan {
     protected void drop(VillagerRecord v) {
         if (shop != null) Workshops.release(shop, v.id());
         task = null;
+        stocking = null;
         fetches.clear();
         tank = null;
         pail = dev.concord.sim.flows.Parcel.none("water"); // a pail set down is spilt
@@ -147,6 +154,10 @@ public final class WorkshopWork extends WorkPlan {
             else if ((task.kind() == Tasks.Kind.FETCH || task.kind() == Tasks.Kind.MOVE) && moving != null && holding(t.hands(), moving) > 0) {
                 on = at(Stage.PUT, Workshops.stand(t.level(), shop, pos(task.to())));
             }
+        }
+        if (stocking != null) {
+            if (!fetches.isEmpty()) on = at(Stage.FETCH, fetches.peek().at());
+            else if (holding(t.hands(), moving) > 0) on = at(Stage.STOCK, Stores.by(t.level(), stocking));
         }
         if (on == null) drop(t.v());
         return on;
@@ -208,6 +219,78 @@ public final class WorkshopWork extends WorkPlan {
         return null;
     }
 
+    /**
+     * With nothing on the board, and a store of the workshop's own: a load of the material it's lowest
+     * on (under half a load) brought to it, and never over half of what the stockpiles have, since
+     * what's in it is nobody else's to use.
+     */
+    private Access.Destination stockUp(Turn t) {
+        ServerLevel level = t.level();
+        BlockPos house = t.here();
+        List<BlockPos> stores = Stores.out(level, t.data(), house);
+        if (stores.isEmpty()) return null;
+        Workshops.Plan plan = Workshops.plan(level, house);
+        Set<String> others = Workshops.claimedByOthers(level, house, t.v().id());
+        Map<String, Long> have = Stores.contents(level, t.data(), house);
+        int load = Workshops.carryLimit();
+        List<String> wants = new ArrayList<>();
+        for (var e : plan.flow().edges()) {
+            if (!e.from().startsWith("in:") || plan.enough().contains(e.to())) continue;
+            String item = Groups.isGroup(e.item()) ? Workshops.toFetch(level, t.data(), t.s(), house, e.item()) : e.item();
+            if (item == null || wants.contains(item) || others.contains("stock|" + item) || have.getOrDefault(item, 0L) >= load / 2) continue;
+            wants.add(item);
+        }
+        wants.sort(java.util.Comparator.comparingLong(i -> have.getOrDefault(i, 0L)));
+        for (String item : wants) {
+            int want = (int) Math.min(Math.min(load - have.getOrDefault(item, 0L), handsFree(t.hands())),
+                    Workshops.piled(level, t.data(), t.s(), house, item) / 2);
+            for (BlockPos store : stores) {
+                int n = skipped(level, store) || want < WORTH ? 0 : Math.min(want, Stores.room(level, store, new ItemStack(item(item), want)));
+                if (n < WORTH || Stores.by(level, store) == null) continue;
+                fetches.clear();
+                fromStockpiles(level, t.data(), t.s(), house, item, n);
+                if (fetches.isEmpty()) continue;
+                moving = item;
+                stocking = store;
+                Workshops.claim(level, house, t.v().id(), List.of("stock|" + item));
+                return at(Stage.FETCH, fetches.peek().at());
+            }
+        }
+        return null;
+    }
+
+    /**
+     * On a walk to a stockpile for so many anyway: how many more to bring in hands with that much room,
+     * for the workshop's own store (what the machine doesn't take is put there, as anything in hand is).
+     * By the same measure as {@link #stockUp}.
+     */
+    private int spare(ServerLevel level, ConcordData data, Settlement s, BlockPos house, String item, int wanted, int free) {
+        long held = Stores.contents(level, data, house).getOrDefault(item, 0L);
+        int n = (int) Math.min(Math.min(free, Workshops.carryLimit() - held), Workshops.piled(level, data, s, house, item) / 2 - wanted);
+        if (n < WORTH) return 0;
+        for (BlockPos store : Stores.out(level, data, house)) {
+            if (!skipped(level, store) && Stores.room(level, store, new ItemStack(item(item), n)) >= n) return n;
+        }
+        return 0;
+    }
+
+    /** Adds stops at the stockpiles the workshop draws an item from, for so many of it. */
+    private void fromStockpiles(ServerLevel level, ConcordData data, Settlement s, BlockPos house, String item, int want) {
+        Item it = item(item);
+        for (BlockPos c : Logistics.sourcePlaces(level, data, s, house, item)) {
+            if (want <= 0) break;
+            var sp = Stockpile.open(level, c);
+            Access.Destination by = sp.isEmpty() ? null : Jobs.stockpileDestination(level, data, s, c);
+            if (by == null) continue;
+            long have = 0;
+            for (var en : sp.get().view().entries()) if (en.item().is(it)) have += en.count();
+            int n = (int) Math.min(want, have);
+            if (n <= 0) continue;
+            fetches.add(new Fetch(c, by, Map.of(it, n), false));
+            want -= n;
+        }
+    }
+
     /** Where a task from the board begins, or null: it can't be begun. */
     private Access.Destination start(ServerLevel level, ConcordData data, Settlement s, BlockPos house, Carrier hands, Tasks.Task t) {
         return switch (t.kind()) {
@@ -231,20 +314,15 @@ public final class WorkshopWork extends WorkPlan {
                 fetches.clear();
                 int want = Math.min(t.amount(), handsFree(hands));
                 Item it = item(moving);
-                for (BlockPos c : Logistics.sourcePlaces(level, data, s, house, moving)) {
-                    if (want <= 0) break;
-                    var sp = Stockpile.open(level, c);
-                    Access.Destination by = sp.isEmpty() ? null : Jobs.stockpileDestination(level, data, s, c);
+                // The workshop's own store first: it's a step away.
+                for (BlockPos c : Stores.out(level, data, house)) {
+                    int n = want <= 0 || skipped(level, c) ? 0 : Math.min(want, Stores.held(level, c, x -> x.is(it)));
+                    Access.Destination by = n <= 0 ? null : Stores.by(level, c);
                     if (by == null) continue;
-                    long have = 0;
-                    for (var en : sp.get().view().entries()) if (en.item().is(it)) have += en.count();
-                    int n = (int) Math.min(want, have);
-                    if (n <= 0) continue;
-                    Map<Item, Integer> take = new LinkedHashMap<>();
-                    take.put(it, n);
-                    fetches.add(new Fetch(c, by, take));
+                    fetches.add(new Fetch(c, by, Map.of(it, n), true));
                     want -= n;
                 }
+                if (want > 0) fromStockpiles(level, data, s, house, moving, want + spare(level, data, s, house, moving, want, handsFree(hands) - t.amount()));
                 yield fetches.isEmpty() ? null : at(Stage.FETCH, fetches.peek().at());
             }
         };
@@ -310,6 +388,14 @@ public final class WorkshopWork extends WorkPlan {
                 }
                 drop(v);
             }
+            case STOCK -> {
+                for (ItemStack part : hands.uncarry(item(moving), holding(hands, moving))) {
+                    ItemStack left = Stores.put(level, stocking, part);
+                    if (!left.isEmpty()) hands.carry(List.of(left)); // what it had no room for goes back by the rules
+                }
+                hands.gesture();
+                drop(v);
+            }
             default -> {
             }
         }
@@ -328,12 +414,16 @@ public final class WorkshopWork extends WorkPlan {
         };
     }
 
-    /** One stop of a fetch: a stockpile, where to stand by it, and what to take. */
-    record Fetch(BlockPos store, Access.Destination at, Map<Item, Integer> take) {
+    /** One stop of a fetch: a stockpile or (own) the workshop's own store, where to stand by it, and what to take. */
+    record Fetch(BlockPos store, Access.Destination at, Map<Item, Integer> take, boolean own) {
     }
 
     /** At a fetch's stop: takes what was planned out of the stockpile (a draw for use), as far as it's still there. */
     private static void pickUp(ServerLevel level, Settlement s, Carrier hands, Fetch fetch) {
+        if (fetch.own()) { // it left the settlement's stock when it was brought here
+            fetch.take().forEach((item, n) -> hands.carry(Stores.take(level, fetch.store(), n, x -> x.is(item))));
+            return;
+        }
         var sp = Stockpile.open(level, fetch.store());
         if (sp.isEmpty()) return;
         fetch.take().forEach((item, n) -> {
