@@ -98,6 +98,8 @@ public final class ConcordCommands {
                                 .then(Commands.argument("minute", IntegerArgumentType.integer(0, 59))
                                         .executes(ctx -> setTime(ctx, IntegerArgumentType.getInteger(ctx, "hour"),
                                                 IntegerArgumentType.getInteger(ctx, "minute")))))))
+                .then(Commands.literal("claim").executes(ctx -> claim(ctx, true)))
+                .then(Commands.literal("unclaim").executes(ctx -> claim(ctx, false)))
                 .then(Commands.literal("deaths").executes(ctx -> deaths(ctx, null))
                         .then(Commands.literal("on").executes(ctx -> deaths(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> deaths(ctx, false))))
@@ -611,6 +613,36 @@ public final class ConcordCommands {
     }
 
     /** Makes a villager's child due now: it's born on the settlement's next pass, whatever the food or their rest. */
+    /** The chunk they stand in, claimed for the nearest of their colony's settlements, or given up by the one it's claimed by. */
+    private static int claim(CommandContext<CommandSourceStack> ctx, boolean add) throws CommandSyntaxException {
+        CommandSourceStack src = ctx.getSource();
+        Optional<Colony> c = colony(src, null);
+        if (c.isEmpty()) return 0;
+        ConcordData data = ConcordData.get(src.getServer());
+        net.minecraft.server.level.ServerLevel level = src.getLevel();
+        String dim = dev.concord.settlement.SettlementService.dimensionId(level);
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(src.getPosition());
+        long chunk = net.minecraft.world.level.ChunkPos.asLong(at);
+        Optional<Settlement> owner = data.claimOwner(dim, chunk);
+        if (add && owner.isPresent()) {
+            src.sendFailure(Component.translatable("concord.command.claim.taken", owner.get().name()));
+            return 0;
+        }
+        Settlement s = add ? data.settlementsOf(c.get()).stream().filter(x -> x.dimension().equals(dim))
+                .min(java.util.Comparator.comparingDouble(x -> x.townHall().distSqr(at))).orElse(null)
+                : owner.filter(x -> x.colonyId().equals(c.get().id())).orElse(null);
+        if (s == null) {
+            src.sendFailure(Component.translatable("concord.command.claim." + (add ? "none" : "not_yours")));
+            return 0;
+        }
+        if (!dev.concord.settlement.SettlementService.claim(level, s, chunk, add)) {
+            src.sendFailure(Component.translatable("concord.command.claim.hall", s.name()));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable("concord.command." + (add ? "claim" : "unclaim"), s.name(), s.chunkCount()), true);
+        return s.chunkCount();
+    }
+
     /** Whether villagers die, set for the whole world (null: only asked). */
     private static int deaths(CommandContext<CommandSourceStack> ctx, Boolean on) {
         CommandSourceStack src = ctx.getSource();

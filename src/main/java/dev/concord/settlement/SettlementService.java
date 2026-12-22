@@ -162,6 +162,16 @@ public final class SettlementService {
                 s.name(), colony.name(), s.chunkCount()));
     }
 
+    /** One chunk more or fewer for a settlement, kept loaded or let go with it: false if it can't be (ConcordData.claim, unclaim). */
+    public static boolean claim(ServerLevel level, Settlement s, long chunk, boolean add) {
+        ConcordData data = ConcordData.get(level.getServer());
+        if (!add) ChunkLoading.release(level.getServer(), s);
+        boolean done = add ? data.claim(s, chunk) : data.unclaim(s, chunk);
+        ChunkLoading.claim(level.getServer(), s);
+        if (done) dev.concord.block.Grates.changed(level); // a grate ends at a claim's edge
+        return done;
+    }
+
     /** Called whenever a Town Hall block disappears. Disbands its settlement and tells the owner. */
     /**
      * Called whenever a Town Hall block disappears some other way than disbanding (commands,

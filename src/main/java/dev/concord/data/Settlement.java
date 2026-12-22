@@ -79,6 +79,10 @@ public final class Settlement {
         return chunks.clone();
     }
 
+    void setChunks(long[] chunks) {
+        this.chunks = chunks.clone();
+    }
+
     /** Whether the Town Hall's room still passes the room check. */
     public boolean enclosed() {
         return enclosed;

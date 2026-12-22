@@ -1277,6 +1277,30 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Claims one more chunk for a settlement: false if it's anyone's already. */
+    public boolean claim(Settlement s, long chunk) {
+        if (claimOwner(s.dimension(), chunk).isPresent()) return false;
+        long[] now = java.util.Arrays.copyOf(s.chunks(), s.chunkCount() + 1);
+        now[now.length - 1] = chunk;
+        reclaim(s, now);
+        return true;
+    }
+
+    /** Gives up one of a settlement's chunks: false if it isn't its, or its Town Hall stands there. */
+    public boolean unclaim(Settlement s, long chunk) {
+        if (claimOwner(s.dimension(), chunk).filter(o -> o == s).isEmpty()) return false;
+        if (net.minecraft.world.level.ChunkPos.asLong(s.townHall()) == chunk) return false;
+        reclaim(s, java.util.Arrays.stream(s.chunks()).filter(c -> c != chunk).toArray());
+        return true;
+    }
+
+    private void reclaim(Settlement s, long[] chunks) {
+        unindex(s);
+        s.setChunks(chunks);
+        index(s);
+        setDirty();
+    }
+
     private void index(Settlement s) {
         Map<Long, UUID> claims = claimIndex.computeIfAbsent(s.dimension(), k -> new HashMap<>());
         for (long c : s.chunks()) {
