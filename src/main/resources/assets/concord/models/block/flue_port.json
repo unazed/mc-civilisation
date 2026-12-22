@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/bricks"
+    "all": "concord:block/flue_port"
   }
 }
