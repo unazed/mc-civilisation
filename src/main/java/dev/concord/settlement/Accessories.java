@@ -30,10 +30,11 @@ public final class Accessories {
         return dev.concord.structure.StructureKinds.ofStation(b);
     }
 
-    /** Whether a block may stand in a controller's working space: anything but another kind's accessory. */
+    /** Whether a block may stand in a controller's working space: anything but another kind's accessory; and a firebox in a House, which it warms (Hearths). */
     public static boolean belongs(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.Block controller) {
         if (homeOf(block) == null) return true;
         dev.concord.structure.StructureKind kind = dev.concord.structure.StructureKinds.ofController(controller);
+        if (kind == dev.concord.structure.StructureKinds.HOUSE && block instanceof dev.concord.block.FireboxBlock) return true;
         return kind != null && kind.isStation(block);
     }
 

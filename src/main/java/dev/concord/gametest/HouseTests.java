@@ -67,8 +67,11 @@ public final class HouseTests {
         Yard.house(helper, 11, 0);
         BlockPos fire = new BlockPos(14, 0, 3), at = new BlockPos(14, 0, 1);
         bed(helper);
-        helper.setBlock(fire, ConcordRegistry.FIREBOX.get());
         y.place(at, ConcordRegistry.HOUSE.get());
+        // As a player sets one down in the House's working space: a machine of a workshop's isn't let in, a firebox is.
+        var refused = dev.concord.settlement.Accessories.refusal(y.level, helper.absolutePos(fire), ConcordRegistry.FIREBOX.get());
+        if (refused.isPresent()) helper.fail("a firebox was refused: " + refused.get().getString());
+        helper.setBlock(fire, ConcordRegistry.FIREBOX.get());
         if (!bodies) dev.concord.data.ConcordData.get(y.level.getServer()).setAllowed(dev.concord.settlement.SettlementService.dimensionId(y.level),
                 helper.absolutePos(at), dev.concord.settlement.Groups.FUEL, java.util.List.of(dev.concord.settlement.Planting.id(may)));
         y.stock(may, 40);

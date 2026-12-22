@@ -16,7 +16,8 @@
   `Accessories.isHallRoom`), and its only accessory is the Workbench.
 - Accessories (`Accessories.homeOf`, `kindOf`, `belongs`): the Workbench to the hall, a machine to
   a Workshop, the Granary to a Stockpile, Study Desks to a Library. Placing one in another kind's
-  working space is refused (`Accessories.refusal`), and so is marking over one.
+  working space is refused (`Accessories.refusal`), and so is marking over one. A firebox may also
+  stand in a House, to warm it (villagers.md, `Hearths`).
 - Controllers sharing a room trade goods in place (`Rooms.inPlace`): a worker's stop at another
   controller in their structure's room is done without walking. Stations are still walked to.
 - Power only crosses a room's wall through a `WallBearingBlock`; any other kinetic part in a wall
