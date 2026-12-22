@@ -77,7 +77,7 @@ public final class Unseen {
             WorkPlan plan = WorkPlan.follow(w == null ? null : w.plan, level, data, v, hands);
             BlockPos here = plan == null ? null : plan.onShiftAt(level, v);
             if (plan == null || here == null && hands.carriedCount() == 0 && !plan.leaving(level, data)
-                    && !plan.shopping() && !Shopping.ready(level, data, s, v)) {
+                    && plan.errand() == null && !Errands.ready(level, data, s, v)) {
                 drop(v);
                 continue;
             }

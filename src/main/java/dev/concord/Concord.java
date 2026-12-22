@@ -67,7 +67,7 @@ public final class Concord {
             dev.concord.settlement.Unseen.clear();
             dev.concord.settlement.WorkPlan.clear();
             dev.concord.settlement.Markets.clear();
-            dev.concord.settlement.Shopping.clear();
+            dev.concord.settlement.Errands.clear();
             dev.concord.settlement.Toolkits.clear();
             dev.concord.settlement.Stranded.clear();
             dev.concord.settlement.TarStills.clear();

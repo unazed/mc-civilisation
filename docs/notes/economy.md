@@ -182,7 +182,7 @@ Built too, the market (people paid in coin buy their food there; the Town Hall i
   each is owed when there aren't enough (`PayModule.share`; goods are still longest-serving first);
   as pay a coin counts for its cost, less by what's lately been gone without (`Economy.coinValue`). Spent, or their owner
   dead, they go back to the stockpiles by way of the till, which holds them while there's no room.
-- **Shopping** (`Shopping`, a step of `WorkPlan` off shift, a body or not): once a day, if there's time there and back before
+- **Shopping** (`Shopping`, an errand: villagers.md): once a day, if there's time there and back before
   the next shift or bed, each setting off at their own time; at the market where it all costs least with the walk in coin
   (`sim/coin/Basket`). What's bought that isn't food or a household thing is used up. It's demand when sold, not when shelved (`Economy.sold`, `moved`);
   what's on the shelves counts in `Economy.held`.

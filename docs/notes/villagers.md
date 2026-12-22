@@ -18,9 +18,13 @@ Work at a structure is one machinery (`settlement/WorkPlan`), and a job is only 
   600 ticks; breathers (100); statuses (one map, read by `Labour.status`, `Mines.status`,
   `Workshops.status`); and hauling, every plan's: a haul round the stockpiles by the workplace's
   rules (`Logistics.round`), a stop at a time, spilling on to the ones not tried; and the
-  workplace's own store (logistics.md). Off shift a plan only hauls, and goes shopping once a day
-  (economy.md, Currency). `WorkPlan.Hauling` is a
+  workplace's own store (logistics.md). Off shift a plan only hauls, and goes on errands. `WorkPlan.Hauling` is a
   villager with no job and a load: they carry it in.
+- **Free time is a list of errands** (`Errands.ALL`, each an `Errand`; the choosing is `sim/FreeTime`): who wants to go,
+  how hard it pulls (1 can't wait, 0.5 would be nice), where, how long it takes there, what's done. Being off shift and
+  rested, setting off at their own moment, time there and back before the next shift or bed, giving up and thinking again
+  are written once, a body or not. Shopping's the only one so far (economy.md, Currency); a new thing to do in free time is
+  a class and a line in the list, never another step in `WorkPlan`.
 - **A job is a list of duties** (`duties(Turn)`, the most pressing first; `FarmerWork`,
   `ForesterWork`, `MinerWork`, `CollierWork` (a list each for clamp, kiln and oven), `StillmanWork`,
   `HerderWork`, `WorkshopWork`). A `Turn` is who, where they stand and their workplace. A duty is three things:
