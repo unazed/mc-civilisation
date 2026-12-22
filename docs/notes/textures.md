@@ -395,9 +395,9 @@ changed into `src/main/resources/assets/concord/textures`.
   `copper_hoe`), held as vanilla's tools are (`item/handheld`, by hand). One oak haft (blocks.py's WOOD) drawn by
   rule, 2 px wide in a dark outline, darker at the grip; each head a pixel map laid over it in pipes.py's copper
   (the ingot's) with a dark edge and a pale highlight, lit from the top left. The pick is a miner's double-pointed
-  pick, a heavy bar bent round the haft's end; the axe a long bit flaring to an edge 9 px tall on the left, the
-  haft's end standing through the eye; the hoe a socket, a thin neck along the top and a broad blade turned down,
-  its edge worn bright. `check()` asserts nothing is green. The sheet `_tools.png` has each at 8x on a slot's grey
+  pick, a heavy bar bent round the haft's end; the axe a chunky head across the haft's end, a deep
+  bearded bit to the upper left and a short poll to the lower right, the haft's tip showing past it; the hoe a
+  bar across the haft's end and a short blade turned down at a right angle. `check()` asserts nothing is green. The sheet `_tools.png` has each at 8x on a slot's grey
   and at 2x and 1x on light and dark grounds.
 - `tools/textures/solar_still.py`: the solar still and the salt, with the still's model, blockstate and both
   item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).

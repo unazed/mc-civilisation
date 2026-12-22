@@ -54,37 +54,38 @@ PICK = [
     "................",
 ]
 
-# A felling axe: a long bit flaring to a wide edge, the haft's end standing through the eye.
+# A felling axe: a chunky head across the haft's end, a deep bit to the upper left with a curved edge,
+# a short poll to the lower right.
 AXE = [
     "................",
-    ".kk.............",
-    ".khkk.......oo..",
-    ".khCckk.........",
-    ".khCcmmkkkkkkkk.",
-    ".khcmmmmmmmmmmdk",
-    ".khcmmmmmmmmmdDk",
-    ".khcmmmdkkkkkkk.",
-    ".khcmdk.........",
-    ".khmdk..........",
-    ".khdk...........",
-    "..kk............",
+    "....kkkk........",
+    "...khCCckk......",
+    "..khCCcmmmkk....",
+    "..khCcmmmmmmkk..",
+    "..khcmmmmmmmdDk.",
+    "..khcmmk....kk..",
+    "..khcmk.........",
+    "..khdk..........",
+    "...kk...........",
+    "................",
+    "................",
     "................",
     "................",
     "................",
     "................",
 ]
 
-# A hoe: a socket on the haft's end, a neck out along the top and a broad blade turned down.
+# A hoe: a bar across the haft's end and a short blade turned down at a right angle.
 HOE = [
     "................",
-    ".kkkkkkkkkkkkk..",
-    ".khCCcmmmmmmcmk.",
-    ".khcmmkkkkkmmdk.",
-    ".khcmdk...kmdDk.",
-    ".khcmdk....kkk..",
-    ".khmmdk.........",
-    ".khhhCk.........",
-    "..kkkk..........",
+    ".....kkkkkkkkk..",
+    "....khCCcmmmmdk.",
+    "....khcmmmmmdDk.",
+    "....khmkk....k..",
+    "....khmk........",
+    "....kcdk........",
+    ".....kk.........",
+    "................",
     "................",
     "................",
     "................",
@@ -95,7 +96,7 @@ HOE = [
 ]
 
 # name: (the head, the row the haft starts at)
-TOOLS = {'copper_pick': (PICK, 5), 'copper_felling_axe': (AXE, 3), 'copper_hoe': (HOE, 5)}
+TOOLS = {'copper_pick': (PICK, 5), 'copper_felling_axe': (AXE, 2), 'copper_hoe': (HOE, 4)}
 
 K = 13  # the haft's outline is at x = K - y
 
