@@ -58,7 +58,6 @@ public final class MarketTests {
         y.clock(18, 0);
         VillagerRecord keeper = y.worker(), customer = y.data.villagersOf(s).get(1);
         y.staff(MARKET, keeper);
-        se.coinWages.put("shopkeeper", 5);
         Container shelf = helper.getBlockEntity(SHELF);
         long[] paid = {0};
         y.run(until("the shelf's filled to what's kept", 1600, () -> {
@@ -66,7 +65,10 @@ public final class MarketTests {
             if (e != null) return e;
             int n = shelf.countItem(Items.CANDLE);
             return n == 8 ? null : n + " on the shelf, " + y.stocked(Items.CANDLE) + " in stock, status " + WorkPlan.status(keeper.id());
-        }).then(() -> se.day += 9), until("paid in coin", 200, () -> {
+        }).then(() -> {
+            se.coinWages.put("shopkeeper", 5); // not before: a day closing while they stock up would have them buying already
+            se.day += 9;
+        }), until("paid in coin", 200, () -> {
             int n = Purses.count(eco.villager(keeper.id()));
             return n == 5 && y.stocked(ConcordRegistry.COPPER_COIN.get()) == 35 ? null : n + " in the purse, " + y.stocked(ConcordRegistry.COPPER_COIN.get()) + " in the treasury";
         }).then(() -> {

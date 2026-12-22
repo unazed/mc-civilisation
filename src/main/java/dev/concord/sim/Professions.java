@@ -69,6 +69,11 @@ public final class Professions {
     public static final Profession SHOPKEEPER = new Profession("shopkeeper", "shop", "market", false, false, 6, 22, 0xFFD9584A, 0.6);
     public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER, FORESTER, COLLIER, STILLMAN, HERDER, SMELTER, SHOPKEEPER);
 
+    /** Whether a job's work is serving the others: it makes nothing that can be counted, so its value is reckoned at what theirs comes to (PayModule.made). */
+    public static boolean serves(String id) {
+        return SHOPKEEPER.id().equals(id);
+    }
+
     public static Profession byId(String id) {
         for (Profession p : ALL) if (p.id().equals(id)) return p;
         return null;

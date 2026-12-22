@@ -8,6 +8,7 @@ import dev.concord.data.EconomyData.WageLine;
 import dev.concord.data.Settlement;
 import dev.concord.data.VillagerRecord;
 import dev.concord.network.AdminSnapshotPayload.LineView;
+import dev.concord.network.AdminSnapshotPayload.LowestView;
 import dev.concord.network.AdminSnapshotPayload.ProfessionView;
 import dev.concord.network.AdminSnapshotPayload.WagesView;
 import dev.concord.network.WageActionPayload;
@@ -76,7 +77,25 @@ public final class Wages {
             out.add(new ProfessionView(prof, workers, going, offered, workers > 0 ? pay : -1, lines));
         }
         List<String> options = stock.entrySet().stream().filter(e -> e.getValue() > 0 && !Mint.coin(e.getKey())).map(Map.Entry::getKey).sorted().toList();
-        return new WagesView(out, options, Markets.working(level, data, s) || !se.coinWages.isEmpty());
+        return new WagesView(out, options, Markets.working(level, data, s) || !se.coinWages.isEmpty(), lowest(level, data, eco, s, se));
+    }
+
+    /**
+     * Who the last payday gave the fewest coins, against what a day's food costs them, once there's a market to spend them at.
+     * Someone on a basket gets none, which only matters when they have to buy their food.
+     */
+    static LowestView lowest(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
+        if (se.coinWages.isEmpty() || !Markets.working(level, data, s)) return LowestView.NONE;
+        double meal = se.hallShut ? Markets.mealCoins(level, data, s) : 0;
+        LowestView out = LowestView.NONE;
+        for (VillagerRecord v : data.villagersOf(s)) {
+            String prof = Economy.profession(level, data, v);
+            int paid = eco.villager(v.id()).paid;
+            if (prof == null || paid < 0 || !se.hallShut && !se.coinWages.containsKey(prof)) continue;
+            int food = meal < 0 ? -1 : (int) Math.ceil(meal * Economy.mealsPerDay(level, data, v) - 1e-9);
+            if (out == LowestView.NONE || paid < out.coins() || paid == out.coins() && food > out.food()) out = new LowestView(v.name(), prof, paid, food);
+        }
+        return out;
     }
 
     /** The most coins a day a profession can be paid. */

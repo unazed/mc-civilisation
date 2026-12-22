@@ -191,13 +191,35 @@ public final class WagesPage implements Page {
         return out;
     }
 
+    /** What's left for the table under the lowest wage's line, if there is one. */
+    private Rect under(Rect a) {
+        boolean line = settlement(data, id).map(s -> !s.stats().wages().lowest().name().isEmpty()).orElse(false);
+        return line ? new Rect(a.x(), a.y() + 14, a.w(), a.h() - 14) : a;
+    }
+
+    /** "Lowest wage  6 coins a day  (a day's food: 9)", red when it won't buy the food; who it is on hover. */
+    private static void lowest(GuiGraphics g, UiContext ui, Rect a, AdminSnapshotPayload.LowestView l) {
+        if (l.name().isEmpty()) return;
+        Component label = Component.translatable("concord.screen.admin.wages.lowest"),
+                coins = Component.translatable("concord.screen.admin.wages.lowest.coins" + (l.coins() == 1 ? ".one" : ""), l.coins()),
+                food = l.food() < 0 ? Component.translatable("concord.screen.admin.wages.lowest.none") : l.food() == 0
+                        ? Component.translatable("concord.screen.admin.wages.lowest.free") : Component.translatable("concord.screen.admin.wages.lowest.food", l.food());
+        int x = a.x() + 2, y = a.y() + 2, w1 = ui.font().width(label) + 8, w2 = ui.font().width(coins) + 8;
+        ui.text(g, label, x, y, a.w() - 4, GREY);
+        ui.text(g, coins, x + w1, y, a.w() - 4 - w1, l.food() < 0 || l.coins() < l.food() ? RED : WHITE);
+        ui.text(g, food, x + w1 + w2, y, a.w() - 4 - w1 - w2, GREY);
+        ui.tooltipIf(new Rect(a.x(), a.y(), a.w(), 12), List.of(Component.literal(l.name()),
+                Component.translatable("concord.profession." + l.profession()).withColor(GREY)));
+    }
+
     @Override
     public void render(GuiGraphics g, UiContext ui, Rect a) {
         SettlementView s = settlement(data, id).orElse(null);
         if (s == null) return;
         shown = s.stats().wages().coin() ? table : baskets;
         shown.setRows(rows(s));
-        shown.render(g, ui, a);
+        lowest(g, ui, a, s.stats().wages().lowest());
+        shown.render(g, ui, under(a));
         coins.renderOpen(g, ui.mouseX(), ui.mouseY());
     }
 
@@ -205,11 +227,11 @@ public final class WagesPage implements Page {
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
         if (coins.editing() && coins.click(ui.font(), x, y, "", Component.empty(), 4, n -> {
         })) return true;
-        return shown.click(ui, a, x, y, button);
+        return shown.click(ui, under(a), x, y, button);
     }
 
     @Override
     public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
-        return shown.scroll(a, x, y, amount);
+        return shown.scroll(under(a), x, y, amount);
     }
 }

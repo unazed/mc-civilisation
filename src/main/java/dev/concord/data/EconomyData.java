@@ -49,6 +49,8 @@ public final class EconomyData extends SavedData {
         /** Value they make a day (labour-hours, rolling average); -1 until the first day closes. */
         public double valueMade = -1;
         public Payslip slip = Payslip.NONE;
+        /** The coins their last payday put in their purse (-1: they've not had one). */
+        public int paid = -1;
         /** Not saved: value made so far today (hours), and research points made today. */
         public double valueToday, pointsToday;
         /** Their purse: the coins themselves (settlement/Purses); and the day they last went shopping (day time / 24000; -1: never). */
@@ -371,6 +373,7 @@ public final class EconomyData extends SavedData {
             t.putDouble("going", v.slip.going());
             t.putDouble("meals", v.slip.meals());
             t.putDouble("basket", v.slip.basket());
+            t.putInt("paid", v.paid);
             if (!v.purse.isEmpty()) t.put("purse", stacks(v.purse, registries));
             if (v.shopped >= 0) t.putLong("shopped", v.shopped);
             CompoundTag larder = new CompoundTag(), owns = new CompoundTag();
@@ -524,6 +527,7 @@ public final class EconomyData extends SavedData {
             for (int i = 0; i < v.pay.length; i++) v.pay[i] = p.getCompound(i).getDouble("v");
             v.valueMade = t.contains("valueMade") ? t.getDouble("valueMade") : -1;
             v.slip = new Payslip(t.getDouble("going"), t.getDouble("meals"), t.getDouble("basket"));
+            v.paid = t.contains("paid") ? t.getInt("paid") : -1;
             stacks(t.getList("purse", Tag.TAG_COMPOUND), registries, v.purse);
             v.shopped = t.contains("shopped") ? t.getLong("shopped") : -1;
             CompoundTag larder = t.getCompound("larder"), owns = t.getCompound("owns");

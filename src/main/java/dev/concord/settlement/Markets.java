@@ -266,6 +266,26 @@ public final class Markets {
         return Market.scarcity(Math.max(0, sale.shelf), sale.wanted, new Market.Params(SHELF_DAYS, p.exponent(), Math.max(0.5, p.min()), p.max()));
     }
 
+    /** Coins a standard meal costs at its cheapest here: of what's on a shelf now, else of what's on a list; -1 with none sold. */
+    static double mealCoins(ServerLevel level, ConcordData data, Settlement s) {
+        EconomyData eco = EconomyData.get(level.getServer());
+        ColonyEcon ce = eco.colony(s.colonyId());
+        double worth = worth(level, ce, eco.settlement(s.id())), there = -1, listed = -1;
+        for (BlockPos m : of(level, data, s)) {
+            if (!problem(level, m).isEmpty()) continue;
+            Map<String, Long> on = shelved(level, data, s, m);
+            for (Map.Entry<String, ConcordData.Sale> e : goods(level, data, m).entrySet()) {
+                double meals = Meals.points(level, new ItemStack(Economy.item(e.getKey()))) / Economy.mealPoints();
+                if (meals <= 0 || !sells(level, e.getKey())) continue;
+                Prices.Tag tag = Prices.tag(Economy.labour(level, ce, e.getKey()), scarcity(e.getValue()), worth);
+                double each = tag.coins() / (double) tag.units() / meals;
+                if (listed < 0 || each < listed) listed = each;
+                if (on.getOrDefault(e.getKey(), 0L) > 0 && (there < 0 || each < there)) there = each;
+            }
+        }
+        return there >= 0 ? there : listed;
+    }
+
     /** Whether some food can be bought in the settlement. */
     static boolean sellsFood(ServerLevel level, ConcordData data, Settlement s) {
         for (BlockPos m : of(level, data, s)) {

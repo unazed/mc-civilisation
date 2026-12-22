@@ -432,14 +432,26 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 ProfessionView::new);
     }
 
-    /** Every profession's wages, the item ids in the stockpiles (what a basket can offer), and whether wages can be paid in coin (a line of the coin itself). */
-    public record WagesView(List<ProfessionView> professions, List<String> options, boolean coin) {
-        public static final WagesView EMPTY = new WagesView(List.of(), List.of(), false);
+    /** Every profession's wages, the item ids in the stockpiles (what a basket can offer), whether wages can be paid in coin (a line of the coin itself), and who's paid least. */
+    public record WagesView(List<ProfessionView> professions, List<String> options, boolean coin, LowestView lowest) {
+        public static final WagesView EMPTY = new WagesView(List.of(), List.of(), false, LowestView.NONE);
         public static final StreamCodec<ByteBuf, WagesView> STREAM_CODEC = StreamCodec.composite(
                 ProfessionView.STREAM_CODEC.apply(ByteBufCodecs.list()), WagesView::professions,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), WagesView::options,
                 ByteBufCodecs.BOOL, WagesView::coin,
+                LowestView.STREAM_CODEC, WagesView::lowest,
                 WagesView::new);
+    }
+
+    /** Whoever the last payday gave the fewest coins (no name: nobody to show), their job, and the coins a day's food costs them (0: it's given; -1: none's sold). */
+    public record LowestView(String name, String profession, int coins, int food) {
+        public static final LowestView NONE = new LowestView("", "", 0, 0);
+        public static final StreamCodec<ByteBuf, LowestView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, LowestView::name,
+                ByteBufCodecs.STRING_UTF8, LowestView::profession,
+                ByteBufCodecs.VAR_INT, LowestView::coins,
+                ByteBufCodecs.VAR_INT, LowestView::food,
+                LowestView::new);
     }
 
     /** A settlement's coin, once Coinage is researched (on): its name and face, the hours one takes, how many are in the stockpiles and were struck today. */

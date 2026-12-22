@@ -171,8 +171,13 @@ Built too, the market (people paid in coin buy their food there; the Town Hall i
 - **A shopkeeper buys at their own counter** (`Shopping.own`): the market's shut whenever they're off.
 - **Baselines** (`gametest/BaselineTests`, `-Pbaseline`, dev.md): what a healthy settlement's economy does over weeks, and
   one too small that's put right. Run them after changing wages, prices, meals or yields. Known from them and not settled:
-  people save what food doesn't cost, so in about a month all the coin's in purses and wages fall short; and a
-  shopkeeper, who makes nothing, is paid only what their food takes to grow, under what it's sold at.
+  people save what food doesn't cost, so in about a month all the coin's in purses and wages fall short.
+- **Plots a person** (34-day runs of 8 people, carrots all year): on 28 to 32 plots it's close (28 held in one run and ran
+  short in another), 36 and up always built a store. So about 4.5 a person, more with seasons or poorer crops.
+- **A shopkeeper's pay**: they make nothing that's counted, so their going wage takes the average value the others with work
+  make (`Professions.serves`, `PayModule.made`). Before, they were paid what their food takes to grow, under what it's sold at.
+- **The lowest wage** (`Wages.lowest`, a line on the Wages page): the fewest coins the last payday gave anyone with work
+  (`VillagerEcon.paid`) against a day's food at its cheapest on the shelves (`Markets.mealCoins`).
 - **Purses** (`Purses`): the coins themselves, in `VillagerEcon`. Payday pays a settlement's *own* coins, shared by what
   each is owed when there aren't enough (`PayModule.share`; goods are still longest-serving first);
   as pay a coin counts for its cost, less by what's lately been gone without (`Economy.coinValue`). Spent, or their owner

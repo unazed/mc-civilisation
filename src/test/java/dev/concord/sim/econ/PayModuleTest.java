@@ -162,6 +162,19 @@ class PayModuleTest {
     }
 
     @Test
+    void aShopkeeperIsReckonedToMakeWhatTheOthersDoOnAverage() {
+        Staff s = new Staff();
+        s.workers.add(new Worker("a", 1, "farmer", 30));
+        s.workers.add(new Worker("b", 2, "scholar", 10));
+        s.workers.add(new Worker("idle", 3, null, 0));
+        s.workers.add(new Worker("new", 4, "farmer", -1)); // no day's work closed yet
+        s.workers.add(new Worker("shop", 5, "shopkeeper", 0));
+        Trace.Payday pd = PayModule.payday(s, RULES, 0, "s", Probe.NONE);
+        assertEquals(20, pd.pays().get(4).valueMade(), 1e-12);
+        assertEquals(30, pd.pays().get(0).valueMade(), 1e-12);
+    }
+
+    @Test
     void theLongestServingArePaidFirst() {
         Staff s = new Staff();
         Worker late = new Worker("late", 200, "farmer", 0), early = new Worker("early", 100, "farmer", 0);

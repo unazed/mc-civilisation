@@ -1111,13 +1111,17 @@ public final class Economy {
     /** What one villager is owed and gets, before the basket: subsistence, the going wage, and meals' share. */
     public static PayModule.Owed owed(ServerLevel level, ConcordData data, VillagerRecord v, double mealValue) {
         VillagerEcon ve = EconomyData.get(level.getServer()).villager(v.id());
-        return PayModule.owed(mealsPerDay(level, data, v), mealValue, ve.valueMade, v.meals(), ve.given(), payRules());
+        EconomyData eco = EconomyData.get(level.getServer());
+        double made = PayModule.made(v, data.settlement(v.settlementId()).map(data::villagersOf).orElse(List.of()),
+                x -> profession(level, data, x), x -> eco.villager(x.id()).valueMade);
+        return PayModule.owed(mealsPerDay(level, data, v), mealValue, made, v.meals(), ve.given(), payRules());
     }
 
     /** Pays everyone: the part of the coin owed that there was to pay (1: all of it, or none's owed). */
     private static double payday(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
         Paying p = new Paying(level, data, eco, s, se, eco.colony(s.colonyId()), stock(level, data, s),
                 Logistics.sources(level, data, s, s.townHall()));
+        for (VillagerRecord v : data.villagersOf(s)) eco.villager(v.id()).paid = 0;
         Trace.Payday pd = PayModule.payday(p, payRules(), level.getGameTime(), s.id().toString(), Traces.probe());
         for (VillagerRecord v : data.villagersOf(s)) {
             VillagerEcon ve = eco.villager(v.id());
@@ -1227,7 +1231,10 @@ public final class Economy {
 
         @Override
         public int take(VillagerRecord v, String item, int count) {
-            return Mint.coin(item) ? Purses.pay(level, s, stockpiles, v, count) : take(item, count);
+            if (!Mint.coin(item)) return take(item, count);
+            int got = Purses.pay(level, s, stockpiles, v, count);
+            eco.villager(v.id()).paid += got;
+            return got;
         }
 
         public int take(String item, int count) {

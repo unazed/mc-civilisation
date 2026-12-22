@@ -16,6 +16,7 @@ import dev.concord.settlement.Mint;
 import dev.concord.settlement.Purses;
 import dev.concord.settlement.SettlementService;
 import dev.concord.settlement.Villagers;
+import dev.concord.settlement.Wages;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -294,6 +295,7 @@ public final class BaselineTests {
         for (int h = 0; h < 24; h++) if (dev.concord.settlement.Shifts.workingAt(t.level, v, h) != null) on.append(h).append(' ');
         return v.name() + " (" + dev.concord.settlement.Shifts.placesOf(t.data, v).stream().findFirst().map(p -> dev.concord.settlement.Jobs.kind(t.level, p)).orElse("none")
                 + ", works " + on.toString().trim() + "), purse " + Purses.count(ve) + ", paid " + f(ve.slip.basket() / Economy.coinValue(t.level, t.data, t.s))
+                + " (lowest wage " + Wages.view(t.level, t.data, t.s).lowest() + ")"
                 + ", shopped " + (Math.floorDiv(t.level.getDayTime(), 24000L) - ve.shopped) + " days ago, needs " + f(Economy.mealsPerDay(t.level, t.data, v)) + " a day";
     }
 

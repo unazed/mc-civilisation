@@ -3,6 +3,7 @@ package dev.concord.sim.econ;
 import dev.concord.sim.Hunger;
 import dev.concord.sim.Loyalty;
 import dev.concord.sim.Market;
+import dev.concord.sim.Professions;
 import dev.concord.sim.Techs;
 
 import java.util.ArrayList;
@@ -136,6 +137,24 @@ public final class PayModule {
         return out;
     }
 
+    /** The value they make a day: for a job that makes nothing itself (Professions.serves), what the others with work make on average. */
+    public static <V> double made(V v, Iterable<V> all, java.util.function.Function<V, String> profession, ToDoubleFunction<V> valueMade) {
+        if (!Professions.serves(profession.apply(v))) return valueMade.applyAsDouble(v);
+        double total = 0;
+        int n = 0;
+        for (V w : all) {
+            String prof = profession.apply(w);
+            if (prof == null || Professions.serves(prof) || valueMade.applyAsDouble(w) < 0) continue;
+            total += valueMade.applyAsDouble(w);
+            n++;
+        }
+        return n > 0 ? total / n : valueMade.applyAsDouble(v);
+    }
+
+    private static <V> double made(Payroll<V> p, List<V> all, V v) {
+        return made(v, all, p::profession, x -> p.pay(x).valueMade());
+    }
+
     /** Pays everyone; emits the payday when the probe is on and returns it either way. */
     public static <V> Trace.Payday payday(Payroll<V> p, Rules r, long time, String settlement, Probe probe) {
         double drawnValue = p.drawnValue(), drawnMeals = p.drawnMeals();
@@ -145,13 +164,14 @@ public final class PayModule {
         List<Trace.Pay> pays = new ArrayList<>();
         List<Owed> owed = new ArrayList<>();
         for (V v : villagers) {
-            owed.add(owed(perDay(p.workHours(v), p.farmWorked(v), p.studyWorked(v), r.hunger()), mv, p.pay(v).valueMade(), p.meals(v), p.given(v), r));
+            owed.add(owed(perDay(p.workHours(v), p.farmWorked(v), p.studyWorked(v), r.hunger()), mv, made(p, villagers, v), p.meals(v), p.given(v), r));
         }
         List<List<Due>> dues = dues(p, villagers, owed);
         for (int i = 0; i < villagers.size(); i++) {
             V v = villagers.get(i);
             PayState ps = p.pay(v);
             double[] payBefore = ps.pay().clone(), mealsHad = p.meals(v);
+            double made = made(p, villagers, v);
             double[] hours = p.workHours(v);
             long farmWorked = p.farmWorked(v), studyWorked = p.studyWorked(v);
             Owed o = owed.get(i);
@@ -172,7 +192,7 @@ public final class PayModule {
             double ratio = Market.payRatio(o.meals() + basket, o.going(), r.payCap());
             ps.setPay(Loyalty.remember(ps.pay(), ratio, r.payHistory()));
             ps.setSlip(o.going(), o.meals(), basket);
-            pays.add(new Trace.Pay(p.id(v), p.arrived(v), prof, hours[0], hours[1], farmWorked, studyWorked, ps.valueMade(), mealsHad,
+            pays.add(new Trace.Pay(p.id(v), p.arrived(v), prof, hours[0], hours[1], farmWorked, studyWorked, made, mealsHad,
                     o.perDay(), o.subsistence(), o.going(), o.meals(), lines, basket, ratio, payBefore, ps.pay().clone()));
         }
         Trace.Payday out = new Trace.Payday(time, settlement, new Trace.MealValue(drawnValue, drawnMeals, !(drawnMeals > DRAWN_MIN), mv),
