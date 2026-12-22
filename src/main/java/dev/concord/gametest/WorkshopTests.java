@@ -274,6 +274,33 @@ public final class WorkshopTests {
                 forge.temperature() - 273.15, fire.temperature() - 273.15)));
     }
 
+    /**
+     * Two anvils on one recipe, the lines the chief's: one picked another recipe leaves the first as it
+     * was, in a group of its own with the line it still takes, and rejoins when it's picked back.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_split")
+    public static void aWorkshopPicksOneOfTwoAnvilsApart(GameTestHelper helper) {
+        Shop w = shop(helper, false, "shop split", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos one = y.abs(QUERN), two = y.abs(new BlockPos(12, 0, 3)), shop = y.abs(SHOP);
+        String axe = "concord:forging_copper_axe", pick = "concord:forging_copper_pickaxe";
+        helper.setBlock(QUERN, ConcordRegistry.SMITHS_ANVIL.get());
+        helper.setBlock(new BlockPos(12, 0, 3), ConcordRegistry.SMITHS_ANVIL.get());
+        for (BlockPos p : java.util.List.of(one, two)) y.data.setRecipe(y.dim, shop, p, pick);
+        String group = "concord:smiths_anvil|" + pick, apart = "concord:smiths_anvil|" + axe;
+        y.data.setFlowLines(y.dim, shop, java.util.List.of(new dev.concord.sim.process.Flow.Line("in:minecraft:stick", group, "minecraft:stick")));
+        Workshops.changed();
+        Workshops.pick(y.level, shop, two, axe);
+        Workshops.Plan p = Workshops.plan(y.level, shop);
+        helper.assertTrue(p.flow().machineGroups().get(p.machines().indexOf(one)).equals(group), "the first changed: " + p.flow().machineGroups());
+        helper.assertTrue(p.flow().machineGroups().get(p.machines().indexOf(two)).equals(apart), "the second didn't: " + p.flow().machineGroups());
+        helper.assertTrue(p.flow().edges().stream().anyMatch(e -> e.to().equals(apart) && e.item().equals("minecraft:stick")), "its line didn't come: " + p.flow().edges());
+        Workshops.pick(y.level, shop, two, pick);
+        helper.assertTrue(Workshops.plan(y.level, shop).flow().groups().size() == 1, "they didn't rejoin");
+        helper.succeed();
+    }
+
     // ---- water by the pail ----
 
     /**

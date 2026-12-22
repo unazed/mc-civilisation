@@ -408,6 +408,11 @@ public final class Workshops {
         var header = new dev.concord.network.WorkshopViewPayload.Header(at.size(), (float) in, bearings, problems);
         // What the chief can change: each group's recipe, and the lines.
         List<dev.concord.network.WorkshopViewPayload.Choice> choices = new ArrayList<>();
+        Map<Long, String> picks = data.recipes(dim, controller);
+        // Each machine's number among its type, by where it stands: the same whichever box it's in.
+        Map<BlockPos, Integer> numbers = new java.util.HashMap<>();
+        Map<Block, Integer> count = new java.util.HashMap<>();
+        for (BlockPos p : at) numbers.put(p, count.merge(level.getBlockState(p).getBlock(), 1, Integer::sum));
         for (var g : flow.groups()) {
             List<String> takes = new ArrayList<>(), makes = new ArrayList<>(), options = new ArrayList<>();
             if (g.recipe() != null) {
@@ -416,20 +421,24 @@ public final class Workshops {
             }
             String pinned = null;
             boolean all = true, first = true;
+            List<dev.concord.network.WorkshopViewPayload.Each> each = new ArrayList<>();
             for (int i = 0; i < ms.size(); i++) {
                 if (!flow.machineGroups().get(i).equals(g.id())) continue;
+                // What the chief picked, not a recipe it's only partway through (begun).
+                String own = picks.containsKey(at.get(i).asLong()) ? ms.get(i).pinned() : null;
+                each.add(new dev.concord.network.WorkshopViewPayload.Each(at.get(i), numbers.get(at.get(i)), own == null ? "" : own));
                 if (first) {
                     for (Recipe r : ms.get(i).recipes()) {
                         options.add(r.id() + "|" + String.join(",", r.inputs().stream().map(Recipe.Stack::item).toList())
                                 + "|" + String.join(",", r.outputs().stream().map(Recipe.Stack::item).toList()));
                     }
-                    pinned = ms.get(i).pinned();
+                    pinned = own;
                     first = false;
-                } else if (!java.util.Objects.equals(pinned, ms.get(i).pinned())) {
+                } else if (!java.util.Objects.equals(pinned, own)) {
                     all = false;
                 }
             }
-            choices.add(new dev.concord.network.WorkshopViewPayload.Choice(g.id(), takes, makes, options, all && pinned != null ? pinned : ""));
+            choices.add(new dev.concord.network.WorkshopViewPayload.Choice(g.id(), takes, makes, options, all && pinned != null ? pinned : "", each));
         }
         var lines = new dev.concord.network.WorkshopViewPayload.Lines(data.flowLines(dim, controller) != null, choices);
         return new dev.concord.network.WorkshopViewPayload(controller, data.structureName(dim, controller), s.map(x -> x.name()).orElse(""),
@@ -574,7 +583,8 @@ public final class Workshops {
 
     /**
      * The chief's change to a workshop's flow (FlowPayload): "recipe" picks a group's recipe for all
-     * its machines (a: the group, b: the recipe, "" to infer it again); "link" and "unlink" draw and
+     * its machines (a: the group, b: the recipe, "" to infer it again); "machine" one machine's
+     * (a: its BlockPos as a long; {@link #pick}); "link" and "unlink" draw and
      * take away a line (a: from, b: to, c: the item), the first turning what it was doing into its own
      * lines; "auto" leaves the lines to itself again.
      */
@@ -606,6 +616,13 @@ public final class Workshops {
                     data.setFlowLines(dim, p.pos(), moved);
                 }
             }
+            case "machine" -> {
+                try {
+                    pick(level, p.pos(), BlockPos.of(Long.parseLong(p.a())), p.b().isEmpty() ? null : p.b());
+                } catch (NumberFormatException e) {
+                    return;
+                }
+            }
             case "link", "unlink" -> {
                 var lines = data.flowLines(dim, p.pos());
                 List<dev.concord.sim.process.Flow.Line> now = new ArrayList<>();
@@ -623,6 +640,39 @@ public final class Workshops {
         }
         PLANS.remove(level.dimension().location() + "@" + p.pos().asLong());
         sendView(player, level, p.pos());
+    }
+
+    /**
+     * Picks the recipe of one machine of a workshop (null: infer it), leaving the others of its group as
+     * they are. If that puts it in a group of its own and the lines are the chief's, it takes with it a
+     * copy of its old group's that carry something it still takes or makes.
+     */
+    public static void pick(ServerLevel level, BlockPos controller, BlockPos machine, String recipe) {
+        Plan before = plan(level, controller);
+        int i = before.machines().indexOf(machine);
+        if (i < 0) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        data.setRecipe(dim, controller, machine, recipe);
+        PLANS.remove(level.dimension().location() + "@" + controller.asLong());
+        var lines = data.flowLines(dim, controller);
+        if (lines == null) return;
+        Plan after = plan(level, controller);
+        int j = after.machines().indexOf(machine);
+        if (j < 0) return;
+        String old = before.flow().machineGroups().get(i), now = after.flow().machineGroups().get(j);
+        if (before.flow().machineGroups().contains(now)) return; // it stayed, or joined a group with lines of its own
+        Recipe r = after.flow().groups().stream().filter(g -> g.id().equals(now)).findFirst().map(dev.concord.sim.process.Flow.Group::recipe).orElse(null);
+        if (r == null) return;
+        List<dev.concord.sim.process.Flow.Line> all = new ArrayList<>(lines);
+        for (var l : lines) {
+            dev.concord.sim.process.Flow.Line copy = null;
+            if (l.to().equals(old) && r.inputs().stream().anyMatch(s -> s.item().equals(l.item()))) copy = new dev.concord.sim.process.Flow.Line(l.from(), now, l.item());
+            if (l.from().equals(old) && r.outputs().stream().anyMatch(s -> s.item().equals(l.item()))) copy = new dev.concord.sim.process.Flow.Line(now, l.to(), l.item());
+            if (copy != null && !all.contains(copy)) all.add(copy);
+        }
+        data.setFlowLines(dim, controller, all);
+        PLANS.remove(level.dimension().location() + "@" + controller.asLong());
     }
 
     public static void sendView(net.minecraft.server.level.ServerPlayer player, ServerLevel level, BlockPos pos) {

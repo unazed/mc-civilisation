@@ -18,17 +18,27 @@ import java.util.List;
 public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links,
                                   Staff staff, Lines lines) implements CustomPacketPayload {
 
+    /** One machine of a group: where it is, its number among the workshop's of its type, and the recipe picked for it ("" for none). */
+    public record Each(BlockPos pos, int number, String pinned) {
+        public static final StreamCodec<ByteBuf, Each> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Each::pos,
+                ByteBufCodecs.VAR_INT, Each::number,
+                ByteBufCodecs.STRING_UTF8, Each::pinned,
+                Each::new);
+    }
+
     /**
      * A group as the chief changes it: the items it takes and makes, the recipes its machines could
-     * run ("id|in,in|out,out"), and the one picked for all of them ("" for none: inferred).
+     * run ("id|in,in|out,out"), the one picked for all of them ("" for none: inferred), and each machine.
      */
-    public record Choice(String id, List<String> takes, List<String> makes, List<String> options, String pinned) {
+    public record Choice(String id, List<String> takes, List<String> makes, List<String> options, String pinned, List<Each> machines) {
         public static final StreamCodec<ByteBuf, Choice> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Choice::id,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::takes,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::makes,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Choice::options,
                 ByteBufCodecs.STRING_UTF8, Choice::pinned,
+                Each.STREAM_CODEC.apply(ByteBufCodecs.list()), Choice::machines,
                 Choice::new);
     }
 

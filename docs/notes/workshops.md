@@ -215,7 +215,10 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   of its own, so its lists have no "itself".
 - `client/WorkshopScreen`: tabs Flow (the graph with tinted edges, a side panel; pull a line from
   a box onto another to link them, a popup asking which good when several fit; a group's panel
-  has its recipe (a popup: Auto or one of its machines'), its lines in and out with × each; an
+  has its recipe (a popup: Auto or one of its machines'), for all of them, and with two or more
+  machines a row each for its own (`Workshops.pick`: one picked apart gets its own box, and copies of
+  the chief's lines that still fit; numbered by type and place, outlined in the world on hover); the
+  panel scrolls; its lines in and out with × each; an
   import's its lines out; `FlowPayload` → `Workshops.edit`), Workers, and
   Distribution once Logistics is researched. Header: machines, kW in (from its wall bearings),
   workers against wanted, the worst problem.

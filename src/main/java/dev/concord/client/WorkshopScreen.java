@@ -51,6 +51,12 @@ public class WorkshopScreen extends WorkedScreen {
     }
 
     private final List<Hit> hits = new ArrayList<>();
+    /** The side panel: where it is, whose box it shows, how far down it's scrolled and how tall it all is. */
+    private Rect panelAt = new Rect(0, 0, 0, 0);
+    private String panelOf;
+    private int panelScroll, panelTall;
+    /** The machine whose row the pointer is on, outlined in the world; or null. */
+    private BlockPos outlined;
 
     private void group(String group, String item, String action) {
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.GroupPayload(view.pos(), group, item, action));
@@ -218,7 +224,21 @@ public class WorkshopScreen extends WorkedScreen {
                 }
                 graph.render(g, WorkshopScreen.this, split.left(b));
                 split.render(g, b, mouseX(), mouseY());
-                panel(g, split.right(b));
+                Rect r = split.right(b);
+                if (!java.util.Objects.equals(panelOf, graph.selected())) panelScroll = 0;
+                panelOf = graph.selected();
+                panelAt = r;
+                panelScroll = Math.max(0, Math.min(panelScroll, panelTall - r.h()));
+                g.enableScissor(r.x(), r.y(), r.right(), r.bottom());
+                panel(g, r);
+                g.disableScissor();
+            }
+
+            @Override
+            public boolean wheel(Rect b, double x, double y, double amount) {
+                if (!split.right(b).contains(x, y)) return false;
+                panelScroll = Math.max(0, panelScroll - (int) Math.round(amount * 24));
+                return true;
             }
 
             @Override
@@ -290,7 +310,7 @@ public class WorkshopScreen extends WorkedScreen {
     /** The side panel's own: a grouped import's ticks and arrows, and the numbers typed there (a product's keep, an import's plan). */
     @Override
     protected boolean first(double x, double y, int button) {
-        if (!openKey().equals("flow")) return false;
+        if (!openKey().equals("flow") || !panelAt.contains(x, y)) return false; // nothing scrolled out of sight
         if (button == 0) {
             for (Hit h : hits) {
                 if (h.at().contains(x, y)) {
@@ -460,10 +480,11 @@ public class WorkshopScreen extends WorkedScreen {
     /** The picked box's details. */
     private void panel(GuiGraphics g, Rect r) {
         Node n = graph.selected() == null ? null : byId.get(graph.selected());
-        int x = r.x(), y = r.y() + 2;
+        int x = r.x(), y = r.y() + 2 - panelScroll;
         planAt = null;
         keepAt = null;
         hits.clear();
+        panelTall = 0;
         if (n == null) {
             dev.concord.client.ui.Page.wrapped(g, font, Component.translatable("concord.screen.workshop.pick"), x, y, r.w() - 4, DIM);
             return;
@@ -561,6 +582,7 @@ public class WorkshopScreen extends WorkedScreen {
                 }
             }
         }
+        panelTall = y + 16 + panelScroll - r.y(); // the way back to its own lines is under y
     }
 
     /**
@@ -595,16 +617,34 @@ public class WorkshopScreen extends WorkedScreen {
         return y;
     }
 
-    /** The group's recipe: picked, or "auto" and the one it works out; click for the others. */
+    /** The group's recipe, for all its machines; under it, where there are several, each machine's own. */
     private int recipe(GuiGraphics g, Node n, WorkshopViewPayload.Choice c, int x, int y, int right) {
+        y = recipe(g, n, c, Component.translatable("concord.screen.workshop.label.recipe"), c.pinned(), x, y, right, id -> flow("recipe", c.id(), id, ""));
+        BlockPos over = null;
+        if (c.machines().size() > 1) {
+            y += 4;
+            for (var m : c.machines()) {
+                if (panelAt.contains(mouseX(), mouseY()) && new Rect(x, y - 1, right - x, 11).contains(mouseX(), mouseY())) over = m.pos();
+                y = recipe(g, n, c, Component.literal(blockName(n.label()) + " " + m.number()), m.pinned(), x, y, right,
+                        id -> flow("machine", String.valueOf(m.pos().asLong()), id, ""));
+            }
+        }
+        if (over != null && !over.equals(outlined)) ClientState.highlight(List.of(over), false);
+        outlined = over;
+        return y;
+    }
+
+    /** A recipe picker's row: what's picked, or "auto" and the one it works out; click for the others. */
+    private int recipe(GuiGraphics g, Node n, WorkshopViewPayload.Choice c, Component label, String pinned, int x, int y, int right,
+                       java.util.function.Consumer<String> pick) {
         Component now = Component.empty();
         for (String o : c.options()) if (optionId(o).equals(n.recipe())) now = recipeSide(o, 2);
-        Component shown = c.pinned().isEmpty() ? Component.translatable("concord.screen.workshop.auto_recipe", now) : now;
+        Component shown = pinned.isEmpty() ? Component.translatable("concord.screen.workshop.auto_recipe", now) : now;
         Rect at = new Rect(x + 62, y - 1, Math.max(20, Math.min(right - x - 62, font.width(shown) + 10)), 10);
         boolean over = at.contains(mouseX(), mouseY()) && c.options().size() > 0;
         if (over) g.fill(at.x(), at.y(), at.right(), at.bottom(), 0x30FFFFFF);
-        g.drawString(font, Component.translatable("concord.screen.workshop.label.recipe"), x, y, GREY);
-        dev.concord.client.ui.Page.text(g, font, Component.empty().append(shown).append(" ▾"), at.x(), y, at.w(), c.pinned().isEmpty() ? GREY : WHITE);
+        dev.concord.client.ui.Page.text(g, font, label, x, y, 60, GREY);
+        dev.concord.client.ui.Page.text(g, font, Component.empty().append(shown).append(" ▾"), at.x(), y, at.w(), pinned.isEmpty() ? GREY : WHITE);
         if (over && !now.getString().isEmpty()) for (String o : c.options()) if (optionId(o).equals(n.recipe())) tooltip(List.of(recipeName(o)));
         hits.add(new Hit(at, () -> {
             if (c.options().size() >= LONG_LIST) {
@@ -617,10 +657,10 @@ public class WorkshopScreen extends WorkedScreen {
                 for (int i = 0; i < sorted.size(); i++) {
                     String o = sorted.get(i);
                     rows.add(dev.concord.client.ui.Picker.Row.of(recipeIcon(o), recipeSide(o, 2), recipeSide(o, 1)));
-                    if (optionId(o).equals(c.pinned())) at0 = i + 1;
+                    if (optionId(o).equals(pinned)) at0 = i + 1;
                 }
                 popup(new dev.concord.client.ui.Picker(at.x(), at.bottom() + 1, rows, at0,
-                        i -> flow("recipe", c.id(), i == 0 ? "" : optionId(sorted.get(i - 1)), "")));
+                        i -> pick.accept(i == 0 ? "" : optionId(sorted.get(i - 1)))));
                 return;
             }
             List<Component> names = new ArrayList<>();
@@ -628,10 +668,10 @@ public class WorkshopScreen extends WorkedScreen {
             int current = 0;
             for (int i = 0; i < c.options().size(); i++) {
                 names.add(recipeName(c.options().get(i)));
-                if (optionId(c.options().get(i)).equals(c.pinned())) current = i + 1;
+                if (optionId(c.options().get(i)).equals(pinned)) current = i + 1;
             }
             popup(new dev.concord.client.ui.Popup(at.x(), at.bottom() + 1, names, current,
-                    i -> flow("recipe", c.id(), i == 0 ? "" : optionId(c.options().get(i - 1)), "")));
+                    i -> pick.accept(i == 0 ? "" : optionId(c.options().get(i - 1)))));
         }));
         return y + 12;
     }
