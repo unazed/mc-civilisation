@@ -16,7 +16,7 @@ import java.util.function.IntConsumer;
  * at most (the wheel scrolls). Typing filters by name or detail; arrows move, enter picks, escape
  * closes. Rows marked pinned stay whatever's typed ("Auto"). Picking calls back with the row's index
  * in the list given. A short list of things with icons can go without the box ({@link #plain}); one of
- * plain words wants a {@link Popup}.
+ * plain words wants a {@link Popup}. {@link #filters} puts chips under the search box.
  */
 public final class Picker extends Popup {
     /** A row: its icon (may be empty), its name, what's said after it in grey, and what's said on hovering it (both may be empty; both are searched). */
@@ -34,7 +34,7 @@ public final class Picker extends Popup {
         }
     }
 
-    private static final int ROW = 14, SHOWN = 10, MAX_W = 300, ICON = 14, TICK = 12;
+    private static final int ROW = 14, SHOWN = 10, MAX_W = 300, ICON = 14, TICK = 12, CHIP = 13;
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, GOLD = 0xFFFFD27F;
 
     private final List<Row> rows;
@@ -47,6 +47,9 @@ public final class Picker extends Popup {
     private int top, cursor;
     /** The search box's height: 0 without one. */
     private int search = 14;
+    private List<Filter> filters = List.of();
+    /** The filter that's on, or -1. */
+    private int filter = -1;
     /** The rows ticked, where several may be (null: one is picked), and who's told. */
     private java.util.TreeSet<Integer> ticked;
     private java.util.function.Consumer<java.util.Set<Integer>> picked;
@@ -78,6 +81,44 @@ public final class Picker extends Popup {
         picked.accept(rows.get(row).pinned() ? java.util.Set.of() : java.util.Set.of(row));
     }
 
+    /** A chip under the search box: its rows alone are listed while it's on. */
+    public record Filter(ItemStack icon, Component name, java.util.Set<Integer> rows) {
+    }
+
+    /** Chips to narrow the list by, one on at a time ("All": none). */
+    public Picker filters(List<Filter> filters) {
+        this.filters = filters;
+        return this;
+    }
+
+    private int chipWidth(Font font, int chip) {
+        if (chip < 0) return font.width(Component.translatable("concord.screen.filter.all")) + 6;
+        return Icon.room(filters.get(chip).icon()) + font.width(filters.get(chip).name()) + 6;
+    }
+
+    /** Where each chip is, "All" first, in a list so wide: as many to a line as fit. */
+    private List<Rect> chips(Font font, int left, int top, int w) {
+        List<Rect> out = new ArrayList<>();
+        int cx = left + 4, cy = top + 2;
+        for (int i = -1; i < filters.size(); i++) {
+            int cw = Math.min(chipWidth(font, i), w - 8);
+            if (cx > left + 4 && cx + cw > left + w - 4) {
+                cx = left + 4;
+                cy += CHIP + 2;
+            }
+            out.add(new Rect(cx, cy, cw, CHIP));
+            cx += cw + 3;
+        }
+        return out;
+    }
+
+    /** What's over the rows: the search box, and the chips under it. */
+    private int head(Font font, int w) {
+        if (filters.isEmpty()) return search;
+        List<Rect> chips = chips(font, 0, search, w);
+        return chips.get(chips.size() - 1).bottom() + 2;
+    }
+
     /** Without the search box: a list short enough to take in at once. */
     public Picker plain() {
         search = 0;
@@ -87,7 +128,9 @@ public final class Picker extends Popup {
     private void filter() {
         found.clear();
         String q = query.trim().toLowerCase(Locale.ROOT);
-        for (int i = 0; i < rows.size(); i++) if (rows.get(i).pinned() || q.isEmpty() || words.get(i).contains(q)) found.add(i);
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).pinned() || (filter < 0 || filters.get(filter).rows().contains(i)) && (q.isEmpty() || words.get(i).contains(q))) found.add(i);
+        }
         cursor = 0;
         top = 0;
     }
@@ -114,7 +157,7 @@ public final class Picker extends Popup {
         for (Row r : rows) detail = Math.max(detail, font.width(r.detail()));
         int w = Math.max(140, Math.min(MAX_W, (ticked == null ? 0 : TICK) + ICON + 4 + nameWidth(font) + (detail > 0 ? 10 + detail : 0) + 14));
         w = Math.min(w, screenW - 4);
-        int h = search + shown() * ROW + 4;
+        int h = head(font, w) + shown() * ROW + 4;
         return new Rect(Math.max(2, Math.min(x, screenW - w - 2)), Math.max(2, Math.min(y, screenH - h - 2)), w, h);
     }
 
@@ -132,7 +175,21 @@ public final class Picker extends Popup {
             if (query.isEmpty() && !caret) g.drawString(font, "…", r.x() + 5, r.y() + 3, DIM);
             g.fill(r.x() + 1, r.y() + search - 1, r.right() - 1, r.y() + search, 0xFF707070);
         }
-        int nameW = nameWidth(font), listY = r.y() + search + 2;
+        if (!filters.isEmpty()) {
+            List<Rect> chips = chips(font, r.x(), r.y() + search, r.w());
+            for (int i = 0; i < chips.size(); i++) {
+                Rect c = chips.get(i);
+                boolean on = i - 1 == filter;
+                if (c.contains(mx, my)) g.fill(c.x(), c.y(), c.right(), c.bottom(), 0x30FFFFFF);
+                g.renderOutline(c.x(), c.y(), c.w(), c.h(), on ? GOLD : 0xFF505050);
+                Component name = i == 0 ? Component.translatable("concord.screen.filter.all") : filters.get(i - 1).name();
+                int in = i == 0 ? 0 : Icon.line(g, filters.get(i - 1).icon(), c.x() + 2, c.y() + 3);
+                Page.text(g, font, name, c.x() + 3 + in, c.y() + 3, c.w() - 5 - in, on ? GOLD : GREY);
+            }
+            int under = r.y() + head(font, r.w()) - 1;
+            g.fill(r.x() + 1, under, r.right() - 1, under + 1, 0xFF707070);
+        }
+        int nameW = nameWidth(font), listY = r.y() + head(font, r.w()) + 2;
         boolean bar = found.size() > shown();
         int right = r.right() - (bar ? 6 : 3);
         List<Component> tip = null;
@@ -184,8 +241,18 @@ public final class Picker extends Popup {
     public boolean click(Font font, double mx, double my, int screenW, int screenH) {
         Rect r = bounds(font, screenW, screenH);
         if (!r.contains(mx, my)) return true;
-        int i = (int) Math.floor((my - r.y() - search - 2) / ROW);
-        if (my < r.y() + search + 2 || i < 0 || i >= shown() || top + i >= found.size()) return false;
+        int head = head(font, r.w());
+        if (!filters.isEmpty() && my < r.y() + head) {
+            List<Rect> chips = chips(font, r.x(), r.y() + search, r.w());
+            for (int i = 0; i < chips.size(); i++) {
+                if (!chips.get(i).contains(mx, my)) continue;
+                filter = i - 1 == filter ? -1 : i - 1;
+                filter();
+            }
+            return false;
+        }
+        int i = (int) Math.floor((my - r.y() - head - 2) / ROW);
+        if (my < r.y() + head + 2 || i < 0 || i >= shown() || top + i >= found.size()) return false;
         int row = found.get(top + i);
         if (ticked == null) {
             pick.accept(row);

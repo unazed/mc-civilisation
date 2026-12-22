@@ -23,12 +23,15 @@ for a system before working on it**, and keep it up to date as you change that s
   - `TitleEdit` (a name that becomes a text box when clicked; `open` puts the box over any rect, for
     a typed number in a table cell)
   - `Chart` (time chart: stacked panes by unit, wheel zoom, drag pan, hover tooltip)
-  - `Graph` (boxes on a grid joined by routed lines: drag to pan, click to select; `tags`: a word under a box, with a tooltip)
+  - `Graph` (boxes on a grid joined by routed lines: drag to pan, click to select; `tags`: a word under a box, with a tooltip;
+    `toggles`: tick boxes over it for what it shows, kept for the session; icons on boxes and lines)
+  - `Icon` (an item's icon the height of a line of text): before the name of anything that has one, from
+    `ClientState.goodIcon` (none for a mineral not read yet) or `blockIcon`
   - `FluidTray` (a slim panel hung beside a screen's own, as tall as it, so the screen stays centred:
     a gauge a fluid, its amount (litres, or its own unit), an optional threshold mark, a tooltip)
   - `Picker` (a `Popup` for a long list: a search box over rows of icon, name and grey detail, ten rows shown,
     wheel and arrow keys, a line on hover; a list of eight or more options wants it, and a shorter one of items
-    without the box (`plain()`); `ticks` where several may be picked; a short one of plain words a `Popup`)
+    without the box (`plain()`); `ticks` where several may be picked, `filters` for chips under the box; a short one of plain words a `Popup`)
   - `FlatButton` for every button in the mod, never vanilla's `Button.builder`
   - text that might not fit goes through `UiContext.text` / `textRight`: cut with an ellipsis, whole on hover
 - **Keep GUIs lean.** No obvious or explanatory filler. Tooltips for breakdowns are welcome.

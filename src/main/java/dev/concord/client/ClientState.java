@@ -128,6 +128,29 @@ public final class ClientState {
         return dev.concord.Glyphs.name(name, done == null ? -1 : done / dev.concord.sim.mining.Lore.COST);
     }
 
+    /** A good's icon, to go by its name: none for one whose name is still in signs, or for a group; fuel, food and tools by one of theirs. */
+    public static net.minecraft.world.item.ItemStack goodIcon(String id) {
+        if (id.equals(dev.concord.settlement.Logistics.FUEL) || id.equals("concord:fuel")) return new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHARCOAL);
+        if (id.equals(dev.concord.settlement.Logistics.FOOD)) return new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD);
+        if (id.equals(dev.concord.settlement.Logistics.TOOLS)) return new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
+        net.minecraft.resources.ResourceLocation at = net.minecraft.resources.ResourceLocation.tryParse(id);
+        if (at == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(at)) return net.minecraft.world.item.ItemStack.EMPTY;
+        if (at.getNamespace().equals(dev.concord.Concord.MODID)) {
+            String from = dev.concord.ConcordRegistry.CRUSHED_FROM.get(at.getPath());
+            String mineral = from != null ? from : dev.concord.ConcordRegistry.MINERAL_IDS.contains(at.getPath()) ? at.getPath() : null;
+            Double read = mineral == null ? null : LORE.get(dev.concord.Concord.MODID + ":" + mineral);
+            if (mineral != null && (read == null || read < dev.concord.sim.mining.Lore.COST)) return net.minecraft.world.item.ItemStack.EMPTY;
+        }
+        return new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(at));
+    }
+
+    /** A block's icon by its id (concord:farm) or its name's key (block.concord.farm). */
+    public static net.minecraft.world.item.ItemStack blockIcon(String id) {
+        String plain = id.startsWith("block.") ? id.substring(6).replaceFirst("\\.", ":") : id;
+        net.minecraft.resources.ResourceLocation at = net.minecraft.resources.ResourceLocation.tryParse(plain);
+        return at == null ? net.minecraft.world.item.ItemStack.EMPTY : new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(at));
+    }
+
     public static void names(dev.concord.network.AdminSnapshotPayload snapshot) {
         NAMES.clear();
         for (var n : snapshot.colony().names()) NAMES.put(n.pos().asLong(), n.name());

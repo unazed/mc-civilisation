@@ -78,7 +78,10 @@ public final class LogisticsPage implements Page {
         this.data = data;
         this.id = id;
         this.split = new Split("admin:logistics", Split.Keep.RIGHT, PANEL, 120, 110, 10);
-        this.graph = new Graph("admin:logistics:" + id).onSelect(node -> {
+        this.graph = new Graph("admin:logistics:" + id).width(92).spacing(66).toggles("admin:logistics", List.of(
+                new Graph.Toggle("distance", Component.translatable("concord.screen.logistics.show.distance"), 0xFFA0C8FF, false),
+                new Graph.Toggle("goods", Component.translatable("concord.screen.logistics.show.goods"), GOLD, true),
+                new Graph.Toggle("sent", Component.translatable("concord.screen.logistics.show.sent"), 0xFF80E080, false))).onSelect(node -> {
             BuildingView b = node == null ? null : byId.get(node);
             if (b != null) ClientState.highlight(List.of(b.pos()), false);
         }).links(this::canLink, this::link);
@@ -162,7 +165,7 @@ public final class LogisticsPage implements Page {
                 title(draw ? p.farm() : p.store()));
         Component ok = Component.translatable("concord.screen.logistics.link.ok"), cancel = Component.translatable("gui.cancel");
         int w = Math.max(font.width(title), font.width(ok) + 16 + font.width(cancel));
-        for (String good : p.goods()) w = Math.max(w, 12 + font.width(goodName(good)));
+        for (String good : p.goods()) w = Math.max(w, 12 + dev.concord.client.ui.Icon.STEP + font.width(goodName(good)));
         w += 16;
         int h = 8 + ROW + 4 + p.goods().size() * ROW + 6 + ROW + 4;
         Rect r = new Rect(area.x() + (area.w() - w) / 2, area.y() + Math.max(0, (area.h() - h) / 2), w, h);
@@ -179,7 +182,7 @@ public final class LogisticsPage implements Page {
             boolean hover = row.contains(ui.mouseX(), ui.mouseY());
             g.renderOutline(x, y, 8, 8, hover ? WHITE : GREY);
             if (on) g.fill(x + 2, y + 2, x + 6, y + 6, GOLD);
-            g.drawString(font, goodName(good), x + 12, y, on ? WHITE : GREY);
+            g.drawString(font, goodName(good), x + 12 + dev.concord.client.ui.Icon.line(g, dev.concord.client.ClientState.goodIcon(good), x + 12, y), y, on ? WHITE : GREY);
             hits.add(new Hit(row, () -> {
                 if (!p.picked().remove(good)) p.picked().add(good);
             }));
@@ -211,6 +214,9 @@ public final class LogisticsPage implements Page {
         final String from, to;
         boolean both, carried;
         double blocks = Double.NaN;
+        /** What goes along it, and how many have been carried along it today. */
+        final Set<String> goods = new java.util.LinkedHashSet<>();
+        long sent;
 
         Pair(String from, String to) {
             this.from = from;
@@ -240,11 +246,30 @@ public final class LogisticsPage implements Page {
         return Component.translatable("concord.screen.logistics.metres", Math.round(blocks)).getString();
     }
 
+    /** The goods going along a link now: carried, what its maker gives as it's set or has sent today; drawn, what the stockpile has. */
+    private static List<String> going(SettlementView s, LinkView l) {
+        Set<String> now = new HashSet<>();
+        if (l.carried()) for (AdminSnapshotPayload.Node n : s.structures().nodes()) {
+            if (n.structure().equals(l.from())) for (AdminSnapshotPayload.Made m : n.exports()) if (m.now()) now.add(m.good());
+        }
+        List<String> out = new ArrayList<>();
+        for (AdminSnapshotPayload.LinkLine line : l.lines()) {
+            if (!line.kind().equals("PART") && (line.count() > 0 || now.contains(line.good()))) out.add(line.good());
+        }
+        return out;
+    }
+
+    private static long sent(LinkView l) {
+        return l.carried() ? l.lines().stream().mapToLong(AdminSnapshotPayload.LinkLine::count).sum() : 0;
+    }
+
     /** Lays the network out again when its structures or links have changed, and only then. */
     private void build(SettlementView s) {
-        StringBuilder sb = new StringBuilder();
+        boolean distance = graph.shows("distance"), goods = graph.shows("goods"), sent = graph.shows("sent");
+        StringBuilder sb = new StringBuilder().append(distance).append(goods).append(sent);
         for (BuildingView b : s.buildings()) sb.append(b.block()).append(b.pos().asLong()).append(b.name()).append(';');
-        for (LinkView l : s.links()) sb.append(l.from().asLong()).append('>').append(l.to().asLong()).append(l.carried()).append(Math.round(l.blocks())).append(';');
+        for (LinkView l : s.links()) sb.append(l.from().asLong()).append('>').append(l.to().asLong()).append(l.carried()).append(Math.round(l.blocks()))
+                .append(goods ? going(s, l) : "").append(sent ? sent(l) : "").append(';');
         for (AdminSnapshotPayload.Room room : s.structures().rooms()) sb.append(room.members()).append(';');
         if (sb.toString().equals(shape)) return;
         shape = sb.toString();
@@ -276,6 +301,8 @@ public final class LogisticsPage implements Page {
             supplied.add(to);
             Pair p = pairs.computeIfAbsent(from.compareTo(to) < 0 ? from + "|" + to : to + "|" + from, k -> new Pair(from, to));
             if (!from.equals(p.from)) p.both = true;
+            p.goods.addAll(going(s, l));
+            p.sent += sent(l);
             if (l.carried()) {
                 p.carried = true;
                 if (Double.isNaN(p.blocks)) p.blocks = l.blocks();
@@ -287,9 +314,12 @@ public final class LogisticsPage implements Page {
         List<Graph.Edge> edges = new ArrayList<>();
         int i = 0;
         for (Pair p : pairs.values()) {
-            String label = inRoom(p.from, p.to) ? Component.translatable("concord.screen.logistics.in_room").getString()
+            String length = !distance ? null : inRoom(p.from, p.to) ? Component.translatable("concord.screen.logistics.in_room").getString()
                     : Double.isNaN(p.blocks) ? null : metres(p.blocks);
-            edges.add(new Graph.Edge(p.from, p.to, !p.carried, p.both, label, routes.get(i++)));
+            String today = sent && p.carried ? Component.translatable("concord.screen.logistics.sent_today", p.sent).getString() : null;
+            String label = length == null ? today : today == null ? length : length + " · " + today;
+            edges.add(new Graph.Edge(p.from, p.to, !p.carried, p.both, label, routes.get(i++))
+                    .carrying(goods ? p.goods.stream().map(dev.concord.client.ClientState::goodIcon).toList() : List.of()));
         }
         String missing = Component.translatable("concord.screen.logistics.missing").getString();
         List<Graph.Node> nodes = new ArrayList<>();
@@ -301,7 +331,7 @@ public final class LogisticsPage implements Page {
                 if (x.structure().equals(b.pos())) imports = !x.imports().isEmpty(); // a mine imports nothing
             }
             nodes.add(new Graph.Node(e.getKey(), c.col(), c.row(), title(b), b.name().isEmpty() ? b.pos().getX() + " " + b.pos().getZ() : kind(b),
-                    worked(b), imports && !supplied.contains(e.getKey()) ? missing : null));
+                    worked(b), imports && !supplied.contains(e.getKey()) ? missing : null, false, null, null, dev.concord.client.ClientState.blockIcon(b.block())));
         }
         graph.set(nodes, edges);
         graph.groups(groups);
@@ -390,8 +420,9 @@ public final class LogisticsPage implements Page {
     /** One row: a good's name, and a figure on the right. */
     private static void row(GuiGraphics g, UiContext ui, Rect r, int y, String good, String figure, int colour) {
         int fw = ui.font().width(figure);
+        int in = dev.concord.client.ui.Icon.line(g, dev.concord.client.ClientState.goodIcon(good), r.x(), y);
         g.enableScissor(r.x(), y - 1, r.x() + Math.max(0, r.w() - fw - 6), y + 9);
-        g.drawString(ui.font(), goodName(good), r.x(), y, colour);
+        g.drawString(ui.font(), goodName(good), r.x() + in, y, colour);
         g.disableScissor();
         g.drawString(ui.font(), figure, r.right() - fw, y, colour);
     }
@@ -443,7 +474,8 @@ public final class LogisticsPage implements Page {
         g.drawString(ui.font(), text, r.x(), y, alsoAt.contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
         y += ROW;
         if (folds.isOpen(node.structure())) for (AdminSnapshotPayload.Made m : rest) {
-            Page.text(g, ui.font(), goodName(m.good()), r.x() + 8, y, r.w() - 8, DIM);
+            int in = 8 + dev.concord.client.ui.Icon.line(g, dev.concord.client.ClientState.goodIcon(m.good()), r.x() + 8, y);
+            Page.text(g, ui.font(), goodName(m.good()), r.x() + in, y, r.w() - in, DIM);
             y += ROW;
         }
         return y;
@@ -469,8 +501,9 @@ public final class LogisticsPage implements Page {
                     : !l.carried() ? Component.translatable("concord.screen.logistics.drawn").getString()
                     : Double.isNaN(l.blocks()) ? "" : metres(l.blocks());
             int lw = ui.font().width(length), cut = editable ? ui.font().width("×") + 6 : 0;
-            String name = Page.fit(ui.font(), title(byId.get(other)), Math.max(0, r.w() - lw - cut - 6), names);
-            links.act(g, ui, Component.literal(name), r.x(), y, LINK, () -> graph.select(other));
+            var icon = dev.concord.client.ClientState.blockIcon(byId.get(other).block());
+            String name = Page.fit(ui.font(), title(byId.get(other)), Math.max(0, r.w() - lw - cut - 6 - dev.concord.client.ui.Icon.room(icon)), names);
+            links.act(g, ui, Component.literal(name), r.x() + dev.concord.client.ui.Icon.line(g, icon, r.x(), y), y, LINK, () -> graph.select(other));
             if (!here && l.carried() && !Double.isNaN(l.blocks())) {
                 links.act(g, ui, Component.literal(length), r.right() - lw - cut, y, LINK,
                         () -> ClientState.showWalk(java.util.Optional.empty(), l.from(), l.to()));

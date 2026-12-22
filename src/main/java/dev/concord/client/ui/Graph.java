@@ -3,6 +3,7 @@ package dev.concord.client.ui;
 import dev.concord.sim.logistics.Routes;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,12 +27,17 @@ public final class Graph {
      * filled: drawn solid (hollow otherwise). note: a line under the node in amber, which also
      * outlines it (null for none). hidden: its title and sub are drawn in the enchanting table's signs.
      * titleText, subText: drawn instead of title and sub when given, with their own styling (a
-     * good's name partly in signs); title stays the plain text for fitting beside neighbours.
+     * good's name partly in signs); icon: before them (may be empty); title stays the plain text for fitting beside neighbours.
      */
     public record Node(String id, int col, int row, String title, String sub, boolean filled, String note, boolean hidden,
-                       net.minecraft.network.chat.Component titleText, net.minecraft.network.chat.Component subText) {
+                       net.minecraft.network.chat.Component titleText, net.minecraft.network.chat.Component subText, ItemStack icon) {
+        public Node(String id, int col, int row, String title, String sub, boolean filled, String note, boolean hidden,
+                    net.minecraft.network.chat.Component titleText, net.minecraft.network.chat.Component subText) {
+            this(id, col, row, title, sub, filled, note, hidden, titleText, subText, ItemStack.EMPTY);
+        }
+
         public Node(String id, int col, int row, String title, String sub, boolean filled, String note, boolean hidden) {
-            this(id, col, row, title, sub, filled, note, hidden, null, null);
+            this(id, col, row, title, sub, filled, note, hidden, null, null, ItemStack.EMPTY);
         }
 
         public Node(String id, int col, int row, String title, String sub, boolean filled, String note) {
@@ -39,8 +45,21 @@ public final class Graph {
         }
     }
 
-    /** both: an arrow at each end. label is drawn beside one of the edge's stretches, clear of boxes and other labels (null for none). */
-    public record Edge(String from, String to, boolean dashed, boolean both, String label, Routes.Route route, int tint) {
+    /**
+     * both: an arrow at each end. label is drawn beside one of the edge's stretches, clear of boxes and other
+     * labels (null for none), after icons of what goes along it (at most three, then how many more).
+     */
+    public record Edge(String from, String to, boolean dashed, boolean both, String label, Routes.Route route, int tint, List<ItemStack> icons, int more) {
+        public Edge(String from, String to, boolean dashed, boolean both, String label, Routes.Route route, int tint) {
+            this(from, to, dashed, both, label, route, tint, List.of(), 0);
+        }
+
+        /** With icons of these: the first three that have one, and the rest counted. */
+        public Edge carrying(List<ItemStack> goods) {
+            List<ItemStack> first = goods.stream().filter(i -> !i.isEmpty()).limit(ICONS).toList();
+            return new Edge(from, to, dashed, both, label, route, tint, first, goods.size() - first.size());
+        }
+
         public Edge(String from, String to, boolean dashed, boolean both, String label, Routes.Route route) {
             this(from, to, dashed, both, label, route, 0);
         }
@@ -48,10 +67,20 @@ public final class Graph {
 
     public static final int NODE_H = 24;
     private static final int DEFAULT_NODE_W = 72;
-    private static final int DEFAULT_STEP_X = 56, STEP_Y = 32, LANE = 3, CLICK = 3, GROUP_PAD = 4;
+    private static final int DEFAULT_STEP_X = 56, STEP_Y = 32, LANE = 3, CLICK = 3, GROUP_PAD = 4, ICONS = 3, STRIP = 14, TICK = 8;
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, AMBER = 0xFFE0C060, FILL = 0xFF3A3A3A, BACK = 0x40000000,
             LINK = 0xFFA0C8FF;
     private static final Map<String, int[]> PAN = new HashMap<>();
+
+    /** What each graph's toggles are set to, for the session. */
+    private static final Map<String, Boolean> SHOWN = new HashMap<>();
+
+    /** A thing the picture can show or leave out: a coloured tick box over it. */
+    public record Toggle(String key, net.minecraft.network.chat.Component name, int colour, boolean on) {
+    }
+
+    private String toggleKey = "";
+    private List<Toggle> toggles = List.of();
 
     private final String key;
     /** Half the distance between columns: wider for long edge labels. */
@@ -88,7 +117,48 @@ public final class Graph {
         return this;
     }
 
-    /** Lines' labels only for the picked box's lines, for a busy picture. */
+    /** Tick boxes in a strip over the picture; scope: what they're kept by for the session (graphs may share one). Ask {@link #shows}. */
+    public Graph toggles(String scope, List<Toggle> toggles) {
+        toggleKey = scope;
+        this.toggles = toggles;
+        return this;
+    }
+
+    public boolean shows(String toggle) {
+        for (Toggle t : toggles) if (t.key().equals(toggle)) return SHOWN.getOrDefault(toggleKey + ">" + toggle, t.on());
+        return false;
+    }
+
+    /** The picture's own part of the space: under the toggles. */
+    private Rect under(Rect r) {
+        return toggles.isEmpty() ? r : r.below(STRIP, 0);
+    }
+
+    /** Each toggle's box and name, in a row along the top. */
+    private List<Rect> toggleRects(Font font, Rect r) {
+        List<Rect> out = new ArrayList<>();
+        int x = r.x();
+        for (Toggle t : toggles) {
+            int w = TICK + 3 + font.width(t.name());
+            out.add(new Rect(x, r.y() + 1, w, 10));
+            x += w + 10;
+        }
+        return out;
+    }
+
+    /** A toggle under the click, flipped. */
+    private boolean toggle(Rect r, double x, double y) {
+        List<Rect> at = toggleRects(net.minecraft.client.Minecraft.getInstance().font, r);
+        for (int i = 0; i < at.size(); i++) {
+            if (!at.get(i).contains(x, y)) continue;
+            String k = toggles.get(i).key();
+            SHOWN.put(toggleKey + ">" + k, !shows(k));
+            return true;
+        }
+        return false;
+    }
+
+    /** Lines' labels and icons only for the picked box's lines, for a busy picture; the icons for all with the toggle "items" on. */
     public Graph labelsWhenPicked() {
         labelsWhenPicked = true;
         return this;
@@ -182,6 +252,8 @@ public final class Graph {
 
     /** A press inside r starts a drag of the picture (or a click, if it doesn't move). */
     public boolean press(Rect r, double x, double y) {
+        if (toggle(r, x, y)) return true;
+        r = under(r);
         if (!r.contains(x, y)) return false;
         pressed = true;
         moved = false;
@@ -193,6 +265,7 @@ public final class Graph {
     }
 
     public boolean drag(Rect r, double x, double y) {
+        r = under(r);
         if (!pressed) return false;
         if (!moved && Math.abs(x - pressX) < CLICK && Math.abs(y - pressY) < CLICK) return true;
         moved = true;
@@ -212,6 +285,7 @@ public final class Graph {
 
     /** Ends a press; one that didn't move selects the node under it, or nothing. */
     public boolean release(Rect r) {
+        r = under(r);
         if (!pressed) return false;
         pressed = false;
         String from = linkFrom;
@@ -229,6 +303,16 @@ public final class Graph {
     // ---- drawing ----
 
     public void render(GuiGraphics g, UiContext ui, Rect r) {
+        List<Rect> strip = toggleRects(ui.font(), r);
+        for (int i = 0; i < strip.size(); i++) {
+            Toggle t = toggles.get(i);
+            Rect at = strip.get(i);
+            boolean on = shows(t.key());
+            g.renderOutline(at.x(), at.y(), TICK, TICK, t.colour());
+            if (on) g.fill(at.x() + 2, at.y() + 2, at.x() + TICK - 2, at.y() + TICK - 2, t.colour());
+            g.drawString(ui.font(), t.name(), at.x() + TICK + 3, at.y(), on ? t.colour() : at.contains(ui.mouseX(), ui.mouseY()) ? WHITE : GREY);
+        }
+        r = under(r);
         g.fill(r.x(), r.y(), r.right(), r.bottom(), BACK);
         g.enableScissor(r.x(), r.y(), r.right(), r.bottom());
         int[] o = origin(r);
@@ -267,7 +351,11 @@ public final class Graph {
         for (Node n : nodes) labels.add(box(o, n));
         for (int i = 0; i < edges.size(); i++) {
             Edge e = edges.get(i);
-            if (e.label() == null || shapes.get(i) == null || labelsWhenPicked && !touches(e)) continue;
+            boolean quiet = labelsWhenPicked && !touches(e);
+            String text = quiet || e.label() == null ? "" : e.label();
+            List<ItemStack> icons = quiet && !shows("items") ? List.of() : e.icons();
+            String more = e.more() > 0 && !icons.isEmpty() ? "+" + e.more() : "";
+            if (text.isEmpty() && icons.isEmpty() || shapes.get(i) == null) continue;
             List<Rect> taken = new ArrayList<>(labels);
             for (int k = 0; k < edges.size(); k++) {
                 int[][] other = shapes.get(k);
@@ -277,9 +365,16 @@ public final class Graph {
                             Math.abs(other[0][j + 1] - other[0][j]) + 3, Math.abs(other[1][j + 1] - other[1][j]) + 3));
                 }
             }
-            Rect at = labelSpot(font.width(e.label()), shapes.get(i)[0], shapes.get(i)[1], taken);
+            int iconsW = icons.size() * (Icon.SIZE + 1) + (more.isEmpty() ? 0 : font.width(more) + 1) + (icons.isEmpty() || text.isEmpty() ? 0 : 3);
+            Rect at = labelSpot(iconsW + font.width(text), shapes.get(i)[0], shapes.get(i)[1], taken);
             labels.add(at);
-            g.drawString(font, e.label(), at.x() + 1, at.y() + 1, colour(e));
+            int lx = at.x() + 1;
+            for (ItemStack icon : icons) {
+                Icon.draw(g, icon, lx, at.y(), Icon.SIZE);
+                lx += Icon.SIZE + 1;
+            }
+            if (!more.isEmpty()) g.drawString(font, more, lx, at.y() + 1, colour(e));
+            g.drawString(font, text, at.x() + 1 + iconsW, at.y() + 1, colour(e));
         }
         boolean pulling = pressed && moved && linkFrom != null;
         Node hover = pressed && moved && !pulling ? null : at(r, ui.mouseX(), ui.mouseY());
@@ -307,10 +402,12 @@ public final class Graph {
                 g.drawString(font, dev.concord.Glyphs.of(n.sub()), b.x() + 4, b.y() + 13, DIM);
                 g.disableScissor();
             } else {
-                if (n.titleText() != null) Page.text(g, font, n.titleText(), b.x() + 4, b.y() + 3, b.w() - 8, dim ? DIM : WHITE);
-                else Page.text(g, font, n.title(), b.x() + 4, b.y() + 3, b.w() - 8, dim ? DIM : WHITE, titles);
-                if (n.subText() != null) Page.text(g, font, n.subText(), b.x() + 4, b.y() + 13, b.w() - 8, dim ? DIM : GREY);
-                else Page.text(g, font, n.sub(), b.x() + 4, b.y() + 13, b.w() - 8, dim ? DIM : GREY);
+                Icon.draw(g, n.icon(), b.x() + 3, b.y() + 4, 16);
+                int tx = b.x() + (n.icon().isEmpty() ? 4 : 22), tw = b.right() - 4 - tx;
+                if (n.titleText() != null) Page.text(g, font, n.titleText(), tx, b.y() + 3, tw, dim ? DIM : WHITE);
+                else Page.text(g, font, n.title(), tx, b.y() + 3, tw, dim ? DIM : WHITE, titles);
+                if (n.subText() != null) Page.text(g, font, n.subText(), tx, b.y() + 13, tw, dim ? DIM : GREY);
+                else Page.text(g, font, n.sub(), tx, b.y() + 13, tw, dim ? DIM : GREY);
             }
             if (n.note() != null) g.drawString(font, n.note(), b.x() + b.w() / 2 - font.width(n.note()) / 2, b.bottom() + 2, AMBER);
         }

@@ -227,7 +227,7 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
     applied by `settlement/WorkshopLines`): a list with a tick a place (`Picker.ticks`; a click on a name picks
     that one alone). From: "Imports" (which stockpile is the Logistics page's), then the machines that make it and
     the containers; to: Export, the machines that take it, the containers, or "Keep here" for none. A container's
-    panel has the same two lists: "Anything" till something's linked in. They're the lines the graph draws:
+    panel has the same two lists: "Anything" till something's linked in. They're the lines the graph draws (what each carries on the picked box's, or on all with the Items toggle):
     pulling one from box to box does the same.
   - A machine's or a container's name is typed on it there (`ConcordData.partNames`). All of it is
     `FlowPayload` → `Workshops.edit`.

@@ -44,7 +44,8 @@ public class WorkshopScreen extends WorkedScreen {
     private final TitleEdit edit = new TitleEdit(60);
     /** Grouped imports (fuel) whose members are shown under their row. */
     private final dev.concord.client.ui.Folds folds = dev.concord.client.ui.Folds.closed();
-    private final Graph graph = new Graph("workshop").width(124).spacing(88).labelsWhenPicked().links(this::canLink, this::link);
+    private final Graph graph = new Graph("workshop").width(140).spacing(96).labelsWhenPicked()
+            .toggles("workshop", List.of(new Graph.Toggle("items", Component.translatable("concord.screen.workshop.show.items"), GOLD, false))).links(this::canLink, this::link);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
     private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker> workers = staffTable();
@@ -134,8 +135,8 @@ public class WorkshopScreen extends WorkedScreen {
         flow("bring", to, String.join(",", places), item);
     }
 
-    /** From so many recipes on, the list has a search box. */
-    private static final int LONG_LIST = 8;
+    /** From so many rows on, a list has a search box. */
+    private static final int LONG_LIST = 5;
 
     /** A recipe option ("id|in,in|out,out") as "Wheat → Flour". */
     private static Component recipeName(String option) {
@@ -168,9 +169,18 @@ public class WorkshopScreen extends WorkedScreen {
     private static net.minecraft.world.item.ItemStack recipeIcon(String option) {
         String[] p = option.split("\\|", -1);
         if (p.length < 3 || p[2].isEmpty()) return net.minecraft.world.item.ItemStack.EMPTY;
-        var id = net.minecraft.resources.ResourceLocation.tryParse(p[2].split(",")[0]);
-        return id == null ? net.minecraft.world.item.ItemStack.EMPTY
-                : new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id));
+        return ClientState.goodIcon(p[2].split(",")[0]);
+    }
+
+    /** The recipes by the first thing they take, as filters: none where there's no telling them apart by it, or it's a filter for nearly every one. from: the first option's row. */
+    private static List<dev.concord.client.ui.Picker.Filter> filters(List<String> options, int from) {
+        Map<String, Set<Integer>> by = new LinkedHashMap<>();
+        for (int i = 0; i < options.size(); i++) {
+            String[] p = options.get(i).split("\\|", -1);
+            if (p.length > 1 && !p[1].isEmpty()) by.computeIfAbsent(p[1].split(",")[0], k -> new HashSet<>()).add(from + i);
+        }
+        if (options.size() < LONG_LIST || by.size() < 2 || by.size() * 2 > options.size()) return List.of();
+        return by.entrySet().stream().map(e -> new dev.concord.client.ui.Picker.Filter(ClientState.goodIcon(e.getKey()), itemName(e.getKey()), e.getValue())).toList();
     }
 
     private static String optionId(String option) {
@@ -443,7 +453,7 @@ public class WorkshopScreen extends WorkedScreen {
                 sub = n.output().isEmpty() ? "" : "→ " + itemName(n.output()).getString();
                 if (!n.output().isEmpty()) subText = Component.empty().append("→ ").append(itemName(n.output()));
             }
-            nodes.add(new Graph.Node(n.id(), c, r, title, sub, true, null, false, null, subText));
+            nodes.add(new Graph.Node(n.id(), c, r, title, sub, true, null, false, null, subText, ClientState.blockIcon(n.label())));
         }
         List<Graph.Tag> tags = new ArrayList<>();
         for (Node n : view.nodes()) {
@@ -463,7 +473,8 @@ public class WorkshopScreen extends WorkedScreen {
         for (int i = 0; i < kept.size(); i++) {
             Link l = kept.get(i);
             String label = box(l) ? itemName(l.item()).getString() : null;
-            edges.add(new Graph.Edge(l.from(), l.to(), false, false, label, routes.get(i), tint(l.state())));
+            edges.add(new Graph.Edge(l.from(), l.to(), false, false, label, routes.get(i), tint(l.state()))
+                    .carrying(List.of(ClientState.goodIcon(l.item()))));
         }
         graph.set(nodes, edges);
     }
@@ -523,7 +534,8 @@ public class WorkshopScreen extends WorkedScreen {
                 var b = view.lines().box(n.id());
                 if (b == null) return;
                 outline(panelAt.contains(mouseX(), mouseY()) ? b.pos() : null);
-                named(g, partName(n), b.name(), b.pos(), x, y, r.w() - 4, GOLD);
+                int in = dev.concord.client.ui.Icon.line(g, ClientState.blockIcon(n.label()), x, y);
+                named(g, partName(n), b.name(), b.pos(), x + in, y, r.w() - 4 - in, GOLD);
                 y += 16;
                 y = goods(g, n.id(), b.takes(), true, x, y, r.right());
                 if (b.takes().isEmpty()) {
@@ -539,7 +551,7 @@ public class WorkshopScreen extends WorkedScreen {
                 }
                 for (var h : b.holds()) {
                     String count = String.valueOf(h.count());
-                    dev.concord.client.ui.Page.text(g, font, itemName(h.item()), x, y, r.w() - 12 - font.width(count), WHITE);
+                    dev.concord.client.ui.Page.text(g, font, itemName(h.item()), x + dev.concord.client.ui.Icon.line(g, ClientState.goodIcon(h.item()), x, y), y, r.w() - 12 - dev.concord.client.ui.Icon.STEP - font.width(count), WHITE);
                     g.drawString(font, count, r.right() - 4 - font.width(count), y, GREY);
                     y += 11;
                 }
@@ -547,8 +559,9 @@ public class WorkshopScreen extends WorkedScreen {
             }
             case "group" -> {
                 var one = view.lines().of(n.id());
-                if (one != null && one.machines().size() == 1) named(g, groupName(n), one.machines().get(0).name(), one.machines().get(0).pos(), x, y, r.w() - 4, GOLD);
-                else g.drawString(font, groupName(n), x, y, GOLD);
+                int in = dev.concord.client.ui.Icon.line(g, ClientState.blockIcon(n.label()), x, y);
+                if (one != null && one.machines().size() == 1) named(g, groupName(n), one.machines().get(0).name(), one.machines().get(0).pos(), x + in, y, r.w() - 4 - in, GOLD);
+                else g.drawString(font, groupName(n), x + in, y, GOLD);
                 y += 14;
                 List<String> efforts = new ArrayList<>();
                 if (n.num(2) > 0) efforts.add(Component.translatable("concord.screen.workshop.by_hand", Math.round(n.num(2))).getString());
@@ -589,7 +602,7 @@ public class WorkshopScreen extends WorkedScreen {
             String stock = String.valueOf(m.stock());
             int stockX = right - 22 - font.width(stock);
             Rect name = new Rect(x + 12, y, stockX - x - 16, 9);
-            dev.concord.client.ui.Page.text(g, font, itemName(m.item()), name.x(), y, name.w(), m.allowed() ? WHITE : DIM);
+            dev.concord.client.ui.Page.text(g, font, itemName(m.item()), name.x() + dev.concord.client.ui.Icon.line(g, ClientState.goodIcon(m.item()), name.x(), y), y, name.w() - dev.concord.client.ui.Icon.STEP, m.allowed() ? WHITE : DIM);
             g.drawString(font, stock, stockX, y, m.allowed() && m.stock() == 0 ? AMBER : m.allowed() ? GREY : DIM);
             if (m.burn() > 0 && name.contains(mouseX(), mouseY())) {
                 tooltip(List.of(Component.translatable("concord.screen.workshop.burns", String.format(Locale.ROOT, "%.0f", m.burn() / 20.0))));
@@ -626,11 +639,14 @@ public class WorkshopScreen extends WorkedScreen {
         Component now = Component.empty();
         for (String o : c.options()) if (optionId(o).equals(n.recipe())) now = recipeSide(o, 2);
         Component shown = pinned.isEmpty() ? Component.translatable("concord.screen.workshop.auto_recipe", now) : now;
-        Rect at = new Rect(x + 62, y - 1, Math.max(20, Math.min(right - x - 62, font.width(shown) + 10)), 10);
+        var icon = net.minecraft.world.item.ItemStack.EMPTY;
+        for (String o : c.options()) if (optionId(o).equals(n.recipe())) icon = recipeIcon(o);
+        int in = dev.concord.client.ui.Icon.room(icon);
+        Rect at = new Rect(x + 62, y - 1, Math.max(20, Math.min(right - x - 62, font.width(shown) + 10 + in)), 10);
         boolean over = at.contains(mouseX(), mouseY()) && c.options().size() > 0;
         if (over) g.fill(at.x(), at.y(), at.right(), at.bottom(), 0x30FFFFFF);
         dev.concord.client.ui.Page.text(g, font, label, x, y, 60, GREY);
-        dev.concord.client.ui.Page.text(g, font, Component.empty().append(shown).append(" ▾"), at.x(), y, at.w(), pinned.isEmpty() ? GREY : WHITE);
+        dev.concord.client.ui.Page.text(g, font, Component.empty().append(shown).append(" ▾"), at.x() + dev.concord.client.ui.Icon.line(g, icon, at.x(), y), y, at.w() - in, pinned.isEmpty() ? GREY : WHITE);
         if (over && !now.getString().isEmpty()) for (String o : c.options()) if (optionId(o).equals(n.recipe())) tooltip(List.of(recipeName(o)));
         hits.add(new Hit(at, () -> {
             // By what's made, the rest on hover; where two make the same, what goes in too.
@@ -649,7 +665,7 @@ public class WorkshopScreen extends WorkedScreen {
                 if (optionId(o).equals(pinned)) current = i + 1;
             }
             var picker = new dev.concord.client.ui.Picker(at.x(), at.bottom() + 1, rows, current,
-                    i -> pick.accept(i == 0 ? "" : optionId(sorted.get(i - 1))));
+                    i -> pick.accept(i == 0 ? "" : optionId(sorted.get(i - 1)))).filters(filters(sorted, 1));
             popup(sorted.size() >= LONG_LIST ? picker : picker.plain());
         }));
         return y + 12;
@@ -675,16 +691,19 @@ public class WorkshopScreen extends WorkedScreen {
                 : shown.size() > 1 ? Component.translatable("concord.screen.workshop.places", shown.size()) : place(shown.get(0));
         int colour = good.state() == Good.NONE ? RED : good.state() != Good.FINE ? AMBER : fluid || nowhere ? GREY : WHITE;
         Component value = fluid ? where : Component.empty().append(where).append(" ▾");
-        int w = Math.min(font.width(value), (right - x) * 3 / 5);
+        Node one = shown.size() == 1 ? byId.get(shown.get(0)) : null;
+        var whereIcon = one == null ? net.minecraft.world.item.ItemStack.EMPTY : ClientState.blockIcon(one.label());
+        int in1 = dev.concord.client.ui.Icon.room(whereIcon), w = Math.min(font.width(value) + in1, (right - x) * 3 / 5);
         Rect at = new Rect(right - w - 1, y - 1, w + 2, 10);
         var grp = in ? groupOf(good.item()) : null;
         Component name = Component.empty().append(grp == null ? "" : folds.isOpen(good.item()) ? "▾ " : "▸ ").append(itemName(good.item()));
+        int in0 = dev.concord.client.ui.Icon.line(g, ClientState.goodIcon(good.item()), x, y);
         Rect named = new Rect(x, y - 1, at.x() - x - 4, 10);
-        dev.concord.client.ui.Page.text(g, font, name, x, y, named.w(), WHITE);
+        dev.concord.client.ui.Page.text(g, font, name, x + in0, y, named.w() - in0, WHITE);
         if (grp != null) hits.add(new Hit(named, () -> folds.toggle(good.item())));
         boolean over = !fluid && at.contains(mouseX(), mouseY()) && panelAt.contains(mouseX(), mouseY());
         if (over) g.fill(at.x(), at.y(), at.right(), at.bottom(), 0x30FFFFFF);
-        dev.concord.client.ui.Page.text(g, font, value, at.x() + 1, y, w, colour);
+        dev.concord.client.ui.Page.text(g, font, value, at.x() + 1 + dev.concord.client.ui.Icon.line(g, whereIcon, at.x(), y), y, w - in1, colour);
         if (over && shown.size() > 1) tooltip(shown.stream().map(this::place).toList());
         else if (over && good.state() == Good.NONE) tooltip(List.of(Component.translatable("concord.screen.workshop.none_to_be_had")));
         if (!fluid) hits.add(new Hit(at, () -> places(id, good, in, at)));
@@ -703,7 +722,7 @@ public class WorkshopScreen extends WorkedScreen {
             String o = options.get(i);
             Node n = byId.get(o);
             var icon = n == null ? net.minecraft.world.item.ItemStack.EMPTY
-                    : new net.minecraft.world.item.ItemStack(BuiltInRegistries.BLOCK.get(ResourceLocation.parse(n.label())));
+                    : ClientState.blockIcon(n.label());
             // Which of two forges: what it makes. A container that gives to any machine says so.
             Component detail = n == null ? Component.empty() : n.kind().equals("group") ? Component.empty().append("→ ").append(itemName(n.output()))
                     : good.open().contains(o) ? Component.translatable("concord.screen.workshop.open") : Component.empty();
@@ -754,8 +773,7 @@ public class WorkshopScreen extends WorkedScreen {
             List<String> items = List.copyOf(from.keySet());
             List<dev.concord.client.ui.Picker.Row> rows = new ArrayList<>();
             for (String item : items) {
-                var key = ResourceLocation.tryParse(item);
-                var icon = key == null ? net.minecraft.world.item.ItemStack.EMPTY : new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(key));
+                var icon = ClientState.goodIcon(item);
                 List<String> places = from.get(item);
                 rows.add(dev.concord.client.ui.Picker.Row.of(icon, itemName(item), places.size() == 1 ? place(places.get(0)) : Component.translatable("concord.screen.workshop.places", places.size())));
             }
