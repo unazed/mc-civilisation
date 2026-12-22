@@ -15,8 +15,9 @@ import java.util.TreeSet;
 /**
  * A workshop's processes in theory: which recipe each machine runs, how its machines group, what
  * passes between them and at what rates. A machine runs the recipe the chief picked for it, or one
- * inferred (the owner's call): the first of the recipes it can run (by id) whose inputs are all to be
- * had, from the imports or made inside; made inside counts as it's found, so a chain settles in a few
+ * inferred (the owner's call): one whose make another machine's recipe takes ({@link #wanted}), else
+ * the first of the recipes it can run (by id) whose inputs are all to be had, from the imports or
+ * made inside; made inside counts as it's found, so a chain settles in a few
  * rounds. Rates are batches a game hour (1000 ticks): a hand machine at one standard worker, a heat
  * one at its burn rate, a shaft-driven one at the power it's given now.
  * <p>
@@ -108,6 +109,32 @@ public final class Flow {
         return true;
     }
 
+    /**
+     * What a machine left to itself makes because another here is on a recipe that takes it (a forge
+     * heats blooms for an anvil told to hammer them), whatever's in stock; of several wanted, the one
+     * the fewest machines make yet, then the first by id. Null: nothing it can make is wanted, or it
+     * has only the one recipe.
+     */
+    private static Recipe wanted(Machine m, Recipe[] chosen) {
+        if (m.recipes().size() < 2) return null;
+        List<Recipe> rs = new ArrayList<>(m.fuelled());
+        rs.sort(Comparator.comparing(Recipe::id));
+        Recipe best = null;
+        int fewest = Integer.MAX_VALUE;
+        for (Recipe r : rs) {
+            int takers = 0, makers = 0;
+            for (Recipe c : chosen) {
+                if (c == null) continue;
+                if (c.id().equals(r.id())) makers++;
+                for (Recipe.Stack o : r.outputs()) if (c.takes(o.item()) > 0) takers++;
+            }
+            if (takers == 0 || makers >= fewest) continue;
+            best = r;
+            fewest = makers;
+        }
+        return best;
+    }
+
     public static Result of(List<Machine> machines, Collection<String> stock) {
         return of(machines, stock, Map.of());
     }
@@ -140,6 +167,11 @@ public final class Flow {
                 for (Recipe.Stack o : r.outputs()) have.add(o.item());
                 break;
             }
+        }
+        for (int i = 0; i < machines.size(); i++) {
+            if (chosen[i] != null) continue;
+            chosen[i] = wanted(machines.get(i), chosen);
+            if (chosen[i] != null) for (Recipe.Stack o : chosen[i].outputs()) have.add(o.item());
         }
         boolean changed = true;
         while (changed) {

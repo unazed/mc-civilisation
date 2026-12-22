@@ -166,7 +166,8 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
 
 - The flow (`sim/process/Flow`, `FlowTest`): each machine runs the recipe the chief picked for it
   (`ConcordData.recipes`, by machine; a tagged group's pick follows whichever member it takes), or
-  one inferred from what's to be had (in stock or made inside); machines are grouped by type and
+  one inferred: what another machine here is on a recipe for, first (`Flow.wanted`: a forge on Auto
+  heats for the anvil's pick, in stock or not), else what's to be had (in stock or made inside); machines are grouped by type and
   recipe; rates in batches a game hour; each group is cut to its scarcest input.
 - Lines (the owner's ask, 2026-12-05: interactive like the Logistics page, but only inside the
   workshop; between structures stays on that page): left to itself every maker of an item feeds

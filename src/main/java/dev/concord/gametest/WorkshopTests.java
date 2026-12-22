@@ -256,6 +256,8 @@ public final class WorkshopTests {
         net.minecraft.world.item.Item pick = ConcordRegistry.COPPER_PICK.get();
         y.stock(Items.COPPER_INGOT, 1);
         y.stock(Items.STICK, 2);
+        // Only the anvil's told: the forge, by itself, leaves the bronze and heats the copper.
+        y.stock(ConcordRegistry.BRONZE_INGOT.get(), 1);
         dev.concord.block.ForgeBlockEntity forge = helper.getBlockEntity(QUERN.above());
         long[] first = {-1};
         long began = y.level.getGameTime();
@@ -263,7 +265,7 @@ public final class WorkshopTests {
             String e = y.embodied(w.v());
             if (e != null) return e;
             if (first[0] < 0 && forge.holds().getOrDefault("concord:copper_billet", 0) > 0) first[0] = y.level.getGameTime() - began;
-            boolean done = y.stocked(pick) == 1 && y.stocked(Items.COPPER_INGOT) == 0 && y.hands(w.v()).carriedCount() == 0;
+            boolean done = y.stocked(pick) == 1 && y.stocked(Items.COPPER_INGOT) == 0 && y.stocked(ConcordRegistry.BRONZE_INGOT.get()) == 1 && y.hands(w.v()).carriedCount() == 0;
             return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d ingots %d sticks %d picks, forge %s at %.0f °C, fire %.0f °C, anvil %s, fire lit %s, %s holds %s, status %s",
                     y.stocked(Items.COPPER_INGOT), y.stocked(Items.STICK), y.stocked(pick), forge.holds(), forge.temperature() - 273.15, fire.temperature() - 273.15,
                     dev.concord.structure.Machine.at(y.level, y.abs(anvil)).holds(),

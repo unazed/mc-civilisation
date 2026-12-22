@@ -103,6 +103,24 @@ class FlowTest {
     }
 
     @Test
+    void aForgeLeftToItselfHeatsWhatTheAnvilIsToldToMake() {
+        Recipe hotBronze = r("c:heating_bronze", "forge", "bronze", 1, "bronze billet", 1, "heat", 1000), hotBloom = r("c:heating_iron", "forge", "bloom", 1, "hot bloom", 1, "heat", 1000);
+        Recipe pick = r("c:forging_bronze", "anvil", "bronze billet", 1, "pick", 1, "worker", 0.1), hammer = r("c:hammering", "anvil", "hot bloom", 1, "iron", 1, "worker", 0.1);
+        Flow.Machine forge = new Flow.Machine("forge", List.of(hotBronze, hotBloom), 100), anvil = new Flow.Machine("anvil", List.of(pick, hammer), 0);
+        // Bronze is in stock and comes first by id; the anvil's pick decides, blooms in stock or not.
+        for (Set<String> stock : List.of(Set.of("bronze", "bloom"), Set.of("bronze"))) {
+            Flow.Result f = Flow.of(List.of(forge, anvil.pin("c:hammering")), stock);
+            assertTrue(f.groups().stream().anyMatch(g -> g.recipe().id().equals("c:heating_iron")), f.groups().toString());
+            assertTrue(f.imports().stream().noneMatch(i -> i.item().equals("bronze")), f.imports().toString());
+        }
+        // Two forges for two anvils on different metals: one each.
+        Flow.Result two = Flow.of(List.of(forge, forge, anvil.pin("c:hammering"), anvil.pin("c:forging_bronze")), Set.of("bronze", "bloom"));
+        assertEquals(4, two.groups().size(), two.groups().toString());
+        // Nothing picked: by what's in stock, as ever.
+        assertTrue(Flow.of(List.of(forge, anvil), Set.of("bloom")).groups().stream().anyMatch(g -> g.recipe().id().equals("c:hammering")));
+    }
+
+    @Test
     void theChiefsLinesAreTheOnlyWayGoodsGo() {
         List<Flow.Machine> ms = List.of(new Flow.Machine("quern", List.of(MILL), 0), new Flow.Machine("oven", List.of(BAKE), 80));
         String quern = "quern|c:milling", oven = "oven|c:baking";
