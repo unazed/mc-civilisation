@@ -78,10 +78,10 @@ public final class LogisticsPage implements Page {
         this.data = data;
         this.id = id;
         this.split = new Split("admin:logistics", Split.Keep.RIGHT, PANEL, 120, 110, 10);
-        this.graph = new Graph("admin:logistics:" + id).width(92).spacing(66).toggles("admin:logistics", List.of(
-                new Graph.Toggle("distance", Component.translatable("concord.screen.logistics.show.distance"), 0xFFA0C8FF, false),
-                new Graph.Toggle("goods", Component.translatable("concord.screen.logistics.show.goods"), GOLD, true),
-                new Graph.Toggle("sent", Component.translatable("concord.screen.logistics.show.sent"), 0xFF80E080, false))).onSelect(node -> {
+        this.graph = new Graph("admin:logistics:" + id).width(104).spacing(84).choices("admin:logistics", "goods", List.of(
+                new Graph.Choice("goods", Component.translatable("concord.screen.logistics.show.goods")),
+                new Graph.Choice("distance", Component.translatable("concord.screen.logistics.show.distance")),
+                new Graph.Choice("sent", Component.translatable("concord.screen.logistics.show.sent")))).onSelect(node -> {
             BuildingView b = node == null ? null : byId.get(node);
             if (b != null) ClientState.highlight(List.of(b.pos()), false);
         }).links(this::canLink, this::link);
@@ -316,8 +316,7 @@ public final class LogisticsPage implements Page {
         for (Pair p : pairs.values()) {
             String length = !distance ? null : inRoom(p.from, p.to) ? Component.translatable("concord.screen.logistics.in_room").getString()
                     : Double.isNaN(p.blocks) ? null : metres(p.blocks);
-            String today = sent && p.carried ? Component.translatable("concord.screen.logistics.sent_today", p.sent).getString() : null;
-            String label = length == null ? today : today == null ? length : length + " · " + today;
+            String label = sent && p.sent > 0 ? String.valueOf(p.sent) : length;
             edges.add(new Graph.Edge(p.from, p.to, !p.carried, p.both, label, routes.get(i++))
                     .carrying(goods ? p.goods.stream().map(dev.concord.client.ClientState::goodIcon).toList() : List.of()));
         }

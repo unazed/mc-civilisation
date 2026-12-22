@@ -45,7 +45,7 @@ public class WorkshopScreen extends WorkedScreen {
     /** Grouped imports (fuel) whose members are shown under their row. */
     private final dev.concord.client.ui.Folds folds = dev.concord.client.ui.Folds.closed();
     private final Graph graph = new Graph("workshop").width(140).spacing(96).labelsWhenPicked()
-            .toggles("workshop", List.of(new Graph.Toggle("items", Component.translatable("concord.screen.workshop.show.items"), GOLD, false))).links(this::canLink, this::link);
+            .choices("workshop", "", List.of(new Graph.Choice("items", Component.translatable("concord.screen.workshop.show.items")))).links(this::canLink, this::link);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
     private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker> workers = staffTable();

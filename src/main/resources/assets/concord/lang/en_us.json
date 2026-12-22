@@ -1134,7 +1134,6 @@
   "concord.screen.logistics.show.distance": "Distance",
   "concord.screen.logistics.show.goods": "Goods",
   "concord.screen.logistics.show.sent": "Sent today",
-  "concord.screen.logistics.sent_today": "%s today",
   "concord.screen.workshop.show.items": "Items",
   "concord.screen.filter.all": "All",
   "concord.screen.logistics.also": "Can also make (%s)",
