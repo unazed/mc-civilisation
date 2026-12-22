@@ -42,8 +42,18 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
     /** Charged and not yet lit: ore by item id, and charcoal (items). */
     private final Map<String, Integer> ores = new LinkedHashMap<>();
     private int charcoal;
-    /** Part of an ingot and of a slag left over from the last tapping (kg): in the next. */
-    private double copperLeft, slagLeft;
+    /** Part of an ingot (by ingot's item id) and of a slag left over from the last tapping (kg): in the next. */
+    private final Map<String, Double> left = new LinkedHashMap<>();
+    private double slagLeft;
+
+    /** What a tapping gives: whole ingots by item id (those there are any of), and slag (items). */
+    public record Tapped(Map<String, Integer> ingots, int slag) {
+        public int count() {
+            int n = slag;
+            for (int c : ingots.values()) n += c;
+            return n;
+        }
+    }
     /** Its smelter is at its blowers until this game time. */
     private long tendedUntil;
     private final Readings readings = new Readings(3);
@@ -127,13 +137,14 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
     /** Lit with what it holds (gone out, it carries on with what it had, and what's been put in since stays for the next). */
     public void lit() {
         if (burn.phase != Smelting.Phase.OUT) {
-            double kg = 0, copper = 0;
+            double kg = 0;
+            Map<String, Double> metals = new LinkedHashMap<>();
             for (Map.Entry<String, Integer> e : ores.entrySet()) {
                 Smelting.Ore o = Smelting.ore(e.getKey());
                 kg += e.getValue() * Smelting.ORE_KG;
-                copper += e.getValue() * Smelting.ORE_KG * (o == null ? 0 : o.copper());
+                if (o != null) metals.merge(o.metal(), e.getValue() * Smelting.ORE_KG * o.copper(), Double::sum);
             }
-            burn.light(kg, copper, charcoal);
+            burn.light(kg, metals, charcoal);
             ores.clear();
             charcoal = 0;
         } else {
@@ -142,18 +153,35 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         setChanged();
     }
 
+    /** Its metal now as it would cast (kg by ingot: sim/Alloys), with what was left from the last tapping. */
+    private Map<String, Double> cast() {
+        Map<String, Double> kg = new LinkedHashMap<>(dev.concord.sim.Alloys.cast(burn.metals()));
+        left.forEach((ingot, part) -> kg.merge(ingot, part, Double::sum));
+        return kg;
+    }
+
     /** What tapping it now would give: ingots and slag (items), with what was left from the last. */
-    public int[] tapped() {
-        double copper = burn.copper() + copperLeft, slag = burn.slagKg() + burn.ore0 * (1 - burn.reduced) + slagLeft;
-        return new int[]{(int) Math.floor(copper / Smelting.INGOT_KG + 1e-9), (int) Math.floor(slag / Smelting.SLAG_KG + 1e-9)};
+    public Tapped tapped() {
+        Map<String, Integer> ingots = new LinkedHashMap<>();
+        cast().forEach((ingot, kg) -> {
+            int n = (int) Math.floor(kg / Smelting.INGOT_KG + 1e-9);
+            if (n > 0) ingots.put(ingot, n);
+        });
+        double slag = burn.slagKg() + burn.ore0 * (1 - burn.reduced) + slagLeft;
+        return new Tapped(ingots, (int) Math.floor(slag / Smelting.SLAG_KG + 1e-9));
     }
 
     /** Tapped and raked out: the ingots and slag it gives. Charcoal not burnt stays in for the next charge. */
-    public int[] tap() {
-        if (burn.phase != Smelting.Phase.DONE) return new int[]{0, 0};
-        int[] out = tapped();
-        copperLeft = burn.copper() + copperLeft - out[0] * Smelting.INGOT_KG;
-        slagLeft = burn.slagKg() + burn.ore0 * (1 - burn.reduced) + slagLeft - out[1] * Smelting.SLAG_KG;
+    public Tapped tap() {
+        if (burn.phase != Smelting.Phase.DONE) return new Tapped(Map.of(), 0);
+        Tapped out = tapped();
+        Map<String, Double> kg = cast();
+        left.clear();
+        kg.forEach((ingot, part) -> {
+            double over = part - out.ingots().getOrDefault(ingot, 0) * Smelting.INGOT_KG;
+            if (over > 1e-9) left.put(ingot, over);
+        });
+        slagLeft = burn.slagKg() + burn.ore0 * (1 - burn.reduced) + slagLeft - out.slag() * Smelting.SLAG_KG;
         charcoal += burn.unburnt();
         burn.emptied();
         setChanged();
@@ -346,7 +374,12 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         tag.putDouble("reduced", burn.reduced);
         tag.putDouble("hearth", burn.hearth);
         tag.putInt("charcoal", charcoal);
-        tag.putDouble("copperLeft", copperLeft);
+        CompoundTag parts = new CompoundTag();
+        left.forEach(parts::putDouble);
+        tag.put("left", parts);
+        CompoundTag mixed = new CompoundTag();
+        burn.mix.forEach(mixed::putDouble);
+        tag.put("mix", mixed);
         tag.putDouble("slagLeft", slagLeft);
         CompoundTag held = new CompoundTag();
         ores.forEach(held::putInt);
@@ -369,7 +402,14 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         burn.reduced = tag.getDouble("reduced");
         burn.hearth = tag.getDouble("hearth");
         charcoal = tag.getInt("charcoal");
-        copperLeft = tag.getDouble("copperLeft");
+        left.clear();
+        CompoundTag parts = tag.getCompound("left");
+        for (String id : parts.getAllKeys()) left.put(id, parts.getDouble(id));
+        // Before bronze (2026-12-22) the part ingot was copper's alone.
+        if (tag.getDouble("copperLeft") > 0) left.merge("minecraft:copper_ingot", tag.getDouble("copperLeft"), Double::sum);
+        burn.mix.clear();
+        CompoundTag mixed = tag.getCompound("mix");
+        for (String id : mixed.getAllKeys()) burn.mix.put(id, mixed.getDouble(id));
         slagLeft = tag.getDouble("slagLeft");
         ores.clear();
         CompoundTag held = tag.getCompound("ores");

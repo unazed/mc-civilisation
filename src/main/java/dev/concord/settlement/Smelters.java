@@ -40,8 +40,35 @@ public final class Smelters {
     }
 
     public static final String COPPER = "minecraft:copper_ingot", SLAG = "concord:slag", CHARCOAL = "minecraft:charcoal";
-    /** What it smelts, the richest first. */
+    /** What it smelts, each metal's richest first. */
     public static final List<String> ORES = Smelting.ORES.stream().map(Smelting.Ore::id).toList();
+    /** Copper's ores, and tin's (charged with copper's for bronze, never by themselves: sim/Alloys). */
+    private static final List<String> COPPER_ORES = Smelting.ores(dev.concord.sim.Alloys.COPPER).stream().map(Smelting.Ore::id).toList(),
+            TIN_ORES = Smelting.ores(dev.concord.sim.Alloys.TIN).stream().map(Smelting.Ore::id).toList();
+
+    /** The richest of some ores its stockpiles hold, or null. */
+    private static Smelting.Ore richest(ServerLevel level, ConcordData data, Settlement s, BlockPos top, List<String> ores) {
+        Map<String, Long> stock = stocked(level, data, s, top, ores);
+        for (String id : ores) if (stock.getOrDefault(id, 0L) > 0) return Smelting.ore(id);
+        return null;
+    }
+
+    /**
+     * Tin ore still to go into a charge for it to tap as bronze (items): none with no tin ore to be
+     * had, or no copper ore to go with it (tin smelted alone couldn't be alloyed afterwards).
+     */
+    private static int tinWanted(ServerLevel level, ConcordData data, Settlement s, BlockPos top, ShaftFurnaceBlockEntity k) {
+        Smelting.Ore tin = richest(level, data, s, top, TIN_ORES);
+        if (tin == null) return 0;
+        Smelting.Ore copper = richest(level, data, s, top, COPPER_ORES);
+        int in = 0;
+        for (Map.Entry<String, Integer> e : k.ores().entrySet()) {
+            if (TIN_ORES.contains(e.getKey())) in += e.getValue();
+            else if (copper == null) copper = Smelting.ore(e.getKey());
+        }
+        if (copper == null) return 0;
+        return Math.max(0, dev.concord.sim.Alloys.added(dev.concord.sim.Alloys.BRONZE, k.holds(), copper.copper(), tin.copper()) - in);
+    }
 
     public static boolean isFurnace(Level level, BlockPos pos) {
         return StructureKinds.at(level, pos) == StructureKinds.FURNACE;
@@ -160,7 +187,8 @@ public final class Smelters {
 
     /** Whether the stockpiles it draws from hold any ore, and any charcoal. */
     public static boolean[] inStock(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
-        return new boolean[]{!stocked(level, data, s, top, ORES).isEmpty(), !stocked(level, data, s, top, List.of(CHARCOAL)).isEmpty()};
+        // Copper's ore: tin's is only charged along with it.
+        return new boolean[]{!stocked(level, data, s, top, COPPER_ORES).isEmpty(), !stocked(level, data, s, top, List.of(CHARCOAL)).isEmpty()};
     }
 
     /**
@@ -203,7 +231,13 @@ public final class Smelters {
         if (k == null) return false;
         int[] shortOf = shortOf(level, top);
         if (shortOf[0] > 0) {
-            Map<String, Integer> got = fetch(level, data, s, top, ORES, Math.min(LOAD, shortOf[0]));
+            // Tin ore first, as much as makes the charge bronze; the rest copper's, room kept for the tin still to come.
+            int load = Math.min(LOAD, shortOf[0]), tin = Math.min(load, tinWanted(level, data, s, top, k));
+            Map<String, Integer> got = new LinkedHashMap<>();
+            if (tin > 0) got.putAll(fetch(level, data, s, top, TIN_ORES, tin));
+            int had = got.values().stream().mapToInt(Integer::intValue).sum();
+            int copper = Math.min(load - had, shortOf[0] - Math.max(tin, tinWanted(level, data, s, top, k)));
+            if (copper > 0) got.putAll(fetch(level, data, s, top, COPPER_ORES, copper));
             got.forEach(k::addOre);
             if (!got.isEmpty()) return true;
         }
@@ -322,11 +356,13 @@ public final class Smelters {
         List<ItemStack> out = new ArrayList<>();
         ShaftFurnaceBlockEntity k = entity(level, top);
         if (k == null || k.burn().phase != Smelting.Phase.DONE) return out;
-        int[] got = k.tap();
-        // The smelter's hours go on the copper: slag is what's left over.
-        if (s != null && got[0] > 0) Economy.made(level.getServer(), s, top, COPPER, got[0], got[0] * Smelting.INGOT_KG);
-        stacks(out, Items.COPPER_INGOT, got[0]);
-        stacks(out, Planting.item(SLAG), got[1]);
+        ShaftFurnaceBlockEntity.Tapped got = k.tap();
+        // The smelter's hours go on the metal: slag is what's left over.
+        got.ingots().forEach((ingot, n) -> {
+            if (s != null) Economy.made(level.getServer(), s, top, ingot, n, n * Smelting.INGOT_KG);
+            stacks(out, Planting.item(ingot), n);
+        });
+        stacks(out, Planting.item(SLAG), got.slag());
         return out;
     }
 
@@ -432,19 +468,26 @@ public final class Smelters {
         int ore = k == null ? 0 : lit ? (int) Math.round(b.ore0 / Smelting.ORE_KG) : k.ore();
         int charcoal = k == null ? 0 : lit ? b.unburnt() : k.charcoal();
         // Lit: what tapping it now would give. Charged: what it would give where a shaft on its own draught settles, or where it is if that's hotter.
-        int[] expect = {0, 0};
+        Map<String, Integer> ingots = new LinkedHashMap<>();
+        int slagExpected = 0;
         if (k != null && lit) {
-            expect = k.tapped();
+            ingots.putAll(k.tapped().ingots());
+            slagExpected = k.tapped().slag();
         } else if (k != null) {
-            double copper = 0, slag = 0;
+            Map<String, Double> metals = new LinkedHashMap<>();
+            double slag = 0;
             for (Map.Entry<String, Integer> e : k.ores().entrySet()) {
                 Smelting.Ore o = Smelting.ore(e.getKey());
                 if (o == null) continue;
                 double[] g = Smelting.gives(o, e.getValue() * Smelting.ORE_KG, Math.max(Smelting.ON_DRAUGHT, t));
-                copper += g[0];
+                metals.merge(o.metal(), g[0], Double::sum);
                 slag += g[1];
             }
-            expect = new int[]{(int) Math.floor(copper / Smelting.INGOT_KG), (int) Math.floor(slag / Smelting.SLAG_KG)};
+            dev.concord.sim.Alloys.cast(metals).forEach((ingot, kg) -> {
+                int n = (int) Math.floor(kg / Smelting.INGOT_KG);
+                if (n > 0) ingots.put(ingot, n);
+            });
+            slagExpected = (int) Math.floor(slag / Smelting.SLAG_KG);
         }
         List<BlockPos> leaks = new ArrayList<>();
         for (int[] o : scan.leaks()) leaks.add(top.offset(o[0], o[1], o[2]));
@@ -458,7 +501,7 @@ public final class Smelters {
                 dev.concord.heat.Heat.line("beehive_air", 0xFF7FB0E0, "g/s", h[0], h[3]));
         return new dev.concord.network.SmelterViewPayload(top, Naming.place(level, top), new dev.concord.network.SmelterViewPayload.Body(
                 new dev.concord.network.SmelterViewPayload.Smelt(state(level, data, top), (float) b.progress(), (float) (t - 273.15), (float) (w - 273.15)),
-                new dev.concord.network.SmelterViewPayload.Charge(ore, k == null ? 0 : k.holds(), charcoal, expect[0], expect[1], leaks),
+                new dev.concord.network.SmelterViewPayload.Charge(ore, k == null ? 0 : k.holds(), charcoal, ingots, slagExpected, leaks),
                 new dev.concord.network.SmelterViewPayload.Air(scan.vents(), blowers[1] ? "shaft" : blowers[0] ? "hand" : "plain",
                         k != null && k.outlet(), k == null ? 0 : (float) (k.air() * 1000), k == null || !k.outlet() ? Float.NaN : (float) k.draught()),
                 new dev.concord.network.SmelterViewPayload.Set((float) set.charcoal(), set.keepGoing()),
@@ -474,9 +517,15 @@ public final class Smelters {
             return out;
         }
 
+        /** Every ingot it can tap: copper, and bronze and tin once tin ore's charged. */
+        private List<String> ingots() {
+            return dev.concord.sim.Alloys.ingots();
+        }
+
         @Override
         public List<String> goods(ServerLevel level, ConcordData data, BlockPos at) {
             java.util.Set<String> out = new java.util.LinkedHashSet<>(Charge.goods(level, data, at, COPPER));
+            out.addAll(ingots());
             out.add(SLAG);
             return new ArrayList<>(out);
         }

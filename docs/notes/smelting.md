@@ -69,6 +69,29 @@ Expect (lit: what tapping now would give; charged: at `Smelting.ON_DRAUGHT` or a
 Charcoal (stepper) and Keep it going; a chart of inside, walls and air; Smelters; Distribution.
 `SmelterViewPayload`, `SmelterPayload`; refreshed as "furnace".
 
+## Alloys (`sim/Alloys`, pure, tested; the owner's design 2026-12-22: bronze first, co-smelted)
+
+- An ore carries one metal (`Smelting.Ore.metal`: malachite and copper concentrate copper,
+  cassiterite and tin concentrate tin, each as rich as copper's and smelted by the same rules). A
+  burn keeps the metals it was lit with as shares (`Burn.mix`; its `copper0`, `hearth` and
+  `copper()` are all its metal together, named from when copper was the only one).
+- What's tapped is `Alloys.cast` of the metal that ran down: an alloy is a base metal and one added
+  at a share (bronze: copper with an eighth of tin, softened from a tenth so a charge of 24 takes a
+  whole 3 of tin ore). The rule is soft (the owner's): as much alloy as the scarcer metal allows, and
+  what's over of either cast as itself (copper ingots, tin ingots), never spoilt. A new alloy is a
+  line in `Alloys.ALL`; a crucible to come would hand the same rule metals instead of ores.
+- Part ingots are kept by ingot (`left`), slag as before. The screen's Expect names each ("~2
+  bronze, 1 copper · 10 slag": `Charge.ingots`).
+- The smelter charges for bronze whenever the stockpiles it draws from hold tin ore and copper ore
+  both (`Smelters.tinWanted`: `Alloys.added` of the shaft's charge, the tin first, room kept for it);
+  tin ore is never charged without copper's (tin smelted alone couldn't be alloyed afterwards), and
+  doesn't count as ore in stock. To make copper where there's cassiterite, don't let the furnace draw
+  it (Logistics). By hand anything can be charged.
+- Bronze ingots heat on a forge (450 °C) and forge at the anvil to a pickaxe, an axe and a hoe
+  (`BRONZE_TIER`: 230 uses, speed 5.75, a villager's rate 1.29; copper 1.25, iron 1.3). Tin ingots
+  have no use yet.
+- Game test: `FurnaceTests.aFurnaceOfMalachiteAndCassiteriteTapsBronze`.
+
 ## Ore dressing
 
 Malachite is a crushable (`crushing_malachite.json`, the stamp battery) and crushed malachite washes
@@ -77,4 +100,4 @@ to 0.8 of a copper concentrate (`washing_malachite.json`, `_powered`), as cassit
 ## To come
 
 Chalcopyrite, roasted first. A use for
-slag. Other metals.
+slag. Other metals. A crucible (metals melted together, tin ingots' use). A setting for what a furnace makes.

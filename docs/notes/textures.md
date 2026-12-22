@@ -391,19 +391,24 @@ changed into `src/main/resources/assets/concord/textures`.
 - `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
-- `tools/textures/tools.py`: the copper tools' icons (`copper_pick`, `copper_felling_axe`, `copper_hoe`: the
-  Copper Pickaxe, Axe and Hoe), held as vanilla's tools are (`item/handheld`, by hand) and drawn to vanilla's
+- `tools/textures/tools.py`: the metals' ramps and the tools' icons. The ramps are seven tones each (a dark
+  edge, five, a pale highlight): `COPPER`, `BRONZE` (a golden brown, yellower and a little darker than copper,
+  well short of gold) and `TIN` (a pale silver-white, a little blue); every bronze or tin icon takes them from
+  here. The copper tools (`copper_pick`, `copper_felling_axe`, `copper_hoe`: the
+  Copper Pickaxe, Axe and Hoe) are held as vanilla's tools are (`item/handheld`, by hand) and drawn to vanilla's
   proportions so they sit in a row with its tools: columns 2 to 14, the haft a 3 px diagonal from the bottom left
   in the tones of vanilla's stick (measured; not blocks.py's oak), drawn by rule. Each head is a pixel map laid
   over it in pipes.py's copper (the ingot's), the size of vanilla's, with a 1 px outline (paler on the lit side,
   dark on the far side) and a pale highlight, lit from the top left: the pick a thin arc over the haft's end, the
   axe an ordinary axe (the blade to the upper left, a short poll to the lower right), the hoe a narrow blade out
-  to the upper left. `check()` asserts nothing is green and each keeps vanilla's footprint. Given a second
-  folder of vanilla's item textures (unpacked from the resources jar in `build/moddev/artifacts`, outside the
-  repo), the sheet `_tools.png` puts each between vanilla's stone and iron one at 8x, and all nine in inventory
-  rows at 2x on three grounds and at 1x.
-- `tools/textures/smithy.py`: the forge, the smith's anvil and the copper billet, with their models, blockstates
-  and item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
+  to the upper left. The bronze tools (`bronze_pick`, `bronze_axe`, `bronze_hoe`) are the same maps in `BRONZE`
+  (`TOOLS` names a head, its haft's row and its ramp), their models `item/handheld` by hand too. `check()`
+  asserts nothing is green, each keeps vanilla's footprint, and each bronze tool has its copper twin's shape.
+  Given a second folder of vanilla's item textures (unpacked from the resources jar in `build/moddev/artifacts`,
+  outside the repo), the sheet `_tools.png` puts each between two of vanilla's at 8x (stone and iron for copper,
+  gold and iron for bronze), and all of them in inventory rows at 2x on three grounds and at 1x.
+- `tools/textures/smithy.py`: the forge, the smith's anvil, the copper and bronze billets and the tin and bronze
+  ingots, with their models, blockstates and item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
   - The forge is a machine, not a controller: the oven's brick (`blocks.oven_bricks`, so it runs on from the
     firebox under it), an `orientable_with_bottom` turned and lit as the oven is (`forge`, `forge_on`).
     `forge_front` has a wide low arch (columns 2 to 13, rows 4 to 13, `MOUTH`) over a stone sill, a heap of
@@ -425,11 +430,18 @@ changed into `src/main/resources/assets/concord/textures`.
     no render type. The item is the block model as it is.
   - `copper_billet` is pipes.py's ingot made longer and slimmer in tools.py's copper, the far (right) end at
     working heat: dull red, then red, then yellow on the end face, the outline going dark red with it.
+    `bronze_billet` is the same bar in tools.py's bronze (`BILLETS`: a billet a line).
+  - `tin_ingot` and `bronze_ingot` are pipes.py's bar (`pipes.bar` given a ramp) in the middle five tones of
+    tools.py's tin and bronze (`INGOTS`), so they sit with the lead and wrought iron icons.
   - `check()` asserts nothing is green, the block textures have no holes, the lit strips move and differ from
     the cold faces, every blockstate and model names something written, the anvil stays inside Java's shape
-    and every uv in its texture, and the billet keeps clear of the slot's edge. The sheet `_smithy.png` has
+    and every uv in its texture, the billets and ingots keep clear of the slot's edge, and the bronze billet and
+    the ingots have the copper billet's and the lead ingot's shapes. The sheet `_smithy.png` has
     the forge's faces and cubes cold and lit, the same on a firebox with three frames of each strip, the
     anvil's textures and its model traced four ways, and the billet beside the lead and wrought iron icons.
+    The sheet `_bronze.png` has the ingots (vanilla's copper, gold and iron from the resources jar when it's
+    there, bronze, tin, lead, wrought iron), then the billets and tools.py's tools, copper beside bronze: at 8x,
+    in slots at 2x on three grounds, and at 1x on each.
 - `tools/textures/solar_still.py`: the solar still and the salt, with the still's model, blockstate and both
   item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
   - The still is a basin still, the block's footprint and 10 px tall, with no facing: a pan of oak boards

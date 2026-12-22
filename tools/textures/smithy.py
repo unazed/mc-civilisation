@@ -1,13 +1,16 @@
-"""The smithy: the forge, the smith's anvil and the copper billet, with their models and blockstates.
+"""The smithy: the forge, the smith's anvil, the copper and bronze billets and the tin and bronze ingots,
+with their models and blockstates.
 
 python tools/textures/smithy.py <dir> writes a folder that mirrors assets/concord (textures/block,
-textures/item, models/block, models/item, blockstates) and the sheet _smithy.png (needs numpy for the
-anvil's traced views). Copy what changed into src/main/resources/assets/concord.
+textures/item, models/block, models/item, blockstates) and the sheets _smithy.png (needs numpy for the
+anvil's traced views) and _bronze.png (the tin and bronze icons beside the copper ones, with tools.py's
+tools). Copy what changed into src/main/resources/assets/concord.
 
 The forge is a brick hearth in the oven's brick: an arched mouth in front (a heap of charcoal, glowing
 when lit), an open bed of charcoal in a brick rim on top. Its lit front and top are six frame strips.
 The anvil is a model of boxes: a stump with a dark iron anvil on it, long along x, the horn east.
-The billet is a short copper bar, its far end at working heat.
+A billet is a short bar of copper or bronze, its far end at working heat. The ingots are pipes.py's bar
+in tools.py's tin and bronze.
 """
 import json
 import math
@@ -15,6 +18,7 @@ import os
 import random
 import re
 import sys
+import zipfile
 
 from PIL import Image, ImageDraw
 
@@ -23,7 +27,9 @@ sys.path.insert(0, HERE)
 import blocks  # noqa: E402  the oven's brick, the flame, the oak, the tracer
 from blocks import BRICK, DARKWOOD, FLAME, N, STONE, WOOD, R, Tex, hexc  # noqa: E402
 from pump import IRON  # noqa: E402  the shared iron
-from tools import COPPER  # noqa: E402  the copper tools' ramp, the ingot's
+import pipes  # noqa: E402  the ingot's shape
+import tools  # noqa: E402  the tools, for the sheet
+from tools import BRONZE, COPPER, TIN  # noqa: E402  the tools' ramps, the ingots'
 
 ASSETS = os.path.join(HERE, '..', '..', 'src', 'main', 'resources', 'assets', 'concord')
 FRAMES = 6  # as the oven's fire
@@ -395,7 +401,7 @@ def anvil_model():
     }
 
 
-# ---- the copper billet ----
+# ---- the billets and the ingots ----
 
 BILLET = [  # a square bar running back to the right, as pipes.py's ingot but longer and slimmer
     '................',
@@ -415,12 +421,19 @@ BILLET = [  # a square bar running back to the right, as pipes.py's ingot but lo
     '................',
     '................',
 ]
-TONE = {'o': 1, 'H': 5, 'L': 4, 'M': 3, 'd': 3, 'S': 2, 'D': 2}  # into tools.py's copper, as the ingot's tones
+TONE = {'o': 1, 'H': 5, 'L': 4, 'M': 3, 'd': 3, 'S': 2, 'D': 2}  # into one of tools.py's ramps, as the ingot's tones
 GLOW = {'o': 1.0, 'H': 1.0, 'L': 0.95, 'M': 0.8, 'd': 1.0, 'S': 0.7, 'D': 1.05}  # how bright each face glows
 HOT_FROM = 6.5  # the column where the heat starts to show
+BILLETS = {'copper_billet': COPPER, 'bronze_billet': BRONZE}
+INGOTS = {'tin_ingot': TIN, 'bronze_ingot': BRONZE}
 
 
-def billet():
+def ingot(name):
+    """pipes.py's bar in the middle five tones of one of tools.py's ramps."""
+    return pipes.bar(None, 'bar ' + name, INGOTS[name][1:6])
+
+
+def billet(ramp=COPPER):
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0))
     rnd = random.Random(161)
     for y, row in enumerate(BILLET):
@@ -430,7 +443,7 @@ def billet():
             i = TONE[ch]
             if ch in 'LM' and rnd.random() < 0.15:
                 i -= 1
-            c = COPPER[i]
+            c = ramp[i]
             along = x + (9 - y) * 0.5  # the bar runs back to the right, so a row up is half a column on
             h = (along - HOT_FROM) / (15 - HOT_FROM)
             if h > 0:  # dull red, then red, then yellow at the end
@@ -454,8 +467,9 @@ def models():
     out['models/block/smiths_anvil.json'] = anvil_model()
     out['models/item/forge.json'] = {'parent': 'concord:block/forge'}
     out['models/item/smiths_anvil.json'] = {'parent': 'concord:block/smiths_anvil'}
-    out['models/item/copper_billet.json'] = {'parent': 'minecraft:item/generated',
-                                             'textures': {'layer0': 'concord:item/copper_billet'}}
+    for name in list(BILLETS) + list(INGOTS):
+        out[f'models/item/{name}.json'] = {'parent': 'minecraft:item/generated',
+                                           'textures': {'layer0': f'concord:item/{name}'}}
     turns = (('north', 0), ('east', 90), ('south', 180), ('west', 270))
 
     def variant(model, y):
@@ -517,10 +531,17 @@ def check(block, item, written):
     assert (min(xs), max(xs)) == (0, 16)
     turned = {k: v.get('y', 0) for k, v in written['blockstates/smiths_anvil.json']['variants'].items()}
     assert turned == {'facing=north': 0, 'facing=east': 90, 'facing=south': 180, 'facing=west': 270}
-    # the billet keeps clear of the slot's edge, and its hot end is hotter than its cold one
-    px = item['copper_billet'].load()
-    assert all(px[x, y][3] == 0 for x in range(N) for y in range(N) if x in (0, 15) or y in (0, 15))
-    assert sum(px[13, 8][:3]) > sum(COPPER[TONE['D']]) + 100 and px[5, 9][:3] in (COPPER[3], COPPER[2])
+    # the icons keep clear of the slot's edge; a billet's hot end is hotter than its cold one
+    for name in list(BILLETS) + list(INGOTS):
+        px = item[name].load()
+        assert all(px[x, y][3] == 0 for x in range(N) for y in range(N) if x in (0, 15) or y in (0, 15)), name
+    for name, ramp in BILLETS.items():
+        px = item[name].load()
+        assert sum(px[13, 8][:3]) > sum(ramp[TONE['D']]) + 100 and px[5, 9][:3] in (ramp[3], ramp[2]), name
+    # the bronze billet is the copper one's shape, the ingots the lead ingot's
+    alpha = lambda img: list(img.getchannel('A').getdata())  # noqa: E731
+    assert alpha(item['bronze_billet']) == alpha(item['copper_billet'])
+    assert alpha(item['tin_ingot']) == alpha(item['bronze_ingot']) == alpha(pipes.bar('lead', 0))
 
 
 # ---- the sheet ----
@@ -597,6 +618,63 @@ def preview(path, block, item, model):
     im.save(path)
 
 
+VANILLA_COPPER = (0xe7, 0x7c, 0x56)  # about vanilla's copper ingot, when its jar isn't there to read
+
+
+def vanilla(name):
+    """A vanilla item texture from the resources jar in build/moddev/artifacts, or None."""
+    folder = os.path.join(HERE, '..', '..', 'build', 'moddev', 'artifacts')
+    for jar in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
+        if jar.endswith('minecraft-resources.jar'):
+            with zipfile.ZipFile(os.path.join(folder, jar)) as z:
+                with z.open(f'assets/minecraft/textures/item/{name}.png') as fh:
+                    return Image.open(fh).convert('RGBA')
+    return None
+
+
+def metals_sheet(path, item):
+    """The tin and bronze icons beside the copper ones: at 8x, then in slots at 2x and 1x on three grounds."""
+    swatch = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    swatch.paste(VANILLA_COPPER + (255,), (3, 5, 13, 11))
+    tool = {n: tools.tool(n) for n in tools.TOOLS}
+    tools.check(tool)
+    ingots = [vanilla('copper_ingot') or swatch, item['bronze_ingot'], vanilla('gold_ingot'), item['tin_ingot'],
+              existing('item', 'lead_ingot'), existing('item', 'wrought_iron'), vanilla('iron_ingot')]
+    worked = [item['copper_billet'], item['bronze_billet']] + [tool[n] for n in (
+        'copper_pick', 'bronze_pick', 'copper_felling_axe', 'bronze_axe', 'copper_hoe', 'bronze_hoe')]
+    rows = [('ingots: vanilla copper, bronze, vanilla gold, tin, lead, wrought iron, vanilla iron', [i for i in ingots if i]),
+            ('billets and tools: copper, then bronze', worked)]
+    k, pad = 8, 12
+    bg = (46, 46, 52, 255)
+    grounds = ((139, 139, 139, 255), (198, 198, 198, 255), (40, 40, 44, 255))
+    width = pad + max(len(r) for _, r in rows) * (N * k + pad)
+    height = pad + sum(14 + N * k + pad + len(grounds) * 38 + 22 + pad for _ in rows)
+    im = Image.new('RGBA', (width, height), bg)
+    d = ImageDraw.Draw(im)
+    y = pad
+    for label, imgs in rows:
+        d.text((pad, y), label, fill=(230, 230, 230))
+        y += 14
+        for i, img in enumerate(imgs):
+            tile = Image.new('RGBA', (N * k, N * k), grounds[0])
+            tile.alpha_composite(img.resize((N * k, N * k), Image.NEAREST))
+            im.paste(tile, (pad + i * (N * k + pad), y))
+        y += N * k + pad
+        for ground in grounds:  # in slots at 2x
+            for i, img in enumerate(imgs):
+                cell = Image.new('RGBA', (N * 2 + 2, N * 2 + 2), ground)
+                cell.alpha_composite(img.resize((N * 2, N * 2), Image.NEAREST), (1, 1))
+                im.paste(cell, (pad + i * 36, y))
+            y += 38
+        for g, ground in enumerate(grounds):  # and at 1x, a run a ground
+            for i, img in enumerate(imgs):
+                cell = Image.new('RGBA', (N + 2, N + 2), ground)
+                cell.alpha_composite(img, (1, 1))
+                im.paste(cell, (pad + g * (len(imgs) * 18 + pad) + i * 18, y))
+        y += 22 + pad
+    im.save(path)
+
+
 def main(out):
     dirs = {k: os.path.join(out, *k.split('/')) for k in
             ('textures/block', 'textures/item', 'models/block', 'models/item', 'blockstates')}
@@ -610,7 +688,8 @@ def main(out):
         'smiths_anvil_side': anvil_side(), 'smiths_anvil_end': anvil_end(), 'smiths_anvil_top': anvil_top(),
         'smiths_anvil_stump': stump_top(), 'smiths_anvil_iron': iron_field(160).image(),
     }
-    item = {'copper_billet': billet()}
+    item = {name: billet(ramp) for name, ramp in BILLETS.items()}
+    item.update({name: ingot(name) for name in INGOTS})
     written = models()
     check(block, item, written)
     for name, img in block.items():
@@ -624,7 +703,9 @@ def main(out):
         with open(os.path.join(out, *rel.split('/')), 'w', newline='\n') as fh:
             fh.write(dump(obj))
     preview(os.path.join(out, '_smithy.png'), block, item, written['models/block/smiths_anvil.json'])
-    print('wrote', len(block) + len(item), 'textures,', len(written), 'models and blockstates and _smithy.png to', out)
+    metals_sheet(os.path.join(out, '_bronze.png'), item)
+    print('wrote', len(block) + len(item), 'textures,', len(written),
+          'models and blockstates, _smithy.png and _bronze.png to', out)
 
 
 if __name__ == '__main__':

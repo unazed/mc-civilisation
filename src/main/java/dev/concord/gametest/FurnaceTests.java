@@ -44,6 +44,17 @@ public final class FurnaceTests {
 
     @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * MINUTES)
     public static void aFurnaceOfMalachiteSmeltsOnItsOwnDraughtToSomeOfItsCopper(GameTestHelper helper) {
+        smelt(helper, 0);
+    }
+
+    /** Charged with malachite and an eighth of cassiterite: what it taps is bronze, no copper or tin beside it. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * MINUTES)
+    public static void aFurnaceOfMalachiteAndCassiteriteTapsBronze(GameTestHelper helper) {
+        smelt(helper, dev.concord.sim.Alloys.added(dev.concord.sim.Alloys.BRONZE, Smelting.holds(3), Smelting.MALACHITE.copper(), Smelting.CASSITERITE.copper()));
+    }
+
+    /** A charge lit cold on its own draught and tapped, so many of its ore tin's. */
+    private static void smelt(GameTestHelper helper, int tin) {
         build(helper);
         var level = helper.getLevel();
         BlockPos top = helper.absolutePos(TOP);
@@ -54,7 +65,7 @@ public final class FurnaceTests {
         helper.runAfterDelay(60, () -> {
             Smelters.forget(level, top);
             ShaftFurnaceBlockEntity k = helper.getBlockEntity(TOP);
-            if (k.addOre(Smelting.MALACHITE.id(), ore) != ore) helper.fail("it held " + k.ore() + " ore of " + ore);
+            if (k.addOre(Smelting.CASSITERITE.id(), tin) + k.addOre(Smelting.MALACHITE.id(), ore - tin) != ore) helper.fail("it held " + k.ore() + " ore of " + ore);
             k.addCharcoal(charcoal, charcoal);
             String why = Smelters.light(level, data, top, true);
             if (why != null) helper.fail("it wouldn't light: " + why);
@@ -73,14 +84,17 @@ public final class FurnaceTests {
             boolean shortOfFuel = b.shortOfFuel();
             int left = b.unburnt();
             var got = Smelters.tap(level, null, top);
-            int ingots = got.stream().filter(s -> s.is(net.minecraft.world.item.Items.COPPER_INGOT)).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+            net.minecraft.world.item.Item made = tin > 0 ? ConcordRegistry.BRONZE_INGOT.get() : net.minecraft.world.item.Items.COPPER_INGOT;
+            int ingots = got.stream().filter(s -> s.is(made)).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+            int other = got.stream().filter(s -> !s.is(made) && !s.is(ConcordRegistry.SLAG.get())).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
             int slag = got.stream().filter(s -> s.is(ConcordRegistry.SLAG.get())).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
-            LOG.info("furnace test: {} malachite, hottest {} °C, done after {} s, most air {} g/s, {} charcoal burnt, {} ingots, {} slag",
-                    ore, Math.round(seen[0]), second[0], Math.round(seen[1] * 1000), charcoal - left, ingots, slag);
+            LOG.info("furnace test: {} ore ({} of it cassiterite), hottest {} °C, done after {} s, most air {} g/s, {} charcoal burnt, {} {}, {} slag",
+                    ore, tin, Math.round(seen[0]), second[0], Math.round(seen[1] * 1000), charcoal - left, ingots, tin > 0 ? "bronze" : "copper", slag);
+            if (other > 0) helper.fail("it gave " + other + " of something besides " + (tin > 0 ? "bronze" : "copper") + " and slag: " + got);
             if (shortOfFuel) helper.fail("it ran out of charcoal");
             // Cold, on its own draught, it runs short of where its slag lets the copper down: some of its copper, never most of it.
             Build.between(helper, "its hottest (°C)", seen[0], 850, Smelting.RUNS_FREE - 273.15);
-            Build.between(helper, "ingots from " + ore + " malachite", ingots, 2, ore * Smelting.MALACHITE.copper() * 0.75);
+            Build.between(helper, "ingots from " + ore + " ore", ingots, 2, ore * Smelting.MALACHITE.copper() * 0.75);
             if (k.charcoal() != left) helper.fail("its unburnt charcoal wasn't kept for the next charge: " + k.charcoal() + " of " + left);
         });
     }

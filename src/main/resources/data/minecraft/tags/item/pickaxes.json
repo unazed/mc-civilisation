@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "concord:copper_pick"
+    "concord:copper_pick",
+    "concord:bronze_pick"
   ]
 }

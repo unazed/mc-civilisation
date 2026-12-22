@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "concord:copper_hoe"
+    "concord:copper_hoe",
+    "concord:bronze_hoe"
   ]
 }

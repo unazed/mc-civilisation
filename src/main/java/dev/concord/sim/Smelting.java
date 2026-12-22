@@ -22,15 +22,25 @@ public final class Smelting {
      * An ore as charged: the share of an item that's copper (softened upward: hand-picked malachite is
      * rich, but nothing like this). Washed concentrate is the same mineral with most of the rock gone.
      */
-    public record Ore(String id, double copper) {
+    public record Ore(String id, String metal, double copper) {
         public double gangue() {
             return 1 - copper;
         }
     }
 
-    public static final Ore MALACHITE = new Ore("concord:malachite", 0.5), CONCENTRATE = new Ore("concord:copper_concentrate", 0.75);
-    /** What a furnace smelts, the richest first (it's charged with that first). */
-    public static final java.util.List<Ore> ORES = java.util.List.of(CONCENTRATE, MALACHITE);
+    public static final Ore MALACHITE = new Ore("concord:malachite", Alloys.COPPER, 0.5), CONCENTRATE = new Ore("concord:copper_concentrate", Alloys.COPPER, 0.75);
+    /**
+     * Tin's ore (2026-12-22), as rich as copper's and smelted by the same rules (softened: tin comes
+     * down far cooler than copper, but charged with copper ore it's the copper that sets the heat).
+     */
+    public static final Ore CASSITERITE = new Ore("concord:cassiterite", Alloys.TIN, 0.5), TIN_CONCENTRATE = new Ore("concord:tin_concentrate", Alloys.TIN, 0.75);
+    /** What a furnace smelts, each metal's richest first (it's charged with that first). */
+    public static final java.util.List<Ore> ORES = java.util.List.of(CONCENTRATE, MALACHITE, TIN_CONCENTRATE, CASSITERITE);
+
+    /** A metal's ores, the richest first. */
+    public static java.util.List<Ore> ores(String metal) {
+        return ORES.stream().filter(o -> o.metal().equals(metal)).toList();
+    }
 
     public static Ore ore(String id) {
         for (Ore o : ORES) if (o.id().equals(id)) return o;
@@ -167,6 +177,31 @@ public final class Smelting {
         public Phase phase = Phase.UNLIT;
         public double ore0, copper0, charcoal, reduced, hearth;
         public double heat, gas, burnt;
+        /**
+         * The metals in what it was lit with, each as a share of copper0 (which is all of them
+         * together: the name's from when copper was the only one). Empty: all copper.
+         */
+        public final java.util.Map<String, Double> mix = new java.util.LinkedHashMap<>();
+
+        /** Lit with so much ore (kg) carrying so much of each metal (kg, by metal). */
+        public void light(double oreKg, java.util.Map<String, Double> metalsKg, int charcoalItems) {
+            double all = 0;
+            for (double kg : metalsKg.values()) all += kg;
+            boolean fresh = phase != Phase.OUT;
+            light(oreKg, all, charcoalItems);
+            if (!fresh) return;
+            mix.clear();
+            if (all > 0) for (var e : metalsKg.entrySet()) if (e.getValue() > 0) mix.put(e.getKey(), e.getValue() / all);
+        }
+
+        /** The metal it would give now (kg, by metal): {@link #copper} shared out as it was charged. */
+        public java.util.Map<String, Double> metals() {
+            java.util.Map<String, Double> out = new java.util.LinkedHashMap<>();
+            double kg = copper();
+            if (mix.isEmpty()) out.put(Alloys.COPPER, kg);
+            else mix.forEach((metal, share) -> out.put(metal, kg * share));
+            return out;
+        }
 
         /** Lit with so much ore (kg, so much of it copper) and charcoal (items); gone out, it carries on with what it had. */
         public void light(double oreKg, double copperKg, int charcoalItems) {
@@ -175,6 +210,7 @@ public final class Smelting {
                 copper0 = Math.min(oreKg, copperKg);
                 charcoal = charcoalItems * CHARCOAL_KG;
                 reduced = hearth = 0;
+                mix.clear();
             }
             phase = Phase.BURNING;
         }
@@ -190,6 +226,7 @@ public final class Smelting {
         public void emptied() {
             phase = Phase.UNLIT;
             ore0 = copper0 = charcoal = reduced = hearth = heat = gas = burnt = 0;
+            mix.clear();
         }
 
         /** J/K its charge holds. */

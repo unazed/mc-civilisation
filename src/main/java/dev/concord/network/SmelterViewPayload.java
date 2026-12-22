@@ -27,13 +27,13 @@ public record SmelterViewPayload(BlockPos pos, FarmViewPayload.Place place, Body
                 Smelt::new);
     }
 
-    /** Its ore (as charged, or as lit) and what its shaft holds, its charcoal, the ingots and slag to expect, and where it's open. */
-    public record Charge(int ore, int holds, int charcoal, int copper, int slag, List<BlockPos> leaks) {
+    /** Its ore (as charged, or as lit) and what its shaft holds, its charcoal, the ingots (by item id, those there are any of) and slag to expect, and where it's open. */
+    public record Charge(int ore, int holds, int charcoal, java.util.Map<String, Integer> ingots, int slag, List<BlockPos> leaks) {
         public static final StreamCodec<ByteBuf, Charge> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Charge::ore,
                 ByteBufCodecs.VAR_INT, Charge::holds,
                 ByteBufCodecs.VAR_INT, Charge::charcoal,
-                ByteBufCodecs.VAR_INT, Charge::copper,
+                ByteBufCodecs.map(java.util.LinkedHashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT), Charge::ingots,
                 ByteBufCodecs.VAR_INT, Charge::slag,
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Charge::leaks,
                 Charge::new);

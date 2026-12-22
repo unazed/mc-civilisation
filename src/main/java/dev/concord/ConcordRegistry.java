@@ -643,6 +643,10 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> SMITHS_ANVIL_ITEM = ITEMS.registerSimpleBlockItem("smiths_anvil", SMITHS_ANVIL);
     /** Copper brought to a working heat on a forge, for the anvil. */
     public static final DeferredItem<Item> COPPER_BILLET = ITEMS.register("copper_billet", () -> new Item(new Item.Properties()));
+    /** Tin, and bronze (copper with an eighth of tin: sim/Alloys), tapped from a shaft furnace charged with both ores; bronze at a working heat. */
+    public static final DeferredItem<Item> TIN_INGOT = ITEMS.register("tin_ingot", () -> new Item(new Item.Properties()));
+    public static final DeferredItem<Item> BRONZE_INGOT = ITEMS.register("bronze_ingot", () -> new Item(new Item.Properties()));
+    public static final DeferredItem<Item> BRONZE_BILLET = ITEMS.register("bronze_billet", () -> new Item(new Item.Properties()));
     public static final DeferredItem<BlockItem> KNEADING_TROUGH_ITEM = ITEMS.registerSimpleBlockItem("kneading_trough", KNEADING_TROUGH);
 
     public static final DeferredItem<BlockItem> STAMP_BATTERY_ITEM = ITEMS.registerSimpleBlockItem("stamp_battery", STAMP_BATTERY);
@@ -842,6 +846,9 @@ public final class ConcordRegistry {
                         out.accept(FORGE_ITEM);
                         out.accept(SMITHS_ANVIL_ITEM);
                         out.accept(COPPER_BILLET);
+                        out.accept(TIN_INGOT);
+                        out.accept(BRONZE_INGOT);
+                        out.accept(BRONZE_BILLET);
                         out.accept(STAMP_BATTERY_ITEM);
                         out.accept(WASHING_TABLE_ITEM);
                         out.accept(FIREBOX_ITEM);
@@ -930,6 +937,9 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.COPPER_PICK);
                         out.accept(ConcordRegistry.COPPER_FELLING_AXE);
                         out.accept(ConcordRegistry.COPPER_HOE);
+                        out.accept(ConcordRegistry.BRONZE_PICK);
+                        out.accept(ConcordRegistry.BRONZE_AXE);
+                        out.accept(ConcordRegistry.BRONZE_HOE);
                         out.accept(ConcordRegistry.WRENCH);
                         MINERALS.values().forEach(out::accept);
                         out.accept(COKE);
@@ -1246,6 +1256,17 @@ public final class ConcordRegistry {
             new Item.Properties().attributes(net.minecraft.world.item.AxeItem.createAttributes(COPPER_TIER, 7.0f, -3.2f))));
     public static final DeferredItem<Item> COPPER_HOE = ITEMS.register("copper_hoe", () -> new net.minecraft.world.item.HoeItem(COPPER_TIER,
             new Item.Properties().attributes(net.minecraft.world.item.HoeItem.createAttributes(COPPER_TIER, -1.0f, -2.0f))));
+
+    /** Bronze: harder than copper and longer lived, a little short of iron (softened: a good tin bronze is about wrought iron's match). */
+    public static final net.minecraft.world.item.Tier BRONZE_TIER = new net.neoforged.neoforge.common.SimpleTier(
+            net.minecraft.tags.BlockTags.INCORRECT_FOR_IRON_TOOL, 230, 5.75f, 2.0f, 12,
+            () -> net.minecraft.world.item.crafting.Ingredient.of(BRONZE_INGOT.get()));
+    public static final DeferredItem<Item> BRONZE_PICK = ITEMS.register("bronze_pick", () -> new net.minecraft.world.item.PickaxeItem(BRONZE_TIER,
+            new Item.Properties().attributes(net.minecraft.world.item.PickaxeItem.createAttributes(BRONZE_TIER, 1.0f, -2.8f))));
+    public static final DeferredItem<Item> BRONZE_AXE = ITEMS.register("bronze_axe", () -> new net.minecraft.world.item.AxeItem(BRONZE_TIER,
+            new Item.Properties().attributes(net.minecraft.world.item.AxeItem.createAttributes(BRONZE_TIER, 6.5f, -3.15f))));
+    public static final DeferredItem<Item> BRONZE_HOE = ITEMS.register("bronze_hoe", () -> new net.minecraft.world.item.HoeItem(BRONZE_TIER,
+            new Item.Properties().attributes(net.minecraft.world.item.HoeItem.createAttributes(BRONZE_TIER, -1.5f, -1.5f))));
 
     /** Turns a block to a side picked on the face it's used on, or sneaking, opens and closes that side's connection (block/Wrenchable). */
     public static final DeferredItem<dev.concord.item.WrenchItem> WRENCH = ITEMS.register("wrench",

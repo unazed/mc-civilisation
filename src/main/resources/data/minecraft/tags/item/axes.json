@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "concord:copper_felling_axe"
+    "concord:copper_felling_axe",
+    "concord:bronze_axe"
   ]
 }

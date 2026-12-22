@@ -82,8 +82,7 @@ public final class SmelterWork extends WorkPlan {
     private static boolean roomFor(Turn t) {
         ShaftFurnaceBlockEntity k = Smelters.entity(t.level(), t.here());
         if (k == null) return false;
-        int[] gives = k.tapped();
-        return t.hands().carriedCount() == 0 || t.hands().fits(gives[0] + gives[1]);
+        return t.hands().carriedCount() == 0 || t.hands().fits(k.tapped().count());
     }
 
     private Duty when(String name, java.util.function.Predicate<Turn> due, Does does) {

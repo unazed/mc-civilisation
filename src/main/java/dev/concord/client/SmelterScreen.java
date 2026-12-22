@@ -146,7 +146,7 @@ public class SmelterScreen extends WorkedScreen {
         if (state().equals("to_tap")) out.add(new Row(t("tap"), Cell.link(t("tap.now"), Cell.LINK,
                 () -> PacketDistributor.sendToServer(new SmelterPayload(view.pos(), view.body().set().charcoal(), view.body().set().keepGoing(), true))),
                 tip("tap")));
-        if (c.ore() > 0) out.add(new Row(t("expect"), Cell.text(t("expect.value", c.copper(), c.slag()), WHITE), tip("expect")));
+        if (c.ore() > 0) out.add(new Row(t("expect"), Cell.text(t("expect.value", metal(c.ingots()), c.slag()), WHITE), tip("expect")));
         out.add(new Row(t("charcoal"), Cell.stepper(t("charcoal.value", String.format(Locale.ROOT, "%.2f", set.charcoal()).replaceAll("0$", "")), WHITE,
                 (dir, big) -> send((float) (view.body().set().charcoal() + dir * Smelting.STEP * (big ? 4 : 1)), view.body().set().keepGoing())),
                 tip("charcoal")));
@@ -188,5 +188,19 @@ public class SmelterScreen extends WorkedScreen {
         } else {
             outlined = false;
         }
+    }
+
+    /** The metal a tapping would give, as "6 bronze, 2 copper": each ingot's count and its metal's name. */
+    private static Component metal(java.util.Map<String, Integer> ingots) {
+        if (ingots.isEmpty()) return Component.translatable("concord.screen.furnace.expect.none");
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        boolean first = true;
+        for (var e : ingots.entrySet()) {
+            if (!first) out.append(", ");
+            first = false;
+            String path = net.minecraft.resources.ResourceLocation.parse(e.getKey()).getPath().replace("_ingot", "");
+            out.append(Component.translatable("concord.screen.furnace.expect.metal", e.getValue(), Component.translatable("concord.metal." + path)));
+        }
+        return out;
     }
 }

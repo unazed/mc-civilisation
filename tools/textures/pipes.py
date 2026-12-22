@@ -162,9 +162,10 @@ def metal(key, seed):
     return im
 
 
-def bar(key, seed):
+def bar(key, seed, ramp=None):
+    """An ingot in a material's ramp, or in the five tones given (smithy.py's tin and bronze)."""
     rnd = random.Random(seed)
-    ramp = RAMPS[key]
+    ramp = ramp or RAMPS[key]
     im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
     for y, row in enumerate(BAR):
         for x, ch in enumerate(row):

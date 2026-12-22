@@ -32,6 +32,7 @@ anything); with none its people work at the rate they always did, so a tool only
   `importOf`, the page's nodes and a draw link's lines add `Toolkits.imports`, `takes` and `wants`
   to whatever the kind's `Freight` says, so no kind's Freight names a tool. It wants one for each
   worker without.
+- Bronze's the same, a step better (smelting.md: alloys).
 - Copper's are forged: a forge and a smith's anvil, a workshop's or worked by hand
   (workshops.md: the smithy). The Workbench makes none (the owner's call, 2026-12-22).
 - Game test: `MineTests.aMineDrawsItsMinerAPickFromTheStockpile`.
