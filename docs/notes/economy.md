@@ -164,8 +164,8 @@ Built too, the market (people paid in coin buy their food there; the Town Hall i
   pay (`VillagerEcon.given`). `Economy.servingsHeld` is all the food there is (stockpiles, shelves, larders): births, the
   Summary and the Granary's days go by it; `servingsInStore` is the Hall's alone. Forecasts know none of this.
 - **What's wanted**: food when there's under 1.5 days of it at home, up to 3, from the whole purse; then, with a part of the
-  rest, what their profession wants, and household things (`Household`, `concord:market_goods`: a bed, a light, clothes),
-  one of a kind until it wears out. A bed bought isn't one to sleep in. Goods no longer sold to anyone come off the list.
+  rest, what their profession wants, and household things (`Household`, `concord:market_goods`: clothes),
+  one of a kind until it wears out. Never what stands in a room (beds, lights): the owner's call, the chief places those. Goods no longer sold to anyone come off the list.
 - **A fixed number of coins**: a workshop's keep on coins counts every one about (`Purses.about`: purses, hands and the
   till as well as stock), so a mint stops at that many in circulation. By stock alone each payday had it strike more.
 - **A shopkeeper buys at their own counter** (`Shopping.own`): the market's shut whenever they're off.

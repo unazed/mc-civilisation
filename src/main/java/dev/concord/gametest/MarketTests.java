@@ -47,13 +47,13 @@ public final class MarketTests {
         var s = y.data.claimOwner(y.dim, ChunkPos.asLong(y.abs(MARKET))).orElseThrow();
         EconomyData eco = EconomyData.get(y.level.getServer());
         var se = eco.settlement(s.id());
-        y.stock(Items.CANDLE, 10);
+        y.stock(Items.LEATHER_BOOTS, 10);
         Container barrel = helper.getBlockEntity(Yard.BARRELS.get(1));
         barrel.setItem(0, Mint.stamp(y.level, y.abs(MARKET), new ItemStack(ConcordRegistry.COPPER_COIN.get(), 40)));
         ConcordData.Sale sale = new ConcordData.Sale();
         sale.keep = 8;
-        y.data.shop(y.dim, y.abs(MARKET)).goods.put("minecraft:candle", sale);
-        se.coinWorth = Economy.labour(y.level, eco.colony(s.colonyId()), "minecraft:candle"); // a coin a candle
+        y.data.shop(y.dim, y.abs(MARKET)).goods.put("minecraft:leather_boots", sale);
+        se.coinWorth = Economy.labour(y.level, eco.colony(s.colonyId()), "minecraft:leather_boots"); // a coin a pair
         // Six in the evening: the shopkeeper's later day has hours to go, and everyone else is off.
         y.clock(18, 0);
         VillagerRecord keeper = y.worker(), customer = y.data.villagersOf(s).get(1);
@@ -63,8 +63,8 @@ public final class MarketTests {
         y.run(until("the shelf's filled to what's kept", 1600, () -> {
             String e = y.embodied(keeper);
             if (e != null) return e;
-            int n = shelf.countItem(Items.CANDLE);
-            return n == 8 ? null : n + " on the shelf, " + y.stocked(Items.CANDLE) + " in stock, status " + WorkPlan.status(keeper.id());
+            int n = shelf.countItem(Items.LEATHER_BOOTS);
+            return n == 8 ? null : n + " on the shelf, " + y.stocked(Items.LEATHER_BOOTS) + " in stock, status " + WorkPlan.status(keeper.id());
         }).then(() -> {
             se.coinWages.put("shopkeeper", 5); // not before: a day closing while they stock up would have them buying already
             se.day += 9;
@@ -82,8 +82,8 @@ public final class MarketTests {
                     ConcordData.Shop shop = y.data.shopOf(y.dim, y.abs(MARKET));
                     if (!dev.concord.settlement.Workshops.full(y.level, y.data, y.abs(MARKET)).contains(Mint.COPPER)) return "a mint told to keep 60 coins would strike more";
                     boolean closed = se.day != paid[0]; // its day closes at an hour of its own, maybe now: the shopkeeper's paid again, the day's takings start over
-                    return left < 20 && stocked == 35 + spent && (closed || shop.coins == spent && shop.customers == (own > 0 ? 2 : 1) && shop.goods.get("minecraft:candle").sold > 0) ? null
-                            : left + " left in the purse, the shopkeeper spent " + own + ", " + stocked + " in the treasury, took " + shop.coins + " of " + shop.customers + ", shelf " + shelf.countItem(Items.CANDLE)
+                    return left < 20 && stocked == 35 + spent && (closed || shop.coins == spent && shop.customers == (own > 0 ? 2 : 1) && shop.goods.get("minecraft:leather_boots").sold > 0) ? null
+                            : left + " left in the purse, the shopkeeper spent " + own + ", " + stocked + " in the treasury, took " + shop.coins + " of " + shop.customers + ", shelf " + shelf.countItem(Items.LEATHER_BOOTS)
                             + ", at " + y.level.getDayTime() % 24000 + ", keeper " + WorkPlan.status(keeper.id()) + ", customer " + WorkPlan.status(customer.id());
                 }));
     }
@@ -103,10 +103,10 @@ public final class MarketTests {
         var se = eco.settlement(s.id());
         Container barrel = helper.getBlockEntity(Yard.BARRELS.get(1));
         for (int i = 0; i < 20; i++) barrel.setItem(i, Mint.stamp(y.level, y.abs(MARKET), new ItemStack(ConcordRegistry.COPPER_COIN.get(), 64)));
-        y.stock(Items.CANDLE, 10);
+        y.stock(Items.LEATHER_BOOTS, 10);
         ConcordData.Sale sale = new ConcordData.Sale();
         sale.keep = 8;
-        y.data.shop(y.dim, y.abs(MARKET)).goods.put("minecraft:candle", sale); // or a coin counts for half, with nothing to buy
+        y.data.shop(y.dim, y.abs(MARKET)).goods.put("minecraft:leather_boots", sale); // or a coin counts for half, with nothing to buy
         dev.concord.settlement.Research.grant(y.level.getServer(), colony, dev.concord.sim.Techs.TIMEKEEPING);
         String shop = Timetables.Week.JOBS + "shopkeeper";
         y.data.putTimetable(colony, Timetables.Week.of(new Timetables.Timetable(shop, List.of(new Timetables.Block(Timetables.JOB, 7, 10)), 12)));
