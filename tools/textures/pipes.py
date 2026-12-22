@@ -8,8 +8,8 @@ valve's mark (a cube two pixels wider than the pipe: yellow, orange, red, black 
 width. A pipe's width in pixels is `across` below, the same table as PipeBlock.across.
 
 Textures (16 x 16): block/pipe_<material>.png, a plain noisy metal from a five-step ramp (a bored log
-wears vanilla's oak log), and the three metals' icons item/pig_iron, wrought_iron, lead_ingot
-(copper pipe is made of the game's own ingot): one bar lit from the top left, a ramp each.
+wears vanilla's oak log). The three metals' icons (item/pig_iron, wrought_iron, lead_ingot) are drawn by
+ingots.py, as vanilla's ingot; only their item models are written here.
 """
 import collections
 import json
@@ -38,26 +38,7 @@ RAMPS = {
     'lead': [hexc(c) for c in ('#4a4f58', '#5e646e', '#737a85', '#8b929d', '#a4abb5')],
     'copper': [hexc(c) for c in ('#6e3a1e', '#8f4f2a', '#b06a3a', '#c9834c', '#e0a06a')],
 }
-INGOTS = {'pig_iron': 'cast_iron', 'wrought_iron': 'wrought_iron', 'lead_ingot': 'lead'}
-BAR = [
-    '................',
-    '................',
-    '................',
-    '................',
-    '......oooooooo..',
-    '.....oHHHHHHHdo.',
-    '....oHLLLLLLdDo.',
-    '...oHLLLLLLdDDo.',
-    '..oooooooooDDDo.',
-    '..oMMMMMMMoDDo..',
-    '..oMMMMMMMoDo...',
-    '..oSMMMMMSoo....',
-    '..ooooooooo.....',
-    '................',
-    '................',
-    '................',
-]
-SHADE = {'H': 4, 'L': 3, 'M': 2, 'd': 2, 'S': 1, 'D': 1}
+INGOTS = ('pig_iron', 'wrought_iron', 'lead_ingot')  # their icons are ingots.py's; the models are written here
 
 
 def materials():
@@ -162,22 +143,6 @@ def metal(key, seed):
     return im
 
 
-def bar(key, seed, ramp=None):
-    """An ingot in a material's ramp, or in the five tones given (smithy.py's tin and bronze)."""
-    rnd = random.Random(seed)
-    ramp = ramp or RAMPS[key]
-    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    for y, row in enumerate(BAR):
-        for x, ch in enumerate(row):
-            if ch == '.':
-                continue
-            i = 0 if ch == 'o' else SHADE[ch]
-            if ch in 'LM' and rnd.random() < 0.15:
-                i -= 1
-            im.putpixel((x, y), ramp[i] + (255,))
-    return im
-
-
 def main():
     names = collections.OrderedDict()
     widths = set()
@@ -206,8 +171,7 @@ def main():
         valves(w)
     mined('pickaxe', stone)
     mined('axe', wood)
-    for item, key in INGOTS.items():
-        bar(key, 'bar ' + item).save(os.path.join(ASSETS, 'textures', 'item', item + '.png'))
+    for item in INGOTS:
         write(os.path.join(ASSETS, 'models', 'item', item + '.json'), {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'concord:item/' + item}})
     names.update({
         'item.concord.pig_iron': 'Pig Iron', 'item.concord.wrought_iron': 'Wrought Iron', 'item.concord.lead_ingot': 'Lead Ingot',
