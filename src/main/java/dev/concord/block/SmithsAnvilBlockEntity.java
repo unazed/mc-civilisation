@@ -22,7 +22,8 @@ import java.util.Map;
  * piece takes (a haft) in, the piece out, hammered by hand. What it makes is its recipes' (worker
  * effort, up to two things in and one out). Several make different things of the same metal, so
  * it's always on one of them: in a workshop the one it's told ({@link #recipe}: the flow's, or the
- * chief's pick), on its own the one picked in its screen ({@link #pick}), else the first. Each thing
+ * chief's pick on the workshop's flow page). On its own, the kind of tool is picked in its screen
+ * ({@link #pick}: a pickaxe, an axe, a hoe) and the metal is whatever billet is on it. Each thing
  * in has its own slot, in the recipe's order. Worked by a worker in a workshop, on its own by a player stood at its open screen.
  */
 public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
@@ -30,14 +31,15 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
     public static final String ID = "concord:smiths_anvil";
 
     private double progress;
-    /** The recipe its workshop has it on ("": none told), the one picked in its screen, and the one the progress is on. */
+    /** The recipe its workshop has it on ("": none told), the kind of thing picked in its screen ({@link #kind}), and the recipe the progress is on. */
     private String told = "", picked = "", on = "";
 
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int index) {
             Recipe r = current();
-            if (index == 1) return r == null ? -1 : recipes().indexOf(r);
+            // The kind it's on, for its screen's picker; -1 in a workshop, where the flow page says.
+            if (index == 1) return r == null || workshop() != null ? -1 : kinds().indexOf(kind(r));
             return r == null ? 0 : (int) Math.round(1000 * progress / r.spec().time());
         }
 
@@ -71,34 +73,57 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         return out;
     }
 
-    /** What goes with its menu: each thing a slot takes ("slot>item"), and what it can make ("r>item", in its recipes' order). */
+    /** The kinds of tool the game has a tag for, in the order they're offered. */
+    private static final List<net.minecraft.tags.TagKey<net.minecraft.world.item.Item>> KINDS = List.of(net.minecraft.tags.ItemTags.PICKAXES,
+            net.minecraft.tags.ItemTags.AXES, net.minecraft.tags.ItemTags.HOES, net.minecraft.tags.ItemTags.SHOVELS, net.minecraft.tags.ItemTags.SWORDS);
+
+    /**
+     * The kind of thing a recipe makes: its tool tag's name ("pickaxes"), whatever metal it's of; a
+     * thing with none is a kind of its own (its item id). What a lone anvil's screen picks between.
+     */
+    private static String kind(Recipe r) {
+        Item made = Planting.item(r.outputs().get(0).item());
+        if (made != null) for (var tag : KINDS) if (new ItemStack(made).is(tag)) return tag.location().getPath();
+        return r.outputs().get(0).item();
+    }
+
+    /** The kinds its recipes make, tools first in {@link #KINDS}' order. */
+    private static List<String> kinds() {
+        List<String> out = new ArrayList<>();
+        for (var tag : KINDS) for (Recipe r : recipes()) if (kind(r).equals(tag.location().getPath()) && !out.contains(kind(r))) out.add(kind(r));
+        for (Recipe r : recipes()) if (!out.contains(kind(r))) out.add(kind(r));
+        return out;
+    }
+
+    /**
+     * What goes with its menu: each thing a slot takes ("slot>item"), and the kinds it can make
+     * ("r>kind|item": the kind and something of it to show, in {@link #kinds}' order).
+     */
     public static List<String> listed() {
         List<String> out = new ArrayList<>();
-        for (Recipe r : recipes()) {
+        List<Recipe> all = recipes();
+        for (Recipe r : all) {
             for (int i = 0; i < r.inputs().size(); i++) {
                 String t = i + ">" + r.inputs().get(i).item();
                 if (!out.contains(t)) out.add(t);
             }
         }
-        for (Recipe r : recipes()) out.add("r>" + r.outputs().get(0).item());
+        for (String kind : kinds()) {
+            for (Recipe r : all) {
+                if (!kind(r).equals(kind)) continue;
+                out.add("r>" + kind + "|" + r.outputs().get(0).item());
+                break;
+            }
+        }
         return out;
     }
 
-    /**
-     * Picked in its screen: the recipe at that place among its recipes. A workshop's machines stay open
-     * to players, so in one this is the workshop's pick for it (as picked in the workshop's own screen).
-     */
+    /** Picked in its own screen: the kind at that place among its kinds. */
     public void pick(int index) {
-        List<Recipe> all = recipes();
+        List<String> all = kinds();
         if (index < 0 || index >= all.size()) return;
-        picked = all.get(index).id();
+        picked = all.get(index);
         setChanged();
-        BlockPos shop = workshop();
-        if (shop != null && level instanceof ServerLevel sl) {
-            dev.concord.data.ConcordData.get(sl.getServer()).setRecipe(dev.concord.settlement.SettlementService.dimensionId(sl), shop, worldPosition, picked);
-            dev.concord.settlement.Workshops.changed();
-            told = picked;
-        }
     }
 
     @Override
@@ -106,12 +131,36 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         told = recipe == null || !recipe.machine().equals(ID) ? "" : recipe.id();
     }
 
-    /** The recipe it's on: its workshop's, or on its own the one picked; with neither, its first. Null with no recipes. */
+    /** Whether what's on it is a recipe's: each slot empty or holding that recipe's thing for it. */
+    private boolean suits(Recipe r) {
+        for (int i = 0; i < 2; i++) {
+            ItemStack s = stack(i);
+            if (s.isEmpty()) continue;
+            if (i >= r.inputs().size() || !Planting.id(s.getItem()).equals(r.inputs().get(i).item())) return false;
+        }
+        return true;
+    }
+
+    /**
+     * The recipe it's on. In a workshop: the one told, else its first. On its own: of the kind picked
+     * (its first kind with none picked), the one whose metal is on it, else that kind's first. Null with no recipes.
+     */
     private Recipe current() {
         List<Recipe> all = recipes();
-        String want = workshop() != null ? told : picked;
-        for (Recipe r : all) if (r.id().equals(want)) return r;
-        return all.isEmpty() ? null : all.get(0);
+        if (all.isEmpty()) return null;
+        if (workshop() != null) {
+            for (Recipe r : all) if (r.id().equals(told)) return r;
+            return all.get(0);
+        }
+        List<String> kinds = kinds();
+        String want = kinds.contains(picked) ? picked : kinds.get(0);
+        Recipe first = null;
+        for (Recipe r : all) {
+            if (!kind(r).equals(want)) continue;
+            if (suits(r)) return r;
+            if (first == null) first = r;
+        }
+        return first;
     }
 
     /** The slot an item goes in: its place in the recipe it's on; with none, in the first recipe that takes it. -1: not taken. */

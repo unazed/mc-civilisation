@@ -125,10 +125,10 @@ public class MachineMenu extends AbstractContainerMenu {
         return kind == Kind.STAMPS || kind == Kind.WASHING || kind == Kind.FORGE || kind == Kind.ANVIL;
     }
 
-    /** What came with the menu: the items its input takes (an anvil's as "slot>item"), and for an anvil what it can make ("r>item", in the order its buttons pick them). */
+    /** What came with the menu: the items its input takes (an anvil's as "slot>item"), and for an anvil the kinds it can make ("r>kind|item", in the order its buttons pick them). */
     private final List<String> takes;
 
-    /** What an anvil can make (item ids), in the order {@link #PICK} counts them. */
+    /** The kinds of thing an anvil can make, each as "kind|item" (the kind's name and something of it to show), in the order {@link #PICK} counts them. */
     public List<String> makes() {
         List<String> out = new java.util.ArrayList<>();
         for (String t : takes) if (t.startsWith("r>")) out.add(t.substring(2));

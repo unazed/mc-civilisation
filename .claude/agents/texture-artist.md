@@ -19,6 +19,11 @@ You draw textures for Concord, a NeoForge 1.21.1 mod, in the repo you are starte
   ramps (iron, brass, dark oak) are at the top of `pump.py` and `blocks.py`: reuse them so things
   match. Controllers share one signature (oak frame, iron corner brackets, a brass plaque): keep it.
 - Colour has meaning here: green is an inlet, orange an outlet. Do not reuse them for decoration.
+- Look like vanilla where it can (the owner's rule): a thing vanilla has a kind of (an ingot, a
+  tool, a raw ore) takes vanilla's shape, size, outline and shading for that kind, in its own
+  colours. Measure vanilla's sprite in the client jar under `build/moddev/artifacts` and draw to it
+  by script; never copy the PNG in. A variant of a thing is that thing's texture with the difference
+  drawn on. Only what vanilla has nothing like gets its own look.
 </context>
 
 <instructions>

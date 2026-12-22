@@ -69,10 +69,12 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   things in, each in its own slot in the recipe's order, one out (`forging_copper_*.json`: a billet
   and 2 sticks to a pickaxe, an axe or a hoe, 0.15 h: one piece of metal a head, the owner's call). Its recipes share their inputs, so
   the workshop's pick tells it which (`Machine.recipe`); it's always on one of them, and makes one tool and waits for it to be
-  taken (a tool doesn't stack). On its own it makes what's picked in its screen (`pick`, kept),
-  else its first recipe. Both open `MachineScreen` (kinds `FORGE`: the oven's flame and temperature;
-  `ANVIL`: two slots in, and right of the title a button naming what it makes that opens a `Popup` of
-  what it can, sent with the menu as the stamp battery's inputs are). Game test:
+  taken (a tool doesn't stack). In a workshop the flow page says what it makes. On its own
+  (the owner's layout, 2026-12-22) the kind of tool is picked in its screen (`pick`, kept: a kind is
+  the output's tool tag, pickaxes, axes, hoes) and the metal is whatever billet is on it. Both open
+  `MachineScreen` (kinds `FORGE`: the oven's flame and temperature; `ANVIL`: two slots in, and hung on
+  the right of the frame a slim panel of a square a kind, the one it's on lit; not there in a
+  workshop. The kinds go with the menu as the stamp battery's inputs do). Game test:
   `WorkshopTests.aWorkshopForgesACopperPickaxe`.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as

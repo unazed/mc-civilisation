@@ -53,16 +53,44 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         return menu.kind() == MachineMenu.Kind.OVEN || menu.kind() == MachineMenu.Kind.FORGE;
     }
 
-    /** An anvil's choice of what to make, right of its title: it opens a list of what it can (its own machine only; a workshop's shows what it's on). */
-    private dev.concord.client.ui.FlatButton making;
-    private dev.concord.client.ui.Popup popup;
+    /**
+     * An anvil's kinds of tool (the owner's layout, 2026-12-22): a slim panel hung on the right of the
+     * frame, a square a kind with something of it drawn in, the one it's on sunk. Only on its own: in a
+     * workshop the flow page says what it makes, and the panel isn't there.
+     */
+    private static final int KIND = 20, KIND_PAD = 4;
 
-    private java.util.List<Component> makes() {
-        java.util.List<Component> out = new java.util.ArrayList<>();
-        for (String id : menu.makes()) {
-            out.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)).getDescription());
-        }
-        return out;
+    private boolean picks() {
+        return menu.kind() == MachineMenu.Kind.ANVIL && menu.reading(1) >= 0 && !menu.makes().isEmpty();
+    }
+
+    private dev.concord.client.ui.Rect kindsPanel() {
+        int n = menu.makes().size();
+        return new dev.concord.client.ui.Rect(leftPos + imageWidth + 2, topPos, KIND + 2 * KIND_PAD, n * KIND + (n - 1) * 2 + 2 * KIND_PAD);
+    }
+
+    private dev.concord.client.ui.Rect kindRect(int i) {
+        var p = kindsPanel();
+        return new dev.concord.client.ui.Rect(p.x() + KIND_PAD, p.y() + KIND_PAD + i * (KIND + 2), KIND, KIND);
+    }
+
+    /** The kind under the mouse, or -1. */
+    private int kindAt(double x, double y) {
+        if (!picks()) return -1;
+        for (int i = 0; i < menu.makes().size(); i++) if (kindRect(i).contains(x, y)) return i;
+        return -1;
+    }
+
+    private static net.minecraft.world.item.ItemStack kindIcon(String make) {
+        String id = make.substring(make.indexOf('|') + 1);
+        return new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)));
+    }
+
+    /** A kind's name: a tool tag's ("Pickaxe"), else the thing's own. */
+    private static Component kindName(String make) {
+        String kind = make.substring(0, make.indexOf('|'));
+        String key = "concord.anvil.kind." + kind;
+        return net.minecraft.client.resources.language.I18n.exists(key) ? Component.translatable(key) : kindIcon(make).getHoverName();
     }
 
     /** A firebox's Rake button, on its grate's row (its own machine only). */
@@ -74,19 +102,6 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         super.init();
         if (charted()) ClientState.refresh("heat", menu.pos());
         rake = null;
-        making = null;
-        popup = null;
-        if (menu.kind() == MachineMenu.Kind.ANVIL && !menu.makes().isEmpty()) {
-            int w = 0;
-            for (Component c : makes()) w = Math.max(w, font.width(c) + 8);
-            w = Math.min(w, imageWidth - 16 - font.width(title) - 6);
-            int bx = leftPos + imageWidth - 8 - w, by = topPos + 4;
-            making = addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.empty(), b -> popup = new dev.concord.client.ui.Popup(bx, by + 12, makes(),
-                    menu.reading(1), i -> {
-                if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MachineMenu.PICK + i);
-            })).bounds(bx, by, w, 12).build());
-            making.active = !menu.locked();
-        }
         if (menu.kind() == MachineMenu.Kind.FIREBOX && !menu.locked()) {
             rake = addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.firebox.rake"), b -> {
                 if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MachineMenu.RAKE);
@@ -153,22 +168,16 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        if (popup != null) { // nothing under a popup reacts to the mouse
-            popup.click(font, x, y, width, height);
-            popup = null;
+        int kind = kindAt(x, y);
+        if (kind >= 0 && button == 0) {
+            if (!menu.locked() && minecraft != null && minecraft.gameMode != null) {
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MachineMenu.PICK + kind);
+                minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
+            }
             return true;
         }
         if (charted() && button == 0 && chart.press(chartRect(), x, y)) return true;
         return super.mouseClicked(x, y, button);
-    }
-
-    @Override
-    public boolean keyPressed(int key, int scan, int modifiers) {
-        if (popup != null) {
-            popup = null;
-            return true;
-        }
-        return super.keyPressed(key, scan, modifiers);
     }
 
     @Override
@@ -234,7 +243,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     @Override
     protected boolean hasClickedOutside(double x, double y, int left, int top, int button) {
         var t = tray();
-        return super.hasClickedOutside(x, y, left, top, button) && (t == null || !t.contains(x, y));
+        return super.hasClickedOutside(x, y, left, top, button) && (t == null || !t.contains(x, y)) && !(picks() && kindsPanel().contains(x, y));
     }
 
     /** An arrow pointing right, 22 by 16, drawn as far as so many columns. */
@@ -279,7 +288,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             case dev.concord.block.WashingTableBlockEntity t -> t.worker();
             case null, default -> "";
         };
-        if (!worker.isEmpty() && making == null) {
+        if (!worker.isEmpty()) {
             String who = font.plainSubstrByWidth(worker, 90);
             g.drawString(font, who, imageWidth - 8 - font.width(who), titleLabelY, LABEL, false);
         }
@@ -334,20 +343,22 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             rake.setY(topPos + 18 + (rows() - 1) * ROW - 2);
             rake.active = menu.reading(4) >= 25;
         }
-        if (making != null) {
-            java.util.List<Component> all = makes();
-            int on = menu.reading(1);
-            making.setMessage(on >= 0 && on < all.size() ? all.get(on) : Component.empty());
-        }
-        // Under an open list nothing is hovered.
-        boolean listed = popup != null;
-        super.render(g, listed ? -1 : mouseX, listed ? -1 : mouseY, partialTick);
-        if (listed) {
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 400);
-            popup.render(g, font, mouseX, mouseY, width, height);
-            g.pose().popPose();
-            return;
+        super.render(g, mouseX, mouseY, partialTick);
+        if (picks()) {
+            java.util.List<String> makes = menu.makes();
+            var p = kindsPanel();
+            StockpileScreen.panel(g, p.x(), p.y(), p.w(), p.h());
+            int over = kindAt(mouseX, mouseY);
+            for (int i = 0; i < makes.size(); i++) {
+                var r = kindRect(i);
+                boolean on = i == menu.reading(1);
+                StockpileScreen.inset(g, r.x(), r.y(), r.w(), r.h());
+                // The one it's on is sunk and lit; the rest stand as buttons do.
+                g.fill(r.x() + 1, r.y() + 1, r.right() - 1, r.bottom() - 1, on ? 0xFFFFFFFF : i == over ? 0xFFDADADA : 0xFFC6C6C6);
+                if (on) g.renderOutline(r.x(), r.y(), r.w(), r.h(), 0xFF373737);
+                g.renderItem(kindIcon(makes.get(i)), r.x() + 2, r.y() + 2);
+            }
+            if (over >= 0 && menu.getCarried().isEmpty()) g.renderTooltip(font, kindName(makes.get(over)), mouseX, mouseY);
         }
         if (charted()) {
             mx = mouseX;
