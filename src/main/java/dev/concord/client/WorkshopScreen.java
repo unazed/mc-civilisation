@@ -123,10 +123,10 @@ public class WorkshopScreen extends WorkedScreen {
         popup(new dev.concord.client.ui.Popup(mouseX(), mouseY(), names, -1, i -> flow("link", from, to, goods.get(i))));
     }
 
-    /** A recipe option ("id|in,in|out,out") as "Wheat → Flour". */
-    /** From so many recipes on, the list is a searchable one. */
+    /** From so many recipes on, the list has a search box. */
     private static final int LONG_LIST = 8;
 
+    /** A recipe option ("id|in,in|out,out") as "Wheat → Flour". */
     private static Component recipeName(String option) {
         String[] p = option.split("\\|", -1);
         var out = Component.empty();
@@ -145,6 +145,12 @@ public class WorkshopScreen extends WorkedScreen {
         String[] ids = p.length > part && !p[part].isEmpty() ? p[part].split(",") : new String[0];
         for (int i = 0; i < ids.length; i++) out.append(i > 0 ? ", " : "").append(itemName(ids[i]));
         return out;
+    }
+
+    /** The name of the first thing a recipe option makes: what it's for (an anvil's slag comes with the iron). */
+    private static Component recipeMade(String option) {
+        String[] p = option.split("\\|", -1);
+        return p.length < 3 || p[2].isEmpty() ? recipeName(option) : itemName(p[2].split(",")[0]);
     }
 
     /** The first thing a recipe option makes, for its icon. */
@@ -737,31 +743,24 @@ public class WorkshopScreen extends WorkedScreen {
         dev.concord.client.ui.Page.text(g, font, Component.empty().append(shown).append(" ▾"), at.x(), y, at.w(), pinned.isEmpty() ? GREY : WHITE);
         if (over && !now.getString().isEmpty()) for (String o : c.options()) if (optionId(o).equals(n.recipe())) tooltip(List.of(recipeName(o)));
         hits.add(new Hit(at, () -> {
-            if (c.options().size() >= LONG_LIST) {
-                // A long list: by what's made, searchable (ui/Picker).
-                List<String> sorted = new ArrayList<>(c.options());
-                sorted.sort(java.util.Comparator.comparing(o -> recipeSide(o, 2).getString(), String.CASE_INSENSITIVE_ORDER));
-                List<dev.concord.client.ui.Picker.Row> rows = new ArrayList<>();
-                rows.add(dev.concord.client.ui.Picker.Row.pinned(Component.translatable("concord.screen.workshop.auto")));
-                int at0 = 0;
-                for (int i = 0; i < sorted.size(); i++) {
-                    String o = sorted.get(i);
-                    rows.add(dev.concord.client.ui.Picker.Row.of(recipeIcon(o), recipeSide(o, 2), recipeSide(o, 1)));
-                    if (optionId(o).equals(pinned)) at0 = i + 1;
-                }
-                popup(new dev.concord.client.ui.Picker(at.x(), at.bottom() + 1, rows, at0,
-                        i -> pick.accept(i == 0 ? "" : optionId(sorted.get(i - 1)))));
-                return;
-            }
-            List<Component> names = new ArrayList<>();
-            names.add(Component.translatable("concord.screen.workshop.auto"));
+            // By what's made, the rest on hover; where two make the same, what goes in too.
+            List<String> sorted = new ArrayList<>(c.options());
+            sorted.sort(java.util.Comparator.comparing(o -> recipeMade(o).getString(), String.CASE_INSENSITIVE_ORDER));
+            Map<String, Integer> alike = new HashMap<>();
+            for (String o : sorted) alike.merge(recipeMade(o).getString(), 1, Integer::sum);
+            List<dev.concord.client.ui.Picker.Row> rows = new ArrayList<>();
+            rows.add(dev.concord.client.ui.Picker.Row.pinned(Component.translatable("concord.screen.workshop.auto")));
             int current = 0;
-            for (int i = 0; i < c.options().size(); i++) {
-                names.add(recipeName(c.options().get(i)));
-                if (optionId(c.options().get(i)).equals(pinned)) current = i + 1;
+            for (int i = 0; i < sorted.size(); i++) {
+                String o = sorted.get(i);
+                Component made = recipeMade(o);
+                rows.add(dev.concord.client.ui.Picker.Row.of(recipeIcon(o), made,
+                        alike.get(made.getString()) > 1 ? recipeSide(o, 1) : Component.empty(), recipeName(o)));
+                if (optionId(o).equals(pinned)) current = i + 1;
             }
-            popup(new dev.concord.client.ui.Popup(at.x(), at.bottom() + 1, names, current,
-                    i -> pick.accept(i == 0 ? "" : optionId(c.options().get(i - 1)))));
+            var picker = new dev.concord.client.ui.Picker(at.x(), at.bottom() + 1, rows, current,
+                    i -> pick.accept(i == 0 ? "" : optionId(sorted.get(i - 1))));
+            popup(sorted.size() >= LONG_LIST ? picker : picker.plain());
         }));
         return y + 12;
     }

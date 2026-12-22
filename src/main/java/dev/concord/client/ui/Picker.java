@@ -15,21 +15,26 @@ import java.util.function.IntConsumer;
  * A popup for a long list: a search box over rows of an icon, a name and a dimmer detail, ten rows
  * at most (the wheel scrolls). Typing filters by name or detail; arrows move, enter picks, escape
  * closes. Rows marked pinned stay whatever's typed ("Auto"). Picking calls back with the row's index
- * in the list given. A short list wants a plain {@link Popup}.
+ * in the list given. A short list of things with icons can go without the box ({@link #plain}); one of
+ * plain words wants a {@link Popup}.
  */
 public final class Picker extends Popup {
-    /** A row: its icon (may be empty), its name, and what's said after it in grey (may be empty). */
-    public record Row(ItemStack icon, Component name, Component detail, boolean pinned) {
+    /** A row: its icon (may be empty), its name, what's said after it in grey, and what's said on hovering it (both may be empty; both are searched). */
+    public record Row(ItemStack icon, Component name, Component detail, Component tip, boolean pinned) {
         public static Row of(ItemStack icon, Component name, Component detail) {
-            return new Row(icon, name, detail, false);
+            return of(icon, name, detail, Component.empty());
+        }
+
+        public static Row of(ItemStack icon, Component name, Component detail, Component tip) {
+            return new Row(icon, name, detail, tip, false);
         }
 
         public static Row pinned(Component name) {
-            return new Row(ItemStack.EMPTY, name, Component.empty(), true);
+            return new Row(ItemStack.EMPTY, name, Component.empty(), Component.empty(), true);
         }
     }
 
-    private static final int ROW = 14, SEARCH = 14, SHOWN = 10, MAX_W = 300, ICON = 14;
+    private static final int ROW = 14, SHOWN = 10, MAX_W = 300, ICON = 14;
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, DIM = 0xFF707070, GOLD = 0xFFFFD27F;
 
     private final List<Row> rows;
@@ -40,6 +45,8 @@ public final class Picker extends Popup {
     private final List<Integer> found = new ArrayList<>();
     private String query = "";
     private int top, cursor;
+    /** The search box's height: 0 without one. */
+    private int search = 14;
 
     public Picker(int x, int y, List<Row> rows, int current, IntConsumer pick) {
         super(x, y, List.of(), current, pick);
@@ -48,10 +55,16 @@ public final class Picker extends Popup {
         this.rows = rows;
         this.current = current;
         this.pick = pick;
-        for (Row r : rows) words.add((r.name().getString() + " " + r.detail().getString()).toLowerCase(Locale.ROOT));
+        for (Row r : rows) words.add((r.name().getString() + " " + r.detail().getString() + " " + r.tip().getString()).toLowerCase(Locale.ROOT));
         filter();
         cursor = Math.max(0, found.indexOf(current));
         show(cursor);
+    }
+
+    /** Without the search box: a list short enough to take in at once. */
+    public Picker plain() {
+        search = 0;
+        return this;
     }
 
     private void filter() {
@@ -84,7 +97,7 @@ public final class Picker extends Popup {
         for (Row r : rows) detail = Math.max(detail, font.width(r.detail()));
         int w = Math.max(140, Math.min(MAX_W, ICON + 4 + nameWidth(font) + (detail > 0 ? 10 + detail : 0) + 14));
         w = Math.min(w, screenW - 4);
-        int h = SEARCH + shown() * ROW + 4;
+        int h = search + shown() * ROW + 4;
         return new Rect(Math.max(2, Math.min(x, screenW - w - 2)), Math.max(2, Math.min(y, screenH - h - 2)), w, h);
     }
 
@@ -96,11 +109,13 @@ public final class Picker extends Popup {
         g.fill(r.x(), r.y(), r.right(), r.bottom(), 0xF0181818);
         g.renderOutline(r.x(), r.y(), r.w(), r.h(), 0xFF707070);
         // The search box: what's typed and a caret.
-        boolean caret = System.currentTimeMillis() / 500 % 2 == 0;
-        g.drawString(font, query + (caret ? "_" : ""), r.x() + 5, r.y() + 3, WHITE);
-        if (query.isEmpty() && !caret) g.drawString(font, "…", r.x() + 5, r.y() + 3, DIM);
-        g.fill(r.x() + 1, r.y() + SEARCH - 1, r.right() - 1, r.y() + SEARCH, 0xFF707070);
-        int nameW = nameWidth(font), listY = r.y() + SEARCH + 2;
+        if (search > 0) {
+            boolean caret = System.currentTimeMillis() / 500 % 2 == 0;
+            g.drawString(font, query + (caret ? "_" : ""), r.x() + 5, r.y() + 3, WHITE);
+            if (query.isEmpty() && !caret) g.drawString(font, "…", r.x() + 5, r.y() + 3, DIM);
+            g.fill(r.x() + 1, r.y() + search - 1, r.right() - 1, r.y() + search, 0xFF707070);
+        }
+        int nameW = nameWidth(font), listY = r.y() + search + 2;
         boolean bar = found.size() > shown();
         int right = r.right() - (bar ? 6 : 3);
         List<Component> tip = null;
@@ -129,6 +144,7 @@ public final class Picker extends Popup {
             } else if (hover && !row.pinned() && !row.detail().getString().isEmpty()) {
                 tip = List.of(row.name(), row.detail().copy().withStyle(net.minecraft.ChatFormatting.GRAY));
             }
+            if (hover && !row.tip().getString().isEmpty()) tip = List.of(row.tip());
         }
         if (found.isEmpty()) g.drawString(font, "—", r.x() + 5, listY + 3, DIM);
         if (bar) {
@@ -145,8 +161,8 @@ public final class Picker extends Popup {
     public boolean click(Font font, double mx, double my, int screenW, int screenH) {
         Rect r = bounds(font, screenW, screenH);
         if (!r.contains(mx, my)) return true;
-        int i = (int) Math.floor((my - r.y() - SEARCH - 2) / ROW);
-        if (my < r.y() + SEARCH + 2 || i < 0 || i >= shown() || top + i >= found.size()) return false;
+        int i = (int) Math.floor((my - r.y() - search - 2) / ROW);
+        if (my < r.y() + search + 2 || i < 0 || i >= shown() || top + i >= found.size()) return false;
         pick.accept(found.get(top + i));
         return true;
     }
@@ -183,7 +199,7 @@ public final class Picker extends Popup {
 
     @Override
     public void typed(char c) {
-        if (c < ' ' || query.length() >= 40) return;
+        if (search == 0 || c < ' ' || query.length() >= 40) return;
         query += c;
         filter();
         // The keys start on the first row that's a match, past what's pinned.
