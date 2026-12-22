@@ -68,13 +68,12 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
                 Choice::new);
     }
 
-    /** One of its containers: its number among those of its block (0: the only one), the name given it ("" for none), what's in it, most first, and what it's set to take and where what's in it goes. */
-    public record Box(BlockPos pos, int number, String name, List<FarmViewPayload.Held> holds, List<Good> takes, List<Good> gives) {
+    /** One of its containers: its number among those of its block (0: the only one), the name given it ("" for none), and what it's set to take and where what's in it goes. */
+    public record Box(BlockPos pos, int number, String name, List<Good> takes, List<Good> gives) {
         public static final StreamCodec<ByteBuf, Box> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Box::pos,
                 ByteBufCodecs.VAR_INT, Box::number,
                 ByteBufCodecs.STRING_UTF8, Box::name,
-                FarmViewPayload.Held.STREAM_CODEC.apply(ByteBufCodecs.list()), Box::holds,
                 Good.STREAM_CODEC.apply(ByteBufCodecs.list()), Box::takes,
                 Good.STREAM_CODEC.apply(ByteBufCodecs.list()), Box::gives,
                 Box::new);

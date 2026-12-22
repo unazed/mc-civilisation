@@ -549,17 +549,6 @@ public class WorkshopScreen extends WorkedScreen {
                 }
                 y = add(g, n.id(), b, x, y);
                 if (!b.gives().isEmpty()) y = goods(g, n.id(), b.gives(), false, x, y + 6, r.right());
-                y += 6;
-                if (b.holds().isEmpty()) {
-                    g.drawString(font, Component.translatable("concord.screen.workshop.box_empty"), x, y, DIM);
-                    y += 11;
-                }
-                for (var h : b.holds()) {
-                    String count = String.valueOf(h.count());
-                    dev.concord.client.ui.Page.text(g, font, itemName(h.item()), x + dev.concord.client.ui.Icon.line(g, ClientState.goodIcon(h.item()), x, y), y, r.w() - 12 - dev.concord.client.ui.Icon.STEP - font.width(count), WHITE);
-                    g.drawString(font, count, r.right() - 4 - font.width(count), y, GREY);
-                    y += 11;
-                }
                 auto(g, x, y + 4);
             }
             case "group" -> {

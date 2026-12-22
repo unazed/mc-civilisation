@@ -403,14 +403,10 @@ public final class Workshops {
             Block b = level.getBlockState(p).getBlock();
             int number = nth.merge(b, 1, Integer::sum);
             String id = WorkshopStores.id(p);
-            Map<String, Long> inIt = new TreeMap<>(Stores.contents(level, p));
-            List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
-            inIt.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, (int) Math.min(Integer.MAX_VALUE, n))));
-            held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
-            boxes.add(new dev.concord.network.WorkshopViewPayload.Box(p, alike.get(b) > 1 ? number : 0, names.getOrDefault(p.asLong(), ""), held,
+            boxes.add(new dev.concord.network.WorkshopViewPayload.Box(p, alike.get(b) > 1 ? number : 0, names.getOrDefault(p.asLong(), ""),
                     WorkshopLines.takes(flow, dev.concord.sim.process.Box.of(id, data.boxLines(dim, controller), flow)), WorkshopLines.makes(level, data, controller, flow, p)));
             nodes.add(new dev.concord.network.WorkshopViewPayload.Node(id, "box", BuiltInRegistries.BLOCK.getKey(b).toString(), "", "",
-                    List.of((float) inIt.values().stream().mapToLong(Long::longValue).sum())));
+                    List.of((float) Stores.contents(level, p).values().stream().mapToLong(Long::longValue).sum())));
             var box = dev.concord.sim.process.Box.of(id, data.boxLines(dim, controller), flow);
             for (var l : box.in()) if (!l.from().startsWith("in:")) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), 0));
             for (var l : box.out()) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), 0));

@@ -1025,7 +1025,6 @@
   "concord.screen.workshop.problem.hanging": "%s isn't used or exported: it's piling up",
   "concord.screen.workshop.problem.full": "%s: no room in the container it's linked to",
   "concord.screen.workshop.anything": "Anything",
-  "concord.screen.workshop.box_empty": "Empty",
   "concord.screen.workshop.rename_tip": "Click to rename",
   "concord.screen.workshop.lines_auto": "↺ Lines back to auto",
   "concord.screen.workshop.problem.unlinked": "Nothing brings %s in",

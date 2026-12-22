@@ -6,7 +6,7 @@ import net.minecraft.world.item.ItemStack;
 /** An item's icon at the size of a line of text, to go before its name. */
 public final class Icon {
     /** How wide one is, and how much room it takes before the text. */
-    public static final int SIZE = 10, STEP = 12;
+    public static final int SIZE = 10, STEP = 14;
 
     private Icon() {
     }
