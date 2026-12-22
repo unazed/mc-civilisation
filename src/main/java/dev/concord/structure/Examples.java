@@ -169,7 +169,14 @@ public final class Examples {
         B b = new B();
         b.fill(0, -1, 0, 6, -1, 6, Blocks.GRASS_BLOCK.defaultBlockState());
         for (int x = 0; x <= 6; x++) for (int z = 0; z <= 6; z++) {
-            if (x == 0 || x == 6 || z == 0 || z == 6) b.set(x, 0, z, Blocks.OAK_FENCE);
+            if (x != 0 && x != 6 && z != 0 && z != 6) continue;
+            // Joined to the fence either side, as they'd be placed: the views draw a state as it's given.
+            boolean ns = x == 0 || x == 6, ew = z == 0 || z == 6;
+            b.set(x, 0, z, Blocks.OAK_FENCE.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.FenceBlock.NORTH, ns && z > 0)
+                    .setValue(net.minecraft.world.level.block.FenceBlock.SOUTH, ns && z < 6)
+                    .setValue(net.minecraft.world.level.block.FenceBlock.WEST, ew && x > 0)
+                    .setValue(net.minecraft.world.level.block.FenceBlock.EAST, ew && x < 6));
         }
         b.set(3, 0, 6, Blocks.OAK_FENCE_GATE);
         b.set(0, 0, 3, of(ConcordRegistry.PEN).setValue(dev.concord.block.PenBlock.FACING, Direction.EAST));
