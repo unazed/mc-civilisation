@@ -23,7 +23,8 @@ Work at a structure is one machinery (`settlement/WorkPlan`), and a job is only 
 - **Free time is a list of errands** (`Errands.ALL`, each an `Errand`; the choosing is `sim/FreeTime`): who wants to go,
   how hard it pulls (1 can't wait, 0.5 would be nice), where, how long it takes there, what's done. Being off shift and
   rested, setting off at their own moment, time there and back before the next shift or bed, giving up and thinking again
-  are written once, a body or not. Shopping's the only one so far (economy.md, Currency); a new thing to do in free time is
+  are written once, a body or not. `done` may hand back the errand's next stop (fuel to a fire), gone to with whatever's in hand; cut short, a load is
+  carried in as any is. There's shopping (economy.md, Currency) and stoking (`Hearths`, below); a new thing to do in free time is
   a class and a line in the list, never another step in `WorkPlan`.
 - **A job is a list of duties** (`duties(Turn)`, the most pressing first; `FarmerWork`,
   `ForesterWork`, `MinerWork`, `CollierWork` (a list each for clamp, kiln and oven), `StillmanWork`,
@@ -144,6 +145,9 @@ setting off starts over a few ticks, not one. Something new that plans a path as
   8 charcoal in a firebox took a 3 × 3 room from 15 to 19.7 °C over a day, 8 planks a 6 × 6 one to 16.8, the walls holding it after) and space (−0.10 at the least floor the rule allows
   those living there, +0.10 at twice it). Beds past what the floor allows still don't count, and makeshift is a flat 0.5: so
   a bed is in a House by `Bed.house`, never by its quality being 1.
+- **Those living in a House keep its fire in** (`Hearths`, an errand; the owner's call): while its air's under 18 °C and a
+  firebox in its working space (or its walls) holds under 4 pieces, one of them who's free, picked at random, fetches up to
+  12 from the stockpiles and rakes it. Only the House's allowed fuel (`Groups.FUEL`: the coals and charcoal), never wood.
 - Placing or breaking a bed on a settlement's ground re-runs housing next tick.
 
 ## Lives

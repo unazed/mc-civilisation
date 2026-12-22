@@ -554,8 +554,14 @@ public abstract class WorkPlan {
         } else if (step == Step.ERRAND) {
             spent += ticks;
             if (spent < errand.errand().takes()) return ticks;
-            errand.errand().done(level, data, s, v, errand.place());
+            Errands.Trip on = errand.errand().done(level, data, s, v, hands, errand.place());
             hands.gesture();
+            if (on != null) { // on to where it takes them next, whatever's in hand
+                errand = on;
+                target = on.to();
+                spent = 0;
+                return 0;
+            }
         } else if (step == Step.STORE) {
             putAway(t);
         } else if (step == Step.CART) {

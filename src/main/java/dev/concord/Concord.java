@@ -68,6 +68,8 @@ public final class Concord {
             dev.concord.settlement.WorkPlan.clear();
             dev.concord.settlement.Markets.clear();
             dev.concord.settlement.Errands.clear();
+            dev.concord.settlement.Hearths.clear();
+            dev.concord.settlement.Homes.clear();
             dev.concord.settlement.Claims.clear();
             dev.concord.settlement.Toolkits.clear();
             dev.concord.settlement.Stranded.clear();

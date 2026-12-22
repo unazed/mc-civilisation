@@ -63,8 +63,8 @@ public final class Homes {
     public record Living(double light, double celsius, int people) {
     }
 
-    /** One House: its floor, how many it can sleep, how it is to live in, and each of its beds. */
-    public record House(BlockPos controller, int floorArea, int capacity, Living living, List<Slot> slots) {
+    /** One House: its floor, how many it can sleep, how it is to live in, the fireboxes in it, and each of its beds. */
+    public record House(BlockPos controller, int floorArea, int capacity, Living living, List<BlockPos> fireboxes, List<Slot> slots) {
         /** Beds with floor beside them (whether or not they're within capacity or reachable). */
         public int beds() {
             return (int) slots.stream().filter(sl -> sl.state() != State.NO_FLOOR).count();
@@ -90,7 +90,22 @@ public final class Homes {
     /** Last known bed per villager, for the sleeping AI; refreshed periodically for loaded settlements. */
     private static final Map<UUID, Bed> HOME_OF = new HashMap<>();
 
+    /** Each settlement's Houses as last found, by their controller. */
+    private static final Map<UUID, Map<BlockPos, House>> HOUSES = new HashMap<>();
+
     private Homes() {
+    }
+
+    /** A settlement's House as its housing was last worked out, or null. */
+    static House house(Settlement s, BlockPos controller) {
+        return HOUSES.getOrDefault(s.id(), Map.of()).get(controller);
+    }
+
+    /** What's remembered here belongs to one world. */
+    public static void clear() {
+        HOME_OF.clear();
+        HOUSES.clear();
+        TOUCHED.clear();
     }
 
     public static Bed homeOf(UUID villager) {
@@ -100,6 +115,9 @@ public final class Homes {
     /** Works out housing, remembers each villager's bed for the AI, and settles whose each bed is. */
     public static Result refresh(ServerLevel level, ConcordData data, Settlement s) {
         Result r = compute(level, data, s);
+        Map<BlockPos, House> houses = new HashMap<>();
+        for (House h : r.houses()) houses.put(h.controller(), h);
+        HOUSES.put(s.id(), houses);
         Set<BlockPos> taken = new java.util.HashSet<>();
         for (Bed b : r.homes().values()) taken.add(b.head());
         for (VillagerRecord v : data.villagersOf(s)) {
@@ -157,6 +175,7 @@ public final class Homes {
         Map<BlockPos, List<Bed>> over = new LinkedHashMap<>();
         Map<BlockPos, int[]> houseStats = new LinkedHashMap<>();
         Map<BlockPos, double[]> air = new HashMap<>();
+        Map<BlockPos, List<BlockPos>> fires = new HashMap<>();
         int overcrowded = 0;
         Set<BlockPos> owned = new java.util.HashSet<>();
         for (VillagerRecord v : data.villagersOf(s)) if (v.bed() != null) owned.add(v.bed());
@@ -196,6 +215,12 @@ public final class Homes {
                 noFloor.put(c, blocked);
                 houseStats.put(c, new int[]{floor, cap});
                 air.put(c, air(level, c, working));
+                List<BlockPos> in = new ArrayList<>();
+                for (long p : candidates) {
+                    BlockPos b = new BlockPos(RoomScanner.unpackX(p), RoomScanner.unpackY(p), RoomScanner.unpackZ(p));
+                    if (level.getBlockState(b).getBlock() instanceof dev.concord.block.FireboxBlock) in.add(b);
+                }
+                fires.put(c, List.copyOf(in));
             } else {
                 for (Access.Destination b : beds) makeshift.add(new Bed(b.key(), makeshiftQuality, null, b, c));
             }
@@ -257,7 +282,7 @@ public final class Homes {
             }
             for (Bed b : over.get(c)) slots.add(new Slot(b.head(), foot(level, b.head()), State.OVER_CAPACITY, ""));
             for (BlockPos h : noFloor.get(c)) slots.add(new Slot(h, foot(level, h), State.NO_FLOOR, ""));
-            houses.add(new House(c, st[0], st[1], living.get(c), slots));
+            houses.add(new House(c, st[0], st[1], living.get(c), fires.get(c), slots));
         });
         List<Bed> usable = new ArrayList<>(proper);
         usable.addAll(makeshift);

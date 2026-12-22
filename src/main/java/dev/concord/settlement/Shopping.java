@@ -62,8 +62,9 @@ public final class Shopping {
         }
 
         @Override
-        void done(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos market) {
+        Errands.Trip done(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos market) {
             buy(level, data, s, v, market);
+            return null;
         }
     };
 

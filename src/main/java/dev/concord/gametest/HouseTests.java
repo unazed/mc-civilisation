@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** What living in a House is worth goes by its lamplight and warmth. */
+/** What living in a House is worth goes by its lamplight and warmth, and those living there keep its fire in. */
 @GameTestHolder(Concord.MODID)
 @PrefixGameTestTemplate(false)
 public final class HouseTests {
@@ -34,10 +34,8 @@ public final class HouseTests {
         Yard y = Yard.found(helper, false, "house, quality");
         if (y == null) return;
         Yard.house(helper, 11, 0);
-        BlockPos at = new BlockPos(14, 0, 1), head = new BlockPos(12, 0, 1), foot = new BlockPos(12, 0, 2);
-        var bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
-        helper.setBlock(foot, bed.setValue(BedBlock.PART, BedPart.FOOT));
-        helper.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD));
+        BlockPos at = new BlockPos(14, 0, 1);
+        bed(helper);
         y.place(at, ConcordRegistry.HOUSE.get());
         helper.runAfterDelay(300, () -> {
             Homes.House dark = house(y, at);
@@ -60,5 +58,40 @@ public final class HouseTests {
                 else y.succeed();
             });
         });
+    }
+
+    private static void stoked(GameTestHelper helper, boolean bodies) {
+        Yard y = Yard.found(helper, bodies, bodies ? "house, stoked" : "house, stoked unseen");
+        if (y == null) return;
+        Yard.house(helper, 11, 0);
+        BlockPos fire = new BlockPos(14, 0, 3);
+        bed(helper);
+        helper.setBlock(fire, ConcordRegistry.FIREBOX.get());
+        y.place(new BlockPos(14, 0, 1), ConcordRegistry.HOUSE.get());
+        y.stock(net.minecraft.world.item.Items.OAK_PLANKS, 40);
+        y.stock(net.minecraft.world.item.Items.CHARCOAL, 40);
+        y.clock(9, 0);
+        dev.concord.block.FireboxBlockEntity box = helper.getBlockEntity(fire);
+        y.run(Yard.Step.until("whoever lives there lights it", 4000, () -> box.lit() && y.stocked(net.minecraft.world.item.Items.CHARCOAL) == 28 ? null
+                        : "lit " + box.lit() + ", charcoal " + y.stocked(net.minecraft.world.item.Items.CHARCOAL)),
+                Yard.Step.hold("and nobody brings more than it wants, or wood", 1500, () -> y.stocked(net.minecraft.world.item.Items.CHARCOAL) == 28
+                        && y.stocked(net.minecraft.world.item.Items.OAK_PLANKS) == 40 ? null : "charcoal " + y.stocked(net.minecraft.world.item.Items.CHARCOAL)
+                        + ", planks " + y.stocked(net.minecraft.world.item.Items.OAK_PLANKS)));
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "house_stoked", timeoutTicks = 6000)
+    public static void aHousesFireIsStokedByWhoLivesThere(GameTestHelper helper) {
+        stoked(helper, true);
+    }
+
+    @GameTest(template = Yard.TEMPLATE, batch = "house_stoked_unseen", timeoutTicks = 6000)
+    public static void aHousesFireIsStokedWithoutABody(GameTestHelper helper) {
+        stoked(helper, false);
+    }
+
+    private static void bed(GameTestHelper helper) {
+        var bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
+        helper.setBlock(new BlockPos(12, 0, 2), bed.setValue(BedBlock.PART, BedPart.FOOT));
+        helper.setBlock(new BlockPos(12, 0, 1), bed.setValue(BedBlock.PART, BedPart.HEAD));
     }
 }

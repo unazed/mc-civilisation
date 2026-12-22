@@ -25,7 +25,7 @@ public final class Errands {
     /** How long until another look after one that came to nothing, and the time to spare a trip must leave (ticks). */
     private static final int AGAIN = 600, SPARE = 300;
 
-    private static final List<Errand> ALL = List.of(Shopping.ERRAND);
+    private static final List<Errand> ALL = List.of(Shopping.ERRAND, Hearths.ERRAND);
 
     private Errands() {
     }
@@ -47,8 +47,8 @@ public final class Errands {
         /** How long it takes once there (ticks). */
         abstract int takes();
 
-        /** They've been there that long: it's done. */
-        abstract void done(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos place);
+        /** They've been there that long: what's done there, and where it takes them next (fuel to a fire), or null: it's over. */
+        abstract Trip done(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos place);
 
         /** They set off some time in this long after they first could, so they don't all come at once (ticks). */
         int spread() {
