@@ -116,3 +116,16 @@ built or planned) and raw goods' sources; `gradlew chains` (`sim/chains`) writes
 amounts and hours are placeholders. Nutrition and base hours come from
 `balance/vanilla.tables.json`. `ChainsTest` fails when the committed page is out of date:
 regenerate after changing the JSON or the generator.
+
+## Coin (an experiment, not in the game)
+
+`sim/coin/Coinage`: one settlement with a copper coin, a day at a time (`CoinageTest`; `CoinageRun.main` prints every
+case). Meals in kind, the rest of the wage from the treasury in coin, spent on goods at `Market.scarcity`'s prices,
+back to the treasury; the mint keeps two days' wages. What it showed:
+
+- Left alone, prices settle at the labour in things, whichever rule.
+- The market's own scarcity isn't enough for a coin: with too few coins nothing gets cheaper (people go without), and
+  with too many prices stop at `scarcityMax` with the shelves empty. The coin's worth has to move with trade
+  (`Worth.TRADE`: its steps are guesses, to be tuned).
+- The market's demand counts what's taken, not what's wanted, so an empty shelf looks less scarce than it is.
+- Wages reckoned by the coin's cost recover from a month's overspending; wages that follow prices spiral.
