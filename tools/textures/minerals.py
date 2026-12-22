@@ -274,39 +274,6 @@ def chunk(name, seed, rx=6.0, ry=5.2, n=8, jit=0.22, k=7, cx=7.6, cy=7.8, rot=0.
     return rng, facets(rng, m, k, jitter)
 
 
-def m_hematite(c):
-    rng, s = chunk('hematite', 11, k=8)
-    vein(rng, s, R('#c0503c', '#a8402f'), 4, 5, 1, 1, 8)
-    for p in ((5, 4), (6, 4), (4, 6)):
-        if p in s:
-            s[p] = hexc('#e6c4b8')
-    c.paint(s, P['hematite'])
-
-
-def m_magnetite(c):
-    rng = random.Random(4)
-    c.paint(facets(rng, blob(rng, 7.5, 8.5, 6.2, 4.6, 7, 0.15, 0.1), 5), P['magnetite'])
-    # octahedra standing on the mass
-    for (x, y, h) in ((4, 6, 3), (9, 5, 4)):
-        s = {}
-        for j in range(h):
-            for i in range(-j, j + 1):
-                s[(x + i, y - h + 1 + j)] = 5 if i < 0 else (4 if i == 0 else 2)
-        for j in range(1, h):
-            for i in range(-(h - 1 - j), h - j):
-                s[(x + i, y + j)] = 3 if i < 0 else 1
-        c.paint(s, P['magnetite'])
-
-
-def m_limonite(c):
-    rng = random.Random(24)
-    m = blob(rng, 7.6, 8.0, 6.2, 5.2, 9, 0.3, 0.2)
-    s = facets(rng, m, 10, 1.2)
-    patch(rng, s, R('#4a2a0a', '#70420f', '#8a5414', '#a4681c', '#bc8228'), 2, 1)
-    specks(rng, s, [P['limonite'][5], hexc('#4f2f0c')], 5)
-    c.paint(s, P['limonite'])
-
-
 def m_peat(c):
     rng = random.Random(5)
     s = box(1, 7, 11, 6, 3, lv=(4, 3, 2))
@@ -345,22 +312,6 @@ def m_dolomite(c):
     c.paint(s, P['dolomite'])
 
 
-def m_galena(c):
-    c.paint(box(6, 4, 5, 5, 2), P['galena'])
-    c.paint(box(1, 8, 6, 6, 2), P['galena'])
-    s = box(8, 10, 4, 4, 2)
-    c.paint(s, P['galena'])
-    for p in ((2, 9), (3, 9), (9, 11)):
-        c.px[p] = P['galena'][5]
-    c.px[(7, 5)] = P['galena'][5]
-
-
-def m_sphalerite(c):
-    rng, s = chunk('sphalerite', 17, rx=6.0, ry=5.4, n=7, jit=0.26, k=8, jitter=1.2)
-    specks(rng, s, [hexc('#f4d488'), hexc('#d89838')], 4)
-    c.paint(s, P['sphalerite'])
-
-
 def m_fluorite(c):
     c.paint(box(7, 5, 6, 6, 2), P['fluorite_green'])
     c.paint(box(1, 7, 7, 7, 2), P['fluorite'])
@@ -373,19 +324,6 @@ def m_fluorite(c):
         c.px[(x, 12)] = P['fluorite_green'][2]
     for x in range(3, 7):
         c.px[(x, 11)] = P['fluorite'][2]
-
-
-def m_siderite(c):
-    rng, s = chunk('siderite', 9, rx=6.2, ry=5.2, n=6, k=6, jit=0.24, jitter=0.9, rot=0.2)
-    for (x, y) in list(s):
-        if (x - y) % 5 == 0 and (x + 1, y) in s and (x, y + 1) in s:
-            s[(x, y)] = max(1, s[(x, y)] - 1)
-        elif (x - y) % 5 == 1 and s[(x, y)] >= 3:
-            s[(x, y)] = min(5, s[(x, y)] + 1)
-    for p in ((5, 4), (6, 4), (4, 7)):
-        if p in s:
-            s[p] = hexc('#fbe9b8')
-    c.paint(s, P['siderite'])
 
 
 def m_halite(c):
@@ -421,19 +359,6 @@ def m_borax(c):
     c.paint(s, P['borax'])
 
 
-def m_nitre(c):
-    rng = random.Random(6)
-    s = mound(rng, 1, 14, 13, 9)
-    c.paint(s, P['nitre'])
-    # needles
-    for (x, y, n) in ((5, 8, 3), (9, 9, 3), (7, 5, 2), (11, 11, 2), (3, 11, 2)):
-        for i in range(n):
-            if (x + i, y - i) in s:
-                c.px[(x + i, y - i)] = P['nitre'][5]
-                if (x + i, y - i + 1) in s:
-                    c.px[(x + i, y - i + 1)] = P['nitre'][2]
-
-
 def m_pyrite(c):
     c.paint(box(7, 5, 6, 6, 2), P['pyrite'])
     c.paint(box(1, 6, 7, 7, 2), P['pyrite'])
@@ -444,60 +369,6 @@ def m_pyrite(c):
             c.px[(x, y)] = P['pyrite'][2]
     for p in ((2, 7), (3, 7), (8, 6), (7, 11)):
         c.px[p] = P['pyrite'][5]
-
-
-def m_cassiterite(c):
-    rng = random.Random(2)
-    c.paint(facets(rng, blob(rng, 7.5, 9.5, 6.2, 4.2, 8, 0.2), 5, 0.5), P['quartz'])
-    for (x, y, h) in ((5, 8, 5), (10, 9, 4), (7, 11, 3)):
-        s = {}
-        for j in range(h):
-            for i in range(-j, j + 1):
-                s[(x + i, y - h + 1 + j)] = 5 if (i == -j and j > 0) else (4 if i < 0 else (3 if i == 0 else 2))
-        for j in range(1, 3):
-            for i in range(-(h - 1), h):
-                if abs(i) <= h - 1 - (j - 1):
-                    s[(x + i, y + j)] = 3 if i < 0 else 1
-        c.paint(s, P['cassiterite'])
-
-
-def m_wolframite(c):
-    rng = random.Random(12)
-    c.paint(facets(rng, blob(rng, 7.5, 11.0, 6.4, 3.2, 9, 0.2), 6, 0.6), P['quartz'])
-    for b in ((3.5, 12, 2, 3.5, 3.0), (11.5, 12, 13.5, 4.5, 3.0), (7.5, 13, 7.5, 1.5, 3.4)):
-        c.paint(blade(*b, lv=(4, 2)), P['wolframite'])
-    for p in ((2, 6), (7, 4), (7, 7), (12, 7)):
-        if c.px.get(p) == P['wolframite'][4]:
-            c.px[p] = P['wolframite'][5]
-
-
-BERYL = [
-    "................",
-    "......oooo......",
-    "....oo5555oo....",
-    "....o555554o....",
-    "....o455542o....",
-    "....o443322o....",
-    "....o543322o....",
-    "....o543322o....",
-    "....o443321o....",
-    "....o443322o....",
-    "....o443322o....",
-    "....o343321o....",
-]
-
-
-def m_beryl(c):
-    rng = random.Random(7)
-    for y, row in enumerate(BERYL):
-        for x, ch in enumerate(row):
-            if ch == 'o':
-                c.px[(x, y)] = P['beryl'][0]
-            elif ch != '.':
-                c.px[(x, y)] = P['beryl'][int(ch)]
-    c.paint(facets(rng, blob(rng, 7.5, 12.6, 6.4, 2.2, 10, 0.15), 6, 0.6), P['rock'])
-    for x in range(5, 11):
-        c.px[(x, 11)] = P['beryl'][(3, 4, 4, 3, 2, 1)[x - 5]]
 
 
 def m_mica(c):
@@ -520,14 +391,6 @@ def m_mica(c):
         c.px[p] = hexc('#ffffff')
 
 
-def m_kaolin(c):
-    rng = random.Random(19)
-    m = blob(rng, 6.8, 7.4, 5.6, 5.0, 7, 0.2, 0.6)
-    c.paint(facets(rng, m, 6, 0.5), P['kaolin'])
-    c.paint({(12, 12): 4, (13, 12): 3, (12, 13): 3, (13, 13): 2}, P['kaolin'])
-    c.paint({(9, 13): 4, (10, 13): 3}, P['kaolin'])
-
-
 def m_garnet(c):
     rng = random.Random(21)
     c.paint(facets(rng, blob(rng, 7.5, 10.5, 6.4, 3.8, 9, 0.18), 6, 0.6), P['rock'])
@@ -541,25 +404,6 @@ def m_garnet(c):
     c.px[(10, 8)] = P['garnet'][5]
 
 
-def m_bauxite(c):
-    rng = random.Random(27)
-    m = blob(rng, 7.6, 8.0, 6.2, 5.2, 10, 0.14, 0.2)
-    s = facets(rng, m, 5, 0.6)
-    for (x, y) in ((4, 5), (8, 4), (11, 7), (3, 9), (7, 8), (10, 11), (6, 11)):
-        for p, v in (((x, y), hexc('#f0d8b4')), ((x + 1, y), hexc('#dcb88c')), ((x, y + 1), hexc('#dcb88c')), ((x + 1, y + 1), hexc('#a8744c'))):
-            if p in s:
-                s[p] = v
-    c.paint(s, P['bauxite'])
-
-
-def m_pyrolusite(c):
-    rng = random.Random(33)
-    m = blob(rng, 7.6, 8.0, 6.2, 5.2, 11, 0.22, 0.1)
-    s = facets(rng, m, 12, 1.3)
-    specks(rng, s, [P['pyrolusite'][5], hexc('#c8ccd8')], 6)
-    c.paint(s, P['pyrolusite'])
-
-
 def m_marble(c):
     rng = random.Random(10)
     s = box(1, 6, 10, 8, 3, lv=(5, 4, 3))
@@ -567,14 +411,6 @@ def m_marble(c):
     vein(rng, s, R('#8f8f98', '#b5b5bd'), 9, 4, -1, 1, 13)
     vein(rng, s, R('#a9a9b2'), 12, 6, 0, 1, 7)
     c.paint(s, P['marble'])
-
-
-def m_lazurite(c):
-    rng, s = chunk('lazurite', 29, k=7, jit=0.2)
-    vein(rng, s, R('#e8e8f0', '#c4c8dc'), 3, 5, 1, 1, 9)
-    vein(rng, s, R('#e8e8f0', '#c4c8dc'), 11, 5, -1, 1, 5)
-    specks(rng, s, R('#e6cc5c', '#fff4a8', '#c8aa38'), 6)
-    c.paint(s, P['lazurite'])
 
 
 def m_graphite(c):
@@ -588,42 +424,6 @@ def m_graphite(c):
         elif (x + y) % 4 == 1:
             s[(x, y)] = max(1, s[(x, y)] - 1)
     c.paint(s, P['graphite'])
-
-
-def m_placer_gold(c):
-    sand = R('#3c3024', '#6c5a44', '#8a765a', '#a48e70', '#bca888', '#d4c4a8')
-    rng = random.Random(18)
-    s = mound(rng, 1, 14, 13, 5, 0.6)
-    c.paint(s, sand)
-    for (cx, cy, rx, ry, sd) in ((4.5, 8.0, 2.4, 2.0, 1), (10.5, 7.5, 2.8, 2.2, 2), (7.5, 4.5, 2.0, 1.8, 3), (7.5, 10.5, 2.2, 1.6, 4)):
-        rr = random.Random(sd)
-        m = blob(rr, cx, cy, rx, ry, 7, 0.2)
-        c.paint(smooth(m), P['placer_gold'])
-    for p in ((2, 12), (12, 12), (5, 12), (13, 11)):
-        c.px[p] = P['placer_gold'][4]
-
-
-def m_chalcopyrite(c):
-    rng, s = chunk('chalcopyrite', 37, k=9, jit=0.24, jitter=1.0)
-    patch(rng, s, R('#3a2468', '#5a3c9c', '#3c5cb4', '#4c8cc4', '#b4488c'), 3, 2)
-    specks(rng, s, [P['chalcopyrite'][5]], 3)
-    c.paint(s, P['chalcopyrite'])
-
-
-def m_malachite(c):
-    rng = random.Random(13)
-    m = set()
-    for (cx, cy, r) in ((5.0, 9.0, 4.0), (10.0, 8.5, 4.2), (7.5, 5.5, 3.4), (8.0, 11.5, 3.0)):
-        m |= {(x, y) for x in range(1, 15) for y in range(1, 15) if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r}
-    s = {p: 3 for p in tidy(m)}
-    t = lit(s)
-    for p in s:
-        s[p] = int(round(2 + 2 * t(p)))
-    bands(s, 9.5, 9.5, 1.5, (1, -1, 0, -1), 1.0, 1.25)
-    c.paint(s, P['malachite'])
-    for p in ((4, 6), (5, 6), (7, 3)):
-        if p in s:
-            c.px[p] = P['malachite'][5]
 
 
 def m_sulfur(c):
@@ -640,35 +440,6 @@ def m_sulfur(c):
         c.paint(s, P['sulfur'])
 
 
-def m_chromite(c):
-    rng, s = chunk('chromite', 46, k=9, jit=0.2, jitter=1.1, rot=0.9)
-    patch(rng, s, R('#1c3c24', '#2c5c34', '#3c7c4c', '#5c9c64', '#84bc84'), 2, 1)
-    specks(rng, s, [P['chromite'][5], hexc('#d0c8b8')], 5)
-    c.paint(s, P['chromite'])
-
-
-def m_pentlandite(c):
-    rng, s = chunk('pentlandite', 52, rx=6.2, ry=5.2, n=6, k=10, jit=0.26, jitter=1.3, rot=1.3)
-    vein(rng, s, [P['pentlandite'][1]], 4, 4, 1, 1, 10)
-    for p in ((5, 4), (6, 5), (9, 6), (4, 8)):
-        if p in s:
-            s[p] = hexc('#fff0c8')
-    c.paint(s, P['pentlandite'])
-
-
-def m_jade(c):
-    rng = random.Random(16)
-    m = blob(rng, 7.6, 8.0, 6.2, 4.8, 16, 0.07, 0.3)
-    s = smooth(m)
-    vein(rng, s, [P['jade'][4], P['jade'][5]], 5, 5, 1, 1, 6)
-    patch(rng, s, [P['jade'][1], P['jade'][2], P['jade'][3], P['jade'][4], P['jade'][5]], 1, 1)
-    # a weathered rind at the bottom
-    for (x, y) in list(s):
-        if (x, y + 1) not in m and x > 5:
-            s[(x, y)] = hexc('#7a6238')
-    c.paint(s, P['jade'])
-
-
 def m_pumice(c):
     rng = random.Random(22)
     m = blob(rng, 7.6, 8.0, 6.3, 5.2, 12, 0.14, 0.2)
@@ -680,63 +451,6 @@ def m_pumice(c):
     c.paint(s, P['pumice'])
 
 
-def prism(cx, top, base, w, tip=None, slant=0.0, lv=(5, 4, 2)):
-    """A six-sided crystal standing up: a pointed top, light on the left face and dark on the right."""
-    s = {}
-    tip = tip if tip is not None else (w + 1) // 2
-    for y in range(top, base + 1):
-        k = y - top
-        half = min(w / 2.0, (k + 1) * (w / 2.0) / max(1, tip)) if k < tip else w / 2.0
-        off = int(round((base - y) * slant))
-        x0, x1 = int(round(cx - half)), int(round(cx + half)) - 1
-        for x in range(x0, x1 + 1):
-            u = (x - x0) / max(1, x1 - x0) if x1 > x0 else 0.0
-            v = lv[0] if u < 0.34 else (lv[1] if u < 0.67 else lv[2])
-            if k < tip and u >= 0.34:
-                v = max(1, v - 1) if u >= 0.67 else lv[0]
-            s[(x + off, y)] = v
-    return s
-
-
-def m_lignite(c):
-    rng = random.Random(61)
-    s = box(1, 7, 10, 6, 3, lv=(4, 3, 2))
-    for p in list(s):
-        if p[1] in (9, 11) and p[0] < 11:
-            s[p] = max(1, s[p] - 1)
-        elif rng.random() < 0.18:
-            s[p] = max(1, s[p] - 1)
-    for p in ((3, 8), (7, 10), (5, 12), (9, 8)):
-        if p in s:
-            s[p] = 5
-    c.paint(s, P['lignite'])
-
-
-def m_bituminous_coal(c):
-    rng, s = chunk('bituminous_coal', 63, rx=6.2, ry=5.2, n=6, k=6, jit=0.18, jitter=0.6, rot=0.4)
-    for p in list(s):
-        s[p] = max(1, s[p] - 1)
-    # bright and dull bands
-    for (x, y) in list(s):
-        if y % 4 == 1 and (x + y) % 6 != 0 and (x - 1, y) in s and (x + 1, y) in s:
-            s[(x, y)] = min(5, s[(x, y)] + 2)
-    for p in ((5, 4), (6, 4)):
-        if p in s:
-            s[p] = 5
-    c.paint(s, P['bituminous_coal'])
-
-
-def m_anthracite(c):
-    rng, s = chunk('anthracite', 67, rx=6.0, ry=5.4, n=6, k=5, jit=0.24, jitter=1.4, rot=1.0)
-    for p in ((4, 5), (5, 4), (6, 4), (5, 5), (9, 7), (10, 7), (7, 10)):
-        if p in s:
-            s[p] = 5
-    for p in ((6, 5), (10, 8)):
-        if p in s:
-            s[p] = hexc('#ffffff')
-    c.paint(s, P['anthracite'])
-
-
 def m_cinnabar(c):
     rng = random.Random(71)
     c.paint(facets(rng, blob(rng, 7.5, 10.5, 6.4, 3.8, 9, 0.18), 6, 0.6), P['rock'])
@@ -745,60 +459,6 @@ def m_cinnabar(c):
         c.paint(facets(rr, blob(rr, cx, cy, rx, ry, 6, 0.2, 0.4), 5, 1.0), P['cinnabar'])
     for p in ((4, 5), (9, 6), (7, 3)):
         c.px[p] = P['cinnabar'][5]
-
-
-def m_gold(c):
-    rng = random.Random(73)
-    c.paint(facets(rng, blob(rng, 7.5, 8.5, 6.3, 5.2, 8, 0.2, 0.3), 7, 0.7), P['quartz'])
-    # gold running through the quartz like a branching wire
-    for (x, y, dx, dy, n) in ((3, 11, 1, -1, 9), (6, 8, 1, 0, 5), (7, 7, 0, -1, 4), (9, 10, 1, 1, 3), (5, 9, -1, -1, 3)):
-        for i in range(n):
-            for q, v in (((x, y), 4), ((x + 1, y), 3)):
-                if q in c.px and c.px[q] != P['quartz'][0]:
-                    c.px[q] = P['gold'][v]
-            x += dx
-            y += dy
-    for p in ((5, 9), (8, 6), (10, 4), (7, 5)):
-        if p in c.px and c.px[p] != P['quartz'][0]:
-            c.px[p] = P['gold'][5]
-    for p in ((4, 11), (9, 9), (11, 11)):
-        if p in c.px and c.px[p] != P['quartz'][0]:
-            c.px[p] = P['gold'][2]
-
-
-def m_diamond(c):
-    s = {}
-    x, top, h = 7, 2, 6
-    for j in range(h):
-        for i in range(-j, j + 2):
-            s[(x + i, top + j)] = 5 if i <= 0 else (4 if i <= (j + 1) // 2 else 3)
-    for j in range(h):
-        w = h - 1 - j
-        for i in range(-w, w + 2):
-            s[(x + i, top + h + j)] = 3 if i < -w // 2 else (2 if i <= 0 else 1)
-    c.paint(s, P['diamond'])
-    for p in ((6, 4), (5, 6), (6, 5)):
-        c.px[p] = hexc('#ffffff')
-    for i in range(-4, 6):
-        if (x + i, top + h) in s:
-            c.px[(x + i, top + h)] = P['diamond'][3 if i > 0 else 5]
-
-
-def m_quartz(c):
-    rng = random.Random(77)
-    for args in ((3, 5, 13, 3, 2, -0.12), (12, 6, 13, 3, 2, 0.12), (10, 3, 13, 4, 2, 0.0), (6, 1, 13, 5, 3, 0.0)):
-        c.paint(prism(args[0], args[1], args[2], args[3], args[4], args[5]), P['quartz'])
-    c.paint(facets(rng, blob(rng, 7.5, 13.2, 6.6, 1.8, 10, 0.1), 5, 0.5), P['rock'])
-
-
-def m_amethyst(c):
-    rng = random.Random(79)
-    c.paint(facets(rng, blob(rng, 7.5, 11.5, 6.6, 3.2, 10, 0.14), 6, 0.6), P['rock'])
-    for args in ((2, 6, 11, 3, 2, 0.0), (13, 7, 11, 3, 2, 0.0), (10, 4, 11, 4, 2, 0.0), (5, 3, 11, 4, 2, 0.0), (8, 6, 12, 3, 2, 0.0)):
-        c.paint(prism(args[0], args[1], args[2], args[3], args[4], args[5]), P['amethyst'])
-    for p in ((4, 5), (9, 6), (7, 8)):
-        if p in c.px:
-            c.px[p] = hexc('#ffffff')
 
 
 def m_basalt(c):
@@ -852,17 +512,15 @@ def t_prospectors_pick(c):
 
 TOOLS = ['prospectors_pick']
 
-# Fireclay's icon is clay.py's (vanilla's clay ball in P['fireclay']); its ramp stays here.
-ORDER = ['hematite', 'magnetite', 'limonite', 'siderite', 'pyrite', 'chalcopyrite', 'malachite', 'galena',
-         'sphalerite', 'cassiterite', 'wolframite', 'chromite', 'pentlandite', 'bauxite', 'pyrolusite',
-         'gold', 'placer_gold', 'cinnabar', 'graphite', 'sulfur', 'peat', 'lignite', 'bituminous_coal', 'anthracite', 'halite', 'sylvite', 'gypsum', 'borax', 'nitre',
-         'fluorite', 'limestone', 'dolomite', 'marble', 'basalt', 'obsidian', 'pumice', 'kaolin', 'mica',
-         'quartz', 'amethyst', 'beryl', 'garnet', 'jade', 'lazurite', 'diamond']
+# Only the minerals vanilla has nothing like are drawn here. The rest are lumps.py's (vanilla's coal, raw
+# ores, gems and dusts in these ramps) and fireclay's icon is clay.py's; their ramps stay in P.
+ORDER = ['pyrite', 'cinnabar', 'graphite', 'sulfur', 'peat', 'halite', 'sylvite', 'gypsum', 'borax',
+         'fluorite', 'limestone', 'dolomite', 'marble', 'basalt', 'obsidian', 'pumice', 'mica', 'garnet']
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'out'
     os.makedirs(out, exist_ok=True)
-    S, cols = 8, 10
+    S, cols = 8, 9
     cellw, cellh = N * S + 24, N * S + 30
     rows = (len(ORDER) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * cellw, rows * cellh * 2), (139, 139, 139))

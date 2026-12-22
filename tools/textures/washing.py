@@ -34,8 +34,8 @@ under the deck), reads the plain texture of its own material instead.
 
 Blue is water. Nothing here is green or orange, which mark inlets and outlets.
 
-The tin concentrate is crushed.py's heap, smaller, in cassiterite's dark browns alone (no pale gangue),
-with a few lustrous glints.
+The tin concentrate is lumps.py's (vanilla's sugar heap in cassiterite's dark browns alone, a few
+glints); this script writes what lumps.py draws.
 """
 import os
 import random
@@ -49,7 +49,7 @@ from blocks import DARKWOOD, WOOD, R, hexc  # noqa: E402  the shared dark oak an
 from pump import IRON  # noqa: E402  the pump's cast iron
 from barrel import LIQUIDS  # noqa: E402  water's blue
 from check_valve import seen_uv, at_texel  # noqa: E402  a face's uv and where a texel is
-from minerals import Canvas, P, mound  # noqa: E402  the item's heap
+from minerals import P  # noqa: E402  cassiterite's ramp, for the ore sand
 import engine as en  # noqa: E402  models, json, turns
 
 N = 16
@@ -323,20 +323,10 @@ def textures():
 
 # ---- the item ----
 
-CONC = [P['cassiterite'][0]] + R('#1f150f', '#2e1f16', '#3f2c1e', '#513a27', '#664b33')
-GLINT = R('#b09468', '#e6d6ac')
-
-
 def tin_concentrate():
-    """A small heap of heavy dark sand: finer and lower than the crushed ore's, with a few glints."""
-    c = Canvas()
-    rng = random.Random(121)
-    s = mound(rng, 2, 13, 13, 6, 0.55)
-    for p, g in (((5, 10), 0), ((9, 9), 1), ((11, 11), 0), ((7, 12), 0)):  # the glints
-        assert p in s, p
-        s[p] = GLINT[g]
-    c.paint(s, CONC)
-    return c.image()
+    """lumps.py's: vanilla's sugar heap in cassiterite's dark browns alone, a few glints."""
+    from lumps import icon
+    return icon('tin_concentrate')
 
 
 # ---- the model, blockstate and items ----

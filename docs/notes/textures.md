@@ -61,7 +61,8 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   the stake both ways and from behind, the stack beside an oak log, a coal block, basalt and vanilla's charcoal,
   a clamp cut open round a lit stake, and a line of all of them for scale.
 - `tools/textures/smelting.py`: the shaft furnace's top (its side carries the controller's plaque; `PLAQUE = False` gives plain
-  banded brick) and the tuyere, with their models and blockstates; crushed malachite, copper concentrate and slag.
+  banded brick) and the tuyere, with their models and blockstates; slag. Its `crushed_malachite` and
+  `copper_concentrate` are lumps.py's (it writes what lumps.py draws, and their item models).
 - `tools/textures/kiln.py`: the brick charcoal kiln's crown and vent, with their models, blockstates and item
   models (written by the script into a folder that mirrors `assets/concord`, so copy them too). The kiln is walled
   in vanilla's bricks, so its brick is laid in vanilla's bond (mortar rows at 3, 7, 11, 15) in tones near vanilla's.
@@ -91,8 +92,8 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   and `_side` are lumps of bituminous coal (minerals.py's ramp) from a weighted Voronoi on the torus, so they tile
   every way: each lump lit on its top left shoulder, a dark gap where lumps meet, a glint on most. `coke_bed_top` is
   the same in silver-grey with pores; `coke_bed_side` upright fingers 3 to 5 px wide between wavering fissures (whole
-  periods, so it tiles), each lit down its left edge, cracked across now and then, pitted. The item `coke` is a
-  knobbly silver-grey lump, pitted, with minerals.py's dark outline. `check()` asserts the door reaches the floor
+  periods, so it tiles), each lit down its left edge, cracked across now and then, pitted. The item `coke` is
+  lumps.py's (vanilla's coal in this script's silver-grey, pitted; the script writes what lumps.py draws). `check()` asserts the door reaches the floor
   inside the brick, the hole is at least 6 px across, every bed height's uv, and that every blockstate names a written
   model. The sheet `_coking.png` traces the oven beside the kiln crown, the door shut and open in a firebrick wall and
   turned every way from both sides, beds of coal and coke at eight heights, 3 x 3 of each at 16 and 8 for the tiling,
@@ -174,8 +175,46 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   the filling ones from below, three stands against vanilla barrels, and the item.
 - `tools/textures/food.py`: food icons. Dough: a slumped cream ball, lit from the top left, a fold
   low on the right and a dusting of flour.
-- `tools/textures/minerals.py`: the minerals, 16 × 16 (45: `fireclay`'s icon is clay.py's, its ramp still here).
-- `tools/textures/crushed.py`: the stamp battery's products.
+- `tools/textures/minerals.py`: the minerals vanilla has nothing like, 16 x 16 (18: pyrite, cinnabar, graphite,
+  sulfur, peat, halite, sylvite, gypsum, borax, fluorite, limestone, dolomite, marble, basalt, obsidian, pumice,
+  mica, garnet) and the prospector's pick. Every mineral's ramp is still its `P` (an outline and five tones),
+  which lumps.py and clay.py draw the rest from.
+- `tools/textures/lumps.py`: the 39 minerals and powders that are a kind of thing vanilla has; their item models
+  are `item/generated`, as they were. It took over from minerals.py's lumps and from crushed.py, which is gone.
+  - `MAPS` is where each vanilla sprite has each of its tones (darkest 0, `a` to `f` for 10 to 15) and `TONES`
+    those tones, both measured from the client jar. `fit` lays a mineral's ramp out as vanilla's tones are
+    spaced (each vanilla tone takes the colour as far up our ramp as it is up vanilla's, by lightness; `hi`
+    stops short of the ramp's glint). Raw copper is two colours, so `PARTS` splits its sixteen tones into the
+    metal, the crust and two between, and a lump on it takes two ramps. `ICONS` is an icon a line: the vanilla
+    item, the ramp, and what is drawn on after.
+  - Coals are vanilla's coal: `bituminous_coal` dull black with two bright bands, `anthracite` blue-black with
+    hard glints, `lignite` brown, `coke` silver-grey with pores (a dark pit, its far lip lit).
+  - Ores are a raw lump, spread over the three so that neighbours in colour differ in shape. Raw iron:
+    `hematite`, `magnetite`, `limonite`, `siderite`, `galena`, `cassiterite`. Raw copper (the mineral, with
+    a second colour where vanilla has its green crust): `malachite` (paler bands), `chalcopyrite` (purple and
+    blue tarnish), `chromite` (a green stain), `wolframite` (quartz). Raw gold: `gold`, `pentlandite`,
+    `sphalerite`, `bauxite` (pale pisoliths dotted on), `pyrolusite`. `placer_gold` is the gold nugget.
+  - `kaolin` is the clay ball (clay.py's `BALL`) in white. Gems: `diamond`, `quartz`, `amethyst` (the shard),
+    `lazurite` (lapis, with pyrite and calcite flecks), `jade` and `beryl` (the emerald; jade has a brown rind
+    low on its shaded side).
+  - Ours sit beside the game's own, so they are tinted apart: `diamond` an icy blue-white against the game's
+    teal, `quartz` a cold grey-white against nether quartz's cream, `amethyst` a deep violet against the lilac
+    shard, `gold` and `placer_gold` paler and less orange than raw gold and the nugget (`PALE_GOLD`, `PLACER`,
+    whose outline is wet sand).
+  - Vanilla's dusts are one heap, laid out three ways. Fine powders are sugar's smooth one (`nitre` cream,
+    `pumice_powder` grey), coarse ones gunpowder's or glowstone's speckled one (`salt`, `ash` with dark flecks,
+    `garnet_abrasive` as redstone, `quartz_sand` with white sparkles, `obsidian_grit`). A crushed ore
+    (`crushed_cassiterite`, `crushed_gold_ore`, `crushed_malachite`) is bone meal's ragged pile, pale gangue
+    with the mineral in its shaded bits; a concentrate (`copper_concentrate`, `tin_concentrate`) is sugar's
+    heap in the mineral's dark tones alone with four glints. So crushed and washed differ in shape.
+  - `check()` asserts each map in vanilla's tones is vanilla's sprite (when the jar is there), each icon has
+    its kind's silhouette, each ramp runs dark to light, and no two icons, nor an icon and a vanilla sprite it
+    follows, are nearer than `APART` in a slot; the script prints the nearest pairs. Green is not asserted
+    against: malachite, jade and the copper concentrate are green by nature. The sheet `_lumps.png` has each
+    group in a row beside the vanilla sprite it follows at 8x, then in slots at 2x and at 1x on a light, a mid
+    and a dark ground, and last all 39 together as an inventory has them.
+  - `coke`, `salt`, `crushed_malachite`, `copper_concentrate` and `tin_concentrate` are also written by
+    coking.py, solar_still.py, smelting.py and washing.py, which ask lumps.py for them.
 - `tools/textures/washing.py`: the washing table and the tin concentrate, with their models, blockstate and item
   models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
   - The washing table is built with its low (spill) end north and the blockstate turns north to `facing`. Two
@@ -198,8 +237,7 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
     deck, the deck's underside over the sills) reads its own material's plain texture, a tone down:
     `washing_table_frame`, `_wood` (board joints every 4 px), `_iron`. `face_source` decides, and the script
     prints which faces those are. Faces flush with the block's edge are culled.
-  - `tin_concentrate` is crushed.py's heap, 12 px wide and 6 tall, in cassiterite's dark browns alone (`CONC`,
-    no quartz), four glints placed by hand.
+  - `tin_concentrate` is lumps.py's (vanilla's sugar heap in cassiterite's dark browns alone, four glints).
   - `check()` asserts the spill end meets `facing` and the launder is opposite in all four states, the height,
     every texture and uv, nothing green or orange, and the icon clear of the slot's edge. The sheet
     `_washing.png` has every texture, the table traced from both ends, above, level and below, all four
@@ -495,8 +533,8 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
     the glass.
   - The item is the block model raised 1.5 px in the gui, as it is low. The gui shows the low wall and
     gutter on the right and the east gable on the left.
-  - `salt` is a low stepped heap of 2 x 2 crystals, white with grey-blue shadows and a few glints, in a
-    grey-blue outline (flour is a sack, so the two tell apart by shape as well).
+  - `salt` is lumps.py's (vanilla's gunpowder heap in white with grey-blue shadows; flour is a sack, so the
+    two tell apart by shape as well).
   - `check()` asserts the turned model stays in the block and under 10 px, every uv is in its texture and
     names something written, the glass is translucent, the solid textures have no holes, each gable column
     is solid up to the cut, and the salt keeps clear of the slot's edge. The script prints the bounds. The

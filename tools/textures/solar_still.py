@@ -25,7 +25,8 @@ Faces read their textures by where they sit: side and inside by x and 16 - y, en
 and 16 - y (north on the left), top by x and z. So the boxes in model() and the drawing must agree.
 Green means an inlet and orange an outlet elsewhere, so the brine is kept grey with only a little green.
 
-The salt is a heap of coarse crystals: white, grey-blue in shadow, square facets and a few glints.
+The salt is lumps.py's (vanilla's gunpowder heap in white, grey-blue in shadow); this script writes what
+lumps.py draws.
 """
 import json
 import math
@@ -39,14 +40,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import blocks as bl  # noqa: E402
 from blocks import N, R, WOOD, hexc  # noqa: E402
-from minerals import Canvas  # noqa: E402
 
 PITCH = R('#14110e', '#1e1a16', '#2a2520', '#38322b')  # the pan's lining
 BRINE = R('#34443f', '#43564f', '#536860', '#6a8076')  # grey water, a little green
 FRESH = R('#2c5a86', '#4a7eac', '#7fb0d6')  # condenser.py's water, a step lighter
 CRUST = R('#8e9cb0', '#b6c2d0', '#dce4ec', '#ffffff')
 GLASS = (206, 230, 244)
-SALT = R('#4c586e', '#8a98b0', '#b2bed0', '#d2dae6', '#ecf0f6', '#ffffff')  # outline, then shadow to glint
 
 LOW, HIGH = 3, 10  # the low (north) and high (south) walls' heights
 TILT = 22.5  # the only shallow angle a model may turn by
@@ -208,39 +207,10 @@ def bottom():
     return bl.plank_bottom(WOOD, 307)
 
 
-# The heap's left and right edges by row, from its peak (row 4) to its foot (row 13): low, wide and stepped.
-HEAP = [(7, 8), (6, 8), (6, 9), (5, 10), (4, 10), (3, 11), (3, 12), (2, 12), (2, 13), (2, 13)]
-
-
 def salt():
-    """A heap of coarse salt: a low stepped mound lit from the top left, made of 2 x 2 crystals each a tone
-    of its own with a bright corner toward the light and a grey-blue one away from it, and a few glints."""
-    rnd = random.Random(417)
-    shape = {}
-    tone = {}
-    for i, (x0, x1) in enumerate(HEAP):
-        y = 4 + i
-        for x in range(x0, x1 + 1):
-            f = (x - x0) / max(1, x1 - x0)
-            v = 4 if f < 0.25 else 3 if f < 0.62 else 2
-            # crystals: cells of 2 x 2, staggered row by row like stacked grains
-            cell = ((x + (y // 2) % 2) // 2, y // 2)
-            if cell not in tone:
-                tone[cell] = rnd.choice((-1, 0, 0, 1))
-            v += tone[cell]
-            cx, cy = (x + (y // 2) % 2) % 2, y % 2
-            if (cx, cy) == (0, 0):
-                v += 1
-            elif (cx, cy) == (1, 1):
-                v -= 1
-            if y == 13:
-                v -= 1  # the foot in shade
-            shape[(x, y)] = max(1, min(4, v))
-    for p in ((7, 4), (6, 7), (9, 8), (4, 10), (8, 11), (11, 12)):  # glints
-        shape[p] = 5
-    c = Canvas()
-    c.paint(shape, SALT)
-    return c.image()
+    """The salt is lumps.py's: vanilla's gunpowder heap in white, grey-blue in shadow."""
+    from lumps import icon
+    return icon('salt')
 
 
 # ---- the model ----

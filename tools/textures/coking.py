@@ -488,61 +488,10 @@ def coke_side(seed=82):
 
 # ---- the coke item ----
 
-def coke_icon(seed=95):
-    """A lump of coke: a knobbly outline (no flat faces, unlike coal's), shaded as a rounded mass lit from the
-    top left in silver-grey, pitted with pores (dark, their lower right rim lit), a dark outline round it as
-    minerals.py's have."""
-    rnd = random.Random(seed)
-    harm = [(k, rnd.uniform(0.5, 1.0) / k ** 0.5, rnd.uniform(0, 2 * math.pi)) for k in (2, 3, 5, 7)]
-    cx, cy, rx, ry = 7.8, 8.6, 6.0, 5.0
-
-    def inside(x, y):
-        dx, dy = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
-        a = math.atan2(dy, dx)
-        r = 1 + sum(m * math.cos(k * a + p) for k, m, p in harm) * 0.14
-        return math.hypot(dx, dy) < r, math.hypot(dx, dy) / r, dx, dy
-    shape = {}
-    L = (-0.55, -0.65, 0.52)
-    for y in range(N):
-        for x in range(N):
-            ok, d, dx, dy = inside(x, y)
-            if not ok:
-                continue
-            z = math.sqrt(max(0.0, 1 - min(d, 1) ** 2))
-            n = (dx, dy, z * 1.3)
-            ln = math.sqrt(sum(v * v for v in n)) or 1
-            lit = sum(a * b for a, b in zip(n, L)) / ln
-            k = 1 + int(max(0.0, min(0.999, (lit + 0.3) / 1.2)) * 4)  # 1 to 4
-            if rnd.random() < 0.12:
-                k += rnd.choice((-1, 1))
-            shape[(x, y)] = max(1, min(4, k))
-    tops = sorted(shape, key=lambda p: p[0] + p[1])[:40]  # a sheen on a few texels of the lit shoulder
-    for p in rnd.sample(tops, 6):
-        if shape[p] >= 3:
-            shape[p] = 5
-    spots = sorted(shape)
-    rnd.shuffle(spots)
-    made = []
-    for (x, y) in spots:
-        if len(made) >= 7:
-            break
-        ring = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
-        if not all(p in shape for p in ring) or any(abs(x - q[0]) + abs(y - q[1]) < 3 for q in made):
-            continue
-        shape[(x, y)] = 0
-        if rnd.random() < 0.4 and (x + 1, y) in shape:
-            shape[(x + 1, y)] = 0  # a wider pit
-        shape[(x + 1, y + 1)] = min(5, shape[(x + 1, y + 1)] + 1) or 2
-        made.append((x, y))
-    im = Image.new('RGBA', (N, N), (0, 0, 0, 0))
-    for (x, y) in shape:  # the outline
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            q = (x + dx, y + dy)
-            if q not in shape and 0 <= q[0] < N and 0 <= q[1] < N:
-                im.putpixel(q, COKE[0] + (255,))
-    for (x, y), k in shape.items():
-        im.putpixel((x, y), (COKE[0] if k == 0 else COKE[k]) + (255,))
-    return im
+def coke_icon():
+    """The coke is lumps.py's: vanilla's coal in COKE's silver-grey, pitted with pores."""
+    from lumps import icon  # here, as lumps.py reads clay.py, which reads this
+    return icon('coke')
 
 
 # ---- models ----

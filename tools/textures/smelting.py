@@ -27,8 +27,8 @@ to facing (the outside).
 
 The glow is blocks.py's flame, kept dull and deep in a hole: it is fire, not an outlet's orange.
 
-Crushed malachite is crushed.py's heap, pale gangue full of malachite's greens. Copper concentrate is
-washing.py's lower, finer heap in dark rich greens alone, a few glints. Slag is a low glassy lump,
+Crushed malachite and copper concentrate are lumps.py's (vanilla's bone meal pile and sugar heap in
+malachite's greens); this script writes what lumps.py draws. Slag is a low glassy lump,
 grey-black, with burst bubbles and a faint rusty and green sheen.
 """
 import math
@@ -46,7 +46,7 @@ import kiln  # noqa: E402  the brickwork
 from blocks import N, R, hexc  # noqa: E402
 from firebox import FLAME, IRON  # noqa: E402  cast iron, as pump.py's; the oven's fire
 from kiln import BRICK, HOLE, SOOT, mix, scale  # noqa: E402
-from minerals import Canvas, P, mound, specks  # noqa: E402  the items' shapes and ramps
+from minerals import Canvas, P  # noqa: E402  the slag's canvas, the minerals' ramps
 
 PLAQUE = True  # the controller's plaque on the furnace's sides
 
@@ -78,9 +78,6 @@ NOZZLE_MAP = [  # o the clay ring, # the bore
 ]
 TAP = [(7, 12), (8, 12)] + [(x, y) for y in (13, 14, 15) for x in (6, 7, 8, 9)]  # the tap hole, arched
 
-# Copper concentrate: malachite's outline, then dark rich greens.
-CONC = [P['malachite'][0]] + R('#06281b', '#0a3b28', '#0e5036', '#136645', '#1a8058')
-GLINT = [P['malachite'][4], P['malachite'][5]]
 # Slag: a dark glass, a little blue in its lights.
 SLAG = R('#060608', '#16161a', '#24252b', '#363840', '#555a66', '#a4acba')
 RUST = hexc('#6e3c22')
@@ -231,27 +228,15 @@ def tuyere_back():
 # ---- the items ----
 
 def crushed_malachite():
-    """crushed.py's heap: pale gangue, most of its grains malachite's greens."""
-    c = Canvas()
-    rng = random.Random(131)
-    s = mound(rng, 1, 14, 13, 7, 0.7)
-    green = P['malachite']
-    specks(rng, s, [green[2], green[3], green[3], green[4]], 46, keep_edge=False)
-    specks(rng, s, [green[1]], 7)
-    c.paint(s, P['quartz'])
-    return c.image()
+    """lumps.py's: vanilla's bone meal pile, pale gangue with malachite's greens in it."""
+    from lumps import icon
+    return icon('crushed_malachite')
 
 
 def copper_concentrate():
-    """washing.py's heap, lower and finer than the crushed ore's: dark rich greens alone, a few glints."""
-    c = Canvas()
-    rng = random.Random(132)
-    s = mound(rng, 2, 13, 13, 6, 0.55)
-    for p, g in (((5, 10), 0), ((8, 9), 1), ((11, 11), 0), ((7, 12), 0)):
-        assert p in s, p
-        s[p] = GLINT[g]
-    c.paint(s, CONC)
-    return c.image()
+    """lumps.py's: vanilla's sugar heap in dark rich greens alone, a few glints."""
+    from lumps import icon
+    return icon('copper_concentrate')
 
 
 SLAG_MAP = [  # tones 1 to 5, lit from the top left; a flat foot where it lay
@@ -343,7 +328,7 @@ def check(made, icons):
             assert not (r > 215 and 90 < g < 180 and b_ < 110), (name, 'orange', (r, g, b_))
     for name, icon in icons.items():
         if name == 'crushed_malachite':
-            continue  # crushed.py's heap is as wide as the slot, as the other crushed ores are
+            continue  # vanilla's bone meal pile, which is as it is
         for i in range(N):
             for p in ((i, 0), (i, N - 1), (0, i), (N - 1, i)):
                 assert icon.getpixel(p)[3] == 0, (name, p)
