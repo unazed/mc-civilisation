@@ -78,8 +78,7 @@ public final class LogisticsPage implements Page {
         this.data = data;
         this.id = id;
         this.split = new Split("admin:logistics", Split.Keep.RIGHT, PANEL, 120, 110, 10);
-        this.graph = new Graph("admin:logistics:" + id).width(104).spacing(84).picksLines().choices("admin:logistics", "goods", List.of(
-                new Graph.Choice("goods", Component.translatable("concord.screen.logistics.show.goods")),
+        this.graph = new Graph("admin:logistics:" + id).width(104).spacing(84).picksLines().choices("admin:logistics", "", List.of(
                 new Graph.Choice("distance", Component.translatable("concord.screen.logistics.show.distance")),
                 new Graph.Choice("sent", Component.translatable("concord.screen.logistics.show.sent")))).onSelect(node -> {
             BuildingView b = node == null ? null : byId.get(node);
@@ -214,8 +213,7 @@ public final class LogisticsPage implements Page {
         final String from, to;
         boolean both, carried;
         double blocks = Double.NaN;
-        /** What goes along it, and how many have been carried along it today. */
-        final Set<String> goods = new java.util.LinkedHashSet<>();
+        /** How many have been carried along it today. */
         long sent;
 
         Pair(String from, String to) {
@@ -265,11 +263,11 @@ public final class LogisticsPage implements Page {
 
     /** Lays the network out again when its structures or links have changed, and only then. */
     private void build(SettlementView s) {
-        boolean distance = graph.shows("distance"), goods = graph.shows("goods"), sent = graph.shows("sent");
-        StringBuilder sb = new StringBuilder().append(distance).append(goods).append(sent);
+        boolean distance = graph.shows("distance"), sent = graph.shows("sent");
+        StringBuilder sb = new StringBuilder().append(distance).append(sent);
         for (BuildingView b : s.buildings()) sb.append(b.block()).append(b.pos().asLong()).append(b.name()).append(';');
         for (LinkView l : s.links()) sb.append(l.from().asLong()).append('>').append(l.to().asLong()).append(l.carried()).append(Math.round(l.blocks()))
-                .append(goods ? going(s, l) : "").append(sent ? sent(l) : "").append(';');
+                .append(sent ? sent(l) : "").append(';');
         for (AdminSnapshotPayload.Room room : s.structures().rooms()) sb.append(room.members()).append(';');
         if (sb.toString().equals(shape)) return;
         shape = sb.toString();
@@ -301,7 +299,6 @@ public final class LogisticsPage implements Page {
             supplied.add(to);
             Pair p = pairs.computeIfAbsent(from.compareTo(to) < 0 ? from + "|" + to : to + "|" + from, k -> new Pair(from, to));
             if (!from.equals(p.from)) p.both = true;
-            p.goods.addAll(going(s, l));
             p.sent += sent(l);
             if (l.carried()) {
                 p.carried = true;
@@ -317,8 +314,7 @@ public final class LogisticsPage implements Page {
             String length = !distance ? null : inRoom(p.from, p.to) ? Component.translatable("concord.screen.logistics.in_room").getString()
                     : Double.isNaN(p.blocks) ? null : metres(p.blocks);
             String label = sent && p.sent > 0 ? String.valueOf(p.sent) : length;
-            edges.add(new Graph.Edge(p.from, p.to, !p.carried, p.both, label, routes.get(i++))
-                    .carrying(goods ? p.goods.stream().map(dev.concord.client.ClientState::goodIcon).toList() : List.of()));
+            edges.add(new Graph.Edge(p.from, p.to, !p.carried, p.both, label, routes.get(i++)));
         }
         String missing = Component.translatable("concord.screen.logistics.missing").getString();
         List<Graph.Node> nodes = new ArrayList<>();
@@ -453,7 +449,7 @@ public final class LogisticsPage implements Page {
             Component rule = Component.translatable("concord.screen.logistics.rule");
             g.drawString(ui.font(), rule, mid - ui.font().width(rule), y, GREY);
         }
-        y = heading(g, ui, r, y, "concord.screen.logistics.show.goods", l.carried() ? "concord.screen.logistics.today" : "concord.screen.logistics.in_stock");
+        y = heading(g, ui, r, y, "concord.screen.logistics.goods", l.carried() ? "concord.screen.logistics.today" : "concord.screen.logistics.in_stock");
         List<String> now = going(s, l);
         List<AdminSnapshotPayload.LinkLine> rest = new ArrayList<>();
         for (AdminSnapshotPayload.LinkLine line : l.lines()) {

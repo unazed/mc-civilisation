@@ -168,8 +168,8 @@ villagers hold. `Economy.held` is both, plus what machines hold: the market's sa
   panel unlinks (`LinkPayload`, `Logistics.act`). A selected node's panel lists its Imports (amber
   where nothing linked has any) and Exports (sent today): those it gives as it's set now (`Freight.sending`: a
   furnace by its charge, a workshop by what's set to be exported) or has sent today, the rest folded.
-  A selector over the map (`Graph.choices`: one at a time, the owner's ask): Goods (to start with: icons of what goes
-  along a line now), Distance, Sent today (how many, where any were).
+  A selector over the map (`Graph.choices`: one at a time, the owner's ask): Distance or Sent today (how many, where any
+  were), nothing to start with. Goods as icons on the lines were tried and dropped (the owner's call): a click on a line lists them.
   A line can be clicked (the nearest within 3 px, or its label): the side panel has each link between the two, with its
   length (the walk), its goods, their rules (only shown: Distribution sets them) and today's counts, and ×. Tooltips: a carried link's rules and
   today's count, a drawn link's imports held there. Dashed means a drawn link.

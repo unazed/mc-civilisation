@@ -1132,7 +1132,7 @@
   "concord.screen.logistics.wants": "wants",
   "concord.screen.logistics.today": "today",
   "concord.screen.logistics.show.distance": "Distance",
-  "concord.screen.logistics.show.goods": "Goods",
+  "concord.screen.logistics.goods": "Goods",
   "concord.screen.logistics.rule": "rule",
   "concord.screen.logistics.in_stock": "in stock",
   "concord.screen.logistics.carried": "carried",
