@@ -1174,6 +1174,10 @@ final class Run {
             return farms;
         }
 
+        public boolean crop(String item) {
+            return main.containsValue(item);
+        }
+
         public Map<String, Double> mixShares(long farm) {
             for (Settlement s : settlements) {
                 for (Farm f : s.farms.values()) {

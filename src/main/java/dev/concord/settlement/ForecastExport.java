@@ -81,7 +81,7 @@ public final class ForecastExport {
                 ConcordConfig.RESEARCH_DESK.get(), ConcordConfig.FARM_TENDING.get(), ConcordConfig.FARM_PLOTS_PER_WORKER.get());
         return new Scenario(Scenario.VERSION, name, level.getGameTime(), level.getDayTime(),
                 level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT), level.getGameRules().getInt(GameRules.RULE_RANDOMTICKING),
-                Traces.settings(), rules, Economy.mainCrops(), items(level, book, roots), crops, List.of(colony));
+                Traces.settings(), rules, new java.util.HashMap<>(eco.mainCrops), items(level, book, roots), crops, List.of(colony));
     }
 
     private static Scenario.Settlement settlement(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, Set<String> roots,

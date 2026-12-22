@@ -39,7 +39,8 @@ no such item in the game there are no flooded plots at all).
   (`Jobs.harvest` doesn't resow it). What's picked is the crop block's drops by hand: rice gives
   panicles, which the cutting board threshes (not built yet).
 - **In the mix like any crop** (the owner's call: not a list of its own). A water seed is a seed
-  (`Planting.seedItems`, so it has a row in the Farm screen and a share to set); each crop goes
+  (`Planting.seedItems`, so it has a row in the Farm screen and a share to set,
+  where the farm has a flooded plot); each crop goes
   where it grows (`Planting.fit`: water seeds on flooded plots, the rest on farmland), so a share
   is of all the farm's plots. A farm of flooded plots only starts on the water seed, not wheat.
   `Planting.growing` names a flooded plot's plant by its seed. The Farm screen's fields show the

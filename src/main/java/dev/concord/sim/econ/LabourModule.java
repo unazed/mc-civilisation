@@ -26,6 +26,9 @@ public final class LabourModule {
     /** Research points, as a pseudo-item: their labour is desk hours. */
     public static final String RESEARCH = "concord:research";
 
+    /** The most a day weighs in a crop's labour: about ten days' average, or it leaps between harvests. */
+    public static final double CROP_WEIGHT = 0.1;
+
     private LabourModule() {
     }
 
@@ -43,6 +46,16 @@ public final class LabourModule {
         return shares;
     }
 
+    /** Hours booked to a seed, before what it's grown for was known, go to that (a seed that's been made keeps its own). */
+    public static void settleSeeds(Map<String, double[]> labour, Map<String, String> main) {
+        main.forEach((seed, item) -> {
+            double[] l = labour.get(seed);
+            if (seed.equals(item) || l == null || l[1] > 1e-3) return;
+            labour.remove(seed);
+            labour.merge(item, l, (a, b) -> new double[]{a[0] + b[0], a[1] + b[1]});
+        });
+    }
+
     public static void close(ColonyLabour c, long day, double w, Probe probe, long time, String colony) {
         boolean first = c.day() < 0;
         c.setDay(day);
@@ -51,7 +64,7 @@ public final class LabourModule {
         if (first) {
             today.clear();
             c.farms().clear();
-            if (tracing) probe.emit(new Trace.ColonyClose(time, colony, day, true, w, List.of(), List.of(), 0, List.of()));
+            if (tracing) probe.emit(new Trace.ColonyClose(time, colony, day, true, w, List.of(), List.of(), 0, List.of(), List.of()));
             return;
         }
         Map<Long, Map<String, Double>> farmShares = tracing ? new HashMap<>() : null;
@@ -73,7 +86,8 @@ public final class LabourModule {
         for (String k : keys) {
             double[] avg = labour.get(k);
             double[] t = today.getOrDefault(k, new double[2]);
-            double[] next = avg == null ? t.clone() : new double[]{Market.blend(avg[0], t[0], w, false), Market.blend(avg[1], t[1], w, false)};
+            double weight = c.crop(k) ? Math.min(w, CROP_WEIGHT) : w;
+            double[] next = avg == null ? t.clone() : new double[]{Market.blend(avg[0], t[0], weight, false), Market.blend(avg[1], t[1], weight, false)};
             boolean drop = next[0] < 1e-4 && next[1] < 1e-4;
             if (drop) labour.remove(k);
             else labour.put(k, next);
@@ -121,7 +135,8 @@ public final class LabourModule {
             v.setPointsToday(0);
             if (tracing) valueRows.add(new Trace.ValueRow(id.toString(), before, fromFarms, points, v.valueMade()));
         }
-        if (tracing) probe.emit(new Trace.ColonyClose(time, colony, day, false, w, farmRows, labourRows, perPoint, valueRows));
+        if (tracing) probe.emit(new Trace.ColonyClose(time, colony, day, false, w, farmRows, labourRows, perPoint, valueRows,
+                keys.stream().filter(c::crop).sorted().toList()));
         today.clear();
         c.farms().clear();
     }

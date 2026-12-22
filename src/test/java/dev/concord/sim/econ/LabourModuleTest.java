@@ -25,6 +25,7 @@ class LabourModuleTest {
         final Map<Long, Replay.Farm> farms = new LinkedHashMap<>();
         final Map<Long, Map<String, Double>> mix = new HashMap<>();
         final Map<String, Double> base = new HashMap<>();
+        final java.util.Set<String> crops = new java.util.HashSet<>();
         final List<UUID> villagers = new ArrayList<>();
         final Map<UUID, Replay.Value> values = new HashMap<>();
 
@@ -57,6 +58,10 @@ class LabourModuleTest {
 
         public Map<Long, Replay.Farm> farms() {
             return farms;
+        }
+
+        public boolean crop(String item) {
+            return crops.contains(item);
         }
 
         public Map<String, Double> mixShares(long farm) {
@@ -126,6 +131,34 @@ class LabourModuleTest {
         c.mix.put(1L, LabourModule.mixShares(Map.of("minecraft:carrot", 100), s -> s));
         close(c);
         assertArrayEquals(new double[]{2, 0}, c.labour.get("minecraft:carrot"), 0);
+    }
+
+    /** Eight hours a day, forty tomatoes every fifth: near enough an hour each all along, not four times that by the fourth day. */
+    @Test
+    void aCropsLabourHoldsBetweenHarvests() {
+        Colony c = new Colony();
+        c.crops.add("tomato");
+        c.mix.put(1L, Map.of("tomato", 1.0));
+        double least = 99, most = 0;
+        for (int day = 1; day <= 60; day++) {
+            Replay.Farm f = c.farm(1, 8000);
+            if (day % 5 == 0) f.crops.put("tomato", new double[]{1, 40});
+            close(c);
+            if (day <= 40) continue;
+            least = Math.min(least, c.labourOf("tomato"));
+            most = Math.max(most, c.labourOf("tomato"));
+        }
+        assertTrue(least > 0.75 && most < 1.35, least + " to " + most);
+    }
+
+    @Test
+    void hoursBookedToASeedGoToItsCrop() {
+        Map<String, double[]> labour = new HashMap<>(Map.of("seeds", new double[]{3, 0}, "tomato", new double[]{1, 2},
+                "carrot", new double[]{1, 5}, "made_seeds", new double[]{1, 4}));
+        LabourModule.settleSeeds(labour, Map.of("seeds", "tomato", "carrot", "carrot", "made_seeds", "cabbage"));
+        assertEquals(java.util.Set.of("tomato", "carrot", "made_seeds"), labour.keySet());
+        assertArrayEquals(new double[]{4, 2}, labour.get("tomato"), 0);
+        assertArrayEquals(new double[]{1, 5}, labour.get("carrot"), 0);
     }
 
     @Test

@@ -23,6 +23,11 @@ public interface ColonyLabour {
     /** The farm's crop mix as hour shares by item, in mix order (empty without a mix). */
     Map<String, Double> mixShares(long farm);
 
+    /** Whether it's something farms grow: made in harvests days apart, so its labour is averaged over longer. */
+    default boolean crop(String item) {
+        return false;
+    }
+
     /** Labour per unit as it stands now: the rolling averages, else recipes or a base value. */
     double labourOf(String item);
 

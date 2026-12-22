@@ -31,7 +31,7 @@ final class Samples {
                         List.of(new Trace.Weighted("minecraft:wheat", 1))),
                 new Trace.DemandClose(24100, S, 0, 0.3, List.of(new Trace.DemandRow("minecraft:bread", null, new double[]{2, 0, 0},
                         new double[]{2, 0, 0}))),
-                new Trace.ColonyClose(24050, "colony", 0, false, 0.3, List.of(), List.of(), Double.POSITIVE_INFINITY, List.of()),
+                new Trace.ColonyClose(24050, "colony", 0, false, 0.3, List.of(), List.of(), Double.POSITIVE_INFINITY, List.of(), List.of()),
                 new Trace.Payday(24100, S, new Trace.MealValue(0, 0, true, 0.5), List.of()),
                 new Trace.StockHour(7000, S, 7, 2.0 / 25, List.of(new Trace.AvgRow("minecraft:bread", Double.NaN, 3, true, 3)),
                         List.of(new Trace.SampleRow("minecraft:bread", 3, 3, 2, 0.5, Double.NEGATIVE_INFINITY))));

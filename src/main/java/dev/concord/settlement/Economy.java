@@ -78,16 +78,6 @@ public final class Economy {
     public static final String RESEARCH = LabourModule.RESEARCH;
     private static final String GRANARY = "granary";
 
-    /** A crop's seed to the item it's grown for, learnt from harvests (vanilla's known up front). */
-    private static final Map<String, String> MAIN = new HashMap<>(Map.of(
-            "minecraft:wheat_seeds", "minecraft:wheat", "minecraft:beetroot_seeds", "minecraft:beetroot",
-            "minecraft:carrot", "minecraft:carrot", "minecraft:potato", "minecraft:potato"));
-
-    /** Each crop's seed and the item it's grown for, as learnt so far. */
-    static Map<String, String> mainCrops() {
-        return new HashMap<>(MAIN);
-    }
-
     /** Recipes by what they make (crafting and cooking), built on first use and cleared when recipes reload. */
     private static Map<Item, List<Recipe<?>>> recipes;
 
@@ -274,8 +264,9 @@ public final class Economy {
             probe.emit(new Trace.Harvest(server.overworld().getGameTime(), s.id().toString(), farm.asLong(), seed, dropped, weighted(counts)));
         }
         if (counts.isEmpty()) return;
-        MAIN.putIfAbsent(seed, counts.keySet().iterator().next());
-        FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(farm.asLong(), k -> new FarmDay());
+        EconomyData eco = EconomyData.get(server);
+        if (eco.mainCrops.putIfAbsent(seed, counts.keySet().iterator().next()) == null) eco.setDirty();
+        FarmDay f = eco.colony(s.colonyId()).farms.computeIfAbsent(farm.asLong(), k -> new FarmDay());
         double load = Patches.load(seed) / counts.size();
         counts.forEach((item, n) -> {
             double[] c = f.crops.computeIfAbsent(item, k -> new double[2]);
@@ -950,6 +941,7 @@ public final class Economy {
 
     /** The colony's day closes: labour per unit rolls on, and each worker's value made for the day is counted. */
     private static void closeColonyDay(MinecraftServer server, ConcordData data, EconomyData eco, Colony c, ColonyEcon ce, long day) {
+        LabourModule.settleSeeds(ce.labour, eco.mainCrops);
         LabourModule.close(new Books(server.overworld(), data, eco, c, ce), day, ConcordConfig.DEMAND_WEIGHT.get(), Traces.probe(),
                 server.overworld().getGameTime(), c.id().toString());
     }
@@ -981,9 +973,13 @@ public final class Economy {
             for (Settlement s : data.settlementsOf(c)) {
                 Map<String, Integer> mix = data.cropMix(s.dimension(), BlockPos.of(farm));
                 if (mix.isEmpty()) continue;
-                return LabourModule.mixShares(mix, seed -> MAIN.getOrDefault(seed, seed));
+                return LabourModule.mixShares(mix, seed -> eco.mainCrops.getOrDefault(seed, seed));
             }
             return Map.of();
+        }
+
+        public boolean crop(String item) {
+            return eco.mainCrops.containsValue(item);
         }
 
         public double labourOf(String item) {

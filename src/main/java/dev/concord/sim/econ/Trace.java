@@ -92,8 +92,9 @@ public sealed interface Trace {
     record ValueRow(String villager, double before, double fromFarms, double points, double after) {
     }
 
+    /** crops: the items whose labour is averaged over longer (null in traces from before it was). */
     record ColonyClose(long time, String colony, long day, boolean first, double weight, List<FarmDay> farms,
-                       List<LabourRow> labour, double perPoint, List<ValueRow> values) implements Trace {
+                       List<LabourRow> labour, double perPoint, List<ValueRow> values, List<String> crops) implements Trace {
     }
 
     /** What a standard meal was worth at payday: from today's meal draws (value, meals), or from the store. */

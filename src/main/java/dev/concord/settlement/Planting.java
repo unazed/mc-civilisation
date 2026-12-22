@@ -68,6 +68,15 @@ public final class Planting {
         return fit(Paddies.is(level, plot), seeds);
     }
 
+    /** Of some seeds, those that grow somewhere among some plots: water seeds only where one's flooded. */
+    static Set<String> fitAny(Level level, Set<Long> plots, Set<String> seeds) {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        boolean wet = plots.stream().anyMatch(p -> Paddies.is(level, Farms.unpack(p)));
+        if (wet) out.addAll(fit(true, seeds));
+        if (!wet || plots.stream().anyMatch(p -> !Paddies.is(level, Farms.unpack(p)))) out.addAll(fit(false, seeds));
+        return out;
+    }
+
     private static Set<String> fit(boolean flooded, Set<String> seeds) {
         if (!Paddies.any()) return seeds;
         Set<String> out = new java.util.LinkedHashSet<>();

@@ -10,6 +10,9 @@
   worked.
 - Value = colony labour per unit (recipes for the rest, base values otherwise) × scarcity (days of
   cover, on stock averaged over about 24 h).
+- A crop's labour is averaged over about ten days (`LabourModule.CROP_WEIGHT`; everything else goes by `dailyWeight`):
+  hours go in daily, harvests come days apart, and at 0.3 a tomato came to five hours' work between two. What a seed is
+  grown for is `EconomyData.mainCrops`, saved; hours booked to a seed before that was known move over (`settleSeeds`).
 - Joint products share their structure's hours by mass (the owner's rule, 2026-12-10): a coke oven's
   collier's hours over its coke and what its offtakes piped off (tar, liquor, coal gas, counted as it
   goes and logged when the oven's drawn: `BeehiveOvenBlockEntity.takePiped`); a still's stillmen's
@@ -157,7 +160,7 @@ Built too, the market (people paid in coin buy their food there; the Town Hall i
 - **Meals** (part 2, `Economy.home`): at a sitting whoever has food enough of their own (`VillagerEcon.larder`, what they've
   bought) eats that (`sim/econ/Larder`); the rest are fed by the Town Hall for nothing, or with the Hall's meals off
   (`SettlementEcon.hallShut`) or its food gone, make do with what they've got. They still walk to the Hall (their water's
-  there). The Granary runs the Hall's meals and nothing else: the switch, and portions. Only what the Hall *gave* counts as
+  there). The Granary runs the Hall's meals and nothing else: the switch (Free meals), and portions. Only what the Hall *gave* counts as
   pay (`VillagerEcon.given`). `Economy.servingsHeld` is all the food there is (stockpiles, shelves, larders): births, the
   Summary and the Granary's days go by it; `servingsInStore` is the Hall's alone. Forecasts know none of this.
 - **What's wanted**: food when there's under 1.5 days of it at home, up to 3, from the whole purse; then, with a part of the

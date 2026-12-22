@@ -264,6 +264,12 @@ public final class EconomyData extends SavedData {
     private final Map<UUID, VillagerEcon> villagers = new HashMap<>();
     private final Map<UUID, SettlementEcon> settlements = new HashMap<>();
     private final Map<UUID, ColonyEcon> colonies = new HashMap<>();
+    /** A crop's seed to the item it's grown for: the usual ones known up front, the rest learnt from harvests. */
+    public final Map<String, String> mainCrops = new java.util.TreeMap<>(Map.of(
+            "minecraft:wheat_seeds", "minecraft:wheat", "minecraft:beetroot_seeds", "minecraft:beetroot",
+            "minecraft:carrot", "minecraft:carrot", "minecraft:potato", "minecraft:potato",
+            "farmersdelight:cabbage_seeds", "farmersdelight:cabbage", "farmersdelight:tomato_seeds", "farmersdelight:tomato",
+            "farmersdelight:rice", "farmersdelight:rice_panicle"));
 
     public static EconomyData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -439,6 +445,9 @@ public final class EconomyData extends SavedData {
             ct.put(id.toString(), t);
         });
         tag.put("colonies", ct);
+        CompoundTag mains = new CompoundTag();
+        mainCrops.forEach(mains::putString);
+        tag.put("mainCrops", mains);
         return tag;
     }
 
@@ -566,6 +575,8 @@ public final class EconomyData extends SavedData {
             s.birthFirst = t.contains("birthFirst") ? t.getDouble("birthFirst") : Double.NaN;
             d.settlements.put(UUID.fromString(k), s);
         }
+        CompoundTag mains = tag.getCompound("mainCrops");
+        for (String seed : mains.getAllKeys()) d.mainCrops.put(seed, mains.getString(seed));
         CompoundTag ct = tag.getCompound("colonies");
         for (String k : ct.getAllKeys()) {
             CompoundTag t = ct.getCompound(k);

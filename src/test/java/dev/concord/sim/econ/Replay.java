@@ -410,7 +410,8 @@ final class Replay {
     private static Trace.ColonyClose sorted(Trace.ColonyClose c) {
         List<Trace.LabourRow> rows = new ArrayList<>(c.labour());
         rows.sort(Comparator.comparing(Trace.LabourRow::item));
-        return new Trace.ColonyClose(c.time(), c.colony(), c.day(), c.first(), c.weight(), c.farms(), rows, c.perPoint(), c.values());
+        return new Trace.ColonyClose(c.time(), c.colony(), c.day(), c.first(), c.weight(), c.farms(), rows, c.perPoint(), c.values(),
+                c.crops() == null ? List.of() : c.crops());
     }
 
     private static Trace.StockHour sorted(Trace.StockHour h) {
@@ -565,6 +566,10 @@ final class Replay {
 
         public Map<Long, Farm> farms() {
             return farms;
+        }
+
+        public boolean crop(String item) {
+            return c.crops() != null && c.crops().contains(item);
         }
 
         public Map<String, Double> mixShares(long farm) {
