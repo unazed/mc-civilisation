@@ -125,7 +125,7 @@ public class SmelterScreen extends WorkedScreen {
     }
 
     private void send(float charcoal, boolean keepGoing) {
-        PacketDistributor.sendToServer(new SmelterPayload(view.pos(), charcoal, keepGoing));
+        PacketDistributor.sendToServer(new SmelterPayload(view.pos(), charcoal, keepGoing, false));
     }
 
     private List<Row> rows() {
@@ -142,6 +142,10 @@ public class SmelterScreen extends WorkedScreen {
         out.add(new Row(t("flue"), Cell.text(t(a.flued() ? "flue.joined" : state().equals("capped") ? "flue.capped" : "flue.none"), a.flued() ? WHITE : RED)));
         if (a.flued()) out.add(new Row(t("air"), Cell.text(t("air.value", String.format(Locale.ROOT, "%.0f", a.grams()),
                 String.format(Locale.ROOT, "%.1f", a.draught())), WHITE)));
+        // The owner's yes, 2026-12-22: a blower against its tuyere leaves a hand no face of it to click.
+        if (state().equals("to_tap")) out.add(new Row(t("tap"), Cell.link(t("tap.now"), Cell.LINK,
+                () -> PacketDistributor.sendToServer(new SmelterPayload(view.pos(), view.body().set().charcoal(), view.body().set().keepGoing(), true))),
+                tip("tap")));
         if (c.ore() > 0) out.add(new Row(t("expect"), Cell.text(t("expect.value", c.copper(), c.slag()), WHITE), tip("expect")));
         out.add(new Row(t("charcoal"), Cell.stepper(t("charcoal.value", String.format(Locale.ROOT, "%.2f", set.charcoal()).replaceAll("0$", "")), WHITE,
                 (dir, big) -> send((float) (view.body().set().charcoal() + dir * Smelting.STEP * (big ? 4 : 1)), view.body().set().keepGoing())),

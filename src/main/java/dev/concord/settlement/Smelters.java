@@ -336,10 +336,16 @@ public final class Smelters {
         if (k == null) return "no_furnace";
         if (k.burn().phase == Smelting.Phase.BURNING) return "smelting";
         if (k.burn().phase != Smelting.Phase.DONE) return "empty";
+        tapInto(level, k, player, tuyere);
+        return null;
+    }
+
+    /** A furnace that's done, tapped into a player's hands (what doesn't fit, at their feet), heard at a place: its tuyere, or its top from its screen. */
+    private static void tapInto(ServerLevel level, ShaftFurnaceBlockEntity k, net.minecraft.world.entity.player.Player player, BlockPos heard) {
+        if (k.burn().phase != Smelting.Phase.DONE) return;
         Optional<Settlement> s = ConcordData.get(level.getServer()).claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(k.getBlockPos()));
         for (ItemStack it : tap(level, s.orElse(null), k.getBlockPos())) if (!player.getInventory().add(it)) player.drop(it, false);
-        level.playSound(null, tuyere, net.minecraft.sounds.SoundEvents.LAVA_EXTINGUISH, net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 0.8f);
-        return null;
+        level.playSound(null, heard, net.minecraft.sounds.SoundEvents.LAVA_EXTINGUISH, net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 0.8f);
     }
 
     // ---- its people and its place ----
@@ -394,7 +400,9 @@ public final class Smelters {
         String dim = SettlementService.dimensionId(level);
         Optional<Settlement> s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.top()));
         if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
-        data.setSmelter(dim, p.top(), data.smelter(dim, p.top()).with(p.charcoal()).going(p.keepGoing()));
+        ShaftFurnaceBlockEntity k = entity(level, p.top());
+        if (!p.tap()) data.setSmelter(dim, p.top(), data.smelter(dim, p.top()).with(p.charcoal()).going(p.keepGoing()));
+        else if (k != null) tapInto(level, k, player, p.top());
         sendView(player, level, p.top(), true);
     }
 

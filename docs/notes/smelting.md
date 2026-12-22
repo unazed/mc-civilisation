@@ -23,7 +23,8 @@ more (the owner's call).
   the tuyeres). Off a shaft it's `BlowerBlockEntity.pascals`; with none, its smelter's hand while
   they're at it: `HAND_PA × Smelting.STROKE` (0.6 of a full crank, kept up). The blower's load on
   its shaft is by the furnace's air (`BlowerBlockEntity.furnace`).
-- Tapped at the tuyere with an empty hand once it's done: copper ingots and slag. Part ingots and
+- Tapped at the tuyere with an empty hand once it's done, or from its screen's Tap row (a blower
+  against the tuyere covers the only face of it a hand could click): copper ingots and slag. Part ingots and
   part slag are kept for the next tapping; charcoal not burnt stays in for the next charge.
 
 ## The smelt (`Smelting.Burn`)
@@ -63,6 +64,7 @@ it; light it once it holds a full charge of ore, or half of one with no more in 
 
 On `WorkedScreen`: the state with a bar while it smelts (open: hover to outline the gaps); a form of
 Charge, Inside, Walls, Tuyere (how many, and its blower: none, by hand, off a shaft), Flue, Air,
+Tap (a link, only once it's done),
 Expect (lit: what tapping now would give; charged: at `Smelting.ON_DRAUGHT` or as hot as it is),
 Charcoal (stepper) and Keep it going; a chart of inside, walls and air; Smelters; Distribution.
 `SmelterViewPayload`, `SmelterPayload`; refreshed as "furnace".
