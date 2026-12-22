@@ -438,8 +438,8 @@ public class ClaimMapScreen extends Screen {
         }
 
         if (ClientState.layerClaims) for (ClaimsPayload.Growth w : claims.growth()) {
-            for (long c : w.wanted()) outline(g, c, centre, r, 0xFFFFD27F, false);
-            if (w.ticks() >= 0) outline(g, w.next(), centre, r, 0xFF000000 | claims.owners().get(w.owner()).colour(), true);
+            outline(g, new java.util.HashSet<>(w.wanted()), centre, r, 0xFFFFD27F);
+            if (w.ticks() >= 0) dashes(g, w.next(), centre, r, 0xFF000000 | claims.owners().get(w.owner()).colour());
         }
 
         int hover = hoverChunk(mouseX, mouseY, claims);
@@ -564,11 +564,31 @@ public class ClaimMapScreen extends Screen {
         }
     }
 
-    /** A chunk outlined just inside its edges: solid, or dashed. */
-    private void outline(GuiGraphics g, long chunk, ChunkPos centre, int r, int colour, boolean dashed) {
+    /** Chunks outlined just inside their edges, those side by side as one shape. */
+    private void outline(GuiGraphics g, java.util.Set<Long> chunks, ChunkPos centre, int r, int colour) {
+        for (long c : chunks) {
+            int cx = ChunkPos.getX(c), cz = ChunkPos.getZ(c), dx = cx - centre.x + r, dz = cz - centre.z + r;
+            if (dx < 0 || dz < 0 || dx >= n || dz >= n) continue;
+            int x1 = px(dx), y1 = py(dz), x2 = px(dx + 1), y2 = py(dz + 1);
+            boolean north = chunks.contains(ChunkPos.asLong(cx, cz - 1)), south = chunks.contains(ChunkPos.asLong(cx, cz + 1));
+            boolean west = chunks.contains(ChunkPos.asLong(cx - 1, cz)), east = chunks.contains(ChunkPos.asLong(cx + 1, cz));
+            if (!north) g.fill(x1, y1, x2, y1 + 1, colour);
+            if (!south) g.fill(x1, y2 - 1, x2, y2, colour);
+            if (!west) g.fill(x1, y1, x1 + 1, y2, colour);
+            if (!east) g.fill(x2 - 1, y1, x2, y2, colour);
+            // Where the shape turns inward, its two edges meet in this chunk's corner.
+            if (north && west && !chunks.contains(ChunkPos.asLong(cx - 1, cz - 1))) g.fill(x1, y1, x1 + 1, y1 + 1, colour);
+            if (north && east && !chunks.contains(ChunkPos.asLong(cx + 1, cz - 1))) g.fill(x2 - 1, y1, x2, y1 + 1, colour);
+            if (south && west && !chunks.contains(ChunkPos.asLong(cx - 1, cz + 1))) g.fill(x1, y2 - 1, x1 + 1, y2, colour);
+            if (south && east && !chunks.contains(ChunkPos.asLong(cx + 1, cz + 1))) g.fill(x2 - 1, y2 - 1, x2, y2, colour);
+        }
+    }
+
+    /** A chunk outlined in dashes, just inside its edges. */
+    private void dashes(GuiGraphics g, long chunk, ChunkPos centre, int r, int colour) {
         int dx = ChunkPos.getX(chunk) - centre.x + r, dz = ChunkPos.getZ(chunk) - centre.z + r;
         if (dx < 0 || dz < 0 || dx >= n || dz >= n) return;
-        int x1 = px(dx), y1 = py(dz), x2 = px(dx + 1), y2 = py(dz + 1), dash = dashed ? 3 : Math.max(1, x2 - x1), step = dashed ? 5 : dash;
+        int x1 = px(dx), y1 = py(dz), x2 = px(dx + 1), y2 = py(dz + 1), dash = 3, step = 5;
         for (int x = x1; x < x2; x += step) {
             g.fill(x, y1, Math.min(x2, x + dash), y1 + 1, colour);
             g.fill(x, y2 - 1, Math.min(x2, x + dash), y2, colour);
