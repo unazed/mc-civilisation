@@ -75,10 +75,19 @@ class ClaimGrowthTest {
     @Test
     void thePathToAWantedChunkIsTheWayItGrows() {
         Set<Long> wanted = Set.of(at(0, 5));
-        var path = ClaimGrowth.path(start(), HALL, wanted, c -> true, Map.of(), at(0, 5), 400);
+        var path = ClaimGrowth.path(start(), HALL, wanted, c -> true, Map.of(), wanted, 400);
         assertTrue(path.size() > 3 && path.get(path.size() - 1) == at(0, 5));
         assertTrue(ClaimGrowth.next(start(), HALL, wanted, c -> true, Map.of()).equals(path.get(0)));
-        assertTrue(ClaimGrowth.path(start(), HALL, wanted, c -> true, Map.of(), at(0, 5), path.size() - 1).isEmpty());
+        assertTrue(ClaimGrowth.path(start(), HALL, wanted, c -> true, Map.of(), wanted, path.size() - 1).isEmpty());
+    }
+
+    @Test
+    void wantedChunksThatTouchAreOneGroup() {
+        Set<Long> wanted = Set.of(at(0, 4), at(1, 5), at(2, 5), at(6, 5));
+        Set<Long> group = ClaimGrowth.group(wanted, at(2, 5));
+        assertTrue(group.equals(Set.of(at(0, 4), at(1, 5), at(2, 5))));
+        var path = ClaimGrowth.path(start(), HALL, wanted, c -> true, Map.of(), group, 400);
+        assertTrue(path.containsAll(group) && group.contains(path.get(path.size() - 1)));
     }
 
     @Test

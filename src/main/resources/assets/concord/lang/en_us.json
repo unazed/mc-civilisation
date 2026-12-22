@@ -66,6 +66,7 @@
   "concord.screen.map.unclaimed": "Unclaimed",
   "concord.screen.map.claimed_in": "Claimed in %s",
   "concord.screen.map.reached_in": "Reached in about %s",
+  "concord.screen.map.all_reached_in": "All %1$s reached in about %2$s",
   "concord.screen.map.path_needs": "%1$s chunks, needs %2$s people",
   "concord.screen.map.no_path": "Out of reach",
   "concord.screen.map.centre": "Centre",

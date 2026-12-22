@@ -447,11 +447,12 @@ public class ClaimMapScreen extends Screen {
         if (pinned != null && wanted(claims, pinned) == null) pinned = null;
         Long shown = !ClientState.layerClaims ? null : pointed != null ? pointed : pinned;
         if (shown != null) {
-            if (!shown.equals(pathOf)) {
+            // One answer does for its whole group.
+            if (pathOf == null || !shown.equals(pathOf) && (path == null || !path.group().contains(shown))) {
                 pathOf = shown;
                 PacketDistributor.sendToServer(new dev.concord.network.ClaimPathRequestPayload(shown));
             }
-            if (path != null && path.chunk() == shown) drawPath(g, centre, r);
+            if (path != null && path.group().contains(shown)) drawPath(g, centre, r);
         }
         ClaimsPayload.Structure hoverStructure = ClientState.layerStructures ? structureAt(mouseX, mouseY, claims) : null;
 
@@ -539,11 +540,12 @@ public class ClaimMapScreen extends Screen {
                 for (ClaimsPayload.Growth w : claims.growth()) {
                     if (w.ticks() >= 0 && w.next() == at) lines.add(Component.translatable("concord.screen.map.claimed_in", time(w.ticks())).withStyle(ChatFormatting.WHITE));
                 }
-                if (pointed != null && path != null && path.chunk() == at) {
+                if (pointed != null && path != null && path.group().contains(at)) {
                     if (path.path().isEmpty()) {
                         lines.add(Component.translatable("concord.screen.map.no_path").withStyle(ChatFormatting.WHITE));
                     } else {
-                        lines.add(Component.translatable("concord.screen.map.reached_in", time(path.ticks())).withStyle(ChatFormatting.WHITE));
+                        lines.add((path.group().size() > 1 ? Component.translatable("concord.screen.map.all_reached_in", path.group().size(), time(path.ticks()))
+                                : Component.translatable("concord.screen.map.reached_in", time(path.ticks()))).withStyle(ChatFormatting.WHITE));
                         lines.add(Component.translatable("concord.screen.map.path_needs", path.path().size(), path.people()).withStyle(ChatFormatting.GRAY));
                     }
                 }
@@ -596,7 +598,7 @@ public class ClaimMapScreen extends Screen {
         path = payload;
     }
 
-    /** The chunks on the way to a wanted one, in order: fainter past what its people allow, numbered where there's room. */
+    /** The chunks on the way to a wanted group, in order: fainter past what its people allow, numbered where there's room. */
     private void drawPath(GuiGraphics g, ChunkPos centre, int r) {
         for (int i = 0; i < path.path().size(); i++) {
             long c = path.path().get(i);

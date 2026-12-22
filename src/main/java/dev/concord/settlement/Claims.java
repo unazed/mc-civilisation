@@ -96,7 +96,7 @@ public final class Claims {
         return new Land(claimed, ours(ChunkPos.asLong(s.townHall())), wanted, rich);
     }
 
-    /** How the player's claim would grow to a chunk they want, as things are now; null if none of theirs wants it. */
+    /** How the player's claim would grow to a chunk they want and those wanted touching it (ClaimGrowth.group), as things are now; null if none of theirs wants it. */
     public static ClaimPathPayload path(ServerPlayer player, long chunk) {
         ServerLevel level = player.serverLevel();
         ConcordData data = ConcordData.get(level.getServer());
@@ -106,13 +106,14 @@ public final class Claims {
         for (Settlement s : data.settlementsOf(colony)) {
             if (!s.dimension().equals(dim) || !s.wanted().contains(chunk)) continue;
             Land l = land(data, s);
+            Set<Long> group = ClaimGrowth.group(l.wanted(), ours(chunk));
             Map<Long, Boolean> free = new HashMap<>();
             List<Long> path = ClaimGrowth.path(l.claimed(), l.hall(), l.wanted(), x -> free.computeIfAbsent(x, c -> free(level, data, s, theirs(c))),
-                    l.rich(), ours(chunk), LONGEST).stream().map(Claims::theirs).toList();
+                    l.rich(), group, LONGEST).stream().map(Claims::theirs).toList();
             double ticks = -s.grown();
             for (long c : path) ticks += ticks(s, c);
             int people = (s.chunkCount() + path.size() - start()) * ConcordConfig.CLAIM_PEOPLE.get();
-            return new ClaimPathPayload(chunk, path, Math.max(0, (long) ticks), Math.max(0, cap(data, s) - s.chunkCount()), Math.max(0, people));
+            return new ClaimPathPayload(group.stream().map(Claims::theirs).toList(), path, Math.max(0, (long) ticks), Math.max(0, cap(data, s) - s.chunkCount()), Math.max(0, people));
         }
         return null;
     }

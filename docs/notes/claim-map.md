@@ -23,7 +23,8 @@ settlement's colour, Town Halls, the player. A plain `Screen` that uses the kit'
 - Ore counts only where the colony's surveyed (a pick or a mine): growing toward the rest would give it away.
 - On the map: right-click a free chunk to want it (gold outline), the next one dashed, "13 of 15 chunks" in the side column.
 - Hovering a wanted chunk (or clicking it, to keep it up) shows the chunks taken on the way, in order: `ClaimGrowth.path`,
-  the same choice run ahead as things are now, asked of the server for that chunk alone. Fainter past what its people allow.
+  the same choice run ahead as things are now, run until the whole group of
+  wanted chunks touching it (corners too) is claimed. Fainter past what its people allow.
 
 ## Moving the map
 

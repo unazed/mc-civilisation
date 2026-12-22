@@ -64,8 +64,22 @@ public final class ClaimGrowth {
         return best;
     }
 
-    /** The chunks it would take, in order, up to and with the one asked about; empty if it isn't there within so many. */
-    public static List<Long> path(Set<Long> claimed, long hall, Set<Long> wanted, LongPredicate free, Map<Long, Double> rich, long to, int most) {
+    /** A wanted chunk and those wanted that touch it, corners too, and those that touch them. */
+    public static Set<Long> group(Set<Long> wanted, long c) {
+        Set<Long> group = new HashSet<>(Set.of(c));
+        List<Long> look = new ArrayList<>(group);
+        while (!look.isEmpty()) {
+            long a = look.remove(look.size() - 1);
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                long b = at(x(a) + dx, z(a) + dz);
+                if (wanted.contains(b) && group.add(b)) look.add(b);
+            }
+        }
+        return group;
+    }
+
+    /** The chunks it would take, in order, until it has all those asked about; empty if it hasn't within so many. */
+    public static List<Long> path(Set<Long> claimed, long hall, Set<Long> wanted, LongPredicate free, Map<Long, Double> rich, Set<Long> to, int most) {
         Set<Long> has = new HashSet<>(claimed);
         List<Long> path = new ArrayList<>();
         while (path.size() < most) {
@@ -73,7 +87,7 @@ public final class ClaimGrowth {
             if (c == null) break;
             has.add(c);
             path.add(c);
-            if (c == to) return path;
+            if (has.containsAll(to)) return path;
         }
         return List.of();
     }
