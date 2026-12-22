@@ -64,7 +64,7 @@ public final class Graph {
     };
     private boolean pressed, moved;
     private double pressX, pressY, lastX, lastY;
-    private boolean linking;
+    private boolean linking, labelsWhenPicked;
     private BiPredicate<String, String> canLink = (a, b) -> false;
     private BiConsumer<String, String> onLink = (a, b) -> {
     };
@@ -84,6 +84,12 @@ public final class Graph {
     /** Columns further apart (half the distance between their middles), for long edge labels. */
     public Graph spacing(int stepX) {
         this.stepX = stepX;
+        return this;
+    }
+
+    /** Lines' labels only for the picked box's lines, for a busy picture. */
+    public Graph labelsWhenPicked() {
+        labelsWhenPicked = true;
         return this;
     }
 
@@ -252,7 +258,7 @@ public final class Graph {
         for (Node n : nodes) labels.add(box(o, n));
         for (int i = 0; i < edges.size(); i++) {
             Edge e = edges.get(i);
-            if (e.label() == null || shapes.get(i) == null) continue;
+            if (e.label() == null || shapes.get(i) == null || labelsWhenPicked && !touches(e)) continue;
             List<Rect> taken = new ArrayList<>(labels);
             for (int k = 0; k < edges.size(); k++) {
                 int[][] other = shapes.get(k);

@@ -40,7 +40,7 @@ public class WorkshopScreen extends WorkedScreen {
     private final TitleEdit edit = new TitleEdit(60);
     /** Where a product's "keep" is typed, while its box is picked. */
     private Rect keepAt;
-    private final Graph graph = new Graph("workshop").spacing(80).links(this::canLink, this::link);
+    private final Graph graph = new Graph("workshop").width(124).spacing(88).labelsWhenPicked().links(this::canLink, this::link);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
     private final dev.concord.client.ui.Table<dev.concord.network.StaffView.Worker> workers = staffTable();
