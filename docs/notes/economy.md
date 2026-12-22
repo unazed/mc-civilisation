@@ -129,3 +129,35 @@ back to the treasury; the mint keeps two days' wages. What it showed:
   (`Worth.TRADE`: its steps are guesses, to be tuned).
 - The market's demand counts what's taken, not what's wanted, so an empty shelf looks less scarce than it is.
 - Wages reckoned by the coin's cost recover from a month's overspending; wages that follow prices spiral.
+
+## Currency (the plan, agreed 2026-12-22; nothing of it built but the experiment above)
+
+In order: wage baskets as now → a mint → a market, which the mint unlocks → trade between settlements. Coin is
+optional: a village with neither keeps its baskets.
+
+- **A coin** is worth the labour in it (its metal and the striking) at rest; trade moves it from there: down when
+  people can't get what they've coin for, up when wages go short. Its metal is the floor (melted below that). Copper
+  first, struck by hand; bronze, cast in moulds, many at once; silver and gold for trade. No fixed rate between metals.
+  Coins wear away slowly, so the mint has steady work. Each settlement's coin is its own.
+- **The mint** strikes and keeps the count (struck, melted, worn). **The Town Hall** says which coins are taken: its
+  own always; a neighbour's at the market's rate, for its metal, or not; an old one till a date. An old coin is called
+  in by swapping it at the Hall, fairly, and paid out no more; what comes back is melted.
+- **Nobody sets prices.** The market works them out as now (labour × scarcity), written in coin. The chief moves them
+  by what's made, stocked and struck.
+- **Wages** go to coin a profession at a time, only once a market's open. Reckoned by what a coin costs, not by prices
+  (the experiment: the other way spirals). They rise by what meals were worth, once villagers buy their own food.
+- **Between a settlement's own structures no coin changes hands**: goods are hauled and their hours counted, as now.
+  Debt is for other owners (another settlement), later.
+- **The market**: a controller in a room; containers as its shelves (what's in them is for sale, nothing else in the
+  settlement is); a counter to buy at; a shopkeeper who hauls in and serves, and with none on shift it's shut. Stocked
+  by the Distribution rules. Its screen: what's for sale, the price, what sold today.
+- **More than one market**: labour is the colony's average at both, scarcity each one's own shelves'. A villager goes
+  where the whole of what they want costs least, the walk counted in coin at what their time earns; only if the trip
+  fits before their next shift or bed; each decides when they set off, so they don't all swap at once (to be tried in
+  the experiment first). They know every market's prices.
+- **Meals**: from the pantry at home; else bought at the market; else, broke or the market sold out, a free basic meal
+  at the Hall. They shop for a few days at a time, when the pantry's low. Food at home counts in the settlement's
+  cover (births).
+- **The admin menu's Economy page** gets a Currency tab, first, once a mint runs: each coin's cost and what it buys,
+  the treasury (and days of wages), what's in purses, struck today, worn away, a chart of the price level. Wages: paid
+  in basket or coin, by profession. Prices in coin.
