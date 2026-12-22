@@ -19,13 +19,19 @@ public final class MarketHistory {
     private MarketHistory() {
     }
 
+    private static boolean exists(String item) {
+        var id = net.minecraft.resources.ResourceLocation.tryParse(item);
+        return id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id);
+    }
+
     public static void send(ServerPlayer player, java.util.UUID settlement, String item) {
         ConcordData data = ConcordData.get(player.server);
         Settlement s = data.settlement(settlement).orElse(null);
         if (s == null || !data.colony(s.colonyId()).map(c -> c.owner().equals(player.getUUID())).orElse(false)) return;
         History h = EconomyData.get(player.server).settlement(s.id()).history;
-        List<String> items = h.items();
-        String pick = h.tracks.containsKey(item) ? item : items.isEmpty() ? "" : items.get(0);
+        // Not one whose item is gone (renamed, or its mod taken out): its history fades by itself.
+        List<String> items = h.items().stream().filter(MarketHistory::exists).toList();
+        String pick = items.contains(item) ? item : items.isEmpty() ? "" : items.get(0);
         MarketPayload.Ring hours = pick.isEmpty() ? MarketPayload.Ring.EMPTY : new MarketPayload.Ring(h.lastHour, floats(h.hours(pick)));
         MarketPayload.Ring days = pick.isEmpty() ? MarketPayload.Ring.EMPTY : new MarketPayload.Ring(h.lastDay, floats(h.dayValues(pick)));
         MarketPayload.Now now = new MarketPayload.Now(0, 0);
