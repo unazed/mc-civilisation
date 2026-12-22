@@ -291,6 +291,9 @@ feature's finished, name its test for the owner to run there.
 - `/concord market clear [item]`: the Prices tab's history; the live economy is untouched.
 - `/concord villager <name> birth` (their child is due now), `villager <name> fatigue`.
 - `/concord villagers add <count>`, `villagers reset`.
+- `/concord deaths on|off` (the whole world, saved; alone it says which): off, nobody dies of old age, and what would have
+  killed a body sends it back to the Town Hall (`Villagers.spared`; `/kill` and the debug tool still work). On again,
+  whoever outlived their lifespan gets a few days more, spread out (`Births.reprieve`). Births go on either way.
 - `/concord time set`, `/concord timetable add|clear`.
 - `/concord research add|remove <tech|all>`, `research mineral read|forget <mineral|all>`.
 - `/concord deposit here|dig <hours>|survey|reset`.

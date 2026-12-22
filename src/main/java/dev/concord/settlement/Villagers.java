@@ -235,6 +235,27 @@ public final class Villagers {
         });
     }
 
+    /** With deaths off, what would have killed a villager (/kill aside) only sends them back to their Town Hall, well again. False: it kills them. */
+    public static boolean spared(ServerLevel level, UUID recordId, ConcordVillager body, DamageSource source) {
+        ConcordData data = ConcordData.get(level.getServer());
+        if (!data.deathsOff() || source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) return false;
+        VillagerRecord v = data.villager(recordId).orElse(null);
+        Settlement s = v == null ? null : data.settlement(v.settlementId()).orElse(null);
+        if (s == null) return false;
+        net.minecraft.core.BlockPos to = Walking.hallSpot(level, data, s);
+        if (to == null) to = s.townHall().above();
+        if (body.isSleeping()) body.stopSleeping();
+        body.setHealth(body.getMaxHealth());
+        body.clearFire();
+        body.removeAllEffects();
+        body.setAirSupply(body.getMaxAirSupply());
+        body.resetFallDistance();
+        body.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        body.getNavigation().stop();
+        body.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+        return true;
+    }
+
     /** How long a villager picked out in the People list glows (ticks). */
     private static final int LOCATE_TICKS = 600;
 

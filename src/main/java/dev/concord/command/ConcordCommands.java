@@ -98,6 +98,9 @@ public final class ConcordCommands {
                                 .then(Commands.argument("minute", IntegerArgumentType.integer(0, 59))
                                         .executes(ctx -> setTime(ctx, IntegerArgumentType.getInteger(ctx, "hour"),
                                                 IntegerArgumentType.getInteger(ctx, "minute")))))))
+                .then(Commands.literal("deaths").executes(ctx -> deaths(ctx, null))
+                        .then(Commands.literal("on").executes(ctx -> deaths(ctx, true)))
+                        .then(Commands.literal("off").executes(ctx -> deaths(ctx, false))))
                 .then(Commands.literal("villagers")
                         .then(Commands.literal("add").then(Commands.argument("count", IntegerArgumentType.integer(1, 1000))
                                 .executes(ctx -> addVillagers(ctx, IntegerArgumentType.getInteger(ctx, "count")))))
@@ -608,6 +611,18 @@ public final class ConcordCommands {
     }
 
     /** Makes a villager's child due now: it's born on the settlement's next pass, whatever the food or their rest. */
+    /** Whether villagers die, set for the whole world (null: only asked). */
+    private static int deaths(CommandContext<CommandSourceStack> ctx, Boolean on) {
+        CommandSourceStack src = ctx.getSource();
+        ConcordData data = ConcordData.get(src.getServer());
+        if (on != null && on == data.deathsOff()) {
+            data.setDeathsOff(!on);
+            if (on) dev.concord.settlement.Births.reprieve(src.getServer(), data);
+        }
+        src.sendSuccess(() -> Component.translatable("concord.command.deaths." + (data.deathsOff() ? "off" : "on")), on != null);
+        return data.deathsOff() ? 0 : 1;
+    }
+
     private static int forceBirth(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         CommandSourceStack src = ctx.getSource();
         Optional<Colony> c = colony(src, null);

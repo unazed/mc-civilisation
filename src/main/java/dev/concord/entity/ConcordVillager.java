@@ -450,6 +450,7 @@ public class ConcordVillager extends PathfinderMob implements dev.concord.settle
     /** Death ends the villager, not just the body. */
     @Override
     public void die(DamageSource source) {
+        if (level() instanceof ServerLevel sl && recordId != null && Villagers.spared(sl, recordId, this, source)) return;
         if (level() instanceof ServerLevel && !carried.isEmpty()) {
             for (net.minecraft.world.item.ItemStack s : carried) spawnAtLocation(s);
             carried.clear();

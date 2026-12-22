@@ -313,6 +313,18 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Nobody in the world dies, of old age or anything else but /kill (an operator's switch: /concord deaths off). */
+    private boolean deathsOff;
+
+    public boolean deathsOff() {
+        return deathsOff;
+    }
+
+    public void setDeathsOff(boolean off) {
+        deathsOff = off;
+        setDirty();
+    }
+
     /** Sets when a villager's age counts from and how long they live (ticks). */
     public void setAge(VillagerRecord v, long birthday, long lifespan) {
         v.setAge(birthday, lifespan);
@@ -1613,6 +1625,7 @@ public final class ConcordData extends SavedData {
         }
         tag.put("filters", fl);
         tag.putBoolean("filtersChosen", true);
+        tag.putBoolean("deathsOff", deathsOff);
         tag.put("cropMix", cm);
         tag.put("links", ll);
         tag.put("linkDraws", dl);
@@ -1679,6 +1692,7 @@ public final class ConcordData extends SavedData {
     /** Reads a save (public for the game tests' round trip, DataTests). */
     public static ConcordData load(CompoundTag tag, HolderLookup.Provider registries) {
         ConcordData data = new ConcordData();
+        data.deathsOff = tag.getBoolean("deathsOff");
         for (Tag t : tag.getList("colonies", Tag.TAG_COMPOUND)) {
             Colony c = Colony.load((CompoundTag) t);
             data.colonies.put(c.id(), c);

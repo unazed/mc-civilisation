@@ -130,7 +130,17 @@ public final class Births {
                 data.setAge(v, birthday, life);
                 if (Villagers.surname(v.name()).isEmpty()) data.renameVillager(v, v.name() + " " + Villagers.surnameFor(v.id()));
             }
-            if (mean > 0 && now - v.birthday() >= v.lifespan()) Villagers.oldAge(level, data, s, v);
+            if (mean > 0 && !data.deathsOff() && now - v.birthday() >= v.lifespan()) Villagers.oldAge(level, data, s, v);
+        }
+    }
+
+    /** Deaths are back on: whoever outlived their lifespan meanwhile gets a few days more, each their own, so they don't all go at once. */
+    public static void reprieve(net.minecraft.server.MinecraftServer server, ConcordData data) {
+        long now = server.overworld().getGameTime();
+        double spread = Math.max(1, ConcordConfig.LIFESPAN_SPREAD.get());
+        for (Settlement s : data.allSettlements()) for (VillagerRecord v : data.villagersOf(s)) {
+            if (!v.aged() || now - v.birthday() < v.lifespan()) continue;
+            data.setAge(v, v.birthday(), now - v.birthday() + days(1 + 2 * spread * server.overworld().random.nextDouble()));
         }
     }
 
