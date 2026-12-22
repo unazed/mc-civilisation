@@ -97,6 +97,9 @@ public final class TickSchedule {
     /** The journal's tasks: each player's open entries looked at (held, researched, a structure standing near them). */
     public static final Cadence JOURNAL = Cadence.of(40, 23);
 
+    /** The weather to come goes to players whose client draws its own sky (the visuals addon). */
+    public static final Cadence FORECAST = Cadence.of(100, 37);
+
     // ---- the steps, in order ----
 
     private record Step(String name, Cadence when, Consumer<ServerLevel> run) {
@@ -116,7 +119,8 @@ public final class TickSchedule {
             new Step("condensers", EVERY_TICK, dev.concord.steam.Condensers::step),
             new Step("power", EVERY_TICK, dev.concord.power.Power::tick),
             new Step("soil view", SOIL_VIEW, dev.concord.settlement.Soils::view),
-            new Step("journals", JOURNAL, dev.concord.settlement.Journals::step));
+            new Step("journals", JOURNAL, dev.concord.settlement.Journals::step),
+            new Step("forecast", FORECAST, dev.concord.network.SkyPayload::send));
 
     public static void register(IEventBus bus) {
         bus.addListener(LevelTickEvent.Post.class, e -> {

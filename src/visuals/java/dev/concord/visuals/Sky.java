@@ -13,6 +13,8 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Camera;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
@@ -58,6 +60,10 @@ final class Sky {
     private static final float SCALE = 1 / 3f;
     /** How far the world's light under the sky takes the sky's colour. */
     private static final float TINT = 0.7f;
+    /** How dark a cloud's shade on the land is at its deepest. */
+    private static final float SHADE = 0.3f;
+    /** How fast what eats at the clouds changes (of its noise's own length, a tick): they billow and thin. */
+    private static final double MORPH = 0.0012;
     // How edges, tones and the sky's bands dither into each other.
     private static final float SOFT = 1, BLEND = 0.75f, BANDS = 2, SKY_DITHER = 1, SKY_DOT = 1, STREAK = 0.5f;
     /** Blocks a tick the clouds drift (east). */
@@ -93,6 +99,7 @@ final class Sky {
             });
         } catch (IOException ex) {
             shader = mapShader = null;   // then vanilla draws its own sky
+            com.mojang.logging.LogUtils.getLogger().error("Concord Visuals: the sky's shaders didn't load", ex);
         }
     }
 
@@ -110,6 +117,17 @@ final class Sky {
             public boolean renderClouds(ClientLevel level, int ticks, float partialTick, com.mojang.blaze3d.vertex.PoseStack poseStack,
                                         double camX, double camY, double camZ, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
                 return on();
+            }
+
+            @Override
+            public boolean renderSnowAndRain(ClientLevel level, int ticks, float partialTick, net.minecraft.client.renderer.LightTexture lightTexture,
+                                             double camX, double camY, double camZ) {
+                return on() && rainHeld();
+            }
+
+            @Override
+            public boolean tickRain(ClientLevel level, int ticks, Camera camera) {
+                return on() && rainHeld();
             }
 
             /** The land takes a little of the sky's colour: the more a place is lit by the sky and the less by a lamp. */
@@ -159,8 +177,57 @@ final class Sky {
                 || camera.getEntity() instanceof LivingEntity l && (l.hasEffect(MobEffects.BLINDNESS) || l.hasEffect(MobEffects.DARKNESS));
     }
 
-    /** The sky as it is this moment. */
-    private record Now(SkyLook.Colours colours, Vector3f sun, float sunEl, float amount, float high, float rain) {
+    /**
+     * The sky as it is this moment. Cloud has one amount west of the front and another east of it; the front's
+     * place is east to west from the eye (the sketch's lengths). Gloom: how overcast it is overhead (0 to 1).
+     */
+    private record Now(SkyLook.Colours colours, Vector3f sun, float sunEl, float haze, float west, float east, float front, float high, float gloom) {
+    }
+
+    // The weather. Cloud comes in from the west as a front before rain (the server says when it's due:
+    // ClientSky) and clears the same way after; with no warning (/weather rain) it comes in fast.
+    /**
+     * Ticks a front takes to cross the sky (it's overhead halfway): with the server's warning, and with none.
+     * With none the rain's already falling by the game's reckoning, so it isn't drawn or heard until the cloud's
+     * overhead ({@link #rainHeld}).
+     */
+    private static final double LEAD = 6000, QUICK = 1200;
+    /** How far off the front starts and ends, past where clouds are drawn. */
+    private static final float FRONT_FAR = 16000;
+    /** How far the front's gone over (0 not come, 1 gone right over), which way it's going, and when that was worked out. */
+    private static double overcast, weatherAt = -1;
+    private static boolean thickening = true;
+
+    /** The front hasn't reached the eye yet: no rain's drawn or heard, though the game has it raining. */
+    private static boolean rainHeld() {
+        return thickening && Mth.clamp((float) (-FRONT_FAR + 2 * FRONT_FAR * overcast + 3000) / 6000, 0, 1) < 0.6f;
+    }
+
+    private static void weather(ClientLevel level, double time) {
+        double dt = weatherAt < 0 || time < weatherAt ? 0 : Math.min(time - weatherAt, 200);
+        if (time < weatherAt) overcast = 0;   // another world
+        weatherAt = time;
+        long rainAt = dev.concord.client.ClientSky.rainAt();
+        boolean wet = level.getRainLevel(1) > 0;
+        double coming = rainAt >= 0 ? Mth.clamp(1 - (rainAt - time) / LEAD, 0, 1) : 0;
+        if (wet) {
+            if (!thickening) overcast = 1 - overcast;   // the clearing front gives way to this one
+            thickening = true;
+            overcast = Math.min(1, overcast + dt / QUICK);
+        } else if (coming > 0) {
+            if (!thickening) overcast = 0;
+            thickening = true;
+            overcast = Math.max(overcast, coming);
+        } else if (thickening && overcast > 0) {
+            thickening = false;   // the rain's over (or never came): what's overhead clears from the west
+            overcast = 1 - overcast;
+        } else if (!thickening) {
+            overcast = Math.min(1, overcast + dt / LEAD);
+            if (overcast >= 1) {
+                thickening = true;
+                overcast = 0;
+            }
+        }
     }
 
     private static Now now(ClientLevel level, float partial) {
@@ -172,13 +239,17 @@ final class Sky {
         float f = (float) (halves - nth), ease = Mth.clamp((f - 0.25f) / 0.5f, 0, 1);
         ease = ease * ease * (3 - 2 * ease);
         SkyLook.Roll a = SkyLook.roll(nth), b = SkyLook.roll(nth + 1);
-        float rain = level.getRainLevel(partial);
+        weather(level, level.getGameTime() + (double) partial);
+        float front = (float) (-FRONT_FAR + 2 * FRONT_FAR * overcast);
+        float passed = Mth.clamp((front + 3000) / 6000, 0, 1);
+        float rain = thickening ? passed : 1 - passed;
         // The sun goes round from east (+x) over the top to west.
         float angle = level.getSunAngle(partial);
         Vector3f sun = new Vector3f(-Mth.sin(angle), Mth.cos(angle), 0);
         float sunEl = (float) Math.toDegrees(Math.asin(Mth.clamp(sun.y, -1, 1)));
-        SkyLook.Colours colours = SkyLook.colours(sunEl, Mth.lerp(ease, a.haze(), b.haze()), f < 0.5f ? a : b, rain);
-        return new Now(colours, sun, sunEl, Mth.lerp(rain, Mth.lerp(ease, a.amount(), b.amount()), RAIN_CLOUD),
+        float haze = Mth.lerp(ease, a.haze(), b.haze()), amount = Mth.lerp(ease, a.amount(), b.amount());
+        SkyLook.Colours colours = SkyLook.colours(sunEl, haze, f < 0.5f ? a : b, rain);
+        return new Now(colours, sun, sunEl, haze, thickening ? RAIN_CLOUD : amount, thickening ? amount : RAIN_CLOUD, front,
                 Mth.lerp(ease, a.high(), b.high()), rain);
     }
 
@@ -208,7 +279,7 @@ final class Sky {
         if (over) {
             RenderSystem.disableDepthTest();
             RenderSystem.enableBlend();
-            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                     GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
         } else {
             RenderSystem.enableDepthTest();
@@ -247,14 +318,30 @@ final class Sky {
         int seed = place("uSeed"), steps = place("uSteps");
         if (seed >= 0) GL20.glUniform1i(seed, SEED);
         if (steps >= 0) GL20.glUniform1i(steps, VisualsConfig.SKY_REACH.get());
-        set("uAmount", now.amount);
+        double time = level.getGameTime() + (double) partial;
+        float stars = Mth.clamp((-6 - now.sunEl) / 6f, 0, 1) * (1 - now.gloom);
+        set("uAmountW", now.west);
+        set("uAmountE", now.east);
+        set("uFrontX", (float) eye.x / SCALE + now.front);
+        set("uMorph", (float) (time * MORPH % 65536.0));
+        set("uScale", SCALE);
+        // Shade from the clouds by day, where the eye's under the sky; rays from a low sun.
+        set("uShade", SHADE * Mth.clamp((now.sunEl - 6) / 12f, 0, 1) * (1 - now.gloom)
+                * level.getBrightness(LightLayer.SKY, BlockPos.containing(eye)) / 15f);
+        set("uRays", Mth.clamp((24 - now.sunEl) / 10f, 0, 1) * Mth.clamp((now.sunEl - 1) / 3f, 0, 1) * (1 - now.gloom));
+        set("uTime", (float) (time % 24000.0 / 20));
+        int phase = level.getMoonPhase();
+        set("uMoon", Mth.cos(phase * Mth.PI / 4), phase > 4 ? 1 : 0);
+        set("uHalo", phase == 4 ? 0 : stars * Mth.clamp((now.haze - 0.5f) / 0.25f, 0, 1));
+        set("uFlash", level.getSkyFlashTime() > 0 ? 1 : 0);
+        shoot(time, stars);
         set("uSize", SIZE);
         set("uPuff", PUFF);
         set("uBase", BASE);
         set("uCell", CELL);
         set("uDrift", drift);
         set("uDither", 1);
-        set("uHigh", now.high * (1 - now.rain));
+        set("uHigh", now.high * (1 - now.gloom));
         set("uLumps", LUMPS);
         set("uSoft", SOFT);
         set("uBlend", BLEND);
@@ -263,8 +350,8 @@ final class Sky {
         set("uSkyDither", SKY_DITHER);
         set("uSkyDot", SKY_DOT);
         set("uPixel", VisualsConfig.SKY_PIXEL.get());
-        set("uStars", Mth.clamp((-6 - now.sunEl) / 6f, 0, 1) * (1 - now.rain));
-        set("uSunShow", now.rain < 0.5f ? 1 : 0);
+        set("uStars", stars);
+        set("uSunShow", now.gloom < 0.5f ? 1 : 0);
         float angle = level.getSunAngle(partial);
         set("uTurn", Mth.cos(angle), Mth.sin(angle));
         ramp("SKY", now.colours.sky());
@@ -272,7 +359,7 @@ final class Sky {
         ramp("FAR", now.colours.far());
         ramp("HIGHC", now.colours.high());
         ramp("uSunCol", now.colours.sun());
-        set("uMoonCol", 0.86f * (1 - 0.5f * now.rain), 0.89f * (1 - 0.5f * now.rain), 0.94f * (1 - 0.5f * now.rain));
+        set("uMoonCol", 0.86f * (1 - 0.5f * now.gloom), 0.89f * (1 - 0.5f * now.gloom), 0.94f * (1 - 0.5f * now.gloom));
         set("uStarCol", 0.80f, 0.84f, 0.95f);
         BufferUploader.draw(q.buildOrThrow());
         GlStateManager._activeTexture(unit);
@@ -282,6 +369,31 @@ final class Sky {
         RenderSystem.enableDepthTest();
         RenderSystem.defaultBlendFunc();
         if (over) RenderSystem.disableBlend();
+    }
+
+    /**
+     * A shooting star now and then on a starry night: in some of the quarter minutes, one that lasts under a
+     * second, from a place and along a way that quarter minute's number picks.
+     */
+    private static void shoot(double time, float stars) {
+        long slot = (long) Math.floor(time / 300);
+        float into = (float) (time - slot * 300) / 14f;
+        long h = slot * 0x9E3779B97F4A7C15L;
+        h ^= h >>> 29;
+        if (stars < 0.5f || into >= 1 || (h & 7) > 1) {
+            set("uShoot", 0);
+            return;
+        }
+        float bearing = (h >>> 8 & 1023) / 1023f * Mth.TWO_PI, up = (float) Math.toRadians(25 + (h >>> 20 & 255) / 255f * 40);
+        Vector3f from = aim(bearing, up), to = aim(bearing + 0.3f, up - 0.12f);
+        Vector3f head = new Vector3f(from).lerp(to, into).normalize(), tail = new Vector3f(from).lerp(to, Math.max(0, into - 0.35f)).normalize();
+        set("uShoot", 1);
+        set("uShootA", tail.x, tail.y, tail.z);
+        set("uShootB", head.x, head.y, head.z);
+    }
+
+    private static Vector3f aim(float bearing, float up) {
+        return new Vector3f(Mth.sin(bearing) * Mth.cos(up), Mth.sin(up), Mth.cos(bearing) * Mth.cos(up));
     }
 
     /** Draws the map of where cloud is, if there's none yet or the eye (this cell, drift counted) has gone far from its middle. */

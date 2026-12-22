@@ -408,6 +408,9 @@ public final class ConcordNetwork {
         registrar.playToClient(PlumesPayload.TYPE, PlumesPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientPlumes.set(payload)));
 
+        registrar.playToClient(SkyPayload.TYPE, SkyPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientSky.set(payload)));
+
         registrar.playToClient(FlueViewPayload.TYPE, FlueViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.setFlues(payload)));
 

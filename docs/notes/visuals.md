@@ -108,7 +108,21 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   and midnight, when it doesn't show. It follows nothing in the simulation on purpose: quiet variety.
 - Looking through them: `/sky` says what the sunrise or sunset showing rolled; `/sky next`, `/sky back` and
   `/sky roll <number>` show another's (this client only, until it's closed), `/sky reset` the day's own.
-- Rain greys and dims the ramps, thickens the cloud and hides the sun, stars and streaks (a first guess).
+- Weather arrives. Cloud has one amount west of a front and another east of it (`uAmountW`, `uAmountE`,
+  `uFrontX`); before rain the front comes in from the west with thick cloud behind it, over 6000 ticks,
+  overhead halfway, and after rain a clearing one crosses the same way. A client's only told of rain once
+  it's falling, so the core sends the addon how long until it starts (`SkyPayload`, every 100 ticks:
+  TickSchedule's forecast step; `client/ClientSky`); with no warning (`/weather rain`) it crosses in 1200,
+  and the rain isn't drawn or heard until the cloud's overhead (`renderSnowAndRain`, `tickRain`), though the game has it raining.
+  How far the front's gone over the eye (`gloom`) greys and dims the ramps and hides the sun, stars and streaks.
+- Clouds shade the land: in the second pass every pixel of land asks the map how much cloud lies between it
+  and the sun, and is darkened by up to `SHADE` (0.3): by day only, less under a low sun, none under
+  overcast, and by the sky light where the eye is (none in a cave; a room dims as a cloud passes).
+- They change shape: the noise that eats at them moves through itself slowly (`MORPH`). The high streaks
+  drift their own way, faster.
+- Small things: rays in a fan round a low sun that's partly behind cloud (three samples toward it; a
+  dither of the sun's colour, not worked out from the gaps); stars twinkle; a shooting star in some quarter
+  minutes; the moon by its phase, with a ring on a hazy night; lightning's flash lights the clouds.
 - Far land fades into the sky behind it. The fog's colour is the sky's horizon the way the eye's turned
   (`ViewportEvent.ComputeFogColor`), but that's one colour for the whole screen and the horizon isn't (pale
   toward the sun, dark away): land faded to it stood out flat against the sky. So the sky's drawn a second
@@ -116,8 +130,8 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
   scene's depth says it is. (Under Fabulous the translucent layers are put on afterwards, and aren't covered.)
 - The sketch all of this was settled in is a web page with dials (kept outside the repo); the numbers at the
   top of `Sky` are its dials.
-- Not done: the moon's phases, the dark under the horizon when below sea level, lightning's flash,
-  clouds from the weather.
+- Not done: the dark under the horizon when below sea level, clouds from the weather model (humidity,
+  wind), shade and far-land fading under Iris and Distant Horizons (both untried with the sky).
 
 ## Still to come
 

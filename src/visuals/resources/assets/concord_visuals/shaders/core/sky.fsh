@@ -11,7 +11,10 @@ uniform vec3 uEye;
 uniform vec3 uSun;
 uniform float uSunEl;
 uniform int uSeed, uSteps;
-uniform float uAmount, uSize, uPuff, uBase, uCell, uDrift, uDither, uHigh, uLumps, uSoft, uBlend, uBands, uStreak, uSkyDither, uSkyDot;
+uniform float uAmountW, uAmountE, uFrontX, uMorph, uScale, uShade, uRays, uTime, uHalo, uShoot, uFlash;
+uniform vec2 uMoon;
+uniform vec3 uShootA, uShootB;
+uniform float uSize, uPuff, uBase, uCell, uDrift, uDither, uHigh, uLumps, uSoft, uBlend, uBands, uStreak, uSkyDither, uSkyDot;
 uniform float uPixel, uStars, uSunShow;
 uniform vec2 uTurn;
 uniform sampler2D MapSampler;
@@ -62,8 +65,29 @@ float noise3(vec3 p, int s) {
 // How much cloud at a place. One map says where cloud is and how tall (thickest in the middle of a cloud); inside
 // that, a cloud is full at its heart and eaten away toward its outside by a noise in all three directions, more
 // with height: so it has lumps on its sides and top, and a flattish base.
+// How much cloud there is at a place east to west: a front (cloud coming in before rain, or clearing after it)
+// has one amount to its west and another to its east.
+float amountAt(float x) { return mix(uAmountW, uAmountE, smoothstep(-900., 900., x - uFrontX)); }
+
+// How far inside cloud a cell of the map is (0 outside, 1 well in).
+float insideAt(ivec2 c, float amount) {
+  vec4 m = texelFetch(MapSampler, c & 1023, 0);
+  return clamp((m.r + m.g / 255. - (1. - amount - .12 * (m.b - .5) * 2.)) / .2, 0., 1.);
+}
+// The same at any place, smoothly between cells: what shades the ground.
+float cloudOver(vec2 xz) {
+  float amount = amountAt(xz.x);
+  vec2 g = vec2(xz.x + uDrift, xz.y) / uCell - .5;
+  ivec2 c = ivec2(floor(g));
+  vec2 f = fract(g);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(insideAt(c, amount), insideAt(c + ivec2(1, 0), amount), f.x),
+             mix(insideAt(c + ivec2(0, 1), amount), insideAt(c + ivec2(1, 1), amount), f.x), f.y);
+}
+
 float gUp;  // how far up its cloud the last full place asked about was (0 its base, 1 its top)
 float density(vec3 p, float sc) {
+  float amount = amountAt(p.x);
   p.x += uDrift;
   vec3 cs = vec3(uCell, uCell * .5, uCell) * sc;
   p = (floor(p / cs) + .5) * cs;
@@ -72,7 +96,7 @@ float density(vec3 p, float sc) {
   // Where cloud is, how much more or less of it there is round here, and how tall: read from the map (sky_map),
   // one texel to a cell, wrapped. Working the noise out here, for every cell of every ray, was most of the cost.
   vec4 m = texelFetch(MapSampler, ivec2(floor(p.xz / uCell)) & 1023, 0);
-  float thr = 1. - uAmount - .12 * (m.b - .5) * 2.;
+  float thr = 1. - amount - .12 * (m.b - .5) * 2.;
   float inside = (m.r + m.g / 255. - thr) / .2;
   if (inside <= 0.) return 0.;
   float tall = uPuff * sqrt(clamp(inside, 0., 1.)) * (.45 + .55 * m.a);
@@ -80,7 +104,8 @@ float density(vec3 p, float sc) {
   if (f >= 1.) return 0.;
   gUp = f;
   float heart = clamp(inside, 0., 1.) * (1. - f * f) * smoothstep(0., .06, f + .03);
-  vec3 e = vec3(p.x, p.y * 1.4, p.z) / (.16 * sz);
+  // What eats it changes slowly: a cloud billows and thins as it goes.
+  vec3 e = vec3(p.x, p.y * 1.4, p.z) / (.16 * sz) + vec3(0., -uMorph, .6 * uMorph);
   float eaten = .65 * noise3(e, 40) + .35 * noise3(e * 2.3, 41);
   return smoothstep(.0, mix(.12, .5, uSoft), heart - (.35 + .55 * f) * eaten * uLumps);
 }
@@ -88,7 +113,7 @@ float density(vec3 p, float sc) {
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy / uPixel);
   float b4 = mix(.5, bayer(px), uDither), b8 = mix(.5, bayer8(px), uDither), bc = mix(.5, bayer(px / 2), uDither);
-  float cover = 1.;
+  float cover = 1., shade = 0.;
   if (uOver > .5) {
     vec2 uv = gl_FragCoord.xy / uScreen;
     float depth = texture(DepthSampler, uv).r;
@@ -97,7 +122,16 @@ void main() {
     vec3 rel = transpose(mat3(ModelViewMat)) * (v.xyz / v.w);
     // The game's own fog: by how far off, across or up and down, whichever's more.
     cover = smoothstep(uFog.x, uFog.y, max(length(rel.xz), abs(rel.y)));
-    if (cover <= 0.) discard;
+    // And the clouds' shade on the land: whatever cloud lies between a place and the sun.
+    if (uShade > 0.) {
+      vec3 at = uEye + rel / uScale;
+      if (at.y < uBase) shade = uShade * smoothstep(0., .7, cloudOver(at.xz + uSun.xz * ((uBase + .25 * uPuff - at.y) / uSun.y)));
+    }
+    if (cover <= 0.) {
+      if (shade <= 0.) discard;
+      fragColor = vec4(0., 0., 0., shade);
+      return;
+    }
   }
   vec3 d = normalize(vDir);
   vec3 sun = uSun;
@@ -115,6 +149,20 @@ void main() {
   float skyDots = mix(.5, bayer(px / int(uSkyDot)), uDither);
   float sub = clamp(floor(fract(sx) * uBands + .5 + (skyDots - .5) * uSkyDither), 0., uBands) / uBands;
   vec3 col = mix(SKY[si], SKY[min(si + 1, 6)], sub);
+  col = mix(col, vec3(.82, .85, .95), .3 * uFlash);
+
+  // Rays from a low sun that's partly behind cloud: a fan of faint streaks round it, each only a dither.
+  if (uRays > 0. && sun.y > .02 && d.y > -.02) {
+    float ang = acos(clamp(toward, -1., 1.));
+    float fall = smoothstep(radians(42.), radians(9.), ang) * smoothstep(radians(1.7), radians(5.), ang);
+    if (fall > 0.) {
+      float hid = 0.;
+      for (int i = 0; i < 3; i++) hid += density(uEye + sun * ((uBase + (.2 + .3 * float(i)) * uPuff - uEye.y) / sun.y), 1.);
+      vec2 fan = normalize(vec2(dot(d, cross(sun, vec3(0., 0., 1.))), d.z) + 1e-5);
+      float n = .6 * noise(fan * 5. + vec2(uMorph * .2, 0.), 70) + .4 * noise(fan * 13., 71);
+      if (smoothstep(.5, .7, n) * fall * uRays * smoothstep(.05, .5, hid) * .7 > b8) col = mix(col, uSunCol, .3);
+    }
+  }
 
   // Stars: one to a small square of sky here and there, turning with the sky, some of them only a dither.
   if (uStars > 0. && d.y > 0.) {
@@ -124,13 +172,19 @@ void main() {
     vec3 q = floor(s / m * 220.);
     ivec3 c = a.x >= m ? ivec3(s.x > 0. ? 999 : -999, q.y, q.z) : a.y >= m ? ivec3(q.x, s.y > 0. ? 999 : -999, q.z) : ivec3(q.x, q.y, s.z > 0. ? 999 : -999);
     float h = h3(c, 90);
-    if (h > .9974 && uStars * smoothstep(0., .12, d.y) * (.45 + .55 * fract(h * 977.)) > b8 * .8) col = uStarCol;
+    if (h > .9974 && uStars * smoothstep(0., .12, d.y) * (.45 + .55 * fract(h * 977.)) * (.72 + .28 * sin(uTime * (2. + 3. * fract(h * 131.)) + h * 6283.)) > b8 * .8) col = uStarCol;
+  }
+  // A shooting star: a short streak, bright at its head.
+  if (uShoot > 0. && d.y > 0.) {
+    vec3 ab = uShootB - uShootA;
+    float along = clamp(dot(d - uShootA, ab) / max(dot(ab, ab), 1e-8), 0., 1.);
+    if (length(d - (uShootA + ab * along)) < .0016 && along * uShoot > b8 * .9) col = uStarCol;
   }
 
   // Thin high cloud, only ever a dither.
   if (d.y > .02 && uEye.y < 2400.) {
     float th = (2400. - uEye.y) / d.y;
-    vec2 hp = uEye.xz + d.xz * th + vec2(uDrift * 2., 0.);
+    vec2 hp = uEye.xz + d.xz * th + vec2(uDrift * 1.3, uDrift * .9);
     float streak = fbm(vec2(hp.x / 5200., hp.y / 1300.), 40, 4);
     float gaps = .6 * fbm(hp / 1500., 41, 3) + .4 * fbm(hp / 420., 42, 2);
     float a = clamp((streak - .9 * (gaps - .5) - .56) / .16, 0., 1.) * clamp(1. - th / 60000., 0., 1.) * uHigh;
@@ -140,7 +194,16 @@ void main() {
   }
   // Neither shows under the horizon (past the edge of the land there's sky down there too).
   if (toward > cos(radians(1.7)) && uSunShow > .5 && d.y > 0.) col = uSunCol;
-  if (-toward > cos(radians(1.5)) && uSunEl < 0. && d.y > 0.) col = uMoonCol;
+  if (uSunEl < 0. && d.y > 0.) {
+    // The moon by its phase: the lit part ends at an ellipse across the disc.
+    vec2 mp = vec2(dot(d, cross(sun, vec3(0., 0., 1.))), d.z) / sin(radians(1.5));
+    if (-toward > 0. && dot(mp, mp) < 1.) {
+      float edge = uMoon.x * sqrt(1. - mp.y * mp.y);
+      col = (uMoon.y < .5 ? mp.x <= edge : mp.x >= -edge) ? uMoonCol : mix(col, uMoonCol, .08);
+    }
+    // On a hazy night, a ring round it.
+    if (uHalo > 0. && abs(acos(clamp(-toward, -1., 1.)) - radians(9.)) < radians(.45) && uHalo * .45 > b8) col = mix(col, uMoonCol, .3);
+  }
 
   // The clouds: real blocks. The ray is walked from one cell of the grid to the next until it meets a full one;
   // which face it came in by says how that block is lit. Far off, the cells walked double in size.
@@ -188,7 +251,7 @@ void main() {
         vec3 flat_ = normalize(vec3(sun.x, mix(.35, -.55, under), sun.z));
         // Mostly where in its cloud a block is (dull at the base, bright at the top) and whether the sun reaches it;
         // which way a face points only nudges it, so a lit side isn't one flat slab of the brightest tone.
-        float l = .16 + .26 * upIn + .34 * sunlit * (.55 + .45 * upIn) + .14 * sunlit * max(dot(n, flat_), 0.) + .05 * n.y * (1. - 2. * under);
+        float l = .3 * uFlash + .16 + .26 * upIn + .34 * sunlit * (.55 + .45 * upIn) + .14 * sunlit * max(dot(n, flat_), 0.) + .05 * n.y * (1. - 2. * under);
         int tone = int(clamp(floor(clamp(l, 0., .999) * 6. + .5 + (bc - .5) * uBlend), 0., 6.));
         col = clamp((t - 1500.) / 6500., 0., 1.) > b8 ? FAR[tone] : CLOUD[tone];
         break;
@@ -199,5 +262,6 @@ void main() {
       if (t > t1) break;
     }
   }
-  fragColor = vec4(col, cover);
+  // Over the land: the sky by the fog, and under it the land darkened by the shade (colour times alpha already).
+  fragColor = uOver > .5 ? vec4(col * cover, 1. - (1. - shade) * (1. - cover)) : vec4(col, 1.);
 }
