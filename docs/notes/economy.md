@@ -47,9 +47,9 @@
 - Day closes are staggered by id (colonies in the first 100 ticks, settlements the next 200).
 - Economy reads stock through a 10 s cache (`Economy.stock`): never scan stockpiles on a hot path.
 - The admin snapshot is built for the page that's open (`sim/AdminPages`). Every settlement comes
-  in brief (all the sidebar, Overview, Summary, Jobs, Market, Policies and Timetables read); only
+  in brief (all the sidebar, Overview, Summary, Jobs, Policies and Timetables read); only
   the open page's own settlement gets its costly section: People each villager's work (farm,
-  workshop or mine, walks, what they're doing), Wages the wages, Buildings and Logistics the
+  workshop or mine, walks, what they're doing), Economy the wages, Buildings and Logistics the
   structures. Structure names ride in the colony part, as every page names workplaces. The client
   says the page in its once-a-second `RequestAdminPayload` and on moving; the server remembers it
   per player for the snapshots it sends after a button press. Moving to a page the data doesn't
@@ -57,7 +57,7 @@
   another section: add it to `AdminPages` (and `ColonyTests` checks the brief agrees on every page).
 - Market history is fetched on demand (`MarketRequestPayload`), never pushed in the snapshot.
   Every sitting adds its servings to its clock hour (`SettlementEcon.meals`, a saved two-week
-  ring); the Market page's Meals toggle draws them as `Chart.Marker`s.
+  ring); the Economy page's Prices tab's Meals toggle draws them as `Chart.Marker`s.
 
 ## Births (`BirthModule`, `Births`)
 

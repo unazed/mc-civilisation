@@ -7,8 +7,8 @@ import java.util.UUID;
 /**
  * Which parts of the admin snapshot a page of the admin menu needs beyond what every page gets.
  * A page's path is "colony/overview", "colony/research", "colony/timetables", or a settlement's id
- * then "/" and its page ("people", "wages", ...). Every snapshot carries every settlement in brief
- * (enough for the sidebar, the Overview and the settlement's Summary, Jobs, Market and Policies);
+ * then "/" and its page ("people", "economy", ...). Every snapshot carries every settlement in brief
+ * (enough for the sidebar, the Overview and the settlement's Summary, Jobs and Policies);
  * the costly sections are built only for the one settlement whose page is open.
  */
 public final class AdminPages {
@@ -18,7 +18,7 @@ public final class AdminPages {
     public enum Section {
         /** Each villager's work in full: their farm, workshop or mine, their walks, what they're doing (People). */
         WORK,
-        /** The wages by profession (Wages). */
+        /** The wages by profession (Economy). */
         WAGES,
         /** Buildings, links, exports, nodes and shared rooms (Buildings, Logistics). */
         STRUCTURES
@@ -47,7 +47,7 @@ public final class AdminPages {
         }
         Set<Section> need = switch (path.substring(slash + 1)) {
             case "people" -> EnumSet.of(Section.WORK);
-            case "wages" -> EnumSet.of(Section.WAGES);
+            case "economy" -> EnumSet.of(Section.WAGES);
             case "buildings", "logistics" -> EnumSet.of(Section.STRUCTURES);
             default -> EnumSet.noneOf(Section.class);
         };

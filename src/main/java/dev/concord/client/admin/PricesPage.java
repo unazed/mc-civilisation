@@ -27,11 +27,11 @@ import java.util.function.Supplier;
 import static dev.concord.client.admin.Admin.*;
 
 /**
- * A settlement's market history for one commodity: hourly for the last week, daily before that.
+ * A settlement's market history for one commodity (a tab of {@link EconomyPage}): hourly for the last week, daily before that.
  * Tick statistics to show; they're drawn in stacked panes by unit (hours, scarcity, days, items)
  * on one zoomable time axis. The history is asked for when the page needs it, never pushed.
  */
-public final class MarketPage implements Page {
+public final class PricesPage implements Page {
     private static final long REFRESH_MS = 10_000, RETRY_MS = 1_000;
     private static final int BOX = 7;
 
@@ -50,7 +50,7 @@ public final class MarketPage implements Page {
             new Stat(History.LABOUR, "labour", 0xFFC090FF, v -> num(v) + " h", true, HOURS));
 
     private static final List<DoubleFunction<String>> AXES = List.of(
-            v -> num(v) + " h", v -> "×" + num(v), v -> num(v) + " d", MarketPage::num);
+            v -> num(v) + " h", v -> "×" + num(v), v -> num(v) + " d", PricesPage::num);
 
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
@@ -63,7 +63,7 @@ public final class MarketPage implements Page {
     private final List<Rect> zooms = new ArrayList<>();
     private static final double[] ZOOMS = {Double.MAX_VALUE, 168, 24};
 
-    public MarketPage(Supplier<AdminSnapshotPayload> data, UUID id) {
+    public PricesPage(Supplier<AdminSnapshotPayload> data, UUID id) {
         this.data = data;
         this.id = id;
     }
@@ -165,12 +165,11 @@ public final class MarketPage implements Page {
         if (s == null) return;
         request();
         var font = ui.font();
-        g.drawString(font, name(s), a.x(), a.y(), GOLD);
         pick = null;
         toggles.clear();
         zooms.clear();
         MarketPayload m = view();
-        int y = a.y() + ROW + 6;
+        int y = a.y();
         if (m == null || m.item().isEmpty()) {
             Page.wrapped(g, font, Component.translatable(m == null ? "concord.screen.market.loading" : "concord.screen.market.empty"),
                     a.x(), y, a.w(), GREY);
@@ -178,7 +177,7 @@ public final class MarketPage implements Page {
         }
         if (item.isEmpty()) item = m.item();
 
-        // Quick zooms, right of the title.
+        // Quick zooms, right of the commodity.
         int zx = a.right();
         String[] zl = {"all", "week", "day"};
         for (int i = zl.length - 1; i >= 0; i--) {
@@ -196,7 +195,8 @@ public final class MarketPage implements Page {
         int in = dev.concord.client.ui.Icon.line(g, ClientState.goodIcon(m.item()), a.x(), y);
         g.drawString(font, label, a.x() + in, y, LINK);
         pick = new Rect(a.x(), y - 1, in + font.width(label), 10);
-        int tx = a.x() + Math.max(110, pick.w() + 16);
+        y += ROW + 6;
+        int tx = a.x();
         for (Stat st : STATS) {
             boolean on = shown.contains(st.key());
             String nm = Component.translatable("concord.screen.market.stat." + st.key()).getString();

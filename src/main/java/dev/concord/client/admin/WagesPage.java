@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 import static dev.concord.client.admin.Admin.*;
 
 /**
- * A settlement's wages: per profession, its workers, the going wage, what's offered (being fed plus
+ * A settlement's wages (a tab of {@link EconomyPage}): per profession, its workers, the going wage, what's offered (being fed plus
  * the basket) and their pay factor, then the basket: an item and count a day per line, and "+ item".
  * All in labour-hours a day.
  */
@@ -96,8 +96,8 @@ public final class WagesPage implements Page {
             return Cell.dropdown(Component.translatable("concord.screen.admin.add_item").getString(), LINK, labels, -1,
                     i -> send(r.p().profession(), "add", r.options().get(i), -1, false));
         }
-        return Cell.dropdown(itemName(l.item()), l.wanted() ? WHITE : GREY, labels, r.options().indexOf(l.item()),
-                i -> send(r.p().profession(), "item", r.options().get(i), r.line(), false));
+        return Cell.before(dev.concord.client.ClientState.goodIcon(l.item()), Cell.dropdown(itemName(l.item()), l.wanted() ? WHITE : GREY, labels, r.options().indexOf(l.item()),
+                i -> send(r.p().profession(), "item", r.options().get(i), r.line(), false)));
     }
 
     private static List<Component> lineTip(Row r) {
@@ -124,18 +124,17 @@ public final class WagesPage implements Page {
     public void render(GuiGraphics g, UiContext ui, Rect a) {
         SettlementView s = settlement(data, id).orElse(null);
         if (s == null) return;
-        g.drawString(ui.font(), name(s), a.x(), a.y(), GOLD);
         table.setRows(rows(s));
-        table.render(g, ui, a.below(ROW + 6, 0));
+        table.render(g, ui, a);
     }
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
-        return table.click(ui, a.below(ROW + 6, 0), x, y, button);
+        return table.click(ui, a, x, y, button);
     }
 
     @Override
     public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
-        return table.scroll(a.below(ROW + 6, 0), x, y, amount);
+        return table.scroll(a, x, y, amount);
     }
 }

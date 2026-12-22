@@ -18,11 +18,11 @@ class AdminPagesTest {
     @Test
     void eachSettlementPageNeedsItsOwnSections() {
         assertEquals(new AdminPages.View(A, Set.of(Section.WORK)), AdminPages.of(A + "/people"));
-        assertEquals(new AdminPages.View(A, Set.of(Section.WAGES)), AdminPages.of(A + "/wages"));
+        assertEquals(new AdminPages.View(A, Set.of(Section.WAGES)), AdminPages.of(A + "/economy"));
         assertEquals(new AdminPages.View(B, Set.of(Section.STRUCTURES)), AdminPages.of(B + "/buildings"));
         assertEquals(new AdminPages.View(B, Set.of(Section.STRUCTURES)), AdminPages.of(B + "/logistics"));
         // The brief covers these.
-        for (String p : new String[]{"summary", "jobs", "market", "policies"}) assertEquals(AdminPages.View.BRIEF, AdminPages.of(A + "/" + p));
+        for (String p : new String[]{"summary", "jobs", "policies"}) assertEquals(AdminPages.View.BRIEF, AdminPages.of(A + "/" + p));
     }
 
     @Test
@@ -50,7 +50,7 @@ class AdminPagesTest {
         assertTrue(AdminPages.covers("", A + "/jobs"));
         assertTrue(AdminPages.covers(A + "/buildings", A + "/logistics"));
         assertFalse(AdminPages.covers("colony/overview", A + "/people"));
-        assertFalse(AdminPages.covers(A + "/people", A + "/wages"));
+        assertFalse(AdminPages.covers(A + "/people", A + "/economy"));
         assertFalse(AdminPages.covers(B + "/people", A + "/people"));
         assertFalse(AdminPages.covers(null, A + "/logistics"));
     }

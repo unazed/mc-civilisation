@@ -283,7 +283,7 @@ feature's finished, name its test for the owner to run there.
 
 ## Commands for testing (operators)
 
-- `/concord market clear [item]`: the Market page's history; the live economy is untouched.
+- `/concord market clear [item]`: the Prices tab's history; the live economy is untouched.
 - `/concord villager <name> birth` (their child is due now), `villager <name> fatigue`.
 - `/concord villagers add <count>`, `villagers reset`.
 - `/concord time set`, `/concord timetable add|clear`.

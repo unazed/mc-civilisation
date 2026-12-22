@@ -65,7 +65,7 @@ public final class ColonyTests {
         data.setStructureName(dim, s.townHall(), "Test hall");
         AdminSnapshotPayload.SettlementView brief = only(AdminSnapshotPayload.forPlayer(player, "colony/overview"), s);
         if (brief == null) return "the snapshot hasn't the settlement";
-        for (String page : new String[]{"people", "wages", "buildings", "logistics"}) {
+        for (String page : new String[]{"people", "economy", "buildings", "logistics"}) {
             AdminSnapshotPayload snap = AdminSnapshotPayload.forPlayer(player, s.id() + "/" + page);
             AdminSnapshotPayload.SettlementView full = only(snap, s);
             if (full == null) return "the " + page + " snapshot hasn't the settlement";

@@ -196,6 +196,36 @@ public interface Cell {
         };
     }
 
+    /** Another cell with an item's small icon before it: a click anywhere is the other's. */
+    static Cell before(net.minecraft.world.item.ItemStack icon, Cell cell) {
+        return new Cell() {
+            private Rect rest(Rect r) {
+                return r.rightOf(Icon.room(icon), 0);
+            }
+
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                Icon.line(g, icon, r.x() + 2, r.y() + (r.h() - 8) / 2);
+                cell.render(g, ui, rest(r), align);
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return Icon.room(icon) + cell.width(font);
+            }
+
+            public String full() {
+                return cell.full();
+            }
+
+            public boolean interactive() {
+                return cell.interactive();
+            }
+
+            public void click(UiContext ui, Rect r, double mx, int button) {
+                cell.click(ui, rest(r), mx, button);
+            }
+        };
+    }
+
     /** An item's icon the height of the text, then its name (no icon, no gap), so far in: for a row of the ordinary height. */
     static Cell named(net.minecraft.world.item.ItemStack icon, Component name, int colour, int in) {
         return new Cell() {
