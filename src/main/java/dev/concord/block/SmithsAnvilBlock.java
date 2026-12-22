@@ -3,8 +3,6 @@ package dev.concord.block;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -84,10 +82,6 @@ public class SmithsAnvilBlock extends Block implements net.minecraft.world.level
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         dev.concord.settlement.Workshops.changed();
-        if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) {
-            boolean in = dev.concord.settlement.Workshops.stationOf(sl, pos) != null;
-            player.sendSystemMessage(Component.translatable(in ? "concord.station.placed" : "concord.station.outside", Component.translatable("block.concord.smiths_anvil")));
-        }
     }
 
     @Override

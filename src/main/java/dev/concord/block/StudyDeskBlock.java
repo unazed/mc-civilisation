@@ -2,17 +2,12 @@ package dev.concord.block;
 
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
-import dev.concord.data.Settlement;
-import dev.concord.settlement.Accessories;
 import dev.concord.settlement.Research;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -21,7 +16,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import java.util.Optional;
 
 /**
  * A Town Hall accessory where a villager researches. Works only inside a Town Hall's working
@@ -47,20 +41,6 @@ public class StudyDeskBlock extends Block {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return TableShape.SHAPE;
-    }
-
-    @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
-        super.setPlacedBy(level, pos, state, placer, stack);
-        if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) {
-            ConcordData data = ConcordData.get(sl.getServer());
-            Optional<Settlement> s = data.claimOwner(
-                    dev.concord.settlement.SettlementService.dimensionId(sl), net.minecraft.world.level.ChunkPos.asLong(pos));
-            Optional<BlockPos> lib = Accessories.areaAt(sl, data, pos);
-            player.sendSystemMessage(s.isPresent() && lib.isPresent()
-                    ? Component.translatable("concord.desk.placed", dev.concord.settlement.Naming.title(sl, lib.get(), "concord.library.default_name"))
-                    : Component.translatable("concord.desk.outside_library"));
-        }
     }
 
     @Override

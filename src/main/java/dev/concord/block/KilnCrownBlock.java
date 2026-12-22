@@ -63,12 +63,11 @@ public class KilnCrownBlock extends Block implements ControllerBlock, EntityBloc
         String dim = SettlementService.dimensionId(sl);
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.kiln.outside"));
+            player.displayClientMessage(Component.translatable("concord.kiln.outside"), true);
             return;
         }
         data.setMarks(dim, pos, List.of(Box.of(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ())));
         DebugLog.log(sl.getServer(), "controller", "Kiln placed at " + pos.toShortString() + " in " + s.get().name());
-        player.sendSystemMessage(Component.translatable("concord.kiln.placed", s.get().name()));
     }
 
     /** Flint and steel or a torch lights it, if it's sealed and has a flue. */

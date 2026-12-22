@@ -67,12 +67,11 @@ public class PenBlock extends Block implements ControllerBlock, Wrenchable {
         String dim = SettlementService.dimensionId(sl);
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.pen.outside"));
+            player.displayClientMessage(Component.translatable("concord.pen.outside"), true);
             return;
         }
         data.setMarks(dim, pos, List.of(Box.of(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ())));
         DebugLog.log(sl.getServer(), "controller", "Pen placed at " + pos.toShortString() + " in " + s.get().name());
-        player.sendSystemMessage(Component.translatable("concord.pen.placed", s.get().name(), dev.concord.sim.Husbandry.RANGE));
     }
 
     @Override

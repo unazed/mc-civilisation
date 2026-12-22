@@ -57,12 +57,11 @@ public class TarStillBlock extends Block implements ControllerBlock, EntityBlock
         String dim = SettlementService.dimensionId(sl);
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.still.outside"));
+            player.displayClientMessage(Component.translatable("concord.still.outside"), true);
             return;
         }
         data.setMarks(dim, pos, List.of(Box.of(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ())));
         DebugLog.log(sl.getServer(), "controller", "Tar still placed at " + pos.toShortString() + " in " + s.get().name());
-        player.sendSystemMessage(Component.translatable("concord.still.placed", s.get().name()));
     }
 
     @Override

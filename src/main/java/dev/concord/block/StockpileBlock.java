@@ -56,24 +56,23 @@ public class StockpileBlock extends Block implements ControllerBlock {
         ConcordData data = ConcordData.get(sl.getServer());
         Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(sl), ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.stockpile.outside"));
+            player.displayClientMessage(Component.translatable("concord.stockpile.outside"), true);
             return;
         }
         RoomScanner.Result room = RoomCheck.around(sl, pos, ConcordConfig.MAX_ROOM_VOLUME.get());
         if (!room.ok()) {
-            player.sendSystemMessage(Component.translatable("concord.stockpile.broken"));
+            player.displayClientMessage(Component.translatable("concord.stockpile.broken"), true);
             return;
         }
         if (dev.concord.settlement.Accessories.isHallRoom(sl, data, room)) {
-            player.sendSystemMessage(Component.translatable("concord.structure.in_hall"));
+            player.displayClientMessage(Component.translatable("concord.structure.in_hall"), true);
             return;
         }
         List<Box> working = Marking.defaultWorking(sl, pos, RoomCheck.space(sl, room));
         data.setMarks(SettlementService.dimensionId(sl), pos, working);
         DebugLog.log(sl.getServer(), "controller", "Stockpile placed at " + pos.toShortString() + " in " + s.get().name()
                 + ": " + working.size() + " working box(es) from a room of " + room.volume() + " cells");
-        player.sendSystemMessage(Component.translatable(
-                working.isEmpty() ? "concord.stockpile.no_space" : "concord.stockpile.placed", s.get().name()));
+        if (working.isEmpty()) player.displayClientMessage(Component.translatable("concord.stockpile.no_space"), true);
     }
 
     @Override

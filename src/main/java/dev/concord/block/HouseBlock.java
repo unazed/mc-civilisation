@@ -11,7 +11,6 @@ import dev.concord.settlement.Marking;
 import dev.concord.settlement.RoomCheck;
 import dev.concord.settlement.SettlementService;
 import dev.concord.settlement.Homes;
-import dev.concord.room.RoomBoxes;
 import dev.concord.sim.Housing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -59,16 +58,16 @@ public class HouseBlock extends Block implements ControllerBlock {
         ConcordData data = ConcordData.get(sl.getServer());
         Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(sl), ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.house.outside"));
+            player.displayClientMessage(Component.translatable("concord.house.outside"), true);
             return;
         }
         RoomScanner.Result room = RoomCheck.around(sl, pos, ConcordConfig.MAX_ROOM_VOLUME.get());
         if (!room.ok()) {
-            player.sendSystemMessage(Component.translatable("concord.house.broken"));
+            player.displayClientMessage(Component.translatable("concord.house.broken"), true);
             return;
         }
         if (dev.concord.settlement.Accessories.isHallRoom(sl, data, room)) {
-            player.sendSystemMessage(Component.translatable("concord.structure.in_hall"));
+            player.displayClientMessage(Component.translatable("concord.structure.in_hall"), true);
             return;
         }
         Set<Long> space = RoomCheck.space(sl, room);
@@ -76,11 +75,7 @@ public class HouseBlock extends Block implements ControllerBlock {
         data.setMarks(SettlementService.dimensionId(sl), pos, working);
         DebugLog.log(sl.getServer(), "controller", "House placed at " + pos.toShortString() + " in " + s.get().name()
                 + ": " + working.size() + " working box(es) from a room of " + room.volume() + " cells");
-        int floor = RoomBoxes.floorArea(RoomBoxes.clip(space, working));
-        player.sendSystemMessage(working.isEmpty()
-                ? Component.translatable("concord.stockpile.no_space", s.get().name())
-                : Component.translatable("concord.house.placed", s.get().name(), floor,
-                Housing.capacity(floor, ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get())));
+        if (working.isEmpty()) player.displayClientMessage(Component.translatable("concord.stockpile.no_space"), true);
     }
 
     @Override

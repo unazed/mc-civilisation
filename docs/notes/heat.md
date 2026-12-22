@@ -129,7 +129,7 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   28 s a loaf once hot.
 - `heat/Readings`: 150 points over 3 game hours, in memory, sent as `HeatReadingPayload` (kinds
   heat, GAS, LIQUID, TANK, WELL). The thermometer (`ThermometerItem`): held, the aimed block's °C
-  above the hotbar (`client/HeatView`); used, `ThermometerScreen` with a chart (`client/HeatChart`).
+  above the hotbar, or the air's where you stand, a room's or outside's (`client/HeatView`; the server sends it, `AirPayload`); used, `ThermometerScreen` with a chart (`client/HeatChart`).
   The firebox screen has the same chart.
 
 ## Gas: flues (`heat/Flues`)

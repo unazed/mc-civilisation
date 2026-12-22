@@ -5,7 +5,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -83,16 +82,10 @@ public class KneadingTroughBlock extends Block implements EntityBlock {
         return false;
     }
 
-    private static Component where(ServerLevel level, BlockPos pos) {
-        boolean in = dev.concord.settlement.Workshops.stationOf(level, pos) != null;
-        return Component.translatable(in ? "concord.station.placed" : "concord.station.outside", Component.translatable("block.concord.kneading_trough"));
-    }
-
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         dev.concord.settlement.Workshops.changed();
-        if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) player.sendSystemMessage(where(sl, pos));
     }
 
     @Override

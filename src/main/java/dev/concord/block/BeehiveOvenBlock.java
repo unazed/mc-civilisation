@@ -63,12 +63,11 @@ public class BeehiveOvenBlock extends Block implements ControllerBlock, EntityBl
         String dim = SettlementService.dimensionId(sl);
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.beehive.outside"));
+            player.displayClientMessage(Component.translatable("concord.beehive.outside"), true);
             return;
         }
         data.setMarks(dim, pos, List.of(Box.of(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ())));
         DebugLog.log(sl.getServer(), "controller", "Beehive oven placed at " + pos.toShortString() + " in " + s.get().name());
-        player.sendSystemMessage(Component.translatable("concord.beehive.placed", s.get().name()));
     }
 
     /** Flint and steel or a torch lights it, if it's sealed, charged and has a flue. */

@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -148,16 +147,10 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
         return CODEC;
     }
 
-    private static Component where(ServerLevel level, BlockPos pos) {
-        boolean in = dev.concord.settlement.Workshops.stationOf(level, pos) != null;
-        return Component.translatable(in ? "concord.station.placed" : "concord.station.outside", Component.translatable("block.concord.firebox"));
-    }
-
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         dev.concord.settlement.Workshops.changed();
-        if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) player.sendSystemMessage(where(sl, pos));
     }
 
     /** A shovel rakes the grate's ash into the ash slot; the tools that read blocks pass through. */

@@ -49,15 +49,14 @@ public class MineBlock extends Block implements ControllerBlock {
         String dim = SettlementService.dimensionId(sl);
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.mine.outside"));
+            player.displayClientMessage(Component.translatable("concord.mine.outside"), true);
             return;
         }
         data.setMarks(dim, pos, List.of(Box.of(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ())));
         int blocked = Mines.shaft(sl, pos);
         DebugLog.log(sl.getServer(), "controller", "Mine placed at " + pos.toShortString() + " in " + s.get().name()
                 + (blocked == Integer.MIN_VALUE ? ", shaft open" : ", shaft blocked at y " + blocked));
-        player.sendSystemMessage(blocked == Integer.MIN_VALUE ? Component.translatable("concord.mine.placed", s.get().name())
-                : Component.translatable("concord.mine.blocked", blocked));
+        if (blocked != Integer.MIN_VALUE) player.displayClientMessage(Component.translatable("concord.mine.blocked", blocked), true);
     }
 
     @Override

@@ -82,12 +82,11 @@ public class ClampStakeBlock extends Block implements ControllerBlock {
         String dim = SettlementService.dimensionId(sl);
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.clamp.outside"));
+            player.displayClientMessage(Component.translatable("concord.clamp.outside"), true);
             return;
         }
         data.setMarks(dim, pos, List.of(Box.of(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ())));
         DebugLog.log(sl.getServer(), "controller", "Clamp placed at " + pos.toShortString() + " in " + s.get().name());
-        player.sendSystemMessage(Component.translatable("concord.clamp.placed", s.get().name(), dev.concord.sim.Charring.RADIUS));
     }
 
     /** Flint and steel or a torch lights it, if it's sealed. */

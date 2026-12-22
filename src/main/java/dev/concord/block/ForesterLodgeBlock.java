@@ -1,7 +1,6 @@
 package dev.concord.block;
 
 import com.mojang.serialization.MapCodec;
-import dev.concord.ConcordConfig;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
 import dev.concord.debug.DebugLog;
@@ -50,11 +49,10 @@ public class ForesterLodgeBlock extends Block implements ControllerBlock {
         }
         Optional<Settlement> s = ConcordData.get(sl.getServer()).claimOwner(SettlementService.dimensionId(sl), ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.lodge.outside"));
+            player.displayClientMessage(Component.translatable("concord.lodge.outside"), true);
             return;
         }
         DebugLog.log(sl.getServer(), "controller", "Lodge placed at " + pos.toShortString() + " in " + s.get().name());
-        player.sendSystemMessage(Component.translatable("concord.lodge.placed", s.get().name(), ConcordConfig.FARM_RANGE.get()));
     }
 
     @Override

@@ -428,6 +428,8 @@ public final class ConcordNetwork {
         registrar.playToClient(WalkTracePayload.TYPE, WalkTracePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onWalkTrace(payload)));
 
+        registrar.playToClient(AirPayload.TYPE, AirPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> dev.concord.client.ClientState.setAir(payload)));
         registrar.playToClient(HeatReadingPayload.TYPE, HeatReadingPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.onHeatReading(payload)));
 

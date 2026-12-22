@@ -52,24 +52,23 @@ public class LibraryBlock extends Block implements ControllerBlock {
         ConcordData data = ConcordData.get(sl.getServer());
         Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(sl), ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.library.outside"));
+            player.displayClientMessage(Component.translatable("concord.library.outside"), true);
             return;
         }
         RoomScanner.Result room = RoomCheck.around(sl, pos, ConcordConfig.MAX_ROOM_VOLUME.get());
         if (!room.ok()) {
-            player.sendSystemMessage(Component.translatable("concord.library.broken"));
+            player.displayClientMessage(Component.translatable("concord.library.broken"), true);
             return;
         }
         if (dev.concord.settlement.Accessories.isHallRoom(sl, data, room)) {
-            player.sendSystemMessage(Component.translatable("concord.structure.in_hall"));
+            player.displayClientMessage(Component.translatable("concord.structure.in_hall"), true);
             return;
         }
         List<Box> working = Marking.defaultWorking(sl, pos, RoomCheck.space(sl, room));
         data.setMarks(SettlementService.dimensionId(sl), pos, working);
         DebugLog.log(sl.getServer(), "controller", "Library placed at " + pos.toShortString() + " in " + s.get().name()
                 + ": " + working.size() + " working box(es) from a room of " + room.volume() + " cells");
-        player.sendSystemMessage(Component.translatable(
-                working.isEmpty() ? "concord.library.no_space" : "concord.library.placed", s.get().name()));
+        if (working.isEmpty()) player.displayClientMessage(Component.translatable("concord.library.no_space"), true);
     }
 
     @Override

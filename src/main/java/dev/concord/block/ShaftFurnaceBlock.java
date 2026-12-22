@@ -61,12 +61,11 @@ public class ShaftFurnaceBlock extends Block implements ControllerBlock, EntityB
         String dim = SettlementService.dimensionId(sl);
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.furnace.outside"));
+            player.displayClientMessage(Component.translatable("concord.furnace.outside"), true);
             return;
         }
         data.setMarks(dim, pos, List.of(Box.of(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ())));
         DebugLog.log(sl.getServer(), "controller", "Shaft furnace placed at " + pos.toShortString() + " in " + s.get().name());
-        player.sendSystemMessage(Component.translatable("concord.furnace.placed", s.get().name()));
     }
 
     /** Ore or anything that burns charges it; flint and steel or a torch lights it, if it's a closed shaft, charged, with a flue. */

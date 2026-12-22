@@ -53,24 +53,23 @@ public class WorkshopBlock extends Block implements ControllerBlock {
         String dim = SettlementService.dimensionId(sl);
         Optional<Settlement> s = data.claimOwner(dim, ChunkPos.asLong(pos));
         if (s.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("concord.workshop.outside"));
+            player.displayClientMessage(Component.translatable("concord.workshop.outside"), true);
             return;
         }
         RoomScanner.Result room = RoomCheck.around(sl, pos, ConcordConfig.MAX_ROOM_VOLUME.get());
         if (!room.ok()) {
-            player.sendSystemMessage(Component.translatable("concord.workshop.broken"));
+            player.displayClientMessage(Component.translatable("concord.workshop.broken"), true);
             return;
         }
         if (dev.concord.settlement.Accessories.isHallRoom(sl, data, room)) {
-            player.sendSystemMessage(Component.translatable("concord.structure.in_hall"));
+            player.displayClientMessage(Component.translatable("concord.structure.in_hall"), true);
             return;
         }
         List<Box> working = Marking.defaultWorking(sl, pos, RoomCheck.space(sl, room));
         data.setMarks(dim, pos, working);
         DebugLog.log(sl.getServer(), "controller", "Workshop placed at " + pos.toShortString() + " in " + s.get().name()
                 + ": " + working.size() + " working box(es) from a room of " + room.volume() + " cells");
-        player.sendSystemMessage(Component.translatable(
-                working.isEmpty() ? "concord.workshop.no_space" : "concord.workshop.placed", s.get().name()));
+        if (working.isEmpty()) player.displayClientMessage(Component.translatable("concord.workshop.no_space"), true);
     }
 
     @Override

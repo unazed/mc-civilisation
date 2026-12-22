@@ -46,16 +46,10 @@ public class QuernBlock extends dev.concord.power.KineticBlock {
         return CODEC;
     }
 
-    private static Component where(ServerLevel level, BlockPos pos) {
-        boolean in = dev.concord.settlement.Workshops.stationOf(level, pos) != null;
-        return Component.translatable(in ? "concord.station.placed" : "concord.station.outside", Component.translatable("block.concord.quern"));
-    }
-
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         dev.concord.settlement.Workshops.changed();
-        if (level instanceof ServerLevel sl && placer instanceof ServerPlayer player) player.sendSystemMessage(where(sl, pos));
     }
 
     /** The tachometer reads it rather than opening it. */

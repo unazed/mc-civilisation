@@ -34,6 +34,8 @@ for a system before working on it**, and keep it up to date as you change that s
     without the box (`plain()`); `ticks` where several may be picked, `filters` for chips under the box; a short one of plain words a `Popup`)
   - `FlatButton` for every button in the mod, never vanilla's `Button.builder`
   - text that might not fit goes through `UiContext.text` / `textRight`: cut with an ellipsis, whole on hover
+- **Nothing is said in chat when a block is placed** (the owner's rule): no "added to", no how-to. Only why it won't
+  work there, in a few words over the hotbar (`displayClientMessage(..., true)`); how to build it is the journal's and JEI's.
 - **Keep GUIs lean.** No obvious or explanatory filler. Tooltips for breakdowns are welcome.
 - **Job-specific information lives in its controller's screen**, not in the admin menu. A
   villager's own share (their fields and load in People → Work) is fine.

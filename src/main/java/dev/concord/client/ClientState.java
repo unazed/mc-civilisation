@@ -292,6 +292,17 @@ public final class ClientState {
         HEAT.put(payload.pos().asLong() * 8 + payload.kind(), payload);
     }
 
+    private static dev.concord.network.AirPayload air;
+
+    /** The air where the player stands, as a held thermometer last read it; null: not told yet. */
+    public static dev.concord.network.AirPayload air() {
+        return air;
+    }
+
+    public static void setAir(dev.concord.network.AirPayload payload) {
+        air = payload;
+    }
+
     /** When a screen last asked for fresh data, by screen kind and block. */
     private static final java.util.Map<String, Long> REFRESHES = new java.util.HashMap<>();
 
