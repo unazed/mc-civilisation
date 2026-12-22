@@ -145,7 +145,8 @@ heat.md for the solver). Tech: Plumbing (after the Workbench). Numbers are place
   - **The metals are items ahead of their works**: pig iron, wrought iron, lead ingot, refined copper
     (`ConcordRegistry`). Until a blast furnace, puddling and lead and copper smelting exist, the
     Workbench makes each from what there is (a vanilla iron ingot, two galena, a vanilla copper ingot:
-    its "Metals" group). Those stand-in recipes go when the works come.
+    its "Metals" group). Those stand-in recipes go when the works come. Wrought iron's has
+    gone (smelting.md: a bloom, hammered).
   - **Two bores meet only through a reducer** (`PipeReducerBlock`, two from a wrought iron): a pipe in
     every way, as wide inside as the narrowest pipe on its open sides. A pipe won't open onto one of
     another bore (placing, or the wrench, which says what's wanted), and where two already stand open

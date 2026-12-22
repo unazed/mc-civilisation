@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "concord:item/iron_bloom",
+    "layer1": "concord:item/hot_iron_bloom_heat"
+  }
+}

@@ -22,7 +22,7 @@ class SmeltingTest {
             for (int n = 0; n < charges; n++) {
                 int charcoal = (int) Math.ceil(items * perOre);
                 b = new Smelting.Burn();
-                b.light(items * Smelting.ORE_KG, items * Smelting.ORE_KG * ore.copper(), charcoal);
+                b.light(items * Smelting.ORE_KG, java.util.Map.of(ore.metal(), items * Smelting.ORE_KG * ore.copper()), charcoal);
                 maxK = 0;
                 for (seconds = 0; seconds < 20_000 && b.phase != Smelting.Phase.DONE; seconds++) {
                     double dp = Kiln.draught(3 + flue, t, 288.15) + pascals;
@@ -85,6 +85,29 @@ class SmeltingTest {
     }
 
     @Test
+    void ironWantsABlowerMoreThanCopperDoes() {
+        Run iron = new Run(Smelting.HEMATITE, ORE, Smelting.USUAL, 4, 0, 3), blown = new Run(Smelting.HEMATITE, ORE, Smelting.USUAL, 4, SHAFT, 3),
+                copper = new Run(Smelting.MALACHITE, ORE, Smelting.USUAL, 4, 0, 3), copperBlown = new Run(Smelting.MALACHITE, ORE, Smelting.USUAL, 4, SHAFT, 3);
+        String says = iron.says() + " | " + blown.says();
+        assertTrue(iron.b.ingots() >= 2 && iron.b.recovery() < copper.b.recovery(), says);
+        assertTrue(blown.b.ingots() >= 2 * iron.b.ingots(), says);
+        assertTrue(blown.b.recovery() / iron.b.recovery() > copperBlown.b.recovery() / copper.b.recovery(), says);
+    }
+
+    @Test
+    void aFirstColdSmeltOfIronStillGivesABloom() {
+        Run r = new Run(Smelting.HEMATITE, ORE, 2, 4, 0, 1);
+        assertTrue(r.b.ingots() >= 1, r.says());
+    }
+
+    @Test
+    void ironGoesInByItselfAndComesOutAsBlooms() {
+        assertTrue(Smelting.together(Alloys.COPPER, Alloys.TIN) && Smelting.together(Alloys.IRON, Alloys.IRON));
+        assertTrue(!Smelting.together(Alloys.COPPER, Alloys.IRON) && !Smelting.together(Alloys.IRON, Alloys.TIN));
+        assertEquals(java.util.Map.of("concord:iron_bloom", 5.0), Alloys.cast(java.util.Map.of(Alloys.IRON, 5.0)));
+    }
+
+    @Test
     void aSmeltTakesAboutAGameDay() {
         Run r = new Run(Smelting.MALACHITE, ORE, Smelting.USUAL, 4, 0, 3);
         assertTrue(r.seconds > 400 && r.seconds < 1800, r.says());
@@ -118,6 +141,9 @@ class SmeltingTest {
         for (double flue : new double[]{1, 2, 8}) System.out.println("draught, " + flue + " m of flue: " + new Run(Smelting.MALACHITE, ORE, Smelting.USUAL, flue, 0, 3).says());
         for (int n : new int[]{1, 3}) System.out.println("hand, charge " + n + ": " + new Run(Smelting.MALACHITE, ORE, Smelting.USUAL, 4, HAND, n).says());
         for (int n : new int[]{1, 3}) System.out.println("shaft, charge " + n + ": " + new Run(Smelting.MALACHITE, ORE, Smelting.USUAL, 4, SHAFT, n).says());
+        for (Smelting.Ore o : Smelting.ores(Alloys.IRON)) for (double pa : new double[]{0, HAND, SHAFT, 240}) for (int n : new int[]{1, 3}) {
+            System.out.println(o.id() + ", " + pa + " Pa, charge " + n + ": " + new Run(o, ORE, Smelting.USUAL, 4, pa, n).says());
+        }
         System.out.println("shaft 240 Pa: " + new Run(Smelting.MALACHITE, ORE, Smelting.USUAL, 4, 240, 3).says());
         System.out.println("washed, draught: " + new Run(Smelting.CONCENTRATE, ORE, Smelting.USUAL, 4, 0, 3).says());
         System.out.println("washed, shaft: " + new Run(Smelting.CONCENTRATE, ORE, Smelting.USUAL, 4, SHAFT, 3).says());

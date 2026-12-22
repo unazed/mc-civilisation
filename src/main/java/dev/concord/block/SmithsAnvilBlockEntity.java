@@ -20,17 +20,19 @@ import java.util.Map;
 /**
  * A smith's anvil's stock and work (the owner's ask, 2026-12-22): hot metal and whatever else a
  * piece takes (a haft) in, the piece out, hammered by hand. What it makes is its recipes' (worker
- * effort, up to two things in and one out). Several make different things of the same metal, so
+ * effort, up to two things in, and one out with maybe a by-product: the slag beaten out of a bloom). Several make different things of the same metal, so
  * it's always on one of them: in a workshop the one it's told ({@link #recipe}: the flow's, or the
  * chief's pick on the workshop's flow page). On its own, the kind of tool is picked in its screen
  * ({@link #pick}: a pickaxe, an axe, a hoe) and the metal is whatever billet is on it. Each thing
  * in has its own slot, in the recipe's order. Worked by a worker in a workshop, on its own by a player stood at its open screen.
  */
 public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
-    public static final int A = 0, B = 1, OUT = 2;
+    public static final int A = 0, B = 1, OUT = 2, SLAG = 3;
     public static final String ID = "concord:smiths_anvil";
 
     private double progress;
+    /** Part of a by-product not yet a whole one (a bloom gives a fifth of a slag). */
+    private double part;
     /** The recipe its workshop has it on ("": none told), the kind of thing picked in its screen ({@link #kind}), and the recipe the progress is on. */
     private String told = "", picked = "", on = "";
 
@@ -54,7 +56,7 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
     };
 
     public SmithsAnvilBlockEntity(BlockPos pos, BlockState state) {
-        super(ConcordRegistry.SMITHS_ANVIL_ENTITY.get(), pos, state, 3);
+        super(ConcordRegistry.SMITHS_ANVIL_ENTITY.get(), pos, state, 4);
     }
 
     @Override
@@ -62,12 +64,12 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         return data;
     }
 
-    /** Its recipes, in their ids' order: one or two things in, one out, done by hand. */
+    /** Its recipes, in their ids' order: one or two things in, one out (and a by-product at most), done by hand. */
     public static List<Recipe> recipes() {
         List<Recipe> out = new ArrayList<>();
         for (Recipe r : dev.concord.settlement.Processes.all()) {
             if (r.machine().equals(ID) && r.effort().kind() == Recipe.Kind.WORKER && !r.inputs().isEmpty() && r.inputs().size() <= 2
-                    && r.outputs().size() == 1) out.add(r);
+                    && !r.outputs().isEmpty() && r.outputs().size() <= 2) out.add(r);
         }
         out.sort(java.util.Comparator.comparing(Recipe::id));
         return out;
@@ -177,6 +179,14 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         return made == null ? HOLDS : Math.min(HOLDS, new ItemStack(made).getMaxStackSize());
     }
 
+    /**
+     * A batch of it without its by-product, which is a share of an item: counted into the batch, a
+     * whole one would want several blooms on the anvil before the first could be struck.
+     */
+    private static Batches.Spec spec(Recipe r) {
+        return new Recipe(r.id(), r.machine(), r.inputs(), List.of(r.outputs().get(0)), r.effort()).spec();
+    }
+
     private Batches.State state(Recipe r) {
         int[] in = new int[r.inputs().size()];
         for (int i = 0; i < in.length; i++) {
@@ -186,10 +196,11 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         return new Batches.State(in, new int[]{count(OUT)}, 0, 0, progress);
     }
 
-    /** Its output slot is empty or holds what this makes. */
+    /** Its output slot is empty or holds what this makes; so its by-product's, if it has one, with room for another. */
     private boolean roomFor(Recipe r) {
-        ItemStack out = stack(OUT);
-        return out.isEmpty() || Planting.id(out.getItem()).equals(r.outputs().get(0).item());
+        ItemStack out = stack(OUT), by = stack(SLAG);
+        if (!out.isEmpty() && !Planting.id(out.getItem()).equals(r.outputs().get(0).item())) return false;
+        return r.outputs().size() < 2 || by.isEmpty() || by.getCount() < HOLDS && Planting.id(by.getItem()).equals(r.outputs().get(1).item());
     }
 
     void serverTick() {
@@ -202,7 +213,7 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
     @Override
     public Map<String, Integer> holds() {
         Map<String, Integer> out = new java.util.HashMap<>();
-        for (int slot : new int[]{A, B, OUT}) {
+        for (int slot : new int[]{A, B, OUT, SLAG}) {
             ItemStack s = stack(slot);
             if (!s.isEmpty()) out.merge(Planting.id(s.getItem()), s.getCount(), Integer::sum);
         }
@@ -223,8 +234,11 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
 
     @Override
     public ItemStack take(String item, int n) {
-        ItemStack out = stack(OUT);
-        return !out.isEmpty() && Planting.id(out.getItem()).equals(item) ? take(OUT, n) : ItemStack.EMPTY;
+        for (int slot : new int[]{OUT, SLAG}) {
+            ItemStack out = stack(slot);
+            if (!out.isEmpty() && Planting.id(out.getItem()).equals(item)) return take(slot, n);
+        }
+        return ItemStack.EMPTY;
     }
 
     @Override
@@ -240,7 +254,7 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
     @Override
     public boolean ready() {
         Recipe r = current();
-        return r != null && roomFor(r) && Batches.ready(state(r), r.spec(), outHolds(r));
+        return r != null && roomFor(r) && Batches.ready(state(r), spec(r), outHolds(r));
     }
 
     /** Worked for so many ticks: by a worker stood at it (who), or by a player at its screen. */
@@ -253,7 +267,7 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         }
         if (r == null || !roomFor(r)) return;
         var was = state(r);
-        var now = Batches.run(was, r.spec(), outHolds(r), ticks, 0);
+        var now = Batches.run(was, spec(r), outHolds(r), ticks, 0);
         int made = now.out()[0] - was.out()[0];
         boolean same = made == 0 && now.progress() == was.progress();
         for (int i = 0; same && i < was.in().length; i++) same = now.in()[i] == was.in()[i];
@@ -267,17 +281,32 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, outId, false, made);
         hold(OUT, Planting.item(outId), now.out()[0]);
         progress = now.progress();
-        setChanged();
         BlockPos shop = workshop();
+        if (made > 0 && r.outputs().size() > 1) beaten(r.outputs().get(1), made, shop);
+        setChanged();
         if (shop != null && made > 0 && level instanceof ServerLevel sl) {
             dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, r.spec().time());
         }
+    }
+
+    /** The by-product of so many pieces, a whole one at a time; what its slot can't hold isn't kept. */
+    private void beaten(Recipe.Stack by, int pieces, BlockPos shop) {
+        part += by.count() * pieces;
+        int whole = Math.min((int) Math.floor(part + 1e-9), HOLDS - count(SLAG));
+        part = Math.min(1, Math.max(0, part - whole));
+        if (whole <= 0) return;
+        Item item = Planting.item(by.item());
+        hold(SLAG, item, count(SLAG) + whole);
+        if (level != null) dev.concord.settlement.Workshops.counted(level, worldPosition, by.item(), false, whole);
+        // The hours went on the piece itself.
+        if (shop != null && level instanceof ServerLevel sl) dev.concord.settlement.Workshops.made(sl, shop, item, whole, 0);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putDouble("progress", progress);
+        tag.putDouble("part", part);
         tag.putString("on", on);
         tag.putString("picked", picked);
     }
@@ -286,6 +315,7 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         progress = tag.getDouble("progress");
+        part = tag.getDouble("part");
         on = tag.getString("on");
         picked = tag.getString("picked");
     }

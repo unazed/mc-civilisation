@@ -16,7 +16,7 @@ public final class Alloys {
     private Alloys() {
     }
 
-    /** A metal and the ingot it casts as. */
+    /** A metal and what it leaves a furnace as: the ingot it casts as, or iron's bloom (never melted, so never cast). */
     public record Metal(String id, String ingot) {
     }
 
@@ -24,8 +24,9 @@ public final class Alloys {
     public record Alloy(String id, String ingot, String base, String add, double share) {
     }
 
-    public static final String COPPER = "copper", TIN = "tin";
-    public static final List<Metal> METALS = List.of(new Metal(COPPER, "minecraft:copper_ingot"), new Metal(TIN, "concord:tin_ingot"));
+    public static final String COPPER = "copper", TIN = "tin", IRON = "iron";
+    public static final List<Metal> METALS = List.of(new Metal(COPPER, "minecraft:copper_ingot"), new Metal(TIN, "concord:tin_ingot"),
+            new Metal(IRON, "concord:iron_bloom"));
     /** Tin bronze: about an eighth tin (softened from a tenth, so a charge of 24 takes a whole 3 of tin ore). */
     public static final Alloy BRONZE = new Alloy("bronze", "concord:bronze_ingot", COPPER, TIN, 0.125);
     /** The alloys, the first made first where two want the same metal. */

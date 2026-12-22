@@ -114,7 +114,7 @@ public class MachineMenu extends AbstractContainerMenu {
 
     /** The client's side: opened from what {@link #open} wrote. */
     public MachineMenu(Kind kind, int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
-        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.WASHING || kind == Kind.ANVIL ? 3 : 2),
+        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.ANVIL ? 4 : kind == Kind.WASHING ? 3 : 2),
                 new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.WASHING ? 8 : kind == Kind.TROUGH ? 5 : kind == Kind.OVEN || kind == Kind.FORGE ? 3
                         : kind == Kind.ANVIL ? 2 : 1), null,
                 listed(kind) ? extra.readCollection(java.util.ArrayList::new, b -> b.readUtf()) : List.of());
@@ -175,7 +175,11 @@ public class MachineMenu extends AbstractContainerMenu {
             addSlot(new MachineSlot(slots, 1, 112, middle(kind), st -> false));
             addSlot(new MachineSlot(slots, 2, 134, middle(kind), st -> false));
         }
-        else if (kind == Kind.ANVIL) addSlot(new MachineSlot(slots, 2, 116, middle(kind), st -> false));
+        else if (kind == Kind.ANVIL) {
+            // The piece, and beside it what's beaten out of a bloom (the owner's yes, 2026-12-22).
+            addSlot(new MachineSlot(slots, 2, 116, middle(kind), st -> false));
+            addSlot(new MachineSlot(slots, 3, 146, middle(kind), st -> false));
+        }
         else addSlot(new MachineSlot(slots, 1, 116, middle(kind), st -> false));
         machineSlots = this.slots.size();
         if (!locked) {
@@ -238,7 +242,7 @@ public class MachineMenu extends AbstractContainerMenu {
 
     /** The slot the machine's product comes out of (drawn large), or null where its outputs are plain slots (a washing table's two). */
     public Slot output() {
-        return kind == Kind.WASHING ? null : slots.get(machineSlots - 1);
+        return kind == Kind.WASHING ? null : slots.get(machineSlots - (kind == Kind.ANVIL ? 2 : 1));
     }
 
     public int machineSlots() {

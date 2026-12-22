@@ -92,6 +92,28 @@ Charcoal (stepper) and Keep it going; a chart of inside, walls and air; Smelters
   have no use yet.
 - Game test: `FurnaceTests.aFurnaceOfMalachiteAndCassiteriteTapsBronze`.
 
+## Iron (the owner's yes, 2026-12-22)
+
+- A bloomery is this same furnace: nothing new to build, no tech of its own. Magnetite (0.55 iron),
+  hematite (0.5) and limonite (0.4) smelt; siderite wants roasting first and isn't an ore here yet.
+- Iron never melts here: what's tapped is `concord:iron_bloom` (`Alloys.IRON`'s "ingot"), one to a kg.
+  Its `Smelting.Way` (`BLOOMED`) asks more heat than copper's (`POURED`) and its slag keeps more, so
+  it's the blower that matters. 24 hematite, third charge: 3 blooms on its draught (26%), 5 with a
+  smelter's hand at a blower, 7 off a shaft at 120 Pa, 9 at 240 Pa.
+- Iron's ore is charged by itself (`Smelting.together`, `ShaftFurnaceBlockEntity.takes`): refused by
+  hand with copper's or tin's in it.
+- A smelter whose furnace may draw both adds to what's in it; empty, it takes whichever of copper's
+  and iron's ores its stockpiles hold more of (`Smelters.charging`). A part charge with no more to be had
+  is lit, however small, if the other kind is waiting. To keep a furnace to one, stop it drawing the other.
+- A bloom is heated on a forge (550 °C, softened: 650 took a forge with a chimney 8000 ticks from cold: `heating_iron_bloom.json`) and hammered at the anvil into a
+  wrought iron ingot (`hammering_iron_bloom.json`). The slag beaten out, a fifth of one a bloom,
+  goes in the anvil's second slot out (the part kept till it's a whole one). Items don't cool, so what's tapped is a cold bloom, never a hot one.
+- Wrought iron comes only from blooms (its 1:1 swap at the Workbench is gone); pig iron keeps its swap
+  until there's a blast furnace. Vanilla's iron ingot stands for the cheapest iron, wherever plain iron does.
+- Next (the owner's yes to the order): tools of wrought iron at the anvil, the gaps between the
+  metals' tools widened; then the boiler shell in different irons as the trial for parts that keep
+  what they're made of (a data component, one palette a metal; irons differ in kind, not as tiers).
+
 ## Ore dressing
 
 Malachite is a crushable (`crushing_malachite.json`, the stamp battery) and crushed malachite washes

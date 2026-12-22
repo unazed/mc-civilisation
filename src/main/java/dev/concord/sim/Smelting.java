@@ -34,8 +34,22 @@ public final class Smelting {
      * down far cooler than copper, but charged with copper ore it's the copper that sets the heat).
      */
     public static final Ore CASSITERITE = new Ore("concord:cassiterite", Alloys.TIN, 0.5), TIN_CONCENTRATE = new Ore("concord:tin_concentrate", Alloys.TIN, 0.75);
+    /**
+     * Iron's ores (the owner's yes, 2026-12-22: a bloomery is this same furnace), as rich as copper's or
+     * near it (softened). Siderite wants roasting first, so it isn't one yet.
+     */
+    public static final Ore MAGNETITE = new Ore("concord:magnetite", Alloys.IRON, 0.55), HEMATITE = new Ore("concord:hematite", Alloys.IRON, 0.5),
+            LIMONITE = new Ore("concord:limonite", Alloys.IRON, 0.4);
     /** What a furnace smelts, each metal's richest first (it's charged with that first). */
-    public static final java.util.List<Ore> ORES = java.util.List.of(CONCENTRATE, MALACHITE, TIN_CONCENTRATE, CASSITERITE);
+    public static final java.util.List<Ore> ORES = java.util.List.of(CONCENTRATE, MALACHITE, TIN_CONCENTRATE, CASSITERITE, MAGNETITE, HEMATITE, LIMONITE);
+
+    /**
+     * Whether two metals' ores can be smelted in one charge: iron only with iron. The others melt and
+     * run together to be tapped; iron never melts here, and is pulled out of the hearth as blooms.
+     */
+    public static boolean together(String metal, String other) {
+        return Alloys.IRON.equals(metal) == Alloys.IRON.equals(other);
+    }
 
     /** A metal's ores, the richest first. */
     public static java.util.List<Ore> ores(String metal) {
@@ -72,6 +86,29 @@ public final class Smelting {
     public static final double BEADS = 0.3;
     /** Copper the slag holds back, a kg of rock melted (kg): more rock, more lost. */
     public static final double SLAG_HOLDS = 0.04;
+
+    /**
+     * How a metal gets out of its ore once it's reduced: the share got out however cool it ran, the
+     * temperatures (K) more begins to come at and all of it comes by, and the metal lost to its slag
+     * a kg of rock melted.
+     */
+    public record Way(double least, double from, double free, double holds) {
+        public double runs(double kelvin) {
+            return least + (1 - least) * Math.max(0, Math.min(1, (kelvin - from) / (free - from)));
+        }
+    }
+
+    /**
+     * Copper's (and tin's): melted, down through the slag. Iron's: it stays solid, and its grains only
+     * weld into a bloom as the slag between them melts and drains, which wants more heat than copper
+     * does; and the slag is itself part iron. So on its own draught a furnace gives a little, and it's a
+     * blower that makes a bloomery of it (softened: never quite nothing).
+     */
+    public static final Way POURED = new Way(BEADS, RUNS_FROM, RUNS_FREE, SLAG_HOLDS), BLOOMED = new Way(0.2, RUNS_FROM, 1473.15, 0.1);
+
+    public static Way way(String metal) {
+        return Alloys.IRON.equals(metal) ? BLOOMED : POURED;
+    }
 
     /**
      * The ore's reduction: the share of a charge a second at T0 (1/600 at 1000 °C, so a smelt is about
@@ -143,13 +180,14 @@ public final class Smelting {
 
     /** The share of copper reduced at a temperature (K) that runs down into the hearth. */
     public static double runs(double kelvin) {
-        return BEADS + (1 - BEADS) * Math.max(0, Math.min(1, (kelvin - RUNS_FROM) / (RUNS_FREE - RUNS_FROM)));
+        return POURED.runs(kelvin);
     }
 
-    /** Copper so much of an ore gives (kg) smelted right through with the shaft at a temperature (K), and the slag it leaves (kg). */
+    /** Metal so much of an ore gives (kg) smelted right through with the shaft at a temperature (K), and the slag it leaves (kg). */
     public static double[] gives(Ore ore, double oreKg, double kelvin) {
         double copper = oreKg * ore.copper(), rock = oreKg * ore.gangue();
-        double out = Math.max(0, copper * runs(kelvin) - SLAG_HOLDS * rock);
+        Way way = way(ore.metal());
+        double out = Math.max(0, copper * way.runs(kelvin) - way.holds() * rock);
         return new double[]{out, rock + copper - out};
     }
 
@@ -192,6 +230,11 @@ public final class Smelting {
             if (!fresh) return;
             mix.clear();
             if (all > 0) for (var e : metalsKg.entrySet()) if (e.getValue() > 0) mix.put(e.getKey(), e.getValue() / all);
+        }
+
+        /** How its metal comes out: a charge is all iron's ore or none of it. */
+        private Way way() {
+            return mix.containsKey(Alloys.IRON) ? BLOOMED : POURED;
         }
 
         /** The metal it would give now (kg, by metal): {@link #copper} shared out as it was charged. */
@@ -247,7 +290,7 @@ public final class Smelting {
 
         /** Copper it would give now (kg): what's in the hearth, less what the slag holds back. */
         public double copper() {
-            return Math.max(0, hearth - SLAG_HOLDS * gangue() * reduced);
+            return Math.max(0, hearth - way().holds() * gangue() * reduced);
         }
 
         /** Whole ingots it would give now. */
@@ -282,7 +325,7 @@ public final class Smelting {
             charcoal -= burnt;
             double red = Math.min(1 - reduced, rate(kelvin) * seconds);
             reduced += red;
-            hearth = Math.max(hearth, copper0 * reduced * runs(kelvin));
+            hearth = Math.max(hearth, copper0 * reduced * way().runs(kelvin));
             heat = (burnt * CHARCOAL_HEAT - ore0 * red * ORE_TAKES) / seconds;
             gas = (burnt + ore0 * red * ORE_GAS) / seconds;
         }

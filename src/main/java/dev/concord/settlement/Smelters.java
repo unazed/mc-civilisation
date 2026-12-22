@@ -44,7 +44,25 @@ public final class Smelters {
     public static final List<String> ORES = Smelting.ORES.stream().map(Smelting.Ore::id).toList();
     /** Copper's ores, and tin's (charged with copper's for bronze, never by themselves: sim/Alloys). */
     private static final List<String> COPPER_ORES = Smelting.ores(dev.concord.sim.Alloys.COPPER).stream().map(Smelting.Ore::id).toList(),
-            TIN_ORES = Smelting.ores(dev.concord.sim.Alloys.TIN).stream().map(Smelting.Ore::id).toList();
+            TIN_ORES = Smelting.ores(dev.concord.sim.Alloys.TIN).stream().map(Smelting.Ore::id).toList(),
+            IRON_ORES = Smelting.ores(dev.concord.sim.Alloys.IRON).stream().map(Smelting.Ore::id).toList();
+
+    /**
+     * The ores its smelter charges it with now (tin's go with copper's: fill): what's in it already is
+     * added to; empty, whichever of copper's and iron's its stockpiles have more of, so one furnace
+     * drawing both gets through both. To keep it to one, don't let it draw the other (Logistics).
+     */
+    private static List<String> charging(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
+        ShaftFurnaceBlockEntity k = entity(level, top);
+        if (k != null && k.ore() > 0) return k.takes(IRON_ORES.get(0)) ? IRON_ORES : COPPER_ORES;
+        return count(level, data, s, top, IRON_ORES) > count(level, data, s, top, COPPER_ORES) ? IRON_ORES : COPPER_ORES;
+    }
+
+    private static long count(ServerLevel level, ConcordData data, Settlement s, BlockPos top, List<String> ores) {
+        long n = 0;
+        for (long c : stocked(level, data, s, top, ores).values()) n += c;
+        return n;
+    }
 
     /** The richest of some ores its stockpiles hold, or null. */
     private static Smelting.Ore richest(ServerLevel level, ConcordData data, Settlement s, BlockPos top, List<String> ores) {
@@ -187,20 +205,24 @@ public final class Smelters {
 
     /** Whether the stockpiles it draws from hold any ore, and any charcoal. */
     public static boolean[] inStock(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
-        // Copper's ore: tin's is only charged along with it.
-        return new boolean[]{!stocked(level, data, s, top, COPPER_ORES).isEmpty(), !stocked(level, data, s, top, List.of(CHARCOAL)).isEmpty()};
+        // Copper's ore or iron's, whichever it's on: tin's is only charged along with copper's.
+        return new boolean[]{!stocked(level, data, s, top, charging(level, data, s, top)).isEmpty(), !stocked(level, data, s, top, List.of(CHARCOAL)).isEmpty()};
     }
 
     /**
      * Whether it holds enough to be worth lighting: a full charge of ore, or half of one with no more
-     * to be had; and charcoal for what it holds.
+     * to be had (or however little, if ore it can't take along with that is waiting its turn); and
+     * charcoal for what it holds.
      */
     public static boolean charged(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
         ShaftFurnaceBlockEntity k = entity(level, top);
         if (k == null || k.ore() <= 0) return false;
         int holds = k.holds();
         if (k.charcoal() < charcoalFor(level, top, k.ore())) return false;
-        return k.ore() >= holds || k.ore() * 2 >= holds && !inStock(level, data, s, top)[0];
+        if (k.ore() >= holds) return true;
+        if (inStock(level, data, s, top)[0]) return false;
+        List<String> other = charging(level, data, s, top) == IRON_ORES ? COPPER_ORES : IRON_ORES;
+        return k.ore() * 2 >= holds || !stocked(level, data, s, top, other).isEmpty();
     }
 
     /** Takes up to so many of some goods from the stockpiles it draws from, the first kind first: what was got, by kind. */
@@ -232,12 +254,14 @@ public final class Smelters {
         int[] shortOf = shortOf(level, top);
         if (shortOf[0] > 0) {
             // Tin ore first, as much as makes the charge bronze; the rest copper's, room kept for the tin still to come.
-            int load = Math.min(LOAD, shortOf[0]), tin = Math.min(load, tinWanted(level, data, s, top, k));
+            List<String> ores = charging(level, data, s, top);
+            int still = ores == IRON_ORES ? 0 : tinWanted(level, data, s, top, k);
+            int load = Math.min(LOAD, shortOf[0]), tin = Math.min(load, still);
             Map<String, Integer> got = new LinkedHashMap<>();
             if (tin > 0) got.putAll(fetch(level, data, s, top, TIN_ORES, tin));
             int had = got.values().stream().mapToInt(Integer::intValue).sum();
-            int copper = Math.min(load - had, shortOf[0] - Math.max(tin, tinWanted(level, data, s, top, k)));
-            if (copper > 0) got.putAll(fetch(level, data, s, top, COPPER_ORES, copper));
+            int rest = Math.min(load - had, shortOf[0] - still);
+            if (rest > 0) got.putAll(fetch(level, data, s, top, ores, rest));
             got.forEach(k::addOre);
             if (!got.isEmpty()) return true;
         }
@@ -258,6 +282,7 @@ public final class Smelters {
             return Component.translatable("concord.furnace.state." + (phase == Smelting.Phase.DONE ? "to_tap" : "lit"));
         }
         if (k.holds() <= 0) return Component.translatable("concord.furnace.state.no_shaft");
+        if (!stack.is(Items.CHARCOAL) && !k.takes(Planting.id(stack.getItem()))) return Component.translatable("concord.furnace.apart");
         int in = stack.is(Items.CHARCOAL) ? k.addCharcoal(stack.getCount(), (int) Math.ceil(k.holds() * Smelting.MOST))
                 : k.addOre(Planting.id(stack.getItem()), stack.getCount());
         if (in > 0 && !creative) stack.shrink(in);
@@ -517,7 +542,7 @@ public final class Smelters {
             return out;
         }
 
-        /** Every ingot it can tap: copper, and bronze and tin once tin ore's charged. */
+        /** All it can give: copper, bronze and tin once tin ore's charged, and iron's blooms. */
         private List<String> ingots() {
             return dev.concord.sim.Alloys.ingots();
         }
@@ -533,7 +558,8 @@ public final class Smelters {
         @Override
         public Map<String, Double> wants(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
             int[] shortOf = shortOf(level, at);
-            return Map.of(Smelting.MALACHITE.id(), (double) shortOf[0], CHARCOAL, (double) shortOf[1]);
+            String ore = charging(level, data, s, at) == IRON_ORES ? Smelting.HEMATITE.id() : Smelting.MALACHITE.id();
+            return Map.of(ore, (double) shortOf[0], CHARCOAL, (double) shortOf[1]);
         }
     };
 }

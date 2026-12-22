@@ -44,17 +44,58 @@ public final class FurnaceTests {
 
     @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * MINUTES)
     public static void aFurnaceOfMalachiteSmeltsOnItsOwnDraughtToSomeOfItsCopper(GameTestHelper helper) {
-        smelt(helper, 0);
+        smelt(helper, Smelting.MALACHITE, 0, net.minecraft.world.item.Items.COPPER_INGOT);
     }
 
     /** Charged with malachite and an eighth of cassiterite: what it taps is bronze, no copper or tin beside it. */
     @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * MINUTES)
     public static void aFurnaceOfMalachiteAndCassiteriteTapsBronze(GameTestHelper helper) {
-        smelt(helper, dev.concord.sim.Alloys.added(dev.concord.sim.Alloys.BRONZE, Smelting.holds(3), Smelting.MALACHITE.copper(), Smelting.CASSITERITE.copper()));
+        smelt(helper, Smelting.MALACHITE, dev.concord.sim.Alloys.added(dev.concord.sim.Alloys.BRONZE, Smelting.holds(3), Smelting.MALACHITE.copper(), Smelting.CASSITERITE.copper()), ConcordRegistry.BRONZE_INGOT.get());
     }
 
-    /** A charge lit cold on its own draught and tapped, so many of its ore tin's. */
-    private static void smelt(GameTestHelper helper, int tin) {
+    /** Charged with hematite, cold and on its own draught: a bloom or so and slag, and no copper ore goes in beside it. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 20 * 60 * MINUTES)
+    public static void aFurnaceOfHematiteGivesBlooms(GameTestHelper helper) {
+        smelt(helper, Smelting.HEMATITE, 0, ConcordRegistry.IRON_BLOOM.get());
+    }
+
+    /**
+     * A bloom on a forge over a firebox with a chimney: heated through, then hammered on an anvil by
+     * itself, with nothing beside it, into a wrought iron ingot; five of them leave a slag.
+     */
+    @GameTest(template = Build.ROOM, timeoutTicks = 12000)
+    public static void aBloomIsHeatedAndHammeredIntoWroughtIron(GameTestHelper helper) {
+        BlockPos at = new BlockPos(3, 1, 3), beside = new BlockPos(5, 1, 3);
+        dev.concord.block.FireboxBlockEntity fire = Build.firebox(helper, at, net.minecraft.world.item.Items.CHARCOAL, 48);
+        Build.flue(helper, at.east(), Direction.WEST, Direction.UP);
+        for (int y = 2; y <= 5; y++) Build.flue(helper, at.east().above(y - 1), Direction.DOWN, Direction.UP);
+        helper.setBlock(at.above(), ConcordRegistry.FORGE.get());
+        helper.setBlock(beside, ConcordRegistry.SMITHS_ANVIL.get());
+        dev.concord.block.ForgeBlockEntity forge = helper.getBlockEntity(at.above());
+        dev.concord.block.SmithsAnvilBlockEntity anvil = helper.getBlockEntity(beside);
+        forge.put(new net.minecraft.world.item.ItemStack(ConcordRegistry.IRON_BLOOM.get(), 5));
+        int[] ticks = {0};
+        helper.onEachTick(() -> {
+            if (++ticks[0] % 1000 == 0) LOG.info("bloom test: {} ticks, forge {} °C, fire {} °C", ticks[0], Math.round(forge.temperature() - 273.15), Math.round(fire.temperature() - 273.15));
+        });
+        helper.succeedWhen(() -> {
+            if (forge.holds().getOrDefault("concord:hot_iron_bloom", 0) != 5) {
+                helper.fail("not heated yet: forge " + forge.holds() + " at " + Math.round(forge.temperature() - 273.15) + " °C, fire " + Math.round(fire.temperature() - 273.15) + " °C");
+            }
+            LOG.info("bloom test: heated after {} ticks, forge {} °C", ticks[0], Math.round(forge.temperature() - 273.15));
+            var bloom = forge.take("concord:hot_iron_bloom", 5);
+            for (int i = 0; i < 9; i++) {
+                anvil.pick(i);
+                if (anvil.put(bloom.copy()) == 5) break;
+            }
+            for (int i = 0; i < 100; i++) anvil.work(20, "");
+            if (!anvil.holds().equals(java.util.Map.of("concord:wrought_iron", 5, "concord:slag", 1))) helper.fail("five blooms hammered: " + anvil.holds());
+            if (anvil.take("concord:slag", 1).getCount() != 1) helper.fail("its slag can't be taken off");
+        });
+    }
+
+    /** A charge of an ore lit cold on its own draught and tapped, so many of it tin's: some of what it should make, and only that and slag. */
+    private static void smelt(GameTestHelper helper, Smelting.Ore of, int tin, net.minecraft.world.item.Item made) {
         build(helper);
         var level = helper.getLevel();
         BlockPos top = helper.absolutePos(TOP);
@@ -65,7 +106,9 @@ public final class FurnaceTests {
         helper.runAfterDelay(60, () -> {
             Smelters.forget(level, top);
             ShaftFurnaceBlockEntity k = helper.getBlockEntity(TOP);
-            if (k.addOre(Smelting.CASSITERITE.id(), tin) + k.addOre(Smelting.MALACHITE.id(), ore - tin) != ore) helper.fail("it held " + k.ore() + " ore of " + ore);
+            if (k.addOre(Smelting.CASSITERITE.id(), tin) + k.addOre(of.id(), ore - tin) != ore) helper.fail("it held " + k.ore() + " ore of " + ore);
+            boolean iron = of.metal().equals(dev.concord.sim.Alloys.IRON);
+            if (k.takes(Smelting.HEMATITE.id()) != iron || k.takes(Smelting.MALACHITE.id()) == iron) helper.fail("iron and copper ore would go in together");
             k.addCharcoal(charcoal, charcoal);
             String why = Smelters.light(level, data, top, true);
             if (why != null) helper.fail("it wouldn't light: " + why);
@@ -84,17 +127,16 @@ public final class FurnaceTests {
             boolean shortOfFuel = b.shortOfFuel();
             int left = b.unburnt();
             var got = Smelters.tap(level, null, top);
-            net.minecraft.world.item.Item made = tin > 0 ? ConcordRegistry.BRONZE_INGOT.get() : net.minecraft.world.item.Items.COPPER_INGOT;
             int ingots = got.stream().filter(s -> s.is(made)).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
             int other = got.stream().filter(s -> !s.is(made) && !s.is(ConcordRegistry.SLAG.get())).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
             int slag = got.stream().filter(s -> s.is(ConcordRegistry.SLAG.get())).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
-            LOG.info("furnace test: {} ore ({} of it cassiterite), hottest {} °C, done after {} s, most air {} g/s, {} charcoal burnt, {} {}, {} slag",
-                    ore, tin, Math.round(seen[0]), second[0], Math.round(seen[1] * 1000), charcoal - left, ingots, tin > 0 ? "bronze" : "copper", slag);
-            if (other > 0) helper.fail("it gave " + other + " of something besides " + (tin > 0 ? "bronze" : "copper") + " and slag: " + got);
+            LOG.info("furnace test: {} {} ({} of it cassiterite), hottest {} °C, done after {} s, most air {} g/s, {} charcoal burnt, {} {}, {} slag",
+                    ore, of.id(), tin, Math.round(seen[0]), second[0], Math.round(seen[1] * 1000), charcoal - left, ingots, made, slag);
+            if (other > 0) helper.fail("it gave " + other + " of something besides " + made + " and slag: " + got);
             if (shortOfFuel) helper.fail("it ran out of charcoal");
             // Cold, on its own draught, it runs short of where its slag lets the copper down: some of its copper, never most of it.
             Build.between(helper, "its hottest (°C)", seen[0], 850, Smelting.RUNS_FREE - 273.15);
-            Build.between(helper, "ingots from " + ore + " ore", ingots, 2, ore * Smelting.MALACHITE.copper() * 0.75);
+            Build.between(helper, "what " + ore + " ore gave", ingots, made == ConcordRegistry.IRON_BLOOM.get() ? 1 : 2, ore * of.copper() * 0.75);
             if (k.charcoal() != left) helper.fail("its unburnt charcoal wasn't kept for the next charge: " + k.charcoal() + " of " + left);
         });
     }

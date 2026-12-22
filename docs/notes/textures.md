@@ -591,6 +591,18 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
     `_ingots.png` is one inventory row (vanilla iron, tin, lead, wrought iron, pig iron, vanilla netherite,
     vanilla copper, the copper billet, bronze, the bronze billet, vanilla gold) at 8x, in slots at 2x on
     three grounds, and at 1x on each.
+- `tools/textures/bloom.py`: the iron bloom, `iron_bloom`, and `hot_iron_bloom_heat`; their item models are
+  `item/generated`, by hand. The hot bloom's model is `item/iron_bloom` with the heat (only the heated pixels)
+  as a second layer, as the copper billet's is, so the two always match.
+  - The bloom is a lump in vanilla raw iron's manner: about its size, its tones spaced as raw iron's are
+    (lumps.py's `fit`), lit on top and dark at the foot. The outline is its own (`BLOOM`), one squat mass,
+    since six ores already wear raw iron's. It is a dark iron grey, with pits, black slag low down and a few
+    glints of bare metal (`MARKS`).
+  - The heat is ingots.py's `glow`, hottest right of the middle (`CORE`, `REACH`) and fading to dark crust on
+    the left and at the foot; the outline, pits and slag lag behind.
+  - `check()` asserts the heat stays inside the bloom and leaves some of it cold, nothing green, and both icons
+    well apart from every neighbour on the sheet. `_bloom.png` has them beside vanilla's raw iron, iron ingot,
+    coal and flint and our slag, iron ores and billets, at 8x, 2x and 1x on three grounds.
 - `tools/textures/clay.py`: the `firebrick` and `fireclay` icons; their item models are `item/generated`
   (firebrick's written by coking.py, fireclay's by hand). A firebrick is vanilla's brick and fireclay vanilla's
   clay ball: `BRICK` and `BALL` are where vanilla's sprite has each of its tones (seven and eight), measured

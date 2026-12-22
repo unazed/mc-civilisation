@@ -1,0 +1,23 @@
+{
+  "machine": "concord:smiths_anvil",
+  "inputs": [
+    {
+      "item": "concord:hot_iron_bloom",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:wrought_iron",
+      "count": 1
+    },
+    {
+      "item": "concord:slag",
+      "count": 0.2
+    }
+  ],
+  "effort": {
+    "kind": "worker",
+    "amount": 0.2
+  }
+}

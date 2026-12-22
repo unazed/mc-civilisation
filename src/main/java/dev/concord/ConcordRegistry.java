@@ -646,6 +646,9 @@ public final class ConcordRegistry {
     /** Tin, and bronze (copper with an eighth of tin: sim/Alloys), tapped from a shaft furnace charged with both ores; bronze at a working heat. */
     public static final DeferredItem<Item> TIN_INGOT = ITEMS.register("tin_ingot", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> BRONZE_INGOT = ITEMS.register("bronze_ingot", () -> new Item(new Item.Properties()));
+    /** What iron ore leaves a shaft furnace as (sim/Smelting), and the same heated on a forge to be hammered into wrought iron. */
+    public static final DeferredItem<Item> IRON_BLOOM = ITEMS.register("iron_bloom", () -> new Item(new Item.Properties()));
+    public static final DeferredItem<Item> HOT_IRON_BLOOM = ITEMS.register("hot_iron_bloom", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> BRONZE_BILLET = ITEMS.register("bronze_billet", () -> new Item(new Item.Properties()));
     public static final DeferredItem<BlockItem> KNEADING_TROUGH_ITEM = ITEMS.registerSimpleBlockItem("kneading_trough", KNEADING_TROUGH);
 
@@ -849,6 +852,8 @@ public final class ConcordRegistry {
                         out.accept(TIN_INGOT);
                         out.accept(BRONZE_INGOT);
                         out.accept(BRONZE_BILLET);
+                        out.accept(IRON_BLOOM);
+                        out.accept(HOT_IRON_BLOOM);
                         out.accept(STAMP_BATTERY_ITEM);
                         out.accept(WASHING_TABLE_ITEM);
                         out.accept(FIREBOX_ITEM);

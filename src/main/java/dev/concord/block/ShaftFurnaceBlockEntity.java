@@ -113,9 +113,20 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         return Smelting.holds(cells);
     }
 
+    /** Whether an ore can go in with what's charged: iron's is smelted by itself (Smelting.together). */
+    public boolean takes(String id) {
+        Smelting.Ore ore = Smelting.ore(id);
+        if (ore == null) return false;
+        for (String in : ores.keySet()) {
+            Smelting.Ore o = Smelting.ore(in);
+            if (o != null && !Smelting.together(o.metal(), ore.metal())) return false;
+        }
+        return true;
+    }
+
     /** Puts ore in while it isn't lit: how many went in. */
     public int addOre(String id, int count) {
-        if (burn.phase == Smelting.Phase.BURNING || burn.phase == Smelting.Phase.DONE || Smelting.ore(id) == null) return 0;
+        if (burn.phase == Smelting.Phase.BURNING || burn.phase == Smelting.Phase.DONE || !takes(id)) return 0;
         int in = Math.max(0, Math.min(count, holds() - ore()));
         if (in > 0) {
             ores.merge(id, in, Integer::sum);

@@ -90,7 +90,7 @@ public final class Journal {
                     entry("bronze", "smelting", "", hold("concord:bronze_ingot"), hold("concord:bronze_pickaxe")),
                     entry("stamping", "stamping", "", research("stamping"), hold("concord:stamp_battery")))),
             new Topic("water", List.of(
-                    entry("pipes", "plumbing", "tank", research("plumbing"), make("concord:pipe_medium"), hold("concord:tank")),
+                    entry("pipes", "plumbing", "tank", research("plumbing"), make("concord:log_pipe_50"), hold("concord:tank")),
                     entry("pump", "pumps", "", research("pumps"), hold("concord:pump")),
                     entry("well", "well_sinking", "", research("well_sinking"), hold("concord:well")))),
             new Topic("steam", List.of(

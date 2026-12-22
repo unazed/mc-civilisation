@@ -1,0 +1,20 @@
+{
+  "machine": "concord:forge",
+  "inputs": [
+    {
+      "item": "concord:iron_bloom",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:hot_iron_bloom",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "heat",
+    "amount": 200000,
+    "temperature": 550
+  }
+}
