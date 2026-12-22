@@ -30,6 +30,8 @@ import java.util.UUID;
 public final class Claims {
     /** How far from a Town Hall a chunk can be wanted (chunks), and how many at once. */
     public static final int REACH = 24, MOST_WANTED = 32;
+    /** Chunks from the Town Hall past which one takes no longer than at this. */
+    private static final int SLOWEST = 5;
     /** The most chunks a path to one that's wanted is worked out over. */
     private static final int LONGEST = 400;
     /** How long the next chunk picked stands before it's looked at again (ticks), if nothing here changed it sooner. */
@@ -132,11 +134,11 @@ public final class Claims {
         return data.claimOwner(s.dimension(), chunk).isEmpty() && level.getWorldBorder().isWithinBounds(new ChunkPos(chunk));
     }
 
-    /** Ticks a chunk takes to claim: the same for the first ring past where it was founded, then longer for each further out. */
+    /** Ticks a chunk takes to claim: the same for the first ring past where it was founded, then longer for each further out, up to SLOWEST. */
     public static double ticks(Settlement s, long chunk) {
         ChunkPos hall = new ChunkPos(s.townHall());
         int out = Math.max(Math.abs(ChunkPos.getX(chunk) - hall.x), Math.abs(ChunkPos.getZ(chunk) - hall.z));
-        return 24000 * ConcordConfig.CLAIM_DAYS.get() * Math.pow(ConcordConfig.CLAIM_FAR.get(), Math.max(0, out - ConcordConfig.CLAIM_RADIUS.get() - 1));
+        return 24000 * ConcordConfig.CLAIM_DAYS.get() * Math.pow(ConcordConfig.CLAIM_FAR.get(), Math.max(0, Math.min(out, SLOWEST) - ConcordConfig.CLAIM_RADIUS.get() - 1));
     }
 
     /** Each pass: its next chunk comes that much closer. */

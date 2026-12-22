@@ -41,6 +41,11 @@ public final class ClaimTests {
             y.fail("no way free, or no room to grow: " + start + " of " + cap);
             return;
         }
+        double five = Claims.ticks(s, ChunkPos.asLong(hall.x + 5, hall.z)), ten = Claims.ticks(s, ChunkPos.asLong(hall.x + 10, hall.z));
+        if (five != ten || five <= Claims.ticks(s, ChunkPos.asLong(hall.x + 4, hall.z))) {
+            y.fail("five out takes " + five + ", ten " + ten);
+            return;
+        }
         Claims.want(chief, wanted);
         var path = Claims.path(chief, wanted);
         List<Long> got = new ArrayList<>();

@@ -26,7 +26,7 @@ public final class ConcordConfig {
             .defineInRange("claimGrowthDays", 0.5, 0.0, 1000.0);
 
     public static final ModConfigSpec.DoubleValue CLAIM_FAR = BUILDER
-            .comment("How many times longer each chunk further from the Town Hall takes.")
+            .comment("How many times longer each chunk further from the Town Hall takes, up to 5 out.")
             .defineInRange("claimGrowthFar", 1.5, 1.0, 10.0);
 
     public static final ModConfigSpec.IntValue MAX_ROOM_VOLUME = BUILDER
