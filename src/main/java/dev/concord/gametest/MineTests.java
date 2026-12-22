@@ -137,6 +137,24 @@ public final class MineTests {
         digs(helper, false, "mine dig, unseen");
     }
 
+    // ---- a tool from the stockpile ----
+
+    /** With a copper pick in the stockpile, a miner on shift has it drawn for them: it's out of stock, the mine's, and wearing. */
+    @GameTest(template = Yard.TEMPLATE, batch = "mine_pick", timeoutTicks = 1500)
+    public static void aMineDrawsItsMinerAPickFromTheStockpile(GameTestHelper helper) {
+        Pit m = mine(helper, false, "mine pick", false);
+        if (m == null) return;
+        Yard y = m.y();
+        Item pick = ConcordRegistry.COPPER_PICK.get();
+        y.stock(pick, 1);
+        y.run(until("the miner has the pick", 1200, () -> {
+            dev.concord.sim.Tools.Held held = y.data.tool(y.dim, y.abs(MINE), m.v().id());
+            if (held == null) return "no pick drawn, stockpile " + y.stocked(pick) + ", " + m.state();
+            if (y.stocked(pick) != 0) return "the pick is still in the stockpile";
+            return held.share() < 1 && dev.concord.settlement.Toolkits.speed(y.level, y.data, y.now(m.v()), y.abs(MINE)) > 1 ? null : "not worn or no quicker: " + held;
+        }));
+    }
+
     // ---- the shaft blocked ----
 
     /**

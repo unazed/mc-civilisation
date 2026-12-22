@@ -138,17 +138,18 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
      * What a farmer can carry: novice load, skill, share of a standard day here, productivity (see
      * Labour.Capacity), and what's in their hands.
      */
-    public record Capacity(double base, double skill, double dayShare, double productivity, Hands hands) {
+    public record Capacity(double base, double skill, double dayShare, double productivity, Hands hands, StaffView.Tool tool) {
         public static final StreamCodec<ByteBuf, Capacity> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, Capacity::base,
                 ByteBufCodecs.DOUBLE, Capacity::skill,
                 ByteBufCodecs.DOUBLE, Capacity::dayShare,
                 ByteBufCodecs.DOUBLE, Capacity::productivity,
                 Hands.STREAM_CODEC, Capacity::hands,
+                StaffView.Tool.STREAM_CODEC, Capacity::tool,
                 Capacity::new);
 
         public double total() {
-            return base * skill * dayShare * productivity;
+            return base * skill * dayShare * productivity * tool.speed();
         }
     }
 

@@ -904,6 +904,9 @@ public final class ConcordRegistry {
                         out.accept(ConcordRegistry.THERMOMETER);
                         out.accept(ConcordRegistry.PRESSURE_GAUGE);
                         out.accept(ConcordRegistry.SOIL_PROBE);
+                        out.accept(ConcordRegistry.COPPER_PICK);
+                        out.accept(ConcordRegistry.COPPER_FELLING_AXE);
+                        out.accept(ConcordRegistry.COPPER_HOE);
                         out.accept(ConcordRegistry.WRENCH);
                         MINERALS.values().forEach(out::accept);
                         out.accept(COKE);
@@ -1196,6 +1199,10 @@ public final class ConcordRegistry {
 
     /** Held, shows every settlement plot round by its soil's water, and the aimed one's numbers above the hotbar. Made at the Workbench once Plumbing is researched. */
     public static final DeferredItem<Item> SOIL_PROBE = ITEMS.register("soil_probe", () -> new Item(new Item.Properties().stacksTo(1)));
+    /** Villagers' work tools (sim/Tools): a workplace draws them from stock; they wear out in use there, so they stack as new. */
+    public static final DeferredItem<Item> COPPER_PICK = ITEMS.register("copper_pick", () -> new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<Item> COPPER_FELLING_AXE = ITEMS.register("copper_felling_axe", () -> new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<Item> COPPER_HOE = ITEMS.register("copper_hoe", () -> new Item(new Item.Properties().stacksTo(16)));
 
     /** Turns a block to a side picked on the face it's used on, or sneaking, opens and closes that side's connection (block/Wrenchable). */
     public static final DeferredItem<dev.concord.item.WrenchItem> WRENCH = ITEMS.register("wrench",

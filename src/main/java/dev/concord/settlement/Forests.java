@@ -591,7 +591,8 @@ public final class Forests {
         counts.forEach((item, n) -> held.add(new FarmViewPayload.Held(item, n)));
         held.sort(Comparator.comparingInt(FarmViewPayload.Held::count).reversed());
         return new StaffView.Worker(v.name(), Techs.skill(v.worked(Professions.FORESTER.work().id())).name().toLowerCase(java.util.Locale.ROOT),
-                status(level, v, lodge), new FarmViewPayload.Hands(ConcordConfig.FARM_CARRY.get(), held));
+                status(level, v, lodge), new FarmViewPayload.Hands(ConcordConfig.FARM_CARRY.get(), held),
+                Toolkits.view(level, dev.concord.data.ConcordData.get(level.getServer()), v, lodge));
     }
 
     // ---- the screen ----

@@ -94,16 +94,16 @@ public final class Labour {
         return Math.max(1, (int) Math.ceil(load / ConcordConfig.FARM_PLOTS_PER_WORKER.get() - 1e-9));
     }
 
-    /** What a farmer can carry at this farm, and why: novice load × skill × share of a standard day there × productivity. */
-    public record Capacity(double base, double skill, double dayShare, double productivity) {
+    /** What a farmer can carry at this farm, and why: novice load × skill × share of a standard day there × productivity × their tool there. */
+    public record Capacity(double base, double skill, double dayShare, double productivity, double tool) {
         public double total() {
-            return base * skill * dayShare * productivity;
+            return base * skill * dayShare * productivity * tool;
         }
     }
 
     public static Capacity capacity(ServerLevel level, ConcordData data, VillagerRecord v, BlockPos farm) {
         return new Capacity(ConcordConfig.FARM_PLOTS_PER_WORKER.get(), Techs.skill(v.worked(dev.concord.sim.Professions.FARMER.work().id())).multiplier,
-                Shifts.hoursAt(level, data, v, farm) / ConcordConfig.FATIGUE_BASELINE.get(), Productivity.multiplier(v));
+                Shifts.hoursAt(level, data, v, farm) / ConcordConfig.FATIGUE_BASELINE.get(), Productivity.multiplier(v), Toolkits.speed(level, data, v, farm));
     }
 
     private record Workers(List<VillagerRecord> list, long at) {

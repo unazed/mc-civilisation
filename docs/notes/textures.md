@@ -391,6 +391,14 @@ changed into `src/main/resources/assets/concord/textures`.
 - `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
+- `tools/textures/tools.py`: the villagers' copper work tools' icons (`copper_pick`, `copper_felling_axe`,
+  `copper_hoe`), held as vanilla's tools are (`item/handheld`, by hand). One oak haft (blocks.py's WOOD) drawn by
+  rule, 2 px wide in a dark outline, darker at the grip; each head a pixel map laid over it in pipes.py's copper
+  (the ingot's) with a dark edge and a pale highlight, lit from the top left. The pick is a miner's double-pointed
+  pick, a heavy bar bent round the haft's end; the axe a long bit flaring to an edge 9 px tall on the left, the
+  haft's end standing through the eye; the hoe a socket, a thin neck along the top and a broad blade turned down,
+  its edge worn bright. `check()` asserts nothing is green. The sheet `_tools.png` has each at 8x on a slot's grey
+  and at 2x and 1x on light and dark grounds.
 - `tools/textures/solar_still.py`: the solar still and the salt, with the still's model, blockstate and both
   item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
   - The still is a basin still, the block's footprint and 10 px tall, with no facing: a pan of oak boards

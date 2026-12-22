@@ -95,6 +95,7 @@ for a system before working on it**, and keep it up to date as you change that s
 | `rooms.md` | rooms and shared rooms, accessories, the Library, claims |
 | `research.md` | the tech web and what each tech unlocks |
 | `smelting.md` | the shaft furnace and its tuyere, the smelt and its yield, the smelter, malachite's dressing |
+| `tools.md` | villagers' work tools: what a tool does to a work, how a workplace draws and wears them |
 | `charcoal.md` | the charcoal clamp and kiln, the beehive coke oven, the by-product oven, the tar still, the collier and stillman, the burn and its yield |
 | `kinetics.md` | shafts and gears, couplings, the water wheel, wind and windmills, the tachometer |
 | `heat.md` | the fluid and thermal solvers, fuels, fireboxes, flues, the blower, instruments |

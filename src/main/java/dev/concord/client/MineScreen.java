@@ -49,7 +49,7 @@ public class MineScreen extends WorkedScreen {
             .column(new Table.Column<Row>(Component.translatable("concord.screen.mine.col.day"), 50, r -> units(r.perDay()))
                     .colour(r -> GREY).right());
 
-    private final Table<Worker> workers = staffTable();
+    private final Table<Worker> workers = staffTable(true);
 
     public MineScreen(MineViewPayload view) {
         super(Component.translatable("block.concord.mine"));

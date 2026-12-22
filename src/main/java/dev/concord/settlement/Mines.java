@@ -238,7 +238,7 @@ public final class Mines {
                                                                 dev.concord.data.VillagerRecord v, net.minecraft.core.BlockPos mine, double ticks) {
         if (ticks <= 0) return List.of();
         double hours = ticks / 1000.0 * dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.work().id())).multiplier
-                * Productivity.multiplier(v);
+                * Productivity.multiplier(v) * Toolkits.speed(level, data, v, mine);
         ChunkPos chunk = new ChunkPos(mine);
         List<Lode> lodes = lodes(level, chunk);
         Map<String, Double> shares = shares(level, data, mine, lodes);
@@ -280,7 +280,8 @@ public final class Mines {
         held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
         return new dev.concord.network.StaffView.Worker(v.name(),
                 dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.work().id())).name().toLowerCase(java.util.Locale.ROOT),
-                status(level, v, mine), new dev.concord.network.FarmViewPayload.Hands(Carrier.limit(), held));
+                status(level, v, mine), new dev.concord.network.FarmViewPayload.Hands(Carrier.limit(), held),
+                Toolkits.view(level, dev.concord.data.ConcordData.get(level.getServer()), v, mine));
     }
 
     /** They're gone: what they had dug towards the next unit is dropped. */
@@ -309,7 +310,7 @@ public final class Mines {
             if (!Shifts.placesOf(data, v).contains(mine)) continue;
             workers.add(worker(level, v, mine));
             crewDay += Shifts.hoursAt(level, data, v, mine) * dev.concord.sim.Techs.skill(v.worked(dev.concord.sim.Professions.MINER.work().id())).multiplier
-                    * Productivity.multiplier(v);
+                    * Productivity.multiplier(v) * Toolkits.speed(level, data, v, mine);
         }
         Colony colony = data.colony(s.colonyId()).orElse(null);
         Optional<Survey> known = colony == null ? Optional.empty() : known(level, colony, chunk);

@@ -39,7 +39,7 @@ public class ForestScreen extends WorkedScreen {
                     .tip(t -> List.of(Component.translatable(!t.coppices() ? "concord.screen.forest.tip.fell_only"
                             : t.coppiced() ? "concord.screen.forest.tip.coppice" : "concord.screen.forest.tip.fell").withColor(GREY))));
 
-    private final Table<Worker> workers = staffTable();
+    private final Table<Worker> workers = staffTable(true);
 
     private final Table<Stands> stands = new Table<Stands>(Stands::sapling)
             .unselectable()

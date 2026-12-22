@@ -139,6 +139,7 @@ public abstract class WorkPlan {
         Professions.Profession p = plannedAt(level, at);
         if (p == null) return;
         Productivity.worked(level, data, v, p, ticks);
+        Toolkits.worked(level, data, s, v, at, ticks);
         TRADES.get(p).accrue().add(level.getServer(), s, v, at, ticks);
     }
 
@@ -173,9 +174,10 @@ public abstract class WorkPlan {
             return hands.carriedCount() > 0;
         }
 
-        /** How quick a practised hand is at a work (never under a quarter). */
+        /** How quick a practised hand is at a work (never under a quarter), with the tool they have for it at their workplace. */
         public double skill(Works.Work work) {
-            return Math.max(0.25, Techs.skill(v.worked(work.id())).multiplier);
+            double tool = here == null ? 1 : dev.concord.sim.Tools.speed(data.tool(SettlementService.dimensionId(level), here, v.id()), work);
+            return Math.max(0.25, Techs.skill(v.worked(work.id())).multiplier) * tool;
         }
     }
 

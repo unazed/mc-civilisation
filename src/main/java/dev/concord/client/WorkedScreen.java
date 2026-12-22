@@ -260,6 +260,31 @@ public abstract class WorkedScreen extends KitScreen {
 
     /** The workers every job has: who, how skilled, and what they're doing (hover for what's in their hands). */
     protected static Table<StaffView.Worker> staffTable() {
+        return staffTable(false);
+    }
+
+    /** With tools, a last column for each worker's tool there and the life left in it (a mine's, a lodge's: the owner's yes, 2026-12-22). */
+    protected static Table<StaffView.Worker> staffTable(boolean tools) {
+        Table<StaffView.Worker> t = staffRows();
+        if (tools) t.column(new Table.Column<StaffView.Worker>(Component.translatable("concord.screen.col.tool"), 104, w -> toolText(w.tool()))
+                .colour(w -> w.tool().none() ? DIM : w.tool().share() < 0.2f ? AMBER : GREY)
+                .tip(w -> toolTip(w.tool())));
+        return t;
+    }
+
+    /** "Copper Pick 62%", or a dash. */
+    public static String toolText(StaffView.Tool tool) {
+        if (tool.none()) return "—";
+        String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(tool.item())).getDescription().getString();
+        return name + " " + Math.round(tool.share() * 100) + "%";
+    }
+
+    public static List<Component> toolTip(StaffView.Tool tool) {
+        return List.of((tool.none() ? Component.translatable("concord.screen.tip.tool.none")
+                : Component.translatable("concord.screen.tip.tool", String.format(java.util.Locale.ROOT, "%.2f", tool.speed()))).withColor(GREY));
+    }
+
+    private static Table<StaffView.Worker> staffRows() {
         return new Table<StaffView.Worker>(StaffView.Worker::name)
                 .unselectable()
                 .empty(Component.translatable("concord.screen.farm.no_workers"))

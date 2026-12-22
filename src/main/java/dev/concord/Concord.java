@@ -66,6 +66,7 @@ public final class Concord {
             dev.concord.settlement.Travel.forget();
             dev.concord.settlement.Unseen.clear();
             dev.concord.settlement.WorkPlan.clear();
+            dev.concord.settlement.Toolkits.clear();
             dev.concord.settlement.Stranded.clear();
             dev.concord.settlement.TarStills.clear();
             dev.concord.sim.Timed.clearAll(); // what's been seen of kilns, clamps and ovens (they were never cleared)

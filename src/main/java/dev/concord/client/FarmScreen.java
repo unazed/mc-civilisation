@@ -57,7 +57,8 @@ public class FarmScreen extends WorkedScreen {
                     .colour(w -> w.patch().fields().isEmpty() ? YELLOW : WHITE).tip(FarmScreen::patchTip))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.load"), 60,
                     w -> Math.round(w.load()) + " / " + Math.round(w.capacity())).colour(w -> GREY).right()
-                    .tip(w -> List.of(carryTip(w.carry())))
+                    .tip(w -> w.carry().tool().none() ? List.of(carryTip(w.carry()))
+                            : List.of(carryTip(w.carry()), Component.literal(WorkedScreen.toolText(w.carry().tool())).withColor(GREY)))
                     .headerTip(List.of(Component.translatable("concord.screen.farm.tip.col_load"),
                             Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY))))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.doing"), 70,
@@ -246,6 +247,7 @@ public class FarmScreen extends WorkedScreen {
         part(b, c.skill(), "concord.screen.farm.tip.skill");
         part(b, c.dayShare(), "concord.screen.farm.tip.hours");
         part(b, c.productivity(), "concord.screen.farm.tip.productivity");
+        part(b, c.tool().speed(), "concord.screen.farm.tip.tool");
         b.append(" = ").append(Math.round(c.total()));
         return Component.literal(b.toString()).withColor(GREY);
     }

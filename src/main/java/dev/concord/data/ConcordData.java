@@ -82,6 +82,8 @@ public final class ConcordData extends SavedData {
         dev.concord.sim.Coking.Setting oven;
         /** A shaft furnace's charcoal to an ore, and whether it's kept going (null: as new). */
         dev.concord.sim.Smelting.Setting smelter;
+        /** Its workers' tools, by villager: what each has and the life left in it (settlement/Toolkits). */
+        Map<UUID, dev.concord.sim.Tools.Held> tools;
         /** Whether it runs itself, everything piped or otherwise joined up, instead of being worked (null: worked). Any controller that can. */
         Boolean automatic;
         /** A tar still's cuts (°C, each cut's top; null: the defaults). */
@@ -100,7 +102,7 @@ public final class ConcordData extends SavedData {
                     && (keeps == null || keeps.isEmpty()) && pen == null
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
                     && clamp == null && kiln == null && oven == null && smelter == null && automatic == null && cuts == null
-                    && (stores == null || stores.isEmpty());
+                    && (stores == null || stores.isEmpty()) && (tools == null || tools.isEmpty());
         }
     }
 
@@ -746,6 +748,32 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A worker's tool at a workplace, or null: none. */
+    public dev.concord.sim.Tools.Held tool(String dimension, BlockPos at, UUID villager) {
+        Kept k = kept(dimension, at);
+        return k == null || k.tools == null ? null : k.tools.get(villager);
+    }
+
+    /** Every tool at a workplace, by villager (not to be changed). */
+    public Map<UUID, dev.concord.sim.Tools.Held> tools(String dimension, BlockPos at) {
+        Kept k = kept(dimension, at);
+        return k == null || k.tools == null ? Map.of() : java.util.Collections.unmodifiableMap(new HashMap<>(k.tools));
+    }
+
+    /** Gives a worker a tool there (null: takes it away). */
+    public void setTool(String dimension, BlockPos at, UUID villager, dev.concord.sim.Tools.Held held) {
+        if (held == null) {
+            Kept k = kept(dimension, at);
+            if (k == null || k.tools == null || k.tools.remove(villager) == null) return;
+            tidy(dimension, at);
+        } else {
+            Kept k = keep(dimension, at);
+            if (k.tools == null) k.tools = new HashMap<>();
+            k.tools.put(villager, held);
+        }
+        setDirty();
+    }
+
     /** A shaft furnace's setting (NONE: as new). */
     public dev.concord.sim.Smelting.Setting smelter(String dimension, BlockPos top) {
         Kept k = kept(dimension, top);
@@ -1206,6 +1234,7 @@ public final class ConcordData extends SavedData {
         tag.put("colonies", cl);
         tag.put("settlements", sl);
         // Each structure's settings are saved as before, a list per setting.
+        ListTag toolList = new ListTag();
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
                 rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(),
                 wl = new ListTag();
@@ -1336,6 +1365,17 @@ public final class ConcordData extends SavedData {
                 m.putBoolean("low", k.oven.low());
                 ovens.add(m);
             }
+            if (k.tools != null) {
+                for (Map.Entry<UUID, dev.concord.sim.Tools.Held> e : k.tools.entrySet()) {
+                    CompoundTag m = new CompoundTag();
+                    m.putString("dimension", dim);
+                    m.putLong("top", pos);
+                    m.putUUID("villager", e.getKey());
+                    m.putString("item", e.getValue().item());
+                    m.putDouble("left", e.getValue().left());
+                    toolList.add(m);
+                }
+            }
             if (k.smelter != null) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1464,6 +1504,7 @@ public final class ConcordData extends SavedData {
         tag.put("kilns", kilns);
         tag.put("ovens", ovens);
         tag.put("smelters", smelters);
+        tag.put("tools", toolList);
         tag.put("automatic", autos);
         tag.put("stillCuts", stillCuts);
         tag.put("plans", pl);
@@ -1682,6 +1723,12 @@ public final class ConcordData extends SavedData {
         for (Tag t : tag.getList("ovens", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;
             data.keep(m.getString("dimension"), m.getLong("top")).oven = new dev.concord.sim.Coking.Setting(m.getInt("bed"), m.getBoolean("keepGoing"), m.getBoolean("low"));
+        }
+        for (Tag t : tag.getList("tools", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            Kept k = data.keep(m.getString("dimension"), m.getLong("top"));
+            if (k.tools == null) k.tools = new HashMap<>();
+            k.tools.put(m.getUUID("villager"), new dev.concord.sim.Tools.Held(m.getString("item"), m.getDouble("left")));
         }
         for (Tag t : tag.getList("smelters", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

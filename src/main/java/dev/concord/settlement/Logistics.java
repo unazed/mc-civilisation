@@ -210,11 +210,16 @@ public final class Logistics {
      * materials) isn't an import: any link it has gives it.
      */
     public static List<String> imports(ServerLevel level, ConcordData data, BlockPos structure) {
-        return Freight.at(level, structure).imports(level, data, structure);
+        List<String> own = Freight.at(level, structure).imports(level, data, structure), tools = Toolkits.imports(level, structure);
+        if (tools.isEmpty()) return own;
+        List<String> out = new ArrayList<>(own);
+        out.addAll(tools);
+        return out;
     }
 
     /** The import an item is drawn as by a structure, or null: not one of its imports (any link gives it). */
     private static String importOf(ServerLevel level, ConcordData data, BlockPos structure, String item) {
+        if (Toolkits.takes(level, structure, item)) return item;
         return Freight.at(level, structure).importOf(level, data, structure, item);
     }
 
@@ -728,8 +733,9 @@ public final class Logistics {
         for (BlockPos c : all) {
             List<dev.concord.network.AdminSnapshotPayload.Want> wants = new ArrayList<>();
             Freight freight = Freight.at(level, c);
-            Map<String, Double> wanted = freight.wants(level, data, s, c);
-            for (String good : freight.imports(level, data, c)) {
+            Map<String, Double> wanted = new HashMap<>(freight.wants(level, data, s, c));
+            wanted.putAll(Toolkits.wants(level, data, s, c));
+            for (String good : imports(level, data, c)) {
                 double amount = wanted.getOrDefault(good, 0.0);
                 String unit = freight.unit(good);
                 wants.add(new dev.concord.network.AdminSnapshotPayload.Want(good, amount, unit, suppliers(level, data, s, c, good, worked)));
