@@ -169,7 +169,9 @@ villagers hold. `Economy.held` is both, plus what machines hold: the market's sa
   where nothing linked has any) and Exports (sent today): those it gives as it's set now (`Freight.sending`: a
   furnace by its charge, a workshop by what's set to be exported) or has sent today, the rest folded.
   A selector over the map (`Graph.choices`: one at a time, the owner's ask): Goods (to start with: icons of what goes
-  along a line now), Distance, Sent today (how many, where any were). Tooltips: a carried link's rules and
+  along a line now), Distance, Sent today (how many, where any were).
+  A line can be clicked (the nearest within 3 px, or its label): the side panel has each link between the two, with its
+  length (the walk), its goods, their rules (only shown: Distribution sets them) and today's counts, and ×. Tooltips: a carried link's rules and
   today's count, a drawn link's imports held there. Dashed means a drawn link.
 - A room with two or more controllers is drawn as a dashed box round them (rooms.md); a link inside
   one is labelled "in room".

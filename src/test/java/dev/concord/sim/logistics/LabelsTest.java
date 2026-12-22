@@ -31,6 +31,15 @@ class LabelsTest {
         assertTrue(covered(at, 30, taken) == 0, at[0] + ", " + at[1]);
     }
 
+    /** Of two lines running side by side, the pointer is on the one it's nearer. */
+    @Test
+    void aPointIsAsFarAsTheNearestStretch() {
+        int[] xs = {0, 40, 40}, ys = {10, 10, 60};
+        assertTrue(Labels.distance(xs, ys, 20.5, 10.5) == 0 && Labels.distance(xs, ys, 40.5, 30) == 0);
+        assertTrue(Labels.distance(xs, ys, 20, 13) == 2 && Labels.distance(xs, ys, 43, 40) == 2);
+        assertTrue(Labels.distance(xs, ys, 20, 13) < Labels.distance(new int[]{0, 40}, new int[]{16, 16}, 20, 13));
+    }
+
     @Test
     void withNoRoomItCoversALineBeforeABox() {
         int[] xs = {0, 30}, ys = {12, 12};

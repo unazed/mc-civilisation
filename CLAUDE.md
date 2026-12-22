@@ -24,7 +24,7 @@ for a system before working on it**, and keep it up to date as you change that s
     a typed number in a table cell)
   - `Chart` (time chart: stacked panes by unit, wheel zoom, drag pan, hover tooltip)
   - `Graph` (boxes on a grid joined by routed lines: drag to pan, click to select; `tags`: a word under a box, with a tooltip;
-    `choices`: a selector over it for what its lines show, one thing at a time, kept for the session; icons on boxes and lines)
+    `choices`: a selector over it for what its lines show, one thing at a time, kept for the session; `picksLines`: lines can be clicked too; icons on boxes and lines)
   - `Icon` (an item's icon the height of a line of text): before the name of anything that has one, from
     `ClientState.goodIcon` (none for a mineral not read yet) or `blockIcon`
   - `FluidTray` (a slim panel hung beside a screen's own, as tall as it, so the screen stays centred:

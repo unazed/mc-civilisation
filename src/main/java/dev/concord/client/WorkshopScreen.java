@@ -44,7 +44,7 @@ public class WorkshopScreen extends WorkedScreen {
     private final TitleEdit edit = new TitleEdit(60);
     /** Grouped imports (fuel) whose members are shown under their row. */
     private final dev.concord.client.ui.Folds folds = dev.concord.client.ui.Folds.closed();
-    private final Graph graph = new Graph("workshop").width(140).spacing(96).labelsWhenPicked()
+    private final Graph graph = new Graph("workshop").width(140).spacing(96).labelsWhenPicked().picksLines()
             .choices("workshop", "", List.of(new Graph.Choice("items", Component.translatable("concord.screen.workshop.show.items")))).links(this::canLink, this::link);
     private final Split split = new Split("workshop", Split.Keep.RIGHT, 150, 160, 120, 10);
     private Map<String, Node> byId = new HashMap<>();
@@ -291,8 +291,9 @@ public class WorkshopScreen extends WorkedScreen {
                 graph.render(g, WorkshopScreen.this, split.left(b));
                 split.render(g, b, mouseX(), mouseY());
                 Rect r = split.right(b);
-                if (!java.util.Objects.equals(panelOf, graph.selected())) panelScroll = 0;
-                panelOf = graph.selected();
+                String of = graph.line() == null ? graph.selected() : graph.line().toString();
+                if (!java.util.Objects.equals(panelOf, of)) panelScroll = 0;
+                panelOf = of;
                 panelAt = r;
                 panelScroll = Math.max(0, Math.min(panelScroll, panelTall - r.h()));
                 g.enableScissor(r.x(), r.y(), r.right(), r.bottom());
@@ -526,6 +527,10 @@ public class WorkshopScreen extends WorkedScreen {
         panelTall = 0;
         if (n == null) {
             outline(null);
+            if (graph.line() != null) {
+                line(g, graph.line(), x, y, r.right() - 4);
+                return;
+            }
             dev.concord.client.ui.Page.wrapped(g, font, Component.translatable("concord.screen.workshop.pick"), x, y, r.w() - 4, DIM);
             return;
         }
@@ -669,6 +674,40 @@ public class WorkshopScreen extends WorkedScreen {
             popup(sorted.size() >= LONG_LIST ? picker : picker.plain());
         }));
         return y + 12;
+    }
+
+    /** The picked line: its ends (a click picks one), and what goes along it, each with an × that stops it going there. */
+    private void line(GuiGraphics g, Graph.Line line, int x, int y, int right) {
+        for (String id : List.of(line.from(), line.to())) {
+            Node n = byId.get(id);
+            if (n == null) return;
+            int tx = x;
+            if (id.equals(line.to())) {
+                g.drawString(font, "→", x, y, GREY);
+                tx += font.width("→ ");
+            }
+            int left = tx;
+            tx += dev.concord.client.ui.Icon.line(g, ClientState.blockIcon(n.label()), tx, y);
+            Component name = place(id);
+            Rect at = new Rect(left, y - 1, Math.min(right, tx + font.width(name)) - left, 10);
+            dev.concord.client.ui.Page.text(g, font, at.contains(mouseX(), mouseY()) ? name.copy().withStyle(net.minecraft.ChatFormatting.UNDERLINE) : name, tx, y, right - tx, GOLD);
+            hits.add(new Hit(at, () -> graph.select(id)));
+            y += 12;
+        }
+        y += 4;
+        for (Link l : view.links()) {
+            if (!l.from().equals(line.from()) || !l.to().equals(line.to())) continue;
+            int in = dev.concord.client.ui.Icon.line(g, ClientState.goodIcon(l.item()), x, y);
+            dev.concord.client.ui.Page.text(g, font, itemName(l.item()), x + in, y, right - 12 - x - in, tint(l.state()) == 0 ? WHITE : tint(l.state()));
+            Rect cross = new Rect(right - 8, y - 1, 9, 10);
+            boolean over = cross.contains(mouseX(), mouseY());
+            g.drawString(font, "×", cross.x() + 1, y, over ? RED : GREY);
+            Good now = of(goods(l.from(), false), l.item());
+            if (now != null) hits.add(new Hit(cross, () -> flow("send", l.from(),
+                    String.join(",", now.places().stream().filter(p -> !p.equals(l.to())).toList()), l.item())));
+            y += 12;
+        }
+        panelTall = 0;
     }
 
     /** A list of goods: what's taken and from where, or what's given and to where. */

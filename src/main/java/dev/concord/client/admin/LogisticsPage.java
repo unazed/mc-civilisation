@@ -78,7 +78,7 @@ public final class LogisticsPage implements Page {
         this.data = data;
         this.id = id;
         this.split = new Split("admin:logistics", Split.Keep.RIGHT, PANEL, 120, 110, 10);
-        this.graph = new Graph("admin:logistics:" + id).width(104).spacing(84).choices("admin:logistics", "goods", List.of(
+        this.graph = new Graph("admin:logistics:" + id).width(104).spacing(84).picksLines().choices("admin:logistics", "goods", List.of(
                 new Graph.Choice("goods", Component.translatable("concord.screen.logistics.show.goods")),
                 new Graph.Choice("distance", Component.translatable("concord.screen.logistics.show.distance")),
                 new Graph.Choice("sent", Component.translatable("concord.screen.logistics.show.sent")))).onSelect(node -> {
@@ -386,6 +386,14 @@ public final class LogisticsPage implements Page {
     private void panel(GuiGraphics g, UiContext ui, Rect r, SettlementView s) {
         BuildingView b = graph.selected() == null ? null : byId.get(graph.selected());
         alsoAt = null;
+        if (b == null && graph.line() != null) {
+            int ly = r.y();
+            Set<String> ends = Set.of(graph.line().from(), graph.line().to());
+            for (LinkView l : s.links()) {
+                if (ends.equals(Set.of(key(l.from()), key(l.to())))) ly = link(g, ui, r, ly, s, l) + 8;
+            }
+            return;
+        }
         if (b == null) {
             Page.wrapped(g, ui.font(), Component.translatable("concord.screen.logistics.pick"), r.x(), r.y() + 2, r.w(), GREY);
             return;
@@ -405,6 +413,70 @@ public final class LogisticsPage implements Page {
         }
         y = ends(g, ui, r, y + 4, s, b, true);
         ends(g, ui, r, y + 4, s, b, false);
+    }
+
+    /** A structure's icon and name, which picks it. */
+    private void end(GuiGraphics g, UiContext ui, String id, int x, int y, int w) {
+        BuildingView b = byId.get(id);
+        int in = dev.concord.client.ui.Icon.line(g, dev.concord.client.ClientState.blockIcon(b.block()), x, y);
+        links.act(g, ui, Component.literal(Page.fit(ui.font(), title(b), w - in, List.of())), x + in, y, GOLD, () -> graph.select(id));
+    }
+
+    /** One link of the picked line: its ends, its length and ×, then what goes along it. */
+    private int link(GuiGraphics g, UiContext ui, Rect r, int y, SettlementView s, LinkView l) {
+        String from = key(l.from()), to = key(l.to());
+        if (!byId.containsKey(from) || !byId.containsKey(to)) return y;
+        int icon = dev.concord.client.ui.Icon.STEP, arrow = ui.font().width("→ ");
+        int first = icon + ui.font().width(title(byId.get(from))) + 5;
+        // Side by side if they fit, else one under the other.
+        boolean one = first + arrow + icon + ui.font().width(title(byId.get(to))) <= r.w();
+        end(g, ui, from, r.x(), y, r.w());
+        if (!one) y += ROW;
+        int x = one ? r.x() + first : r.x();
+        g.drawString(ui.font(), "→", x, y, GREY);
+        end(g, ui, to, x + arrow, y, r.right() - x - arrow);
+        y += ROW;
+        boolean here = inRoom(from, to);
+        if (!here && l.carried() && !Double.isNaN(l.blocks())) {
+            links.act(g, ui, Component.literal(metres(l.blocks())), r.x(), y, LINK, () -> ClientState.showWalk(java.util.Optional.empty(), l.from(), l.to()));
+        } else {
+            g.drawString(ui.font(), Component.translatable("concord.screen.logistics." + (here ? "in_room" : l.carried() ? "carried" : "drawn")), r.x(), y, GREY);
+        }
+        if (editable) {
+            BuildingView structure = byId.get(l.carried() ? from : to), store = byId.get(l.carried() ? to : from);
+            links.act(g, ui, Component.literal("×"), r.right() - ui.font().width("×"), y, LINK, () -> send(structure, store, l.carried() ? "undeliver" : "undraw", List.of()));
+        }
+        y += ROW + 4;
+        if (l.lines().isEmpty()) return y;
+        int mid = r.right() - 34;
+        if (l.carried()) {
+            Component rule = Component.translatable("concord.screen.logistics.rule");
+            g.drawString(ui.font(), rule, mid - ui.font().width(rule), y, GREY);
+        }
+        y = heading(g, ui, r, y, "concord.screen.logistics.show.goods", l.carried() ? "concord.screen.logistics.today" : "concord.screen.logistics.in_stock");
+        List<String> now = going(s, l);
+        List<AdminSnapshotPayload.LinkLine> rest = new ArrayList<>();
+        for (AdminSnapshotPayload.LinkLine line : l.lines()) {
+            if (l.carried() && !now.contains(line.good())) rest.add(line);
+            else y = line(g, ui, r, y, l, line, mid, l.carried() || line.count() > 0 ? WHITE : AMBER);
+        }
+        if (rest.isEmpty()) return y;
+        String fold = "line>" + from + ">" + to;
+        links.act(g, ui, Component.literal(folds.label(fold, Component.translatable("concord.screen.logistics.also", rest.size()).getString())), r.x(), y, GREY, () -> folds.toggle(fold));
+        y += ROW;
+        if (folds.isOpen(fold)) for (AdminSnapshotPayload.LinkLine line : rest) y = line(g, ui, r, y, l, line, mid, DIM);
+        return y;
+    }
+
+    /** One good along a link: its name, its rule if it's carried, and how many. */
+    private static int line(GuiGraphics g, UiContext ui, Rect r, int y, LinkView l, AdminSnapshotPayload.LinkLine line, int mid, int colour) {
+        String count = String.valueOf(line.count()), rule = l.carried() ? rule(line) : "";
+        int x = r.x() + (line.kind().equals("PART") ? 8 : 0), end = l.carried() ? mid - ui.font().width(rule) : r.right() - ui.font().width(count);
+        int in = dev.concord.client.ui.Icon.line(g, dev.concord.client.ClientState.goodIcon(line.good()), x, y);
+        Page.text(g, ui.font(), goodName(line.good()), x + in, y, end - 4 - x - in, colour);
+        g.drawString(ui.font(), rule, end, y, GREY);
+        g.drawString(ui.font(), count, r.right() - ui.font().width(count), y, colour);
+        return y + ROW;
     }
 
     /** A section's heading: a label on the left, a column name on the right, a rule under them. */

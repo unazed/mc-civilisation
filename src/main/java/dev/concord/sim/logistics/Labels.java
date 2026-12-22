@@ -62,6 +62,17 @@ public final class Labels {
         return best;
     }
 
+    /** How far a point is from a line with these corners (pixels, across or down whichever is more). */
+    public static int distance(int[] xs, int[] ys, double x, double y) {
+        double least = Double.MAX_VALUE;
+        for (int i = 0; i + 1 < xs.length; i++) {
+            double dx = Math.max(0, Math.max(Math.min(xs[i], xs[i + 1]) - x, x - Math.max(xs[i], xs[i + 1]) - 1));
+            double dy = Math.max(0, Math.max(Math.min(ys[i], ys[i + 1]) - y, y - Math.max(ys[i], ys[i + 1]) - 1));
+            least = Math.min(least, Math.max(dx, dy));
+        }
+        return (int) Math.ceil(least);
+    }
+
     private static int length(int[] xs, int[] ys, int i) {
         return Math.abs(xs[i + 1] - xs[i]) + Math.abs(ys[i + 1] - ys[i]);
     }

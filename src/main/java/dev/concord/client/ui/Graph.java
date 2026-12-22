@@ -91,6 +91,21 @@ public final class Graph {
     private List<List<String>> groups = List.of();
     private List<Tag> tags = List.of();
     private String selected;
+    /** The line picked instead of a node (all of them between the same two nodes, the same way), or null. */
+    private Line line;
+    private boolean picksLines;
+
+    /** The lines from one node to another. */
+    public record Line(String from, String to) {
+        boolean is(Edge e) {
+            return e.from().equals(from) && e.to().equals(to);
+        }
+    }
+
+    /** How near the pointer has to be to a line to be on it. */
+    private static final int NEAR = 3;
+    /** Where each edge's label was last drawn: the label's its line too. */
+    private final Map<Line, Rect> labelAt = new HashMap<>();
     private Consumer<String> onSelect = id -> {
     };
     private boolean pressed, moved;
@@ -168,6 +183,34 @@ public final class Graph {
         return this;
     }
 
+    /** A line can be clicked as well as a node: {@link #line} says which is. */
+    public Graph picksLines() {
+        picksLines = true;
+        return this;
+    }
+
+    /** The line that's picked, or null. */
+    public Line line() {
+        return line;
+    }
+
+    /** The line under the pointer (the nearest), or null: none, or a node's there. */
+    private Line lineAt(Rect r, double x, double y) {
+        if (!picksLines || !r.contains(x, y) || at(r, x, y) != null) return null;
+        for (var e : labelAt.entrySet()) if (e.getValue().contains(x, y)) return e.getKey();
+        int[] o = origin(r);
+        int least = NEAR + 1;
+        Line best = null;
+        for (Edge e : edges) {
+            int[][] shape = shape(o, e);
+            int far = shape == null ? least : Labels.distance(shape[0], shape[1], x, y);
+            if (far >= least) continue;
+            least = far;
+            best = new Line(e.from(), e.to());
+        }
+        return best;
+    }
+
     public Graph onSelect(Consumer<String> onSelect) {
         this.onSelect = onSelect;
         return this;
@@ -191,6 +234,7 @@ public final class Graph {
         this.nodes = nodes;
         this.edges = edges;
         if (selected != null && node(selected) == null) select(null);
+        if (line != null && edges.stream().noneMatch(line::is)) line = null;
     }
 
     /** A word under a node's left corner (what comes in from off the picture) or its right one (what leaves it), with a tooltip. */
@@ -211,6 +255,7 @@ public final class Graph {
     }
 
     public void select(String id) {
+        line = null;
         if (java.util.Objects.equals(id, selected)) return;
         selected = id;
         onSelect.accept(id);
@@ -296,7 +341,9 @@ public final class Graph {
         linkFrom = null;
         if (!moved) {
             Node n = at(r, pressX, pressY);
+            Line on = lineAt(r, pressX, pressY);
             select(n == null ? null : n.id());
+            line = on;
         } else if (from != null) {
             Node n = at(r, lastX, lastY);
             if (n != null && !n.id().equals(from) && canLink.test(from, n.id())) onLink.accept(from, n.id());
@@ -345,12 +392,14 @@ public final class Graph {
             line(g, x1, y0, x1, y1, true, DIM);
         }
         // Lines first (the selection's on top), then labels, each clear of the boxes, the other lines and the labels before it.
+        Line over = pressed && moved ? null : lineAt(r, ui.mouseX(), ui.mouseY());
+        labelAt.clear();
         List<int[][]> shapes = new ArrayList<>();
         for (Edge e : edges) shapes.add(shape(o, e));
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < edges.size(); i++) {
                 Edge e = edges.get(i);
-                if (shapes.get(i) != null && touches(e) == (pass == 1)) lines(g, e, shapes.get(i), colour(e));
+                if (shapes.get(i) != null && touches(e) == (pass == 1)) lines(g, e, shapes.get(i), over != null && over.is(e) ? LINK : colour(e));
             }
         }
         List<Labels.Taken> taken = new ArrayList<>();
@@ -372,6 +421,7 @@ public final class Graph {
             int w = iconsW + font.width(text) + 2;
             int[] spot = Labels.place(w, shapes.get(i)[0], shapes.get(i)[1], taken);
             Rect at = new Rect(spot[0], spot[1], w, 10);
+            labelAt.put(new Line(e.from(), e.to()), at);
             taken.add(new Labels.Taken(at.x() - 1, at.y(), at.w() + 2, at.h(), true));
             g.fill(at.x(), at.y(), at.right(), at.bottom(), 0xC0101010); // a line it can't keep off stays readable
             int lx = at.x() + 1;
@@ -430,13 +480,14 @@ public final class Graph {
     }
 
     private boolean touches(Edge e) {
+        if (line != null) return line.is(e);
         return selected != null && (e.from().equals(selected) || e.to().equals(selected));
     }
 
     /** An edge's colour: its tint if it has one (dimmed when something else is picked), else white, grey or dim. */
     private int colour(Edge e) {
-        if (e.tint() != 0) return touches(e) || selected == null ? e.tint() : 0x70000000 | (e.tint() & 0xFFFFFF);
-        return touches(e) ? WHITE : selected == null ? GREY : DIM;
+        if (e.tint() != 0) return touches(e) || selected == null && line == null ? e.tint() : 0x70000000 | (e.tint() & 0xFFFFFF);
+        return touches(e) ? WHITE : selected == null && line == null ? GREY : DIM;
     }
 
     /** An edge's corners on screen, its ends at the boxes' edges: {xs, ys}, or null without a route. */
