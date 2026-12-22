@@ -36,6 +36,9 @@ public class WorkGoal extends Goal implements Described {
      */
     private static final int REPLAN = 20;
 
+    /** A customer's right up at the counter. */
+    private static final double AT_COUNTER = 1.3;
+
     private final ConcordVillager villager;
     private WorkPlan plan;
     /** With no plan to follow, when to look again. */
@@ -91,6 +94,7 @@ public class WorkGoal extends Goal implements Described {
     public boolean canContinueToUse() {
         if (plan == null || plan.target() == null || villager.isSleeping()) return false;
         if (plan.hauling()) return true; // a haul once begun runs to its end
+        if (plan.shopping()) return ctx().map(c -> !Stranded.is(c.v().id()) && Shifts.workingAt(c.level(), c.v()) == null).orElse(false);
         return ctx().map(c -> !Stranded.is(c.v().id()) && plan.onShiftAt(c.level(), c.v()) != null).orElse(false);
     }
 
@@ -122,7 +126,8 @@ public class WorkGoal extends Goal implements Described {
     private boolean near(Access.Destination d) {
         double best = Double.MAX_VALUE;
         for (BlockPos b : d.blocks()) best = Math.min(best, villager.distanceToSqr(b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5));
-        if (best < plan.reach() * plan.reach()) return true;
+        double reach = plan.shopping() ? AT_COUNTER : plan.reach();
+        if (best < reach * reach) return true;
         return villager.getNavigation().isDone() && d.spots().contains(villager.blockPosition());
     }
 

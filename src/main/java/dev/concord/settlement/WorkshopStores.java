@@ -94,7 +94,7 @@ public final class WorkshopStores {
     }
 
     /** Whether a container here (its whole's place) is one of the stores: marked so, or storage nobody left out; never a machine nor a stockpile's. */
-    private static boolean counts(ServerLevel level, Map<Long, String> marked, BlockPos at) {
+    static boolean counts(ServerLevel level, Map<Long, String> marked, BlockPos at) {
         String part = marked.get(at.asLong());
         if (LEFT_OUT.equals(part) || !(Stores.OUT.equals(part) ? Stores.container(level, at) : storage(level, at))) return false;
         return !Workshops.isMachine(level.getBlockState(at).getBlock()) && Barrels.stockpileOf(level, at) == null;

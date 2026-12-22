@@ -1,0 +1,38 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "concord:block/market_counter_side",
+    "front": "concord:block/market_counter_front",
+    "back": "concord:block/market_counter_back",
+    "side": "concord:block/market_counter_side",
+    "top": "concord:block/market_counter_top",
+    "bottom": "concord:block/market_counter_bottom"
+  },
+  "elements": [
+    {
+      "__comment": "the body",
+      "from": [0, 0, 1],
+      "to": [16, 14, 15],
+      "faces": {
+        "north": {"uv": [0, 2, 16, 16], "texture": "#front"},
+        "south": {"uv": [0, 2, 16, 16], "texture": "#back"},
+        "west": {"uv": [1, 2, 15, 16], "texture": "#side", "cullface": "west"},
+        "east": {"uv": [1, 2, 15, 16], "texture": "#side", "cullface": "east"},
+        "down": {"uv": [0, 1, 16, 15], "texture": "#bottom", "cullface": "down"}
+      }
+    },
+    {
+      "__comment": "the top",
+      "from": [0, 14, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 2], "texture": "#front", "cullface": "north"},
+        "south": {"uv": [0, 0, 16, 2], "texture": "#back", "cullface": "south"},
+        "west": {"uv": [0, 0, 16, 2], "texture": "#side", "cullface": "west"},
+        "east": {"uv": [0, 0, 16, 2], "texture": "#side", "cullface": "east"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#top", "cullface": "up"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#bottom"}
+      }
+    }
+  ]
+}

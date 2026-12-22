@@ -188,10 +188,7 @@ public final class Coinage {
 
     /** Trade moves a coin's worth: down while people go without what they could pay for, up while a short wage buys less than was owed, else a little back to its cost. */
     private void settle(double paid) {
-        double made = coin.made();
-        if (missed > 0.02) worth *= Math.max(0.9, 1 - missed / 2);
-        else if (paid * worth / made < 0.98) worth *= 1.03;
-        else worth += (made - worth) * 0.03;
+        worth = Prices.worth(worth, coin.made(), missed, paid);
     }
 
     /** With a coin worth less than its metal, some of what's in the purses is melted. */

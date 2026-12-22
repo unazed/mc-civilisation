@@ -18,7 +18,8 @@ Work at a structure is one machinery (`settlement/WorkPlan`), and a job is only 
   600 ticks; breathers (100); statuses (one map, read by `Labour.status`, `Mines.status`,
   `Workshops.status`); and hauling, every plan's: a haul round the stockpiles by the workplace's
   rules (`Logistics.round`), a stop at a time, spilling on to the ones not tried; and the
-  workplace's own store (logistics.md). Off shift a plan only hauls. `WorkPlan.Hauling` is a
+  workplace's own store (logistics.md). Off shift a plan only hauls, and goes shopping once a day
+  (economy.md, Currency). `WorkPlan.Hauling` is a
   villager with no job and a load: they carry it in.
 - **A job is a list of duties** (`duties(Turn)`, the most pressing first; `FarmerWork`,
   `ForesterWork`, `MinerWork`, `CollierWork` (a list each for clamp, kiln and oven), `StillmanWork`,
@@ -89,7 +90,7 @@ setting off starts over a few ticks, not one. Something new that plans a path as
 
 ## Professions and jobs
 
-- `sim/Professions` (farmer, workshop, scholar, miner) is the one place each job's names and
+- `sim/Professions` (farmer, workshop, scholar, miner, shopkeeper and the rest) is the one place each job's names and
   settings live. `Jobs.professionAt` is the one place a structure maps to its profession. Never
   add a second list of jobs.
 - `JobAllocation` works out who works where afresh every pass, no stickiness of its own. A priority

@@ -40,6 +40,11 @@ public interface Payroll<V> {
     /** Takes up to count of an item from the stockpiles for a wage: how many came out, or -1 for an item that doesn't exist. */
     int take(String item, int count);
 
+    /** The same for one villager, who's handed it (coins go in their own purse). */
+    default int take(V v, String item, int count) {
+        return take(item, count);
+    }
+
     /** An item's value now (labour-hours each). */
     double value(String item);
 

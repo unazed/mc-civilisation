@@ -72,6 +72,8 @@ public final class Construction {
             new Recipe("concord:granary", List.of(new Cost("#minecraft:planks", 6), new Cost("minecraft:barrel", 2),
                     new Cost("minecraft:hay_block", 1))),
             new Recipe("concord:workshop", List.of(new Cost("#minecraft:planks", 7), new Cost("minecraft:bricks", 4))),
+            new Recipe("concord:market", List.of(new Cost("#minecraft:planks", 6), new Cost("#minecraft:wool", 2), new Cost("minecraft:copper_ingot", 1))),
+            new Recipe("concord:market_counter", List.of(new Cost("#minecraft:planks", 5), new Cost("#minecraft:logs", 1), new Cost("#minecraft:wool", 1))),
             new Recipe("concord:quern", List.of(new Cost("minecraft:cobblestone", 4), new Cost("minecraft:stick", 2))),
             new Recipe("concord:kneading_trough", List.of(new Cost("#minecraft:planks", 5), new Cost("#minecraft:logs", 1))),
             new Recipe("concord:oven", List.of(new Cost("minecraft:bricks", 4), new Cost("minecraft:iron_ingot", 2))),
@@ -200,7 +202,7 @@ public final class Construction {
     }
 
     private static final Map<String, List<String>> IN_GROUP = Map.of(
-            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:pen", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:shaft_furnace", "concord:tuyere", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:tar_still", "concord:still_worm", "concord:still_receiver", "concord:pitch_bay", "concord:granary", "concord:workshop", "concord:mine"),
+            "buildings", List.of("concord:house", "concord:farm", "concord:forester_lodge", "concord:pen", "concord:clamp_stake", "concord:kiln_crown", "concord:kiln_vent", "concord:shaft_furnace", "concord:tuyere", "concord:beehive_oven", "concord:beehive_door", "concord:offtake", "concord:heating_wall", "concord:tar_still", "concord:still_worm", "concord:still_receiver", "concord:pitch_bay", "concord:granary", "concord:workshop", "concord:market", "concord:market_counter", "concord:mine"),
             "machines", List.of("concord:quern", "concord:kneading_trough", "concord:oven", "concord:stamp_battery", "concord:washing_table", "concord:forge", "concord:smiths_anvil", "concord:coining_bench"),
             "heat", List.of("concord:firebox", "concord:gas_burner", "concord:flue_small", "concord:flue_medium", "concord:flue_large", "concord:flue_port",
                     "concord:blower", "concord:thermometer"),

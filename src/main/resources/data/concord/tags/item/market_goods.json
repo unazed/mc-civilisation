@@ -1,0 +1,19 @@
+{
+  "values": [
+    "#minecraft:candles",
+    "#minecraft:wool_carpets",
+    "#minecraft:beds",
+    "#minecraft:wool",
+    "minecraft:flower_pot",
+    "minecraft:bowl",
+    "minecraft:painting",
+    "minecraft:item_frame",
+    "minecraft:lantern",
+    "minecraft:book",
+    "minecraft:clock",
+    "minecraft:leather_boots",
+    "minecraft:leather_chestplate",
+    "minecraft:leather_leggings",
+    "minecraft:leather_helmet"
+  ]
+}

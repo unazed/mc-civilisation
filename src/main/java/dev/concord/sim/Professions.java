@@ -40,6 +40,7 @@ public final class Professions {
                 case "stillman" -> Works.DISTILLING;
                 case "herder" -> Works.HERDING;
                 case "smelter" -> Works.SMELTING;
+                case "shopkeeper" -> Works.SHOPKEEPING;
                 default -> Works.FARMING;
             };
         }
@@ -64,7 +65,9 @@ public final class Professions {
     public static final Profession HERDER = new Profession("herder", "pen", "pen", true, false, 6, 18, 0xFFC9A66B, 1.0);
     /** A furnace's smelter: a smelt runs on once it's lit, so any hour; heavy, hot work. */
     public static final Profession SMELTER = new Profession("smelter", "furnace", "furnace", true, false, 0, 24, 0xFFC87F4A, 1.1);
-    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER, FORESTER, COLLIER, STILLMAN, HERDER, SMELTER);
+    /** A market's shopkeeper: light work, into the evening; their standard day starts later than the rest's (Timetables.later), so the market's open when the others knock off. */
+    public static final Profession SHOPKEEPER = new Profession("shopkeeper", "shop", "market", false, false, 6, 22, 0xFFD9584A, 0.6);
+    public static final List<Profession> ALL = List.of(FARMER, WORKSHOP, SCHOLAR, MINER, FORESTER, COLLIER, STILLMAN, HERDER, SMELTER, SHOPKEEPER);
 
     public static Profession byId(String id) {
         for (Profession p : ALL) if (p.id().equals(id)) return p;

@@ -115,6 +115,7 @@ public final class ConcordNetwork {
                         case "forest" -> dev.concord.block.ForesterLodgeBlock.sendView(player, level, payload.pos(), true);
                         case "clamp" -> dev.concord.block.ClampStakeBlock.sendView(player, level, payload.pos(), true);
                         case "pen" -> dev.concord.block.PenBlock.sendView(player, level, payload.pos(), true);
+                        case "market" -> dev.concord.settlement.Markets.sendView(player, level, payload.pos(), true);
                         case "kiln" -> dev.concord.block.KilnCrownBlock.sendView(player, level, payload.pos(), true);
                         case "beehive" -> dev.concord.block.BeehiveOvenBlock.sendView(player, level, payload.pos(), true);
                         case "furnace" -> dev.concord.settlement.Smelters.sendView(player, level, payload.pos(), true);
@@ -220,6 +221,10 @@ public final class ConcordNetwork {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Kilns.act(player, payload);
                 }));
 
+        registrar.playToServer(ShopPayload.TYPE, ShopPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Markets.act(player, payload);
+                }));
         registrar.playToServer(PenPayload.TYPE, PenPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Pens.act(player, payload);
@@ -382,6 +387,8 @@ public final class ConcordNetwork {
 
         registrar.playToClient(ForestViewPayload.TYPE, ForestViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openForest(payload)));
+        registrar.playToClient(ShopViewPayload.TYPE, ShopViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openMarket(payload)));
         registrar.playToClient(PenViewPayload.TYPE, PenViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openPen(payload)));
         registrar.playToClient(ClampViewPayload.TYPE, ClampViewPayload.STREAM_CODEC,

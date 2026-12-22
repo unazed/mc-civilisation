@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
@@ -50,6 +51,9 @@ public final class EconomyData extends SavedData {
         public Payslip slip = Payslip.NONE;
         /** Not saved: value made so far today (hours), and research points made today. */
         public double valueToday, pointsToday;
+        /** Their purse: the coins themselves (settlement/Purses); and the day they last went shopping (day time / 24000; -1: never). */
+        public final List<ItemStack> purse = new ArrayList<>();
+        public long shopped = -1;
 
         @Override
         public double hunger() {
@@ -171,6 +175,12 @@ public final class EconomyData extends SavedData {
         /** Its coin: the name given it ("": by its metal), what's struck on it (sim/coin/CoinFace), and how many were struck today. */
         public String coinName = "", coinFace = dev.concord.sim.coin.CoinFace.BLANK;
         public long struck;
+        /** Coins a day for each profession paid in coin (one not here is paid by its basket). */
+        public final Map<String, Integer> coinWages = new HashMap<>();
+        /** What a coin counts for in prices, in hours (0: what it took to make), and the part of what people shopped for that they lately got. */
+        public double coinWorth, coinGot = 1;
+        /** Its own coins on their way back into the treasury: what was taken at its markets, and the dead's (settlement/Purses). */
+        public final List<ItemStack> till = new ArrayList<>();
         /** Births: day closes in a row with enough food, and the cover at the first of them (NaN: none). */
         public int birthStreak;
         public double birthFirst = Double.NaN;
@@ -270,6 +280,16 @@ public final class EconomyData extends SavedData {
 
     // ---- persistence ----
 
+    private static ListTag stacks(List<ItemStack> items, HolderLookup.Provider registries) {
+        ListTag l = new ListTag();
+        for (ItemStack s : items) if (!s.isEmpty()) l.add(s.save(registries));
+        return l;
+    }
+
+    private static void stacks(ListTag l, HolderLookup.Provider registries, List<ItemStack> into) {
+        for (Tag t : l) ItemStack.parse(registries, t).ifPresent(into::add);
+    }
+
     private static CompoundTag doubles(Map<String, double[]> map) {
         CompoundTag t = new CompoundTag();
         map.forEach((k, v) -> {
@@ -333,6 +353,8 @@ public final class EconomyData extends SavedData {
             t.putDouble("going", v.slip.going());
             t.putDouble("meals", v.slip.meals());
             t.putDouble("basket", v.slip.basket());
+            if (!v.purse.isEmpty()) t.put("purse", stacks(v.purse, registries));
+            if (v.shopped >= 0) t.putLong("shopped", v.shopped);
             vt.put(id.toString(), t);
         });
         tag.put("villagers", vt);
@@ -373,6 +395,14 @@ public final class EconomyData extends SavedData {
             if (!s.coinName.isEmpty()) t.putString("coinName", s.coinName);
             if (!s.coinFace.equals(dev.concord.sim.coin.CoinFace.BLANK)) t.putString("coinFace", s.coinFace);
             if (s.struck > 0) t.putLong("struck", s.struck);
+            if (!s.coinWages.isEmpty()) {
+                CompoundTag cw = new CompoundTag();
+                s.coinWages.forEach(cw::putInt);
+                t.put("coinWages", cw);
+            }
+            if (s.coinWorth > 0) t.putDouble("coinWorth", s.coinWorth);
+            t.putDouble("coinGot", s.coinGot);
+            if (!s.till.isEmpty()) t.put("till", stacks(s.till, registries));
             if (s.birthStreak > 0) {
                 t.putInt("birthStreak", s.birthStreak);
                 t.putDouble("birthFirst", s.birthFirst);
@@ -464,6 +494,8 @@ public final class EconomyData extends SavedData {
             for (int i = 0; i < v.pay.length; i++) v.pay[i] = p.getCompound(i).getDouble("v");
             v.valueMade = t.contains("valueMade") ? t.getDouble("valueMade") : -1;
             v.slip = new Payslip(t.getDouble("going"), t.getDouble("meals"), t.getDouble("basket"));
+            stacks(t.getList("purse", Tag.TAG_COMPOUND), registries, v.purse);
+            v.shopped = t.contains("shopped") ? t.getLong("shopped") : -1;
             d.villagers.put(UUID.fromString(k), v);
         }
         CompoundTag st = tag.getCompound("settlements");
@@ -497,6 +529,11 @@ public final class EconomyData extends SavedData {
             s.coinName = t.getString("coinName");
             s.coinFace = dev.concord.sim.coin.CoinFace.clean(t.getString("coinFace"));
             s.struck = t.getLong("struck");
+            CompoundTag cw = t.getCompound("coinWages");
+            for (String prof : cw.getAllKeys()) s.coinWages.put(prof, cw.getInt(prof));
+            s.coinWorth = t.getDouble("coinWorth");
+            s.coinGot = t.contains("coinGot") ? t.getDouble("coinGot") : 1;
+            stacks(t.getList("till", Tag.TAG_COMPOUND), registries, s.till);
             s.birthStreak = t.getInt("birthStreak");
             s.birthFirst = t.contains("birthFirst") ? t.getDouble("birthFirst") : Double.NaN;
             d.settlements.put(UUID.fromString(k), s);

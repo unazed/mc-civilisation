@@ -9,6 +9,8 @@
     "concord:workbench",
     "concord:granary",
     "concord:workshop",
+    "concord:market",
+    "concord:market_counter",
     "concord:mine",
     "concord:stamp_battery",
     "concord:washing_table",

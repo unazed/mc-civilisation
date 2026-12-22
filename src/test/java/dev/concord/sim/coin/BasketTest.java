@@ -1,0 +1,54 @@
+package dev.concord.sim.coin;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class BasketTest {
+    private static Basket.Good good(String id, int coins, int units, int shelf) {
+        return new Basket.Good(id, 1, 0.1, new Prices.Tag(coins, units), shelf);
+    }
+
+    @Test
+    void aPriceIsWholeCoinsOrABundle() {
+        assertEquals(new Prices.Tag(3, 1), Prices.tag(0.12, 1, 0.04));
+        assertEquals(new Prices.Tag(6, 1), Prices.tag(0.12, 2, 0.04));
+        assertEquals(new Prices.Tag(1, 4), Prices.tag(0.01, 1, 0.04));
+        assertEquals(new Prices.Tag(1, Prices.BUNDLE), Prices.tag(0, 1, 0.04));
+    }
+
+    @Test
+    void aCoinIsWorthLessWhenPeopleGoWithoutAndMoreWhenWagesAreShort() {
+        assertTrue(Prices.worth(0.04, 0.04, 0.5, 1) < 0.04);
+        assertTrue(Prices.worth(0.04, 0.04, 0, 0.5) > 0.04);
+        double w = 0.01;
+        for (int d = 0; d < 300; d++) w = Prices.worth(w, 0.04, 0, 1);
+        assertEquals(0.04, w, 0.002);
+    }
+
+    /** Never more than's on the shelf or in the purse, in whole bundles; what wasn't there is still counted as wanted. */
+    @Test
+    void theyBuyWhatThePurseAndTheShelfAllow() {
+        List<Basket.Line> l = Basket.shop(List.of(good("bread", 2, 1, 3), good("carrot", 1, 4, 100), good("pot", 50, 1, 9)), 20, 1, () -> 0);
+        assertEquals(3, l.get(0).got() + 0);
+        assertEquals(3, l.get(0).wanted());
+        assertEquals(2, l.size(), "a pot's out of reach: " + l);
+        assertEquals(0, l.get(1).got() % 4);
+        List<Basket.Line> bare = Basket.shop(List.of(good("bread", 2, 1, 0)), 20, 0.5, () -> 0);
+        assertEquals(new Basket.Line("bread", 5, 0, 0), bare.get(0));
+    }
+
+    /** The near market if it's not much dearer, the far one if it is; neither if the walk's the bigger cost. */
+    @Test
+    void theyCountTheWalk() {
+        List<Basket.Good> dear = List.of(good("bread", 5, 1, 9)), cheap = List.of(good("bread", 1, 1, 9)), bitDear = List.of(good("bread", 11, 1, 9)),
+                bitCheap = List.of(good("bread", 10, 1, 9));
+        assertEquals(1, Basket.cheapest(List.of(new Basket.Stall(dear, 1), new Basket.Stall(cheap, 6)), 20));
+        assertEquals(0, Basket.cheapest(List.of(new Basket.Stall(bitDear, 1), new Basket.Stall(bitCheap, 6)), 20));
+        assertEquals(-1, Basket.cheapest(List.of(new Basket.Stall(cheap, 30)), 20));
+        assertEquals(-1, Basket.cheapest(List.of(new Basket.Stall(List.of(good("bread", 1, 1, 0)), 1)), 20));
+    }
+}

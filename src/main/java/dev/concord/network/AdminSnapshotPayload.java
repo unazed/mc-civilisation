@@ -164,13 +164,14 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
         }
     }
 
-    /** Pay: the factor (recent paydays against the going wage), and the last payday in labour-hours: going wage, meals' share, basket. */
-    public record PayView(double factor, double going, double meals, double basket) {
+    /** Pay: the factor (recent paydays against the going wage), and the last payday in labour-hours: going wage, meals' share, basket; and the coins in their purse. */
+    public record PayView(double factor, double going, double meals, double basket, int purse) {
         public static final StreamCodec<ByteBuf, PayView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, PayView::factor,
                 ByteBufCodecs.DOUBLE, PayView::going,
                 ByteBufCodecs.DOUBLE, PayView::meals,
                 ByteBufCodecs.DOUBLE, PayView::basket,
+                ByteBufCodecs.VAR_INT, PayView::purse,
                 PayView::new);
     }
 
@@ -427,12 +428,13 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 ProfessionView::new);
     }
 
-    /** Every profession's wages, and the item ids in the stockpiles (what a basket can offer). */
-    public record WagesView(List<ProfessionView> professions, List<String> options) {
-        public static final WagesView EMPTY = new WagesView(List.of(), List.of());
+    /** Every profession's wages, the item ids in the stockpiles (what a basket can offer), and whether wages can be paid in coin (a line of the coin itself). */
+    public record WagesView(List<ProfessionView> professions, List<String> options, boolean coin) {
+        public static final WagesView EMPTY = new WagesView(List.of(), List.of(), false);
         public static final StreamCodec<ByteBuf, WagesView> STREAM_CODEC = StreamCodec.composite(
                 ProfessionView.STREAM_CODEC.apply(ByteBufCodecs.list()), WagesView::professions,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), WagesView::options,
+                ByteBufCodecs.BOOL, WagesView::coin,
                 WagesView::new);
     }
 
@@ -820,12 +822,12 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
      * length in hours, the hours each profession's workplaces can be worked (masks, in
      * Professions.ALL's order), and the day of the week it is.
      */
-    public record TimetablesView(boolean unlocked, TimetableView standard, List<TimetableView> list, double dayHours,
+    public record TimetablesView(boolean unlocked, List<TimetableView> standards, List<TimetableView> list, double dayHours,
                                  List<Integer> windows, int today) {
-        public static final TimetablesView EMPTY = new TimetablesView(false, new TimetableView("", List.of(), List.of()), List.of(), 8, List.of(), 0);
+        public static final TimetablesView EMPTY = new TimetablesView(false, List.of(new TimetableView("", List.of(), List.of())), List.of(), 8, List.of(), 0);
         public static final StreamCodec<ByteBuf, TimetablesView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, TimetablesView::unlocked,
-                TimetableView.STREAM_CODEC, TimetablesView::standard,
+                TimetableView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetablesView::standards,
                 TimetableView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetablesView::list,
                 ByteBufCodecs.DOUBLE, TimetablesView::dayHours,
                 ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), TimetablesView::windows,
@@ -859,9 +861,15 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
         }
 
         /** The timetable this villager keeps: the one listing them, else the standard day. */
+        /** The standard week, and with it (the second, if there is one) as shopkeepers keep it: later in the day. */
+        public TimetableView standard() {
+            return standards.get(0);
+        }
+
         public TimetableView of(UUID villager) {
             for (TimetableView t : list) if (t.members().contains(villager)) return t;
-            return standard;
+            for (TimetableView t : standards) if (t.members().contains(villager)) return t;
+            return standard();
         }
     }
 
@@ -875,7 +883,13 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             for (VillagerRecord v : all) if (unlocked && v.timetable().equals(t.name())) members.add(v.id());
             list.add(new TimetableView(t.name(), days(t), members));
         }
-        return new TimetablesView(unlocked, new TimetableView("", days(dev.concord.settlement.Shifts.standardOf(colony)), List.of()), list,
+        List<TimetableView> standards = new ArrayList<>();
+        dev.concord.sim.Timetables.Week standard = dev.concord.settlement.Shifts.standardOf(colony);
+        standards.add(new TimetableView("", days(standard), List.of()));
+        List<UUID> shop = new ArrayList<>();
+        for (VillagerRecord v : all) if (dev.concord.settlement.Jobs.known(v.settlementId(), v.workplace()) == dev.concord.sim.Professions.SHOPKEEPER) shop.add(v.id());
+        if (!shop.isEmpty()) standards.add(new TimetableView("", days(dev.concord.settlement.Shifts.shopWeek(standard)), shop));
+        return new TimetablesView(unlocked, standards, list,
                 ConcordConfig.FATIGUE_BASELINE.get(), List.copyOf(ConcordConfig.windows().values()), dev.concord.settlement.Shifts.today());
     }
 
@@ -993,7 +1007,9 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                                 .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.TarStills.of(level, data, v) : null)
                                         .map(still -> dev.concord.settlement.TarStills.worker(level, v, still)))
                                 .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Pens.of(level, data, v) : null)
-                                        .map(pen -> dev.concord.settlement.Pens.worker(level, v, pen))),
+                                        .map(pen -> dev.concord.settlement.Pens.worker(level, v, pen)))
+                                .or(() -> java.util.Optional.ofNullable(work ? dev.concord.settlement.Markets.of(level, data, v) : null)
+                                        .map(market -> dev.concord.settlement.Markets.worker(level, v, market))),
                         work ? dev.concord.settlement.Walking.view(level, data, s, v) : java.util.Optional.empty(),
                         work ? dev.concord.settlement.Villagers.doing(level, data, v) : loaded ? "" : "away");
                 List<Parent> parents = new ArrayList<>();
@@ -1007,7 +1023,8 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                         v.fatigue(), new Strain(v.strainDays(), dev.concord.settlement.Productivity.employedNightShare(data, v)),
                         v.workToday() / 1000.0);
                 var slip = dev.concord.settlement.Economy.slip(player.server, v);
-                PayView pay = new PayView(loyal.pay(), slip.going(), slip.meals(), slip.basket());
+                PayView pay = new PayView(loyal.pay(), slip.going(), slip.meals(), slip.basket(),
+                        dev.concord.settlement.Purses.count(dev.concord.data.EconomyData.get(player.server).villager(v.id())));
                 Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now),
                         dev.concord.settlement.Births.restIn(v, now), kin);
                 villagers.add(new VillagerView(v.id(), who, new Factors(new Needs(loyal.food(), loyal.housing(), loyal.water()), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),

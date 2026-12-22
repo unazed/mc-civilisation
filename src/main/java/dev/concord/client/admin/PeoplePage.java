@@ -209,6 +209,13 @@ public final class PeoplePage implements Page {
         y = factor(g, ui, x, y, "water", v.water(), Loyalty.WATER);
         y += 4;
         y = productivity(g, ui, x, y, v);
+        if (pay.purse() > 0) {
+            g.drawString(font, Component.translatable("concord.screen.admin.purse"), x, y, WHITE);
+            String coins = String.valueOf(pay.purse());
+            g.drawString(font, coins, x + 70, y, WHITE);
+            dev.concord.client.ui.Icon.draw(g, dev.concord.client.ClientState.goodIcon(dev.concord.client.MarketScreen.COIN), x + 72 + font.width(coins), y - 1, dev.concord.client.ui.Icon.SIZE);
+            y += ROW + 4;
+        }
         g.drawString(font, Component.translatable("concord.screen.admin.meals"), x, y, WHITE);
         int bx = x + 70;
         if (v.meals().isEmpty()) g.drawString(font, Component.translatable("concord.screen.admin.no_meals"), bx, y, GREY);

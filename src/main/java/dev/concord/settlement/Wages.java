@@ -21,7 +21,8 @@ import java.util.Map;
 
 /**
  * Wage baskets: per settlement and profession, goods each worker gets a day on top of being fed,
- * paid from the stockpiles at the day's close. The admin menu's Wages page.
+ * paid from the stockpiles at the day's close; or, for a profession the chief
+ * puts on it, so many of the settlement's own coins (Purses). The admin menu's Wages page.
  */
 public final class Wages {
     public static final List<String> PROFESSIONS = dev.concord.sim.Professions.ids();
@@ -40,7 +41,12 @@ public final class Wages {
         for (String prof : PROFESSIONS) {
             List<LineView> lines = new ArrayList<>();
             double basket = 0;
-            for (WageLine l : se.wages.getOrDefault(prof, List.of())) {
+            Integer coins = se.coinWages.get(prof);
+            if (coins != null) {
+                double each = Economy.coinValue(level, data, s);
+                lines.add(new LineView(Mint.COPPER, coins, true, each));
+                basket = each * coins;
+            } else for (WageLine l : se.wages.getOrDefault(prof, List.of())) {
                 ItemStack st = new ItemStack(Economy.item(l.item()));
                 boolean wanted = Economy.wanted(prof, st);
                 double each = Economy.value(level, data, ce, s, stock, l.item())
@@ -66,7 +72,36 @@ public final class Wages {
             out.add(new ProfessionView(prof, workers, going, offered, workers > 0 ? pay : -1, lines));
         }
         List<String> options = stock.entrySet().stream().filter(e -> e.getValue() > 0 && !Mint.coin(e.getKey())).map(Map.Entry::getKey).sorted().toList();
-        return new WagesView(out, options);
+        return new WagesView(out, options, Markets.working(level, data, s) || !se.coinWages.isEmpty());
+    }
+
+    /** The most coins a day a profession can be paid. */
+    private static final int MOST_COINS = 999;
+
+    /**
+     * A change to or of a profession's wage in coin (false: it isn't one). Put on coin, it starts at what
+     * its basket comes to, or, with none, at what the going wage is over its meals; the basket's kept for going back to.
+     */
+    private static boolean coins(ServerPlayer player, ConcordData data, EconomyData eco, Settlement s, WageActionPayload p) {
+        SettlementEcon se = eco.settlement(s.id());
+        Integer now = se.coinWages.get(p.profession());
+        if (p.action().equals("basket")) {
+            se.coinWages.remove(p.profession());
+            return true;
+        }
+        if (p.action().equals("coin")) {
+            ServerLevel level = Villagers.levelOf(player.server, s.dimension());
+            if (now != null || level == null || !Markets.working(level, data, s)) return true;
+            ProfessionView v = view(level, data, s).professions().stream().filter(x -> x.profession().equals(p.profession())).findFirst().orElseThrow();
+            double hours = v.basket().stream().mapToDouble(l -> l.value() * l.count()).sum();
+            if (hours <= 0) hours = Math.max(0, v.going() - v.offered());
+            se.coinWages.put(p.profession(), (int) Math.max(1, Math.min(MOST_COINS, Math.round(hours / Economy.coinValue(level, data, s)))));
+            return true;
+        }
+        if (now == null) return false;
+        int step = (p.action().equals("more") ? 1 : p.action().equals("less") ? -1 : 0) * (p.big() ? 8 : 1);
+        se.coinWages.put(p.profession(), Math.max(1, Math.min(MOST_COINS, now + step)));
+        return true;
     }
 
     public static void act(ServerPlayer player, WageActionPayload p) {
@@ -75,6 +110,10 @@ public final class Wages {
         if (s == null || !data.colony(s.colonyId()).map(c -> c.owner().equals(player.getUUID())).orElse(false)) return;
         if (!PROFESSIONS.contains(p.profession())) return;
         EconomyData eco = EconomyData.get(player.server);
+        if (coins(player, data, eco, s, p)) {
+            eco.setDirty();
+            return;
+        }
         List<WageLine> lines = new ArrayList<>(eco.settlement(s.id()).wages.getOrDefault(p.profession(), List.of()));
         int i = p.index();
         boolean valid = i >= 0 && i < lines.size();

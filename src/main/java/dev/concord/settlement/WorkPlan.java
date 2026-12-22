@@ -44,15 +44,16 @@ import java.util.function.ToDoubleFunction;
  * to its end, and what no stockpile has room for is thrown away), the workplace's own store
  * (settlement/Stores), work that takes time ({@link #once}, {@link #after}, {@link #pieces},
  * {@link #stay}), a place worked from one spot ({@link #spot}) or one of many ({@link #nearest},
- * {@link #anyOf}). Off shift a plan only hauls. A villager with no job and a load follows
+ * {@link #anyOf}). Off shift a plan only hauls, and once a day goes shopping
+ * (settlement/Shopping). A villager with no job and a load follows
  * {@link Hauling}, which only hauls.
  */
 public abstract class WorkPlan {
     /** A breather after a haul or with nothing to do; how long a place that couldn't be used is left alone (ticks). */
     public static final int REST_TICKS = 100, SKIP_TICKS = 600;
 
-    /** What they're on their way to: a haul's stop, their workplace's own store (to put away, or to cart a load on), or a duty of their job's. */
-    private enum Step { HAUL, STORE, CART, DUTY }
+    /** What they're on their way to: a haul's stop, their workplace's own store (to put away, or to cart a load on), a duty of their job's, or, off shift, a market's counter. */
+    private enum Step { HAUL, STORE, CART, DUTY, SHOP }
 
     /** What a duty returns besides ticks used: the visit's done (on to the next), or done with a breather. */
     protected static final double NEXT = 0, BREATHER = -1;
@@ -78,6 +79,8 @@ public abstract class WorkPlan {
     private boolean carting;
     /** Where they were last on shift, until they've taken a load from its store on leaving (null: not since). */
     private BlockPos leftWork;
+    /** The market they're off to. */
+    private BlockPos market;
     /** The workplace whose store a load is being taken from. */
     private BlockPos cartedFrom;
     /** What they're waiting for when there's nothing to do (a status; null: just waiting), and whether a duty said so this pick. */
@@ -101,7 +104,9 @@ public abstract class WorkPlan {
             Map.entry(Professions.FORESTER, new Trade(ForesterWork::new, Economy::forestWork)),
             Map.entry(Professions.COLLIER, new Trade(CollierWork::new, Economy::clampWork)),
             Map.entry(Professions.STILLMAN, new Trade(StillmanWork::new, Economy::stillWork)),
-            Map.entry(Professions.HERDER, new Trade(HerderWork::new, Economy::penWork)));
+            Map.entry(Professions.HERDER, new Trade(HerderWork::new, Economy::penWork)),
+            // What's sold took its work where it was made: a shopkeeper adds none to it.
+            Map.entry(Professions.SHOPKEEPER, new Trade(ShopkeeperWork::new, (server, s, v, at, ticks) -> { })));
 
     /** The profession worked through a plan at a place (a loaded farm, mine or workshop), or null. */
     public static Professions.Profession plannedAt(ServerLevel level, BlockPos pos) {
@@ -122,11 +127,11 @@ public abstract class WorkPlan {
 
     /**
      * The plan a villager should be following: the one they have, if it's still the right one; else
-     * a new one (the old one stopped). A villager with no job and a load hauls it; with neither, null.
+     * a new one (the old one stopped). A villager with no job and a load hauls it, or goes shopping; with neither to do, null.
      */
     public static WorkPlan follow(WorkPlan now, ServerLevel level, ConcordData data, VillagerRecord v, Carrier hands) {
         Professions.Profession p = professionOf(level, data, v);
-        boolean none = p == null && hands.carriedCount() == 0;
+        boolean none = p == null && hands.carriedCount() == 0 && !(now != null && now.shopping()) && !shops(level, data, v);
         if (now != null && !none && Objects.equals(now.profession(), p)) return now;
         if (now != null) now.stop(v);
         if (none) return null;
@@ -398,6 +403,16 @@ public abstract class WorkPlan {
         return step == Step.HAUL || step == Step.STORE || step == Step.CART;
     }
 
+    /** Whether they're on their way to a market off shift, or being served there. */
+    public boolean shopping() {
+        return step == Step.SHOP && target != null;
+    }
+
+    /** Whether, off shift, they might go shopping now (settlement/Shopping): so a villager with nothing else to do is still asked. */
+    public static boolean shops(ServerLevel level, ConcordData data, VillagerRecord v) {
+        return data.settlement(v.settlementId()).map(s -> Shopping.ready(level, data, s, v)).orElse(false);
+    }
+
     /** Whether they're on their way to this duty, or at it. */
     protected boolean on(Duty d) {
         return step == Step.DUTY && duty == d && target != null;
@@ -488,7 +503,16 @@ public abstract class WorkPlan {
         // Leaving work: one load of what's in its store goes with them.
         BlockPos left = leftWork;
         leftWork = null;
-        return left != null && cart(t, left, 1);
+        if (left != null && cart(t, left, 1)) return true;
+        spent = 0;
+        market = null;
+        if (!Shopping.ready(t.level(), t.data(), t.s(), t.v())) return false;
+        Shopping.Trip trip = Shopping.trip(t.level(), t.data(), t.s(), t.v(), t.at());
+        if (trip == null) return false;
+        target = trip.to();
+        market = trip.market();
+        doing = "shopping";
+        return go(Step.SHOP);
     }
 
     /** On shift: a haul under way goes on; else the first of the job's duties that's due. */
@@ -530,6 +554,11 @@ public abstract class WorkPlan {
                 stop(v);
                 return 0;
             }
+        } else if (step == Step.SHOP) {
+            spent += ticks;
+            if (spent < Shopping.SERVED) return ticks;
+            Shopping.buy(level, data, s, v, market);
+            hands.gesture();
         } else if (step == Step.STORE) {
             putAway(t);
         } else if (step == Step.CART) {
@@ -556,6 +585,7 @@ public abstract class WorkPlan {
     public final void giveUp(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, Carrier hands, BlockPos at) {
         if (target != null) skip(level, target.key(), SKIP_TICKS);
         if (step == Step.HAUL) stops.poll();
+        if (step == Step.SHOP) Shopping.later(level, v);
         gaveUp(level, v);
         next(turn(level, data, s, v, hands, at));
     }

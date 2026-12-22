@@ -385,6 +385,19 @@ public final class ConcordRegistry {
                     .strength(2.5f, 6.0f)
                     .sound(SoundType.WOOD)));
 
+    /** A market's controller, and the counter it's served at (settlement/Markets). */
+    public static final DeferredBlock<dev.concord.block.MarketBlock> MARKET = BLOCKS.register("market",
+            () -> new dev.concord.block.MarketBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)));
+    public static final DeferredBlock<dev.concord.block.MarketCounterBlock> MARKET_COUNTER = BLOCKS.register("market_counter",
+            () -> new dev.concord.block.MarketCounterBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()));
+
     public static final DeferredBlock<dev.concord.block.WorkshopBlock> WORKSHOP = BLOCKS.register("workshop",
             () -> new dev.concord.block.WorkshopBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
@@ -647,6 +660,9 @@ public final class ConcordRegistry {
 
     public static final DeferredItem<BlockItem> GRANARY_ITEM = ITEMS.registerSimpleBlockItem("granary", GRANARY);
 
+    public static final DeferredItem<BlockItem> MARKET_ITEM = ITEMS.registerSimpleBlockItem("market", MARKET);
+    public static final DeferredItem<BlockItem> MARKET_COUNTER_ITEM = ITEMS.registerSimpleBlockItem("market_counter", MARKET_COUNTER);
+
     public static final DeferredItem<BlockItem> WORKSHOP_ITEM = ITEMS.registerSimpleBlockItem("workshop", WORKSHOP);
 
     public static final DeferredItem<BlockItem> QUERN_ITEM = ITEMS.registerSimpleBlockItem("quern", QUERN);
@@ -858,6 +874,8 @@ public final class ConcordRegistry {
                         out.accept(FIREBRICKS_ITEM);
                         out.accept(GRANARY_ITEM);
                         out.accept(WORKSHOP_ITEM);
+                        out.accept(MARKET_ITEM);
+                        out.accept(MARKET_COUNTER_ITEM);
                         out.accept(QUERN_ITEM);
                         out.accept(KNEADING_TROUGH_ITEM);
                         out.accept(OVEN_ITEM);

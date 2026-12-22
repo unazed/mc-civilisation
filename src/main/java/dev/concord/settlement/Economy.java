@@ -133,6 +133,24 @@ public final class Economy {
         if (count > 0 && !item.isEmpty()) nudge(s, id(item), count);
     }
 
+    /** Goods left the stockpiles for somewhere else of the settlement's (a market's shelf): not used, so no demand. */
+    static void moved(Settlement s, ItemStack item, int count) {
+        if (count > 0 && !item.isEmpty()) nudge(s, id(item), -count);
+    }
+
+    /** Villagers bought something at a market: demand, as a wage is, for what left the stockpiles before. */
+    static void sold(MinecraftServer server, Settlement s, ItemStack item, int count) {
+        if (count <= 0 || item.isEmpty()) return;
+        EconomyData.get(server).settlement(s.id()).today.computeIfAbsent(id(item), k -> new double[3])[EconomyData.WAGE] += count;
+        Probe probe = Traces.probe();
+        if (probe.enabled()) probe.emit(new Trace.Drew(server.overworld().getGameTime(), s.id().toString(), id(item), count, EconomyData.WAGE));
+    }
+
+    /** Coins went in or out of the stockpiles: they're counted again when next asked for. */
+    static void recount(Settlement s) {
+        STOCK.remove(s.id());
+    }
+
     /** What the settlement's villagers are carrying (with a body or without), by item id. */
     public static Map<String, Long> carried(ServerLevel level, ConcordData data, Settlement s) {
         Map<String, Long> out = new HashMap<>();
@@ -142,10 +160,11 @@ public final class Economy {
         return out;
     }
 
-    /** What's out of the stockpiles but still the settlement's: in its villagers' hands, and in its workshops' machines. */
+    /** What's out of the stockpiles but still the settlement's: in its villagers' hands, in its workshops' machines and on its markets' shelves. */
     public static Map<String, Long> inWork(ServerLevel level, ConcordData data, Settlement s) {
         Map<String, Long> out = carried(level, data, s);
         Workshops.inside(level, data, s).forEach((item, n) -> out.merge(item, n, Long::sum));
+        Markets.shelved(level, data, s, out);
         return out;
     }
 
@@ -935,7 +954,8 @@ public final class Economy {
                 s.id().toString(), se.day);
         if (payday) {
             record(level, data, eco, s, se);
-            payday(level, data, eco, s, se);
+            double paid = payday(level, data, eco, s, se);
+            Markets.closeDay(level, data, eco, s, se, paid);
             Births.close(level, data, eco, s, se);
         }
         se.today.clear();
@@ -1037,7 +1057,8 @@ public final class Economy {
         return PayModule.owed(mealsPerDay(level, data, v), mealValue, ve.valueMade, v.meals(), payRules());
     }
 
-    private static void payday(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
+    /** Pays everyone: the part of the coin owed that there was to pay (1: all of it, or none's owed). */
+    private static double payday(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
         Paying p = new Paying(level, data, eco, s, se, eco.colony(s.colonyId()), stock(level, data, s),
                 Logistics.sources(level, data, s, s.townHall()));
         Trace.Payday pd = PayModule.payday(p, payRules(), level.getGameTime(), s.id().toString(), Traces.probe());
@@ -1051,6 +1072,12 @@ public final class Economy {
                     .append(fmt(pay.going())).append(" h");
         }
         DebugLog.log(level.getServer(), "pay", s.name() + ": payday (meal worth " + fmt(pd.mealValue().value()) + " h) → " + log);
+        double owed = 0, got = 0;
+        for (Trace.Pay pay : pd.pays()) for (Trace.BasketLine l : pay.basket()) if (l.item().equals(Mint.COPPER)) {
+            owed += l.count();
+            got += l.got();
+        }
+        return owed > 0 ? got / owed : 1;
     }
 
     /**
@@ -1108,9 +1135,16 @@ public final class Economy {
         }
 
         public List<PayModule.Line> wages(String profession) {
+            Integer coins = se.coinWages.get(profession);
+            if (coins != null) return List.of(new PayModule.Line(Mint.COPPER, coins));
             List<PayModule.Line> out = new ArrayList<>();
             for (EconomyData.WageLine l : se.wages.getOrDefault(profession, List.of())) out.add(new PayModule.Line(l.item(), l.count()));
             return out;
+        }
+
+        @Override
+        public int take(VillagerRecord v, String item, int count) {
+            return Mint.coin(item) ? Purses.pay(level, s, stockpiles, v, count) : take(item, count);
         }
 
         public int take(String item, int count) {
@@ -1127,12 +1161,23 @@ public final class Economy {
         }
 
         public double value(String item) {
+            if (Mint.coin(item)) return coinValue(level, data, s);
             return Economy.value(level, data, ce, s, stock, item);
         }
 
         public boolean wanted(String profession, String item) {
-            return Economy.wanted(profession, new ItemStack(item(item)));
+            return Mint.coin(item) || Economy.wanted(profession, new ItemStack(item(item)));
         }
+    }
+
+    /**
+     * What a coin's worth as pay (hours): what it takes to make, less by what people have lately gone
+     * without at the market, down to what an unwanted good counts for (all the way with no market to spend it at).
+     */
+    static double coinValue(ServerLevel level, ConcordData data, Settlement s) {
+        EconomyData eco = EconomyData.get(level.getServer());
+        double got = Markets.working(level, data, s) ? eco.settlement(s.id()).coinGot : 0, least = ConcordConfig.WAGE_UNWANTED.get();
+        return Markets.made(level, eco.colony(s.colonyId())) * (least + (1 - least) * got);
     }
 
     /** Pay loyalty factor: the average of recent paydays (1 before the first). */

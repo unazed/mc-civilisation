@@ -43,12 +43,21 @@ public final class WagesPage implements Page {
         }
     }
 
-    private final Table<Row> table;
+    private static final String COIN = dev.concord.client.MarketScreen.COIN;
+    /** Without the way it's paid, and with it (once there's a market to spend coin at). */
+    private final Table<Row> baskets, table;
+    private Table<Row> shown;
 
     public WagesPage(Supplier<AdminSnapshotPayload> data, UUID id) {
         this.data = data;
         this.id = id;
-        table = new Table<Row>(r -> r.p().profession() + "#" + r.line())
+        baskets = table(false);
+        table = table(true);
+        shown = baskets;
+    }
+
+    private Table<Row> table(boolean coin) {
+        Table<Row> t = new Table<Row>(r -> r.p().profession() + "#" + r.line())
                 .unselectable()
                 .column(new Table.Column<Row>(Component.translatable("concord.screen.admin.col.profession"), 70,
                         r -> r.first() ? Component.translatable("concord.profession." + r.p().profession()).getString() : ""))
@@ -65,15 +74,16 @@ public final class WagesPage implements Page {
                 .column(new Table.Column<Row>(Component.translatable("concord.screen.admin.col.pay"), 44,
                         r -> r.first() && r.p().pay() >= 0 ? Math.round(r.p().pay() * 100) + "%" : "")
                         .colour(r -> r.p().pay() >= 1 ? GREEN : r.p().pay() > 0.5 ? AMBER : RED).right()
-                        .headerTip(List.of(Component.translatable("concord.screen.admin.tip.pay"))))
-                .column(Table.Column.<Row>cells(Component.translatable("concord.screen.admin.col.basket"), 0, this::itemCell)
+                        .headerTip(List.of(Component.translatable("concord.screen.admin.tip.pay"))));
+        if (coin) t.column(Table.Column.<Row>cells(Component.translatable("concord.screen.admin.col.paid_in"), 60, this::paidIn));
+        return t.column(Table.Column.<Row>cells(Component.translatable("concord.screen.admin.col.basket"), 0, this::itemCell)
                         .tip(WagesPage::lineTip)
                         .headerTip(List.of(Component.translatable("concord.screen.admin.tip.basket"))))
                 .column(Table.Column.<Row>cells(Component.empty(), 56, r -> r.basket() == null ? Cell.text("", GREY)
                         : Cell.stepper(String.valueOf(r.basket().count()), WHITE,
                         (dir, big) -> send(r.p().profession(), dir > 0 ? "more" : "less", "", r.line(), big))).centre())
                 .column(Table.Column.<Row>cells(Component.empty(), 16, r -> r.basket() == null ? Cell.text("", GREY)
-                        : Cell.link("×", RED, () -> send(r.p().profession(), "remove", "", r.line(), false))).centre());
+                        : r.basket().item().equals(COIN) ? Cell.text("", GREY) : Cell.link("×", RED, () -> send(r.p().profession(), "remove", "", r.line(), false))).centre());
     }
 
     private static String hours(double h) {
@@ -88,9 +98,22 @@ public final class WagesPage implements Page {
         return BuiltInRegistries.ITEM.get(ResourceLocation.parse(item)).getDescription().getString();
     }
 
+    /** Basket or coin, on the profession's first line. */
+    private Cell paidIn(Row r) {
+        if (!r.first()) return Cell.text("", GREY);
+        List<Component> ways = List.of(Component.translatable("concord.screen.admin.paid.basket"), Component.translatable("concord.screen.admin.paid.coin"));
+        int now = coin(r.p()) ? 1 : 0;
+        return Cell.dropdown(ways.get(now).getString(), WHITE, ways, now, i -> send(r.p().profession(), i == 1 ? "coin" : "basket", "", -1, false));
+    }
+
+    private static boolean coin(ProfessionView p) {
+        return p.basket().size() == 1 && p.basket().get(0).item().equals(COIN);
+    }
+
     private Cell itemCell(Row r) {
         List<Component> labels = r.options().stream().map(o -> (Component) Component.literal(itemName(o))).toList();
         LineView l = r.basket();
+        if (l != null && l.item().equals(COIN)) return Cell.named(dev.concord.client.ClientState.goodIcon(COIN), dev.concord.client.ClientState.goodName(COIN), WHITE, 0);
         if (l == null) {
             if (r.p().basket().size() >= 6 || r.options().isEmpty()) return Cell.text(r.p().basket().isEmpty() ? "—" : "", GREY);
             return Cell.dropdown(Component.translatable("concord.screen.admin.add_item").getString(), LINK, labels, -1,
@@ -104,7 +127,7 @@ public final class WagesPage implements Page {
         LineView l = r.basket();
         if (l == null) return null;
         return List.of(Component.translatable("concord.screen.admin.tip.line_value", fmt2(l.value()), fmt2(l.value() * l.count())),
-                Component.translatable(l.wanted() ? "concord.screen.admin.tip.wanted" : "concord.screen.admin.tip.unwanted").withColor(GREY));
+                Component.translatable(l.item().equals(COIN) ? "concord.screen.admin.tip.coin_pay" : l.wanted() ? "concord.screen.admin.tip.wanted" : "concord.screen.admin.tip.unwanted").withColor(GREY));
     }
 
     private void send(String profession, String action, String item, int index, boolean big) {
@@ -115,7 +138,7 @@ public final class WagesPage implements Page {
         List<Row> out = new ArrayList<>();
         List<String> options = s.stats().wages().options();
         for (ProfessionView p : s.stats().wages().professions()) {
-            for (int i = 0; i <= p.basket().size(); i++) out.add(new Row(p, i, options));
+            for (int i = 0; i < p.basket().size() + (coin(p) ? 0 : 1); i++) out.add(new Row(p, i, options));
         }
         return out;
     }
@@ -124,17 +147,18 @@ public final class WagesPage implements Page {
     public void render(GuiGraphics g, UiContext ui, Rect a) {
         SettlementView s = settlement(data, id).orElse(null);
         if (s == null) return;
-        table.setRows(rows(s));
-        table.render(g, ui, a);
+        shown = s.stats().wages().coin() ? table : baskets;
+        shown.setRows(rows(s));
+        shown.render(g, ui, a);
     }
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
-        return table.click(ui, a, x, y, button);
+        return shown.click(ui, a, x, y, button);
     }
 
     @Override
     public boolean scroll(UiContext ui, Rect a, double x, double y, double amount) {
-        return table.scroll(a, x, y, amount);
+        return shown.scroll(a, x, y, amount);
     }
 }

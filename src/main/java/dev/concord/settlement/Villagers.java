@@ -226,6 +226,7 @@ public final class Villagers {
     public static void onDeath(ServerLevel level, UUID recordId, ConcordVillager body, DamageSource source) {
         ConcordData data = ConcordData.get(level.getServer());
         data.villager(recordId).ifPresent(v -> {
+            Purses.inherit(level, v);
             data.removeVillager(recordId);
             DebugLog.log(level.getServer(), "villager", v.name() + " died: " + source.getLocalizedDeathMessage(body).getString());
             data.settlement(v.settlementId()).ifPresent(s -> tellOwner(level, data, s,
@@ -266,6 +267,7 @@ public final class Villagers {
             body.discard();
         }
         Unseen.forget(v.id());
+        Purses.inherit(level, v);
         data.removeVillager(v.id());
         data.log(s, "died", v.name(), s.name());
         double age = (level.getGameTime() - v.birthday()) / 24000.0;

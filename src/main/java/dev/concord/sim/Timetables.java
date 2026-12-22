@@ -185,6 +185,32 @@ public final class Timetables {
         return new Timetable("", List.of(new Block(JOB, start, end)), meal);
     }
 
+    /**
+     * A week with its days' work moved later by so many hours, as far as it still ends by `until` (a
+     * market's shopkeeper serves when the rest are off): the hours worked stay the same whether the meal
+     * falls inside them or not. A day of anything but one job block, or of one that runs past midnight, is left as it is.
+     */
+    public static Week later(Week w, int hours, int until) {
+        List<Timetable> days = new java.util.ArrayList<>();
+        for (Timetable t : w.days()) {
+            Block b = t.blocks().size() == 1 ? t.blocks().get(0) : null;
+            if (b == null || !b.kind().equals(JOB) || b.end() <= b.start()) {
+                days.add(t);
+                continue;
+            }
+            int worked = hours(t.work(b));
+            Block moved = b;
+            for (int by = 1; by <= hours; by++) {
+                int start = b.start() + by, end = start + worked;
+                if (start <= t.meal() && t.meal() < end) end++;
+                if (end > until) break;
+                moved = new Block(JOB, start, end);
+            }
+            days.add(t.with(List.of(moved)));
+        }
+        return new Week(w.name(), days);
+    }
+
     /** Why a block can't be added to these (a lang key suffix), or null if it can. */
     public static String problem(List<Block> blocks, Block add) {
         if (!KINDS.contains(add.kind())) return "kind";

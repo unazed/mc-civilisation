@@ -17,7 +17,7 @@ for a system before working on it**, and keep it up to date as you change that s
     scrolling, Done, the fluid tray; Workers and Distribution are its own tabs. A controller gives only its own
     tabs, each a list of parts (`table`, `line`, `chart`, `drawn`; one that `fills` takes the window)
   - `Table` for anything in rows (columns of text or `Cell`s: text, stepper, dropdown, toggle, link,
-    expander, item (icon and name; `named`: the icon as small as the text, `before`: that icon before any cell), bars, rich, progress; `form()` for a list of labelled controls)
+    expander, item (icon and name; `named`: the icon as small as the text, `before`: that icon before any cell, `after`: a number and an icon after it), bars, rich, progress; `form()` for a list of labelled controls)
   - `Tabs` (the open tab is kept per key for the session), `Tree` and `Folds` (foldable groups; lists
     that can grow without limit start folded), `Split` (draggable divider, can start at a share)
   - `TitleEdit` (a name that becomes a text box when clicked; `open` puts the box over any rect, for
@@ -89,7 +89,7 @@ for a system before working on it**, and keep it up to date as you change that s
 | Note | Covers |
 | --- | --- |
 | `villagers.md` | bodies and no bodies, professions, job allocation, timetables, fatigue, sleep, beds, names |
-| `economy.md` | hunger, value, pay, births, walking; the pure modules and golden traces; forecasts, sweeps, the chains page |
+| `economy.md` | hunger, value, pay, births, walking; the pure modules and golden traces; forecasts, sweeps, the chains page; coin, the market, purses and shopping |
 | `farming.md` | farms, soil water and irrigation, channels, humidity, flat worlds, seasons (Serene Seasons, if present) |
 | `forestry.md` | the forester's lodge, stands, felling, coppice stools, the forester |
 | `livestock.md` | the pen (what its fence encloses), its herd; the herder and what animals give, to come |

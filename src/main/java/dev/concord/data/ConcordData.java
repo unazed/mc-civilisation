@@ -66,6 +66,8 @@ public final class ConcordData extends SavedData {
         Map<String, Integer> keeps;
         /** A pen's trough (fodder by item, eaten a little at a time), how well fed each kind of its animals is (0 to 1, by Husbandry.Kind id), and when they last ate. */
         Pen pen;
+        /** What a market sells and has sold (null: nothing's been put on its list). */
+        Shop shop;
         /** A workshop's machines' picked recipes, by machine (BlockPos.asLong). */
         Map<Long, String> recipes;
         /** A workshop's lines as the chief drew them (null: left to itself). */
@@ -103,7 +105,7 @@ public final class ConcordData extends SavedData {
             return !hasMarks() && name.isEmpty() && workplace == null && mix == null && links == null
                     && (draws == null || draws.isEmpty()) && (rules == null || rules.isEmpty()) && sent == null
                     && (allowed == null || allowed.isEmpty()) && mineTarget == null
-                    && (keeps == null || keeps.isEmpty()) && pen == null
+                    && (keeps == null || keeps.isEmpty()) && pen == null && shop == null
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
                     && clamp == null && kiln == null && oven == null && smelter == null && automatic == null && cuts == null
                     && (boxLines == null || boxLines.isEmpty()) && (exportLines == null || exportLines.isEmpty()) && (partNames == null || partNames.isEmpty())
@@ -577,6 +579,46 @@ public final class ConcordData extends SavedData {
 
     public void setSurvey(Colony c, String dimension, long chunk, dev.concord.sim.mining.Survey s) {
         c.putSurvey(dimension, chunk, s);
+        setDirty();
+    }
+
+    /** One of a market's goods: how many it's to have out, and its trade. */
+    public static final class Sale {
+        public int keep;
+        /** Wanted a day and out on the shelf, on average (-1: not known yet). */
+        public double wanted = -1, shelf = -1;
+        /** Today: sold, and wanted but not there to be had. */
+        public int sold, missed;
+    }
+
+    /** What a market keeps: its goods in the order they were put on the list, what's been taken off it and is still on the shelves, and its trade. */
+    public static final class Shop {
+        public static final int DAYS = 30;
+        public final Map<String, Sale> goods = new java.util.LinkedHashMap<>();
+        public final java.util.Set<String> dropped = new java.util.LinkedHashSet<>();
+        /** Coins taken on each day before today, oldest first, and the day (SettlementEcon.day) today is. */
+        public final List<Integer> days = new ArrayList<>();
+        public long day = -1;
+        /** Today: coins taken, customers, and those of them who went without something. */
+        public int coins, customers, without;
+        /** Today: hours of work in what was got and in what wasn't there. */
+        public double got, missed;
+    }
+
+    /** A market's kept state, or null: nothing's been put on its list. */
+    public Shop shopOf(String dimension, BlockPos market) {
+        Kept k = kept(dimension, market);
+        return k == null ? null : k.shop;
+    }
+
+    /** A market's kept state, made if it has none yet (whoever changes it says so: {@link #shopChanged}). */
+    public Shop shop(String dimension, BlockPos market) {
+        Kept k = keep(dimension, market);
+        if (k.shop == null) k.shop = new Shop();
+        return k.shop;
+    }
+
+    public void shopChanged() {
         setDirty();
     }
 
@@ -1291,7 +1333,7 @@ public final class ConcordData extends SavedData {
         // Each structure's settings are saved as before, a list per setting.
         ListTag toolList = new ListTag();
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(), boxes = new ListTag(), exportList = new ListTag(), partNames = new ListTag(),
+                rl = new ListTag(), pens = new ListTag(), shops = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(), boxes = new ListTag(), exportList = new ListTag(), partNames = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1491,6 +1533,34 @@ public final class ConcordData extends SavedData {
                 m.putString("name", name);
                 partNames.add(m);
             });
+            if (k.shop != null) {
+                CompoundTag m = new CompoundTag();
+                m.putString("dimension", dim);
+                m.putLong("market", pos);
+                ListTag goods = new ListTag();
+                k.shop.goods.forEach((item, sale) -> {
+                    CompoundTag g = new CompoundTag();
+                    g.putString("item", item);
+                    g.putInt("keep", sale.keep);
+                    g.putDouble("wanted", sale.wanted);
+                    g.putDouble("shelf", sale.shelf);
+                    g.putInt("sold", sale.sold);
+                    g.putInt("missed", sale.missed);
+                    goods.add(g);
+                });
+                m.put("goods", goods);
+                ListTag dropped = new ListTag();
+                for (String item : k.shop.dropped) dropped.add(net.minecraft.nbt.StringTag.valueOf(item));
+                m.put("dropped", dropped);
+                m.putIntArray("days", k.shop.days);
+                m.putLong("day", k.shop.day);
+                m.putInt("coins", k.shop.coins);
+                m.putInt("customers", k.shop.customers);
+                m.putInt("without", k.shop.without);
+                m.putDouble("gotHours", k.shop.got);
+                m.putDouble("missedHours", k.shop.missed);
+                shops.add(m);
+            }
             if (k.pen != null) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1555,6 +1625,7 @@ public final class ConcordData extends SavedData {
         tag.put("stillCuts", stillCuts);
         tag.put("keeps", kp);
         tag.put("pens", pens);
+        tag.put("shops", shops);
         tag.put("workshopRecipes", rc);
         tag.put("stores", st);
         tag.put("workshopLines", flows);
@@ -1704,6 +1775,28 @@ public final class ConcordData extends SavedData {
             Kept k = data.keep(f.getString("dimension"), f.getLong("structure"));
             if (k.allowed == null) k.allowed = new HashMap<>();
             k.allowed.putIfAbsent("concord:fuel", List.copyOf(items));
+        }
+        for (Tag t : tag.getList("shops", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            Shop shop = data.shop(m.getString("dimension"), BlockPos.of(m.getLong("market")));
+            for (Tag e : m.getList("goods", Tag.TAG_COMPOUND)) {
+                CompoundTag g = (CompoundTag) e;
+                Sale sale = new Sale();
+                sale.keep = g.getInt("keep");
+                sale.wanted = g.getDouble("wanted");
+                sale.shelf = g.getDouble("shelf");
+                sale.sold = g.getInt("sold");
+                sale.missed = g.getInt("missed");
+                shop.goods.put(g.getString("item"), sale);
+            }
+            for (Tag e : m.getList("dropped", Tag.TAG_STRING)) shop.dropped.add(e.getAsString());
+            for (int coins : m.getIntArray("days")) shop.days.add(coins);
+            shop.day = m.getLong("day");
+            shop.coins = m.getInt("coins");
+            shop.customers = m.getInt("customers");
+            shop.without = m.getInt("without");
+            shop.got = m.getDouble("gotHours");
+            shop.missed = m.getDouble("missedHours");
         }
         for (Tag t : tag.getList("pens", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

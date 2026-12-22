@@ -166,4 +166,15 @@ class TimetablesTest {
         assertEquals(603, Timetables.slot(6, 3));
         assertEquals(Timetables.slot(1, 2), Timetables.slot(8, 2));
     }
+
+    /** A shopkeeper's day: later than the rest's, as many hours, and never into the night. */
+    @Test
+    void aLaterWeekWorksAsManyHours() {
+        Timetables.Week week = Timetables.Week.of(Timetables.standard(9, 8, 12));
+        Timetables.Week late = Timetables.later(week, 4, 22);
+        Timetables.Block b = late.day(0).blocks().get(0);
+        assertEquals(13, b.start());
+        assertEquals(Timetables.hours(week.day(0).work(week.day(0).blocks().get(0))), Timetables.hours(late.day(0).work(b)));
+        assertTrue(Timetables.later(week, 12, 22).day(0).blocks().get(0).end() <= 22);
+    }
 }

@@ -66,6 +66,8 @@ public final class Concord {
             dev.concord.settlement.Travel.forget();
             dev.concord.settlement.Unseen.clear();
             dev.concord.settlement.WorkPlan.clear();
+            dev.concord.settlement.Markets.clear();
+            dev.concord.settlement.Shopping.clear();
             dev.concord.settlement.Toolkits.clear();
             dev.concord.settlement.Stranded.clear();
             dev.concord.settlement.TarStills.clear();
@@ -83,6 +85,8 @@ public final class Concord {
             event.accept(ConcordRegistry.FARM_ITEM);
             event.accept(ConcordRegistry.FORESTER_LODGE_ITEM);
             event.accept(ConcordRegistry.PEN_ITEM);
+            event.accept(ConcordRegistry.MARKET_ITEM);
+            event.accept(ConcordRegistry.MARKET_COUNTER_ITEM);
             event.accept(ConcordRegistry.CLAMP_STAKE_ITEM);
             event.accept(ConcordRegistry.KILN_CROWN_ITEM);
             event.accept(ConcordRegistry.KILN_VENT_ITEM);

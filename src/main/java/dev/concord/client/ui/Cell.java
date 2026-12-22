@@ -241,6 +241,27 @@ public interface Cell {
         };
     }
 
+    /** A number and an item's icon after it, the height of the text ("3 ◉"). */
+    static Cell after(String text, net.minecraft.world.item.ItemStack icon, int colour) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                int room = icon.isEmpty() ? 0 : Icon.SIZE + 2;
+                draw(g, ui, new Rect(r.x(), r.y(), r.w() - room, r.h()), align, text, colour);
+                int w = Math.min(ui.font().width(text), r.w() - room - 6), y = r.y() + (r.h() - 8) / 2;
+                int x = switch (align) {
+                    case LEFT -> r.x() + 2 + w;
+                    case CENTRE -> r.x() + (r.w() - room + w) / 2;
+                    case RIGHT -> r.right() - 4 - room;
+                };
+                Icon.draw(g, icon, x + 2, y - 1, Icon.SIZE);
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return font.width(text) + 6 + (icon.isEmpty() ? 0 : Icon.SIZE + 2);
+            }
+        };
+    }
+
     /** An item's icon (its count on it, if more than one) and a name beside it: the row wants to be 18 high. */
     static Cell item(net.minecraft.world.item.ItemStack stack, String name, int colour) {
         return new Cell() {

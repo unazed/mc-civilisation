@@ -165,9 +165,9 @@ public final class Techs {
             List.of(new Sample("concord:malachite", 8), new Sample("minecraft:charcoal", 8)),
             List.of("concord:shaft_furnace", "concord:tuyere", "concord:forge", "concord:smiths_anvil"));
 
-    /** Coinage: copper billets struck into a settlement's own coin (hammered coin, c. 600 BC: after Smelting). */
+    /** Coinage: copper billets struck into a settlement's own coin (hammered coin, c. 600 BC: after Smelting), and the market it's spent at. */
     public static final Tech COINAGE = new Tech("coinage", List.of("smelting"), 150,
-            List.of(new Sample("minecraft:copper_ingot", 16)), List.of("concord:coining_bench"));
+            List.of(new Sample("minecraft:copper_ingot", 16)), List.of("concord:coining_bench", "concord:market", "concord:market_counter"));
 
     /** Charcoal kilns: a brick chamber burnt through its vents, its heat held by its burner (beehive kilns, after the clamp). */
     public static final Tech KILNS = new Tech("charcoal_kilns", List.of("charcoal_burning"), 200,

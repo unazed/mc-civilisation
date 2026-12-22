@@ -88,7 +88,7 @@ public final class PayModule {
             List<Trace.BasketLine> lines = new ArrayList<>();
             if (prof != null) {
                 for (Line line : p.wages(prof)) {
-                    int got = p.take(line.item(), line.count());
+                    int got = p.take(v, line.item(), line.count());
                     if (got < 0) continue;
                     double each = p.value(line.item());
                     boolean wanted = p.wanted(prof, line.item());

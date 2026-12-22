@@ -63,7 +63,10 @@ public final class StructureKinds {
     /** A shaft furnace: its top on a shaft one block across (sim/Smelting), a tuyere at its foot; worked by a smelter. */
     public static final StructureKind FURNACE = new StructureKind("furnace", dev.concord.block.ShaftFurnaceBlock.class, StructureKind.of(),
             StructureKind.Room.NONE, Professions.SMELTER, true, true);
-    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN, BEEHIVE, STILL, PEN, FURNACE);
+    /** A market: a room whose containers are its shelves (settlement/Markets), served at its counter by a shopkeeper. */
+    public static final StructureKind MARKET = new StructureKind("market", dev.concord.block.MarketBlock.class,
+            StructureKind.of(dev.concord.block.MarketCounterBlock.class), StructureKind.Room.ENCLOSED, Professions.SHOPKEEPER, true, true);
+    public static final List<StructureKind> ALL = List.of(HALL, HOUSE, STOCKPILE, LIBRARY, FARM, MINE, WORKSHOP, LODGE, CLAMP, KILN, BEEHIVE, STILL, PEN, FURNACE, MARKET);
 
     /** The kind a controller block makes, or null for a block that isn't one. */
     public static StructureKind ofController(Block b) {

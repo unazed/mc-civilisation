@@ -60,12 +60,32 @@ public final class Shifts {
         return timekeeping(c) ? c.standard().orElseGet(Shifts::standardWeek) : standardWeek();
     }
 
-    /** The week they keep. */
+    /** How many hours later than the rest's a shopkeeper's standard day starts, so the market's open once they knock off. */
+    private static final int SHOP_LATER = 4;
+
+    /** The last standard week made later, and what of (a week's asked for on every look at a shift). */
+    private record Late(Timetables.Week of, int until, Timetables.Week week) {
+    }
+
+    private static volatile Late late;
+
+    /** The standard week as shopkeepers keep it. */
+    public static Timetables.Week shopWeek(Timetables.Week standard) {
+        int until = Math.min(dev.concord.sim.Professions.SHOPKEEPER.to(), ConcordConfig.BED_HOUR.get() == 0 ? 24 : ConcordConfig.BED_HOUR.get());
+        Late l = late;
+        if (l == null || l.until() != until || !l.of().equals(standard)) late = l = new Late(standard, until, Timetables.later(standard, SHOP_LATER, until));
+        return l.week();
+    }
+
+    /** The week they keep: the timetable they've been put on, else the standard one (a shopkeeper's is later in the day). */
     public static Timetables.Week week(ConcordData data, VillagerRecord v) {
         Optional<Colony> c = data.settlement(v.settlementId()).flatMap(s -> data.colony(s.colonyId()));
-        if (c.isEmpty() || !timekeeping(c.get())) return standardWeek();
-        if (v.timetable().isEmpty()) return standardOf(c.get());
-        return c.get().timetable(v.timetable()).orElseGet(() -> standardOf(c.get()));
+        if (c.isPresent() && timekeeping(c.get()) && !v.timetable().isEmpty()) {
+            Optional<Timetables.Week> own = c.get().timetable(v.timetable());
+            if (own.isPresent()) return own.get();
+        }
+        Timetables.Week standard = c.map(Shifts::standardOf).orElseGet(Shifts::standardWeek);
+        return Jobs.known(v.settlementId(), v.workplace()) == dev.concord.sim.Professions.SHOPKEEPER ? shopWeek(standard) : standard;
     }
 
     /** Today's day of their week. */

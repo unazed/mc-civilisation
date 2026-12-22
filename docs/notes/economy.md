@@ -130,7 +130,7 @@ back to the treasury; the mint keeps two days' wages. What it showed:
 - The market's demand counts what's taken, not what's wanted, so an empty shelf looks less scarce than it is.
 - Wages reckoned by the coin's cost recover from a month's overspending; wages that follow prices spiral.
 
-## Currency (agreed 2026-12-22): the first step built, the rest the plan
+## Currency (agreed 2026-12-22): the mint, the market and coin wages built, the rest the plan
 
 Built (`settlement/Mint`): the **Coinage** tech (after Smelting) unlocks the coining bench (workshops.md), which strikes a
 copper billet into 20 copper coins. A coin carries (`item/Coin`, a data component) its settlement, and its name and face and
@@ -139,8 +139,32 @@ the settlement's and colony's names (its tooltip) as they were when it was struc
 `client/CoinModel` from the metal's own textures. A new design is for coins struck from then on, and doesn't stack with the
 old; never designed, it's a plain Copper Coin. On no claim a bench strikes coins that are nobody's. The treasury is a
 settlement's own coins in its stockpiles (`Economy.treasury`, counted with the stock). The Currency tab shows once Coinage
-is researched: the hours in a coin, treasury, struck today. Nobody's paid in coin yet, and a wage basket can't hold any
-(`Wages.view`): the plan from here:
+is researched: the hours in a coin, treasury, struck today. A wage basket can't hold any coin.
+
+Built too, part 1 of the market (the Town Hall still feeds everyone; coin buys the extras):
+
+- **The market** (`settlement/Markets`, unlocked with Coinage): a controller in a room; every container in its working
+  space or lining it is a shelf (`WorkshopStores.counts`), and a **counter** faces its customers. Settings and trade are
+  `ConcordData.Shop` (the list, how many to **keep** out of each, what's come off the list and is still on the shelves,
+  today's trade, 30 days of takings). What can be listed (`sells`): food, anything a profession wants, `concord:market_goods`.
+- **The shopkeeper** (`ShopkeeperWork`): stocks, clears what's off the list, fetches what's short (once a shelf's down to
+  three quarters), serves. Food is left in the stockpiles while the Hall has under two days of meals. With nobody on shift
+  the market's shut. Their *standard* day starts four hours after the rest's (`Shifts.shopWeek`, `Timetables.later`), or
+  nobody who works could ever shop; a timetable they're put on is kept as it is.
+- **Prices** (`sim/coin/Prices`): labour × that market's own scarcity (two days on the shelf is comfortable; what people went
+  without counts as wanted; 1 until it's traded) ÷ what a coin counts for, in whole coins, or a bundle for one. A coin starts
+  at the work in it; `Markets.closeDay` moves it only on days with trade (`Prices.worth`, the experiment's rule).
+- **Purses** (`Purses`): the coins themselves, in `VillagerEcon`. Payday pays a settlement's *own* coins, longest-serving first;
+  as pay a coin counts for its cost, less by what's lately been gone without (`Economy.coinValue`). Spent, or their owner
+  dead, they go back to the stockpiles by way of the till, which holds them while there's no room.
+- **Shopping** (`Shopping`, a step of `WorkPlan` off shift, a body or not): once a day, if there's time there and back before
+  the next shift or bed, each setting off at their own time; at the market where it all costs least with the walk in coin
+  (`sim/coin/Basket`). What's bought is used up at home. It's demand when sold, not when shelved (`Economy.sold`, `moved`);
+  what's on the shelves counts in `Economy.held`.
+- **Wages page**: "Paid in" (basket or coin) per profession shows once a market can sell something (`WagesView.coin`). The
+  basket's kept for going back. Game tests: `MarketTests`.
+
+The plan from here:
 
 In order: wage baskets as now → a mint → a market, which the mint unlocks → trade between settlements. Coin is
 optional: a village with neither keeps its baskets.
