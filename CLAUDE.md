@@ -17,7 +17,7 @@ for a system before working on it**, and keep it up to date as you change that s
     scrolling, Done, the fluid tray; Workers and Distribution are its own tabs. A controller gives only its own
     tabs, each a list of parts (`table`, `line`, `chart`, `drawn`; one that `fills` takes the window)
   - `Table` for anything in rows (columns of text or `Cell`s: text, stepper, dropdown, toggle, link,
-    expander, item (icon and name), bars, rich, progress; `form()` for a list of labelled controls)
+    expander, item (icon and name; `named`: the icon as small as the text), bars, rich, progress; `form()` for a list of labelled controls)
   - `Tabs` (the open tab is kept per key for the session), `Tree` and `Folds` (foldable groups; lists
     that can grow without limit start folded), `Split` (draggable divider, can start at a share)
   - `TitleEdit` (a name that becomes a text box when clicked; `open` puts the box over any rect, for

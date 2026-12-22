@@ -197,8 +197,8 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
         }
     }
 
-    /** One crop type in a field: plots, its growth, yield per harvest, whether the stockpiles would take it. */
-    public record Crop(String name, int plots, Growth growth, String yield, boolean fits) {
+    /** One crop type in a field: the item it's planted from (its icon), plots, its growth, yield per harvest, whether the stockpiles would take it. */
+    public record Crop(String id, String name, int plots, Growth growth, String yield, boolean fits) {
         public int ripe() {
             return growth.ripe();
         }
@@ -208,6 +208,7 @@ public record FarmViewPayload(BlockPos pos, Place place, String problem, Staff s
         }
 
         public static final StreamCodec<ByteBuf, Crop> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Crop::id,
                 ByteBufCodecs.STRING_UTF8, Crop::name,
                 ByteBufCodecs.VAR_INT, Crop::plots,
                 Growth.STREAM_CODEC, Crop::growth,

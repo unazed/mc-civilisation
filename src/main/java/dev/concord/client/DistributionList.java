@@ -138,7 +138,7 @@ public final class DistributionList {
     }
 
     private Cell toCell(Line l) {
-        if (l.heading()) return Cell.rich(goodName(l.good().id()), GOLD);
+        if (l.heading()) return Cell.named(ClientState.goodIcon(l.good().id()), goodName(l.good().id()), GOLD, 0);
         if (l.adder()) {
             List<FarmViewPayload.Dest> options = free(l.good(), null);
             String label = Component.translatable("concord.screen.farm.share.add").getString();

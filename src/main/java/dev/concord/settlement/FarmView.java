@@ -178,7 +178,8 @@ public final class FarmView {
                 int t = unripe == 0 ? 0 : standing.contains(c) ? FarmViewPayload.Growth.GROWING : n[2] == 0 ? -1 : (int) Math.min(Integer.MAX_VALUE, ticks.getOrDefault(c, 0L) / n[2]);
                 List<Integer> byAge = new ArrayList<>();
                 for (int a : stages.get(c)) byAge.add(a);
-                cropRows.add(new FarmViewPayload.Crop(c.getName().getString(), n[0], new FarmViewPayload.Growth(byAge, t),
+                cropRows.add(new FarmViewPayload.Crop(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(
+                        c.getCloneItemStack(level, Farms.unpack(field.get(0)).above(), c.defaultBlockState()).getItem()).toString(), c.getName().getString(), n[0], new FarmViewPayload.Growth(byAge, t),
                         yields.get(c), fits.get(c)));
             });
             fields.add(new FarmViewPayload.Field(all, unreachable, empty, empty > 0 && noSeeds, cropRows,

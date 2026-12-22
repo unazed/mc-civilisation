@@ -12,9 +12,7 @@ import dev.concord.network.MarketPayload;
 import dev.concord.network.MarketRequestPayload;
 import dev.concord.sim.History;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -73,10 +71,6 @@ public final class MarketPage implements Page {
     private static String num(double v) {
         if (Math.abs(v) >= 10 || Math.abs(v - Math.rint(v)) < 1e-9) return String.valueOf(Math.round(v));
         return String.format(Locale.ROOT, Math.abs(v) < 1 ? "%.2f" : "%.1f", v);
-    }
-
-    private static String itemName(String id) {
-        return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)).getDescription().getString();
     }
 
     private MarketPayload view() {
@@ -197,10 +191,12 @@ public final class MarketPage implements Page {
         }
 
         // Commodity, then the statistics to show.
-        String label = itemName(m.item()) + " ▾";
-        g.drawString(font, label, a.x(), y, LINK);
-        pick = new Rect(a.x(), y - 1, font.width(label), 10);
-        int tx = a.x() + Math.max(110, font.width(label) + 16);
+        // Built from empty: appended to the name itself, the ▾ would take on its signs' font.
+        Component label = Component.empty().append(ClientState.goodName(m.item())).append(" ▾");
+        int in = dev.concord.client.ui.Icon.line(g, ClientState.goodIcon(m.item()), a.x(), y);
+        g.drawString(font, label, a.x() + in, y, LINK);
+        pick = new Rect(a.x(), y - 1, in + font.width(label), 10);
+        int tx = a.x() + Math.max(110, pick.w() + 16);
         for (Stat st : STATS) {
             boolean on = shown.contains(st.key());
             String nm = Component.translatable("concord.screen.market.stat." + st.key()).getString();
@@ -239,8 +235,7 @@ public final class MarketPage implements Page {
         if (pick != null && pick.contains(x, y) && m != null) {
             List<String> items = m.items();
             List<dev.concord.client.ui.Picker.Row> rows = items.stream().map(c -> dev.concord.client.ui.Picker.Row.of(
-                    new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(c))),
-                    Component.literal(itemName(c)), Component.empty())).toList();
+                    ClientState.goodIcon(c), ClientState.goodName(c), Component.empty())).toList();
             ui.popup(new dev.concord.client.ui.Picker(pick.x(), pick.bottom() + 2, rows, items.indexOf(m.item()), i -> {
                 item = items.get(i);
                 asked = 0;

@@ -36,8 +36,8 @@ public class FarmScreen extends WorkedScreen {
 
     private final Table<FarmViewPayload.CropRow> mix = new Table<FarmViewPayload.CropRow>(FarmViewPayload.CropRow::id)
             .unselectable()
-            .column(new Table.Column<FarmViewPayload.CropRow>(Component.translatable("concord.screen.farm.col.crop"), 0,
-                    FarmViewPayload.CropRow::name).colour(c -> c.target() > 0 ? WHITE : GREY))
+            .column(Table.Column.<FarmViewPayload.CropRow>cells(Component.translatable("concord.screen.farm.col.crop"), 0,
+                    c -> Cell.named(ClientState.goodIcon(c.id()), Component.literal(c.name()), c.target() > 0 ? WHITE : GREY, 0)))
             .column(Table.Column.<FarmViewPayload.CropRow>cells(Component.translatable("concord.screen.farm.col.target"), 64,
                     c -> Cell.stepper(c.target() + "%", c.target() > 0 ? WHITE : GREY, (dir, big) -> mix(c.id(), dir))).centre())
             .column(new Table.Column<FarmViewPayload.CropRow>(Component.translatable("concord.screen.farm.col.now"), 50, c -> c.now() + "%")
@@ -270,7 +270,7 @@ public class FarmScreen extends WorkedScreen {
         if (r.isGroup()) {
             return Cell.expander(folds, r.groupKey(), Component.translatable("concord.screen.farm.field_name", r.group() + 1).getString(), GOLD);
         }
-        return Cell.text("    " + r.child().name(), r.child().ticksToRipe() < 0 ? YELLOW : WHITE);
+        return Cell.named(ClientState.goodIcon(r.child().id()), Component.literal(r.child().name()), r.child().ticksToRipe() < 0 ? YELLOW : WHITE, 16);
     }
 
     private static boolean problems(Field f) {

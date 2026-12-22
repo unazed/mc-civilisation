@@ -41,7 +41,7 @@ public class MineScreen extends WorkedScreen {
     private final Table<Row> minerals = new Table<Row>(Row::id)
             .unselectable()
             .column(Table.Column.<Row>cells(Component.translatable("concord.screen.mine.col.mineral"), 0,
-                    r -> Cell.rich(name(r), r.percent() > 0 ? WHITE : GREY)))
+                    r -> Cell.named(ClientState.goodIcon(r.id()), name(r), r.percent() > 0 ? WHITE : GREY, 0)))
             .column(new Table.Column<Row>(Component.translatable("concord.screen.mine.col.reading"), 78,
                     r -> Component.translatable("concord.reading." + r.reading()).getString()).colour(r -> GREY))
             .column(Table.Column.<Row>cells(Component.translatable("concord.screen.mine.col.share"), 64,
