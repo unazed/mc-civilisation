@@ -199,14 +199,28 @@ public final class Pens {
             z1 = Math.max(z1, g.getZ());
         }
         Map<Husbandry.Kind, List<Animal>> by = new HashMap<>();
-        for (Animal a : level.getEntitiesOfClass(Animal.class, new AABB(x0, y0 - 1, z0, x1 + 1, y1 + 3, z1 + 1), Animal::isAlive)) {
+        for (Animal a : level.getEntitiesOfClass(Animal.class, new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 3, z1 + 2), Animal::isAlive)) {
             Husbandry.Kind kind = Husbandry.byEntity(BuiltInRegistries.ENTITY_TYPE.getKey(a.getType()).toString());
-            Integer h = heights.get(column(a.getBlockX(), a.getBlockZ()));
+            Integer h = under(heights, a);
             if (kind == null || h == null || Math.abs(a.getBlockY() - h) > 2) continue;
             by.computeIfAbsent(kind, k -> new ArrayList<>()).add(a);
         }
         for (Husbandry.Kind k : Husbandry.KINDS) if (by.containsKey(k)) out.put(k, by.get(k));
         return out;
+    }
+
+    /**
+     * The height of the ground an animal's on, or null. A small one pressed to the fence has its middle in the fence's own
+     * block: it's on the ground at whichever side of the fence it's on.
+     */
+    private static Integer under(Map<Long, Integer> heights, Animal a) {
+        int x = a.getBlockX(), z = a.getBlockZ();
+        Integer h = heights.get(column(x, z));
+        if (h != null) return h;
+        int dx = a.getX() - x > 0.5 ? 1 : -1, dz = a.getZ() - z > 0.5 ? 1 : -1;
+        h = heights.get(column(x + dx, z));
+        if (h == null) h = heights.get(column(x, z + dz));
+        return h != null ? h : heights.get(column(x + dx, z + dz));
     }
 
     private static long column(int x, int z) {

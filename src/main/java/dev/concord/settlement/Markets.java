@@ -455,7 +455,7 @@ public final class Markets {
         PacketDistributor.sendToPlayer(player, view(level, data, s, market));
     }
 
-    private static ShopViewPayload view(ServerLevel level, ConcordData data, Settlement s, BlockPos market) {
+    public static ShopViewPayload view(ServerLevel level, ConcordData data, Settlement s, BlockPos market) {
         EconomyData eco = EconomyData.get(level.getServer());
         ColonyEcon ce = eco.colony(s.colonyId());
         SettlementEcon se = eco.settlement(s.id());

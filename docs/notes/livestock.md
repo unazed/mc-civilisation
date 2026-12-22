@@ -30,6 +30,7 @@ hand; the pen adopts what's inside.
   block one high in the fence line is a step up and out, so it collides a fence's height (1.5) and no walk is
   planned through it (`PenBlock.getCollisionShape`, `isPathfindable`).
 - An animal is the pen's while it stands on its ground (`Pens.herd`): nothing is tagged or saved.
+  A small one pressed to the fence has its middle in the fence's block, and goes by the side it's on (`Pens.under`).
   A pen that's open, or can be walked out of, holds none.
 - **An animal never plans a walk through a fence gate**, open or shut (`mixin/AnimalGateMixin`, the
   owner's call 2026-12-16: a pen's animals walked out whenever its gate stood open). One on a lead or

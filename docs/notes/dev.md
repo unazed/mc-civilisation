@@ -129,6 +129,11 @@ feature's finished, name its test for the owner to run there.
 - The long two (`StillTests.longOnes`: coal to pitch, and a barrel of tar through a still; they measure
   the journal's tar figures) only run with `-PstressTest` too (`-PstressOnly=tar` for them alone, `pitch` for coal to pitch without the barrel). In
   the tests' world they're always there to run by name.
+- The economy's baselines (`BaselineTests`), only with `-Pbaseline` (with `-Ptests=baselinetests` for them alone, about
+  7 minutes): eight people on coin wages with free meals off, left on a healthy farm for 16 days and on one too small that's
+  made bigger for 24, with random ticks on and no births or old age. A line a day in the log ("baseline ..."), limits
+  checked over the last 8. `-PbaselineDays` runs them longer, `-PbaselineSizes=28,48` a run for each of those many plots
+  (neither checks anything).
 - Load tests (`StressTests`), only with `-PstressTest` (`-PstressDays`, 3; `-PstressBudget`, 10 ms):
   a thousand villagers as one settlement, and as ten of a hundred (founded as the game does: a
   capital, then each with settlers from it, a chunk apart), nothing else built, each its own batch.

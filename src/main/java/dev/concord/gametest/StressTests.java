@@ -128,12 +128,12 @@ public final class StressTests {
     private static final int SITE = 23;
 
     /** The same place, moved to the middle of its chunk. */
-    private static BlockPos chunkMiddle(BlockPos p) {
+    static BlockPos chunkMiddle(BlockPos p) {
         return new BlockPos((p.getX() & ~15) + 8, p.getY(), (p.getZ() & ~15) + 8);
     }
 
     /** The ground over the site made flat and bare (dirt under grass at the Town Hall's floor, air over it), whatever a run before left. */
-    private static void flatten(ServerLevel level, BlockPos hall) {
+    static void flatten(ServerLevel level, BlockPos hall) {
         int g = hall.getY() - 1;
         BlockState air = Blocks.AIR.defaultBlockState(), grass = Blocks.GRASS_BLOCK.defaultBlockState(), dirt = Blocks.DIRT.defaultBlockState();
         for (int x = -SITE; x <= SITE; x++) for (int z = -SITE; z <= SITE; z++) {
@@ -145,7 +145,7 @@ public final class StressTests {
     }
 
     /** A plank box 7 × 7 and three high inside, centred on c (on the floor), its door in the north wall. */
-    private static void shell(ServerLevel level, BlockPos c) {
+    static void shell(ServerLevel level, BlockPos c) {
         BlockPos o = c.offset(-3, -1, -3);
         for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) for (int y = 0; y <= 4; y++) {
             boolean shell = y == 0 || y == 4 || x == 0 || x == 6 || z == 0 || z == 6;
@@ -156,13 +156,13 @@ public final class StressTests {
     }
 
     /** A controller set down by the chief, as a player places one (its own setPlacedBy runs). */
-    private static void place(ServerLevel level, ServerPlayer chief, BlockPos at, Block block) {
+    static void place(ServerLevel level, ServerPlayer chief, BlockPos at, Block block) {
         level.setBlock(at, block.defaultBlockState(), 3);
         block.setPlacedBy(level, at, level.getBlockState(at), chief, new ItemStack(block.asItem()));
     }
 
     /** Fills a barrel with an item, a stack a slot. */
-    private static void fill(ServerLevel level, BlockPos barrel, Item item, int count) {
+    static void fill(ServerLevel level, BlockPos barrel, Item item, int count) {
         if (!(level.getBlockEntity(barrel) instanceof Container c)) return;
         for (int i = 0; i < c.getContainerSize() && count > 0; i++) {
             int n = Math.min(count, item.getDefaultMaxStackSize());
@@ -172,7 +172,7 @@ public final class StressTests {
         c.setChanged();
     }
 
-    private static Box box(BlockPos a, BlockPos b) {
+    static Box box(BlockPos a, BlockPos b) {
         return Box.of(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
     }
 
@@ -463,7 +463,7 @@ public final class StressTests {
     }
 
     /** A plank box 7 × 7 and three high inside round a Town Hall (absolute), a door in its north wall, cleared round. */
-    private static void house(ServerLevel level, BlockPos hall) {
+    static void house(ServerLevel level, BlockPos hall) {
         BlockPos o = hall.offset(-3, -1, -3);
         for (int x = -2; x < 9; x++) for (int z = -2; z < 9; z++) for (int y = 0; y <= 5; y++) {
             level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
@@ -478,7 +478,7 @@ public final class StressTests {
     }
 
     /** Disbands whatever an earlier run left at a Town Hall or on its claim. */
-    private static void clear(ServerLevel level, ConcordData data, String dim, BlockPos hall) {
+    static void clear(ServerLevel level, ConcordData data, String dim, BlockPos hall) {
         data.settlementAtHall(dim, hall).ifPresent(s -> SettlementService.disband(level.getServer(), s, List.of()));
         for (long chunk : SettlementService.startingClaim(hall)) {
             data.claimOwner(dim, chunk).ifPresent(s -> SettlementService.disband(level.getServer(), s, List.of()));

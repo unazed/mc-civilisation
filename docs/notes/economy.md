@@ -166,6 +166,13 @@ Built too, the market (people paid in coin buy their food there; the Town Hall i
 - **What's wanted**: food when there's under 1.5 days of it at home, up to 3, from the whole purse; then, with a part of the
   rest, what their profession wants, and household things (`Household`, `concord:market_goods`: a bed, a light, clothes),
   one of a kind until it wears out. A bed bought isn't one to sleep in. Goods no longer sold to anyone come off the list.
+- **A fixed number of coins**: a workshop's keep on coins counts every one about (`Purses.about`: purses, hands and the
+  till as well as stock), so a mint stops at that many in circulation. By stock alone each payday had it strike more.
+- **A shopkeeper buys at their own counter** (`Shopping.own`): the market's shut whenever they're off.
+- **Baselines** (`gametest/BaselineTests`, `-Pbaseline`, dev.md): what a healthy settlement's economy does over weeks, and
+  one too small that's put right. Run them after changing wages, prices, meals or yields. Known from them and not settled:
+  people save what food doesn't cost, so in about a month all the coin's in purses and wages fall short; and a
+  shopkeeper, who makes nothing, is paid only what their food takes to grow, under what it's sold at.
 - **Purses** (`Purses`): the coins themselves, in `VillagerEcon`. Payday pays a settlement's *own* coins, shared by what
   each is owed when there aren't enough (`PayModule.share`; goods are still longest-serving first);
   as pay a coin counts for its cost, less by what's lately been gone without (`Economy.coinValue`). Spent, or their owner

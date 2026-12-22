@@ -124,6 +124,19 @@ public final class Shopping {
         NEXT.put(v.id(), level.getGameTime() + AGAIN);
     }
 
+    /** A shopkeeper at their own counter: once a day, if there's something there they want. */
+    static void own(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos market) {
+        VillagerEcon ve = EconomyData.get(level.getServer()).villager(v.id());
+        if (ve.purse.isEmpty() || ve.shopped == day(level)) return;
+        Long next = NEXT.get(v.id());
+        if (next != null && level.getGameTime() < next) return;
+        if (Markets.stall(level, data, s, market, v, need(level, data, v)).stream().anyMatch(g -> g.like() > 0 && g.shelf() >= g.price().units())) {
+            buy(level, data, s, v, market);
+        } else {
+            later(level, v);
+        }
+    }
+
     /** At the counter: they buy, if there's still someone serving. */
     static void buy(ServerLevel level, ConcordData data, Settlement s, VillagerRecord v, BlockPos market) {
         if (!Markets.open(level, data, s).contains(market)) {

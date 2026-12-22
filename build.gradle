@@ -127,6 +127,10 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Some of the tests: -Ptests=herder,walk (words in a test's method name: gametest/Only).
             systemProperty 'concord.tests', (project.findProperty('tests') ?: '').toString()
+            // The economy baselines (gametest/BaselineTests): -Pbaseline, with -PbaselineSizes=12,24 (runs of those many plots instead) and -PbaselineDays.
+            systemProperty 'concord.baseline', (project.findProperty('baseline') != null).toString()
+            systemProperty 'concord.baselineSizes', (project.findProperty('baselineSizes') ?: '').toString()
+            systemProperty 'concord.baselineDays', (project.findProperty('baselineDays') ?: '0').toString()
             // The load tests (gametest/StressTests): -PstressTest, with -PstressDays (3) and -PstressBudget (10 ms a tick).
             systemProperty 'concord.stress', (project.findProperty('stressTest') != null).toString()
             systemProperty 'concord.stressDays', (project.findProperty('stressDays') ?: '3').toString()

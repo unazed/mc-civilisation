@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * A shopkeeper's part of the work (WorkPlan has the rest), at a market (Markets): what's fetched goes on
  * the shelves, what's been taken off the list goes back to the stockpiles, a good the shelves are short
- * of is fetched, an armful of all that are at once; and the rest of the shift they're behind the counter.
+ * of is fetched, an armful of all that are at once; and the rest of the shift they're behind the counter, where they
+ * buy their own things too (the market's shut whenever they're off).
  */
 public final class ShopkeeperWork extends WorkPlan {
     /** A while at the counter, before a breather and a look at the shelves. */
@@ -24,7 +25,7 @@ public final class ShopkeeperWork extends WorkPlan {
             if (to != null) return to;
         }
         return blocked("unreachable");
-    }, stay(SERVE_TICKS, t -> true, (t, ticks) -> { }));
+    }, stay(SERVE_TICKS, t -> true, (t, ticks) -> Shopping.own(t.level(), t.data(), t.s(), t.v(), t.here())));
 
     private final List<Duty> duties = List.of(
             duty("stocking", this::shelf, once(this::stock)),

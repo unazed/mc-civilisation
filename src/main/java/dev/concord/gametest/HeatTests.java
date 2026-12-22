@@ -77,6 +77,11 @@ public final class HeatTests {
     @GameTest(template = Build.ROOM, timeoutTicks = 1400)
     public static void fireboxesSideBySideAreOneGrate(GameTestHelper helper) {
         BlockPos[] at = {new BlockPos(2, 1, 2), new BlockPos(3, 1, 2), new BlockPos(2, 1, 3), new BlockPos(3, 1, 3)};
+        // A settlement an earlier test left over part of the room would split the grate where its claim ends (Grates).
+        var data = dev.concord.data.ConcordData.get(helper.getLevel().getServer());
+        String dim = dev.concord.settlement.SettlementService.dimensionId(helper.getLevel());
+        for (BlockPos p : at) data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(helper.absolutePos(p)))
+                .ifPresent(s -> dev.concord.settlement.SettlementService.disband(helper.getLevel().getServer(), s, java.util.List.of()));
         var first = Build.firebox(helper, at[0], Items.OAK_PLANKS, 16);
         for (int i = 1; i < at.length; i++) Build.firebox(helper, at[i], Items.OAK_PLANKS, 0);
         helper.runAfterDelay(1200, () -> {

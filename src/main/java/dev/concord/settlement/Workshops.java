@@ -320,6 +320,16 @@ public final class Workshops {
         return out;
     }
 
+    /**
+     * What a workshop's keeps are held against: what's on hand, and for coins every one about, purses and all, so a mint
+     * strikes up to a fixed number in circulation (else each payday emptied the treasury and it struck them over again).
+     */
+    private static Map<String, Long> kept(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
+        Map<String, Long> out = new java.util.HashMap<>(onHand(level, data, s, controller));
+        Purses.about(level, data, s, out);
+        return out;
+    }
+
     /** How many of an item its workers can fetch: from its own stores, and the stockpiles it draws from. */
     public static long stored(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String item) {
         return Stores.contents(level, data, controller).getOrDefault(item, 0L) + piled(level, data, s, controller, item);
@@ -373,7 +383,7 @@ public final class Workshops {
             links.add(new dev.concord.network.WorkshopViewPayload.Link(e.from(), e.to(), e.item(), e.state().ordinal()));
         }
         // For each thing it gives: what the settlement has of it, how many it's set to keep (-1: no limit), and whether that's enough.
-        Map<String, Long> counts = s.map(x -> onHand(level, data, x, controller)).orElse(Map.of());
+        Map<String, Long> counts = s.map(x -> kept(level, data, x, controller)).orElse(Map.of());
         Map<String, Integer> keeps = data.keeps(dim, controller);
         java.util.function.Function<String, List<Float>> kept = item -> List.of((float) counts.getOrDefault(item, 0L),
                 (float) keeps.getOrDefault(item, -1), keeps.containsKey(item) && counts.getOrDefault(item, 0L) >= keeps.get(item) ? 1f : 0f);
@@ -765,7 +775,7 @@ public final class Workshops {
         Map<String, Integer> keeps = data.keeps(dim, controller);
         if (keeps.isEmpty()) return java.util.Set.of();
         Map<String, Long> counts = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(controller))
-                .map(s -> onHand(level, data, s, controller)).orElse(Map.of());
+                .map(s -> kept(level, data, s, controller)).orElse(Map.of());
         java.util.Set<String> out = new java.util.HashSet<>();
         keeps.forEach((item, n) -> {
             if (counts.getOrDefault(item, 0L) >= n) out.add(item);

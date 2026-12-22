@@ -1257,7 +1257,7 @@ public final class Economy {
      * What a coin's worth as pay (hours): what it takes to make, less by what people have lately gone
      * without at the market, down to what an unwanted good counts for (all the way with no market to spend it at).
      */
-    static double coinValue(ServerLevel level, ConcordData data, Settlement s) {
+    public static double coinValue(ServerLevel level, ConcordData data, Settlement s) {
         EconomyData eco = EconomyData.get(level.getServer());
         double got = Markets.working(level, data, s) ? eco.settlement(s.id()).coinGot : 0, least = ConcordConfig.WAGE_UNWANTED.get();
         return Markets.made(level, eco.colony(s.colonyId())) * (least + (1 - least) * got);

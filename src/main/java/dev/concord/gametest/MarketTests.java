@@ -60,6 +60,7 @@ public final class MarketTests {
         y.staff(MARKET, keeper);
         se.coinWages.put("shopkeeper", 5);
         Container shelf = helper.getBlockEntity(SHELF);
+        long[] paid = {0};
         y.run(until("the shelf's filled to what's kept", 1600, () -> {
             String e = y.embodied(keeper);
             if (e != null) return e;
@@ -68,12 +69,19 @@ public final class MarketTests {
         }).then(() -> se.day += 9), until("paid in coin", 200, () -> {
             int n = Purses.count(eco.villager(keeper.id()));
             return n == 5 && y.stocked(ConcordRegistry.COPPER_COIN.get()) == 35 ? null : n + " in the purse, " + y.stocked(ConcordRegistry.COPPER_COIN.get()) + " in the treasury";
-        }).then(() -> eco.villager(customer.id()).purse.add(Mint.stamp(y.level, y.abs(MARKET), new ItemStack(ConcordRegistry.COPPER_COIN.get(), 20)))),
+        }).then(() -> {
+            paid[0] = se.day;
+            eco.villager(customer.id()).purse.add(Mint.stamp(y.level, y.abs(MARKET), new ItemStack(ConcordRegistry.COPPER_COIN.get(), 20)));
+            y.data.setKeep(y.dim, y.abs(MARKET), Mint.COPPER, 60); // every coin there is, wherever it's got to
+        }),
                 until("the customer's bought", 3000, () -> {
-                    int left = Purses.count(eco.villager(customer.id())), spent = 20 - left, stocked = y.stocked(ConcordRegistry.COPPER_COIN.get());
+                    int left = Purses.count(eco.villager(customer.id())), own = 5 - Purses.count(eco.villager(keeper.id())); // the shopkeeper buys at their own counter too
+                    int spent = 20 - left + own, stocked = y.stocked(ConcordRegistry.COPPER_COIN.get());
                     ConcordData.Shop shop = y.data.shopOf(y.dim, y.abs(MARKET));
-                    return spent > 0 && stocked == 35 + spent && shop.coins == spent && shop.customers == 1 && shop.goods.get("minecraft:candle").sold > 0 ? null
-                            : left + " left in the purse, " + stocked + " in the treasury, took " + shop.coins + " of " + shop.customers + ", shelf " + shelf.countItem(Items.CANDLE)
+                    if (!dev.concord.settlement.Workshops.full(y.level, y.data, y.abs(MARKET)).contains(Mint.COPPER)) return "a mint told to keep 60 coins would strike more";
+                    boolean closed = se.day != paid[0]; // its day closes at an hour of its own, maybe now: the shopkeeper's paid again, the day's takings start over
+                    return left < 20 && stocked == 35 + spent && (closed || shop.coins == spent && shop.customers == (own > 0 ? 2 : 1) && shop.goods.get("minecraft:candle").sold > 0) ? null
+                            : left + " left in the purse, the shopkeeper spent " + own + ", " + stocked + " in the treasury, took " + shop.coins + " of " + shop.customers + ", shelf " + shelf.countItem(Items.CANDLE)
                             + ", at " + y.level.getDayTime() % 24000 + ", keeper " + WorkPlan.status(keeper.id()) + ", customer " + WorkPlan.status(customer.id());
                 }));
     }

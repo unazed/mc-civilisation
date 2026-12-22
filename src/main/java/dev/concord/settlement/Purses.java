@@ -45,6 +45,17 @@ public final class Purses {
         return count(v.purse);
     }
 
+    /** The settlement's coins that aren't in its stockpiles but are still about: in its villagers' purses and hands, and in the till. */
+    static void about(ServerLevel level, ConcordData data, Settlement s, java.util.Map<String, Long> into) {
+        EconomyData eco = EconomyData.get(level.getServer());
+        List<ItemStack> coins = new ArrayList<>(eco.settlement(s.id()).till);
+        for (VillagerRecord v : data.villagersOf(s)) {
+            coins.addAll(eco.villager(v.id()).purse);
+            coins.addAll(Logistics.carried(level, v));
+        }
+        for (ItemStack c : coins) if (Mint.own(s, c)) into.merge(Economy.id(c), (long) c.getCount(), Long::sum);
+    }
+
     /** How many of the settlement's own coins these stockpiles hold. */
     static long held(Settlement s, List<Stockpile> in) {
         long n = 0;
