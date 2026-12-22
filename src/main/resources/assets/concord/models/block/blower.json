@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "top": "minecraft:block/barrel_top",
-    "front": "minecraft:block/dispenser_front",
-    "side": "minecraft:block/barrel_side"
+    "particle": "concord:block/blower_west",
+    "north": "concord:block/blower_front",
+    "south": "concord:block/blower_back",
+    "west": "concord:block/blower_west",
+    "east": "concord:block/blower_east",
+    "up": "concord:block/blower_top",
+    "down": "concord:block/blower_bottom"
   }
 }

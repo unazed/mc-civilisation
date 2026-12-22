@@ -329,6 +329,15 @@ changed into `src/main/resources/assets/concord/textures`.
   outside the door, and the top's ring is one tone and the whole of top_mid the same turned by any quarter
   (the model turns its top strips; so the cap has no light from one side). `check()` asserts all of it. The
   sheet cuts a row of three, a lone one and an L shaped grate as the blockstate does.
+- `tools/textures/blower.py`: the blower, a hand or shaft driven fan. A round iron scroll casing (pump.py's
+  iron) between two oak cheeks on a dark oak base; a plain `cube`, the model by hand. `blower_front` (north, the
+  nozzle: a square outlet flange round a dark bore) and `blower_back` (south: a gear case with the pump's shaft
+  socket); `blower_west` and `_east` the scroll side on, seen from outside, widening round to a duct that runs
+  out to the nozzle (left on west, right on east), a dark eye with a hub, and the hand's crank on the west;
+  `blower_top` the casing's crown with a riveted inspection lid and a lifting handle, its upper edge north where
+  the duct runs out; `blower_bottom` boards on two skids. The blockstate turns north to `facing`, the way the
+  nozzle points. `check()` asserts nothing is green or orange and that front and back, west and east differ.
+  The sheet `_blower.png` has the faces, a cube from the front and from behind, and the block at a brick wall.
 - `tools/textures/engine.py`: the steam engine, and all its models, blockstates and item models (written by the
   script, so copy them too). A Victorian mill engine: cast iron painted maroon (not green, which means inlet), a
   gold line on the big panels, bright steel rods and bars, brass bands, glands and balls, the cylinders lagged in

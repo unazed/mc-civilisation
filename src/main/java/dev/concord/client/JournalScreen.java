@@ -223,10 +223,19 @@ public class JournalScreen extends ShellScreen {
             return null;
         }
 
+        /** A structure's name, a link to its controller where it has an example (so a structure task reads as a held item's does). */
+        private Component formed(String structure) {
+            String name = Component.translatable("concord.example." + structure).getString();
+            for (var ex : dev.concord.structure.Examples.all()) {
+                if (ex.id().equals(structure) && ex.icon() != null) return link(name, BuiltInRegistries.ITEM.getKey(ex.icon()).toString());
+            }
+            return Component.literal(name);
+        }
+
         private Component name(Journal.Task t) {
             Component what = switch (t.kind()) {
                 case RESEARCH -> Component.translatable("concord.tech." + t.what());
-                case FORM -> Component.translatable("concord.example." + t.what());
+                case FORM -> formed(t.what());
                 default -> link(BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.what())).getDescription().getString(), t.what());
             };
             return Component.translatable("concord.journal.task." + t.kind().name().toLowerCase(java.util.Locale.ROOT), what);
