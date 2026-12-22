@@ -29,6 +29,7 @@ public final class SmelterWork extends WorkPlan {
             stopIf(t -> Smelters.problem(t.level(), t.data(), t.here()).orElse(null)),
             when("blowing", this::blows, stay(BLOW_TICKS, this::blows, (t, ticks) -> Smelters.watch(t.level(), t.here(), ticks))),
             stopIf(t -> state.equals("smelting") || state.equals("catching") ? state : null),
+            stopIf(t -> state.equals("charging") && !Smelters.setting(t.level(), t.here()).keepGoing() ? "not_kept" : null),
             duty("charging", t -> {
                 if (!state.equals("charging")) return null;
                 int[] shortOf = Smelters.shortOf(t.level(), t.here());

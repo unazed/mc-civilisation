@@ -193,6 +193,15 @@ public final class ClientHooks {
         }
     }
 
+    public static void openFurnace(dev.concord.network.SmelterViewPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof SmelterScreen open && open.pos().equals(payload.pos())) {
+            open.update(payload);
+        } else if (!ClientState.lateRefresh("furnace", payload.pos())) {
+            mc.setScreen(new SmelterScreen(payload));
+        }
+    }
+
     public static void openBeehive(dev.concord.network.BeehiveViewPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof BeehiveScreen open && open.pos().equals(payload.pos())) {

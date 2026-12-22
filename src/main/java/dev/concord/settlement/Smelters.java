@@ -387,6 +387,76 @@ public final class Smelters {
                 status(level, v, top), new dev.concord.network.FarmViewPayload.Hands(dev.concord.ConcordConfig.FARM_CARRY.get(), held));
     }
 
+    /** The charcoal to an ore and "keep it going" from its screen (by someone who may build there, standing near). */
+    public static void act(net.minecraft.server.level.ServerPlayer player, dev.concord.network.SmelterPayload p) {
+        if (!(player.level() instanceof ServerLevel level) || !isFurnace(level, p.top()) || player.distanceToSqr(p.top().getCenter()) > 16 * 16) return;
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        Optional<Settlement> s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.top()));
+        if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
+        data.setSmelter(dim, p.top(), data.smelter(dim, p.top()).with(p.charcoal()).going(p.keepGoing()));
+        sendView(player, level, p.top(), true);
+    }
+
+    /** Sends the furnace screen's data; quiet (a refresh of an open screen) skips the messages. */
+    public static void sendView(net.minecraft.server.level.ServerPlayer sp, ServerLevel sl, BlockPos pos, boolean quiet) {
+        if (!isFurnace(sl, pos)) return;
+        ConcordData data = ConcordData.get(sl.getServer());
+        Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(sl), net.minecraft.world.level.ChunkPos.asLong(pos));
+        if (s.isEmpty()) {
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.furnace.outside"), true);
+            return;
+        }
+        if (!SettlementService.canBuild(sp, data, s.get())) {
+            if (!quiet) sp.displayClientMessage(Component.translatable("concord.claim.protected", s.get().name()), true);
+            return;
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, view(sl, data, s.get(), pos));
+    }
+
+    public static dev.concord.network.SmelterViewPayload view(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
+        ShaftFurnaceBlockEntity k = entity(level, top);
+        Smelting.Burn b = k == null ? new Smelting.Burn() : k.burn();
+        Kiln.Scan scan = scan(level, top);
+        Smelting.Setting set = setting(level, top);
+        boolean lit = b.phase != Smelting.Phase.UNLIT;
+        double t = k == null ? Double.NaN : k.temperature(), w = k == null ? Double.NaN : k.walls();
+        int ore = k == null ? 0 : lit ? (int) Math.round(b.ore0 / Smelting.ORE_KG) : k.ore();
+        int charcoal = k == null ? 0 : lit ? b.unburnt() : k.charcoal();
+        // Lit: what tapping it now would give. Charged: what it would give where a shaft on its own draught settles, or where it is if that's hotter.
+        int[] expect = {0, 0};
+        if (k != null && lit) {
+            expect = k.tapped();
+        } else if (k != null) {
+            double copper = 0, slag = 0;
+            for (Map.Entry<String, Integer> e : k.ores().entrySet()) {
+                Smelting.Ore o = Smelting.ore(e.getKey());
+                if (o == null) continue;
+                double[] g = Smelting.gives(o, e.getValue() * Smelting.ORE_KG, Math.max(Smelting.ON_DRAUGHT, t));
+                copper += g[0];
+                slag += g[1];
+            }
+            expect = new int[]{(int) Math.floor(copper / Smelting.INGOT_KG), (int) Math.floor(slag / Smelting.SLAG_KG)};
+        }
+        List<BlockPos> leaks = new ArrayList<>();
+        for (int[] o : scan.leaks()) leaks.add(top.offset(o[0], o[1], o[2]));
+        boolean[] blowers = k == null ? new boolean[]{false, false} : k.blowers();
+        List<dev.concord.network.StaffView.Worker> workers = new ArrayList<>();
+        for (VillagerRecord v : data.villagersOf(s)) if (Shifts.placesOf(data, v).contains(top)) workers.add(worker(level, v, top));
+        float[][] h = k == null ? new float[4][0] : k.history();
+        List<dev.concord.network.HeatReadingPayload.Series> chart = List.of(
+                dev.concord.heat.Heat.line("beehive_inside", 0xFFE8742A, "°C", h[0], h[1]),
+                dev.concord.heat.Heat.line("beehive_walls", 0xFFC9A26B, "°C", h[0], h[2]),
+                dev.concord.heat.Heat.line("beehive_air", 0xFF7FB0E0, "g/s", h[0], h[3]));
+        return new dev.concord.network.SmelterViewPayload(top, Naming.place(level, top), new dev.concord.network.SmelterViewPayload.Body(
+                new dev.concord.network.SmelterViewPayload.Smelt(state(level, data, top), (float) b.progress(), (float) (t - 273.15), (float) (w - 273.15)),
+                new dev.concord.network.SmelterViewPayload.Charge(ore, k == null ? 0 : k.holds(), charcoal, expect[0], expect[1], leaks),
+                new dev.concord.network.SmelterViewPayload.Air(scan.vents(), blowers[1] ? "shaft" : blowers[0] ? "hand" : "plain",
+                        k != null && k.outlet(), k == null ? 0 : (float) (k.air() * 1000), k == null || !k.outlet() ? Float.NaN : (float) k.draught()),
+                new dev.concord.network.SmelterViewPayload.Set((float) set.charcoal(), set.keepGoing()),
+                new dev.concord.network.StaffView.Staff(workers, 1)), Logistics.sharing(level, data, s, top), chart);
+    }
+
     /** What a furnace takes in and gives out (settlement/Freight). */
     public static final Freight FREIGHT = new Freight() {
         @Override

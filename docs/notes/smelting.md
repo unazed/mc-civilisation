@@ -2,7 +2,7 @@
 
 `sim/Smelting` (pure, tested: the smelt), `settlement/Smelters`, `settlement/SmelterWork`,
 `block/ShaftFurnaceBlock` (the top, the controller), `block/ShaftFurnaceBlockEntity` (the smelt as a
-heat body), `block/TuyereBlock`. The owner's design, 2026-12-22: copper first (tech Smelting:
+heat body), `block/TuyereBlock`, `client/SmelterScreen`. The owner's design, 2026-12-22: copper first (tech Smelting:
 Charcoal Burning and Mining, in Hand and Hearth). Raw malachite smelts; crushed and washed it gives
 more (the owner's call).
 
@@ -49,7 +49,7 @@ more (the owner's call).
   test (3 flues, cold, on its draught): 922 °C at most, 3 ingots and 10 slag after 1873 s, 27
   charcoal burnt.
 - The usual charge is 1.5 charcoal to an ore (`Smelting.Setting`, kept in `ConcordData.Kept.smelter`:
-  the ratio and "keep it going"; nothing sets them until it has a screen).
+  the ratio, 0.5 to 3, and "keep it going": off, its smelter taps it and leaves it empty).
 
 ## The smelter (`Professions.SMELTER`, any hour, heavy; skill `Works.SMELTING`)
 
@@ -59,6 +59,14 @@ what's wrong with how it's built; work the blower while it burns, if one's there
 from the stockpiles it draws from, 16 at a go, the richest ore first, then charcoal for what's in
 it; light it once it holds a full charge of ore, or half of one with no more in stock.
 
+## The screen (`client/SmelterScreen`, the owner's yes 2026-12-22)
+
+On `WorkedScreen`: the state with a bar while it smelts (open: hover to outline the gaps); a form of
+Charge, Inside, Walls, Tuyere (how many, and its blower: none, by hand, off a shaft), Flue, Air,
+Expect (lit: what tapping now would give; charged: at `Smelting.ON_DRAUGHT` or as hot as it is),
+Charcoal (stepper) and Keep it going; a chart of inside, walls and air; Smelters; Distribution.
+`SmelterViewPayload`, `SmelterPayload`; refreshed as "furnace".
+
 ## Ore dressing
 
 Malachite is a crushable (`crushing_malachite.json`, the stamp battery) and crushed malachite washes
@@ -66,5 +74,5 @@ to 0.8 of a copper concentrate (`washing_malachite.json`, `_powered`), as cassit
 
 ## To come
 
-Its screen (not built: wants the owner's yes on the layout). Chalcopyrite, roasted first. A use for
+Chalcopyrite, roasted first. A use for
 slag. Other metals.

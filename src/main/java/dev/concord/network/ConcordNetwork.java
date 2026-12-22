@@ -117,6 +117,7 @@ public final class ConcordNetwork {
                         case "pen" -> dev.concord.block.PenBlock.sendView(player, level, payload.pos(), true);
                         case "kiln" -> dev.concord.block.KilnCrownBlock.sendView(player, level, payload.pos(), true);
                         case "beehive" -> dev.concord.block.BeehiveOvenBlock.sendView(player, level, payload.pos(), true);
+                        case "furnace" -> dev.concord.settlement.Smelters.sendView(player, level, payload.pos(), true);
                         case "still" -> dev.concord.settlement.TarStills.send(player, level, payload.pos(), true);
                         case "test" -> dev.concord.power.TestBench.sendView(player, level, payload.pos());
                         case "source" -> dev.concord.block.TestSources.sendView(player, level, payload.pos());
@@ -193,6 +194,10 @@ public final class ConcordNetwork {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Mines.act(player, payload);
                 }));
 
+        registrar.playToServer(SmelterPayload.TYPE, SmelterPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Smelters.act(player, payload);
+                }));
         registrar.playToServer(BeehivePayload.TYPE, BeehivePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) dev.concord.settlement.Beehives.act(player, payload);
@@ -380,6 +385,8 @@ public final class ConcordNetwork {
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openClamp(payload)));
         registrar.playToClient(KilnViewPayload.TYPE, KilnViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openKiln(payload)));
+        registrar.playToClient(SmelterViewPayload.TYPE, SmelterViewPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openFurnace(payload)));
         registrar.playToClient(BeehiveViewPayload.TYPE, BeehiveViewPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientHooks.openBeehive(payload)));
         registrar.playToClient(StillViewPayload.TYPE, StillViewPayload.STREAM_CODEC,

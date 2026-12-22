@@ -99,6 +99,15 @@ public class ShaftFurnaceBlock extends Block implements ControllerBlock, EntityB
         return ItemInteractionResult.CONSUME;
     }
 
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) return net.minecraft.world.InteractionResult.PASS;
+        Smelters.forget(sl, pos);
+        Smelters.sendView(sp, sl, pos, false);
+        return net.minecraft.world.InteractionResult.CONSUME;
+    }
+
     /** Set down: a flue over it may join it now. */
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
