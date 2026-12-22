@@ -7,18 +7,19 @@ python tools/textures/kinetics.py <dir>   writes a folder that mirrors assets/co
                    clutch_side, clutch_side_off, freewheel_side           (the couplings)
                    wall_bearing_end                                       (its sides stay vanilla's stone bricks)
                    cog_face, large_cog_face, cog_side, cog_teeth          (the plain cogwheels)
-                   paddle_side, wheel_spoke                               (the water wheel; the paddle's ends are vanilla's spruce planks)
+                   paddle_side, wheel_spoke, wheel_hub_side,
+                   wheel_hub_end                                          (the water wheel; the paddle's ends are vanilla's spruce planks)
                    windmill_front, sail_side, sail_end, windmill_sail,
                    fantail_side                                           (the windmill)
                    baffle
   textures/item/   tachometer
   models/block/    gearbox, clutch, clutch_off, freewheel, wall_bearing, cogwheel_rotor,
-                   large_cogwheel_rotor, paddle, wheel_paddle, wheel_spoke, windmill, sail,
-                   windmill_sail, fantail, baffle
+                   large_cogwheel_rotor, paddle, wheel_paddle, wheel_spoke, wheel_hub, windmill,
+                   sail, windmill_sail, fantail, baffle
   models/item/     tachometer
   _kinetics.png    before and after of every block, beside vanilla's materials (needs numpy and git)
-  _wheel_hubs.png  the water wheel's hub as it is and three other ways, for the owner to pick from
-Copy the textures and models in; the sheets and the hub options stay out.
+  _wheel_hubs.png  the water wheel's hub as written, in whole wheels, beside the old one and the two not picked
+Copy the textures and models in; the sheets stay out.
 
 One timber: what turns on the axle's line is oak (vanilla's stripped oak log for every axle, oak
 boards for a cogwheel's disc), what holds or frames it spruce (casings, teeth, paddles, stocks, sail
@@ -39,6 +40,11 @@ freewheel shows a ratchet drum whose chevrons point from the input to the output
 The plain cogwheels keep their boxes (joinery.py copies the tooth bars) but read their textures by
 where they sit, as the joinery ones do: `cog_face` is the block from above, `large_cog_face` 32 x 32
 over -8 to 24, `cog_side`'s rows heights, `cog_teeth` joinery's atlas in spruce.
+
+The water wheel's hub is a built-up drum: spruce staves in two iron hoops round the oak axle, 12 px
+across and 14 long (y 1 to 15), round by stepped boxes. `wheel_hub_side`'s rows are heights and
+`wheel_hub_end` is the drum from above; every face reads them by where it sits. The spokes start on
+the axle's line, so they come out through the staves between the hoops.
 
 The spoke (the windmill's stock too) is stretched along its length by the renderers, so its rows
 are one tone each and the stretch doesn't show. `windmill_sail` is laid out for the sail model's
@@ -453,6 +459,47 @@ def spoke():
     return img
 
 
+HUB = jn.circle(6)   # the drum's round, 12 px across
+HUB_Y = (1, 15)      # and its length along the axle
+HOOPS = (3, 11)      # the rows a hoop starts on in the side: 2 px of iron and a row of shadow
+
+
+def hub_end():
+    """The drum from above: eight staves round a boss, a dark arris all round (it turns, so no light
+    from one side), the staves' inner edge in shadow, the axle's place in the middle. Outside the
+    round, which no face reads, is the arris's tone, so a mipmap has nothing clear to blend in."""
+    img = new()
+    for y in range(N):
+        for x in range(N):
+            if not jn.inside(HUB, x, y):
+                P(img, x, y, SPRP[1])
+                continue
+            dx, dy = x + 0.5 - C, y + 0.5 - C
+            r = math.hypot(dx, dy)
+            a = math.atan2(dy, dx) / (2 * math.pi) * 8 + 0.5
+            edge = not all(jn.inside(HUB, x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            c = SPRP[1] if edge else SPRP[5] if r > 3.6 else SPRP[3]
+            if r > 4.2 and abs(a - round(a)) * 2 * math.pi * r / 8 < 0.5 and not edge:
+                c = SPRP[1]  # a joint between staves
+            if 2.9 < r <= 3.6:
+                c = SPRP[0]  # the staves' inner edge, in shadow
+            if max(abs(dx), abs(dy)) < 2:
+                c = SOAK[1]  # under the axle
+            P(img, x, y, c)
+    return img
+
+
+def hub_side():
+    """The drum's side by height: spruce staves along the axle, two iron hoops with a rivet a stave."""
+    img = planks(SPRP, 91, upright=True)
+    for top in HOOPS:
+        for x in range(N):
+            P(img, x, top, IRON[3] if x % 4 == 1 else IRON[2])
+            P(img, x, top + 1, IRON[1])
+            P(img, x, top + 2, SPRP[0])  # the hoop's shadow
+    return img
+
+
 # ---- the windmill ----
 
 def lattice(seed, upright):
@@ -649,6 +696,23 @@ def by_place(lo, hi, texture, sides=None):
                           for f in ('north', 'south', 'east', 'west', 'up', 'down')})
 
 
+def hub_model():
+    """The water wheel's hub, along Y as the renderer turns it: the shaft's own box in oak, so shafts
+    meet it, through a drum of stepped boxes. block/block gives the item its turn in a slot."""
+    axle = jn.el((6, 0, 6), (10, 16, 10), {**{s: {'uv': WHOLE, 'texture': '#axle'} for s in jn.SIDES},
+                                            'up': {'uv': WHOLE, 'texture': '#end'}, 'down': {'uv': WHOLE, 'texture': '#end'}})
+    drum = []
+    for x1, z1, x2, z2 in jn.boxes(HUB):
+        lo, hi = (x1, HUB_Y[0], z1), (x2, HUB_Y[1], z2)
+        f = {s: {'uv': jn.box_uv(s, lo, hi), 'texture': '#side'} for s in jn.SIDES}
+        f.update({s: {'uv': jn.box_uv(s, lo, hi), 'texture': '#top'} for s in ('up', 'down')})
+        drum.append(jn.el(lo, hi, f))
+    return {'parent': 'minecraft:block/block',
+            'textures': {'axle': 'minecraft:block/stripped_oak_log', 'end': 'minecraft:block/stripped_oak_log_top',
+                         'side': tex('wheel_hub_side'), 'top': tex('wheel_hub_end'), 'particle': tex('wheel_hub_side')},
+            'elements': [axle] + drum}
+
+
 def models(plain):
     spoke_faces = {**{f: {'uv': [0, 0, 16, 2], 'texture': '#spoke'} for f in ('north', 'south')},
                    **{f: {'uv': [0, 2, 16, 4], 'texture': '#spoke'} for f in ('up', 'down')},
@@ -669,6 +733,7 @@ def models(plain):
         'paddle': {'parent': 'minecraft:block/cube_column', 'textures': {'side': tex('paddle_side'), 'end': 'minecraft:block/spruce_planks'}},
         'wheel_paddle': {'textures': {'board': tex('paddle_side'), 'particle': tex('paddle_side')},
                          'elements': [by_place((2, 1, 7), (14, 15, 9), '#board')]},
+        'wheel_hub': hub_model(),
         'wheel_spoke': {'textures': {'spoke': tex('wheel_spoke'), 'particle': tex('wheel_spoke')},
                         'elements': [jn.el((8, 7, 7), (24, 9, 9), spoke_faces)]},
         'windmill': {'parent': 'minecraft:block/cube',
@@ -704,6 +769,8 @@ def textures():
         'cog_teeth': cog_teeth(),
         'paddle_side': paddle_side(),
         'wheel_spoke': spoke(),
+        'wheel_hub_side': hub_side(),
+        'wheel_hub_end': hub_end(),
         'windmill_front': windmill_front(),
         'sail_side': lattice(71, upright=False),
         'sail_end': lattice(78, upright=True),
@@ -748,6 +815,15 @@ def check(made, icon, mods):
             for f in e['faces'].values():
                 assert f['texture'].lstrip('#') in m['textures'], (name, f)
                 assert all(0 <= v <= 16 for v in f['uv']), (name, f)
+    # The hub: the shaft's box for an axle, the drum inside the block and clear of both ends. The
+    # spoke starts inside it, so it comes out through the staves.
+    hub, sp = mods['wheel_hub']['elements'], mods['wheel_spoke']['elements'][0]
+    assert (hub[0]['from'], hub[0]['to']) == ([6, 0, 6], [10, 16, 10]), hub[0]
+    for e in hub[1:]:
+        assert all(2 <= v <= 14 for v in (e['from'][0], e['from'][2], e['to'][0], e['to'][2])), e
+        assert (e['from'][1], e['to'][1]) == HUB_Y, e
+    assert sp['from'][0] < 14, sp  # it starts under the staves
+    assert HOOPS[0] + 3 <= 16 - sp['to'][1] and 16 - sp['from'][1] <= HOOPS[1], sp  # and comes out between the hoops
     jar = vanilla_jar()
     if jar:
         for name, pal in MEASURED.items():
@@ -1017,7 +1093,7 @@ def sheet(out, made, icon, mods, gear_icons):
     return after
 
 
-# ---- the water wheel's hub, other ways (for the sheet only: nothing here is written out) ----
+# ---- the water wheel's hub: its sheet, with the two ways not picked (those are never written out) ----
 
 def hub_textures():
     t = {}
@@ -1028,33 +1104,6 @@ def hub_textures():
             ring = max(abs(x + 0.5 - C), abs(y + 0.5 - C))
             P(img, x, y, OAKP[(5, 5, 2, 6, 4, 0, 0, 0)[int(ring)]] if ring < 5 else (0, 0, 0, 0))
     t['hub_log_end'] = img
-    # B: staves round a boss, from above, and from the side with two hoops.
-    rows_ = jn.circle(6)
-    img = new()
-    for y in range(N):
-        for x in range(N):
-            if not jn.inside(rows_, x, y):
-                continue
-            dx, dy = x + 0.5 - C, y + 0.5 - C
-            r = math.hypot(dx, dy)
-            a = math.atan2(dy, dx) / (2 * math.pi) * 8 + 0.5
-            edge = not all(jn.inside(rows_, x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            c = SPRP[1] if edge else SPRP[5] if r > 3.6 else SPRP[3]
-            if r > 4.2 and abs(a - round(a)) * 2 * math.pi * r / 8 < 0.5 and not edge:
-                c = SPRP[1]  # a joint between staves
-            if 2.9 < r <= 3.6:
-                c = SPRP[0]  # the staves' inner edge, in shadow
-            if max(abs(dx), abs(dy)) < 2:
-                c = SOAK[1]
-            P(img, x, y, c)
-    t['hub_drum_end'] = img
-    img = planks(SPRP, 91, upright=True)
-    for top in (3, 11):
-        for x in range(N):
-            P(img, x, top, IRON[3] if x % 4 == 1 else IRON[2])
-            P(img, x, top + 1, IRON[1])
-            P(img, x, top + 2, SPRP[0])
-    t['hub_drum_side'] = img
     # C: a stripped drum between two cheeks.
     rows_ = jn.circle(7)
     img = planks(OAKP, 92)
@@ -1083,8 +1132,7 @@ def hub_textures():
     return t
 
 
-def hub_models(current):
-    axle = current['elements'][0]
+def hub_others(axle):
     base = {'axle': 'minecraft:block/stripped_oak_log', 'end': 'minecraft:block/stripped_oak_log_top'}
 
     def box(lo, hi, side, end):
@@ -1101,26 +1149,52 @@ def hub_models(current):
         return out
     log = {'textures': {**base, 'bark': 'minecraft:block/oak_log', 'top': tex('hub_log_end'), 'hoop': tex('joinery_hoop')},
            'elements': [axle, box((3, 1, 3), (13, 15, 13), '#bark', '#top')] + hoops(2.5, 13.5, (3, 11.5))}
-    drum = {'textures': {**base, 'side': tex('hub_drum_side'), 'top': tex('hub_drum_end')},
-            'elements': [axle] + [box((x1, 1, z1), (x2, 15, z2), '#side', '#top') for x1, z1, x2, z2 in jn.boxes(jn.circle(6))]}
     reel = {'textures': {**base, 'side': tex('hub_reel_side'), 'top': tex('hub_cheek'), 'edge': tex('cog_side')},
             'elements': [axle] + [box((x1, 3, z1), (x2, 13, z2), '#side', '#top') for x1, z1, x2, z2 in jn.boxes(jn.circle(4))]
             + [box((x1, y, z1), (x2, y + 2, z2), '#side', '#top') for y in (1, 13) for x1, z1, x2, z2 in jn.boxes(jn.circle(7))]}
-    return (('as it is', current), ('A: a squared oak log, iron bands', log), ('B: a built-up drum of staves, two hoops', drum),
-            ('C: a stripped drum between two cheeks', reel))
+    return (('not picked, A: a squared oak log, iron bands', log), ('not picked, C: a stripped drum between two cheeks', reel))
 
 
 def hub_sheet(out, after):
+    """The hub as it was written to `out` (the file is read back, so the model traced is the real one):
+    whole wheels at radius 1 and 2, the hub between two shafts, the item; then the same views of the last
+    commit's hub and the two ways not picked."""
     import numpy as np
+    with open(os.path.join(out, 'models', 'block', 'wheel_hub.json')) as fh:
+        real = after.expand(json.load(fh))
     after.made = {**after.made, **hub_textures()}
-    rows = []
-    for name, hub in hub_models(after.model('wheel_hub')):
+    Z = jn.rotx(math.pi / 2)  # the renderer's turn onto a z axle
+    shaft = after.model('shaft_rotor')
+
+    def on_shafts(hub):
+        return [(hub, after.T, (0, 0, 0), Z), (shaft, after.T, (0, 0, -16), Z), (shaft, after.T, (0, 0, 16), Z)]
+    rows = [label(row([
+        label(shot(wheel(after, real, 1, spin=0.0), turning=True, view=(0, 0.02, -1), k=5), 'radius 1, face on'),
+        label(shot(wheel(after, real, 1, spin=0.0), turning=True, view=(0.9, 0.5, -1), k=5), 'radius 1'),
+        label(shot(wheel(after, real, 1, spin=0.4), turning=True, view=(1, 0.3, -0.15), k=5), 'radius 1, nearly edge on'),
+        label(shot(wheel(after, real, 2, spin=0.2), turning=True, view=(0, 0.02, -1), k=3), 'radius 2, face on'),
+        label(shot(wheel(after, real, 2, spin=0.2), turning=True, view=(0.9, 0.5, -1), k=3), 'radius 2'),
+    ], gap=20), 'as it is: a built-up drum of staves, two hoops (models/block/wheel_hub.json, read back)'), label(row([
+        label(shot(wheel(after, real, 1, spin=0.0)[:1] + [s for s in wheel(after, real, 1, spin=0.0) if s[0] is not real
+                                                         and s[0] is not after.model('wheel_paddle')],
+                   turning=True, view=(0.6, 0.5, -1), k=10), 'where the spokes leave the drum'),
+        label(shot(on_shafts(real), view=(1, 0.6, -0.7), k=8), 'between two shafts'),
+        label(shot([(real, after.T, (0, 0, 0), Z)], view=(0.9, 0.5, -1), k=10), 'alone'),
+        label(shot([(real, after.T, (0, 0, 0), jn.rotz(-math.pi / 2))], view=(0.9, 0.5, -1), k=10), 'axis x'),
+        label(shot([(real, after.T, (0, 0, 0), np.eye(3))], view=(1, 0.82, -1), k=10), 'axis y'),
+        label(shot([(real, after.T, (0, 0, 0), np.eye(3))], view=(1, 0.82, -1), k=4), 'the item'),
+        label(big(after.T[tex('wheel_hub_side')], 6), 'wheel_hub_side'),
+        label(big(after.T[tex('wheel_hub_end')], 6), 'wheel_hub_end'),
+    ], gap=20), 'the hub')]
+    before = Source()
+    for name, src, hub in (('the last commit\'s', before, before.model('wheel_hub')),) + tuple(
+            (n, after, h) for n, h in hub_others(real['elements'][0])):
         rows.append(label(row([
-            shot(wheel(after, hub, 2, spin=0.2), turning=True, view=(0, 0.02, -1), k=3),
-            shot(wheel(after, hub, 2, spin=0.2), turning=True, view=(0.9, 0.5, -1), k=3),
-            shot(wheel(after, hub, 1, spin=0.0), turning=True, view=(0.9, 0.5, -1), k=5),
-            shot([(hub, after.T, (0, 0, 0), jn.rotx(math.pi / 2))], view=(0.9, 0.5, -1), k=10),
-            shot([(hub, after.T, (0, 0, 0), np.eye(3))], view=(1, 0.82, -1), k=6),
+            shot(wheel(src, hub, 2, spin=0.2), turning=True, view=(0, 0.02, -1), k=3),
+            shot(wheel(src, hub, 2, spin=0.2), turning=True, view=(0.9, 0.5, -1), k=3),
+            shot(wheel(src, hub, 1, spin=0.0), turning=True, view=(0.9, 0.5, -1), k=5),
+            shot([(hub, src.T, (0, 0, 0), Z)], view=(0.9, 0.5, -1), k=10),
+            shot([(hub, src.T, (0, 0, 0), np.eye(3))], view=(1, 0.82, -1), k=6),
         ], gap=20), name + ' (radius 2 face on and from an angle, radius 1, the hub alone, the item)'))
     stack(rows, os.path.join(out, '_wheel_hubs.png'))
 

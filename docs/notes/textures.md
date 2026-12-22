@@ -279,9 +279,22 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   - The water wheel: `paddle_side` is spruce boards along the axle with two battens nailed across (the block's
     ends are vanilla's spruce planks); `wheel_paddle` reads it by where it sits. `wheel_spoke` (the windmill's
     stock and the sail's hem bar too) has one tone a row (rows 0-1 the sides, 2-3 the top, its end at
-    0..1, 4..5), since the renderers stretch it along its length. The hub (`wheel_hub`) is not redrawn: the
-    sheet `_wheel_hubs.png` shows it beside three other ways (`hub_models`, drawn for the sheet only) for
-    the owner to pick from.
+    0..1, 4..5), since the renderers stretch it along its length.
+  - The hub (`models/block/wheel_hub.json`, which `WheelRenderer` turns onto the axle for every axis; the
+    block's own model `water_wheel` only parents it, for the item and particles) is a built-up drum, the
+    owner's pick of three: the shaft's own box in vanilla's stripped oak ([6, 0, 6] to [10, 16, 10], so
+    shafts meet it) through a drum of spruce staves 12 px across and 14 long (y 1 to 15), round by four
+    stepped boxes (`jn.boxes(HUB)`, x and z from 2 to 14). `wheel_hub_side`'s rows are heights: staves
+    along the axle, two iron hoops painted on (rows 3-4 and 11-12, a rivet a stave, a row of shadow
+    under each). `wheel_hub_end` is the drum from above: eight staves round a boss, a dark arris, the
+    axle's place in the middle; outside the round it is the arris's tone, so nothing is clear. Every
+    face reads by where it sits. The spoke's box starts on the axle's line, so it is buried in the drum
+    and comes out through the staves 6 px out (4 to 6 on the diagonals), between the hoops; nothing in
+    the renderer needs to change. The model's parent is `minecraft:block/block` (it had none, so the
+    item lay flat and untilted in a slot). The sheet `_wheel_hubs.png` reads the written model back and
+    traces whole wheels at radius 1 and 2, the spokes leaving the drum, the hub between two shafts, on
+    each axis and as the item, then the last commit's hub and the two ways not picked (`hub_others`,
+    drawn for the sheet only).
   - The windmill is a `cube`: `windmill_front` north (the windshaft's end in an iron band, on the casing), the
     bearing south where the axle comes out. `sail_side` and `sail_end` are white wool laced into a spruce
     frame with a lath across; `windmill_sail` is laid out for the sail model's own uv (rows 0-6 the cloth, row
@@ -290,7 +303,8 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
   - `tachometer` (`item/generated`; it was vanilla's clock itself) is vanilla's clock's outline in blocks.py's
     brass with a cream dial, ticks, a needle and a red top of the scale (`TACHO`, a pixel map).
   - `check()` asserts nothing is green or orange, only the baffle has holes, every model names a texture
-    that exists and keeps its uv inside it, the clutch's two states differ, and (with the jar) each palette
+    that exists and keeps its uv inside it, the clutch's two states differ, the hub's axle is the shaft's
+    box and its drum stays inside 2 to 14 with the spoke leaving between the hoops, and (with the jar) each palette
     is in vanilla's texture and the tachometer has the clock's silhouette. The sheet `_kinetics.png` (needs
     numpy and git: "before" is the last commit) has vanilla's materials beside the script's, each block's
     faces and cube before and after, a line of shafts through a wall bearing in a stone brick wall into a
@@ -620,6 +634,6 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
     blocks.py's with turned elements and faces laid over one another far to near), and the salt on light
     and dark grounds and beside the flour at 4x, 2x and 1x.
 
-Still vanilla placeholders: the water wheel's hub (awaiting a pick from `_wheel_hubs.png`), flues, the well head, the
+Still vanilla placeholders: flues, the well head, the
 mine, the stamp battery, the irrigation channel, table legs. Farmland's in-between looks are
 vanilla's own texture tinted (farming.md).
