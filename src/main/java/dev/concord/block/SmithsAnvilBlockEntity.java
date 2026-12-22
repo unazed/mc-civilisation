@@ -21,22 +21,23 @@ import java.util.Map;
  * A smith's anvil's stock and work (the owner's ask, 2026-12-22): hot metal and whatever else a
  * piece takes (a haft) in, the piece out, hammered by hand. What it makes is its recipes' (worker
  * effort, up to two things in and one out). Several make different things of the same metal, so
- * which it's on is told by its workshop ({@link #recipe}: the flow's, or the chief's pick); left to
- * itself it's on the first it holds everything for. Each thing in has its own slot, in the recipe's
- * order. Worked by a worker in a workshop, on its own by a player stood at its open screen.
+ * it's always on one of them: in a workshop the one it's told ({@link #recipe}: the flow's, or the
+ * chief's pick), on its own the one picked in its screen ({@link #pick}), else the first. Each thing
+ * in has its own slot, in the recipe's order. Worked by a worker in a workshop, on its own by a player stood at its open screen.
  */
 public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.concord.structure.Machine {
     public static final int A = 0, B = 1, OUT = 2;
     public static final String ID = "concord:smiths_anvil";
 
     private double progress;
-    /** The recipe its workshop has it on ("": none told), and the one the progress is on. */
-    private String told = "", on = "";
+    /** The recipe its workshop has it on ("": none told), the one picked in its screen, and the one the progress is on. */
+    private String told = "", picked = "", on = "";
 
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int index) {
             Recipe r = current();
+            if (index == 1) return r == null ? -1 : recipes().indexOf(r);
             return r == null ? 0 : (int) Math.round(1000 * progress / r.spec().time());
         }
 
@@ -46,7 +47,7 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
 
         @Override
         public int getCount() {
-            return 1;
+            return 2;
         }
     };
 
@@ -59,14 +60,36 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         return data;
     }
 
-    /** Its recipes: one or two things in, one out, done by hand. */
+    /** Its recipes, in their ids' order: one or two things in, one out, done by hand. */
     public static List<Recipe> recipes() {
         List<Recipe> out = new ArrayList<>();
         for (Recipe r : dev.concord.settlement.Processes.all()) {
             if (r.machine().equals(ID) && r.effort().kind() == Recipe.Kind.WORKER && !r.inputs().isEmpty() && r.inputs().size() <= 2
                     && r.outputs().size() == 1) out.add(r);
         }
+        out.sort(java.util.Comparator.comparing(Recipe::id));
         return out;
+    }
+
+    /** What goes with its menu: each thing a slot takes ("slot>item"), and what it can make ("r>item", in its recipes' order). */
+    public static List<String> listed() {
+        List<String> out = new ArrayList<>();
+        for (Recipe r : recipes()) {
+            for (int i = 0; i < r.inputs().size(); i++) {
+                String t = i + ">" + r.inputs().get(i).item();
+                if (!out.contains(t)) out.add(t);
+            }
+        }
+        for (Recipe r : recipes()) out.add("r>" + r.outputs().get(0).item());
+        return out;
+    }
+
+    /** Picked in its own screen: the recipe at that place among its recipes. */
+    public void pick(int index) {
+        List<Recipe> all = recipes();
+        if (index < 0 || index >= all.size()) return;
+        picked = all.get(index).id();
+        setChanged();
     }
 
     @Override
@@ -74,20 +97,12 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         told = recipe == null || !recipe.machine().equals(ID) ? "" : recipe.id();
     }
 
-    private boolean holdsAll(Recipe r) {
-        for (int i = 0; i < r.inputs().size(); i++) {
-            ItemStack s = stack(i);
-            if (s.isEmpty() || !Planting.id(s.getItem()).equals(r.inputs().get(i).item()) || s.getCount() < Math.round(r.inputs().get(i).count())) return false;
-        }
-        return true;
-    }
-
-    /** The recipe it's on: its workshop's, else the first it holds everything for, or null. */
+    /** The recipe it's on: its workshop's, or on its own the one picked; with neither, its first. Null with no recipes. */
     private Recipe current() {
         List<Recipe> all = recipes();
-        for (Recipe r : all) if (r.id().equals(told)) return r;
-        for (Recipe r : all) if (holdsAll(r)) return r;
-        return null;
+        String want = workshop() != null ? told : picked;
+        for (Recipe r : all) if (r.id().equals(want)) return r;
+        return all.isEmpty() ? null : all.get(0);
     }
 
     /** The slot an item goes in: its place in the recipe it's on; with none, in the first recipe that takes it. -1: not taken. */
@@ -206,6 +221,7 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         super.saveAdditional(tag, registries);
         tag.putDouble("progress", progress);
         tag.putString("on", on);
+        tag.putString("picked", picked);
     }
 
     @Override
@@ -213,5 +229,6 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         super.loadAdditional(tag, registries);
         progress = tag.getDouble("progress");
         on = tag.getString("on");
+        picked = tag.getString("picked");
     }
 }

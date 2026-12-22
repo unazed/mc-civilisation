@@ -144,10 +144,6 @@ public final class Construction {
             new Recipe("concord:soil_probe", List.of(new Cost("minecraft:iron_ingot", 1), new Cost("minecraft:copper_ingot", 1),
                     new Cost("minecraft:glass_pane", 1))),
             new Recipe("concord:well", List.of(new Cost("minecraft:cobblestone", 8), new Cost("#minecraft:planks", 2))),
-            // Work tools (sim/Tools): the first use of smelted copper.
-            new Recipe("concord:copper_pick", List.of(new Cost("minecraft:copper_ingot", 3), new Cost("minecraft:stick", 2))),
-            new Recipe("concord:copper_felling_axe", List.of(new Cost("minecraft:copper_ingot", 3), new Cost("minecraft:stick", 2))),
-            new Recipe("concord:copper_hoe", List.of(new Cost("minecraft:copper_ingot", 2), new Cost("minecraft:stick", 2))),
             new Recipe("concord:prospectors_pick", List.of(new Cost("minecraft:stick", 2), new Cost("minecraft:flint", 2),
                     new Cost("minecraft:cobblestone", 1))),
             // Kinetic parts, from what they're made of (a cog's shaft as half a log).
@@ -214,7 +210,7 @@ public final class Construction {
             "steam", List.of("concord:boiler", "concord:boiler_shell", "concord:boiler_feed", "concord:steam_valve", "concord:safety_valve", "concord:blowdown_valve",
                     "concord:fusible_plug", "concord:engine_bed", "concord:small_cylinder", "concord:large_cylinder", "concord:crosshead_guide", "concord:governor", "concord:flywheel",
                     "concord:condenser", "concord:condenser_water_box", "concord:hotwell", "concord:steam_trap", "concord:gas_outlet", "concord:tar_tap"),
-            "tools", List.of("concord:prospectors_pick", "concord:soil_probe", "concord:copper_pick", "concord:copper_felling_axe", "concord:copper_hoe"));
+            "tools", List.of("concord:prospectors_pick", "concord:soil_probe"));
 
     /** The group a recipe is listed under: kinetic parts, and anything not named, under power. */
     public static String group(String block) {

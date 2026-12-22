@@ -988,6 +988,11 @@ public final class ConcordRegistry {
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> STAMPS_MENU = MENUS.register("stamp_battery",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.STAMPS, id, inv, extra)));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> FORGE_MENU = MENUS.register("forge",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.FORGE, id, inv, extra)));
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> ANVIL_MENU = MENUS.register("smiths_anvil",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.ANVIL, id, inv, extra)));
+
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> WASHING_MENU = MENUS.register("washing_table",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.WASHING, id, inv, extra)));
 

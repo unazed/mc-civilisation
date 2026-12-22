@@ -97,6 +97,13 @@ public class ForgeBlockEntity extends MachineBlockEntity implements HeatBody, de
         return out;
     }
 
+    /** What its input slot takes (item ids): its recipes are the server's, so they go with its menu. */
+    public static List<String> takes() {
+        List<String> out = new ArrayList<>();
+        for (Recipe r : recipes()) out.add(r.inputs().get(0).item());
+        return out;
+    }
+
     private static Recipe recipeFor(String item) {
         for (Recipe r : recipes()) if (r.inputs().get(0).item().equals(item)) return r;
         return null;

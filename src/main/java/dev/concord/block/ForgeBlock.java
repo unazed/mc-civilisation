@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 /**
  * A Forge: a brick hearth set on a firebox, where metal is brought to a working heat for the anvil
  * (ForgeBlockEntity). Inside a Workshop's working space, or lining it, it's one of the workshop's
- * machines, filled and emptied by its workers. Its own screen isn't built yet (it wants the owner's yes).
+ * machines, filled and emptied by its workers.
  */
 public class ForgeBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
     public static final MapCodec<ForgeBlock> CODEC = simpleCodec(ForgeBlock::new);
@@ -73,6 +73,16 @@ public class ForgeBlock extends Block implements net.minecraft.world.level.block
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ForgeBlockEntity(pos, state);
+    }
+
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player,
+                                                                   net.minecraft.world.phys.BlockHitResult hit) {
+        if (level.isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
+        if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof ForgeBlockEntity machine) {
+            dev.concord.menu.MachineMenu.open(sp, machine, dev.concord.menu.MachineMenu.Kind.FORGE);
+        }
+        return net.minecraft.world.InteractionResult.CONSUME;
     }
 
     /** Broken: what it held falls out. */

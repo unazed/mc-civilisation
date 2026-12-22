@@ -34,19 +34,21 @@ import java.util.function.Predicate;
  */
 public class MachineMenu extends AbstractContainerMenu {
     /** A quern, an oven or a stamp battery (one in, one out), or a firebox (fuel in, ash out, beside its readings). */
-    public enum Kind { QUERN, TROUGH, OVEN, STAMPS, FIREBOX, WASHING }
+    public enum Kind { QUERN, TROUGH, OVEN, STAMPS, FIREBOX, WASHING, FORGE, ANVIL }
 
     /**
      * Where a machine's middle row sits (an oven's flour and fuel either side of it), and the
      * lowest edge of its slots: laid out so the gap under the title and the gap under the slots match.
      */
     public static int middle(Kind kind) {
-        return kind == Kind.FIREBOX ? 40 : 24;
+        // An anvil's two things in sit one over the other, its arrow and its piece between them.
+        return kind == Kind.FIREBOX ? 40 : kind == Kind.ANVIL ? 33 : 24;
     }
 
     public static int bottom(Kind kind) {
         if (kind == Kind.FIREBOX) return chartY() + CHART_H;
-        return kind == Kind.OVEN ? middle(kind) + 38 : middle(kind) + 22;
+        if (kind == Kind.ANVIL) return middle(kind) + 31;
+        return kind == Kind.OVEN || kind == Kind.FORGE ? middle(kind) + 38 : middle(kind) + 22;
     }
 
     /** A firebox's chart, under its ash: its top and height. */
@@ -105,19 +107,36 @@ public class MachineMenu extends AbstractContainerMenu {
             case STAMPS -> ConcordRegistry.STAMPS_MENU.get();
             case WASHING -> ConcordRegistry.WASHING_MENU.get();
             case FIREBOX -> ConcordRegistry.FIREBOX_MENU.get();
+            case FORGE -> ConcordRegistry.FORGE_MENU.get();
+            case ANVIL -> ConcordRegistry.ANVIL_MENU.get();
         };
     }
 
     /** The client's side: opened from what {@link #open} wrote. */
     public MachineMenu(Kind kind, int id, Inventory inventory, RegistryFriendlyByteBuf extra) {
-        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.WASHING ? 3 : 2),
-                new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.WASHING ? 8 : kind == Kind.TROUGH ? 5 : kind == Kind.OVEN ? 3 : 1), null,
+        this(kind, id, inventory, extra.readBlockPos(), extra.readBoolean(), new SimpleContainer(kind == Kind.WASHING || kind == Kind.ANVIL ? 3 : 2),
+                new SimpleContainerData(kind == Kind.FIREBOX ? 12 : kind == Kind.WASHING ? 8 : kind == Kind.TROUGH ? 5 : kind == Kind.OVEN || kind == Kind.FORGE ? 3
+                        : kind == Kind.ANVIL ? 2 : 1), null,
                 listed(kind) ? extra.readCollection(java.util.ArrayList::new, b -> b.readUtf()) : List.of());
     }
 
     /** Whether a kind's input slot takes what its recipes say (sent with the menu) rather than one fixed item. */
     private static boolean listed(Kind kind) {
-        return kind == Kind.STAMPS || kind == Kind.WASHING;
+        return kind == Kind.STAMPS || kind == Kind.WASHING || kind == Kind.FORGE || kind == Kind.ANVIL;
+    }
+
+    /** What came with the menu: the items its input takes (an anvil's as "slot>item"), and for an anvil what it can make ("r>item", in the order its buttons pick them). */
+    private final List<String> takes;
+
+    /** What an anvil can make (item ids), in the order {@link #PICK} counts them. */
+    public List<String> makes() {
+        List<String> out = new java.util.ArrayList<>();
+        for (String t : takes) if (t.startsWith("r>")) out.add(t.substring(2));
+        return out;
+    }
+
+    private static String id(ItemStack st) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
     }
 
     /** takes: the item ids a stamp battery's or a washing table's input slot takes (its recipes are the server's, so they come with the menu). */
@@ -130,7 +149,19 @@ public class MachineMenu extends AbstractContainerMenu {
         this.data = data;
         this.machine = machine;
         this.viewer = inventory.player;
+        this.takes = takes;
         switch (kind) {
+            case FORGE -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> takes.contains(id(st))));
+            case ANVIL -> {
+                addSlot(new MachineSlot(slots, 0, 56, middle(kind) - 9, st -> takes.contains("0>" + id(st))));
+                addSlot(new MachineSlot(slots, 1, 56, middle(kind) + 9, st -> takes.contains("1>" + id(st))));
+            }
+            default -> {
+            }
+        }
+        switch (kind) {
+            case FORGE, ANVIL -> {
+            }
             case QUERN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(Items.WHEAT)));
             case STAMPS, WASHING -> addSlot(new MachineSlot(slots, 0, 56, middle(kind),
                     st -> takes.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString())));
@@ -144,6 +175,7 @@ public class MachineMenu extends AbstractContainerMenu {
             addSlot(new MachineSlot(slots, 1, 112, middle(kind), st -> false));
             addSlot(new MachineSlot(slots, 2, 134, middle(kind), st -> false));
         }
+        else if (kind == Kind.ANVIL) addSlot(new MachineSlot(slots, 2, 116, middle(kind), st -> false));
         else addSlot(new MachineSlot(slots, 1, 116, middle(kind), st -> false));
         machineSlots = this.slots.size();
         if (!locked) {
@@ -178,7 +210,9 @@ public class MachineMenu extends AbstractContainerMenu {
             }
         }
         List<String> takes = kind == Kind.STAMPS ? dev.concord.block.ShaftMachineBlockEntity.takes(dev.concord.block.StampBatteryBlock.MACHINE)
-                : kind == Kind.WASHING ? dev.concord.block.WashingTableBlockEntity.takes() : List.of();
+                : kind == Kind.WASHING ? dev.concord.block.WashingTableBlockEntity.takes()
+                : kind == Kind.FORGE ? dev.concord.block.ForgeBlockEntity.takes()
+                : kind == Kind.ANVIL ? dev.concord.block.SmithsAnvilBlockEntity.listed() : List.of();
         player.openMenu(new SimpleMenuProvider(
                         (id, inventory, p) -> new MachineMenu(kind, id, inventory, pos, locked, machine.slots(), machine.data(), machine, takes),
                         machine.getBlockState().getBlock().getName()),
@@ -219,7 +253,7 @@ public class MachineMenu extends AbstractContainerMenu {
     /** A firebox's flame, 0 to 1 (how hot it is); an oven's, 1 once it's hot enough to bake. */
     public float flame() {
         if (kind == Kind.FIREBOX) return Math.clamp(data.get(0) / 1000f, 0f, 1f);
-        if (kind == Kind.OVEN) return data.get(1) >= data.get(2) ? 1f : Math.clamp(data.get(1) / (float) Math.max(1, data.get(2)), 0f, 1f);
+        if (kind == Kind.OVEN || kind == Kind.FORGE) return data.get(1) >= data.get(2) ? 1f : Math.clamp(data.get(1) / (float) Math.max(1, data.get(2)), 0f, 1f);
         return 0f;
     }
 
@@ -230,12 +264,18 @@ public class MachineMenu extends AbstractContainerMenu {
 
     /** A firebox's Rake button. */
     public static final int RAKE = 0;
+    /** An anvil's choice of what to make: this and the place of it in {@link #makes}. */
+    public static final int PICK = 10;
 
     /** The screen's buttons: raking a firebox's grate into its ash slot (its own machine only: a workshop's is its workers' to rake). */
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (id == RAKE && kind == Kind.FIREBOX && !locked && machine instanceof dev.concord.block.FireboxBlockEntity f) {
             f.rake(Double.MAX_VALUE);
+            return true;
+        }
+        if (id >= PICK && kind == Kind.ANVIL && !locked && machine instanceof dev.concord.block.SmithsAnvilBlockEntity anvil) {
+            anvil.pick(id - PICK);
             return true;
         }
         return super.clickMenuButton(player, id);

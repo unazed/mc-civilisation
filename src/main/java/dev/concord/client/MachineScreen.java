@@ -49,6 +49,22 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         return new dev.concord.client.ui.Rect(leftPos + 8, topPos + MachineMenu.chartY() + 9, imageWidth - 16, MachineMenu.CHART_H - 13);
     }
 
+    private boolean heated() {
+        return menu.kind() == MachineMenu.Kind.OVEN || menu.kind() == MachineMenu.Kind.FORGE;
+    }
+
+    /** An anvil's choice of what to make, right of its title: it opens a list of what it can (its own machine only; a workshop's shows what it's on). */
+    private dev.concord.client.ui.FlatButton making;
+    private dev.concord.client.ui.Popup popup;
+
+    private java.util.List<Component> makes() {
+        java.util.List<Component> out = new java.util.ArrayList<>();
+        for (String id : menu.makes()) {
+            out.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)).getDescription());
+        }
+        return out;
+    }
+
     /** A firebox's Rake button, on its grate's row (its own machine only). */
     private dev.concord.client.ui.FlatButton rake;
     private static final int RAKE_W = 34, ROW = 11;
@@ -58,6 +74,19 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         super.init();
         if (charted()) ClientState.refresh("heat", menu.pos());
         rake = null;
+        making = null;
+        popup = null;
+        if (menu.kind() == MachineMenu.Kind.ANVIL && !menu.makes().isEmpty()) {
+            int w = 0;
+            for (Component c : makes()) w = Math.max(w, font.width(c) + 8);
+            w = Math.min(w, imageWidth - 16 - font.width(title) - 6);
+            int bx = leftPos + imageWidth - 8 - w, by = topPos + 4;
+            making = addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.empty(), b -> popup = new dev.concord.client.ui.Popup(bx, by + 12, makes(),
+                    menu.reading(1), i -> {
+                if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MachineMenu.PICK + i);
+            })).bounds(bx, by, w, 12).build());
+            making.active = !menu.locked();
+        }
         if (menu.kind() == MachineMenu.Kind.FIREBOX && !menu.locked()) {
             rake = addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.firebox.rake"), b -> {
                 if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MachineMenu.RAKE);
@@ -124,8 +153,22 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (popup != null) { // nothing under a popup reacts to the mouse
+            popup.click(font, x, y, width, height);
+            popup = null;
+            return true;
+        }
         if (charted() && button == 0 && chart.press(chartRect(), x, y)) return true;
         return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (popup != null) {
+            popup = null;
+            return true;
+        }
+        return super.keyPressed(key, scan, modifiers);
     }
 
     @Override
@@ -154,7 +197,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             arrow(g, x + ARROW_X, y + arrowY, ARROW_W, EMPTY);
             arrow(g, x + ARROW_X, y + arrowY, Mth.ceil(menu.progress() * ARROW_W), DONE);
         }
-        if (menu.kind() == MachineMenu.Kind.OVEN || menu.kind() == MachineMenu.Kind.FIREBOX) {
+        if (heated() || menu.kind() == MachineMenu.Kind.FIREBOX) {
             flame(g, x + flameX, y + flameY, FLAME_H, EMPTY);
             int lit = Mth.ceil(menu.flame() * FLAME_H);
             flame(g, x + flameX, y + flameY, lit, FIRE);
@@ -222,7 +265,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             Component t = sound < 100 ? Component.translatable("concord.firebox.sound", m, sound) : Component.translatable("concord.firebox.material", m, menu.reading(11));
             g.drawString(font, t, imageWidth - 8 - font.width(t), titleLabelY, sound < 100 ? 0xB02020 : LABEL, false);
         }
-        if (menu.kind() == MachineMenu.Kind.OVEN) {
+        if (heated()) {
             String t = menu.reading(1) + " °C";
             g.drawString(font, t, imageWidth - 8 - font.width(t), titleLabelY, menu.reading(1) >= menu.reading(2) ? 0xB05000 : LABEL, false);
         }
@@ -236,7 +279,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             case dev.concord.block.WashingTableBlockEntity t -> t.worker();
             case null, default -> "";
         };
-        if (!worker.isEmpty()) {
+        if (!worker.isEmpty() && making == null) {
             String who = font.plainSubstrByWidth(worker, 90);
             g.drawString(font, who, imageWidth - 8 - font.width(who), titleLabelY, LABEL, false);
         }
@@ -291,7 +334,21 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             rake.setY(topPos + 18 + (rows() - 1) * ROW - 2);
             rake.active = menu.reading(4) >= 25;
         }
-        super.render(g, mouseX, mouseY, partialTick);
+        if (making != null) {
+            java.util.List<Component> all = makes();
+            int on = menu.reading(1);
+            making.setMessage(on >= 0 && on < all.size() ? all.get(on) : Component.empty());
+        }
+        // Under an open list nothing is hovered.
+        boolean listed = popup != null;
+        super.render(g, listed ? -1 : mouseX, listed ? -1 : mouseY, partialTick);
+        if (listed) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 400);
+            popup.render(g, font, mouseX, mouseY, width, height);
+            g.pose().popPose();
+            return;
+        }
         if (charted()) {
             mx = mouseX;
             my = mouseY;
@@ -305,9 +362,10 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         java.util.List<Component> lines = t == null ? null : dev.concord.client.ui.FluidTray.render(g, font, t, fluids(), mouseX, mouseY);
         renderTooltip(g, mouseX, mouseY);
         if (lines != null && menu.getCarried().isEmpty()) g.renderComponentTooltip(font, lines, mouseX, mouseY);
-        if (menu.kind() == MachineMenu.Kind.OVEN && menu.getCarried().isEmpty()
+        if (heated() && menu.getCarried().isEmpty()
                 && isHovering(flameX, flameY, 12, FLAME_H, mouseX, mouseY)) {
-            g.renderTooltip(font, Component.translatable("concord.oven.heat", menu.reading(1), menu.reading(2)), mouseX, mouseY);
+            g.renderTooltip(font, Component.translatable(menu.kind() == MachineMenu.Kind.FORGE ? "concord.forge.heat" : "concord.oven.heat",
+                    menu.reading(1), menu.reading(2)), mouseX, mouseY);
         }
     }
 }

@@ -68,8 +68,11 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   seconds. The anvil (`SmithsAnvilBlockEntity`) is a hand machine (trains smithing): up to two
   things in, each in its own slot in the recipe's order, one out (`forging_copper_*.json`: a billet
   and 2 sticks to a pickaxe, an axe or a hoe, 0.15 h: one piece of metal a head, the owner's call). Its recipes share their inputs, so
-  the workshop's pick tells it which (`Machine.recipe`); it makes one tool and waits for it to be
-  taken (a tool doesn't stack). Neither has a screen of its own yet. Game test:
+  the workshop's pick tells it which (`Machine.recipe`); it's always on one of them, and makes one tool and waits for it to be
+  taken (a tool doesn't stack). On its own it makes what's picked in its screen (`pick`, kept),
+  else its first recipe. Both open `MachineScreen` (kinds `FORGE`: the oven's flame and temperature;
+  `ANVIL`: two slots in, and right of the title a button naming what it makes that opens a `Popup` of
+  what it can, sent with the menu as the stamp battery's inputs are). Game test:
   `WorkshopTests.aWorkshopForgesACopperPickaxe`.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as

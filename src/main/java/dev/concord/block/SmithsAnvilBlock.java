@@ -29,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * A Smith's Anvil: hot metal hammered into tools by hand (SmithsAnvilBlockEntity). Inside a
  * Workshop's working space, or lining it, it's one of the workshop's machines, worked by its
- * workers. Its own screen isn't built yet (it wants the owner's yes).
+ * workers.
  */
 public class SmithsAnvilBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
     public static final MapCodec<SmithsAnvilBlock> CODEC = simpleCodec(SmithsAnvilBlock::new);
@@ -99,6 +99,16 @@ public class SmithsAnvilBlock extends Block implements net.minecraft.world.level
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         if (level.isClientSide || type != dev.concord.ConcordRegistry.SMITHS_ANVIL_ENTITY.get()) return null;
         return (l, p, s, machine) -> ((SmithsAnvilBlockEntity) machine).serverTick();
+    }
+
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player,
+                                                                   net.minecraft.world.phys.BlockHitResult hit) {
+        if (level.isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
+        if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof SmithsAnvilBlockEntity machine) {
+            dev.concord.menu.MachineMenu.open(sp, machine, dev.concord.menu.MachineMenu.Kind.ANVIL);
+        }
+        return net.minecraft.world.InteractionResult.CONSUME;
     }
 
     /** Broken: what it held falls out. */
