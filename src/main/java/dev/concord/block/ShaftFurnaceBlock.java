@@ -69,7 +69,7 @@ public class ShaftFurnaceBlock extends Block implements ControllerBlock, EntityB
         player.sendSystemMessage(Component.translatable("concord.furnace.placed", s.get().name()));
     }
 
-    /** Ore or charcoal charges it; flint and steel or a torch lights it, if it's a closed shaft, charged, with a flue. */
+    /** Ore or anything that burns charges it; flint and steel or a torch lights it, if it's a closed shaft, charged, with a flue. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
                                               BlockHitResult hit) {

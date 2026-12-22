@@ -16,7 +16,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -113,9 +112,9 @@ public final class Smelters {
         return level.isLoaded(top) && level.getBlockEntity(top) instanceof ShaftFurnaceBlockEntity k ? k : null;
     }
 
-    /** Ore or charcoal: what's used on its top to charge it. */
+    /** Ore, or anything that burns: what's used on its top to charge it. */
     public static boolean charges(ItemStack stack) {
-        return !stack.isEmpty() && (stack.is(Items.CHARCOAL) || ORES.contains(Planting.id(stack.getItem())));
+        return !stack.isEmpty() && (ORES.contains(Planting.id(stack.getItem())) || Fuels.burn(stack.getItem()) > 0);
     }
 
     // ---- the shaft as it stands ----
@@ -185,17 +184,26 @@ public final class Smelters {
 
     // ---- its charge ----
 
-    /** Charcoal a full charge takes, as it's set. */
-    public static int charcoalFor(ServerLevel level, BlockPos top, int ore) {
-        return (int) Math.ceil(ore * setting(level, top).charcoal());
+    /** Fuel (items) so much ore takes, as it's set. */
+    public static int fuelFor(ServerLevel level, BlockPos top, int ore) {
+        return (int) Math.ceil(ore * setting(level, top).fuel());
     }
 
-    /** Ore and charcoal it's short of a full charge by, while it isn't lit: {ore, charcoal}. */
+    /** What it may burn that would go in now (item ids, in order): anything allowed, or, while what's in it wouldn't catch, what lights from cold. */
+    private static List<String> burns(ServerLevel level, ConcordData data, BlockPos top) {
+        List<String> all = new ArrayList<>(Fuels.allowed(level, data, top));
+        ShaftFurnaceBlockEntity k = entity(level, top);
+        if (k == null || !k.catches()) all.removeIf(id -> !Fuels.kindles(id));
+        return all;
+    }
+
+    /** Ore and fuel it's short of a full charge by, while it isn't lit: {ore, fuel}; kindling, if it's full of what won't catch. */
     public static int[] shortOf(ServerLevel level, BlockPos top) {
         ShaftFurnaceBlockEntity k = entity(level, top);
         if (k == null || k.burn().phase == Smelting.Phase.BURNING || k.burn().phase == Smelting.Phase.DONE) return new int[]{0, 0};
         int holds = k.holds();
-        return new int[]{Math.max(0, holds - k.ore()), Math.max(0, charcoalFor(level, top, holds) - k.charcoal())};
+        int fuel = Math.max(0, fuelFor(level, top, holds) - k.fuel());
+        return new int[]{Math.max(0, holds - k.ore()), fuel == 0 && k.fuel() > 0 && !k.catches() ? TarStills.KINDLING : fuel};
     }
 
     /** What its stockpiles have of some goods now, item id to count. */
@@ -203,22 +211,22 @@ public final class Smelters {
         return Charge.stocked(level, data, s, top, kinds);
     }
 
-    /** Whether the stockpiles it draws from hold any ore, and any charcoal. */
+    /** Whether the stockpiles it draws from hold any ore, and any fuel it would take now. */
     public static boolean[] inStock(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
         // Copper's ore or iron's, whichever it's on: tin's is only charged along with copper's.
-        return new boolean[]{!stocked(level, data, s, top, charging(level, data, s, top)).isEmpty(), !stocked(level, data, s, top, List.of(CHARCOAL)).isEmpty()};
+        return new boolean[]{!stocked(level, data, s, top, charging(level, data, s, top)).isEmpty(), !stocked(level, data, s, top, burns(level, data, top)).isEmpty()};
     }
 
     /**
      * Whether it holds enough to be worth lighting: a full charge of ore, or half of one with no more
      * to be had (or however little, if ore it can't take along with that is waiting its turn); and
-     * charcoal for what it holds.
+     * fuel for what it holds, that will catch.
      */
     public static boolean charged(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
         ShaftFurnaceBlockEntity k = entity(level, top);
         if (k == null || k.ore() <= 0) return false;
         int holds = k.holds();
-        if (k.charcoal() < charcoalFor(level, top, k.ore())) return false;
+        if (k.fuel() < fuelFor(level, top, k.ore()) || !k.catches()) return false;
         if (k.ore() >= holds) return true;
         if (inStock(level, data, s, top)[0]) return false;
         List<String> other = charging(level, data, s, top) == IRON_ORES ? COPPER_ORES : IRON_ORES;
@@ -247,7 +255,7 @@ public final class Smelters {
     /** A load at a time, a smelter's: how much goes in at one go. */
     private static final int LOAD = 16;
 
-    /** Charges it from the stockpiles, a load of ore or of charcoal: false if there's none to be had. */
+    /** Charges it from the stockpiles, a load of ore or of fuel: false if there's none to be had. */
     public static boolean fill(ServerLevel level, ConcordData data, Settlement s, BlockPos top) {
         ShaftFurnaceBlockEntity k = entity(level, top);
         if (k == null) return false;
@@ -265,15 +273,22 @@ public final class Smelters {
             got.forEach(k::addOre);
             if (!got.isEmpty()) return true;
         }
-        // Charcoal for what's in it, once no more ore's to come: never a full charge's for half a charge.
-        int want = Math.min(LOAD, charcoalFor(level, top, shortOf[0] > 0 ? k.ore() : k.holds()) - k.charcoal());
+        // Fuel for what's in it, once no more ore's to come: never a full charge's for half a charge.
+        int want = Math.min(LOAD, fuelFor(level, top, shortOf[0] > 0 ? k.ore() : k.holds()) - k.fuel());
+        if (!k.catches()) {
+            // Kindling first: only a little, if what it would rather burn won't light from cold (coke).
+            Map<String, Long> stock = stocked(level, data, s, top, new ArrayList<>(Fuels.allowed(level, data, top)));
+            String first = Fuels.allowed(level, data, top).stream().filter(stock::containsKey).findFirst().orElse(null);
+            if (want <= 0) want = TarStills.KINDLING;
+            else if (first != null && !Fuels.kindles(first)) want = Math.min(want, TarStills.KINDLING);
+        }
         if (want <= 0) return false;
-        Map<String, Integer> got = fetch(level, data, s, top, List.of(CHARCOAL), want);
-        got.values().forEach(n -> k.addCharcoal(n, Integer.MAX_VALUE));
+        Map<String, Integer> got = fetch(level, data, s, top, burns(level, data, top), want);
+        got.forEach((id, n) -> k.addFuel(id, n, Integer.MAX_VALUE));
         return !got.isEmpty();
     }
 
-    /** Ore or charcoal used on its top by hand: what's said about it. */
+    /** Ore or fuel used on its top by hand: what's said about it. */
     public static Component chargeByHand(ServerLevel level, BlockPos top, ItemStack stack, boolean creative) {
         ShaftFurnaceBlockEntity k = entity(level, top);
         if (k == null) return Component.translatable("concord.furnace.state.no_shaft");
@@ -282,11 +297,12 @@ public final class Smelters {
             return Component.translatable("concord.furnace.state." + (phase == Smelting.Phase.DONE ? "to_tap" : "lit"));
         }
         if (k.holds() <= 0) return Component.translatable("concord.furnace.state.no_shaft");
-        if (!stack.is(Items.CHARCOAL) && !k.takes(Planting.id(stack.getItem()))) return Component.translatable("concord.furnace.apart");
-        int in = stack.is(Items.CHARCOAL) ? k.addCharcoal(stack.getCount(), (int) Math.ceil(k.holds() * Smelting.MOST))
-                : k.addOre(Planting.id(stack.getItem()), stack.getCount());
+        String id = Planting.id(stack.getItem());
+        boolean ore = ORES.contains(id);
+        if (ore && !k.takes(id)) return Component.translatable("concord.furnace.apart");
+        int in = ore ? k.addOre(id, stack.getCount()) : k.addFuel(id, stack.getCount(), (int) Math.ceil(k.holds() * Smelting.MOST));
         if (in > 0 && !creative) stack.shrink(in);
-        return Component.translatable("concord.furnace.charge", k.ore(), k.holds(), k.charcoal());
+        return Component.translatable("concord.furnace.charge", k.ore(), k.holds(), k.fuel());
     }
 
     /** What it's charged with and hasn't lit, as items: dropped when its top's broken. */
@@ -295,7 +311,7 @@ public final class Smelters {
         ShaftFurnaceBlockEntity k = entity(level, top);
         if (k == null) return out;
         k.ores().forEach((id, n) -> stacks(out, Planting.item(id), n));
-        stacks(out, Items.CHARCOAL, k.charcoal());
+        k.fuels().forEach((id, n) -> stacks(out, Planting.item(id), n));
         return out;
     }
 
@@ -348,7 +364,8 @@ public final class Smelters {
         if (!st.equals("ready") && !st.equals("out") && !st.equals("charging")) return st;
         if (k.burn().phase != Smelting.Phase.OUT) {
             if (k.ore() <= 0) return "no_ore";
-            if (k.charcoal() <= 0) return "no_charcoal";
+            if (k.fuel() <= 0) return "no_fuel";
+            if (!k.catches()) return "wont_catch";
             if (!byHand && st.equals("charging")) {
                 Optional<Settlement> s = data.claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(top));
                 if (s.isEmpty() || !charged(level, data, s.get(), top)) return "charging";
@@ -454,7 +471,7 @@ public final class Smelters {
                 status(level, v, top), new dev.concord.network.FarmViewPayload.Hands(dev.concord.ConcordConfig.FARM_CARRY.get(), held));
     }
 
-    /** The charcoal to an ore and "keep it going" from its screen (by someone who may build there, standing near). */
+    /** The fuel to an ore and "keep it going" from its screen (by someone who may build there, standing near). */
     public static void act(net.minecraft.server.level.ServerPlayer player, dev.concord.network.SmelterPayload p) {
         if (!(player.level() instanceof ServerLevel level) || !isFurnace(level, p.top()) || player.distanceToSqr(p.top().getCenter()) > 16 * 16) return;
         ConcordData data = ConcordData.get(level.getServer());
@@ -462,7 +479,7 @@ public final class Smelters {
         Optional<Settlement> s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.top()));
         if (s.isEmpty() || !SettlementService.canBuild(player, data, s.get())) return;
         ShaftFurnaceBlockEntity k = entity(level, p.top());
-        if (!p.tap()) data.setSmelter(dim, p.top(), data.smelter(dim, p.top()).with(p.charcoal()).going(p.keepGoing()));
+        if (!p.tap()) data.setSmelter(dim, p.top(), data.smelter(dim, p.top()).with(p.fuel()).going(p.keepGoing()));
         else if (k != null) tapInto(level, k, player, p.top());
         sendView(player, level, p.top(), true);
     }
@@ -491,7 +508,7 @@ public final class Smelters {
         boolean lit = b.phase != Smelting.Phase.UNLIT;
         double t = k == null ? Double.NaN : k.temperature(), w = k == null ? Double.NaN : k.walls();
         int ore = k == null ? 0 : lit ? (int) Math.round(b.ore0 / Smelting.ORE_KG) : k.ore();
-        int charcoal = k == null ? 0 : lit ? b.unburnt() : k.charcoal();
+        int fuel = k == null ? 0 : lit ? b.unburnt() : k.fuel();
         // Lit: what tapping it now would give. Charged: what it would give where a shaft on its own draught settles, or where it is if that's hotter.
         Map<String, Integer> ingots = new LinkedHashMap<>();
         int slagExpected = 0;
@@ -504,7 +521,7 @@ public final class Smelters {
             for (Map.Entry<String, Integer> e : k.ores().entrySet()) {
                 Smelting.Ore o = Smelting.ore(e.getKey());
                 if (o == null) continue;
-                double[] g = Smelting.gives(o, e.getValue() * Smelting.ORE_KG, Math.max(Smelting.ON_DRAUGHT, t));
+                double[] g = Smelting.gives(o, e.getValue() * Smelting.ORE_KG, Math.max(Smelting.onDraught(k.parts().values()), t));
                 metals.merge(o.metal(), g[0], Double::sum);
                 slag += g[1];
             }
@@ -526,11 +543,12 @@ public final class Smelters {
                 dev.concord.heat.Heat.line("beehive_air", 0xFF7FB0E0, "g/s", h[0], h[3]));
         return new dev.concord.network.SmelterViewPayload(top, Naming.place(level, top), new dev.concord.network.SmelterViewPayload.Body(
                 new dev.concord.network.SmelterViewPayload.Smelt(state(level, data, top), (float) b.progress(), (float) (t - 273.15), (float) (w - 273.15)),
-                new dev.concord.network.SmelterViewPayload.Charge(ore, k == null ? 0 : k.holds(), charcoal, ingots, slagExpected, leaks),
+                new dev.concord.network.SmelterViewPayload.Charge(ore, k == null ? 0 : k.holds(), fuel, ingots, slagExpected, leaks),
                 new dev.concord.network.SmelterViewPayload.Air(scan.vents(), blowers[1] ? "shaft" : blowers[0] ? "hand" : "plain",
                         k != null && k.outlet(), k == null ? 0 : (float) (k.air() * 1000), k == null || !k.outlet() ? Float.NaN : (float) k.draught()),
-                new dev.concord.network.SmelterViewPayload.Set((float) set.charcoal(), set.keepGoing()),
-                new dev.concord.network.StaffView.Staff(workers, 1)), Logistics.sharing(level, data, s, top), chart);
+                new dev.concord.network.SmelterViewPayload.Set((float) set.fuel(), set.keepGoing()),
+                new dev.concord.network.StaffView.Staff(workers, 1)), Logistics.sharing(level, data, s, top), chart,
+                Groups.members(level, data, s, top, Groups.FUEL));
     }
 
     /** What a furnace takes in and gives out (settlement/Freight). */
@@ -538,8 +556,13 @@ public final class Smelters {
         @Override
         public List<String> imports(ServerLevel level, ConcordData data, BlockPos at) {
             List<String> out = new ArrayList<>(ORES);
-            out.add(CHARCOAL);
+            out.add(Logistics.FUEL);
             return out;
+        }
+
+        @Override
+        public List<String> fuels() {
+            return List.of(CHARCOAL);
         }
 
         /** All it can give: copper, bronze and tin once tin ore's charged, and iron's blooms. */
@@ -579,7 +602,7 @@ public final class Smelters {
         public Map<String, Double> wants(ServerLevel level, ConcordData data, Settlement s, BlockPos at) {
             int[] shortOf = shortOf(level, at);
             String ore = charging(level, data, s, at) == IRON_ORES ? Smelting.HEMATITE.id() : Smelting.MALACHITE.id();
-            return Map.of(ore, (double) shortOf[0], CHARCOAL, (double) shortOf[1]);
+            return Map.of(ore, (double) shortOf[0], Logistics.FUEL, (double) shortOf[1]);
         }
     };
 }

@@ -9,7 +9,7 @@ import java.util.function.IntConsumer;
 
 /**
  * What a Table cell shows and does. Text by default; a stepper ("-  value  +": click either half,
- * shift for a big step), a dropdown ("value ▾": a Popup under the cell), a toggle (yes / no), a
+ * shift for a big step), a dropdown ("value ▾": a Popup under the cell), a toggle (yes / no), a tick (a small box), a
  * link (text that does something), an expander (folds a Tree group), an item (icon and name; named: the icon as small as the text), bars (a signal-strength meter: so many of
  * n rising bars lit), rich (text with its own styling) or progress (a bar filled so far). Kinds can
  * differ row by row, so a table also works as a form.
@@ -175,6 +175,29 @@ public interface Cell {
 
     static Cell toggle(boolean on, Runnable flip) {
         return link(Component.translatable(on ? "concord.ui.yes" : "concord.ui.no").getString(), LINK, flip);
+    }
+
+    /** A small box, filled while it's ticked: for a list of what's allowed. */
+    static Cell tick(boolean on, Runnable flip) {
+        return new Cell() {
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                int x = r.x() + 2, y = r.y() + (r.h() - 8) / 2;
+                g.renderOutline(x, y, 8, 8, on ? WHITE : 0xFFA0A0A0);
+                if (on) g.fill(x + 2, y + 2, x + 6, y + 6, 0xFFFFD27F);
+            }
+
+            public int width(net.minecraft.client.gui.Font font) {
+                return 12;
+            }
+
+            public boolean interactive() {
+                return true;
+            }
+
+            public void click(UiContext ui, Rect r, double mx, int button) {
+                flip.run();
+            }
+        };
     }
 
     /** Text with its own styling (a name partly in another font, say). Drawn whole: it isn't cut to fit. */

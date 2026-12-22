@@ -90,6 +90,29 @@ public final class Fuels {
         return new java.util.LinkedHashSet<>(Groups.allowed(level, data, controller, Groups.FUEL));
     }
 
+    /** Whether an item lights from cold. */
+    static boolean kindles(String id) {
+        Item item = Planting.item(id);
+        dev.concord.sim.flows.Fuel f = item == null ? null : spec(item);
+        return f != null && f.kindles();
+    }
+
+    /**
+     * What a firebox takes next of the fuels allowed (in order) that there are any of: kindling, under
+     * fuel that won't catch; more of what's in it; or, empty, the first of them (one that won't light
+     * from cold only if there's kindling to follow it, or it's still alight). Null: nothing to be had.
+     */
+    static Item next(java.util.Collection<String> allowed, java.util.function.Predicate<String> has, dev.concord.block.FireboxBlockEntity f) {
+        ItemStack in = f.stack(dev.concord.block.FireboxBlockEntity.FUEL);
+        java.util.List<String> had = allowed.stream().filter(id -> Planting.item(id) != null && has.test(id)).toList();
+        for (String id : had) {
+            Item item = Planting.item(id);
+            if (f.wantsKindling() ? kindles(id) : !in.isEmpty() ? in.is(item)
+                    : f.lit() || kindles(id) || had.stream().anyMatch(Fuels::kindles)) return item;
+        }
+        return null;
+    }
+
     /** What an item burns for in a furnace (ticks), or 0: not a fuel, or one that leaves something behind (a lava bucket). */
     public static int burn(Item item) {
         ItemStack one = new ItemStack(item);

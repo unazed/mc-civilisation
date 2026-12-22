@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * A smelter's part of the work (WorkPlan has the rest), at a shaft furnace (Smelters): done, they tap
- * it and carry off its copper and slag; empty, they charge it from the stockpiles, ore and charcoal
+ * it and carry off its copper and slag; empty, they charge it from the stockpiles, ore and fuel
  * a load at a time, and light it once it holds a charge worth lighting; while it burns they work the
  * blower at its tuyere, if one stands there with no shaft to it, and otherwise there's nothing to tend.
  */
@@ -34,9 +34,9 @@ public final class SmelterWork extends WorkPlan {
                 if (!state.equals("charging")) return null;
                 int[] shortOf = Smelters.shortOf(t.level(), t.here());
                 boolean[] stock = Smelters.inStock(t.level(), t.data(), t.s(), t.here());
-                if (shortOf[0] > 0 && stock[0] || shortOf[1] > 0 && stock[1] && wantsCharcoal(t)) return by(t);
+                if (shortOf[0] > 0 && stock[0] || shortOf[1] > 0 && stock[1] && wantsFuel(t)) return by(t);
                 if (Smelters.charged(t.level(), t.data(), t.s(), t.here())) return null;
-                return blocked(shortOf[0] > 0 && !stock[0] ? "no_ore" : "no_charcoal");
+                return blocked(shortOf[0] > 0 && !stock[0] ? "no_ore" : "no_fuel");
             }, pieces(t -> Clamps.STACK_TICKS / skill(t), t -> {
                 if (!Smelters.fill(t.level(), t.data(), t.s(), t.here())) return false;
                 t.hands().gesture();
@@ -69,13 +69,13 @@ public final class SmelterWork extends WorkPlan {
         return b[0] && !b[1];
     }
 
-    /** Whether charcoal's still wanted for the ore that's in it (or to come). */
-    private static boolean wantsCharcoal(Turn t) {
+    /** Whether fuel's still wanted for the ore that's in it (or to come). */
+    private static boolean wantsFuel(Turn t) {
         ShaftFurnaceBlockEntity k = Smelters.entity(t.level(), t.here());
         if (k == null) return false;
         int[] shortOf = Smelters.shortOf(t.level(), t.here());
         boolean more = shortOf[0] > 0 && Smelters.inStock(t.level(), t.data(), t.s(), t.here())[0];
-        return k.charcoal() < Smelters.charcoalFor(t.level(), t.here(), more || shortOf[0] <= 0 ? k.holds() : k.ore());
+        return k.ore() > 0 && !k.catches() || k.fuel() < Smelters.fuelFor(t.level(), t.here(), more || shortOf[0] <= 0 ? k.holds() : k.ore());
     }
 
     /** Whether their hands have room for what tapping it gives: empty hands take it whatever it is. */

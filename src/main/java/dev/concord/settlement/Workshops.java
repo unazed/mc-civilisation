@@ -523,13 +523,7 @@ public final class Workshops {
         }
         for (var e : plan(level, controller).flow().imports()) {
             if (!Groups.isGroup(e.item())) continue;
-            List<String> allowed = Groups.allowed(level, data, controller, e.item());
-            List<dev.concord.network.StaffView.Member> members = new ArrayList<>();
-            for (String m : Groups.choices(level, data, s, controller, e.item())) {
-                members.add(new dev.concord.network.StaffView.Member(m, stored(level, data, s, controller, m), allowed.contains(m),
-                        e.item().equals(FUEL) ? Fuels.burn(Planting.item(m)) : 0));
-            }
-            groups.add(new dev.concord.network.StaffView.Group(e.item(), members));
+            groups.add(new dev.concord.network.StaffView.Group(e.item(), Groups.members(level, data, s, controller, e.item())));
         }
         return new dev.concord.network.WorkshopViewPayload.Staff(wanted(level, controller), workers, groups, sharing);
     }
@@ -1023,6 +1017,11 @@ public final class Workshops {
         @Override
         public java.util.List<String> imports(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, net.minecraft.core.BlockPos at) {
             return Workshops.imports(level, at);
+        }
+
+        @Override
+        public java.util.List<String> fuels() {
+            return Groups.STANDARD_FUELS;
         }
 
         /** An import by name, or as one of its allowed fuels, or as one of a group it takes. */

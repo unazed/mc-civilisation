@@ -109,7 +109,7 @@ public final class FurnaceTests {
             if (k.addOre(Smelting.CASSITERITE.id(), tin) + k.addOre(of.id(), ore - tin) != ore) helper.fail("it held " + k.ore() + " ore of " + ore);
             boolean iron = of.metal().equals(dev.concord.sim.Alloys.IRON);
             if (k.takes(Smelting.HEMATITE.id()) != iron || k.takes(Smelting.MALACHITE.id()) == iron) helper.fail("iron and copper ore would go in together");
-            k.addCharcoal(charcoal, charcoal);
+            k.addFuel(Smelters.CHARCOAL, charcoal, charcoal);
             String why = Smelters.light(level, data, top, true);
             if (why != null) helper.fail("it wouldn't light: " + why);
         });
@@ -137,7 +137,7 @@ public final class FurnaceTests {
             // Cold, on its own draught, it runs short of where its slag lets the copper down: some of its copper, never most of it.
             Build.between(helper, "its hottest (°C)", seen[0], 850, Smelting.RUNS_FREE - 273.15);
             Build.between(helper, "what " + ore + " ore gave", ingots, made == ConcordRegistry.IRON_BLOOM.get() ? 1 : 2, ore * of.copper() * 0.75);
-            if (k.charcoal() != left) helper.fail("its unburnt charcoal wasn't kept for the next charge: " + k.charcoal() + " of " + left);
+            if (k.fuel() != left) helper.fail("its unburnt charcoal wasn't kept for the next charge: " + k.fuel() + " of " + left);
         });
     }
 }

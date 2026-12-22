@@ -1,11 +1,11 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Table;
+import dev.concord.network.FarmViewPayload;
 import dev.concord.network.HouseViewPayload;
 import dev.concord.network.HouseViewPayload.Slot;
 import dev.concord.sim.Housing;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
@@ -15,46 +15,107 @@ import java.util.Locale;
 
 /**
  * A House: its floor and how many it sleeps, its quality and what that's made of, then each bed with who lives there or why it doesn't
- * count. Click a bed to see it in the world (red if it has a problem). Refreshes every second.
+ * count (click one to see it in the world, red if it has a problem); and, on its own tab, what its fire may burn.
  */
-public class HouseScreen extends Screen {
-    /** The house's name in the title: click to rename it. */
-    private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(140);
-    private static final int WIDTH = 340, ROW = 12, LIST_TOP = 122;
-    private static final int GOLD = 0xFFFFD27F, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0A0, RED = 0xFFFF6060,
-            GREEN = 0xFF80E080, YELLOW = 0xFFE0C060;
+public class HouseScreen extends WorkedScreen {
     // Same order as Homes.State.
     private static final String[] STATES = {"home", "free", "over_capacity", "no_floor", "unreachable"};
-    private static final int[] COLOURS = {GREEN, WHITE, YELLOW, RED, RED};
+    private static final int[] COLOURS = {GREEN, WHITE, AMBER, RED, RED};
 
     private HouseViewPayload view;
-    private Button show;
-    private int ticks;
-    /** The first bed shown, when they don't all fit. */
-    private int first;
+
+    /** A line of its form; adds: what a part of its quality adds or takes off (NaN: it isn't one). */
+    private record Row(String key, Component value, int colour, double adds, List<Component> tip) {
+        long percent() {
+            return Double.isNaN(adds) ? 0 : Math.round(adds * 100);
+        }
+    }
+
+    private final Table<Row> form = new Table<Row>(Row::key).form().rowHeight(12)
+            .column(new Table.Column<Row>(Component.empty(), 106,
+                    r -> (Double.isNaN(r.adds()) ? "" : "  ") + Component.translatable("concord.screen.house.row." + r.key()).getString()).colour(r -> GREY).tip(Row::tip))
+            .column(new Table.Column<Row>(Component.empty(), 90, r -> r.value().getString()).colour(Row::colour).tip(Row::tip))
+            .column(new Table.Column<Row>(Component.empty(), 0, r -> Double.isNaN(r.adds()) ? ""
+                    : (r.percent() > 0 ? "+" : r.percent() < 0 ? "−" : "") + Math.abs(r.percent()) + "%")
+                    .colour(r -> r.percent() > 0 ? GREEN : r.percent() < 0 ? AMBER : GREY).tip(Row::tip));
+
+    private final Table<Slot> beds = new Table<Slot>(Slot::head).headerless().unselectable()
+            .empty(Component.translatable("concord.screen.house.no_beds"))
+            .column(new Table.Column<Slot>(Component.empty(), 106, s -> s.head().getX() + " " + s.head().getY() + " " + s.head().getZ())
+                    .colour(s -> GREY).click((s, cell, mx, button) -> show(s)))
+            .column(new Table.Column<Slot>(Component.empty(), 0, s -> s.state() == 0 ? s.resident()
+                    : Component.translatable("concord.screen.house.state." + STATES[s.state()]).getString())
+                    .colour(s -> COLOURS[s.state()]).click((s, cell, mx, button) -> show(s)));
 
     public HouseScreen(HouseViewPayload view) {
         super(Component.translatable("block.concord.house"));
-        this.view = view;
+        update(view);
     }
 
+    @Override
     public BlockPos pos() {
         return view.pos();
     }
 
-    /** New data: swap it in; the only widget that depends on it is the problems button. */
     public void update(HouseViewPayload view) {
         this.view = view;
-        if (show != null) show.active = !problems().isEmpty();
+        form.setRows(rows());
+        beds.setRows(view.slots());
     }
 
     @Override
-    public void tick() {
-        if (++ticks % 20 == 0) ClientState.refresh("house", view.pos());
+    protected String name() {
+        return view.name();
     }
 
-    private int left() {
-        return width / 2 - WIDTH / 2;
+    @Override
+    protected String settlement() {
+        return view.settlement();
+    }
+
+    @Override
+    protected String titleKey() {
+        return "concord.screen.house.title";
+    }
+
+    @Override
+    protected String structureKey() {
+        return "concord.structure.house";
+    }
+
+    @Override
+    protected String refreshKey() {
+        return "house";
+    }
+
+    @Override
+    protected List<Tab> own() {
+        return List.of(new Tab("house", Component.translatable("block.concord.house"), table(form),
+                        table(() -> Component.translatable("concord.screen.house.beds", view.slots().size()), beds)),
+                fuel(view.fuels()));
+    }
+
+    @Override
+    protected Tab workers() {
+        return null;
+    }
+
+    @Override
+    protected FarmViewPayload.Sharing sharing() {
+        return null;
+    }
+
+    @Override
+    protected Button second() {
+        return dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.house.show_problems"), b -> {
+            ClientState.highlight(problems(), true);
+            onClose();
+        }).build();
+    }
+
+    @Override
+    protected boolean secondShown() {
+        return !problems().isEmpty();
     }
 
     private static boolean problem(Slot s) {
@@ -72,161 +133,44 @@ public class HouseScreen extends Screen {
         return out;
     }
 
-    @Override
-    protected void init() {
-        int by = height - 28;
-        show = dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.house.show_problems"), b -> {
-            ClientState.highlight(problems(), true);
-            onClose();
-        }).bounds(width / 2 - 154, by, 150, 20).build();
-        show.active = !problems().isEmpty();
-        addRenderableWidget(show);
-        addRenderableWidget(dev.concord.client.ui.FlatButton.of(Component.translatable("gui.done"), b -> onClose())
-                .bounds(width / 2 + 4, by, 150, 20).build());
+    /** Shows a bed, and steps out of the way so it can be seen. */
+    private void show(Slot s) {
+        ClientState.highlight(List.of(s.head(), s.foot()), problem(s));
+        onClose();
     }
 
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
-        int left = left();
-        g.fill(left - 10, 4, left + WIDTH + 10, height - 4, 0xC0101010);
-        g.renderOutline(left - 10, 4, WIDTH + 20, height - 8, 0xFF3A3A3A);
-        g.fill(left - 10, height - 34, left + WIDTH + 10, height - 33, 0xFF3A3A3A);
+    private static Component t(String key, Object... args) {
+        return Component.translatable("concord.screen.house." + key, args);
     }
 
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
-        int left = left(), vx = left + 110;
-        Component title = ClientState.title(view.name(), "concord.screen.house.title", view.settlement());
-        nameEdit.render(g, font, title, width / 2 - font.width(title) / 2, 14, GOLD, mouseX, mouseY);
+    private static Row row(String key, Component value, int colour, List<Component> tip) {
+        return new Row(key, value, colour, Double.NaN, tip);
+    }
 
-        int y = 34;
-        row(g, left, vx, y, "floor", Component.translatable("concord.screen.house.m2", view.floorArea()), WHITE);
-        y += ROW;
-        Component cap = Component.literal(String.valueOf(view.capacity()));
-        row(g, left, vx, y, "capacity", cap, view.capacity() > 0 ? WHITE : RED);
-        List<Component> tip = null;
-        if (hover(mouseX, mouseY, vx, y, font.width(cap))) {
-            double next = view.rule().first() + view.rule().extra() * view.capacity(); // floor for one more
-            tip = List.of(Component.translatable("concord.screen.house.rule_tip", fmt(view.rule().first()), fmt(view.rule().extra())),
-                    Component.translatable("concord.screen.house.next_tip", (int) Math.ceil(next - 1e-9)));
-        }
-        y += ROW;
+    private List<Row> rows() {
+        double first = view.rule().first(), extra = view.rule().extra();
         var living = view.living();
         double lit = living.light(), warm = living.celsius();
         int people = Math.max(1, living.people());
-        Housing.Quality q = Housing.quality(lit, warm, view.floorArea(), people, view.rule().first(), view.rule().extra());
-        row(g, left, vx, y, "quality", Component.literal(Math.round(q.factor() * 100) + "%"), q.factor() >= 1 ? GREEN : YELLOW);
-        y += ROW;
-        if (part(g, left, vx, y, "light", Component.translatable("concord.screen.house.light." + (lit <= Housing.DARK ? "dark" : lit < 7 ? "dim" : lit < Housing.BRIGHT ? "lit" : "bright")), q.light(), mouseX, mouseY)) {
-            tip = List.of(Component.translatable("concord.screen.house.light_tip", fmt1(lit), fmt(Housing.BRIGHT)));
-        }
-        y += ROW;
-        if (part(g, left, vx, y, "warmth", Component.translatable("concord.screen.house.celsius", Math.round(warm)), q.warmth(), mouseX, mouseY)) {
-            tip = List.of(Component.translatable("concord.screen.house.warmth_tip", fmt(Housing.WARM)));
-        }
-        y += ROW;
-        if (part(g, left, vx, y, "space", Component.translatable("concord.screen.house.each", fmt1(view.floorArea() / (double) people)), q.space(), mouseX, mouseY)) {
-            tip = List.of(Component.translatable("concord.screen.house.space_tip", people,
-                    (int) Math.ceil(Housing.ROOMY * Housing.least(people, view.rule().first(), view.rule().extra()) - 1e-9)));
-        }
-        y += ROW + 2;
-        g.fill(left, y, left + WIDTH, y + 1, 0xFF3A3A3A);
-
-        g.drawString(font, Component.translatable("concord.screen.house.beds", view.slots().size()), left, LIST_TOP - ROW - 2, GOLD);
-        int ry = LIST_TOP;
-        if (view.slots().isEmpty()) {
-            g.drawString(font, Component.translatable("concord.screen.house.no_beds"), left, ry, GREY);
-        }
-        first = Math.max(0, Math.min(first, view.slots().size() - fits()));
-        for (int i = first; i < view.slots().size() && ry < height - 44; i++, ry += ROW) {
-            Slot s = view.slots().get(i);
-            if (mouseX >= left && mouseX < left + WIDTH && mouseY >= ry - 1 && mouseY < ry + ROW - 1) {
-                g.fill(left - 2, ry - 2, left + WIDTH, ry + ROW - 2, 0x30FFFFFF);
-            }
-            BlockPos h = s.head();
-            g.drawString(font, h.getX() + " " + h.getY() + " " + h.getZ(), left, ry, GREY);
-            Component state = s.state() == 0 ? Component.literal(s.resident())
-                    : Component.translatable("concord.screen.house.state." + STATES[s.state()]);
-            g.drawString(font, state, vx, ry, COLOURS[s.state()]);
-        }
-        if (tip != null) g.renderComponentTooltip(font, tip, mouseX, mouseY);
-    }
-
-    /** A part of its quality: what it is, and what it adds or takes off. Whether the mouse is on it. */
-    private boolean part(GuiGraphics g, int x, int vx, int y, String key, Component value, double adds, int mx, int my) {
-        g.drawString(font, Component.translatable("concord.screen.house.row." + key), x + 8, y, GREY);
-        g.drawString(font, value, vx, y, WHITE);
-        long percent = Math.round(adds * 100);
-        g.drawString(font, (percent > 0 ? "+" : percent < 0 ? "−" : "") + Math.abs(percent) + "%", vx + 90, y, percent > 0 ? GREEN : percent < 0 ? YELLOW : GREY);
-        return hover(mx, my, x, y, WIDTH);
-    }
-
-    /** How many beds the list has room for. */
-    private int fits() {
-        return Math.max(1, (height - 44 - LIST_TOP + ROW - 1) / ROW);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        first = Math.max(0, Math.min(first - (int) Math.signum(scrollY), view.slots().size() - fits()));
-        return true;
+        Housing.Quality q = Housing.quality(lit, warm, view.floorArea(), people, first, extra);
+        double next = first + extra * view.capacity(); // floor for one more
+        return List.of(
+                row("floor", t("m2", view.floorArea()), WHITE, null),
+                row("capacity", Component.literal(String.valueOf(view.capacity())), view.capacity() > 0 ? WHITE : RED,
+                        List.of(t("rule_tip", fmt(first), fmt(extra)), t("next_tip", (int) Math.ceil(next - 1e-9)))),
+                row("quality", Component.literal(Math.round(q.factor() * 100) + "%"), q.factor() >= 1 ? GREEN : AMBER, null),
+                new Row("light", t("light." + (lit <= Housing.DARK ? "dark" : lit < 7 ? "dim" : lit < Housing.BRIGHT ? "lit" : "bright")), WHITE, q.light(),
+                        List.of(t("light_tip", fmt1(lit), fmt(Housing.BRIGHT)))),
+                new Row("warmth", t("celsius", Math.round(warm)), WHITE, q.warmth(), List.of(t("warmth_tip", fmt(Housing.WARM)))),
+                new Row("space", t("each", fmt1(view.floorArea() / (double) people)), WHITE, q.space(),
+                        List.of(t("space_tip", people, (int) Math.ceil(Housing.ROOMY * Housing.least(people, first, extra) - 1e-9)))));
     }
 
     private static String fmt1(double v) {
         return String.format(Locale.ROOT, "%.1f", v);
     }
 
-    private static boolean hover(int mx, int my, int x, int y, int w) {
-        return mx >= x && mx < x + w && my >= y - 1 && my < y + 9;
-    }
-
-    private void row(GuiGraphics g, int x, int vx, int y, String key, Component value, int colour) {
-        g.drawString(font, Component.translatable("concord.screen.house.row." + key), x, y, GREY);
-        g.drawString(font, value, vx, y, colour);
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && nameEdit.click(font, mouseX, mouseY, view.name(), Component.translatable("concord.structure.house"),
-                ClientState.NAME_MAX, n -> ClientState.renameStructure(view.pos(), n))) return true;
-        if (super.mouseClicked(mouseX, mouseY, button)) return true;
-        int left = left();
-        if (button != 0 || mouseX < left || mouseX >= left + WIDTH || mouseY < LIST_TOP - 1) return false;
-        int i = (int) ((mouseY - LIST_TOP + 1) / ROW);
-        if (first + i >= view.slots().size() || LIST_TOP + i * ROW >= height - 44) return false;
-        Slot s = view.slots().get(first + i);
-        // Show it, then step out of the way so it can be seen.
-        ClientState.highlight(List.of(s.head(), s.foot()), problem(s));
-        onClose();
-        return true;
-    }
-
-    @Override
-    public boolean keyPressed(int key, int scan, int mods) {
-        if (dev.concord.client.ui.TitleEdit.key(key, scan, mods)) return true;
-        return super.keyPressed(key, scan, mods);
-    }
-
-    @Override
-    public boolean charTyped(char c, int mods) {
-        if (dev.concord.client.ui.TitleEdit.typed(c, mods)) return true;
-        return super.charTyped(c, mods);
-    }
-
     private static String fmt(double v) {
-        return v == Math.floor(v) ? String.valueOf((long) v) : String.format(Locale.ROOT, "%.1f", v);
-    }
-
-    @Override
-    public void removed() {
-        dev.concord.client.ui.TitleEdit.stop();
-        ClientState.closed("house", view.pos());
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+        return v == Math.floor(v) ? String.valueOf((long) v) : fmt1(v);
     }
 }

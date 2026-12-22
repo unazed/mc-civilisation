@@ -1,5 +1,6 @@
 package dev.concord.sim;
 
+import dev.concord.sim.flows.Fuel;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,10 +20,15 @@ class SmeltingTest {
         static final int FACES = 4 * 3 + 2, CELLS = 3;
 
         Run(Smelting.Ore ore, int items, double perOre, double flue, double pascals, int charges) {
+            this(ore, items, perOre, flue, pascals, charges, Smelting.CHARCOAL);
+        }
+
+        Run(Smelting.Ore ore, int items, double perOre, double flue, double pascals, int charges, Fuel fuel) {
             for (int n = 0; n < charges; n++) {
                 int charcoal = (int) Math.ceil(items * perOre);
                 b = new Smelting.Burn();
-                b.light(items * Smelting.ORE_KG, java.util.Map.of(ore.metal(), items * Smelting.ORE_KG * ore.copper()), charcoal);
+                b.light(items * Smelting.ORE_KG, java.util.Map.of(ore.metal(), items * Smelting.ORE_KG * ore.copper()),
+                        java.util.Map.of(fuel.id(), Smelting.Part.of(fuel, charcoal)));
                 maxK = 0;
                 for (seconds = 0; seconds < 20_000 && b.phase != Smelting.Phase.DONE; seconds++) {
                     double dp = Kiln.draught(3 + flue, t, 288.15) + pascals;
@@ -32,7 +38,7 @@ class SmeltingTest {
                     b.settle();
                     maxK = Math.max(maxK, t);
                 }
-                charcoalUsed = (charcoal - b.charcoal / Smelting.CHARCOAL_KG);
+                charcoalUsed = (charcoal - b.fuelKg() / fuel.mass());
                 if (n < charges - 1) for (int s = 0; s < 300; s++) second(0, 0);
             }
         }
@@ -44,7 +50,7 @@ class SmeltingTest {
         }
 
         String says() {
-            return String.format("%.2f days, peak %.0f °C, recovery %.0f%%, %d ingots, %.1f charcoal burnt, short %s",
+            return String.format("%.2f days, peak %.0f °C, recovery %.0f%%, %d ingots, %.1f fuel burnt, short %s",
                     seconds / 1200, maxK - 273.15, b.recovery() * 100, b.ingots(), charcoalUsed, b.shortOfFuel());
         }
     }
@@ -133,6 +139,37 @@ class SmeltingTest {
         assertEquals(Smelting.BEADS, Smelting.runs(1200), 1e-9);
         assertTrue(Smelting.runs(Smelting.MELTS) > 0.6 && Smelting.runs(Smelting.MELTS) < 0.9);
         assertEquals(1, Smelting.runs(Smelting.RUNS_FREE + 1), 1e-9);
+    }
+
+    /** The fuel table's. */
+    private static final Fuel COKE = new Fuel("coke", 29, 1, 0.02, 0.01, 0.12, 0.01, 10, 600), COAL = new Fuel("coal", 28, 1, 0.05, 0.32, 0.08, 0.015, 10, 450),
+            PLANKS = new Fuel("planks", 19, 1, 0.12, 0.8, 0.01, 0, 6, 300), LOGS = new Fuel("logs", 19, 5, 0.3, 0.8, 0.01, 0, 6, 300);
+
+    @Test
+    void anyFuelBurnsButWoodRunsTooCoolToSmeltWell() {
+        Run charcoal = new Run(Smelting.MALACHITE, ORE, 2, 4, 0, 3);
+        StringBuilder says = new StringBuilder("charcoal: " + charcoal.says());
+        Run[] r = new Run[4];
+        Fuel[] f = {COKE, COAL, PLANKS, LOGS};
+        for (int i = 0; i < f.length; i++) {
+            r[i] = new Run(Smelting.MALACHITE, ORE, 2, 4, 0, 3, f[i]);
+            says.append("\n").append(f[i].id()).append(": ").append(r[i].says()).append(", about ")
+                    .append(Math.round(Smelting.onDraught(java.util.List.of(Smelting.Part.of(f[i], 1))) - 273.15)).append(" °C, ash ").append(r[i].b.ash);
+        }
+        System.out.println(says);
+        for (Run one : r) assertEquals(Smelting.Phase.DONE, one.b.phase, says.toString());
+        assertTrue(r[0].maxK > charcoal.maxK && r[1].maxK < charcoal.maxK && r[2].maxK < r[1].maxK && r[3].maxK < r[2].maxK, says.toString());
+        assertTrue(r[0].b.recovery() > charcoal.b.recovery() && r[1].b.recovery() < charcoal.b.recovery() && r[2].b.recovery() < r[1].b.recovery(), says.toString());
+        assertTrue(r[1].b.ash > 0, says.toString());
+        for (int i = 0; i < f.length; i++) assertEquals(r[i].maxK, Smelting.onDraught(java.util.List.of(Smelting.Part.of(f[i], 1))), 100, says.toString());
+    }
+
+    @Test
+    void cokeWantsKindlingOrAShaftStillHot() {
+        var coke = Smelting.Part.of(COKE, 10);
+        assertTrue(!Smelting.catches(java.util.List.of(coke), 288) && Smelting.catches(java.util.List.of(coke), 1000));
+        assertTrue(Smelting.catches(java.util.List.of(coke, Smelting.Part.of(Smelting.CHARCOAL, 4)), 288));
+        assertTrue(!Smelting.catches(java.util.List.of(), 1000));
     }
 
     @Test

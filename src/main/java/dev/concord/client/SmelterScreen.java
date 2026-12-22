@@ -88,7 +88,8 @@ public class SmelterScreen extends WorkedScreen {
     protected List<Tab> own() {
         Part history = chart(() -> Component.translatable("concord.screen.beehive.chart"), CHART, chart,
                 () -> HeatChart.panes(view.chart(), Float.NaN), HeatChart.CLOCK);
-        return List.of(new Tab("furnace", Component.translatable("concord.structure.furnace"), drawn(() -> LINE + 4 - GAP, this::head), table(form), history));
+        return List.of(new Tab("furnace", Component.translatable("concord.structure.furnace"), drawn(() -> LINE + 4 - GAP, this::head), table(form), history),
+                fuel(view.fuels()));
     }
 
     @Override
@@ -124,8 +125,8 @@ public class SmelterScreen extends WorkedScreen {
         return Double.isNaN(c) ? "—" : String.format(Locale.ROOT, "%.0f °C", c);
     }
 
-    private void send(float charcoal, boolean keepGoing) {
-        PacketDistributor.sendToServer(new SmelterPayload(view.pos(), charcoal, keepGoing, false));
+    private void send(float fuel, boolean keepGoing) {
+        PacketDistributor.sendToServer(new SmelterPayload(view.pos(), fuel, keepGoing, false));
     }
 
     private List<Row> rows() {
@@ -134,7 +135,7 @@ public class SmelterScreen extends WorkedScreen {
         SmelterViewPayload.Air a = view.body().air();
         SmelterViewPayload.Set set = view.body().set();
         List<Row> out = new ArrayList<>();
-        out.add(new Row(t("charge"), Cell.text(t("charge.value", c.ore(), c.holds(), c.charcoal()), WHITE)));
+        out.add(new Row(t("charge"), Cell.text(t("charge.value", c.ore(), c.holds(), c.fuel()), WHITE)));
         out.add(new Row(t("inside"), Cell.text(celsius(s.insideC()), WHITE), tip("inside", celsius(Smelting.RUNS_FREE - 273.15))));
         out.add(new Row(t("walls"), Cell.text(celsius(s.wallsC()), WHITE), tip("walls")));
         out.add(new Row(t("tuyere"), Cell.text(a.tuyeres() == 0 ? t("tuyere.none") : t("tuyere." + a.blower(), a.tuyeres()), a.tuyeres() == 0 ? RED : WHITE),
@@ -144,13 +145,13 @@ public class SmelterScreen extends WorkedScreen {
                 String.format(Locale.ROOT, "%.1f", a.draught())), WHITE)));
         // The owner's yes, 2026-12-22: a blower against its tuyere leaves a hand no face of it to click.
         if (state().equals("to_tap")) out.add(new Row(t("tap"), Cell.link(t("tap.now"), Cell.LINK,
-                () -> PacketDistributor.sendToServer(new SmelterPayload(view.pos(), view.body().set().charcoal(), view.body().set().keepGoing(), true))),
+                () -> PacketDistributor.sendToServer(new SmelterPayload(view.pos(), view.body().set().fuel(), view.body().set().keepGoing(), true))),
                 tip("tap")));
         if (c.ore() > 0) out.add(new Row(t("expect"), Cell.text(t("expect.value", metal(c.ingots()), c.slag()), WHITE), tip("expect")));
-        out.add(new Row(t("charcoal"), Cell.stepper(t("charcoal.value", String.format(Locale.ROOT, "%.2f", set.charcoal()).replaceAll("0$", "")), WHITE,
-                (dir, big) -> send((float) (view.body().set().charcoal() + dir * Smelting.STEP * (big ? 4 : 1)), view.body().set().keepGoing())),
-                tip("charcoal")));
-        out.add(new Row(t("keep_going"), Cell.toggle(set.keepGoing(), () -> send(view.body().set().charcoal(), !view.body().set().keepGoing())),
+        out.add(new Row(t("fuel"), Cell.stepper(t("fuel.value", String.format(Locale.ROOT, "%.2f", set.fuel()).replaceAll("0$", "")), WHITE,
+                (dir, big) -> send((float) (view.body().set().fuel() + dir * Smelting.STEP * (big ? 4 : 1)), view.body().set().keepGoing())),
+                tip("fuel")));
+        out.add(new Row(t("keep_going"), Cell.toggle(set.keepGoing(), () -> send(view.body().set().fuel(), !view.body().set().keepGoing())),
                 tip("keep_going")));
         return out;
     }

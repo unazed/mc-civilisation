@@ -63,7 +63,7 @@ class AlloysTest {
     @Test
     void aFurnaceChargedWithBothCastsBronze() {
         Smelting.Burn b = new Smelting.Burn();
-        b.light(24 * Smelting.ORE_KG, Map.of(Alloys.COPPER, 21 * 0.5, Alloys.TIN, 3 * 0.5), 36);
+        b.light(24 * Smelting.ORE_KG, Map.of(Alloys.COPPER, 21 * 0.5, Alloys.TIN, 3 * 0.5), Map.of("minecraft:charcoal", Smelting.Part.of(Smelting.CHARCOAL, 36)));
         b.reduced = 1;
         b.hearth = b.copper0;
         Map<String, Double> cast = Alloys.cast(b.metals());

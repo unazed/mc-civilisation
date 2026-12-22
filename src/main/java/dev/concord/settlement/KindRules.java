@@ -41,7 +41,7 @@ public record KindRules(Freight freight, Crew crew, Standing standing, Marks mar
 
     private static final Map<StructureKind, KindRules> BY = Map.ofEntries(
             Map.entry(StructureKinds.HALL, new KindRules(Freight.HALL, null, null, Marks.ROOM, null)),
-            Map.entry(StructureKinds.HOUSE, new KindRules(Freight.NONE, null, Buildings.HOUSE, Marks.ROOM, null)),
+            Map.entry(StructureKinds.HOUSE, new KindRules(Hearths.FREIGHT, null, Buildings.HOUSE, Marks.ROOM, null)),
             Map.entry(StructureKinds.STOCKPILE, new KindRules(Freight.NONE, null, Buildings.STOCKPILE, Marks.ROOM, null)),
             Map.entry(StructureKinds.LIBRARY, new KindRules(Freight.NONE, null, Buildings.LIBRARY, Marks.ROOM, null)),
             Map.entry(StructureKinds.FARM, new KindRules(Farms.FREIGHT, Crew.FARM, Buildings.FARM, Marks.GROUND, null, true)),

@@ -27,7 +27,8 @@ public final class Groups {
     public static final String FUEL = "concord:fuel", CRUSHABLES = "concord:crushables";
     /** Groups that are item tags of the same id. */
     public static final List<String> TAGGED = List.of(CRUSHABLES);
-    private static final List<String> STANDARD_FUELS = List.of("minecraft:coal", "minecraft:charcoal", "concord:bituminous_coal");
+    /** What most fires burn till the chief says otherwise (a kind's own: Freight.fuels). */
+    static final List<String> STANDARD_FUELS = List.of("minecraft:coal", "minecraft:charcoal", "concord:bituminous_coal");
 
     public static boolean isGroup(String id) {
         return id.equals(FUEL) || TAGGED.contains(id);
@@ -57,11 +58,13 @@ public final class Groups {
         return group.equals(groupOf(item));
     }
 
-    /** The members allowed, in priority order: the chief's list, else every member (fuel: the coals and charcoal). */
+    /** The members allowed, in priority order: the chief's list, else every member (fuel: what its kind burns to begin with). */
     public static List<String> allowed(ServerLevel level, ConcordData data, BlockPos controller, String group) {
         List<String> chosen = data.allowed(SettlementService.dimensionId(level), controller, group);
         if (chosen != null) return chosen;
-        return group.equals(FUEL) ? STANDARD_FUELS : tagMembers(group);
+        if (!group.equals(FUEL)) return tagMembers(group);
+        List<String> own = Freight.at(level, controller).fuels();
+        return own.isEmpty() ? STANDARD_FUELS : own;
     }
 
     /** The first allowed member that passes (one the stores have, say), or null. */
@@ -99,14 +102,31 @@ public final class Groups {
         return out;
     }
 
-    /** A member ticked, unticked or moved up or down the priority list in the workshop screen. */
+    /** Those choices as a screen shows them: how many are stored, whether it's allowed, what it burns for. */
+    static List<dev.concord.network.StaffView.Member> members(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String group) {
+        List<String> allowed = allowed(level, data, controller, group);
+        List<dev.concord.network.StaffView.Member> out = new ArrayList<>();
+        for (String m : choices(level, data, s, controller, group)) {
+            out.add(new dev.concord.network.StaffView.Member(m, Workshops.stored(level, data, s, controller, m), allowed.contains(m),
+                    group.equals(FUEL) ? Fuels.burn(Planting.item(m)) : 0));
+        }
+        return out;
+    }
+
+    /** What a structure may burn and what else could be, for its screen's Fuel tab. */
+    public static List<dev.concord.network.StaffView.Member> fuels(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller) {
+        return members(level, data, s, controller, FUEL);
+    }
+
+    /** A member ticked, unticked or moved up or down the priority list, in a workshop's screen or a Fuel tab. */
     public static void act(ServerPlayer player, dev.concord.network.GroupPayload p) {
         if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.structure().getCenter()) > 16 * 16) return;
         if (p.group().equals(Logistics.TOOLS)) {
             Toolkits.act(player, level, p);
             return;
         }
-        if (!Workshops.isWorkshop(level, p.structure()) || !isGroup(p.group()) || !member(p.group(), p.item())) return;
+        boolean workshop = Workshops.isWorkshop(level, p.structure());
+        if (!workshop && (!p.group().equals(FUEL) || Freight.at(level, p.structure()).fuels().isEmpty()) || !isGroup(p.group()) || !member(p.group(), p.item())) return;
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
         var s = data.claimOwner(dim, net.minecraft.world.level.ChunkPos.asLong(p.structure()));
@@ -133,6 +153,7 @@ public final class Groups {
             }
         }
         data.setAllowed(dim, p.structure(), p.group(), next);
+        if (!workshop) return; // its screen asks again itself
         Workshops.changed();
         Workshops.sendView(player, level, p.structure());
     }

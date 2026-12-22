@@ -1540,7 +1540,7 @@ public final class ConcordData extends SavedData {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
                 m.putLong("top", pos);
-                m.putDouble("charcoal", k.smelter.charcoal());
+                m.putDouble("charcoal", k.smelter.fuel());
                 m.putBoolean("keepGoing", k.smelter.keepGoing());
                 smelters.add(m);
             }

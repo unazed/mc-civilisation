@@ -225,9 +225,21 @@ public final class Logistics {
         return Freight.at(level, structure).importOf(level, data, structure, item);
     }
 
+    /**
+     * What a link was given only (ConcordData.draws), or null: everything. A furnace's or a still's fuels
+     * were named one by one before they were a group (2026-12-22): one of those stands for fuel.
+     */
+    private static java.util.Set<String> given(ServerLevel level, ConcordData data, BlockPos structure, BlockPos stockpile) {
+        java.util.Set<String> only = data.draws(SettlementService.dimensionId(level), structure, stockpile);
+        if (only == null || only.contains(FUEL) || Freight.at(level, structure).fuels().stream().noneMatch(only::contains)) return only;
+        java.util.Set<String> out = new java.util.LinkedHashSet<>(only);
+        out.add(FUEL);
+        return out;
+    }
+
     /** Whether a structure draws an item from a stockpile it takes from: everything, unless the link was given only some imports. */
     public static boolean provides(ServerLevel level, ConcordData data, BlockPos structure, BlockPos stockpile, String item) {
-        java.util.Set<String> only = data.draws(SettlementService.dimensionId(level), structure, stockpile);
+        java.util.Set<String> only = given(level, data, structure, stockpile);
         if (only == null) return true;
         String key = importOf(level, data, structure, item);
         return key == null || only.contains(key);
@@ -771,7 +783,7 @@ public final class Logistics {
         String dim = SettlementService.dimensionId(level);
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos c : sourcePlaces(level, data, s, structure)) {
-            java.util.Set<String> only = data.draws(dim, structure, c);
+            java.util.Set<String> only = given(level, data, structure, c);
             if (only != null && !only.contains(key)) continue;
             Optional<Stockpile> sp = Stockpile.open(level, c);
             if (sp.isEmpty()) continue;
@@ -854,7 +866,7 @@ public final class Logistics {
     /** A draw link: the imports it gives (all of them: no goods named) and how much of each the stockpile holds. */
     private static LinkView drawn(ServerLevel level, ConcordData data, BlockPos structure, BlockPos store, List<String> imports,
                                   Map<BlockPos, List<dev.concord.network.StockpileViewPayload.Entry>> held) {
-        java.util.Set<String> given = data.draws(SettlementService.dimensionId(level), structure, store);
+        java.util.Set<String> given = given(level, data, structure, store);
         List<String> only = new ArrayList<>();
         for (String good : imports) if (given == null || given.contains(good)) only.add(good);
         List<dev.concord.network.StockpileViewPayload.Entry> there = held.computeIfAbsent(store,

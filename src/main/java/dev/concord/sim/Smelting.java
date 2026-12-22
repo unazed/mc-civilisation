@@ -1,8 +1,10 @@
 package dev.concord.sim;
 
+import dev.concord.sim.flows.Fuel;
+
 /**
- * A shaft furnace's rules (the owner's design, 2026-12-22: copper first). Ore and charcoal charged
- * together in a narrow shaft; air let in low burns the charcoal, and in the hot gas it leaves the ore
+ * A shaft furnace's rules (the owner's design, 2026-12-22: copper first). Ore and fuel (charcoal, or
+ * whatever its chief lets it burn) charged together in a narrow shaft; air let in low burns the fuel, and in the hot gas it leaves the ore
  * gives up its copper. That part goes at a dull red heat; but the copper only runs together into the
  * hearth, to be tapped, once it's melted (1085 °C) and the slag over it runs freely enough to let it
  * down. Cooler than that it's left as beads in the slag, and most of it is lost. So what a smelt gives is a matter of how hot the furnace runs: on its own draught
@@ -113,7 +115,7 @@ public final class Smelting {
     /**
      * The ore's reduction: the share of a charge a second at T0 (1/600 at 1000 °C, so a smelt is about
      * a game day; softened), rising with temperature as E/R; nothing under FROM
-     * (500 °C), and nothing without charcoal left to make the gas that does it.
+     * (500 °C), and nothing without fuel left to make the gas that does it.
      */
     private static final double RATE = 1 / 600.0, T0 = 1273.15, E_R = 9_000;
     public static final double FROM = 773.15;
@@ -123,6 +125,42 @@ public final class Smelting {
      * which is the gas that takes the ore's oxygen (it burns off blue at the furnace's top).
      */
     private static final double CHARCOAL_HEAT = 25e6, CHARCOAL_AIR = 11.5;
+    /** Charcoal as the fuel table has it: what every other fuel's measured by here. */
+    public static final Fuel CHARCOAL = new Fuel("minecraft:charcoal", 29, CHARCOAL_KG, 0.02, 0.15, 0.03, 0, 11, 350);
+    /** The share of a fuel's volatile matter's heat that's lost: driven off at the top of the shaft, it burns above the charge. */
+    private static final double WASTED = 0.5;
+
+    private static double kept(Fuel f) {
+        return f.effective() * (1 - WASTED * f.volatiles());
+    }
+
+    /** Heat a kg of a fuel gives the shaft (J): charcoal's, by what the two are worth. Its water boiled off and its volatiles lost, wood gives far less for the air it takes, so it runs cooler; coke more. */
+    public static double shaftHeat(Fuel f) {
+        return CHARCOAL_HEAT * kept(f) / kept(CHARCOAL);
+    }
+
+    /** Air a kg of a fuel takes in the shaft (kg). */
+    public static double shaftAir(Fuel f) {
+        return CHARCOAL_AIR * f.airPerKg() / CHARCOAL.airPerKg();
+    }
+
+    /** So much (kg) of a fuel in a charge. */
+    public record Part(Fuel fuel, double kg) {
+        public static Part of(Fuel fuel, int items) {
+            return new Part(fuel, items * fuel.mass());
+        }
+
+        /** Whole items of it. */
+        public int items() {
+            return (int) Math.floor(kg / fuel.mass() + 1e-9);
+        }
+    }
+
+    /** Whether a charge's fuel catches when it's lit: some of it lights from cold, or the shaft's still hot enough to light it (K). */
+    public static boolean catches(java.util.Collection<Part> fuels, double kelvin) {
+        return fuels.stream().anyMatch(p -> p.kg() > 0 && (p.fuel().kindles() || kelvin >= p.fuel().ignitionC() + 273.15));
+    }
+
     /** Heat the ore takes breaking down and its rock melting, a kg of ore (J), and the gas it gives off (kg a kg: its water and carbon dioxide). */
     private static final double ORE_TAKES = 0.9e6, ORE_GAS = 0.2;
     /** Heat a kg holds a kelvin (J/kgK): ore and slag, charcoal. */
@@ -142,14 +180,14 @@ public final class Smelting {
     public static final double TUYERE_LOSS = Kiln.VENT_LOSS * 20;
     /** Air a lit charge draws by itself (kg/s a tuyere), whatever its flue does. */
     public static final double KINDLES = 0.01;
-    /** Charcoal charged to an item of ore, as it's set (the least, the most, the step) and to begin with. */
+    /** Fuel (items) charged to an item of ore, as it's set (the least, the most, the step) and to begin with. */
     public static final double LEAST = 0.5, MOST = 3, STEP = 0.25, USUAL = 1.5;
 
     /** Not lit; smelting; done (tapped and drawn next); gone out (opened). */
     public enum Phase { UNLIT, BURNING, DONE, OUT }
 
-    /** What's kept for a furnace (ConcordData): charcoal to an ore, and whether it's charged again as soon as it's drawn. */
-    public record Setting(double charcoal, boolean keepGoing) {
+    /** What's kept for a furnace (ConcordData): fuel to an ore, and whether it's charged again as soon as it's drawn. */
+    public record Setting(double fuel, boolean keepGoing) {
         public static final Setting NONE = new Setting(USUAL, true);
 
         public Setting with(double perOre) {
@@ -157,7 +195,7 @@ public final class Smelting {
         }
 
         public Setting going(boolean on) {
-            return new Setting(charcoal, on);
+            return new Setting(fuel, on);
         }
     }
 
@@ -194,6 +232,18 @@ public final class Smelting {
     /** About where a shaft on its own draught settles, kept going (K: 1000 °C; SmeltingTest's, under 4 m of flue). */
     public static final double ON_DRAUGHT = 1273.15;
 
+    /** About where it settles on its own draught burning what it's charged with (K): over the air outside as the root of what that's worth, for the air it takes, beside charcoal (a cooler shaft draws less, and loses less: SmeltingTest's runs, within 90 °C or so). */
+    public static double onDraught(java.util.Collection<Part> fuels) {
+        double heat = 0, air = 0;
+        for (Part p : fuels) {
+            heat += p.kg() * shaftHeat(p.fuel());
+            air += p.kg() * shaftAir(p.fuel());
+        }
+        if (air <= 0) return ON_DRAUGHT;
+        double outside = 288.15;
+        return outside + (ON_DRAUGHT - outside) * Math.sqrt((heat / air) / (CHARCOAL_HEAT / CHARCOAL_AIR));
+    }
+
     /** Heat its walls give the shaft (W; negative: they take it). */
     public static double fromWalls(int faces, double wallK, double kelvin) {
         return faces * WALL_LINK * (wallK - kelvin);
@@ -208,13 +258,15 @@ public final class Smelting {
 
     /**
      * A furnace's charge (kept by the game): its phase, what it holds (kg: the ore it was lit with, the
-     * copper in that, the charcoal left), how much of the ore's reduced, the copper that's run into the
-     * hearth; and the last second's heat (W), gas (kg/s up its flue) and charcoal burnt (kg).
+     * copper in that, the ash its fuel's left), how much of the ore's reduced, the copper that's run into the
+     * hearth; and the last second's heat (W), gas (kg/s up its flue) and fuel burnt (kg).
      */
     public static final class Burn {
         public Phase phase = Phase.UNLIT;
-        public double ore0, copper0, charcoal, reduced, hearth;
+        public double ore0, copper0, ash, reduced, hearth;
         public double heat, gas, burnt;
+        /** The fuel left in it, by item id. */
+        public final java.util.Map<String, Part> fuels = new java.util.LinkedHashMap<>();
         /**
          * The metals in what it was lit with, each as a share of copper0 (which is all of them
          * together: the name's from when copper was the only one). Empty: all copper.
@@ -222,11 +274,11 @@ public final class Smelting {
         public final java.util.Map<String, Double> mix = new java.util.LinkedHashMap<>();
 
         /** Lit with so much ore (kg) carrying so much of each metal (kg, by metal). */
-        public void light(double oreKg, java.util.Map<String, Double> metalsKg, int charcoalItems) {
+        public void light(double oreKg, java.util.Map<String, Double> metalsKg, java.util.Map<String, Part> fuel) {
             double all = 0;
             for (double kg : metalsKg.values()) all += kg;
             boolean fresh = phase != Phase.OUT;
-            light(oreKg, all, charcoalItems);
+            light(oreKg, all, fuel);
             if (!fresh) return;
             mix.clear();
             if (all > 0) for (var e : metalsKg.entrySet()) if (e.getValue() > 0) mix.put(e.getKey(), e.getValue() / all);
@@ -246,13 +298,14 @@ public final class Smelting {
             return out;
         }
 
-        /** Lit with so much ore (kg, so much of it copper) and charcoal (items); gone out, it carries on with what it had. */
-        public void light(double oreKg, double copperKg, int charcoalItems) {
+        /** Lit with so much ore (kg, so much of it copper) and fuel (by item id); gone out, it carries on with what it had. */
+        public void light(double oreKg, double copperKg, java.util.Map<String, Part> fuel) {
             if (phase != Phase.OUT) {
                 ore0 = oreKg;
                 copper0 = Math.min(oreKg, copperKg);
-                charcoal = charcoalItems * CHARCOAL_KG;
-                reduced = hearth = 0;
+                fuels.clear();
+                fuels.putAll(fuel);
+                ash = reduced = hearth = 0;
                 mix.clear();
             }
             phase = Phase.BURNING;
@@ -268,13 +321,21 @@ public final class Smelting {
         /** Drawn: empty, ready to charge again. */
         public void emptied() {
             phase = Phase.UNLIT;
-            ore0 = copper0 = charcoal = reduced = hearth = heat = gas = burnt = 0;
+            ore0 = copper0 = ash = reduced = hearth = heat = gas = burnt = 0;
+            fuels.clear();
             mix.clear();
+        }
+
+        /** The fuel left in it (kg). */
+        public double fuelKg() {
+            double kg = 0;
+            for (Part p : fuels.values()) kg += p.kg();
+            return kg;
         }
 
         /** J/K its charge holds. */
         public double capacity() {
-            return ore0 * ORE_CP + charcoal * CHARCOAL_CP;
+            return ore0 * ORE_CP + fuelKg() * CHARCOAL_CP;
         }
 
         /** How far it's got, 0 to 1. */
@@ -298,9 +359,9 @@ public final class Smelting {
             return (int) Math.floor(copper() / INGOT_KG + 1e-9);
         }
 
-        /** Its slag now (kg): the rock that's melted, and the copper it holds. */
+        /** Its slag now (kg): the rock that's melted, the copper it holds, and its fuel's ash melted in with it. */
         public double slagKg() {
-            return gangue() * reduced + Math.max(0, copper0 * reduced - copper());
+            return gangue() * reduced + Math.max(0, copper0 * reduced - copper()) + ash;
         }
 
         /** The share of its ore's copper it would give now. */
@@ -308,34 +369,48 @@ public final class Smelting {
             return copper0 <= 0 ? 0 : copper() / copper0;
         }
 
-        /** Whole charcoal not burnt. */
+        /** Whole items of fuel not burnt. */
         public int unburnt() {
-            return (int) Math.floor(charcoal / CHARCOAL_KG + 1e-9);
+            int n = 0;
+            for (Part p : fuels.values()) n += p.items();
+            return n;
         }
 
         /**
-         * A while at a temperature (K) with the air its tuyeres let in (kg/s): the air burns charcoal,
-         * and while there's charcoal the ore's reduced, its copper running into the hearth as far as
+         * A while at a temperature (K) with the air its tuyeres let in (kg/s): the air burns its
+         * fuel (each of them as there's more of it), and while there's any the ore's reduced, its copper running into the hearth as far as
          * it's hot enough to.
          */
         public void step(double kelvin, double air, double seconds) {
             heat = gas = burnt = 0;
-            if (seconds <= 0 || phase != Phase.BURNING || charcoal <= 0) return;
-            burnt = Math.min(charcoal, Math.max(0, air) / CHARCOAL_AIR * seconds);
-            charcoal -= burnt;
+            if (seconds <= 0 || phase != Phase.BURNING) return;
+            double kg = 0, takes = 0;
+            for (Part p : fuels.values()) {
+                kg += p.kg();
+                takes += p.kg() * shaftAir(p.fuel());
+            }
+            if (kg <= 0 || takes <= 0) return;
+            burnt = Math.min(kg, Math.max(0, air) * kg / takes * seconds);
+            double share = burnt / kg, gives = 0;
+            for (Part p : fuels.values()) {
+                gives += p.kg() * share * shaftHeat(p.fuel());
+                ash += p.kg() * share * p.fuel().ash();
+            }
+            if (burnt >= kg) fuels.clear();
+            else fuels.replaceAll((id, p) -> new Part(p.fuel(), p.kg() * (1 - share)));
             double red = Math.min(1 - reduced, rate(kelvin) * seconds);
             reduced += red;
             hearth = Math.max(hearth, copper0 * reduced * way().runs(kelvin));
-            heat = (burnt * CHARCOAL_HEAT - ore0 * red * ORE_TAKES) / seconds;
+            heat = (gives - ore0 * red * ORE_TAKES) / seconds;
             gas = (burnt + ore0 * red * ORE_GAS) / seconds;
         }
 
-        /** Its second: done once the ore's reduced, or its charcoal's burnt out (short: what's reduced is all it gives). */
+        /** Its second: done once the ore's reduced, or its fuel's burnt out (short: what's reduced is all it gives). */
         public void settle() {
-            if (phase == Phase.BURNING && (reduced >= DONE_AT || charcoal <= 0)) phase = Phase.DONE;
+            if (phase == Phase.BURNING && (reduced >= DONE_AT || fuelKg() <= 0)) phase = Phase.DONE;
         }
 
-        /** It ran out of charcoal before its ore was through. */
+        /** It ran out of fuel before its ore was through. */
         public boolean shortOfFuel() {
             return phase == Phase.DONE && reduced < DONE_AT;
         }

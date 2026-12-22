@@ -39,9 +39,9 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
     private static final int SMOTHERS = 30;
     /** Its shaft as last looked at: wall faces, tuyeres, height, cells. */
     private int faces, tuyeres, height, cells;
-    /** Charged and not yet lit: ore by item id, and charcoal (items). */
+    /** Charged and not yet lit: ore and fuel by item id (items). */
     private final Map<String, Integer> ores = new LinkedHashMap<>();
-    private int charcoal;
+    private final Map<String, Integer> fuels = new LinkedHashMap<>();
     /** Part of an ingot (by ingot's item id) and of a slag left over from the last tapping (kg): in the next. */
     private final Map<String, Double> left = new LinkedHashMap<>();
     private double slagLeft;
@@ -103,8 +103,36 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         return n;
     }
 
-    public int charcoal() {
-        return charcoal;
+    /** Fuel charged and not yet lit (items), all of it. */
+    public int fuel() {
+        int n = 0;
+        for (int c : fuels.values()) n += c;
+        return n;
+    }
+
+    /** That by item id. */
+    public Map<String, Integer> fuels() {
+        return java.util.Collections.unmodifiableMap(fuels);
+    }
+
+    /** That as it burns (what's no fuel any more is left out). */
+    public Map<String, Smelting.Part> parts() {
+        Map<String, Smelting.Part> out = new LinkedHashMap<>();
+        fuels.forEach((id, n) -> {
+            dev.concord.sim.flows.Fuel f = spec(id);
+            if (f != null) out.put(id, Smelting.Part.of(f, n));
+        });
+        return out;
+    }
+
+    private static dev.concord.sim.flows.Fuel spec(String id) {
+        net.minecraft.world.item.Item item = dev.concord.settlement.Planting.item(id);
+        return item == null ? null : dev.concord.settlement.Fuels.spec(item);
+    }
+
+    /** Whether what it's charged with would catch, lit now (gone out, it's only to be lit again). */
+    public boolean catches() {
+        return burn.phase == Smelting.Phase.OUT || Smelting.catches(parts().values(), temperature());
     }
 
     /** Ore its shaft holds (items). */
@@ -135,11 +163,11 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         return in;
     }
 
-    /** Puts charcoal in, up to so many in all: how many went in. */
-    public int addCharcoal(int count, int upTo) {
-        int in = Math.max(0, Math.min(count, upTo - charcoal));
+    /** Puts a fuel in, up to so much fuel in all: how many went in. */
+    public int addFuel(String id, int count, int upTo) {
+        int in = Math.max(0, Math.min(count, upTo - fuel()));
         if (in > 0) {
-            charcoal += in;
+            fuels.merge(id, in, Integer::sum);
             setChanged();
         }
         return in;
@@ -155,11 +183,11 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
                 kg += e.getValue() * Smelting.ORE_KG;
                 if (o != null) metals.merge(o.metal(), e.getValue() * Smelting.ORE_KG * o.copper(), Double::sum);
             }
-            burn.light(kg, metals, charcoal);
+            burn.light(kg, metals, parts());
             ores.clear();
-            charcoal = 0;
+            fuels.clear();
         } else {
-            burn.light(0, 0, 0);
+            burn.light(0, 0, Map.of());
         }
         setChanged();
     }
@@ -182,7 +210,7 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         return new Tapped(ingots, (int) Math.floor(slag / Smelting.SLAG_KG + 1e-9));
     }
 
-    /** Tapped and raked out: the ingots and slag it gives. Charcoal not burnt stays in for the next charge. */
+    /** Tapped and raked out: the ingots and slag it gives. Fuel not burnt stays in for the next charge. */
     public Tapped tap() {
         if (burn.phase != Smelting.Phase.DONE) return new Tapped(Map.of(), 0);
         Tapped out = tapped();
@@ -193,7 +221,9 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
             if (over > 1e-9) left.put(ingot, over);
         });
         slagLeft = burn.slagKg() + burn.ore0 * (1 - burn.reduced) + slagLeft - out.slag() * Smelting.SLAG_KG;
-        charcoal += burn.unburnt();
+        burn.fuels.forEach((id, p) -> {
+            if (p.items() > 0) fuels.merge(id, p.items(), Integer::sum);
+        });
         burn.emptied();
         setChanged();
         return out;
@@ -381,10 +411,15 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         tag.putString("phase", burn.phase.name());
         tag.putDouble("ore0", burn.ore0);
         tag.putDouble("copper0", burn.copper0);
-        tag.putDouble("burning", burn.charcoal);
+        CompoundTag burning = new CompoundTag();
+        burn.fuels.forEach((id, p) -> burning.putDouble(id, p.kg()));
+        tag.put("fire", burning);
+        tag.putDouble("ash", burn.ash);
         tag.putDouble("reduced", burn.reduced);
         tag.putDouble("hearth", burn.hearth);
-        tag.putInt("charcoal", charcoal);
+        CompoundTag fuelled = new CompoundTag();
+        fuels.forEach(fuelled::putInt);
+        tag.put("fuels", fuelled);
         CompoundTag parts = new CompoundTag();
         left.forEach(parts::putDouble);
         tag.put("left", parts);
@@ -409,10 +444,21 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         }
         burn.ore0 = tag.getDouble("ore0");
         burn.copper0 = tag.getDouble("copper0");
-        burn.charcoal = tag.getDouble("burning");
+        burn.ash = tag.getDouble("ash");
+        burn.fuels.clear();
+        CompoundTag burning = tag.getCompound("fire");
+        for (String id : burning.getAllKeys()) {
+            dev.concord.sim.flows.Fuel f = spec(id);
+            if (f != null && burning.getDouble(id) > 0) burn.fuels.put(id, new Smelting.Part(f, burning.getDouble(id)));
+        }
+        // Before any fuel would do (2026-12-22) it was charcoal alone.
+        if (tag.getDouble("burning") > 0) burn.fuels.put(Smelters.CHARCOAL, new Smelting.Part(Smelting.CHARCOAL, tag.getDouble("burning")));
         burn.reduced = tag.getDouble("reduced");
         burn.hearth = tag.getDouble("hearth");
-        charcoal = tag.getInt("charcoal");
+        fuels.clear();
+        CompoundTag fuelled = tag.getCompound("fuels");
+        for (String id : fuelled.getAllKeys()) if (fuelled.getInt(id) > 0) fuels.put(id, fuelled.getInt(id));
+        if (tag.getInt("charcoal") > 0) fuels.merge(Smelters.CHARCOAL, tag.getInt("charcoal"), Integer::sum);
         left.clear();
         CompoundTag parts = tag.getCompound("left");
         for (String id : parts.getAllKeys()) left.put(id, parts.getDouble(id));

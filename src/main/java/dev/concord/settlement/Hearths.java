@@ -20,7 +20,7 @@ import java.util.UUID;
 /**
  * Keeping a House's fire in, as an errand (Errands): while its air's under what counts as warm and a firebox in it runs
  * low, one of those living there, picked at random from whoever's free, fetches fuel from the stockpiles, stokes it and
- * brings out its ash. Only what a House may burn (Groups: the coals and charcoal), never wood kept to build with.
+ * brings out its ash. What a House may burn is the chief's to pick (its Fuel tab): the coals and charcoal to begin with.
  */
 public final class Hearths {
     /** A firebox is topped up from under so many pieces to so many; and choked this far, it's raked. */
@@ -37,6 +37,14 @@ public final class Hearths {
 
     private Hearths() {
     }
+
+    /** A House hauls nothing: only what it may burn is asked of it. */
+    static final Freight FREIGHT = new Freight() {
+        @Override
+        public List<String> fuels() {
+            return Groups.STANDARD_FUELS;
+        }
+    };
 
     public static void clear() {
         TURNS.clear();
@@ -126,17 +134,10 @@ public final class Hearths {
         return null;
     }
 
-    /** What the settlement has that the firebox would take now: the first a House may burn, or null. */
+    /** What the settlement has that the firebox would take now, of what the House may burn, or null. */
     private static Item fuel(ServerLevel level, ConcordData data, Settlement s, Homes.House h, FireboxBlockEntity f) {
         Map<String, Long> stock = Economy.stock(level, data, s);
-        ItemStack in = f.stack(FireboxBlockEntity.FUEL);
-        boolean kindling = f.wantsKindling();
-        for (String id : Fuels.allowed(level, data, h.controller())) {
-            Item item = Planting.item(id);
-            var spec = item == null || stock.getOrDefault(id, 0L) <= 0 ? null : Fuels.spec(item);
-            if (spec != null && (kindling || in.isEmpty() ? spec.kindles() || !kindling && f.lit() : in.is(item))) return item;
-        }
-        return null;
+        return Fuels.next(Fuels.allowed(level, data, h.controller()), id -> stock.getOrDefault(id, 0L) > 0, f);
     }
 
     /** Whether seeing to it falls to them: whoever it fell to, while they still can, else one picked now of those living there who are free. */

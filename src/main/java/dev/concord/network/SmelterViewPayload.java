@@ -15,7 +15,7 @@ import java.util.List;
  * (Smelters.state); the chart is its last three hours (inside and walls °C, air g/s).
  */
 public record SmelterViewPayload(BlockPos pos, FarmViewPayload.Place place, Body body, FarmViewPayload.Sharing sharing,
-                                 List<HeatReadingPayload.Series> chart) implements CustomPacketPayload {
+                                 List<HeatReadingPayload.Series> chart, List<StaffView.Member> fuels) implements CustomPacketPayload {
 
     /** Where the smelt is: its state, how far it's got (0–1), the heat inside and in its walls (°C). */
     public record Smelt(String state, float progress, float insideC, float wallsC) {
@@ -27,12 +27,12 @@ public record SmelterViewPayload(BlockPos pos, FarmViewPayload.Place place, Body
                 Smelt::new);
     }
 
-    /** Its ore (as charged, or as lit) and what its shaft holds, its charcoal, the ingots (by item id, those there are any of) and slag to expect, and where it's open. */
-    public record Charge(int ore, int holds, int charcoal, java.util.Map<String, Integer> ingots, int slag, List<BlockPos> leaks) {
+    /** Its ore (as charged, or as lit) and what its shaft holds, its fuel, the ingots (by item id, those there are any of) and slag to expect, and where it's open. */
+    public record Charge(int ore, int holds, int fuel, java.util.Map<String, Integer> ingots, int slag, List<BlockPos> leaks) {
         public static final StreamCodec<ByteBuf, Charge> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Charge::ore,
                 ByteBufCodecs.VAR_INT, Charge::holds,
-                ByteBufCodecs.VAR_INT, Charge::charcoal,
+                ByteBufCodecs.VAR_INT, Charge::fuel,
                 ByteBufCodecs.map(java.util.LinkedHashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT), Charge::ingots,
                 ByteBufCodecs.VAR_INT, Charge::slag,
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Charge::leaks,
@@ -50,10 +50,10 @@ public record SmelterViewPayload(BlockPos pos, FarmViewPayload.Place place, Body
                 Air::new);
     }
 
-    /** What's set: charcoal to an ore, and whether it's kept going. */
-    public record Set(float charcoal, boolean keepGoing) {
+    /** What's set: fuel to an ore, and whether it's kept going. */
+    public record Set(float fuel, boolean keepGoing) {
         public static final StreamCodec<ByteBuf, Set> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.FLOAT, Set::charcoal,
+                ByteBufCodecs.FLOAT, Set::fuel,
                 ByteBufCodecs.BOOL, Set::keepGoing,
                 Set::new);
     }
@@ -84,6 +84,7 @@ public record SmelterViewPayload(BlockPos pos, FarmViewPayload.Place place, Body
             Body.STREAM_CODEC, SmelterViewPayload::body,
             FarmViewPayload.Sharing.STREAM_CODEC, SmelterViewPayload::sharing,
             HeatReadingPayload.Series.STREAM_CODEC.apply(ByteBufCodecs.list()), SmelterViewPayload::chart,
+            StaffView.Member.STREAM_CODEC.apply(ByteBufCodecs.list()), SmelterViewPayload::fuels,
             SmelterViewPayload::new);
 
     @Override

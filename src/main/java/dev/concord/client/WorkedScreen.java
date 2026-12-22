@@ -295,6 +295,46 @@ public abstract class WorkedScreen extends KitScreen {
                         c -> String.valueOf(c.stock())).colour(c -> !c.allowed() ? DIM : c.stock() == 0 ? AMBER : GREY).right());
     }
 
+    private List<StaffView.Member> burnables = List.of();
+    private Table<StaffView.Member> burnTable;
+
+    private void burns(StaffView.Member m, String action) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.concord.network.GroupPayload(pos(), dev.concord.settlement.Groups.FUEL, m.item(), action));
+        ClientState.refresh(refreshKey(), pos());
+    }
+
+    /** One place up or down among the fuels it may burn, or nothing where there's none to move past. */
+    private dev.concord.client.ui.Cell arrow(StaffView.Member m, int step) {
+        List<StaffView.Member> allowed = burnables.stream().filter(StaffView.Member::allowed).toList();
+        int i = allowed.indexOf(m), to = i + step;
+        return i < 0 || to < 0 || to >= allowed.size() ? dev.concord.client.ui.Cell.text("", GREY)
+                : dev.concord.client.ui.Cell.link(step < 0 ? "▲" : "▼", GREY, () -> burns(m, step < 0 ? "up" : "down"));
+    }
+
+    /**
+     * The Fuel tab (the owner's yes, 2026-12-22), the same wherever a fire's fed: whatever burns in the
+     * stockpiles it draws from, a tick for what it may burn, those first and in the order they're used.
+     */
+    protected Tab fuel(List<StaffView.Member> members) {
+        burnables = members;
+        if (burnTable == null) burnTable = new Table<StaffView.Member>(StaffView.Member::item)
+                .unselectable()
+                .empty(Component.translatable("concord.screen.fuel.none"))
+                .column(Table.Column.<StaffView.Member>cells(Component.empty(), 14,
+                        m -> dev.concord.client.ui.Cell.tick(m.allowed(), () -> burns(m, m.allowed() ? "deny" : "allow"))))
+                .column(Table.Column.<StaffView.Member>cells(Component.translatable("concord.screen.fuel.may"), 0, m -> {
+                    net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(
+                            net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(m.item())));
+                    return dev.concord.client.ui.Cell.named(stack, stack.getHoverName(), m.allowed() ? WHITE : DIM, 0);
+                }))
+                .column(new Table.Column<StaffView.Member>(Component.translatable("concord.screen.tools.stock"), 56,
+                        m -> String.valueOf(m.stock())).colour(m -> !m.allowed() ? DIM : m.stock() == 0 ? AMBER : GREY).right())
+                .column(Table.Column.<StaffView.Member>cells(Component.empty(), 14, m -> arrow(m, -1)))
+                .column(Table.Column.<StaffView.Member>cells(Component.empty(), 14, m -> arrow(m, 1)));
+        burnTable.setRows(members);
+        return new Tab("fuel", Component.translatable("concord.screen.fuel"), table(burnTable));
+    }
+
     /** "Copper Pick 62%", or a dash. */
     public static String toolText(StaffView.Tool tool) {
         if (tool.none()) return "—";

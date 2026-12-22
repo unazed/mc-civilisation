@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * A tar still's screen (settlement/TarStills.view): where it is, its state, its numbers, its problems
- * (worst first; "no_receiver:creosote" names the cut), and its staff, chart and what heats it.
+ * (worst first; "no_receiver:creosote" names the cut), and its staff, chart what heats it and what it may burn.
  *
  * Numbers: 0 runs itself (1/0), 1 charge kg, 2 come over kg, 3 pot °C, 4 head °C (NaN: no vapour),
  * 5 the run's progress (0–1), 6 heat in kW, 7 condensed kg/s, 8 vapour lost kg/s, 9 spilt kg/s,
@@ -23,11 +23,12 @@ import java.util.List;
 public record StillViewPayload(BlockPos pos, FarmViewPayload.Place place, String state, List<Float> nums, List<String> problems, Rest rest)
         implements CustomPacketPayload {
 
-    public record Rest(StaffView.Staff staff, List<HeatReadingPayload.Series> chart, String heats) {
+    public record Rest(StaffView.Staff staff, List<HeatReadingPayload.Series> chart, String heats, List<StaffView.Member> fuels) {
         public static final StreamCodec<ByteBuf, Rest> STREAM_CODEC = StreamCodec.composite(
                 StaffView.Staff.STREAM_CODEC, Rest::staff,
                 HeatReadingPayload.Series.STREAM_CODEC.apply(ByteBufCodecs.list()), Rest::chart,
                 ByteBufCodecs.STRING_UTF8, Rest::heats,
+                StaffView.Member.STREAM_CODEC.apply(ByteBufCodecs.list()), Rest::fuels,
                 Rest::new);
     }
 

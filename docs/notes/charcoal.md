@@ -262,7 +262,7 @@ stored for now.
   automatic, it opens its own cock when empty, turns its run-off by its thermometer, and draws its
   pitch at the end; everything is expected piped (a gas burner or heating wall, not a firebox: "a firebox needs
   stoking" is a problem) and its pitch taken by a hopper. Worked, it wants a stillman: they open the
-  cock, keep a firebox stoked (coke, coal, charcoal from the stockpiles it draws from, up to 16; a cold
+  cock, keep a firebox stoked (what its Fuel tab allows, coke, coal and charcoal to begin with, from the stockpiles it draws from, up to 16; a cold
   one with coke in it gets four pieces of coal or charcoal laid under first, as coke won't catch from
   cold: `FireboxBlockEntity.kindle`),
   watch the head and turn the run-off at each cut (till they do, the next cut goes into the last

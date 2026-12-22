@@ -10,9 +10,9 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 
-/** Server to client: open a House's screen with its floor, capacity rule, how it is to live in and every bed. */
+/** Server to client: open a House's screen with its floor, capacity rule, how it is to live in, every bed, and what its fire may burn. */
 public record HouseViewPayload(BlockPos pos, FarmViewPayload.Place place, Floor floor, Living living,
-                               List<Slot> slots) implements CustomPacketPayload {
+                               List<Slot> slots, List<StaffView.Member> fuels) implements CustomPacketPayload {
 
     public String settlement() {
         return place.settlement();
@@ -79,6 +79,7 @@ public record HouseViewPayload(BlockPos pos, FarmViewPayload.Place place, Floor 
             Floor.STREAM_CODEC, HouseViewPayload::floor,
             Living.STREAM_CODEC, HouseViewPayload::living,
             Slot.STREAM_CODEC.apply(ByteBufCodecs.list()), HouseViewPayload::slots,
+            StaffView.Member.STREAM_CODEC.apply(ByteBufCodecs.list()), HouseViewPayload::fuels,
             HouseViewPayload::new);
 
     @Override

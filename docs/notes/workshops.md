@@ -202,7 +202,10 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   test: `WorkshopTests.aWorkshopStopsMakingWhatThereIsEnoughOf`.
 - Grouped imports (`settlement/Groups`): recipes whose input is in a group show as one import, and
   the chief picks members under its row (click its name; a tick each, stock, ▲▼ for priority).
-  Groups: `FUEL` (every furnace fuel; the coals and charcoal allowed by default) and tagged groups.
+  Groups: `FUEL` (every furnace fuel) and tagged groups. **Fuel's an allow list wherever a fire's fed** (the owner's rule,
+  2026-12-22: never bar a burnable in code), by the same group: a workshop's side panel, and the Fuel tab
+  (`WorkedScreen.fuel`) of a House, a shaft furnace and a tar still. What's allowed to begin with is the kind's
+  `Freight.fuels`; `Fuels.next` picks what a firebox takes. Clamps, kilns and coke ovens aren't: what goes in is what's made.
   The fuel list on the screen is only what burns in the stockpiles drawn from (held, or a container kept for it):
   an allowed fuel no stockpile has isn't listed till one does (the owner's call).
   Kept per structure and group (`ConcordData.allowed`). Workers fetch the first allowed member the

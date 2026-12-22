@@ -14,9 +14,9 @@ for a system before working on it**, and keep it up to date as you change that s
   sufficiently different (then add it to the kit and to this list):
   - screens: `ShellScreen` (sidebar + pages), `KitScreen` (a plain screen), `Page`, `Sidebar`, `Popup`
   - `client/WorkedScreen` for **every controller's screen**: the title and rename, a line for what's wrong, tabs,
-    scrolling, Done, the fluid tray; Workers and Distribution are its own tabs. A controller gives only its own
+    scrolling, Done, the fluid tray; Workers and Distribution are its own tabs, and Fuel (`fuel`) wherever a fire's fed. A controller gives only its own
     tabs, each a list of parts (`table`, `line`, `chart`, `drawn`; one that `fills` takes the window)
-  - `Table` for anything in rows (columns of text or `Cell`s: text, stepper, dropdown, toggle, link,
+  - `Table` for anything in rows (columns of text or `Cell`s: text, stepper, dropdown, toggle, tick, link,
     expander, item (icon and name; `named`: the icon as small as the text, `before`: that icon before any cell, `after`: a number and an icon after it), bars, rich, progress; `form()` for a list of labelled controls)
   - `Tabs` (the open tab is kept per key for the session), `Tree` and `Folds` (foldable groups; lists
     that can grow without limit start folded), `Split` (draggable divider, can start at a share)

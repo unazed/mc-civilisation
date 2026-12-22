@@ -32,7 +32,14 @@ public interface Freight {
 
     /** The import an item is drawn as, or null: not one of its imports. */
     default String importOf(ServerLevel level, ConcordData data, BlockPos at, String item) {
-        return imports(level, data, at).contains(item) ? item : null;
+        List<String> in = imports(level, data, at);
+        if (in.contains(item)) return item;
+        return in.contains(Logistics.FUEL) && Fuels.allowed(level, data, at).contains(item) ? Logistics.FUEL : null;
+    }
+
+    /** The fuels it burns till the chief picks others (Groups.FUEL: anything that burns may be allowed); empty: its fire, if it has one, isn't theirs to feed. */
+    default List<String> fuels() {
+        return List.of();
     }
 
     /** The goods it gives (item ids), and anything it has rules for. */

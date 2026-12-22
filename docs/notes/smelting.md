@@ -13,8 +13,8 @@ more (the owner's call).
   masonry (`concord:masonry`, as a kiln) on any floor that won't burn; a flue on the top; a tuyere at
   the foot of a wall, facing out (set facing whoever places it, turned with the wrench). A gap or a
   wall that isn't masonry is "open"; anything wider or taller is "no shaft".
-- Its charge is in the top's block entity, not blocks in the shaft: ore by item id and charcoal,
-  8 ore a cell (`PER_CELL`: a three-high shaft holds 24). Ore or charcoal used on the top charges it
+- Its charge is in the top's block entity, not blocks in the shaft: ore and fuel by item id,
+  8 ore a cell (`PER_CELL`: a three-high shaft holds 24). Ore or anything that burns used on the top charges it
   by hand; flint and steel or a torch lights whatever's in it. Breaking the top drops what isn't lit.
 - In the flue network the top is where a firebox would be (`heat/FlueFire`): its tuyeres the inlet
   (`TUYERE_LOSS`, twenty kiln vents' loss each: a hand's width; plugged when it isn't burning), the
@@ -25,7 +25,7 @@ more (the owner's call).
   its shaft is by the furnace's air (`BlowerBlockEntity.furnace`).
 - Tapped at the tuyere with an empty hand once it's done, or from its screen's Tap row (a blower
   against the tuyere covers the only face of it a hand could click): copper ingots and slag. Part ingots and
-  part slag are kept for the next tapping; charcoal not burnt stays in for the next charge.
+  part slag are kept for the next tapping; fuel not burnt stays in for the next charge.
 
 ## The smelt (`Smelting.Burn`)
 
@@ -49,7 +49,13 @@ more (the owner's call).
   washed ore off a shaft 14. A first cold charge takes about twice the charcoal and time. The game
   test (3 flues, cold, on its draught): 922 °C at most, 3 ingots and 10 slag after 1873 s, 27
   charcoal burnt.
-- The usual charge is 1.5 charcoal to an ore (`Smelting.Setting`, kept in `ConcordData.Kept.smelter`:
+- **Any fuel burns in it** (the owner's call, 2026-12-22: no fuel's barred anywhere; its smelter charges it with what its
+  Fuel tab allows, charcoal to begin with). Each by the fuel table, measured by charcoal (`shaftHeat`, `shaftAir`): half
+  its volatiles' heat is lost off the top, its water costs what it costs, its ash goes in the slag; several burn together
+  by weight. 24 malachite, third charge, on its draught: coke 1073 °C and 7 ingots, charcoal 1001 and 4, coal 963 and 3,
+  planks 802 and 3 (2.2 days), logs 643 and 3 (8.5 days). It has to catch (`catches`): some of it lights from cold, or the
+  shaft's still hot enough. So the smelter lays 4 of what does before coke; with none, "no fuel".
+- The usual charge is 1.5 fuel (items) to an ore (`Smelting.Setting`, kept in `ConcordData.Kept.smelter`:
   the ratio, 0.5 to 3, and "keep it going": off, its smelter taps it and leaves it empty).
 
 ## The smelter (`Professions.SMELTER`, any hour, heavy; skill `Works.SMELTING`)
@@ -57,7 +63,7 @@ more (the owner's call).
 `SmelterWork`'s duties, in order: tap it when it's done and their hands have room; haul; stop for
 what's wrong with how it's built; work the blower while it burns, if one's there with no shaft to it
 (`Smelters.watch`: the furnace is tended for a while, as a kiln is); wait while it smelts; charge it
-from the stockpiles it draws from, 16 at a go, the richest ore first, then charcoal for what's in
+from the stockpiles it draws from, 16 at a go, the richest ore first, then fuel for what's in
 it; light it once it holds a full charge of ore, or half of one with no more in stock.
 
 ## The screen (`client/SmelterScreen`, the owner's yes 2026-12-22)
@@ -65,8 +71,8 @@ it; light it once it holds a full charge of ore, or half of one with no more in 
 On `WorkedScreen`: the state with a bar while it smelts (open: hover to outline the gaps); a form of
 Charge, Inside, Walls, Tuyere (how many, and its blower: none, by hand, off a shaft), Flue, Air,
 Tap (a link, only once it's done),
-Expect (lit: what tapping now would give; charged: at `Smelting.ON_DRAUGHT` or as hot as it is),
-Charcoal (stepper) and Keep it going; a chart of inside, walls and air; Smelters; Distribution.
+Expect (lit: what tapping now would give; charged: at `Smelting.onDraught` of its fuel or as hot as it is),
+Fuel to an ore (stepper) and Keep it going; a chart of inside, walls and air; Fuel; Smelters; Distribution.
 `SmelterViewPayload`, `SmelterPayload`; refreshed as "furnace".
 
 ## Alloys (`sim/Alloys`, pure, tested; the owner's design 2026-12-22: bronze first, co-smelted)

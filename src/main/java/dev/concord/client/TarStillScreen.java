@@ -88,7 +88,7 @@ public class TarStillScreen extends WorkedScreen {
 
     @Override
     protected List<Tab> own() {
-        return List.of(new Tab("still", Component.translatable("block.concord.tar_still"),
+        Tab still = new Tab("still", Component.translatable("block.concord.tar_still"),
                 drawn(() -> LINE + 4 - GAP, this::head),
                 table(form),
                 drawn(() -> view.problems().isEmpty() ? -GAP : view.problems().size() * LINE, (g, r) -> {
@@ -99,7 +99,9 @@ public class TarStillScreen extends WorkedScreen {
                     }
                 }),
                 chart(() -> Component.translatable("concord.screen.still.chart"), CHART, chart,
-                        () -> HeatChart.panes(view.rest().chart(), Float.NaN), HeatChart.CLOCK)));
+                        () -> HeatChart.panes(view.rest().chart(), Float.NaN), HeatChart.CLOCK));
+        // Nobody stokes it running itself, or over anything but a firebox.
+        return automatic() || !view.rest().heats().equals("firebox") ? List.of(still) : List.of(still, fuel(view.rest().fuels()));
     }
 
     @Override

@@ -40,7 +40,7 @@ public final class TarStills {
     private TarStills() {
     }
 
-    /** What a stillman stokes a firebox under a still with, first found first. */
+    /** What a stillman stokes a firebox under a still with till the chief picks others (Groups.FUEL), first found first. */
     public static final List<String> FUELS = List.of("concord:coke", "concord:bituminous_coal", "minecraft:coal", "minecraft:charcoal");
     public static final String PITCH = "concord:pitch";
     /** A firebox under a still is stoked up to this many pieces. */
@@ -227,38 +227,27 @@ public final class TarStills {
         Seen seen = seen(level, pos);
         FireboxBlockEntity f = firebox(level, seen);
         if (f == null) return false;
-        // Coke won't catch from cold: a few pieces of coal or charcoal laid under it first.
-        if (f.wantsKindling()) {
-            for (String kind : FUELS) {
-                Item item = Planting.item(kind);
-                var spec = item == null ? null : Fuels.spec(item);
-                if (spec == null || !spec.kindles()) continue;
-                for (Stockpile sp : Logistics.sources(level, data, s, pos, kind)) {
-                    ItemStack taken = sp.extract(new ItemStack(item), KINDLING);
-                    if (taken.isEmpty()) continue;
-                    Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
-                    f.kindle(taken);
-                    return true;
-                }
-            }
-            return false;
-        }
-        ItemStack in = f.stack(FireboxBlockEntity.FUEL);
-        int want = STOKED - in.getCount();
-        if (want <= 0) return false;
-        for (String kind : FUELS) {
-            Item item = Planting.item(kind);
-            if (item == null || (!in.isEmpty() && !in.is(item))) continue;
-            for (Stockpile sp : Logistics.sources(level, data, s, pos, kind)) {
-                ItemStack taken = sp.extract(new ItemStack(item), want);
-                if (taken.isEmpty()) continue;
-                Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
-                f.put(FireboxBlockEntity.FUEL, taken);
-                dev.concord.heat.Flues.changed(level, f.getBlockPos());
-                return true;
-            }
+        // Coke won't catch from cold: a few pieces of what does laid under it first.
+        boolean kindling = f.wantsKindling();
+        int want = kindling ? KINDLING : STOKED - f.stack(FireboxBlockEntity.FUEL).getCount();
+        Item item = want <= 0 ? null : next(level, data, s, pos, f);
+        if (item == null) return false;
+        for (Stockpile sp : Logistics.sources(level, data, s, pos, Planting.id(item))) {
+            ItemStack taken = sp.extract(new ItemStack(item), want);
+            if (taken.isEmpty()) continue;
+            Economy.drew(level.getServer(), s, taken, taken.getCount(), dev.concord.data.EconomyData.USE);
+            if (kindling) f.kindle(taken);
+            else f.put(FireboxBlockEntity.FUEL, taken);
+            dev.concord.heat.Flues.changed(level, f.getBlockPos());
+            return true;
         }
         return false;
+    }
+
+    /** What its firebox takes next, of what it may burn that the stockpiles it draws from hold; null: none. */
+    private static Item next(ServerLevel level, ConcordData data, Settlement s, BlockPos pos, FireboxBlockEntity f) {
+        java.util.Set<String> allowed = Fuels.allowed(level, data, pos);
+        return Fuels.next(allowed, Charge.stocked(level, data, s, pos, allowed)::containsKey, f);
     }
 
     /** Fuel it's short of (pieces), for the Logistics page. */
@@ -300,21 +289,7 @@ public final class TarStills {
     public static boolean fuelInStock(ServerLevel level, ConcordData data, Settlement s, BlockPos pos) {
         Seen seen = seen(level, pos);
         FireboxBlockEntity f = firebox(level, seen);
-        if (f == null) return false;
-        boolean kindling = f.wantsKindling();
-        ItemStack in = f.stack(FireboxBlockEntity.FUEL);
-        for (String kind : FUELS) {
-            Item item = Planting.item(kind);
-            if (item == null) continue;
-            if (kindling) {
-                var spec = Fuels.spec(item);
-                if (spec == null || !spec.kindles()) continue;
-            } else if (!in.isEmpty() && !in.is(item)) continue;
-            for (Stockpile sp : Logistics.sources(level, data, s, pos, kind)) {
-                for (dev.concord.network.StockpileViewPayload.Entry e : sp.view().entries()) if (e.count() > 0 && e.item().is(item)) return true;
-            }
-        }
-        return false;
+        return f != null && next(level, data, s, pos, f) != null;
     }
 
     /** Where a stillman stands to work it: round it, nearest first. */
@@ -342,7 +317,7 @@ public final class TarStills {
 
     /** What it draws: fuel for its firebox, when it's worked over one. */
     public static List<String> imports(ServerLevel level, ConcordData data, BlockPos pos) {
-        return "firebox".equals(seen(level, pos).heats()) && !automatic(level, pos) ? FUELS : List.of();
+        return "firebox".equals(seen(level, pos).heats()) && !automatic(level, pos) ? List.of(Logistics.FUEL) : List.of();
     }
 
     // ---- its people and its screen ----
@@ -426,7 +401,8 @@ public final class TarStills {
                 dev.concord.heat.Heat.line("still_head", 0xFFC9A26B, "°C", h[0], h[2]),
                 dev.concord.heat.Heat.line("still_distilled", 0xFF8A5A2A, "L/h", h[0], h[3]));
         return new dev.concord.network.StillViewPayload(pos, Naming.place(level, pos), state(level, pos), nums, problems(level, pos),
-                new dev.concord.network.StillViewPayload.Rest(new dev.concord.network.StaffView.Staff(workers, auto ? 0 : 1), chart, seen.heats()));
+                new dev.concord.network.StillViewPayload.Rest(new dev.concord.network.StaffView.Staff(workers, auto ? 0 : 1), chart, seen.heats(),
+                        imports(level, data, pos).isEmpty() ? List.of() : Groups.fuels(level, data, s, pos)));
     }
 
     /** From its screen: its mode, a cut, or a step done by hand (charge, turn, draw). */
@@ -474,7 +450,12 @@ public final class TarStills {
 
         @Override
         public java.util.Map<String, Double> wants(net.minecraft.server.level.ServerLevel level, dev.concord.data.ConcordData data, dev.concord.data.Settlement s, net.minecraft.core.BlockPos at) {
-            return java.util.Map.of(FUELS.get(0), (double) short_(level, at));
+            return java.util.Map.of(Logistics.FUEL, (double) short_(level, at));
+        }
+
+        @Override
+        public java.util.List<String> fuels() {
+            return FUELS;
         }
     };
 }

@@ -60,33 +60,34 @@ public final class HouseTests {
         });
     }
 
-    private static void stoked(GameTestHelper helper, boolean bodies) {
+    /** Whoever lives there lights and feeds it with what the House may burn, and only that. */
+    private static void stoked(GameTestHelper helper, boolean bodies, net.minecraft.world.item.Item may, net.minecraft.world.item.Item not) {
         Yard y = Yard.found(helper, bodies, bodies ? "house, stoked" : "house, stoked unseen");
         if (y == null) return;
         Yard.house(helper, 11, 0);
-        BlockPos fire = new BlockPos(14, 0, 3);
+        BlockPos fire = new BlockPos(14, 0, 3), at = new BlockPos(14, 0, 1);
         bed(helper);
         helper.setBlock(fire, ConcordRegistry.FIREBOX.get());
-        y.place(new BlockPos(14, 0, 1), ConcordRegistry.HOUSE.get());
-        y.stock(net.minecraft.world.item.Items.OAK_PLANKS, 40);
-        y.stock(net.minecraft.world.item.Items.CHARCOAL, 40);
+        y.place(at, ConcordRegistry.HOUSE.get());
+        if (!bodies) dev.concord.data.ConcordData.get(y.level.getServer()).setAllowed(dev.concord.settlement.SettlementService.dimensionId(y.level),
+                helper.absolutePos(at), dev.concord.settlement.Groups.FUEL, java.util.List.of(dev.concord.settlement.Planting.id(may)));
+        y.stock(may, 40);
+        y.stock(not, 40);
         y.clock(9, 0);
         dev.concord.block.FireboxBlockEntity box = helper.getBlockEntity(fire);
-        y.run(Yard.Step.until("whoever lives there lights it", 4000, () -> box.lit() && y.stocked(net.minecraft.world.item.Items.CHARCOAL) == 28 ? null
-                        : "lit " + box.lit() + ", charcoal " + y.stocked(net.minecraft.world.item.Items.CHARCOAL)),
-                Yard.Step.hold("and nobody brings more than it wants, or wood", 1500, () -> y.stocked(net.minecraft.world.item.Items.CHARCOAL) == 28
-                        && y.stocked(net.minecraft.world.item.Items.OAK_PLANKS) == 40 ? null : "charcoal " + y.stocked(net.minecraft.world.item.Items.CHARCOAL)
-                        + ", planks " + y.stocked(net.minecraft.world.item.Items.OAK_PLANKS)));
+        y.run(Yard.Step.until("whoever lives there lights it", 4000, () -> box.lit() && y.stocked(may) == 28 ? null : "lit " + box.lit() + ", fuel " + y.stocked(may)),
+                Yard.Step.hold("and nobody brings more than it wants, or what it may not burn", 1500, () -> y.stocked(may) == 28 && y.stocked(not) == 40 ? null
+                        : "fuel " + y.stocked(may) + ", the other " + y.stocked(not)));
     }
 
     @GameTest(template = Yard.TEMPLATE, batch = "house_stoked", timeoutTicks = 6000)
     public static void aHousesFireIsStokedByWhoLivesThere(GameTestHelper helper) {
-        stoked(helper, true);
+        stoked(helper, true, net.minecraft.world.item.Items.CHARCOAL, net.minecraft.world.item.Items.OAK_PLANKS);
     }
 
     @GameTest(template = Yard.TEMPLATE, batch = "house_stoked_unseen", timeoutTicks = 6000)
     public static void aHousesFireIsStokedWithoutABody(GameTestHelper helper) {
-        stoked(helper, false);
+        stoked(helper, false, net.minecraft.world.item.Items.OAK_PLANKS, net.minecraft.world.item.Items.CHARCOAL);
     }
 
     private static void bed(GameTestHelper helper) {

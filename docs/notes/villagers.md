@@ -147,7 +147,7 @@ setting off starts over a few ticks, not one. Something new that plans a path as
   a bed is in a House by `Bed.house`, never by its quality being 1.
 - **Those living in a House keep its fire in** (`Hearths`, an errand; the owner's call): while its air's under 18 °C and a
   firebox in its working space (or its walls) holds under 4 pieces, one of them who's free, picked at random, fetches up to
-  12 from the stockpiles and rakes it. Only the House's allowed fuel (`Groups.FUEL`: the coals and charcoal), never wood.
+  12 from the stockpiles and rakes it. Only what its Fuel tab allows (the coals and charcoal to begin with).
 - Placing or breaking a bed on a settlement's ground re-runs housing next tick.
 
 ## Lives

@@ -123,7 +123,8 @@ public class HouseBlock extends Block implements ControllerBlock {
                     .toList();
             PacketDistributor.sendToPlayer(sp, new HouseViewPayload(pos, dev.concord.settlement.Naming.place(sl, pos),
                     new HouseViewPayload.Floor(h.floorArea(), h.capacity(), new HouseViewPayload.Rule(ConcordConfig.HOUSE_FIRST_AREA.get(), ConcordConfig.HOUSE_EXTRA_AREA.get())),
-                    new HouseViewPayload.Living(h.living().light(), h.living().celsius(), h.living().people()), slots));
+                    new HouseViewPayload.Living(h.living().light(), h.living().celsius(), h.living().people()), slots,
+                    dev.concord.settlement.Groups.fuels(sl, data, s.get(), pos)));
         }
     }
 
