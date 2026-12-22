@@ -47,6 +47,8 @@ public final class WagesPage implements Page {
     /** Without the way it's paid, and with it (once there's a market to spend coin at). */
     private final Table<Row> baskets, table;
     private Table<Row> shown;
+    /** A number of coins being typed over a wage. */
+    private final dev.concord.client.ui.TitleEdit coins = new dev.concord.client.ui.TitleEdit(40);
 
     public WagesPage(Supplier<AdminSnapshotPayload> data, UUID id) {
         this.data = data;
@@ -76,10 +78,11 @@ public final class WagesPage implements Page {
                         .colour(r -> r.p().pay() >= 1 ? GREEN : r.p().pay() > 0.5 ? AMBER : RED).right()
                         .headerTip(List.of(Component.translatable("concord.screen.admin.tip.pay"))));
         if (coin) t.column(Table.Column.<Row>cells(Component.translatable("concord.screen.admin.col.paid_in"), 60, this::paidIn));
-        return t.column(Table.Column.<Row>cells(Component.translatable("concord.screen.admin.col.basket"), 0, this::itemCell)
+        return t.empty(Component.translatable("concord.screen.admin.no_workers"))
+                .column(Table.Column.<Row>cells(Component.translatable(coin ? "concord.screen.admin.col.wage" : "concord.screen.admin.col.basket"), 0, this::itemCell)
                         .tip(WagesPage::lineTip)
-                        .headerTip(List.of(Component.translatable("concord.screen.admin.tip.basket"))))
-                .column(Table.Column.<Row>cells(Component.empty(), 56, r -> r.basket() == null ? Cell.text("", GREY)
+                        .headerTip(coin ? null : List.of(Component.translatable("concord.screen.admin.tip.basket"))))
+                .column(Table.Column.<Row>cells(Component.empty(), 56, r -> r.basket() == null || r.basket().item().equals(COIN) ? Cell.text("", GREY)
                         : Cell.stepper(String.valueOf(r.basket().count()), WHITE,
                         (dir, big) -> send(r.p().profession(), dir > 0 ? "more" : "less", "", r.line(), big))).centre())
                 .column(Table.Column.<Row>cells(Component.empty(), 16, r -> r.basket() == null ? Cell.text("", GREY)
@@ -113,7 +116,7 @@ public final class WagesPage implements Page {
     private Cell itemCell(Row r) {
         List<Component> labels = r.options().stream().map(o -> (Component) Component.literal(itemName(o))).toList();
         LineView l = r.basket();
-        if (l != null && l.item().equals(COIN)) return Cell.named(dev.concord.client.ClientState.goodIcon(COIN), dev.concord.client.ClientState.goodName(COIN), WHITE, 0);
+        if (l != null && l.item().equals(COIN)) return coinCell(r.p().profession(), l);
         if (l == null) {
             if (r.p().basket().size() >= 6 || r.options().isEmpty()) return Cell.text(r.p().basket().isEmpty() ? "—" : "", GREY);
             return Cell.dropdown(Component.translatable("concord.screen.admin.add_item").getString(), LINK, labels, -1,
@@ -123,9 +126,53 @@ public final class WagesPage implements Page {
                 i -> send(r.p().profession(), "item", r.options().get(i), r.line(), false)));
     }
 
+    /** A wage in coin, "Auto · 35 ◉ ▾" or "187 ◉ ▾": clicked, a menu of the two, a number typed over the cell. */
+    private Cell coinCell(String profession, LineView l) {
+        String auto = Component.translatable("concord.screen.admin.wage.auto", l.autoCount()).getString();
+        Cell value = Cell.after(l.auto() ? auto : String.valueOf(l.count()), dev.concord.client.ClientState.goodIcon(COIN), WHITE);
+        return new Cell() {
+            @Override
+            public void render(GuiGraphics g, UiContext ui, Rect r, Align align) {
+                int w = value.width(ui.font());
+                value.render(g, ui, new Rect(r.x(), r.y(), w, r.h()), align);
+                g.drawString(ui.font(), "▾", r.x() + w, r.y() + (r.h() - 8) / 2, WHITE);
+            }
+
+            @Override
+            public int width(net.minecraft.client.gui.Font font) {
+                return value.width(font) + font.width("▾") + 6;
+            }
+
+            @Override
+            public boolean interactive() {
+                return true;
+            }
+
+            @Override
+            public void click(UiContext ui, Rect r, double mx, int button) {
+                ui.popup(new dev.concord.client.ui.Popup(r.x(), r.bottom(), List.of(Component.literal(auto), Component.translatable("concord.screen.admin.wage.set")),
+                        l.auto() ? 0 : 1, i -> {
+                    if (i == 0) send(profession, "auto", "", -1, false);
+                    else coins.open(ui.font(), new Rect(r.x(), r.y(), 40, r.h()), String.valueOf(Math.max(1, l.count())), 4, n -> set(profession, n));
+                }));
+            }
+        };
+    }
+
+    private void set(String profession, String typed) {
+        try {
+            send(profession, "set", "", Integer.parseInt(typed), false);
+        } catch (NumberFormatException e) {
+            // Not a number: the wage stays as it was.
+        }
+    }
+
     private static List<Component> lineTip(Row r) {
         LineView l = r.basket();
         if (l == null) return null;
+        if (l.auto()) return List.of(Component.translatable("concord.screen.admin.tip.line_value", fmt2(l.value()), fmt2(l.value() * l.count())),
+                Component.translatable("concord.screen.admin.tip.coin_auto").withColor(GREY),
+                Component.translatable("concord.screen.admin.tip.coin_pay").withColor(GREY));
         return List.of(Component.translatable("concord.screen.admin.tip.line_value", fmt2(l.value()), fmt2(l.value() * l.count())),
                 Component.translatable(l.item().equals(COIN) ? "concord.screen.admin.tip.coin_pay" : l.wanted() ? "concord.screen.admin.tip.wanted" : "concord.screen.admin.tip.unwanted").withColor(GREY));
     }
@@ -138,6 +185,7 @@ public final class WagesPage implements Page {
         List<Row> out = new ArrayList<>();
         List<String> options = s.stats().wages().options();
         for (ProfessionView p : s.stats().wages().professions()) {
+            if (p.workers() == 0) continue; // its wage is kept for when someone has the job
             for (int i = 0; i < p.basket().size() + (coin(p) ? 0 : 1); i++) out.add(new Row(p, i, options));
         }
         return out;
@@ -150,10 +198,13 @@ public final class WagesPage implements Page {
         shown = s.stats().wages().coin() ? table : baskets;
         shown.setRows(rows(s));
         shown.render(g, ui, a);
+        coins.renderOpen(g, ui.mouseX(), ui.mouseY());
     }
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
+        if (coins.editing() && coins.click(ui.font(), x, y, "", Component.empty(), 4, n -> {
+        })) return true;
         return shown.click(ui, a, x, y, button);
     }
 

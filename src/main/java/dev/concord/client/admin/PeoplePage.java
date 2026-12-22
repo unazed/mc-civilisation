@@ -39,7 +39,9 @@ public final class PeoplePage implements Page {
     private final dev.concord.client.ui.Split split = new dev.concord.client.ui.Split("admin:people", dev.concord.client.ui.Split.Keep.LEFT, DETAIL, 120, 150, 10).share(0.25);
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
-    private final Table<VillagerView> table;
+    /** With a purse column once the colony can strike coins. */
+    private Table<VillagerView> table;
+    private boolean purses;
     private final Links links = new Links();
     /** The selected villager's name on Summary: click to rename them. */
     private final dev.concord.client.ui.TitleEdit nameEdit = new dev.concord.client.ui.TitleEdit(140);
@@ -50,7 +52,16 @@ public final class PeoplePage implements Page {
     public PeoplePage(Supplier<AdminSnapshotPayload> data, UUID id) {
         this.data = data;
         this.id = id;
-        table = new Table<VillagerView>(VillagerView::id)
+        purses = coined();
+        table = table();
+    }
+
+    private boolean coined() {
+        return settlement(data, id).map(s -> s.stats().currency().on()).orElse(false);
+    }
+
+    private Table<VillagerView> table() {
+        Table<VillagerView> t = new Table<VillagerView>(VillagerView::id)
                 .empty(Component.translatable("concord.screen.admin.no_villagers"))
                 .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.name"), 0, VillagerView::name)
                         .sort(Comparator.comparing(VillagerView::name)))
@@ -61,11 +72,18 @@ public final class PeoplePage implements Page {
                 .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.job"), 0, this::job)
                         .colour(v -> v.body().job().isEmpty() ? AMBER : GREY).sort(Comparator.comparing(v -> job(v))))
                 .column(new Table.Column<VillagerView>(Component.translatable("concord.screen.admin.col.status"), 0, PeoplePage::status)
-                        .colour(PeoplePage::statusColour).sort(Comparator.comparing(PeoplePage::status)))
-                .column(new Table.Column<VillagerView>(Component.empty(), 12, v -> v.body().pinned() ? "•" : "")
+                        .colour(PeoplePage::statusColour).sort(Comparator.comparing(PeoplePage::status)));
+        if (purses) t.column(Table.Column.<VillagerView>cells(Component.translatable("concord.screen.admin.purse"), 50, v -> dev.concord.client.ui.Cell.after(
+                        String.valueOf(v.factors().pay().purse()), coin(), v.factors().pay().purse() > 0 ? WHITE : GREY))
+                .sort(Comparator.comparingInt(v -> v.factors().pay().purse())).right());
+        return t.column(new Table.Column<VillagerView>(Component.empty(), 12, v -> v.body().pinned() ? "•" : "")
                         .colour(v -> GOLD).tip(v -> v.body().pinned() ? List.of(Component.translatable("concord.screen.admin.pinned")) : null))
                 .onSelect(v -> {
                 });
+    }
+
+    private static net.minecraft.world.item.ItemStack coin() {
+        return dev.concord.client.ClientState.goodIcon(dev.concord.client.MarketScreen.COIN);
     }
 
     /** Opens the Summary tab for whoever's picked next (a villager clicked in the world). */
@@ -110,6 +128,19 @@ public final class PeoplePage implements Page {
             }
         }
         return v.body().job();
+    }
+
+    /** The name of the week their job keeps, or "" without a job. */
+    private String jobWeek(UUID villager) {
+        SettlementView s = settlement(data, id).orElse(null);
+        if (s == null) return "";
+        for (VillagerView v : s.villagers()) if (v.id().equals(villager)) for (WorkplaceView w : s.jobs()) {
+            if (v.body().job().isEmpty() || !w.pos().equals(v.body().workplace())) continue;
+            for (dev.concord.sim.Professions.Profession p : dev.concord.sim.Professions.ALL) {
+                if (p.workplace().equals(w.kind())) return dev.concord.sim.Timetables.Week.JOBS + p.id();
+            }
+        }
+        return "";
     }
 
     /** The selected villager, from the latest data (the table's rows only update when drawn). */
@@ -163,6 +194,12 @@ public final class PeoplePage implements Page {
         current = s;
         g.drawString(ui.font(), name(s), a.x(), a.y(), GOLD);
         Rect body = a.below(ROW + 6, 0);
+        if (purses != coined()) {
+            Object was = table.selectedKey();
+            purses = !purses;
+            table = table();
+            if (was != null) table.select(was);
+        }
         table.setRows(s.villagers());
         table.render(g, ui, split.left(body));
         split.render(g, body, ui.mouseX(), ui.mouseY());
@@ -209,11 +246,11 @@ public final class PeoplePage implements Page {
         y = factor(g, ui, x, y, "water", v.water(), Loyalty.WATER);
         y += 4;
         y = productivity(g, ui, x, y, v);
-        if (pay.purse() > 0) {
+        if (purses || pay.purse() > 0) {
             g.drawString(font, Component.translatable("concord.screen.admin.purse"), x, y, WHITE);
             String coins = String.valueOf(pay.purse());
             g.drawString(font, coins, x + 70, y, WHITE);
-            dev.concord.client.ui.Icon.draw(g, dev.concord.client.ClientState.goodIcon(dev.concord.client.MarketScreen.COIN), x + 72 + font.width(coins), y - 1, dev.concord.client.ui.Icon.SIZE);
+            dev.concord.client.ui.Icon.draw(g, coin(), x + 72 + font.width(coins), y - 1, dev.concord.client.ui.Icon.SIZE);
             y += ROW + 4;
         }
         g.drawString(font, Component.translatable("concord.screen.admin.meals"), x, y, WHITE);
@@ -300,7 +337,7 @@ public final class PeoplePage implements Page {
         y += ROW + 4;
         AdminSnapshotPayload.TimetablesView tt = data.get().timetables();
         AdminSnapshotPayload.TimetableView t = tt.of(v.id());
-        String name = t.name().isEmpty() ? Component.translatable("concord.screen.timetables.standard").getString() : t.name();
+        String name = TimetablesPage.name(t.name()).getString();
         g.drawString(font, Component.translatable("concord.screen.admin.timetable"), x, y, WHITE);
         if (tt.unlocked()) {
             String shown = name + " ▾";
@@ -512,13 +549,13 @@ public final class PeoplePage implements Page {
         if (timetableLink != null && timetableLink.contains(x, y)) {
             AdminSnapshotPayload.TimetablesView tt = data.get().timetables();
             List<String> names = new java.util.ArrayList<>();
-            names.add("");
+            // Theirs by default: their job's hours, or everyone's without a job.
+            names.add(tt.jobs().stream().map(AdminSnapshotPayload.TimetableView::name).filter(n -> n.equals(jobWeek(timetableOf))).findFirst().orElse(""));
             tt.list().forEach(t -> names.add(t.name()));
-            List<Component> labels = names.stream().map(n -> n.isEmpty()
-                    ? Component.translatable("concord.screen.timetables.standard") : (Component) Component.literal(n)).toList();
+            List<Component> labels = names.stream().map(TimetablesPage::name).toList();
             UUID villager = timetableOf;
             ui.popup(new Popup(timetableLink.x(), timetableLink.bottom() + 2, labels, names.indexOf(tt.of(villager).name()),
-                    i -> PacketDistributor.sendToServer(new dev.concord.network.TimetableActionPayload(names.get(i), "assign", 0, 0, "", villager))));
+                    i -> PacketDistributor.sendToServer(new dev.concord.network.TimetableActionPayload(i == 0 ? "" : names.get(i), "assign", 0, 0, "", villager))));
             return true;
         }
         Rect body = a.below(ROW + 6, 0);

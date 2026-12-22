@@ -42,32 +42,36 @@ public final class Wages {
             List<LineView> lines = new ArrayList<>();
             double basket = 0;
             Integer coins = se.coinWages.get(prof);
-            if (coins != null) {
-                double each = Economy.coinValue(level, data, s);
-                lines.add(new LineView(Mint.COPPER, coins, true, each));
-                basket = each * coins;
-            } else for (WageLine l : se.wages.getOrDefault(prof, List.of())) {
+            double coin = coins == null ? 0 : Economy.coinValue(level, data, s);
+            if (coins == null) for (WageLine l : se.wages.getOrDefault(prof, List.of())) {
                 ItemStack st = new ItemStack(Economy.item(l.item()));
                 boolean wanted = Economy.wanted(prof, st);
                 double each = Economy.value(level, data, ce, s, stock, l.item())
                         * (wanted ? 1 : dev.concord.ConcordConfig.WAGE_UNWANTED.get());
-                lines.add(new LineView(l.item(), l.count(), wanted, each));
+                lines.add(new LineView(l.item(), l.count(), wanted, each, false, 0));
                 basket += each * l.count();
             }
             int workers = 0;
-            double going = 0, offered = 0, pay = 0;
+            double going = 0, offered = 0, pay = 0, autos = 0;
             for (VillagerRecord v : data.villagersOf(s)) {
                 if (!prof.equals(Economy.profession(level, data, v))) continue;
                 workers++;
                 dev.concord.sim.econ.PayModule.Owed o = Economy.owed(level, data, v, mv);
                 going += o.going();
-                offered += o.meals() + basket;
+                int auto = coins == null ? 0 : auto(level, ce, o);
+                autos += auto;
+                offered += o.meals() + basket + coin * (coins == null ? 0 : coins == AUTO ? auto : coins);
                 pay += Economy.payFactor(level.getServer(), v);
             }
             if (workers > 0) {
                 going /= workers;
                 offered /= workers;
                 pay /= workers;
+                autos /= workers;
+            }
+            if (coins != null) {
+                int auto = (int) Math.round(autos);
+                lines.add(new LineView(Mint.COPPER, coins == AUTO ? auto : coins, true, coin, coins == AUTO, auto));
             }
             out.add(new ProfessionView(prof, workers, going, offered, workers > 0 ? pay : -1, lines));
         }
@@ -76,31 +80,41 @@ public final class Wages {
     }
 
     /** The most coins a day a profession can be paid. */
-    private static final int MOST_COINS = 999;
+    private static final int MOST_COINS = 9999;
+    /** A coin wage worked out each payday (in place of a number of coins). */
+    static final int AUTO = 0;
 
     /**
-     * A change to or of a profession's wage in coin (false: it isn't one). Put on coin, it starts at what
-     * its basket comes to, or, with none, at what the going wage is over its meals; the basket's kept for going back to.
+     * Coins that make up what a worker's meals leave of the going wage. A coin's reckoned at the work in it, not
+     * at what it's lately bought: a bare market would otherwise have everyone paid more, and it emptied faster.
+     */
+    static int auto(ServerLevel level, ColonyEcon ce, dev.concord.sim.econ.PayModule.Owed owed) {
+        return dev.concord.sim.econ.PayModule.coins(owed, Markets.made(level, ce), dev.concord.ConcordConfig.FATIGUE_BASELINE.get(), MOST_COINS);
+    }
+
+    /**
+     * A change to or of a profession's wage in coin (false: it isn't one). Put on coin, it's worked out each
+     * payday until a number's set; the basket's kept for going back to.
      */
     private static boolean coins(ServerPlayer player, ConcordData data, EconomyData eco, Settlement s, WageActionPayload p) {
         SettlementEcon se = eco.settlement(s.id());
-        Integer now = se.coinWages.get(p.profession());
-        if (p.action().equals("basket")) {
-            se.coinWages.remove(p.profession());
-            return true;
+        boolean on = se.coinWages.containsKey(p.profession());
+        switch (p.action()) {
+            case "basket" -> se.coinWages.remove(p.profession());
+            case "coin" -> {
+                ServerLevel level = Villagers.levelOf(player.server, s.dimension());
+                if (!on && level != null && Markets.working(level, data, s)) se.coinWages.put(p.profession(), AUTO);
+            }
+            case "auto" -> {
+                if (on) se.coinWages.put(p.profession(), AUTO);
+            }
+            case "set" -> {
+                if (on) se.coinWages.put(p.profession(), Math.max(1, Math.min(MOST_COINS, p.index())));
+            }
+            default -> {
+                return on;
+            }
         }
-        if (p.action().equals("coin")) {
-            ServerLevel level = Villagers.levelOf(player.server, s.dimension());
-            if (now != null || level == null || !Markets.working(level, data, s)) return true;
-            ProfessionView v = view(level, data, s).professions().stream().filter(x -> x.profession().equals(p.profession())).findFirst().orElseThrow();
-            double hours = v.basket().stream().mapToDouble(l -> l.value() * l.count()).sum();
-            if (hours <= 0) hours = Math.max(0, v.going() - v.offered());
-            se.coinWages.put(p.profession(), (int) Math.max(1, Math.min(MOST_COINS, Math.round(hours / Economy.coinValue(level, data, s)))));
-            return true;
-        }
-        if (now == null) return false;
-        int step = (p.action().equals("more") ? 1 : p.action().equals("less") ? -1 : 0) * (p.big() ? 8 : 1);
-        se.coinWages.put(p.profession(), Math.max(1, Math.min(MOST_COINS, now + step)));
         return true;
     }
 

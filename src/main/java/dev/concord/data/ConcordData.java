@@ -447,11 +447,16 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** Whether a villager's hours could come from this week: the timetable they're on, or with none the standard one or a job's. */
+    private static boolean keeps(VillagerRecord v, String name) {
+        return v.timetable().equals(name.startsWith(dev.concord.sim.Timetables.Week.JOBS) ? "" : name);
+    }
+
     /** Adds or replaces a colony timetable (with no name: its standard week). Villagers on one that changed start their shift places over. */
     public void putTimetable(Colony c, dev.concord.sim.Timetables.Week t) {
         c.putTimetable(t);
         for (Settlement s : settlementsOf(c)) {
-            for (VillagerRecord v : villagersOf(s)) if (v.timetable().equals(t.name())) v.setShiftPlaces(Map.of());
+            for (VillagerRecord v : villagersOf(s)) if (keeps(v, t.name())) v.setShiftPlaces(Map.of());
         }
         setDirty();
     }
@@ -464,8 +469,8 @@ public final class ConcordData extends SavedData {
         if (!c.removeTimetable(name)) return false;
         for (Settlement s : settlementsOf(c)) {
             for (VillagerRecord v : villagersOf(s)) {
-                if (!v.timetable().equals(name)) continue;
-                if (name.isEmpty()) v.setShiftPlaces(Map.of());
+                if (!keeps(v, name)) continue;
+                if (v.timetable().isEmpty()) v.setShiftPlaces(Map.of());
                 else v.setTimetable("");
             }
         }

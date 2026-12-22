@@ -21,7 +21,7 @@ public final class Timetabling {
 
     /** Whether a name can be used for a new or renamed timetable. */
     public static boolean nameOk(Colony c, String name) {
-        return !name.isBlank() && name.length() <= NAME_MAX && c.timetable(name).isEmpty();
+        return !name.isBlank() && !name.startsWith(Timetables.Week.JOBS) && name.length() <= NAME_MAX && c.timetable(name).isEmpty();
     }
 
     public static void act(ServerPlayer player, TimetableActionPayload p) {
@@ -48,7 +48,7 @@ public final class Timetabling {
                 if (!name.isEmpty()) data.removeTimetable(c, name);
             }
             case "reset" -> {
-                if (name.isEmpty()) data.removeTimetable(c, "");
+                if (name.isEmpty() || Timetables.Week.job(name) != null) data.removeTimetable(c, name);
             }
             case "assign" -> data.villager(p.villager())
                     .filter(v -> data.settlement(v.settlementId()).map(s -> s.colonyId().equals(c.id())).orElse(false))
@@ -67,8 +67,10 @@ public final class Timetabling {
         }
     }
 
-    /** The week an edit is to: a named timetable, or with no name the colony's standard week. */
+    /** The week an edit is to: a named timetable, a job's (as it stands, its own or not), or with no name the colony's standard week. */
     private static Optional<Timetables.Week> week(Colony c, String name) {
+        var job = Timetables.Week.job(name);
+        if (job != null) return Optional.of(Shifts.jobWeek(c, job).named(name));
         return name.isEmpty() ? Optional.of(Shifts.standardOf(c)) : c.timetable(name);
     }
 

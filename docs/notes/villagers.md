@@ -105,6 +105,10 @@ setting off starts over a few ticks, not one. Something new that plans a path as
   meal hour). Days start at 06:00, day 0 is Monday. Blocks can't overlap; a day with no blocks is
   a free day. The standard week is 09 to 18 with the meal inside, and the chief can change it
   (`Colony.standard`, with Timekeeping). `Shifts.of` is today's day, `Shifts.week` the lot.
+- Whose hours: the timetable a villager's put on, else their job's week, else the standard one ("Everyone").
+  `Shifts.jobWeek` is the chief's own for that job (`Colony.jobWeek`, named `Week.JOBS` + the profession), or by
+  default the standard week, four hours later for a shopkeeper. A job's week must have a job block (`Colony.putTimetable`
+  refuses one without): its worker would lose the job for following it, and get it back for not.
 - Job openings come from each workplace's least-covered day of the week.
 - Calendar (`sim/Calendar`): four weeks a month, twelve months a year. Shown on the claim map and
   the Overview; nothing else goes by it yet.

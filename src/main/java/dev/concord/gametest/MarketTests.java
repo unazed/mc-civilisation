@@ -9,7 +9,9 @@ import dev.concord.data.VillagerRecord;
 import dev.concord.settlement.Economy;
 import dev.concord.settlement.Mint;
 import dev.concord.settlement.Purses;
+import dev.concord.settlement.Shifts;
 import dev.concord.settlement.WorkPlan;
+import dev.concord.sim.Timetables;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -21,6 +23,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
 
 import static dev.concord.gametest.Yard.Step.until;
 
@@ -71,6 +75,45 @@ public final class MarketTests {
                     return spent > 0 && stocked == 35 + spent && shop.coins == spent && shop.customers == 1 && shop.goods.get("minecraft:candle").sold > 0 ? null
                             : left + " left in the purse, " + stocked + " in the treasury, took " + shop.coins + " of " + shop.customers + ", shelf " + shelf.countItem(Items.CANDLE)
                             + ", at " + y.level.getDayTime() % 24000 + ", keeper " + WorkPlan.status(keeper.id()) + ", customer " + WorkPlan.status(customer.id());
+                }));
+    }
+
+    /** A job with hours of its own keeps them (and its coin wage makes up what meals leave of the going wage). */
+    @GameTest(template = Yard.TEMPLATE, batch = "market_hours", timeoutTicks = 1200)
+    public static void aJobKeepsItsOwnHoursAndIsPaidUpToTheGoingWage(GameTestHelper helper) {
+        Yard y = Yard.found(helper, false, "market, hours");
+        if (y == null) return;
+        Yard.house(helper, 11, 0);
+        helper.setBlock(SHELF, Blocks.BARREL);
+        helper.setBlock(COUNTER, ConcordRegistry.MARKET_COUNTER.get().defaultBlockState().setValue(MarketCounterBlock.FACING, Direction.SOUTH));
+        y.place(MARKET, ConcordRegistry.MARKET.get());
+        var s = y.data.claimOwner(y.dim, ChunkPos.asLong(y.abs(MARKET))).orElseThrow();
+        var colony = y.data.colony(s.colonyId()).orElseThrow();
+        EconomyData eco = EconomyData.get(y.level.getServer());
+        var se = eco.settlement(s.id());
+        Container barrel = helper.getBlockEntity(Yard.BARRELS.get(1));
+        for (int i = 0; i < 20; i++) barrel.setItem(i, Mint.stamp(y.level, y.abs(MARKET), new ItemStack(ConcordRegistry.COPPER_COIN.get(), 64)));
+        y.stock(Items.CANDLE, 10);
+        ConcordData.Sale sale = new ConcordData.Sale();
+        sale.keep = 8;
+        y.data.shop(y.dim, y.abs(MARKET)).goods.put("minecraft:candle", sale); // or a coin counts for half, with nothing to buy
+        dev.concord.settlement.Research.grant(y.level.getServer(), colony, dev.concord.sim.Techs.TIMEKEEPING);
+        String shop = Timetables.Week.JOBS + "shopkeeper";
+        y.data.putTimetable(colony, Timetables.Week.of(new Timetables.Timetable(shop, List.of(new Timetables.Block(Timetables.JOB, 7, 10)), 12)));
+        y.data.putTimetable(colony, Timetables.Week.of(new Timetables.Timetable(shop, List.of(), 12))); // no job hours: refused
+        y.clock(8, 0);
+        VillagerRecord keeper = y.worker();
+        y.staff(MARKET, keeper);
+        se.coinWages.put("shopkeeper", 0);
+        y.run(until("at work by the job's own hours", 200, () -> y.abs(MARKET).equals(Shifts.workingAt(y.level, keeper, 8))
+                && Shifts.workingAt(y.level, keeper, 18) == null ? null : "works " + Shifts.of(y.data, keeper)).then(() -> {
+                    y.data.setVillagerMeals(keeper, new double[]{0.2}); // poorly fed: their meals leave most of the going wage
+                    se.day += 9;
+                }),
+                until("paid up to the going wage", 200, () -> {
+                    double[] pay = eco.villager(keeper.id()).pay;
+                    int n = Purses.count(eco.villager(keeper.id()));
+                    return n > 0 && pay.length > 0 && pay[pay.length - 1] >= 0.99 ? null : n + " in the purse, pay " + java.util.Arrays.toString(pay);
                 }));
     }
 

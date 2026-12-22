@@ -45,6 +45,13 @@ public final class Purses {
         return count(v.purse);
     }
 
+    /** How many of the settlement's own coins these stockpiles hold. */
+    static long held(Settlement s, List<Stockpile> in) {
+        long n = 0;
+        for (Stockpile sp : in) for (StockpileViewPayload.Entry e : sp.view().entries()) if (Mint.own(s, e.item())) n += e.count();
+        return n;
+    }
+
     /** Pays a villager up to so many of the settlement's own coins out of these stockpiles: how many there were. */
     static int pay(ServerLevel level, Settlement s, List<Stockpile> from, VillagerRecord v, int coins) {
         EconomyData eco = EconomyData.get(level.getServer());

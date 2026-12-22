@@ -18,7 +18,8 @@ import java.util.function.ToDoubleFunction;
  * going wage is that or a share of the value they make, whichever is more. They get meals' share
  * (subsistence by how well they were fed, up to 1.2×) plus their profession's wage basket, taken
  * from the stockpiles at its value (less for what the profession doesn't want). Pay against the
- * going wage goes into their pay history. The longest-serving are paid first.
+ * going wage goes into their pay history. The longest-serving are paid first, but what's shared out
+ * (coin) goes round by what each is owed when there isn't enough.
  */
 public final class PayModule {
     /** Being fed counts for at most this much of subsistence. */
@@ -70,6 +71,64 @@ public final class PayModule {
         return new Owed(perDay, subsistence, going, paid);
     }
 
+    /**
+     * Coins that top a day's meals up to the going wage, at so many hours a coin: never more than a day's
+     * work comes to (in a famine a meal, and so the going wage, can be worth far more than that).
+     */
+    public static int coins(Owed o, double each, double dayHours, int most) {
+        if (each <= 0) return 0;
+        double hours = Math.min(dayHours, Math.max(0, o.going() - o.meals()));
+        return (int) Math.min(most, Math.ceil(hours / each - 1e-9));
+    }
+
+    /** What there is, by what each is owed: all of it if there's enough, else in proportion, the odd ones to the first. */
+    static int[] share(int[] owed, long available) {
+        long total = 0;
+        for (int n : owed) total += n;
+        if (total <= available) return owed.clone();
+        int[] out = new int[owed.length];
+        long left = available;
+        for (int i = 0; i < owed.length; i++) left -= out[i] = (int) (owed[i] * available / total);
+        for (int i = 0; i < owed.length && left > 0; i++) {
+            if (out[i] >= owed[i]) continue;
+            out[i]++;
+            left--;
+        }
+        return out;
+    }
+
+    /** One line of what someone's to get: how many they're owed, and how many of those they may take. */
+    private static final class Due {
+        final Line line;
+        int may;
+
+        Due(Line line) {
+            this.line = line;
+            this.may = line.count();
+        }
+    }
+
+    /** Everyone's lines, with what's shared out cut to what there is of it. */
+    private static <V> List<List<Due>> dues(Payroll<V> p, List<V> villagers, List<Owed> owed) {
+        List<List<Due>> out = new ArrayList<>();
+        Map<String, List<Due>> shared = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < villagers.size(); i++) {
+            List<Due> mine = new ArrayList<>();
+            String prof = p.profession(villagers.get(i));
+            if (prof != null) for (Line l : p.wages(villagers.get(i), prof, owed.get(i))) {
+                Due d = new Due(l);
+                mine.add(d);
+                if (p.shared(l.item())) shared.computeIfAbsent(l.item(), k -> new ArrayList<>()).add(d);
+            }
+            out.add(mine);
+        }
+        shared.forEach((item, all) -> {
+            int[] may = share(all.stream().mapToInt(d -> d.line.count()).toArray(), p.available(item));
+            for (int i = 0; i < may.length; i++) all.get(i).may = may[i];
+        });
+        return out;
+    }
+
     /** Pays everyone; emits the payday when the probe is on and returns it either way. */
     public static <V> Trace.Payday payday(Payroll<V> p, Rules r, long time, String settlement, Probe probe) {
         double drawnValue = p.drawnValue(), drawnMeals = p.drawnMeals();
@@ -77,18 +136,25 @@ public final class PayModule {
         List<V> villagers = new ArrayList<>(p.villagers());
         villagers.sort(Comparator.comparingLong(p::arrived));
         List<Trace.Pay> pays = new ArrayList<>();
+        List<Owed> owed = new ArrayList<>();
         for (V v : villagers) {
+            owed.add(owed(perDay(p.workHours(v), p.farmWorked(v), p.studyWorked(v), r.hunger()), mv, p.pay(v).valueMade(), p.meals(v), r));
+        }
+        List<List<Due>> dues = dues(p, villagers, owed);
+        for (int i = 0; i < villagers.size(); i++) {
+            V v = villagers.get(i);
             PayState ps = p.pay(v);
             double[] payBefore = ps.pay().clone(), mealsHad = p.meals(v);
             double[] hours = p.workHours(v);
             long farmWorked = p.farmWorked(v), studyWorked = p.studyWorked(v);
-            Owed o = owed(perDay(hours, farmWorked, studyWorked, r.hunger()), mv, ps.valueMade(), mealsHad, r);
+            Owed o = owed.get(i);
             String prof = p.profession(v);
             double basket = 0;
             List<Trace.BasketLine> lines = new ArrayList<>();
             if (prof != null) {
-                for (Line line : p.wages(prof)) {
-                    int got = p.take(v, line.item(), line.count());
+                for (Due due : dues.get(i)) {
+                    Line line = due.line;
+                    int got = p.take(v, line.item(), due.may);
                     if (got < 0) continue;
                     double each = p.value(line.item());
                     boolean wanted = p.wanted(prof, line.item());

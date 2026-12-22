@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Payday edges the golden traces never reached. */
@@ -49,7 +50,7 @@ class PayModuleTest {
     }
 
     /** A settlement with a stock of items (anything not in it doesn't exist) at fixed values. */
-    static final class Staff implements Payroll<Worker> {
+    static class Staff implements Payroll<Worker> {
         final List<Worker> workers = new ArrayList<>();
         final Map<String, List<PayModule.Line>> wages = new HashMap<>();
         final Map<String, Integer> stock = new LinkedHashMap<>();
@@ -209,5 +210,48 @@ class PayModuleTest {
         assertEquals(0, w.basket, 0);
         assertEquals(1, w.pay.length);
         assertEquals(perDay / 30, w.pay[0], 1e-12);
+    }
+
+    @Test
+    void whatsShortIsSharedByWhatEachIsOwed() {
+        assertArrayEquals(new int[]{10, 30}, PayModule.share(new int[]{10, 30}, 40));
+        assertArrayEquals(new int[]{5, 15}, PayModule.share(new int[]{10, 30}, 20));
+        assertArrayEquals(new int[]{2, 1, 1}, PayModule.share(new int[]{9, 9, 9}, 4)); // the odd one to the first
+        assertArrayEquals(new int[]{0, 0}, PayModule.share(new int[]{10, 30}, 0));
+        assertArrayEquals(new int[]{0, 1}, PayModule.share(new int[]{0, 5}, 1));
+    }
+
+    @Test
+    void coinTopsMealsUpToTheGoingWageButNeverPastADaysWork() {
+        assertEquals(20, PayModule.coins(new PayModule.Owed(2, 3, 3, 1), 0.1, 8, 999));
+        assertEquals(0, PayModule.coins(new PayModule.Owed(2, 3, 3, 3.6), 0.1, 8, 999)); // well fed: nothing's missing
+        assertEquals(80, PayModule.coins(new PayModule.Owed(2, 23, 23, 0), 0.1, 8, 999)); // a famine
+        assertEquals(0, PayModule.coins(new PayModule.Owed(2, 3, 3, 1), 0, 8, 999));
+    }
+
+    @Test
+    void aShortTreasuryPaysEveryoneSome() {
+        Staff s = new Staff() {
+            @Override
+            public boolean shared(String item) {
+                return item.equals("coin");
+            }
+
+            @Override
+            public long available(String item) {
+                return stock.get(item);
+            }
+        };
+        Worker early = new Worker("early", 100, "farmer", 0), late = new Worker("late", 200, "farmer", 0);
+        s.workers.add(late);
+        s.workers.add(early);
+        s.wages.put("farmer", List.of(new PayModule.Line("coin", 10)));
+        s.wanted.put("farmer", "coin");
+        s.stock.put("coin", 11);
+        s.values.put("coin", 1.0);
+        Trace.Payday pd = PayModule.payday(s, RULES, 0, "s", Probe.NONE);
+        assertEquals(6, early.basket, 0);
+        assertEquals(5, late.basket, 0);
+        assertEquals(10, pd.pays().get(1).basket().get(0).count()); // what was owed is still what was owed
     }
 }

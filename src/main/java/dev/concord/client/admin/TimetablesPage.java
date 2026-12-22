@@ -30,7 +30,8 @@ import java.util.function.Supplier;
 import static dev.concord.client.admin.Admin.*;
 
 /**
- * The colony's timetables: a list on the left (the standard week first: it can be changed and reset, not renamed or deleted), the selected
+ * The colony's timetables: a list on the left (the standard week, "Everyone", first, then the jobs somebody has, a dot by those with hours
+ * of their own: these can be changed and reset, not renamed or deleted; then the chief's own), the selected
  * one on the right as its seven days, a 24-hour strip each (hours outside a block's window dimmed,
  * now marked by a red dot on today's). Clicking a day picks it: its blocks are under the week as a
  * form table: kind (a dropdown), start and end (steppers), remove, and "Copy to" puts the day on
@@ -88,8 +89,34 @@ public final class TimetablesPage implements Page {
 
     private TimetableView current() {
         TimetablesView v = view();
-        if (selected.isEmpty()) return v.standard();
-        return v.list().stream().filter(t -> t.name().equals(selected)).findFirst().orElse(null);
+        return java.util.stream.Stream.concat(v.standards().stream(), v.list().stream()).filter(t -> t.name().equals(selected)).findFirst().orElse(null);
+    }
+
+    /** The standard week or a job's: put back as it was, never renamed or deleted. */
+    private boolean fixed() {
+        return selected.isEmpty() || Timetables.Week.job(selected) != null;
+    }
+
+    /** What a timetable's called: "Everyone" for the standard week, the profession for a job's. */
+    static Component name(String timetable) {
+        if (timetable.isEmpty()) return Component.translatable("concord.screen.timetables.standard");
+        var job = Timetables.Week.job(timetable);
+        return job == null ? Component.literal(timetable) : Component.translatable("concord.profession." + job.id());
+    }
+
+    /** A line of the list: a timetable, or with none a heading. */
+    private record Entry(TimetableView of, Component label, int in) {
+    }
+
+    private List<Entry> entries() {
+        TimetablesView v = view();
+        List<Entry> out = new ArrayList<>();
+        out.add(new Entry(v.standard(), name(""), 0));
+        if (!v.jobs().isEmpty()) out.add(new Entry(null, Component.translatable("concord.screen.timetables.jobs"), 0));
+        for (TimetableView t : v.jobs()) out.add(new Entry(t, name(t.name()), 6));
+        if (!v.list().isEmpty()) out.add(new Entry(null, Component.translatable("concord.screen.timetables.yours"), 0));
+        for (TimetableView t : v.list()) out.add(new Entry(t, name(t.name()), 6));
+        return out;
     }
 
     /** The picked day of the selected timetable. */
@@ -114,7 +141,7 @@ public final class TimetablesPage implements Page {
     @Override
     public String widgetKey() {
         StringBuilder b = new StringBuilder(selected).append('|').append(naming).append('|').append(armed()).append('|').append(day).append('|');
-        for (TimetableView t : view().list()) b.append(t.name()).append(',');
+        for (Entry e : entries()) if (e.of() != null) b.append(e.of().name()).append(e.of().own()).append(',');
         DayView t = dayView();
         for (BlockView bl : t.blocks()) b.append(bl.kind()).append(';');
         b.append("meal").append(t.meal());
@@ -131,7 +158,7 @@ public final class TimetablesPage implements Page {
 
     @Override
     public void init(UiContext ui, Rect a) {
-        int listBottom = a.y() + (view().list().size() + 1) * ROW;
+        int listBottom = a.y() + entries().size() * ROW;
         ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable("concord.screen.timetables.new"), b -> {
             naming = "new";
             draft = "";
@@ -167,11 +194,12 @@ public final class TimetablesPage implements Page {
                 .bounds(e.x(), y + 2, 60, 16).build());
 
         int by = a.bottom() - 20;
-        if (selected.isEmpty()) {
-            // The standard week can't be renamed or deleted, only put back as it was.
+        if (fixed()) {
+            // The standard week and the jobs' can't be renamed or deleted, only put back as they were.
+            if (!selected.isEmpty() && !t.own()) return;
             ui.add(dev.concord.client.ui.FlatButton.of(Component.translatable(armed() ? "concord.screen.timetables.sure" : "concord.screen.timetables.reset"), b -> {
                 if (armed()) {
-                    send("", "reset", 0, "");
+                    send(selected, "reset", 0, "");
                     deleteArmed = 0;
                 } else {
                     deleteArmed = Util.getMillis();
@@ -217,10 +245,11 @@ public final class TimetablesPage implements Page {
         split.render(g, new Rect(a.x(), a.y() - 2, a.w(), a.h() + 2), ui.mouseX(), ui.mouseY());
         int y = a.y();
         int lw = listW(a);
-        row(g, ui, a, lw, y, Component.translatable("concord.screen.timetables.standard").getString(), selected.isEmpty(), WHITE);
-        for (TimetableView t : v.list()) {
+        for (Entry en : entries()) {
+            boolean on = en.of() != null && en.of().name().equals(selected);
+            row(g, ui, a, lw, y, en.label().getString(), en.in(), on, en.of() == null ? GREY : WHITE);
+            if (en.of() != null && en.of().own()) g.drawString(ui.font(), "•", a.x() + lw - 8, y, GOLD);
             y += ROW;
-            row(g, ui, a, lw, y, t.name(), t.name().equals(selected), WHITE);
         }
 
         // The selected timetable.
@@ -229,7 +258,7 @@ public final class TimetablesPage implements Page {
         if (t == null) return;
         var font = ui.font();
         if (naming == null) {
-            g.drawString(font, selected.isEmpty() ? Component.translatable("concord.screen.timetables.standard").getString() : t.name(), e.x(), e.y(), GOLD);
+            g.drawString(font, name(selected), e.x(), e.y(), GOLD);
         }
         // The week: a strip a day, the picked one lit.
         copyLink = null;
@@ -382,9 +411,9 @@ public final class TimetablesPage implements Page {
         return String.format("%02d–%02d", start, end == 0 ? 24 : end);
     }
 
-    private void row(GuiGraphics g, UiContext ui, Rect a, int lw, int y, String name, boolean selected, int colour) {
+    private void row(GuiGraphics g, UiContext ui, Rect a, int lw, int y, String name, int in, boolean selected, int colour) {
         if (selected) g.fill(a.x() - 2, y - 2, a.x() + lw, y + ROW - 2, 0x40FFFFFF);
-        Page.text(g, ui.font(), name, a.x(), y, lw - 4, selected ? GOLD : colour);
+        Page.text(g, ui.font(), name, a.x() + in, y, lw - 12 - in, selected ? GOLD : colour);
     }
 
     /** "Copy to": every day, or one of the others. */
@@ -431,9 +460,9 @@ public final class TimetablesPage implements Page {
         if (t != null && blocks.click(ui, blocksRect(e), x, y, button)) return true;
         if (x < a.x() - 2 || x >= a.x() + listW(a)) return false;
         int i = (int) Math.floor((y - a.y() + 2) / ROW);
-        List<TimetableView> list = view().list();
-        if (i < 0 || i > list.size()) return false;
-        String pick = i == 0 ? "" : list.get(i - 1).name();
+        List<Entry> list = entries();
+        if (i < 0 || i >= list.size() || list.get(i).of() == null) return false;
+        String pick = list.get(i).of().name();
         if (!pick.equals(selected)) {
             selected = pick;
             naming = null;
@@ -450,7 +479,7 @@ public final class TimetablesPage implements Page {
 
     @Override
     public void focus(String focus) {
-        if (focus != null) Optional.of(focus).filter(f -> f.isEmpty() || view().list().stream().anyMatch(t -> t.name().equals(f)))
+        if (focus != null) Optional.of(focus).filter(f -> entries().stream().anyMatch(e -> e.of() != null && e.of().name().equals(f)))
                 .ifPresent(f -> selected = f);
     }
 

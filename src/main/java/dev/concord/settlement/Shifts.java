@@ -15,7 +15,7 @@ import java.util.Optional;
 
 /**
  * When villagers work, and where. A villager keeps the standard week (every day one job block of
- * baselineHours from standardStart, until a colony with Timekeeping changes its own) unless their
+ * baselineHours from standardStart, until a colony with Timekeeping changes its own), or their job's where it has its own, unless their
  * colony has put them on one of its timetables, a week of days each. A block's hours only count inside its workplace's window
  * (its profession's working hours: farms by day, desks into the evening, workshops and mines at any hour).
  * What they do now is today's day of their week; a day off leaves their workplaces short.
@@ -70,22 +70,38 @@ public final class Shifts {
     private static volatile Late late;
 
     /** The standard week as shopkeepers keep it. */
-    public static Timetables.Week shopWeek(Timetables.Week standard) {
+    private static Timetables.Week shopWeek(Timetables.Week standard) {
         int until = Math.min(dev.concord.sim.Professions.SHOPKEEPER.to(), ConcordConfig.BED_HOUR.get() == 0 ? 24 : ConcordConfig.BED_HOUR.get());
         Late l = late;
         if (l == null || l.until() != until || !l.of().equals(standard)) late = l = new Late(standard, until, Timetables.later(standard, SHOP_LATER, until));
         return l.week();
     }
 
-    /** The week they keep: the timetable they've been put on, else the standard one (a shopkeeper's is later in the day). */
+    /** A job's week: the chief's own for it, else the standard one (a shopkeeper's is later in the day). */
+    public static Timetables.Week jobWeek(Colony c, dev.concord.sim.Professions.Profession job) {
+        Timetables.Week own = timekeeping(c) ? c.jobWeek(job.id()) : null;
+        return own != null ? own : byDefault(job, standardOf(c));
+    }
+
+    /** Whether a job's hours aren't simply the standard week's. */
+    public static boolean ownHours(Colony c, dev.concord.sim.Professions.Profession job) {
+        return job == dev.concord.sim.Professions.SHOPKEEPER || timekeeping(c) && c.jobWeek(job.id()) != null;
+    }
+
+    private static Timetables.Week byDefault(dev.concord.sim.Professions.Profession job, Timetables.Week standard) {
+        return job == dev.concord.sim.Professions.SHOPKEEPER ? shopWeek(standard) : standard;
+    }
+
+    /** The week they keep: the timetable they've been put on, else their job's, else the standard one. */
     public static Timetables.Week week(ConcordData data, VillagerRecord v) {
         Optional<Colony> c = data.settlement(v.settlementId()).flatMap(s -> data.colony(s.colonyId()));
         if (c.isPresent() && timekeeping(c.get()) && !v.timetable().isEmpty()) {
             Optional<Timetables.Week> own = c.get().timetable(v.timetable());
             if (own.isPresent()) return own.get();
         }
-        Timetables.Week standard = c.map(Shifts::standardOf).orElseGet(Shifts::standardWeek);
-        return Jobs.known(v.settlementId(), v.workplace()) == dev.concord.sim.Professions.SHOPKEEPER ? shopWeek(standard) : standard;
+        dev.concord.sim.Professions.Profession job = Jobs.known(v.settlementId(), v.workplace());
+        if (c.isEmpty()) return byDefault(job, standardWeek());
+        return job == null ? standardOf(c.get()) : jobWeek(c.get(), job);
     }
 
     /** Today's day of their week. */

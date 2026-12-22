@@ -407,12 +407,15 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
     }
 
     /** A wage basket line: item id, count a day, whether the profession wants it, and what one is worth to them (labour-hours). */
-    public record LineView(String item, int count, boolean wanted, double value) {
+    /** auto: coins worked out each payday (count: what they'd come to now, a worker); autoCount: the same, whatever's set. */
+    public record LineView(String item, int count, boolean wanted, double value, boolean auto, int autoCount) {
         public static final StreamCodec<ByteBuf, LineView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, LineView::item,
                 ByteBufCodecs.VAR_INT, LineView::count,
                 ByteBufCodecs.BOOL, LineView::wanted,
                 ByteBufCodecs.DOUBLE, LineView::value,
+                ByteBufCodecs.BOOL, LineView::auto,
+                ByteBufCodecs.VAR_INT, LineView::autoCount,
                 LineView::new);
     }
 
@@ -804,12 +807,13 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
         }
     }
 
-    /** A timetable: name ("" for the standard week), its seven days, and the villagers on it. */
-    public record TimetableView(String name, List<DayView> days, List<UUID> members) {
+    /** A timetable: name ("" for the standard week, Week.JOBS and a profession for a job's), its seven days, the villagers on it, and whether a job's hours are its own. */
+    public record TimetableView(String name, List<DayView> days, List<UUID> members, boolean own) {
         public static final StreamCodec<ByteBuf, TimetableView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, TimetableView::name,
                 DayView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::days,
                 UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetableView::members,
+                ByteBufCodecs.BOOL, TimetableView::own,
                 TimetableView::new);
 
         public DayView day(int day) {
@@ -818,13 +822,13 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
     }
 
     /**
-     * Whether the colony has Timekeeping, the standard week, its timetables, the standard day's
+     * Whether the colony has Timekeeping, the standard week and its jobs' weeks, its timetables, the standard day's
      * length in hours, the hours each profession's workplaces can be worked (masks, in
      * Professions.ALL's order), and the day of the week it is.
      */
     public record TimetablesView(boolean unlocked, List<TimetableView> standards, List<TimetableView> list, double dayHours,
                                  List<Integer> windows, int today) {
-        public static final TimetablesView EMPTY = new TimetablesView(false, List.of(new TimetableView("", List.of(), List.of())), List.of(), 8, List.of(), 0);
+        public static final TimetablesView EMPTY = new TimetablesView(false, List.of(new TimetableView("", List.of(), List.of(), false)), List.of(), 8, List.of(), 0);
         public static final StreamCodec<ByteBuf, TimetablesView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, TimetablesView::unlocked,
                 TimetableView.STREAM_CODEC.apply(ByteBufCodecs.list()), TimetablesView::standards,
@@ -860,12 +864,17 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             return dev.concord.sim.Timetables.hours(m & ~(1 << Math.floorMod(t.meal(), 24)));
         }
 
-        /** The timetable this villager keeps: the one listing them, else the standard day. */
-        /** The standard week, and with it (the second, if there is one) as shopkeepers keep it: later in the day. */
+        /** The standard week (standards' first; the rest are the jobs'). */
         public TimetableView standard() {
             return standards.get(0);
         }
 
+        /** The jobs with someone in them, and the hours each keeps. */
+        public List<TimetableView> jobs() {
+            return standards.subList(1, standards.size());
+        }
+
+        /** The timetable this villager keeps: the one listing them, else the standard week. */
         public TimetableView of(UUID villager) {
             for (TimetableView t : list) if (t.members().contains(villager)) return t;
             for (TimetableView t : standards) if (t.members().contains(villager)) return t;
@@ -881,14 +890,22 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
         for (dev.concord.sim.Timetables.Week t : colony.timetables()) {
             List<UUID> members = new ArrayList<>();
             for (VillagerRecord v : all) if (unlocked && v.timetable().equals(t.name())) members.add(v.id());
-            list.add(new TimetableView(t.name(), days(t), members));
+            list.add(new TimetableView(t.name(), days(t), members, false));
         }
         List<TimetableView> standards = new ArrayList<>();
-        dev.concord.sim.Timetables.Week standard = dev.concord.settlement.Shifts.standardOf(colony);
-        standards.add(new TimetableView("", days(standard), List.of()));
-        List<UUID> shop = new ArrayList<>();
-        for (VillagerRecord v : all) if (dev.concord.settlement.Jobs.known(v.settlementId(), v.workplace()) == dev.concord.sim.Professions.SHOPKEEPER) shop.add(v.id());
-        if (!shop.isEmpty()) standards.add(new TimetableView("", days(dev.concord.settlement.Shifts.shopWeek(standard)), shop));
+        standards.add(new TimetableView("", days(dev.concord.settlement.Shifts.standardOf(colony)), List.of(), false));
+        // The jobs somebody has, with those who keep their job's hours (the rest are on a timetable of their own).
+        Map<dev.concord.sim.Professions.Profession, List<UUID>> jobs = new HashMap<>();
+        for (VillagerRecord v : all) {
+            var job = dev.concord.settlement.Jobs.known(v.settlementId(), v.workplace());
+            if (job == null) continue;
+            List<UUID> on = jobs.computeIfAbsent(job, k -> new ArrayList<>());
+            if (!unlocked || colony.timetable(v.timetable()).isEmpty()) on.add(v.id());
+        }
+        for (var job : dev.concord.sim.Professions.ALL) {
+            if (jobs.containsKey(job)) standards.add(new TimetableView(dev.concord.sim.Timetables.Week.JOBS + job.id(),
+                    days(dev.concord.settlement.Shifts.jobWeek(colony, job)), jobs.get(job), dev.concord.settlement.Shifts.ownHours(colony, job)));
+        }
         return new TimetablesView(unlocked, standards, list,
                 ConcordConfig.FATIGUE_BASELINE.get(), List.copyOf(ConcordConfig.windows().values()), dev.concord.settlement.Shifts.today());
     }

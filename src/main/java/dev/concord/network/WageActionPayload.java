@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * Client to server: change a profession's wage basket in a settlement. action is "add" (item),
- * "item" (line index to item), "more" / "less" (line index; big for steps of 8) or "remove" (line index).
+ * "item" (line index to item), "more" / "less" (line index; big for steps of 8) or "remove" (line index);
+ * "basket" / "coin" for what it's paid in, and for coin "auto" or "set" (index: how many).
  */
 public record WageActionPayload(UUID settlement, String profession, String action, String item, int index, boolean big)
         implements CustomPacketPayload {

@@ -74,13 +74,27 @@ public final class Colony {
         return java.util.Optional.ofNullable(standard);
     }
 
-    /** A named timetable; the standard week has no name and isn't one of these. */
+    /** Jobs' own weeks, by profession, where the chief has changed them (Shifts.jobWeek). */
+    private final java.util.Map<String, dev.concord.sim.Timetables.Week> jobWeeks = new java.util.TreeMap<>();
+
+    /** The week a profession's been given, or null. */
+    public dev.concord.sim.Timetables.Week jobWeek(String profession) {
+        return jobWeeks.get(profession);
+    }
+
+    /** A named timetable; the standard week has no name and isn't one of these, nor are the jobs' own. */
     public java.util.Optional<dev.concord.sim.Timetables.Week> timetable(String name) {
         return timetables.stream().filter(t -> t.name().equals(name)).findFirst();
     }
 
     /** Adds or replaces (by name) a timetable. */
     void putTimetable(dev.concord.sim.Timetables.Week t) {
+        if (t.name().startsWith(dev.concord.sim.Timetables.Week.JOBS)) {
+            var job = dev.concord.sim.Timetables.Week.job(t.name());
+            // With no job hours in it, whoever has the job would lose it for following its week, and get it back for not.
+            if (job != null && t.hasJob()) jobWeeks.put(job.id(), t);
+            return;
+        }
         if (t.name().isEmpty()) { // the standard week
             standard = t;
             return;
@@ -99,6 +113,9 @@ public final class Colony {
             boolean was = standard != null;
             standard = null;
             return was;
+        }
+        if (name.startsWith(dev.concord.sim.Timetables.Week.JOBS)) {
+            return jobWeeks.remove(name.substring(dev.concord.sim.Timetables.Week.JOBS.length())) != null;
         }
         return timetables.removeIf(t -> t.name().equals(name));
     }
@@ -134,6 +151,9 @@ public final class Colony {
         for (dev.concord.sim.Timetables.Week w : timetables) tt.add(saveWeek(w));
         tag.put("timetables", tt);
         if (standard != null) tag.put("standard", saveWeek(standard));
+        ListTag jw = new ListTag();
+        for (dev.concord.sim.Timetables.Week w : jobWeeks.values()) jw.add(saveWeek(w));
+        tag.put("jobWeeks", jw);
         ListTag ev = new ListTag();
         for (Event e : events) {
             CompoundTag t = new CompoundTag();
@@ -208,6 +228,7 @@ public final class Colony {
             c.timetables.add(loadWeek((CompoundTag) t));
         }
         if (tag.contains("standard")) c.standard = loadWeek(tag.getCompound("standard"));
+        for (Tag t : tag.getList("jobWeeks", Tag.TAG_COMPOUND)) c.putTimetable(loadWeek((CompoundTag) t));
         for (Tag t : tag.getList("surveys", Tag.TAG_COMPOUND)) {
             CompoundTag s = (CompoundTag) t;
             java.util.Map<String, Double> minerals = new java.util.TreeMap<>();

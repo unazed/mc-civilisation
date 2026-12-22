@@ -37,6 +37,21 @@ public interface Payroll<V> {
     /** A profession's wage basket. */
     List<PayModule.Line> wages(String profession);
 
+    /** The same for one villager, by what they're owed (a wage that tops their meals up). */
+    default List<PayModule.Line> wages(V v, String profession, PayModule.Owed owed) {
+        return wages(profession);
+    }
+
+    /** Whether an item's shared out by what each is owed when there isn't enough (else it's first come, first served). */
+    default boolean shared(String item) {
+        return false;
+    }
+
+    /** How many there are of an item that's shared out. */
+    default long available(String item) {
+        return 0;
+    }
+
     /** Takes up to count of an item from the stockpiles for a wage: how many came out, or -1 for an item that doesn't exist. */
     int take(String item, int count);
 

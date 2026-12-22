@@ -70,6 +70,14 @@ public final class Timetables {
 
     /** A week: a name and its seven days (each carrying the week's name). */
     public record Week(String name, List<Timetable> days) {
+        /** What a job's own week is named: this and its profession's id. */
+        public static final String JOBS = "job:";
+
+        /** The profession whose own week goes by this name, or null. */
+        public static Professions.Profession job(String name) {
+            return name.startsWith(JOBS) ? Professions.byId(name.substring(JOBS.length())) : null;
+        }
+
         public Week {
             if (days.size() != DAYS) throw new IllegalArgumentException("a week has " + DAYS + " days");
             days = List.copyOf(days);

@@ -1134,9 +1134,25 @@ public final class Economy {
             return skilled(v, false);
         }
 
-        public List<PayModule.Line> wages(String profession) {
+        @Override
+        public List<PayModule.Line> wages(VillagerRecord v, String profession, PayModule.Owed owed) {
             Integer coins = se.coinWages.get(profession);
-            if (coins != null) return List.of(new PayModule.Line(Mint.COPPER, coins));
+            if (coins == null) return wages(profession);
+            int n = coins == Wages.AUTO ? Wages.auto(level, ce, owed) : coins;
+            return n > 0 ? List.of(new PayModule.Line(Mint.COPPER, n)) : List.of();
+        }
+
+        @Override
+        public boolean shared(String item) {
+            return Mint.coin(item);
+        }
+
+        @Override
+        public long available(String item) {
+            return Purses.held(s, stockpiles);
+        }
+
+        public List<PayModule.Line> wages(String profession) {
             List<PayModule.Line> out = new ArrayList<>();
             for (EconomyData.WageLine l : se.wages.getOrDefault(profession, List.of())) out.add(new PayModule.Line(l.item(), l.count()));
             return out;
