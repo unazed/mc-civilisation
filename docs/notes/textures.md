@@ -391,14 +391,17 @@ changed into `src/main/resources/assets/concord/textures`.
 - `tools/textures/soil_probe.py`: the soil probe's icon, a moisture meter held like a tool: a brass-rimmed
   dial at the top right, its needle in the blue (wet) arc, and a pointed steel rod down to the bottom
   left with soil on its tip. A pixel map; the rim is shaded by its angle to the light.
-- `tools/textures/tools.py`: the villagers' copper work tools' icons (`copper_pick`, `copper_felling_axe`,
-  `copper_hoe`), held as vanilla's tools are (`item/handheld`, by hand). One oak haft (blocks.py's WOOD) drawn by
-  rule, 2 px wide in a dark outline, darker at the grip; each head a pixel map laid over it in pipes.py's copper
-  (the ingot's) with a dark edge and a pale highlight, lit from the top left. The pick is a miner's double-pointed
-  pick, a heavy bar bent round the haft's end; the axe a chunky head across the haft's end, a deep
-  bearded bit to the upper left and a short poll to the lower right, the haft's tip showing past it; the hoe a
-  bar across the haft's end and a short blade turned down at a right angle. `check()` asserts nothing is green. The sheet `_tools.png` has each at 8x on a slot's grey
-  and at 2x and 1x on light and dark grounds.
+- `tools/textures/tools.py`: the copper tools' icons (`copper_pick`, `copper_felling_axe`, `copper_hoe`: the
+  Copper Pickaxe, Axe and Hoe), held as vanilla's tools are (`item/handheld`, by hand) and drawn to vanilla's
+  proportions so they sit in a row with its tools: columns 2 to 14, the haft a 3 px diagonal from the bottom left
+  in the tones of vanilla's stick (measured; not blocks.py's oak), drawn by rule. Each head is a pixel map laid
+  over it in pipes.py's copper (the ingot's), the size of vanilla's, with a 1 px outline (paler on the lit side,
+  dark on the far side) and a pale highlight, lit from the top left: the pick a thin arc over the haft's end, the
+  axe an ordinary axe (the blade to the upper left, a short poll to the lower right), the hoe a narrow blade out
+  to the upper left. `check()` asserts nothing is green and each keeps vanilla's footprint. Given a second
+  folder of vanilla's item textures (unpacked from the resources jar in `build/moddev/artifacts`, outside the
+  repo), the sheet `_tools.png` puts each between vanilla's stone and iron one at 8x, and all nine in inventory
+  rows at 2x on three grounds and at 1x.
 - `tools/textures/solar_still.py`: the solar still and the salt, with the still's model, blockstate and both
   item models (written by the script into a folder that mirrors `assets/concord`, so copy them too).
   - The still is a basin still, the block's footprint and 10 px tall, with no facing: a pan of oak boards
