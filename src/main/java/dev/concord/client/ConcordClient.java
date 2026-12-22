@@ -86,6 +86,7 @@ public final class ConcordClient {
             e.register(WheelRenderer.SPOKE);
             e.register(WindmillRenderer.SAIL);
         });
+        modBus.addListener(CoinModel::bake);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(WorldOverlay::onRenderLevel);
@@ -118,6 +119,7 @@ public final class ConcordClient {
         event.register(ConcordRegistry.WASHING_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.FORGE_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.ANVIL_MENU.get(), MachineScreen::new);
+        event.register(ConcordRegistry.COINING_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.FIREBOX_MENU.get(), MachineScreen::new);
     }
 

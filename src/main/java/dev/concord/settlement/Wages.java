@@ -65,7 +65,7 @@ public final class Wages {
             }
             out.add(new ProfessionView(prof, workers, going, offered, workers > 0 ? pay : -1, lines));
         }
-        List<String> options = stock.entrySet().stream().filter(e -> e.getValue() > 0).map(Map.Entry::getKey).sorted().toList();
+        List<String> options = stock.entrySet().stream().filter(e -> e.getValue() > 0 && !e.getKey().equals(Mint.COPPER)).map(Map.Entry::getKey).sorted().toList();
         return new WagesView(out, options);
     }
 

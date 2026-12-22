@@ -277,6 +277,34 @@ public final class WorkshopTests {
     }
 
     /**
+     * A coining bench in the workshop and a billet stocked, on a settlement that's designed its coin: the coins are
+     * struck by hand with its name and face, hauled to the stockpile with them, and counted in its treasury.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_coins", timeoutTicks = 6200)
+    public static void aWorkshopStrikesItsSettlementsCoin(GameTestHelper helper) {
+        Shop w = shop(helper, true, "shop coins, body", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        var s = y.data.claimOwner(y.dim, net.minecraft.world.level.ChunkPos.asLong(y.abs(SHOP))).orElseThrow();
+        var se = dev.concord.data.EconomyData.get(y.level.getServer()).settlement(s.id());
+        se.coinName = "Test Penny";
+        se.coinFace = dev.concord.sim.coin.CoinFace.set(dev.concord.sim.coin.CoinFace.BLANK, 4, 4, dev.concord.sim.coin.CoinFace.RAISED, true);
+        var want = new dev.concord.item.Coin(s.id(), se.coinName, se.coinFace);
+        helper.setBlock(QUERN, ConcordRegistry.COINING_BENCH.get());
+        Workshops.changed();
+        y.stock(ConcordRegistry.COPPER_BILLET.get(), 1);
+        y.run(until("struck and stocked", 6000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            long marked = dev.concord.settlement.Stockpile.of(y.level, y.data, s).stream().flatMap(sp -> sp.view().entries().stream())
+                    .filter(c -> want.equals(c.item().get(ConcordRegistry.COIN.get()))).mapToLong(dev.concord.network.StockpileViewPayload.Entry::count).sum();
+            return marked == 20 && dev.concord.settlement.Economy.treasury(y.level, y.data, s) == 20 ? null : "stocked " + marked + " of its coins, treasury "
+                    + dev.concord.settlement.Economy.treasury(y.level, y.data, s) + ", bench " + dev.concord.structure.Machine.at(y.level, y.abs(QUERN)).holds()
+                    + ", status " + Workshops.status(w.v().id());
+        }));
+    }
+
+    /**
      * Two anvils on one recipe, the lines the chief's: one picked another recipe leaves the first as it
      * was, in a group of its own with the line it still takes, and rejoins when it's picked back.
      */

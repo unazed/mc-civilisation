@@ -168,6 +168,9 @@ public final class EconomyData extends SavedData {
         public long hourIndex = Long.MIN_VALUE, day = -1;
         /** Not saved: labour-hours and standard meals of today's meal draws, for the value of a meal. */
         public double mealValue, mealMeals;
+        /** Its coin: the name given it ("": by its metal), what's struck on it (sim/coin/CoinFace), and how many were struck today. */
+        public String coinName = "", coinFace = dev.concord.sim.coin.CoinFace.BLANK;
+        public long struck;
         /** Births: day closes in a row with enough food, and the cover at the first of them (NaN: none). */
         public int birthStreak;
         public double birthFirst = Double.NaN;
@@ -367,6 +370,9 @@ public final class EconomyData extends SavedData {
             t.putLong("day", s.day);
             t.putDouble("walkMean", s.walking.mean());
             t.putDouble("walkSd", s.walking.sd());
+            if (!s.coinName.isEmpty()) t.putString("coinName", s.coinName);
+            if (!s.coinFace.equals(dev.concord.sim.coin.CoinFace.BLANK)) t.putString("coinFace", s.coinFace);
+            if (s.struck > 0) t.putLong("struck", s.struck);
             if (s.birthStreak > 0) {
                 t.putInt("birthStreak", s.birthStreak);
                 t.putDouble("birthFirst", s.birthFirst);
@@ -488,6 +494,9 @@ public final class EconomyData extends SavedData {
             s.hourIndex = t.contains("hour") ? t.getLong("hour") : Long.MIN_VALUE;
             s.day = t.contains("day") ? t.getLong("day") : -1;
             if (t.contains("walkMean")) s.walking = new dev.concord.sim.econ.TravelModule.Walking(t.getDouble("walkMean"), t.getDouble("walkSd"));
+            s.coinName = t.getString("coinName");
+            s.coinFace = dev.concord.sim.coin.CoinFace.clean(t.getString("coinFace"));
+            s.struck = t.getLong("struck");
             s.birthStreak = t.getInt("birthStreak");
             s.birthFirst = t.contains("birthFirst") ? t.getDouble("birthFirst") : Double.NaN;
             d.settlements.put(UUID.fromString(k), s);

@@ -14,22 +14,47 @@ import java.util.function.Supplier;
 
 import static dev.concord.client.admin.Admin.*;
 
-/** A settlement's economy, in tabs: its wages, and its goods' prices over time. */
+/** A settlement's economy, in tabs: its coin (once Coinage is researched), its wages, and its goods' prices over time. */
 public final class EconomyPage implements Page {
     private final Supplier<AdminSnapshotPayload> data;
     private final UUID id;
-    private final List<Page> pages;
-    private final Tabs tabs = new Tabs("admin:economy", List.of(Component.translatable("concord.screen.admin.economy.wages"),
-            Component.translatable("concord.screen.admin.economy.prices")));
+    private final Page currency, wages, prices;
+    /** The strip without a coin and with one: kept apart, so neither remembers the other's place. */
+    private final Tabs before = new Tabs("admin:economy", List.of(label("wages"), label("prices"))),
+            after = new Tabs("admin:economy:coin", List.of(label("currency"), label("wages"), label("prices")));
 
     public EconomyPage(Supplier<AdminSnapshotPayload> data, UUID id) {
         this.data = data;
         this.id = id;
-        pages = List.of(new WagesPage(data, id), new PricesPage(data, id));
+        currency = new CurrencyPage(data, id);
+        wages = new WagesPage(data, id);
+        prices = new PricesPage(data, id);
+    }
+
+    private static Component label(String tab) {
+        return Component.translatable("concord.screen.admin.economy." + tab);
+    }
+
+    private boolean coined() {
+        return settlement(data, id).map(s -> s.stats().currency().on()).orElse(false);
+    }
+
+    private Tabs tabs() {
+        return coined() ? after : before;
     }
 
     private Page open() {
-        return pages.get(tabs.open());
+        return (coined() ? List.of(currency, wages, prices) : List.of(wages, prices)).get(tabs().open());
+    }
+
+    @Override
+    public void init(UiContext ui, Rect a) {
+        open().init(ui, inner(a));
+    }
+
+    @Override
+    public String widgetKey() {
+        return coined() + ":" + tabs().open() + ":" + open().widgetKey();
     }
 
     private static Rect strip(Rect a) {
@@ -43,13 +68,17 @@ public final class EconomyPage implements Page {
     @Override
     public void render(GuiGraphics g, UiContext ui, Rect a) {
         settlement(data, id).ifPresent(s -> g.drawString(ui.font(), name(s), a.x(), a.y(), GOLD));
-        tabs.render(g, ui, strip(a));
+        tabs().render(g, ui, strip(a));
         open().render(g, ui, inner(a));
     }
 
     @Override
     public boolean click(UiContext ui, Rect a, double x, double y, int button) {
-        return tabs.click(ui, strip(a), x, y) || open().click(ui, inner(a), x, y, button);
+        if (tabs().click(ui, strip(a), x, y)) {
+            ui.rebuild();
+            return true;
+        }
+        return open().click(ui, inner(a), x, y, button);
     }
 
     @Override

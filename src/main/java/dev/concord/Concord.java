@@ -97,6 +97,7 @@ public final class Concord {
             event.accept(ConcordRegistry.OVEN_ITEM);
             event.accept(ConcordRegistry.FORGE_ITEM);
             event.accept(ConcordRegistry.SMITHS_ANVIL_ITEM);
+            event.accept(ConcordRegistry.COINING_BENCH_ITEM);
             event.accept(ConcordRegistry.FIREBOX_ITEM);
             event.accept(ConcordRegistry.STAMP_BATTERY_ITEM);
             event.accept(ConcordRegistry.WASHING_TABLE_ITEM);

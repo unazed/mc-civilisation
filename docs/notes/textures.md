@@ -740,3 +740,7 @@ one end going gradually hotter). Only what vanilla has nothing like gets a look 
 
 No block wears a vanilla texture as a placeholder now. Farmland's in-between looks are
 vanilla's own texture tinted (farming.md).
+
+- `coin.py`: the copper coin at its three levels (flat, raised, cut), which `client/CoinModel` puts a design together from;
+  another metal is a line in its `METALS`. `coining.py`: the coining bench, three looks; C (the guide frame) is the one in
+  the game.

@@ -150,6 +150,14 @@ public final class ConcordNetwork {
                     }
                 }));
 
+        registrar.playToServer(CoinDesignPayload.TYPE, CoinDesignPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer player) {
+                        dev.concord.settlement.Mint.design(player, payload);
+                        PacketDistributor.sendToPlayer(player, AdminSnapshotPayload.forPlayer(player));
+                    }
+                }));
+
         registrar.playToServer(MarketRequestPayload.TYPE, MarketRequestPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     if (ctx.player() instanceof ServerPlayer player) {

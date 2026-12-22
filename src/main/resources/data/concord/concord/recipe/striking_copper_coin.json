@@ -1,0 +1,19 @@
+{
+  "machine": "concord:coining_bench",
+  "inputs": [
+    {
+      "item": "concord:copper_billet",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "concord:copper_coin",
+      "count": 20
+    }
+  ],
+  "effort": {
+    "kind": "worker",
+    "amount": 0.2
+  }
+}

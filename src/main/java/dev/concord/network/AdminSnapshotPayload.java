@@ -436,6 +436,19 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 WagesView::new);
     }
 
+    /** A settlement's coin, once Coinage is researched (on): its name and face, the hours one takes, how many are in the stockpiles and were struck today. */
+    public record CurrencyView(boolean on, String name, String face, double made, long treasury, long struck) {
+        public static final CurrencyView NONE = new CurrencyView(false, "", dev.concord.sim.coin.CoinFace.BLANK, 0, 0, 0);
+        public static final StreamCodec<ByteBuf, CurrencyView> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, CurrencyView::on,
+                ByteBufCodecs.STRING_UTF8, CurrencyView::name,
+                ByteBufCodecs.STRING_UTF8, CurrencyView::face,
+                ByteBufCodecs.DOUBLE, CurrencyView::made,
+                ByteBufCodecs.VAR_LONG, CurrencyView::treasury,
+                ByteBufCodecs.VAR_LONG, CurrencyView::struck,
+                CurrencyView::new);
+    }
+
     /** Births: whether they're on, the streak of day closes with enough food, and the rules' cover and streak. */
     public record BirthsView(boolean enabled, int streak, double coverDays, int streakDays) {
         public static final BirthsView OFF = new BirthsView(false, 0, 0, 0);
@@ -458,7 +471,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 Larder::new);
     }
 
-    public record Stats(Beds beds, Larder larder, WagesView wages, BirthsView births) {
+    public record Stats(Beds beds, Larder larder, WagesView wages, BirthsView births, CurrencyView currency) {
         public double food() {
             return larder.food();
         }
@@ -480,6 +493,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 Larder.STREAM_CODEC, Stats::larder,
                 WagesView.STREAM_CODEC, Stats::wages,
                 BirthsView.STREAM_CODEC, Stats::births,
+                CurrencyView.STREAM_CODEC, Stats::currency,
                 Stats::new);
     }
 
@@ -926,6 +940,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             double food = loaded ? Meals.foodServings(level, data, s) : s.foodBalance() / ConcordConfig.MEAL_POINTS.get();
             double need = loaded ? dev.concord.settlement.Economy.mealsPerDay(level, data, s) : 0;
             WagesView wages = loaded && detail.contains(AdminPages.Section.WAGES) ? dev.concord.settlement.Wages.view(level, data, s) : WagesView.EMPTY;
+            CurrencyView currency = loaded && detail.contains(AdminPages.Section.WAGES) ? dev.concord.settlement.Mint.view(level, data, s) : CurrencyView.NONE;
             int stockpiles = loaded ? dev.concord.settlement.Stockpile.places(level, data, s).size() : 0;
             double water = !loaded || dev.concord.settlement.Water.tanks(level, data, s).isEmpty() ? -1 : dev.concord.settlement.Water.onHand(level, data, s);
             List<WorkplaceView> jobs = loaded ? dev.concord.settlement.Jobs.view(level, data, s) : List.of();
@@ -1001,7 +1016,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             BirthsView births = dev.concord.settlement.Births.view(player.server, s);
             Summary summary = new Summary(s.id(), s.name(), s.townHall(), s.capital(), s.chunkCount(), s.enclosed());
             List<LinkView> links = structures ? dev.concord.settlement.Logistics.view(level, data, s) : List.of();
-            list.add(new SettlementView(summary, new Stats(beds, new Larder(food, stockpiles, need, water), wages, births), policies, villagers, jobs,
+            list.add(new SettlementView(summary, new Stats(beds, new Larder(food, stockpiles, need, water), wages, births, currency), policies, villagers, jobs,
                     new Structures(buildings, links, dev.concord.settlement.Logistics.unlocked(data, s),
                             structures ? dev.concord.settlement.Logistics.exports(level, data, s) : List.of(),
                             structures ? dev.concord.settlement.Logistics.nodes(level, data, s) : List.of(),

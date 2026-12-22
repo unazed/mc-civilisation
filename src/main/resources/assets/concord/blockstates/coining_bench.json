@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/coining_bench"
+    },
+    "facing=east": {
+      "model": "concord:block/coining_bench",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/coining_bench",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "concord:block/coining_bench",
+      "y": 270
+    }
+  }
+}

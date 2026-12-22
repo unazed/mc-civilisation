@@ -63,6 +63,11 @@ public final class ConcordRegistry {
             COMPONENTS.registerComponentType("mark_draft",
                     b -> b.persistent(BOX_CODEC.listOf()).networkSynchronized(MarksPayload.BOX_CODEC.apply(ByteBufCodecs.list())));
 
+    /** A coin's settlement, name and face. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.concord.item.Coin>> COIN =
+            COMPONENTS.registerComponentType("coin",
+                    b -> b.persistent(dev.concord.item.Coin.CODEC).networkSynchronized(dev.concord.item.Coin.STREAM_CODEC));
+
     // ---- blocks ----
 
     public static final DeferredBlock<TownHallBlock> TOWN_HALL = BLOCKS.register("town_hall",
@@ -557,6 +562,14 @@ public final class ConcordRegistry {
                     .requiresCorrectToolForDrops()
                     .noOcclusion()));
 
+    /** A coining bench: billets struck into coins by hand. */
+    public static final DeferredBlock<dev.concord.block.CoiningBenchBlock> COINING_BENCH = BLOCKS.register("coining_bench",
+            () -> new dev.concord.block.CoiningBenchBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()));
+
     public static final DeferredBlock<dev.concord.block.OvenBlock> OVEN = BLOCKS.register("oven",
             () -> new dev.concord.block.OvenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
@@ -641,6 +654,8 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> OVEN_ITEM = ITEMS.registerSimpleBlockItem("oven", OVEN);
     public static final DeferredItem<BlockItem> FORGE_ITEM = ITEMS.registerSimpleBlockItem("forge", FORGE);
     public static final DeferredItem<BlockItem> SMITHS_ANVIL_ITEM = ITEMS.registerSimpleBlockItem("smiths_anvil", SMITHS_ANVIL);
+    public static final DeferredItem<BlockItem> COINING_BENCH_ITEM = ITEMS.registerSimpleBlockItem("coining_bench", COINING_BENCH);
+    public static final DeferredItem<dev.concord.item.CoinItem> COPPER_COIN = ITEMS.register("copper_coin", () -> new dev.concord.item.CoinItem(new Item.Properties()));
     /** Copper brought to a working heat on a forge, for the anvil. */
     public static final DeferredItem<Item> COPPER_BILLET = ITEMS.register("copper_billet", () -> new Item(new Item.Properties()));
     /** Tin, and bronze (copper with an eighth of tin: sim/Alloys), tapped from a shaft furnace charged with both ores; bronze at a working heat. */
@@ -848,6 +863,8 @@ public final class ConcordRegistry {
                         out.accept(OVEN_ITEM);
                         out.accept(FORGE_ITEM);
                         out.accept(SMITHS_ANVIL_ITEM);
+                        out.accept(COINING_BENCH_ITEM);
+                        out.accept(COPPER_COIN);
                         out.accept(COPPER_BILLET);
                         out.accept(TIN_INGOT);
                         out.accept(BRONZE_INGOT);
@@ -1007,6 +1024,8 @@ public final class ConcordRegistry {
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.FORGE, id, inv, extra)));
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> ANVIL_MENU = MENUS.register("smiths_anvil",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.ANVIL, id, inv, extra)));
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> COINING_MENU = MENUS.register("coining_bench",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.COINING, id, inv, extra)));
 
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> WASHING_MENU = MENUS.register("washing_table",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.WASHING, id, inv, extra)));
@@ -1096,6 +1115,10 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.SmithsAnvilBlockEntity>> SMITHS_ANVIL_ENTITY =
             BLOCK_ENTITIES.register("smiths_anvil", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.SmithsAnvilBlockEntity::new, SMITHS_ANVIL.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.CoiningBenchBlockEntity>> COINING_BENCH_ENTITY =
+            BLOCK_ENTITIES.register("coining_bench", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.CoiningBenchBlockEntity::new, COINING_BENCH.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.KneadingTroughBlockEntity>> KNEADING_TROUGH_ENTITY =

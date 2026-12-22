@@ -34,7 +34,7 @@ import java.util.function.Predicate;
  */
 public class MachineMenu extends AbstractContainerMenu {
     /** A quern, an oven or a stamp battery (one in, one out), or a firebox (fuel in, ash out, beside its readings). */
-    public enum Kind { QUERN, TROUGH, OVEN, STAMPS, FIREBOX, WASHING, FORGE, ANVIL }
+    public enum Kind { QUERN, TROUGH, OVEN, STAMPS, FIREBOX, WASHING, FORGE, ANVIL, COINING }
 
     /**
      * Where a machine's middle row sits (an oven's flour and fuel either side of it), and the
@@ -109,6 +109,7 @@ public class MachineMenu extends AbstractContainerMenu {
             case FIREBOX -> ConcordRegistry.FIREBOX_MENU.get();
             case FORGE -> ConcordRegistry.FORGE_MENU.get();
             case ANVIL -> ConcordRegistry.ANVIL_MENU.get();
+            case COINING -> ConcordRegistry.COINING_MENU.get();
         };
     }
 
@@ -122,7 +123,7 @@ public class MachineMenu extends AbstractContainerMenu {
 
     /** Whether a kind's input slot takes what its recipes say (sent with the menu) rather than one fixed item. */
     private static boolean listed(Kind kind) {
-        return kind == Kind.STAMPS || kind == Kind.WASHING || kind == Kind.FORGE || kind == Kind.ANVIL;
+        return kind == Kind.STAMPS || kind == Kind.WASHING || kind == Kind.FORGE || kind == Kind.ANVIL || kind == Kind.COINING;
     }
 
     /** What came with the menu: the items its input takes (an anvil's as "slot>item"), and for an anvil the kinds it can make ("r>kind|item", in the order its buttons pick them). */
@@ -151,7 +152,7 @@ public class MachineMenu extends AbstractContainerMenu {
         this.viewer = inventory.player;
         this.takes = takes;
         switch (kind) {
-            case FORGE -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> takes.contains(id(st))));
+            case FORGE, COINING -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> takes.contains(id(st))));
             case ANVIL -> {
                 addSlot(new MachineSlot(slots, 0, 56, middle(kind) - 9, st -> takes.contains("0>" + id(st))));
                 addSlot(new MachineSlot(slots, 1, 56, middle(kind) + 9, st -> takes.contains("1>" + id(st))));
@@ -160,7 +161,7 @@ public class MachineMenu extends AbstractContainerMenu {
             }
         }
         switch (kind) {
-            case FORGE, ANVIL -> {
+            case FORGE, ANVIL, COINING -> {
             }
             case QUERN -> addSlot(new MachineSlot(slots, 0, 56, middle(kind), st -> st.is(Items.WHEAT)));
             case STAMPS, WASHING -> addSlot(new MachineSlot(slots, 0, 56, middle(kind),
@@ -216,7 +217,8 @@ public class MachineMenu extends AbstractContainerMenu {
         List<String> takes = kind == Kind.STAMPS ? dev.concord.block.ShaftMachineBlockEntity.takes(dev.concord.block.StampBatteryBlock.MACHINE)
                 : kind == Kind.WASHING ? dev.concord.block.WashingTableBlockEntity.takes()
                 : kind == Kind.FORGE ? dev.concord.block.ForgeBlockEntity.takes()
-                : kind == Kind.ANVIL ? dev.concord.block.SmithsAnvilBlockEntity.listed() : List.of();
+                : kind == Kind.ANVIL ? dev.concord.block.SmithsAnvilBlockEntity.listed()
+                : kind == Kind.COINING ? dev.concord.block.CoiningBenchBlockEntity.takes() : List.of();
         player.openMenu(new SimpleMenuProvider(
                         (id, inventory, p) -> new MachineMenu(kind, id, inventory, pos, locked, machine.slots(), machine.data(), machine, takes),
                         machine.getBlockState().getBlock().getName()),

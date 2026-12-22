@@ -130,7 +130,17 @@ back to the treasury; the mint keeps two days' wages. What it showed:
 - The market's demand counts what's taken, not what's wanted, so an empty shelf looks less scarce than it is.
 - Wages reckoned by the coin's cost recover from a month's overspending; wages that follow prices spiral.
 
-## Currency (the plan, agreed 2026-12-22; nothing of it built but the experiment above)
+## Currency (agreed 2026-12-22): the first step built, the rest the plan
+
+Built (`settlement/Mint`): the **Coinage** tech (after Smelting) unlocks the coining bench (workshops.md), which strikes a
+copper billet into 20 copper coins. A coin carries (`item/Coin`, a data component) its settlement, and its name and face as
+they were when it was struck. The design is the settlement's (`SettlementEcon.coinName`, `coinFace`), made in
+`client/CoinDesignScreen` from the Currency tab: a level a pixel (raised, flat, cut: `sim/coin/CoinFace`), drawn by
+`client/CoinModel` from the metal's own textures. A new design is for coins struck from then on, and doesn't stack with the
+old; never designed, it's a plain Copper Coin. On no claim a bench strikes coins that are nobody's. The treasury is a
+settlement's own coins in its stockpiles (`Economy.treasury`, counted with the stock). The Currency tab shows once Coinage
+is researched: the hours in a coin, treasury, struck today. Nobody's paid in coin yet, and a wage basket can't hold any
+(`Wages.view`): the plan from here:
 
 In order: wage baskets as now → a mint → a market, which the mint unlocks → trade between settlements. Coin is
 optional: a village with neither keeps its baskets.

@@ -664,7 +664,7 @@ public final class Economy {
     // ---- stock, demand, value ----
 
     /** Stockpile contents per settlement, re-scanned at most every STOCK_TTL ticks and nudged by known draws and harvests in between. */
-    private record StockCache(long at, Map<String, Long> counts) {
+    private record StockCache(long at, Map<String, Long> counts, long coins) {
     }
 
     private static final Map<UUID, StockCache> STOCK = new HashMap<>();
@@ -676,11 +676,21 @@ public final class Economy {
         StockCache c = STOCK.get(s.id());
         if (c != null && now >= c.at() && now - c.at() < STOCK_TTL) return c.counts();
         Map<String, Long> out = new HashMap<>();
+        long coins = 0;
         for (Stockpile sp : Stockpile.of(level, data, s)) {
-            for (StockpileViewPayload.Entry e : sp.view().entries()) out.merge(id(e.item()), e.count(), Long::sum);
+            for (StockpileViewPayload.Entry e : sp.view().entries()) {
+                out.merge(id(e.item()), e.count(), Long::sum);
+                if (Mint.own(s, e.item())) coins += e.count();
+            }
         }
-        STOCK.put(s.id(), new StockCache(now, out));
+        STOCK.put(s.id(), new StockCache(now, out, coins));
         return out;
+    }
+
+    /** How many of the settlement's own coins its stockpiles hold (as {@link #stock}: cached with it). */
+    public static long treasury(ServerLevel level, ConcordData data, Settlement s) {
+        stock(level, data, s);
+        return STOCK.get(s.id()).coins();
     }
 
     private static final Map<UUID, StockCache> PANTRY = new HashMap<>();
@@ -698,7 +708,7 @@ public final class Economy {
         for (Stockpile sp : Logistics.sources(level, data, s, s.townHall())) {
             for (StockpileViewPayload.Entry e : sp.view().entries()) out.merge(id(e.item()), e.count(), Long::sum);
         }
-        PANTRY.put(s.id(), new StockCache(now, out));
+        PANTRY.put(s.id(), new StockCache(now, out, 0));
         return out;
     }
 
@@ -929,6 +939,7 @@ public final class Economy {
             Births.close(level, data, eco, s, se);
         }
         se.today.clear();
+        se.struck = 0;
         se.mealValue = 0;
         se.mealMeals = 0;
     }

@@ -76,6 +76,10 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   the right of the frame a slim panel of a square a kind, the one it's on lit; not there in a
   workshop. The kinds go with the menu as the stamp battery's inputs do). Game test:
   `WorkshopTests.aWorkshopForgesACopperPickaxe`.
+- The coining bench (`CoiningBenchBlockEntity`, 2026-12-22, after Coinage): a hand machine (trains smithing), a copper billet
+  to 20 copper coins in 0.2 h (`striking_copper_coin.json`), each stamped with the settlement's design (economy.md,
+  Currency). Its output slot holds one issue: with coins of an older design on it, it waits for them to be taken. Kind
+  `COINING` of `MachineScreen`. Game test: `WorkshopTests.aWorkshopStrikesItsSettlementsCoin`.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
   things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.
