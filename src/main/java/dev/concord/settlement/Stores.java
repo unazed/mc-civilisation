@@ -26,7 +26,8 @@ import java.util.function.Predicate;
  * ({@link KindRules#stores}). An out store is where its workers put what they've made instead of
  * walking each load to a stockpile; they cart it on a load at a time once it holds a load, and one
  * more as they leave work (settlement/WorkPlan: the same for every job). A workshop's is where it
- * keeps materials too ({@link Freight#uses}): those stay, and are fetched before any stockpile's. What's in a store isn't the
+ * keeps materials too: those stay, and are fetched before any stockpile's; and it has every storage
+ * block in its room without marking ({@link WorkshopStores}). What's in a store isn't the
  * settlement's stock until it's carted. Nothing here is a screen: a store is an ordinary container.
  */
 public final class Stores {
@@ -53,6 +54,7 @@ public final class Stores {
 
     /** A structure's out stores that still hold items and are loaded, in position order. */
     public static List<BlockPos> out(ServerLevel level, ConcordData data, BlockPos controller) {
+        if (Workshops.isWorkshop(level, controller)) return WorkshopStores.of(level, data, controller).stream().filter(p -> container(level, p)).toList();
         Map<Long, String> marked = data.stores(SettlementService.dimensionId(level), controller);
         if (marked.isEmpty()) return List.of();
         List<BlockPos> out = new ArrayList<>();
@@ -91,21 +93,38 @@ public final class Stores {
     /** What a structure's stores hold together, by item id. */
     public static Map<String, Long> contents(ServerLevel level, ConcordData data, BlockPos controller) {
         Map<String, Long> out = new HashMap<>();
-        for (BlockPos store : out(level, data, controller)) {
-            IItemHandler h = open(level, store);
-            for (int i = 0; i < h.getSlots(); i++) {
-                ItemStack in = h.getStackInSlot(i);
-                if (!in.isEmpty()) out.merge(Planting.id(in.getItem()), (long) in.getCount(), Long::sum);
-            }
+        for (BlockPos store : out(level, data, controller)) contents(level, store).forEach((item, n) -> out.merge(item, n, Long::sum));
+        return out;
+    }
+
+    /** What one store holds, by item id. */
+    public static Map<String, Long> contents(Level level, BlockPos store) {
+        Map<String, Long> out = new HashMap<>();
+        IItemHandler h = open(level, store);
+        if (h != null) for (int i = 0; i < h.getSlots(); i++) {
+            ItemStack in = h.getStackInSlot(i);
+            if (!in.isEmpty()) out.merge(Planting.id(in.getItem()), (long) in.getCount(), Long::sum);
         }
         return out;
     }
 
-    /** What in a structure's stores is carted on: all but what it uses itself. */
-    public static Predicate<ItemStack> going(ServerLevel level, ConcordData data, BlockPos controller) {
+    /** What in one of a structure's stores is carted on: all but what's kept there for its own use. */
+    public static Predicate<ItemStack> going(ServerLevel level, ConcordData data, BlockPos controller, BlockPos store) {
+        boolean shop = Workshops.isWorkshop(level, controller);
         Freight freight = Freight.at(level, controller);
         Map<String, Boolean> asked = new HashMap<>();
-        return in -> !asked.computeIfAbsent(Planting.id(in.getItem()), id -> freight.uses(level, data, controller, id));
+        return in -> !asked.computeIfAbsent(Planting.id(in.getItem()), id -> shop ? WorkshopStores.keeps(level, data, controller, store, id)
+                : freight.uses(level, data, controller, id));
+    }
+
+    /** The stores something of a structure's may be put in, the best first. */
+    public static List<BlockPos> into(ServerLevel level, ConcordData data, BlockPos controller, String item) {
+        return Workshops.isWorkshop(level, controller) ? WorkshopStores.into(level, data, controller, item) : out(level, data, controller);
+    }
+
+    /** What {@link #take} would take, left where it is. */
+    public static List<ItemStack> peek(Level level, BlockPos store, int most, Predicate<ItemStack> which) {
+        return take(level, store, most, which, true);
     }
 
     /** How many of a stack a store has room for. */
@@ -122,13 +141,17 @@ public final class Stores {
 
     /** Takes up to so many items out, of those that pass. */
     public static List<ItemStack> take(Level level, BlockPos store, int most, Predicate<ItemStack> which) {
+        return take(level, store, most, which, false);
+    }
+
+    private static List<ItemStack> take(Level level, BlockPos store, int most, Predicate<ItemStack> which, boolean only) {
         IItemHandler h = open(level, store);
         List<ItemStack> out = new ArrayList<>();
         if (h == null) return out;
         for (int i = 0; i < h.getSlots() && most > 0; i++) {
             ItemStack in = h.getStackInSlot(i);
             if (in.isEmpty() || !which.test(in)) continue;
-            ItemStack got = h.extractItem(i, most, false);
+            ItemStack got = h.extractItem(i, most, only);
             if (got.isEmpty()) continue;
             most -= got.getCount();
             out.add(got);

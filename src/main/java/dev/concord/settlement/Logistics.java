@@ -708,6 +708,12 @@ public final class Logistics {
         return !plan(level, data, s, farm, farm, drops, Set.of(), Set.of(), false, false, null).stops().isEmpty();
     }
 
+    /** Whether all of a load has somewhere to go by a structure's rules: nothing of it would be thrown away. */
+    public static boolean takesAll(ServerLevel level, ConcordData data, Settlement s, BlockPos farm, List<ItemStack> load) {
+        Round r = plan(level, data, s, farm, farm, load, Set.of(), Set.of(), false, false, null);
+        return !r.stops().isEmpty() && r.spare().values().stream().allMatch(n -> n <= 0);
+    }
+
     /** The stockpile a farm with no list delivers to: the nearest by path, else the nearest its workers can stand by. */
     private static BlockPos nearest(ServerLevel level, ConcordData data, Settlement s, BlockPos farm) {
         BlockPos nearest = Walking.nearestStockpile(level, data, s, farm);

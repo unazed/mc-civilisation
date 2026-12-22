@@ -50,6 +50,7 @@ public final class Tasks {
     public record Task(Kind kind, String from, String to, String item, int amount, double pressing) {
     }
 
+    /** stores: what there is to fetch, by item, or by "group>item" where a group can't have all of it. */
     public static List<Task> board(List<Machine> machines, List<Flow.Edge> edges, Map<String, Long> stores, int carry, Set<String> claimed) {
         return board(machines, edges, stores, carry, claimed, 0, 0);
     }
@@ -72,7 +73,7 @@ public final class Tasks {
             if (!seen.add(key)) continue;
             String item = e.item();
             if (e.from().startsWith("in:")) {
-                long stock = stores.getOrDefault(item, 0L);
+                long stock = stores.getOrDefault(e.to() + ">" + item, stores.getOrDefault(item, 0L));
                 if (stock <= 0) continue;
                 for (Machine t : of(machines, e.to())) {
                     int n = (int) Math.min(Math.min(t.roomFor(item), carry), stock);

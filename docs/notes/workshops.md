@@ -222,7 +222,9 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   machines a row each for its own (`Workshops.pick`: one picked apart gets its own box, and copies of
   the chief's lines that still fit; numbered by type and place, outlined in the world on hover); the
   panel scrolls; its lines in and out with × each; an
-  import's its lines out; `FlowPayload` → `Workshops.edit`), Workers, and
+  import's its lines out; its containers in a row under the machines (logistics.md, a structure's own
+  stores: "anything ⇄" until linked, the panel has what's in it and its lines); a machine's or a container's
+  name is typed on it there (`ConcordData.partNames`); `FlowPayload` → `Workshops.edit`), Workers, and
   Distribution once Logistics is researched. Header: machines, kW in (from its wall bearings),
   workers against wanted, the worst problem.
 

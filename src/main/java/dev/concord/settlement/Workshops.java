@@ -296,9 +296,19 @@ public final class Workshops {
     /** The flow's name for a heat machine's fuel, whichever of the allowed fuels it is. */
     public static final String FUEL = "concord:fuel";
 
-    /** The member of a grouped import a worker fetches: the first allowed one the stores have, or null. */
-    public static String toFetch(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String group) {
-        return Groups.pick(level, data, controller, group, m -> stored(level, data, s, controller, m) > 0);
+    /** The member of a grouped import the stockpiles could bring: the first allowed one they have, or null. */
+    static String toStock(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String group) {
+        return Groups.pick(level, data, controller, group, m -> piled(level, data, s, controller, m) > 0);
+    }
+
+    /** Whether a flow has an import's line to a group: only then is the group filled from the stockpiles. */
+    static boolean imported(dev.concord.sim.process.Flow.Result flow, String item, String group) {
+        return flow.edges().stream().anyMatch(e -> e.from().startsWith("in:") && e.item().equals(item) && e.to().equals(group));
+    }
+
+    /** How many of an item a group's machines can have: from the workshop's stores, and the stockpiles if they're a source of it. */
+    static long fetchable(ServerLevel level, ConcordData data, dev.concord.data.Settlement s, BlockPos controller, String item, String group, boolean stockpiles) {
+        return WorkshopStores.held(level, data, controller, item, group) + (stockpiles ? piled(level, data, s, controller, item) : 0);
     }
 
     /** What there is for a workshop to go by: the settlement's stock, and what's in the workshop's own stores (which isn't stock). */
@@ -433,6 +443,28 @@ public final class Workshops {
             }
         }
         List<String> problems = new ArrayList<>(flow.problems());
+        // The chief's containers: lines on the map only (the flow's rates don't know of them).
+        List<dev.concord.network.WorkshopViewPayload.Box> boxes = new ArrayList<>();
+        Map<Long, String> names = data.partNames(dim, controller);
+        List<BlockPos> stores = Stores.out(level, data, controller);
+        Map<Block, Integer> alike = new java.util.HashMap<>(), nth = new java.util.HashMap<>();
+        for (BlockPos p : stores) alike.merge(level.getBlockState(p).getBlock(), 1, Integer::sum);
+        for (BlockPos p : stores) {
+            Block b = level.getBlockState(p).getBlock();
+            int number = nth.merge(b, 1, Integer::sum);
+            String id = WorkshopStores.id(p);
+            Map<String, Long> inIt = new TreeMap<>(Stores.contents(level, p));
+            List<dev.concord.network.FarmViewPayload.Held> held = new ArrayList<>();
+            inIt.forEach((item, n) -> held.add(new dev.concord.network.FarmViewPayload.Held(item, (int) Math.min(Integer.MAX_VALUE, n))));
+            held.sort(java.util.Comparator.comparingInt(dev.concord.network.FarmViewPayload.Held::count).reversed());
+            boxes.add(new dev.concord.network.WorkshopViewPayload.Box(p, alike.get(b) > 1 ? number : 0, names.getOrDefault(p.asLong(), ""), held));
+            nodes.add(new dev.concord.network.WorkshopViewPayload.Node(id, "box", BuiltInRegistries.BLOCK.getKey(b).toString(), "", "",
+                    List.of((float) inIt.values().stream().mapToLong(Long::longValue).sum())));
+            var box = dev.concord.sim.process.Box.of(id, data.boxLines(dim, controller), flow);
+            for (var l : box.in()) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), -1f, 0, -1f));
+            for (var l : box.out()) links.add(new dev.concord.network.WorkshopViewPayload.Link(l.from(), l.to(), l.item(), -1f, 0, -1f));
+            for (var l : box.out()) problems.remove("unlinked:" + l.item()); // it comes from here
+        }
         for (BlockPos p : at) {
             // Dry with nothing to be done about it: plumbed and still short, or carried with no water in the workshop's tanks.
             if (dev.concord.structure.Machine.at(level, p) instanceof dev.concord.structure.Machine t && t.dry()
@@ -467,7 +499,7 @@ public final class Workshops {
                 if (!flow.machineGroups().get(i).equals(g.id())) continue;
                 // What the chief picked, not a recipe it's only partway through (begun).
                 String own = picks.containsKey(at.get(i).asLong()) ? ms.get(i).pinned() : null;
-                each.add(new dev.concord.network.WorkshopViewPayload.Each(at.get(i), numbers.get(at.get(i)), own == null ? "" : own));
+                each.add(new dev.concord.network.WorkshopViewPayload.Each(at.get(i), numbers.get(at.get(i)), own == null ? "" : own, names.getOrDefault(at.get(i).asLong(), "")));
                 if (first) {
                     for (Recipe r : ms.get(i).recipes()) {
                         options.add(r.id() + "|" + String.join(",", r.inputs().stream().map(Recipe.Stack::item).toList())
@@ -481,7 +513,7 @@ public final class Workshops {
             }
             choices.add(new dev.concord.network.WorkshopViewPayload.Choice(g.id(), takes, makes, options, all && pinned != null ? pinned : "", each));
         }
-        var lines = new dev.concord.network.WorkshopViewPayload.Lines(data.flowLines(dim, controller) != null, choices);
+        var lines = new dev.concord.network.WorkshopViewPayload.Lines(data.flowLines(dim, controller) != null || !data.boxLines(dim, controller).isEmpty(), choices, boxes);
         return new dev.concord.network.WorkshopViewPayload(controller, data.structureName(dim, controller), s.map(x -> x.name()).orElse(""),
                 header, nodes, links, staff(level, data, s.orElse(null), controller), lines);
     }
@@ -593,6 +625,7 @@ public final class Workshops {
     /** A machine was placed or broken: plans are worked out again. */
     public static void changed() {
         PLANS.clear();
+        WorkshopStores.clear();
     }
 
     private static List<Float> nums(List<Float> a, List<Float> b) {
@@ -627,7 +660,8 @@ public final class Workshops {
      * its machines (a: the group, b: the recipe, "" to infer it again); "machine" one machine's
      * (a: its BlockPos as a long; {@link #pick}); "link" and "unlink" draw and
      * take away a line (a: from, b: to, c: the item), the first turning what it was doing into its own
-     * lines; "auto" leaves the lines to itself again.
+     * lines (one to or from a container is kept apart, and leaves them be: {@link #join}); "auto" leaves
+     * the lines to itself again; "name" names a machine or a container (a: its BlockPos as a long, b: the name).
      */
     public static void edit(net.minecraft.server.level.ServerPlayer player, dev.concord.network.FlowPayload p) {
         if (!(player.level() instanceof ServerLevel level) || player.distanceToSqr(p.pos().getCenter()) > 16 * 16) return;
@@ -649,12 +683,16 @@ public final class Workshops {
                 }
                 // Its lines follow it to its new name, where it still makes or takes their item (left out otherwise).
                 var lines = data.flowLines(dim, p.pos());
-                if (type != null && recipe != null && lines != null) {
+                if (type != null && recipe != null) {
                     String to = type + "|" + recipe;
-                    List<dev.concord.sim.process.Flow.Line> moved = new ArrayList<>();
-                    for (var l : lines) moved.add(new dev.concord.sim.process.Flow.Line(l.from().equals(p.a()) ? to : l.from(),
-                            l.to().equals(p.a()) ? to : l.to(), l.item()));
-                    data.setFlowLines(dim, p.pos(), moved);
+                    java.util.function.UnaryOperator<List<dev.concord.sim.process.Flow.Line>> move = all -> {
+                        List<dev.concord.sim.process.Flow.Line> moved = new ArrayList<>();
+                        for (var l : all) moved.add(new dev.concord.sim.process.Flow.Line(l.from().equals(p.a()) ? to : l.from(),
+                                l.to().equals(p.a()) ? to : l.to(), l.item()));
+                        return moved;
+                    };
+                    if (lines != null) data.setFlowLines(dim, p.pos(), move.apply(lines));
+                    data.setBoxLines(dim, p.pos(), move.apply(data.boxLines(dim, p.pos())));
                 }
             }
             case "machine" -> {
@@ -664,17 +702,31 @@ public final class Workshops {
                     return;
                 }
             }
+            case "name" -> {
+                try {
+                    if (!name(level, p.pos(), BlockPos.of(Long.parseLong(p.a())), p.b())) return;
+                } catch (NumberFormatException e) {
+                    return;
+                }
+            }
             case "link", "unlink" -> {
+                var drawn = new dev.concord.sim.process.Flow.Line(p.a(), p.b(), p.c());
+                if (dev.concord.sim.process.Box.on(drawn)) { // the flow's own lines stay as they are
+                    if (!join(level, p.pos(), drawn, p.action().equals("link"))) return;
+                    break;
+                }
                 var lines = data.flowLines(dim, p.pos());
                 List<dev.concord.sim.process.Flow.Line> now = new ArrayList<>();
                 if (lines != null) now.addAll(lines);
                 else for (var e : flow.edges()) if (!e.to().startsWith("out:")) now.add(new dev.concord.sim.process.Flow.Line(e.from(), e.to(), e.item()));
-                var line = new dev.concord.sim.process.Flow.Line(p.a(), p.b(), p.c());
-                now.remove(line);
-                if (p.action().equals("link")) now.add(line);
+                now.remove(drawn);
+                if (p.action().equals("link")) now.add(drawn);
                 data.setFlowLines(dim, p.pos(), now);
             }
-            case "auto" -> data.setFlowLines(dim, p.pos(), null);
+            case "auto" -> {
+                data.setFlowLines(dim, p.pos(), null);
+                data.setBoxLines(dim, p.pos(), List.of());
+            }
             default -> {
                 return;
             }
@@ -697,7 +749,8 @@ public final class Workshops {
         data.setRecipe(dim, controller, machine, recipe);
         PLANS.remove(level.dimension().location() + "@" + controller.asLong());
         var lines = data.flowLines(dim, controller);
-        if (lines == null) return;
+        var boxLines = data.boxLines(dim, controller);
+        if (lines == null && boxLines.isEmpty()) return;
         Plan after = plan(level, controller);
         int j = after.machines().indexOf(machine);
         if (j < 0) return;
@@ -705,6 +758,13 @@ public final class Workshops {
         if (before.flow().machineGroups().contains(now)) return; // it stayed, or joined a group with lines of its own
         Recipe r = after.flow().groups().stream().filter(g -> g.id().equals(now)).findFirst().map(dev.concord.sim.process.Flow.Group::recipe).orElse(null);
         if (r == null) return;
+        if (lines != null) data.setFlowLines(dim, controller, copied(lines, old, now, r));
+        data.setBoxLines(dim, controller, copied(boxLines, old, now, r));
+        PLANS.remove(level.dimension().location() + "@" + controller.asLong());
+    }
+
+    /** Lines with a copy, for a group split off another, of the old one's that carry something its recipe takes or makes. */
+    private static List<dev.concord.sim.process.Flow.Line> copied(List<dev.concord.sim.process.Flow.Line> lines, String old, String now, Recipe r) {
         List<dev.concord.sim.process.Flow.Line> all = new ArrayList<>(lines);
         for (var l : lines) {
             dev.concord.sim.process.Flow.Line copy = null;
@@ -712,8 +772,37 @@ public final class Workshops {
             if (l.from().equals(old) && r.outputs().stream().anyMatch(s -> s.item().equals(l.item()))) copy = new dev.concord.sim.process.Flow.Line(now, l.to(), l.item());
             if (copy != null && !all.contains(copy)) all.add(copy);
         }
-        data.setFlowLines(dim, controller, all);
-        PLANS.remove(level.dimension().location() + "@" + controller.asLong());
+        return all;
+    }
+
+    /** Draws a line to or from one of a workshop's containers, or takes it away. False: it doesn't fit. */
+    public static boolean join(ServerLevel level, BlockPos controller, dev.concord.sim.process.Flow.Line line, boolean on) {
+        ConcordData data = ConcordData.get(level.getServer());
+        String dim = SettlementService.dimensionId(level);
+        List<dev.concord.sim.process.Flow.Line> now = new ArrayList<>(data.boxLines(dim, controller));
+        now.remove(line);
+        if (on) {
+            var flow = plan(level, controller).flow();
+            boolean fits = Stores.out(level, data, controller).stream().map(WorkshopStores::id).anyMatch(id -> {
+                var b = dev.concord.sim.process.Box.of(id, List.of(line), flow);
+                return !b.in().isEmpty() || !b.out().isEmpty();
+            });
+            if (!fits) return false;
+            now.add(line);
+        }
+        data.setBoxLines(dim, controller, now);
+        return true;
+    }
+
+    private static final int NAME_LENGTH = 24;
+
+    /** Names one of a workshop's machines or containers ("": its block's name again). False: it's neither. */
+    public static boolean name(ServerLevel level, BlockPos controller, BlockPos part, String name) {
+        ConcordData data = ConcordData.get(level.getServer());
+        if (!plan(level, controller).machines().contains(part) && !Stores.out(level, data, controller).contains(part)) return false;
+        String clean = net.minecraft.util.StringUtil.filterText(name).strip();
+        data.setPartName(SettlementService.dimensionId(level), controller, part, clean.substring(0, Math.min(clean.length(), NAME_LENGTH)));
+        return true;
     }
 
     public static void sendView(net.minecraft.server.level.ServerPlayer player, ServerLevel level, BlockPos pos) {
@@ -788,6 +877,7 @@ public final class Workshops {
         SPACES.clear();
         PLANS.clear();
         CLAIMS.clear();
+        WorkshopStores.clear();
     }
 
     // ---- the work ----
@@ -935,6 +1025,10 @@ public final class Workshops {
     public static List<String> imports(ServerLevel level, BlockPos controller) {
         List<String> out = new ArrayList<>();
         for (var e : plan(level, controller).flow().imports()) out.add(e.item().equals(FUEL) ? Logistics.FUEL : e.item());
+        for (String item : WorkshopStores.imports(level, ConcordData.get(level.getServer()), controller)) {
+            String good = item.equals(FUEL) ? Logistics.FUEL : item;
+            if (!out.contains(good)) out.add(good);
+        }
         return out;
     }
 

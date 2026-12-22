@@ -534,7 +534,7 @@ public abstract class WorkPlan {
             putAway(t);
         } else if (step == Step.CART) {
             BlockPos of = t.here() != null ? t.here() : cartedFrom;
-            hands.carry(Stores.take(level, target.key(), hands.room(), of == null ? x -> true : Stores.going(level, data, of)));
+            hands.carry(Stores.take(level, target.key(), hands.room(), of == null ? x -> true : Stores.going(level, data, of, target.key())));
             carting = hands.carriedCount() > 0;
             if (carting) hands.gesture();
         } else {
@@ -605,16 +605,12 @@ public abstract class WorkPlan {
 
     /** By the first of their workplace's out stores with room for something in hand that it sends on (Logistics.sending), or null. */
     private Access.Destination storeFor(Turn t) {
-        List<BlockPos> stores = Stores.out(t.level(), t.data(), t.here());
-        if (stores.isEmpty()) return null;
-        Map<Item, Integer> sending = Logistics.sending(t.level(), t.data(), t.s(), t.here(), t.at(), t.hands().carried());
-        for (BlockPos store : stores) {
-            if (skipped(t.level(), store)) continue;
-            for (Map.Entry<Item, Integer> e : sending.entrySet()) {
-                if (Stores.room(t.level(), store, new ItemStack(e.getKey(), e.getValue())) <= 0) continue;
+        if (Stores.out(t.level(), t.data(), t.here()).isEmpty()) return null;
+        for (Map.Entry<Item, Integer> e : Logistics.sending(t.level(), t.data(), t.s(), t.here(), t.at(), t.hands().carried()).entrySet()) {
+            for (BlockPos store : Stores.into(t.level(), t.data(), t.here(), Planting.id(e.getKey()))) {
+                if (skipped(t.level(), store) || Stores.room(t.level(), store, new ItemStack(e.getKey(), e.getValue())) <= 0) continue;
                 Access.Destination by = Stores.by(t.level(), store);
                 if (by != null) return by;
-                break;
             }
         }
         return null;
@@ -626,6 +622,7 @@ public abstract class WorkPlan {
         Carrier hands = t.hands();
         int before = hands.carriedCount();
         if (t.here() != null) Logistics.sending(t.level(), t.data(), t.s(), t.here(), t.at(), hands.carried()).forEach((item, n) -> {
+            if (!Stores.into(t.level(), t.data(), t.here(), Planting.id(item)).contains(store)) return;
             for (ItemStack part : hands.uncarry(item, n)) {
                 ItemStack left = Stores.put(t.level(), store, part);
                 if (!left.isEmpty()) hands.carry(List.of(left));
@@ -643,13 +640,19 @@ public abstract class WorkPlan {
     private boolean cart(Turn t, BlockPos work, int atLeast) {
         List<BlockPos> stores = Stores.out(t.level(), t.data(), work);
         if (stores.isEmpty()) return false;
-        Predicate<ItemStack> going = Stores.going(t.level(), t.data(), work);
         for (BlockPos store : stores) {
             if (skipped(t.level(), store)) continue;
+            Predicate<ItemStack> going = Stores.going(t.level(), t.data(), work, store);
             int held = Stores.held(t.level(), store, going);
             if (held <= 0 || held < atLeast && !Stores.crowded(t.level(), store)) continue;
             Access.Destination by = Stores.by(t.level(), store);
             if (by == null) continue;
+            // Anything may be in a workshop's chest: it's left there while the stockpiles have no room, never thrown away.
+            if (Workshops.isWorkshop(t.level(), work)
+                    && !Logistics.takesAll(t.level(), t.data(), t.s(), work, Stores.peek(t.level(), store, t.hands().room(), going))) {
+                skip(t.level(), store, SKIP_TICKS);
+                continue;
+            }
             target = by;
             cartedFrom = work;
             return go(Step.CART);
@@ -661,8 +664,7 @@ public abstract class WorkPlan {
     public boolean leaving(ServerLevel level, ConcordData data) {
         if (leftWork == null) return false;
         List<BlockPos> stores = Stores.out(level, data, leftWork);
-        Predicate<ItemStack> going = stores.isEmpty() ? null : Stores.going(level, data, leftWork);
-        for (BlockPos store : stores) if (Stores.held(level, store, going) > 0) return true;
+        for (BlockPos store : stores) if (Stores.held(level, store, Stores.going(level, data, leftWork, store)) > 0) return true;
         leftWork = null;
         return false;
     }

@@ -90,6 +90,10 @@ public final class ConcordData extends SavedData {
         double[] cuts;
         /** Its own stores: containers in its range, by place (BlockPos.asLong), each with its part (settlement/Stores). */
         Map<Long, String> stores;
+        /** The lines the chief drew to and from a workshop's containers (sim/process/Box). */
+        List<dev.concord.sim.process.Flow.Line> boxLines;
+        /** Names given to a workshop's machines and containers, by place (BlockPos.asLong). */
+        Map<Long, String> partNames;
 
         boolean hasMarks() {
             return marks != null && !marks.isEmpty();
@@ -102,6 +106,7 @@ public final class ConcordData extends SavedData {
                     && (keeps == null || keeps.isEmpty()) && pen == null
                     && (recipes == null || recipes.isEmpty()) && flowLines == null && (coppice == null || coppice.isEmpty())
                     && clamp == null && kiln == null && oven == null && smelter == null && automatic == null && cuts == null
+                    && (boxLines == null || boxLines.isEmpty()) && (partNames == null || partNames.isEmpty())
                     && (stores == null || stores.isEmpty()) && (tools == null || tools.isEmpty());
         }
     }
@@ -636,6 +641,32 @@ public final class ConcordData extends SavedData {
         setDirty();
     }
 
+    /** A workshop's lines as saved. */
+    private static CompoundTag lines(String dimension, long workshop, List<dev.concord.sim.process.Flow.Line> lines) {
+        CompoundTag m = new CompoundTag();
+        m.putString("dimension", dimension);
+        m.putLong("workshop", workshop);
+        ListTag ls = new ListTag();
+        for (var l : lines) {
+            CompoundTag t = new CompoundTag();
+            t.putString("from", l.from());
+            t.putString("to", l.to());
+            t.putString("item", l.item());
+            ls.add(t);
+        }
+        m.put("lines", ls);
+        return m;
+    }
+
+    private static List<dev.concord.sim.process.Flow.Line> lines(CompoundTag m) {
+        List<dev.concord.sim.process.Flow.Line> ls = new ArrayList<>();
+        for (Tag x : m.getList("lines", Tag.TAG_COMPOUND)) {
+            CompoundTag l = (CompoundTag) x;
+            ls.add(new dev.concord.sim.process.Flow.Line(l.getString("from"), l.getString("to"), l.getString("item")));
+        }
+        return ls;
+    }
+
     /** A structure's own stores, by place (BlockPos.asLong), each with its part (settlement/Stores). */
     public Map<Long, String> stores(String dimension, BlockPos structure) {
         Kept k = kept(dimension, structure);
@@ -678,6 +709,35 @@ public final class ConcordData extends SavedData {
     public void setFlowLines(String dimension, BlockPos workshop, List<dev.concord.sim.process.Flow.Line> lines) {
         Kept k = keep(dimension, workshop);
         k.flowLines = lines == null ? null : new ArrayList<>(lines);
+        tidy(dimension, workshop);
+        setDirty();
+    }
+
+    /** The lines drawn to and from a workshop's containers (sim/process/Box). */
+    public List<dev.concord.sim.process.Flow.Line> boxLines(String dimension, BlockPos workshop) {
+        Kept k = kept(dimension, workshop);
+        return k == null || k.boxLines == null ? List.of() : k.boxLines;
+    }
+
+    public void setBoxLines(String dimension, BlockPos workshop, List<dev.concord.sim.process.Flow.Line> lines) {
+        Kept k = keep(dimension, workshop);
+        k.boxLines = new ArrayList<>(lines);
+        tidy(dimension, workshop);
+        setDirty();
+    }
+
+    /** Names given to a workshop's machines and containers, by place (BlockPos.asLong). */
+    public Map<Long, String> partNames(String dimension, BlockPos workshop) {
+        Kept k = kept(dimension, workshop);
+        return k == null || k.partNames == null ? Map.of() : k.partNames;
+    }
+
+    /** Names a workshop's machine or container ("": its block's name again). */
+    public void setPartName(String dimension, BlockPos workshop, BlockPos part, String name) {
+        Kept k = keep(dimension, workshop);
+        if (k.partNames == null) k.partNames = new HashMap<>();
+        if (name.isEmpty()) k.partNames.remove(part.asLong());
+        else k.partNames.put(part.asLong(), name);
         tidy(dimension, workshop);
         setDirty();
     }
@@ -1236,7 +1296,7 @@ public final class ConcordData extends SavedData {
         // Each structure's settings are saved as before, a list per setting.
         ListTag toolList = new ListTag();
         ListTag ml = new ListTag(), nl = new ListTag(), cm = new ListTag(), ll = new ListTag(), dl = new ListTag(),
-                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(),
+                rl = new ListTag(), pens = new ListTag(), sentList = new ListTag(), lists = new ListTag(), mt = new ListTag(), cop = new ListTag(), clamps = new ListTag(), kilns = new ListTag(), ovens = new ListTag(), smelters = new ListTag(), autos = new ListTag(), stillCuts = new ListTag(), pl = new ListTag(), kp = new ListTag(), rc = new ListTag(), st = new ListTag(), flows = new ListTag(), boxes = new ListTag(), partNames = new ListTag(),
                 wl = new ListTag();
         structures.forEach((dim, byPos) -> byPos.forEach((pos, k) -> {
             if (k.marks != null) {
@@ -1425,21 +1485,16 @@ public final class ConcordData extends SavedData {
                 m.putString("recipe", recipe);
                 rc.add(m);
             });
-            if (k.flowLines != null) {
+            if (k.flowLines != null) flows.add(lines(dim, pos, k.flowLines));
+            if (k.boxLines != null && !k.boxLines.isEmpty()) boxes.add(lines(dim, pos, k.boxLines));
+            if (k.partNames != null) k.partNames.forEach((part, name) -> {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
                 m.putLong("workshop", pos);
-                ListTag ls = new ListTag();
-                for (var l : k.flowLines) {
-                    CompoundTag t = new CompoundTag();
-                    t.putString("from", l.from());
-                    t.putString("to", l.to());
-                    t.putString("item", l.item());
-                    ls.add(t);
-                }
-                m.put("lines", ls);
-                flows.add(m);
-            }
+                m.putLong("part", part);
+                m.putString("name", name);
+                partNames.add(m);
+            });
             if (k.pen != null) {
                 CompoundTag m = new CompoundTag();
                 m.putString("dimension", dim);
@@ -1516,6 +1571,8 @@ public final class ConcordData extends SavedData {
         tag.put("workshopRecipes", rc);
         tag.put("stores", st);
         tag.put("workshopLines", flows);
+        tag.put("workshopBoxLines", boxes);
+        tag.put("workshopPartNames", partNames);
         tag.put("workplaces", wl);
         ListTag vl = new ListTag();
         for (VillagerRecord v : villagers.values()) vl.add(v.save());
@@ -1697,12 +1754,17 @@ public final class ConcordData extends SavedData {
         }
         for (Tag t : tag.getList("workshopLines", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;
-            List<dev.concord.sim.process.Flow.Line> ls = new ArrayList<>();
-            for (Tag x : m.getList("lines", Tag.TAG_COMPOUND)) {
-                CompoundTag l = (CompoundTag) x;
-                ls.add(new dev.concord.sim.process.Flow.Line(l.getString("from"), l.getString("to"), l.getString("item")));
-            }
-            data.keep(m.getString("dimension"), m.getLong("workshop")).flowLines = ls;
+            data.keep(m.getString("dimension"), m.getLong("workshop")).flowLines = lines(m);
+        }
+        for (Tag t : tag.getList("workshopBoxLines", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            data.keep(m.getString("dimension"), m.getLong("workshop")).boxLines = lines(m);
+        }
+        for (Tag t : tag.getList("workshopPartNames", Tag.TAG_COMPOUND)) {
+            CompoundTag m = (CompoundTag) t;
+            Kept k = data.keep(m.getString("dimension"), m.getLong("workshop"));
+            if (k.partNames == null) k.partNames = new HashMap<>();
+            k.partNames.put(m.getLong("part"), m.getString("name"));
         }
         for (Tag t : tag.getList("coppice", Tag.TAG_COMPOUND)) {
             CompoundTag m = (CompoundTag) t;

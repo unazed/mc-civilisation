@@ -7,6 +7,7 @@ import dev.concord.data.VillagerRecord;
 import dev.concord.sim.Professions;
 import dev.concord.sim.Techs;
 import dev.concord.sim.Works;
+import dev.concord.sim.process.Flow;
 import dev.concord.sim.process.Tasks;
 import dev.concord.structure.Machine;
 import net.minecraft.core.BlockPos;
@@ -42,8 +43,9 @@ public final class WorkshopWork extends WorkPlan {
             duty(t -> said(), this::carryOn, this::doTask),
             HAUL,
             stopIf(t -> t.carrying() ? QUIETLY : null),
+            duty(t -> said(), t -> stockUp(t, true), this::doTask),
             duty(t -> said(), this::fromBoard, this::doTask),
-            duty(t -> said(), this::stockUp, this::doTask));
+            duty(t -> said(), t -> stockUp(t, false), this::doTask));
 
     /** The least worth a walk to bring to the workshop's own store. */
     private static final int WORTH = 8;
@@ -175,10 +177,14 @@ public final class WorkshopWork extends WorkPlan {
         Set<String> others = Workshops.claimedByOthers(level, house, v.id());
         Set<BlockPos> skipped = skipped(level);
         boolean thirsty = false;
-        // A grouped import (fuel, crushables) is fetched as its first allowed member the stores have.
+        List<Flow.Edge> edges = edges(level, data, house, plan.flow());
+        // A grouped import (fuel, crushables) is fetched as its first allowed member there is for the machines it's for.
         Map<String, String> fetch = new HashMap<>();
-        for (var e : plan.flow().edges()) {
-            if (Groups.isGroup(e.item())) fetch.computeIfAbsent(e.item(), g -> Workshops.toFetch(level, data, s, house, g));
+        for (var e : edges) {
+            if (!Groups.isGroup(e.item()) || !e.from().startsWith("in:")) continue;
+            boolean piles = Workshops.imported(plan.flow(), e.item(), e.to());
+            fetch.computeIfAbsent(e.to() + ">" + e.item(), k -> Groups.pick(level, data, house, e.item(),
+                    m -> Workshops.fetchable(level, data, s, house, m, e.to(), piles) > 0));
         }
         for (int i = 0; i < plan.machines().size(); i++) {
             BlockPos p = plan.machines().get(i);
@@ -187,9 +193,9 @@ public final class WorkshopWork extends WorkPlan {
             if (Workshops.stand(level, house, p) == null) continue;
             String mid = String.valueOf(p.asLong());
             Map<String, Integer> room = new HashMap<>();
-            for (var e : plan.flow().edges()) {
+            for (var e : edges) {
                 if (!e.to().equals(plan.flow().machineGroups().get(i))) continue;
-                String item = Groups.isGroup(e.item()) ? fetch.get(e.item()) : e.item();
+                String item = Groups.isGroup(e.item()) ? fetch.get(e.to() + ">" + e.item()) : e.item();
                 // Enough of what it makes: nothing more is brought to it.
                 room.put(e.item(), item == null || plan.held(i) ? 0 : m.room(item));
             }
@@ -200,15 +206,16 @@ public final class WorkshopWork extends WorkPlan {
                     Workshops.left(level, p, m, plan.flow(), plan.flow().machineGroups().get(i))));
         }
         Map<String, Long> stores = new HashMap<>();
-        for (var e : plan.flow().edges()) {
-            if (!e.from().startsWith("in:") || stores.containsKey(e.item())) continue;
-            String item = Groups.isGroup(e.item()) ? fetch.get(e.item()) : e.item();
-            stores.put(e.item(), item == null ? 0 : Workshops.stored(level, data, s, house, item));
+        for (var e : edges) {
+            String key = e.to() + ">" + e.item();
+            if (!e.from().startsWith("in:") || stores.containsKey(key)) continue;
+            String item = Groups.isGroup(e.item()) ? fetch.get(key) : e.item();
+            stores.put(key, item == null ? 0 : Workshops.fetchable(level, data, s, house, item, e.to(), Workshops.imported(plan.flow(), e.item(), e.to())));
         }
-        List<Tasks.Task> board = Tasks.board(ms, plan.flow().edges(), stores, Workshops.carryLimit(), others,
+        List<Tasks.Task> board = Tasks.board(ms, edges, stores, Workshops.carryLimit(), others,
                 thirsty ? tankWater(level, house) : 0, dev.concord.block.FluidSlot.PAIL);
         for (Tasks.Task job : board) {
-            moving = Groups.isGroup(job.item()) ? fetch.get(job.item()) : job.item();
+            moving = Groups.isGroup(job.item()) ? fetch.get(groupOf(plan, job.to()) + ">" + job.item()) : job.item();
             Access.Destination to = moving == null ? null : start(level, data, s, house, t.hands(), job);
             if (to != null) {
                 task = job;
@@ -219,32 +226,63 @@ public final class WorkshopWork extends WorkPlan {
         return null;
     }
 
+    /** The flow group a machine (its id) is in, or null. */
+    private static String groupOf(Workshops.Plan plan, String machine) {
+        int i = machine == null ? -1 : plan.machines().indexOf(pos(machine));
+        return i < 0 ? null : plan.flow().machineGroups().get(i);
+    }
+
+    /**
+     * The flow's lines, and one in from the workshop's own stores for each input a machine may have from
+     * there: what a line on the flow page brings it, and what's made inside where nothing else is said
+     * (blooms put by while the anvil was full).
+     */
+    private static List<Flow.Edge> edges(ServerLevel level, ConcordData data, BlockPos house, Flow.Result flow) {
+        if (Stores.out(level, data, house).isEmpty()) return flow.edges();
+        List<Flow.Edge> out = new ArrayList<>(flow.edges());
+        for (Flow.Group g : flow.groups()) {
+            if (g.recipe() == null) continue;
+            for (var in : g.recipe().inputs()) {
+                if (Workshops.imported(flow, in.item(), g.id())) continue;
+                boolean made = flow.edges().stream().anyMatch(e -> e.to().equals(g.id()) && e.item().equals(in.item()));
+                if (made || WorkshopStores.linked(level, data, house, in.item(), g.id())) out.add(new Flow.Edge("in:" + in.item(), g.id(), in.item(), 0, Flow.State.OK));
+            }
+        }
+        return out;
+    }
+
     /**
      * With nothing on the board, and a store of the workshop's own: a load of the material it's lowest
      * on (under half a load) brought to it, and never over half of what the stockpiles have, since
-     * what's in it is nobody else's to use.
+     * what's in it is nobody else's to use. linked: only what the chief linked to a store, before anything
+     * on the board, once those stores are under a quarter of a load (a busy workshop never has nothing on it).
      */
-    private Access.Destination stockUp(Turn t) {
+    private Access.Destination stockUp(Turn t, boolean linked) {
         ServerLevel level = t.level();
         BlockPos house = t.here();
         List<BlockPos> stores = Stores.out(level, t.data(), house);
         if (stores.isEmpty()) return null;
         Workshops.Plan plan = Workshops.plan(level, house);
         Set<String> others = Workshops.claimedByOthers(level, house, t.v().id());
-        Map<String, Long> have = Stores.contents(level, t.data(), house);
+        List<String> asked = WorkshopStores.imports(level, t.data(), house);
+        if (linked && asked.isEmpty()) return null;
+        Map<String, Long> all = Stores.contents(level, t.data(), house), have = new HashMap<>();
         int load = Workshops.carryLimit();
-        List<String> wants = new ArrayList<>();
-        for (var e : plan.flow().edges()) {
-            if (!e.from().startsWith("in:") || plan.enough().contains(e.to())) continue;
-            String item = Groups.isGroup(e.item()) ? Workshops.toFetch(level, t.data(), t.s(), house, e.item()) : e.item();
-            if (item == null || wants.contains(item) || others.contains("stock|" + item) || have.getOrDefault(item, 0L) >= load / 2) continue;
+        List<String> named = new ArrayList<>(), wants = new ArrayList<>();
+        if (!linked) for (var e : plan.flow().edges()) if (e.from().startsWith("in:") && !plan.enough().contains(e.to())) named.add(e.item());
+        named.addAll(asked);
+        for (String name : named) {
+            String item = Groups.isGroup(name) ? Workshops.toStock(level, t.data(), t.s(), house, name) : name;
+            if (item == null || wants.contains(item) || others.contains("stock|" + item)) continue;
+            have.put(item, linked ? WorkshopStores.asked(level, t.data(), house, item) : all.getOrDefault(item, 0L));
+            if (have.get(item) >= load / (linked ? 4 : 2)) continue;
             wants.add(item);
         }
         wants.sort(java.util.Comparator.comparingLong(i -> have.getOrDefault(i, 0L)));
         for (String item : wants) {
             int want = (int) Math.min(Math.min(load - have.getOrDefault(item, 0L), handsFree(t.hands())),
                     Workshops.piled(level, t.data(), t.s(), house, item) / 2);
-            for (BlockPos store : stores) {
+            for (BlockPos store : keeping(level, t.data(), house, item)) {
                 int n = skipped(level, store) || want < WORTH ? 0 : Math.min(want, Stores.room(level, store, new ItemStack(item(item), want)));
                 if (n < WORTH || Stores.by(level, store) == null) continue;
                 fetches.clear();
@@ -268,10 +306,15 @@ public final class WorkshopWork extends WorkPlan {
         long held = Stores.contents(level, data, house).getOrDefault(item, 0L);
         int n = (int) Math.min(Math.min(free, Workshops.carryLimit() - held), Workshops.piled(level, data, s, house, item) / 2 - wanted);
         if (n < WORTH) return 0;
-        for (BlockPos store : Stores.out(level, data, house)) {
+        for (BlockPos store : keeping(level, data, house, item)) {
             if (!skipped(level, store) && Stores.room(level, store, new ItemStack(item(item), n)) >= n) return n;
         }
         return 0;
+    }
+
+    /** The workshop's stores a material can be brought to and stay in. */
+    private static List<BlockPos> keeping(ServerLevel level, ConcordData data, BlockPos house, String item) {
+        return WorkshopStores.into(level, data, house, item).stream().filter(p -> WorkshopStores.keeps(level, data, house, p, item)).toList();
     }
 
     /** Adds stops at the stockpiles the workshop draws an item from, for so many of it. */
@@ -315,14 +358,16 @@ public final class WorkshopWork extends WorkPlan {
                 int want = Math.min(t.amount(), handsFree(hands));
                 Item it = item(moving);
                 // The workshop's own store first: it's a step away.
-                for (BlockPos c : Stores.out(level, data, house)) {
+                Workshops.Plan plan = Workshops.plan(level, house);
+                String group = groupOf(plan, t.to());
+                for (BlockPos c : group == null ? List.<BlockPos>of() : WorkshopStores.outOf(level, data, house, moving, group)) {
                     int n = want <= 0 || skipped(level, c) ? 0 : Math.min(want, Stores.held(level, c, x -> x.is(it)));
                     Access.Destination by = n <= 0 ? null : Stores.by(level, c);
                     if (by == null) continue;
                     fetches.add(new Fetch(c, by, Map.of(it, n), true));
                     want -= n;
                 }
-                if (want > 0) fromStockpiles(level, data, s, house, moving, want + spare(level, data, s, house, moving, want, handsFree(hands) - t.amount()));
+                if (want > 0 && Workshops.imported(plan.flow(), t.item(), group)) fromStockpiles(level, data, s, house, moving, want + spare(level, data, s, house, moving, want, handsFree(hands) - t.amount()));
                 yield fetches.isEmpty() ? null : at(Stage.FETCH, fetches.peek().at());
             }
         };

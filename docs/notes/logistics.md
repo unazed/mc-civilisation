@@ -85,17 +85,29 @@ rule is `WorkPlan`'s, once, for every job: no job's picker knows of it.
 
 - A kind that can have stores says so (`KindRules.stores`: a farm, a lodge, a workshop). A monolith (kiln, clamp,
   oven, still) has none: its charge is inside it. Still to come: a mine's, and seed kept on site.
-- **A workshop's** is both parts in one container (the owner's ask, 2026-12-22), marked in its working
-  space or lining it (not one of its machines, nor a stockpile's container). What it uses
-  (`Freight.uses`: its imports) stays in it and is never carted; the rest is goods, carted as below.
-  A fetch goes there before any stockpile. It's topped up two ways (`WorkshopWork`): a fetch from a
-  stockpile brings a load if there's room in their hands (`spare`), and a worker with nothing on
-  the board brings some of what's under half a load (`stockUp`). To a load of each material, and
-  never over half of what the stockpiles have. What's in it counts for the workshop's flow, its
-  Keep and its screen's "in stock" (`Workshops.onHand`), nobody else's.
+- **A workshop's** are both parts in one container, and need no marking (the owner's ask, 2026-12-22):
+  every storage block in its working space or lining it (`WorkshopStores.of`: nine slots or more that
+  take any item; not a hopper, dispenser, crafter or furnace, a machine, or a stockpile's container; a
+  double chest once, at its lower-numbered half), bar those the marking tool left out (`LEFT_OUT`).
+  The tool also makes a store of a container too small to count by itself.
+  Unlinked, one takes anything: what the workshop imports stays in it for any machine, the rest is
+  goods, carted as below. The flow page can link it (`sim/process/Box`, `BoxTest`; lines in
+  `ConcordData.boxLines`, apart from the flow's own, whose rates don't know of containers): a side with
+  a line does only what's linked. In: a group's product, or an import kept there. Out: an item to a
+  group, which then stays till that group takes it, made here or not. A thing goes to a store linked
+  for it first, and is fetched from one linked to the machine first, before any stockpile. A machine's
+  direct line still runs beside them: a store gets what the takers inside have no room for.
+  Lines go by item, so two groups making the same thing share the stores linked for it.
+  Topped up three ways (`WorkshopWork`): what's linked in, before anything on the board, under a quarter
+  of a load (`stockUp(t, true)`); a fetch from a stockpile brings more if there's room in their hands
+  (`spare`); a worker with nothing on the board brings what's under half a load. To a load of each
+  material, and never over half of what the stockpiles have. What's in it counts for the workshop's
+  flow, its Keep and its screen's "in stock" (`Workshops.onHand`), nobody else's. A load is carted only
+  if the stockpiles have room for all of it (`Logistics.takesAll`): anything may be in a chest, so
+  nothing from one is thrown away.
 - **Marking**: the bound marking tool on a container (anything holding items: `Stores.container`) in
   the structure's range and on its claim makes it the out store, or stops it being one, at once
-  (`Marking.store`; not part of the draft; mid-box the click is a corner as ever). Kept in
+  (`Marking.store`; for a workshop it leaves one out or takes it back; not part of the draft; mid-box the click is a corner as ever). Kept in
   `ConcordData.Kept.stores` (by place, each with its part). Not the wrench: a tank will be a store.
 - **Storing** (`Step.STORE`): wherever a job would haul (`WorkPlan.haul`), on shift at a workplace
   with an out store that has room, what's in hand goes there instead. Only what the structure sends

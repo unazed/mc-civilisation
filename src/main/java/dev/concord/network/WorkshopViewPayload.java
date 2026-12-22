@@ -18,12 +18,13 @@ import java.util.List;
 public record WorkshopViewPayload(BlockPos pos, String name, String settlement, Header header, List<Node> nodes, List<Link> links,
                                   Staff staff, Lines lines) implements CustomPacketPayload {
 
-    /** One machine of a group: where it is, its number among the workshop's of its type, and the recipe picked for it ("" for none). */
-    public record Each(BlockPos pos, int number, String pinned) {
+    /** One machine of a group: where it is, its number among the workshop's of its type, and the recipe picked for it and the name given it ("" for none). */
+    public record Each(BlockPos pos, int number, String pinned, String name) {
         public static final StreamCodec<ByteBuf, Each> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Each::pos,
                 ByteBufCodecs.VAR_INT, Each::number,
                 ByteBufCodecs.STRING_UTF8, Each::pinned,
+                ByteBufCodecs.STRING_UTF8, Each::name,
                 Each::new);
     }
 
@@ -42,15 +43,36 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
                 Choice::new);
     }
 
-    /** custom: the lines are the chief's (false: every maker feeds every taker). */
-    public record Lines(boolean custom, List<Choice> groups) {
+    /** One of its containers: its number among those of its block (0: the only one), the name given it ("" for none) and what's in it, most first. */
+    public record Box(BlockPos pos, int number, String name, List<FarmViewPayload.Held> holds) {
+        public static final StreamCodec<ByteBuf, Box> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Box::pos,
+                ByteBufCodecs.VAR_INT, Box::number,
+                ByteBufCodecs.STRING_UTF8, Box::name,
+                FarmViewPayload.Held.STREAM_CODEC.apply(ByteBufCodecs.list()), Box::holds,
+                Box::new);
+
+        /** Its box's id in the flow (sim/process/Box). */
+        public String id() {
+            return dev.concord.sim.process.Box.PREFIX + pos.asLong();
+        }
+    }
+
+    /** custom: some of the lines are the chief's (false: every maker feeds every taker, and nothing's linked to a container). */
+    public record Lines(boolean custom, List<Choice> groups, List<Box> boxes) {
         public static final StreamCodec<ByteBuf, Lines> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Lines::custom,
                 Choice.STREAM_CODEC.apply(ByteBufCodecs.list()), Lines::groups,
+                Box.STREAM_CODEC.apply(ByteBufCodecs.list()), Lines::boxes,
                 Lines::new);
 
         public Choice of(String group) {
             for (Choice c : groups) if (c.id().equals(group)) return c;
+            return null;
+        }
+
+        public Box box(String id) {
+            for (Box b : boxes) if (b.id().equals(id)) return b;
             return null;
         }
     }
@@ -77,7 +99,7 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
     }
 
     /**
-     * kind: in, group or out. label: the item, or the machines' block id. recipe: its id ("" for
+     * kind: in, group, out or box (a container; nums: how many items it holds). label: the item, or the block id. recipe: its id ("" for
      * none). nums: for a group count, capacity, running, power (W), by hand, by shaft, by heat,
      * running measured (-1: none); for an import its rate, 1 if it's to be had (0 not), its plan
      * (-1: none) and measured (-1: none); for an export its rate, 1, -1, measured.
@@ -97,7 +119,7 @@ public record WorkshopViewPayload(BlockPos pos, String name, String settlement, 
         }
     }
 
-    /** rate: in theory; actual: measured over the last game hour (-1: nothing measured yet). */
+    /** rate: in theory (-1: none, a line to or from a container); actual: measured over the last game hour (-1: nothing measured yet). */
     public record Link(String from, String to, String item, float rate, int state, float actual) {
         public static final StreamCodec<ByteBuf, Link> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Link::from,

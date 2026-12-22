@@ -147,7 +147,8 @@ public final class Marking {
     /**
      * The bound tool on a container: for a kind that can have stores, it becomes the structure's out
      * store, or stops being one, at once (stores aren't part of the draft). False if that's not what
-     * the click was (the kind has none, or it's no container): then it's a box's corner as ever.
+     * the click was (the kind has none, or it's no container): then it's a box's corner as ever. A
+     * workshop has every one in its room to begin with (WorkshopStores), and the click leaves one out.
      */
     public static boolean store(ServerPlayer player, ServerLevel level, BlockPos controller, BlockPos clicked) {
         if (!KindRules.at(level, controller).stores() || !Stores.container(level, clicked)) return false;
@@ -160,15 +161,19 @@ public final class Marking {
         ConcordData data = ConcordData.get(level.getServer());
         String dim = SettlementService.dimensionId(level);
         boolean was = data.stores(dim, controller).containsKey(clicked.asLong());
-        if (!was && Workshops.isWorkshop(level, controller)) {
+        if (Workshops.isWorkshop(level, controller)) {
             if (Workshops.machines(level, controller).contains(clicked)) return false; // an oven holds items too: it's one of its machines
             if (Barrels.stockpileOf(level, clicked) != null) {
                 player.displayClientMessage(Component.translatable("concord.mark.store.stockpile", what), true);
                 return true;
             }
+            // Every storage block in a workshop is one of its stores: the tool leaves one out, or takes it back.
+            boolean is = WorkshopStores.toggle(level, data, controller, clicked);
+            player.displayClientMessage(Component.translatable(is ? "concord.mark.store.both" : "concord.mark.store.left_out", what, whose), true);
+            return true;
         }
         data.setStore(dim, controller, clicked, was ? null : Stores.OUT);
-        player.displayClientMessage(Component.translatable(was ? "concord.mark.store.none" : Workshops.isWorkshop(level, controller) ? "concord.mark.store.both" : "concord.mark.store.out", what, whose), true);
+        player.displayClientMessage(Component.translatable(was ? "concord.mark.store.none" : "concord.mark.store.out", what, whose), true);
         return true;
     }
 

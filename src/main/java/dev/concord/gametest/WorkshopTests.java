@@ -332,7 +332,7 @@ public final class WorkshopTests {
 
     /**
      * A barrel in the workshop is its store, eight wheat in it and none in the stockpile: they're milled
-     * from there and the flour is put there, under a load. With wheat stocked, some is kept in the
+     * from there and the flour is put there, under a load. With wheat stocked and a second worker, some is kept in the
      * barrel for the quern (and stays), and the flour is carted on to the stockpile once it's a load.
      */
     private static void ownStore(GameTestHelper helper, boolean bodies, String name) {
@@ -341,20 +341,24 @@ public final class WorkshopTests {
         Yard y = w.y();
         BlockPos at = new BlockPos(12, 0, 3), barrel = y.abs(at);
         helper.setBlock(at, Blocks.BARREL);
-        y.data.setStore(y.dim, y.abs(SHOP), barrel, Stores.OUT);
         Workshops.changed();
         net.minecraft.world.item.Item flour = ConcordRegistry.FLOUR.get();
         helper.assertTrue(Stores.within(y.level, y.abs(SHOP), barrel), "the barrel isn't in the workshop");
         Stores.put(y.level, barrel, new net.minecraft.world.item.ItemStack(Items.WHEAT, 8));
         java.util.function.Supplier<String> state = () -> w.state() + ", barrel " + Stores.contents(y.level, y.data, y.abs(SHOP));
+        boolean[] kept = {false};
         y.run(until("milled out of the barrel and back into it", 2000, () -> {
             String e = y.embodied(w.v());
             if (e != null) return e;
             return Stores.held(y.level, barrel, i -> i.is(flour)) == 8 && y.stocked(flour) == 0 ? null : state.get();
-        }).then(() -> y.stock(Items.WHEAT, 240)), until("wheat kept by, flour carted on", 5000, () -> {
+        }).then(() -> {
+            y.stock(Items.WHEAT, 240);
+            y.staff(SHOP, y.data.villagersOf(y.settlement).get(1)); // one at the quern leaves the other free to keep some by
+        }), until("wheat kept by, flour carted on", 5000, () -> {
             String e = y.embodied(w.v());
             if (e != null) return e;
-            return Stores.held(y.level, barrel, i -> i.is(Items.WHEAT)) >= 8 && y.stocked(flour) >= 64 ? null : state.get();
+            kept[0] |= Stores.held(y.level, barrel, i -> i.is(Items.WHEAT)) >= 8; // the quern may have emptied it again by the time the flour's a load
+            return kept[0] && y.stocked(flour) >= 64 ? null : state.get();
         }).then(() -> y.log("own store: %s", state.get())));
     }
 
@@ -366,6 +370,47 @@ public final class WorkshopTests {
     @GameTest(template = Yard.TEMPLATE, batch = "shop_store_unseen", timeoutTicks = 7200)
     public static void aWorkshopKeepsMaterialsAndGoodsInItsBarrelWithoutABody(GameTestHelper helper) {
         ownStore(helper, false, "shop store, unseen");
+    }
+
+    /**
+     * Two barrels in the workshop, unmarked (and one left out for a moment), then linked: the wheat is kept in the
+     * barrel its line brings it to and milled from there, and the flour goes in the other.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_linked", timeoutTicks = 4200)
+    public static void aWorkshopUsesItsBarrelsAsTheyreLinked(GameTestHelper helper) {
+        Shop w = shop(helper, false, "shop linked", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        BlockPos shop = y.abs(SHOP), wheat = y.abs(new BlockPos(12, 0, 3)), flour = y.abs(new BlockPos(14, 0, 3));
+        helper.setBlock(new BlockPos(12, 0, 3), Blocks.BARREL);
+        helper.setBlock(new BlockPos(14, 0, 3), Blocks.BARREL);
+        Workshops.changed();
+        helper.assertTrue(Stores.out(y.level, y.data, shop).size() == 2, "its stores: " + Stores.out(y.level, y.data, shop));
+        y.data.setStore(y.dim, shop, wheat, "not");
+        Workshops.changed();
+        helper.assertTrue(Stores.out(y.level, y.data, shop).equals(java.util.List.of(flour)), "the one left out counts: " + Stores.out(y.level, y.data, shop));
+        y.data.setStore(y.dim, shop, wheat, null);
+        Workshops.changed();
+        y.stock(Items.WHEAT, 40);
+        Workshops.Plan p = Workshops.plan(y.level, shop);
+        String quern = p.flow().machineGroups().get(p.machines().indexOf(y.abs(QUERN)));
+        String a = "box:" + wheat.asLong(), b = "box:" + flour.asLong();
+        for (var l : java.util.List.of(new dev.concord.sim.process.Flow.Line("in:minecraft:wheat", a, "minecraft:wheat"),
+                new dev.concord.sim.process.Flow.Line(a, quern, "minecraft:wheat"), new dev.concord.sim.process.Flow.Line(quern, b, "concord:flour"))) {
+            helper.assertTrue(Workshops.join(y.level, shop, l, true), "doesn't fit: " + l);
+        }
+        helper.assertTrue(!Workshops.join(y.level, shop, new dev.concord.sim.process.Flow.Line(a, quern, "concord:flour"), true), "a quern was linked flour");
+        java.util.function.Supplier<String> state = () -> w.state() + ", first " + Stores.contents(y.level, wheat) + ", second " + Stores.contents(y.level, flour);
+        java.util.function.Supplier<String> mixed = () -> Stores.held(y.level, wheat, i -> !i.is(Items.WHEAT)) > 0
+                || Stores.held(y.level, flour, i -> !i.is(ConcordRegistry.FLOUR.get())) > 0 ? "something in the wrong one: " + state.get() : null;
+        // Under a load of flour: it stays in its barrel. Then wheat enough to be kept by.
+        y.run(until("the flour in its barrel", 2800, () -> {
+            helper.assertTrue(mixed.get() == null, mixed.get());
+            return Stores.held(y.level, flour, i -> true) == 40 && y.stocked(ConcordRegistry.FLOUR.get()) == 0 ? null : state.get();
+        }).then(() -> y.stock(Items.WHEAT, 240)), until("the wheat in its barrel", 1200, () -> {
+            helper.assertTrue(mixed.get() == null, mixed.get());
+            return Stores.held(y.level, wheat, i -> true) >= 8 ? null : state.get();
+        }).then(() -> y.log("linked: %s", state.get())));
     }
 
     // ---- water by the pail ----
