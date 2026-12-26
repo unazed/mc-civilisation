@@ -205,8 +205,9 @@ public final class ClientState {
     /** The family shown by the deposit layer (index into the server's list), and its latest map. */
     public static int depositFamily;
     public static dev.concord.network.DepositMapPayload deposits;
-    public static final int BORDER_RADIUS = 6;
-    /** Re-request claims this often (ticks) while borders are shown, even without moving chunk. */
+    /** How far round the player (chunks) claims are known, for their borders (WorldOverlay shows them within a chunk). */
+    public static final int BORDER_RADIUS = 2;
+    /** Re-request them this often (ticks), even without moving chunk. */
     public static final int BORDER_REFRESH_TICKS = 100;
 
     /** Kept apart so the border refresh (smaller radius) never replaces what the open map is showing. */
@@ -219,7 +220,6 @@ public final class ClientState {
     /** Outline of the draft's working space (room cells inside the draft boxes), cached per draft. */
     private static List<Box> workingFor;
     private static List<RoomOutline.Edge> workingEdges = List.of();
-    private static boolean bordersOn;
     /** Blocks to outline in the world for a few seconds (from the stockpile screen), and until when. */
     private static List<BlockPos> highlight = List.of();
     private static List<RoomOutline.Edge> highlightEdges = List.of();
@@ -408,14 +408,6 @@ public final class ClientState {
         return roomEdges;
     }
 
-    public static boolean bordersOn() {
-        return bordersOn;
-    }
-
-    public static void setBordersOn(boolean on) {
-        bordersOn = on;
-    }
-
     public static void reset() {
         LORE.clear();
         mapView.set(null);
@@ -426,7 +418,6 @@ public final class ClientState {
         roomEdges = List.of();
         workingFor = null;
         workingEdges = List.of();
-        bordersOn = false;
         stockpile = null;
         highlight = List.of();
         highlightEdges = List.of();

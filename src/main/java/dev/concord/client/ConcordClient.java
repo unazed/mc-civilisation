@@ -8,7 +8,6 @@ import dev.concord.network.SaveMarksPayload;
 import dev.concord.network.RequestAdminPayload;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -33,7 +32,6 @@ public final class ConcordClient {
     public static final KeyMapping OPEN_ADMIN = new KeyMapping("key.concord.admin", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
     public static final KeyMapping OPEN_MAP = new KeyMapping("key.concord.map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
     public static final KeyMapping OPEN_JOURNAL = new KeyMapping("key.concord.journal", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY);
-    public static final KeyMapping TOGGLE_BORDERS = new KeyMapping("key.concord.borders", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
 
     private static long lastBorderChunk = Long.MIN_VALUE;
     private static int ticksSinceBorderRequest;
@@ -106,7 +104,6 @@ public final class ConcordClient {
     private static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(OPEN_ADMIN);
         event.register(OPEN_MAP);
-        event.register(TOGGLE_BORDERS);
         event.register(OPEN_JOURNAL);
     }
 
@@ -199,11 +196,8 @@ public final class ConcordClient {
         while (OPEN_MAP.consumeClick()) {
             if (inWorld) openMap();
         }
-        while (TOGGLE_BORDERS.consumeClick()) {
-            if (inWorld) toggleBorders();
-        }
 
-        if (mc.player != null && ClientState.bordersOn()) {
+        if (mc.player != null) {
             long chunk = mc.player.chunkPosition().toLong();
             ticksSinceBorderRequest++;
             if (chunk != lastBorderChunk || ticksSinceBorderRequest >= ClientState.BORDER_REFRESH_TICKS) {
@@ -219,13 +213,4 @@ public final class ConcordClient {
         PacketDistributor.sendToServer(new ClaimsRequestPayload(ClientState.mapCentre(), ClientState.mapRadius, true));
     }
 
-    public static void toggleBorders() {
-        Minecraft mc = Minecraft.getInstance();
-        boolean on = !ClientState.bordersOn();
-        ClientState.setBordersOn(on);
-        lastBorderChunk = Long.MIN_VALUE;
-        if (mc.player != null) {
-            mc.player.displayClientMessage(Component.translatable(on ? "concord.borders.on" : "concord.borders.off"), true);
-        }
-    }
 }

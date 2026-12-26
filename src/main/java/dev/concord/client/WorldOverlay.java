@@ -11,9 +11,9 @@ import dev.concord.room.RoomOutline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
@@ -25,15 +25,18 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import java.util.List;
 
 /**
- * Draws claim borders (when toggled on), marked boxes (while holding a bound marking tool) and
+ * Draws claim borders (near the player), marked boxes (while holding a bound marking tool) and
  * highlights. What the world can hide is drawn with the level (after particles). What shows
  * through walls is drawn after the whole level: under Fabulous graphics the level's layers are
  * put together by depth at the end, and lines drawn before that end up behind beds, chests and
  * mobs however they're drawn.
  */
 public final class WorldOverlay {
-    private static final int FENCE_STEP = 2;
-    private static final int RAIL_STEP = 4;
+    /** A claim border's glow: how near it shows (blocks), how high it stands and how strong it is up close. */
+    private static final int GLOW_RANGE = 12;
+    private static final float GLOW_HEIGHT = 1.25f, GLOW = 0.5f;
+    /** The strips it's drawn in, one over the other. */
+    private static final int GLOW_STRIPS = 10;
 
     private WorldOverlay() {
     }
@@ -79,11 +82,10 @@ public final class WorldOverlay {
             WrenchView.render(pose, buffers, mc);
             SoilView.render(pose, buffers, mc);
         }
-        if (!onTop && ClientState.bordersOn() && ClientState.borders().payload() != null
+        if (!onTop && !mc.options.hideGui && ClientState.borders().payload() != null
                 && ClientState.borders().payload().dimension().equals(dim)) {
-            drawBorders(pose, buffers.getBuffer(RenderType.lines()), ClientState.borders().payload(),
-                    mc.level.getMinBuildHeight(), mc.level.getMaxBuildHeight());
-            buffers.endBatch(RenderType.lines());
+            drawBorders(pose, buffers.getBuffer(ConcordRenderTypes.GLOW), ClientState.borders().payload(), mc, mc.player.getPosition(partialTick));
+            buffers.endBatch(ConcordRenderTypes.GLOW);
         }
         DebugView.render(pose, buffers, dim, partialTick, onTop);
 
@@ -93,27 +95,83 @@ public final class WorldOverlay {
     // ---- claim borders ----
 
     /**
-     * Like the F3 + G chunk borders: walls the full height of the world, with posts every
-     * FENCE_STEP blocks along and rails every RAIL_STEP blocks up, fixed to the world grid.
+     * A low glow along the ground on a claim's edge, in its settlement's colour: only near the player,
+     * fainter the further off it is, and gone at GLOW_RANGE. It goes over the ground as it lies.
      */
-    private static void drawBorders(PoseStack pose, VertexConsumer lines, ClaimsPayload claims, int minY, int maxY) {
+    private static void drawBorders(PoseStack pose, VertexConsumer quads, ClaimsPayload claims, Minecraft mc, Vec3 at) {
         ChunkPos centre = new ChunkPos(claims.centre());
         int r = claims.radius();
-        float y0 = minY;
-        float y1 = maxY;
+        // Inset a little so two neighbouring settlements' glows don't sit in the same place.
+        float in = 0.05f;
         for (ClaimsPayload.Cell cell : claims.cells()) {
             ChunkPos c = new ChunkPos(cell.chunk());
+            int x0 = c.getMinBlockX(), z0 = c.getMinBlockZ();
+            double dx = Math.max(0, Math.max(x0 - at.x, at.x - x0 - 16)), dz = Math.max(0, Math.max(z0 - at.z, at.z - z0 - 16));
+            if (dx * dx + dz * dz >= GLOW_RANGE * GLOW_RANGE) continue;
             int colour = claims.owners().get(cell.owner()).colour();
-            float red = ((colour >> 16) & 0xFF) / 255f, green = ((colour >> 8) & 0xFF) / 255f, blue = (colour & 0xFF) / 255f;
-            float x0 = c.getMinBlockX(), z0 = c.getMinBlockZ(), x1 = x0 + 16, z1 = z0 + 16;
-            // Inset a little so two neighbouring settlements' fences don't sit on the same line.
-            float in = 0.05f;
             // north (-z), south (+z), west (-x), east (+x)
-            if (isBorder(c.x, c.z - 1, cell.owner(), centre, r)) fenceX(pose, lines, x0, x1, z0 + in, y0, y1, red, green, blue);
-            if (isBorder(c.x, c.z + 1, cell.owner(), centre, r)) fenceX(pose, lines, x0, x1, z1 - in, y0, y1, red, green, blue);
-            if (isBorder(c.x - 1, c.z, cell.owner(), centre, r)) fenceZ(pose, lines, z0, z1, x0 + in, y0, y1, red, green, blue);
-            if (isBorder(c.x + 1, c.z, cell.owner(), centre, r)) fenceZ(pose, lines, z0, z1, x1 - in, y0, y1, red, green, blue);
+            if (isBorder(c.x, c.z - 1, cell.owner(), centre, r)) for (int i = 0; i < 16; i++) glow(pose, quads, mc, at, x0 + i, z0, x0 + i, z0 + in, true, colour);
+            if (isBorder(c.x, c.z + 1, cell.owner(), centre, r)) for (int i = 0; i < 16; i++) glow(pose, quads, mc, at, x0 + i, z0 + 15, x0 + i, z0 + 16 - in, true, colour);
+            if (isBorder(c.x - 1, c.z, cell.owner(), centre, r)) for (int i = 0; i < 16; i++) glow(pose, quads, mc, at, x0, z0 + i, x0 + in, z0 + i, false, colour);
+            if (isBorder(c.x + 1, c.z, cell.owner(), centre, r)) for (int i = 0; i < 16; i++) glow(pose, quads, mc, at, x0 + 15, z0 + i, x0 + 16 - in, z0 + i, false, colour);
         }
+    }
+
+    /**
+     * One block's length of it, on the ground of the column at (bx, bz), from (x, z) along x or z. It fades upward
+     * in strips, each of one colour all over: Complementary's shaders don't blend a colour across a shape.
+     */
+    private static void glow(PoseStack pose, VertexConsumer v, Minecraft mc, Vec3 at, int bx, int bz, float x, float z, boolean alongX, int colour) {
+        float x2 = alongX ? x + 1 : x, z2 = alongX ? z : z + 1;
+        if (Math.min(at.distanceToSqr(x, at.y, z), at.distanceToSqr(x2, at.y, z2)) >= GLOW_RANGE * GLOW_RANGE) return;
+        double y = ground(mc, bx, Mth.floor(at.y + 0.01), bz);
+        if (Double.isNaN(y)) return;
+        float r = ((colour >> 16) & 0xFF) / 255f, g = ((colour >> 8) & 0xFF) / 255f, b = (colour & 0xFF) / 255f;
+        float a = strength(at.distanceTo(new Vec3((x + x2) / 2, y, (z + z2) / 2)));
+        if (a <= 0) return;
+        PoseStack.Pose p = pose.last();
+        float step = GLOW_HEIGHT / GLOW_STRIPS;
+        for (int i = 0; i < GLOW_STRIPS; i++) {
+            float low = (float) y + 0.01f + i * step, high = low + step;
+            float left = 1 - (i + 0.5f) / GLOW_STRIPS, faded = a * left * left;
+            v.addVertex(p, x, low, z).setColor(r, g, b, faded);
+            v.addVertex(p, x2, low, z2).setColor(r, g, b, faded);
+            v.addVertex(p, x2, high, z2).setColor(r, g, b, faded);
+            v.addVertex(p, x, high, z).setColor(r, g, b, faded);
+        }
+    }
+
+    /** How strong the glow is so far from the player: none at GLOW_RANGE, coming in gently. */
+    private static float strength(double distance) {
+        double near = Mth.clamp(1 - distance / GLOW_RANGE, 0, 1);
+        return (float) (GLOW * near * near * (3 - 2 * near));
+    }
+
+    /** The top of the ground (or water) in a column, nearest the height given; NaN if there's none within GLOW_RANGE. */
+    private static double ground(Minecraft mc, int x, int y, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, y, z);
+        double top = top(mc, p);
+        if (top > 0) {
+            for (int i = 0; i < GLOW_RANGE; i++) {
+                double above = top(mc, p.move(0, 1, 0));
+                if (above <= 0) return p.getY() - 1 + top;
+                top = above;
+            }
+            return Double.NaN;
+        }
+        for (int i = 0; i < GLOW_RANGE; i++) {
+            top = top(mc, p.move(0, -1, 0));
+            if (top > 0) return p.getY() + top;
+        }
+        return Double.NaN;
+    }
+
+    /** How far up its block what's there to stand on (or water) comes, 1 at most; 0: nothing. */
+    private static double top(Minecraft mc, BlockPos p) {
+        var state = mc.level.getBlockState(p);
+        var shape = state.getCollisionShape(mc.level, p);
+        double solid = shape.isEmpty() ? 0 : Math.min(1, shape.max(net.minecraft.core.Direction.Axis.Y));
+        return Math.max(solid, state.getFluidState().getHeight(mc.level, p));
     }
 
     /** A side is a border if the neighbour is in view and belongs to someone else (or nobody). */
@@ -122,19 +180,6 @@ public final class WorldOverlay {
             return false;
         }
         return ClientState.borders().ownerIndex(ChunkPos.asLong(nx, nz)) != owner;
-    }
-
-    /** A fence along x at fixed z: rails every RAIL_STEP blocks up, posts every FENCE_STEP along. */
-    private static void fenceX(PoseStack pose, VertexConsumer v, float xa, float xb, float z, float y0, float y1,
-                               float r, float g, float b) {
-        for (float y = y0; y <= y1; y += RAIL_STEP) line(pose, v, xa, y, z, xb, y, z, r, g, b, 0.45f);
-        for (float x = xa; x <= xb; x += FENCE_STEP) line(pose, v, x, y0, z, x, y1, z, r, g, b, 0.7f);
-    }
-
-    private static void fenceZ(PoseStack pose, VertexConsumer v, float za, float zb, float x, float y0, float y1,
-                               float r, float g, float b) {
-        for (float y = y0; y <= y1; y += RAIL_STEP) line(pose, v, x, y, za, x, y, zb, r, g, b, 0.45f);
-        for (float z = za; z <= zb; z += FENCE_STEP) line(pose, v, x, y0, z, x, y1, z, r, g, b, 0.7f);
     }
 
     static void line(PoseStack pose, VertexConsumer v, float x1, float y1, float z1, float x2, float y2, float z2,

@@ -161,13 +161,15 @@ public record ClaimsPayload(String dimension, long centre, int radius, List<Owne
         // The viewer's own settlements in this dimension are always listed, even far out of view,
         // so the legend can take them there.
         List<Growth> growth = new ArrayList<>();
+        List<Structure> structures = new ArrayList<>();
+        // For the borders in the world, asked for every few seconds, whose claims they are is all there is to it.
+        if (!openMap) return new ClaimsPayload(dim, centre.toLong(), r, owners, cells, new Extra(false, structures, growth));
         data.colonyOf(me).ifPresent(colony -> {
             for (Settlement s : data.settlementsOf(colony)) {
                 if (s.dimension().equals(dim)) growth.add(dev.concord.settlement.Claims.view(player.serverLevel(), data, s, ownerOf(data, s, me, owners, ownerIndex)));
             }
         });
         // Structures: every controller with a working boundary in the square, if its chunk is loaded.
-        List<Structure> structures = new ArrayList<>();
         ServerLevel level = player.serverLevel();
         int minX = (centre.x - r) * 16, maxX = (centre.x + r) * 16 + 15, minZ = (centre.z - r) * 16, maxZ = (centre.z + r) * 16 + 15;
         for (BlockPos c : data.controllersIn(dim)) {

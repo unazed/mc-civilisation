@@ -22,7 +22,7 @@ It's early and changing often, so expect rough edges, and worlds that don't alwa
 3. Add a **Stockpile** with some food in its chests, and beds.
 4. Press **N** for the journal, which takes you on from there.
 
-**G** opens the administration menu, **J** the claim map, and **K** shows claim borders.
+**G** opens the administration menu and **J** the claim map.
 
 ## Running it
 
