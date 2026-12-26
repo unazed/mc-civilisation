@@ -326,7 +326,8 @@ that needs one passes having done nothing when it's absent.
 Seasons, Biomes O' Plenty, Tectonic, Sound Physics Remastered, AmbientSounds, Xaero's Minimap, Jade,
 Distant Horizons and their libraries, beside Sodium and Iris. `-Ppack=false` leaves the pack out,
 `-Pdh=false` just Distant Horizons. Also in it: interface mods (AppleSkin, Mouse Tweaks, Xaero's World Map,
-Controlling, Chat Heads, Better Third Person), performance (FerriteCore, ModernFix, Entity Culling,
+Controlling, Chat Heads, Better Third Person), movement in it and in the camera (Smooth Gui, Smooth Swapping, Chat
+Animation, Immersive Hotbar, Camera Overhaul, First-person Model, Just Zoom), performance (FerriteCore, ModernFix, Entity Culling,
 ImmediatelyFast, and Lithium: `-Plithium=false` leaves that out, the first thing to try if villagers
 or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations, Subtle Effects, Particle Rain), building blocks (Conquest Reforged, and what it draws with) and food (Farmer's Delight). The game test server has none of them (`run/gametest`).
 
