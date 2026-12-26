@@ -299,7 +299,9 @@ tasks.register('devMods', Sync) {
                 'polytone-*.jar', 'entity-model-features-*.jar', 'entitytexturefeatures-*.jar', 'connector-*.jar', 'westeroscontinuity-*.jar',
                 'fabricskyboxes-*.jar',
                 'smooth-gui-*.jar', 'smooth-swapping-*.jar', 'chatanimation-*.jar', 'immersive-hotbar-*.jar', 'yacl-*.jar',
-                'cameraoverhaul-*.jar', 'cloth-config-*.jar', 'first-person-model-*.jar', 'just-zoom-*.jar', 'konkrete-*.jar'
+                'cameraoverhaul-*.jar', 'cloth-config-*.jar', 'first-person-model-*.jar', 'just-zoom-*.jar', 'konkrete-*.jar',
+                'structory-*.jar', 'structory-towers-*.jar', 'yungs-bridges-*.jar', 'yungs-api-*.jar',
+                'naturalist-*.jar', 'wakes-reforged-*.jar', 'small-ships-*.jar', 'travelers-titles-*.jar'
     }
 }
 tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
@@ -425,6 +427,15 @@ dependencies {
         devMods "maven.modrinth:fzzy-config:jRuOkBAG"             // 0.7.7+fix1 (Subtle Effects needs it)
         devMods "maven.modrinth:kotlin-for-forge:9ZlVvei8"        // 5.13.0 (Fzzy Config needs it)
         devMods "maven.modrinth:particle-rain:fUkofi3G"           // 4.0.5: rain, snow and dust as particles
+        // Out exploring: things to find, animals, ships.
+        devMods "maven.modrinth:structory:TUbwu7eG"               // 1.3.17: ruins and cabins
+        devMods "maven.modrinth:structory-towers:ioKwCTuD"        // 1.0.16 (1.0.17 left modLoader out of its mods.toml: NeoForge refuses it)
+        devMods "maven.modrinth:yungs-bridges:urkCzBf6"           // 5.1.1
+        devMods "maven.modrinth:yungs-api:2prKITKh"               // 5.1.9 (YUNG's Bridges and Traveler's Titles need it)
+        devMods "maven.modrinth:naturalist:ruyLi912"              // 2.1.1: animals
+        devMods "maven.modrinth:wakes-reforged:Vc7dI6Dt"          // 1.4.2: wakes behind boats
+        devMods "maven.modrinth:small-ships:2iLK0Wz6"             // 2.0.2
+        devMods "maven.modrinth:travelers-titles:2y01mBUy"        // 5.1.3: a biome's name on going in
         // Building blocks. It brings its own look for vanilla's blocks. Its needs are only in its own toml, not on Modrinth.
         devMods "maven.modrinth:conquest-reforged:Pxjx5XLk"       // 1.7.0
         devMods "maven.modrinth:forgified-fabric-api:C4eskNuR"    // 0.116.15+2.3.6 (Conquest Reforged needs it)

@@ -329,7 +329,7 @@ Distant Horizons and their libraries, beside Sodium and Iris. `-Ppack=false` lea
 Controlling, Chat Heads, Better Third Person), movement in it and in the camera (Smooth Gui, Smooth Swapping, Chat
 Animation, Immersive Hotbar, Camera Overhaul, First-person Model, Just Zoom), performance (FerriteCore, ModernFix, Entity Culling,
 ImmediatelyFast, and Lithium: `-Plithium=false` leaves that out, the first thing to try if villagers
-or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations, Subtle Effects, Particle Rain), building blocks (Conquest Reforged, and what it draws with) and food (Farmer's Delight). The game test server has none of them (`run/gametest`).
+or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations, Subtle Effects, Particle Rain), building blocks (Conquest Reforged, and what it draws with), exploring (Structory, Structory: Towers, YUNG's Bridges, Naturalist, Wakes Reforged, Small Ships, Traveler's Titles) and food (Farmer's Delight). The game test server has none of them (`run/gametest`).
 
 - `tools/pack/config` holds the pack's settings as the owner has them (Distant Horizons: grass
   sides green, a 64-chunk radius, 4 threads, no fog); `packConfig` copies a file into `run/config`
@@ -344,6 +344,10 @@ or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations, Subtle
   `-PconquestUi=true` uses the jar whole. The copy is for dev runs: don't hand it out in a pack.
 - Puzzle replaces the loading screen logo's texture after NeoForge has noted the old one, which drew a black box (or another
   mod's picture) for the logo. Its setting for it (`puzzle.json`, off) doesn't stop that: `puzzlePlain` (`build.gradle`) takes the mixin out.
+- Naturalist's animals are kept in pens if there's food in their loot (livestock.md). Some hunt a pen's: tigers pigs,
+  alligators pigs, cows and sheep, snakes and komodo dragons chickens. Villagers are on none of its hunting lists. It also
+  stops farm animals spawning in savannas and swamps, and pigs in forests.
+- No dynamic lights mod: Complementary lights what's held itself.
 - Subtle Effects' easter eggs are off (`subtle_effects/general.toml`): in a dev run they put its author's heads in
   party hats round the player, all year.
 - Conquest Reforged's painted sky is off (`fabricskyboxes-config.json`): it's laid over the sky already there, which under
