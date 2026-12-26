@@ -328,12 +328,25 @@ Distant Horizons and their libraries, beside Sodium and Iris. `-Ppack=false` lea
 `-Pdh=false` just Distant Horizons. Also in it: interface mods (AppleSkin, Mouse Tweaks, Xaero's World Map,
 Controlling, Chat Heads, Better Third Person), performance (FerriteCore, ModernFix, Entity Culling,
 ImmediatelyFast, and Lithium: `-Plithium=false` leaves that out, the first thing to try if villagers
-or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations) and food (Farmer's Delight). The game test server has none of them (`run/gametest`).
+or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations, Subtle Effects, Particle Rain), building blocks (Conquest Reforged, and what it draws with) and food (Farmer's Delight). The game test server has none of them (`run/gametest`).
 
 - `tools/pack/config` holds the pack's settings as the owner has them (Distant Horizons: grass
   sides green, a 64-chunk radius, 4 threads, no fog); `packConfig` copies a file into `run/config`
   only where there's none, so what's changed in the game is kept. To change the kept one, copy
   `run/config/<file>` back over it.
+- Sinytra Connector is in it for two Fabric mods Conquest Reforged wants: Westeros Continuity, and its own build of
+  FabricSkyboxes (MIT), which is on no maven: `tools/pack/mods`, copied into `run/mods` with the rest. It needs an unpatched Minecraft
+  jar, which a dev run lacks: `createMinecraftArtifacts` makes one (`cleanMinecraft`, `build.gradle`).
+- Conquest Reforged also redraws the whole interface: screens, letters, menu words (some are pictures), names of vanilla
+  blocks, JEI, and it empties ten of the vanilla creative tabs for its own blocks. `conquestPlain` (`build.gradle`) puts a copy
+  of its jar without any of that in `run/mods`, its blocks in creative tabs of their own (Polytone's `creative_tabs.csv`).
+  `-PconquestUi=true` uses the jar whole. The copy is for dev runs: don't hand it out in a pack.
+- Puzzle replaces the loading screen logo's texture after NeoForge has noted the old one, which drew a black box (or another
+  mod's picture) for the logo. Its setting for it (`puzzle.json`, off) doesn't stop that: `puzzlePlain` (`build.gradle`) takes the mixin out.
+- Subtle Effects' easter eggs are off (`subtle_effects/general.toml`): in a dev run they put its author's heads in
+  party hats round the player, all year.
+- Conquest Reforged's painted sky is off (`fabricskyboxes-config.json`): it's laid over the sky already there, which under
+  Complementary goes nearly black. Without shaders it can be turned on by FabricSkyBoxes' toggle key (none bound at first).
 - The client runs on ZGC (`-Pzgc=false` for the default): Distant Horizons asks for it.
 - With Iris in, Distant Horizons says some of its options are another mod's to set (its fog
   toggle among them): leave Iris out (`-Piris=false`) to set them.

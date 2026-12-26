@@ -39,4 +39,11 @@ class CalendarTest {
         assertEquals(new Calendar.Date(1, 8, 11, 1), Calendar.seasonal(85, 1, 95, 8, 12));
         assertEquals(new Calendar.Date(2, 1, 0, 2), Calendar.seasonal(86, 2, 0, 8, 12));
     }
+
+    @Test
+    void aDayBackInASeasonsYearIsInTheYearBefore() {
+        // Today's the first of year 2; what happened a day and a month ago is counted back from it (Seasons.date).
+        assertEquals(new Calendar.Date(4, 8, 11, 1), Calendar.seasonal(95, 4, -1, 8, 12));
+        assertEquals(new Calendar.Date(4, 1, 11, 1), Calendar.seasonal(88, 4, -8, 8, 12));
+    }
 }

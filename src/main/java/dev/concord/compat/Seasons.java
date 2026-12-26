@@ -24,8 +24,13 @@ public final class Seasons {
 
     /** The date in a level: by the seasons' year where there is one, else by Concord's calendar. */
     public static Calendar.Date date(Level level) {
-        Calendar.Date d = PRESENT ? SereneSeasons.date(level) : null;
-        return d != null ? d : Calendar.of(level.getDayTime());
+        return date(level, level.getDayTime());
+    }
+
+    /** The date at another day time of a level's (when something happened): counted back from today's. */
+    public static Calendar.Date date(Level level, long dayTime) {
+        Calendar.Date d = PRESENT ? SereneSeasons.date(level, dayTime) : null;
+        return d != null ? d : Calendar.of(dayTime);
     }
 
     /** The lang key of a month's name: a sub-season's (Early Spring first) where the year is the seasons'. */

@@ -58,6 +58,10 @@ sourceSets {
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// Minecraft as Mojang made it, with its own names but none of NeoForge's patches: Sinytra Connector fits Fabric mods by
+// it. A launcher has one; in a dev run it has to be made (a step of NeoForge's own set-up) and pointed to.
+def cleanMinecraft = layout.buildDirectory.file('moddev/clean/minecraft-clean.jar').get().asFile
+
 neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
@@ -79,6 +83,7 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Open the dev creative flat world on launch (see DevWorld). Skip it with -PdevWorld=false.
             systemProperty 'concord.devWorld', (project.findProperty('devWorld') ?: 'true').toString()
+            systemProperty 'connector.clean.path', cleanMinecraft.absolutePath // see cleanMinecraft
             // Keep the dev world between runs; -PfreshWorld replaces it with a new one.
             systemProperty 'concord.freshWorld', (project.hasProperty('freshWorld') && project.findProperty('freshWorld') != 'false').toString()
             // Print Concord's events (founding, meals, villagers...) to operators' chat. Off with -PdebugChat=false.
@@ -105,6 +110,7 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             systemProperty 'concord.devWorld', 'true'
             systemProperty 'concord.devWorldName', 'concord-tests'
+            systemProperty 'connector.clean.path', cleanMinecraft.absolutePath
             systemProperty 'concord.freshWorld', (!project.hasProperty('keepTests')).toString()
             systemProperty 'concord.debugChat', (project.findProperty('debugChat') ?: 'true').toString()
         }
@@ -197,10 +203,86 @@ tasks.register('visualsJar', Jar) {
 }
 tasks.named('assemble') { dependsOn 'visualsJar' }
 
+tasks.named('createMinecraftArtifacts') {
+    additionalResults.put('node.rename.output.output', cleanMinecraft)
+    outputs.upToDateWhen { cleanMinecraft.exists() }
+    doFirst { cleanMinecraft.parentFile.mkdirs() }
+}
+
+// Conquest Reforged without its interface: a copy of its jar that leaves the game's own screens, letters, words and
+// creative tabs alone. A resource pack can't do it: Conquest forces its own (rp_crrp) on above any other. The ten
+// vanilla creative tabs it empties for its blocks are left as they are, and those blocks get tabs of their own.
+// (gui/widgets.png stays: the game has no such file any more, and Conquest's block picker draws with it.)
+// The copy is for this pack's dev runs only, not to be handed out. -PconquestUi=true leaves the jar whole.
+def conquestUi = providers.gradleProperty('conquestUi').getOrElse('false') == 'true'
+        || providers.gradleProperty('pack').getOrElse('true') == 'false'
+def conquestPlain = tasks.register('conquestPlain') {
+    def whole = configurations.devMods.filter { it.name.startsWith('conquest-reforged-') }
+    def plain = layout.buildDirectory.file('pack/conquest-reforged-plain.jar')
+    inputs.files(whole)
+    outputs.file(plain)
+    doLast {
+        def interfaceFile = ~('(assets/(minecraft|realms)/(textures/(gui|font|mob_effect)|lang|font|texts|optifine/font)/.*' +
+                '|assets/minecraft/optifine/(color\\.properties|anim/zzzzmojang/.*)|assets/realms/.*' +
+                '|resourcepacks/(conquest_jei|conquest_rei|rp_crrp/assets/fabric)/.*\\.(png|json))')
+        def tabFolder = 'resourcepacks/rp_crrp/assets/polytone/polytone/creative_tab_modifiers/'
+        def tabs = []
+        def out = plain.get().asFile
+        out.parentFile.mkdirs()
+        new java.util.zip.ZipFile(whole.singleFile).withCloseable { from ->
+            // Conquest's own names for its tabs: "a_cobble_and_brick" for cobble_and_brick.json.
+            def names = new groovy.json.JsonSlurper().parse(from.getInputStream(from.getEntry('assets/conquest/lang/en_us.json')), 'UTF-8')
+                    .keySet().findAll { it.startsWith('itemGroup.conquest.') }
+            new java.util.zip.ZipOutputStream(out.newOutputStream()).withCloseable { to ->
+                to.level = java.util.zip.Deflater.BEST_SPEED
+                def put = { String name, byte[] bytes ->
+                    to.putNextEntry(new java.util.zip.ZipEntry(name))
+                    to.write(bytes)
+                    to.closeEntry()
+                }
+                from.entries().each { entry ->
+                    if (entry.directory || entry.name ==~ interfaceFile && entry.name != 'assets/minecraft/textures/gui/widgets.png') return
+                    byte[] bytes = from.getInputStream(entry).withCloseable { it.readAllBytes() }
+                    if (entry.name.startsWith(tabFolder)) {
+                        def tab = new groovy.json.JsonSlurper().parse(bytes, 'UTF-8')
+                        if (tab.targets == ['minecraft:op_blocks']) return
+                        if (tab.targets[0].startsWith('minecraft:')) {
+                            String id = entry.name.substring(tabFolder.length()) - '.json'
+                            tabs << id
+                            tab.targets = ['conquest:' + id]
+                            tab.name = [translate: names.find { it.endsWith('_' + id) }]
+                            if (tab.name.translate == null) throw new GradleException("No name for Conquest's tab $id")
+                            bytes = groovy.json.JsonOutput.toJson(tab).getBytes('UTF-8')
+                        }
+                    }
+                    put(entry.name, bytes)
+                }
+                put('resourcepacks/rp_crrp/assets/conquest/polytone/creative_tabs.csv', tabs.join(',').getBytes('UTF-8'))
+            }
+        }
+    }
+}
+
+// Puzzle without its change to NeoForge's loading screen: it swaps the logo's texture for a new one after the screen has
+// taken note of the old, whatever its own setting says, and a black box is drawn for the logo.
+def puzzlePlain = tasks.register('puzzlePlain', Zip) {
+    from(zipTree(providers.provider { configurations.devMods.filter { it.name.startsWith('puzzle-') }.singleFile }))
+    archiveFileName = 'puzzle-plain.jar'
+    destinationDirectory = layout.buildDirectory.dir('pack')
+    filesMatching('puzzle-splashscreen_neoforge.mixins.json') { filter { it.replace('"MixinNeoForgeLoadingOverlay"', '') } }
+}
+
 // Puts the dev-only mods (devMods) in run/mods, and takes out any switched off since; other jars
 // there are left alone.
 tasks.register('devMods', Sync) {
-    from configurations.devMods
+    from(configurations.devMods) {
+        exclude 'puzzle-*.jar'
+        if (!conquestUi) exclude 'conquest-reforged-*.jar'
+    }
+    if (!conquestUi) from(conquestPlain)
+    if (providers.gradleProperty('pack').getOrElse('true') != 'false') from(puzzlePlain)
+    // Jars that are on no maven (tools/pack/mods), part of the pack.
+    if (providers.gradleProperty('pack').getOrElse('true') != 'false') from('tools/pack/mods') { include '*.jar' }
     into file('run/mods')
     preserve {
         include '**'
@@ -209,7 +291,11 @@ tasks.register('devMods', Sync) {
                 'ambientsounds-*.jar', 'creativecore-*.jar', 'distanthorizons-*.jar', 'jade-*.jar',
                 'appleskin-*.jar', 'mouse-tweaks-*.jar', 'xaeros-world-map-*.jar', 'controlling-*.jar', 'searchables-*.jar', 'chat-heads-*.jar',
                 'better-third-person-*.jar', 'ferrite-core-*.jar', 'modernfix-*.jar', 'entityculling-*.jar', 'immediatelyfast-*.jar',
-                'lithium-*.jar', 'fallingleavesforge-*.jar', 'not-enough-animations-*.jar', 'farmers-delight-*.jar'
+                'lithium-*.jar', 'fallingleavesforge-*.jar', 'not-enough-animations-*.jar', 'farmers-delight-*.jar',
+                'subtle-effects-*.jar', 'fzzy-config-*.jar', 'kotlin-for-forge-*.jar', 'particle-rain-*.jar',
+                'conquest-reforged-*.jar', 'forgified-fabric-api-*.jar', 'puzzle-*.jar', 'midnightlib-*.jar',
+                'polytone-*.jar', 'entity-model-features-*.jar', 'entitytexturefeatures-*.jar', 'connector-*.jar', 'westeroscontinuity-*.jar',
+                'fabricskyboxes-*.jar'
     }
 }
 tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'devMods' }
@@ -237,6 +323,7 @@ tasks.register('packConfig') {
     }
 }
 tasks.matching { it.name == 'runClient' }.configureEach { dependsOn 'packConfig' }
+
 
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
@@ -276,9 +363,6 @@ dependencies {
         devMods "maven.modrinth:sodium:mc1.21.1-0.8.13-neoforge"
         if (providers.gradleProperty('iris').getOrElse('true') != 'false') {
             devMods "maven.modrinth:iris:1.8.14-beta.1+1.21.1-neoforge"
-            // Connected textures in OptiFine's format, which shader resource packs (Patrix) lean on.
-            // (Continuity's NeoForge build needs Sinytra Connector, a whole Fabric layer: not in dev.)
-            devMods "maven.modrinth:connected_:upMrtStg" // its NeoForge 1.0.0 (by id: "1.0.0" is also the Fabric one)
         }
     }
 
@@ -323,6 +407,23 @@ dependencies {
         // Atmosphere.
         devMods "maven.modrinth:fallingleavesforge:ZTfOTZtM"      // 2.6.0
         devMods "maven.modrinth:not-enough-animations:wu7rqD9A"   // 1.12.8
+        devMods "maven.modrinth:subtle-effects:1Cj3QYAu"          // 1.15.3: small particles, fireflies among them
+        devMods "maven.modrinth:fzzy-config:jRuOkBAG"             // 0.7.7+fix1 (Subtle Effects needs it)
+        devMods "maven.modrinth:kotlin-for-forge:9ZlVvei8"        // 5.13.0 (Fzzy Config needs it)
+        devMods "maven.modrinth:particle-rain:fUkofi3G"           // 4.0.5: rain, snow and dust as particles
+        // Building blocks. It brings its own look for vanilla's blocks. Its needs are only in its own toml, not on Modrinth.
+        devMods "maven.modrinth:conquest-reforged:Pxjx5XLk"       // 1.7.0
+        devMods "maven.modrinth:forgified-fabric-api:C4eskNuR"    // 0.116.15+2.3.6 (Conquest Reforged needs it)
+        devMods "maven.modrinth:puzzle:bZNDTLHq"                  // 2.3.0 (Conquest Reforged needs it: its models pass vanilla's limits)
+        devMods "maven.modrinth:midnightlib:BnYxyl21"             // 1.10.1+1.21.1-neoforge (Puzzle needs it)
+        // What Conquest Reforged draws with, at the versions its own NeoForge pack has.
+        devMods "maven.modrinth:polytone:7XQzQ6wF"                // 3.5.5: colours
+        devMods "maven.modrinth:entity-model-features:PAYgk63v"   // 3.2.4: mobs' models
+        devMods "maven.modrinth:entitytexturefeatures:YEMROAHv"   // 7.1: mobs' textures
+        // Two of them are Fabric mods, which Sinytra Connector loads: connected textures (in OptiFine's format, so Patrix's
+        // too), and FabricSkyboxes, Conquest's own build of it, from its pack (tools/pack/mods).
+        devMods "maven.modrinth:connector:IITF0PRC"               // 2.0.0-beta.17
+        devMods "maven.modrinth:westeroscontinuity:NA53TDsd"      // 3.0.6
         // Food: crops, a cooking pot and a cutting board. It tags its own crops for Serene Seasons.
         devMods "maven.modrinth:farmers-delight:XTVZDOol"         // 1.3.4
         // Far terrain drawn simply, past the chunks loaded (-Pdh=false leaves it out: it's the one most likely to quarrel with Iris).

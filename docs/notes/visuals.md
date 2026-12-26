@@ -83,7 +83,6 @@ Concord's simulations work out; Concord runs the same without it. Dev runs load 
 - Shaderpacks go in `run/shaderpacks` (Complementary Reimagined and Unbound were put there by hand;
   `run/` isn't tracked). Complementary's "Unknown variable: BIOME_PALE_GARDEN" on applying is
   harmless: it asks for a 1.21.4 biome.
-- With Iris comes Connected (`devMods`), for resource packs built on OptiFine's connected and
-  repeating textures (Patrix: without it blocks read "enable connect texture"). Continuity's
-  NeoForge build needs Sinytra Connector, so it isn't used. Patrix 32x (in `run/resourcepacks`) has
+- Westeros Continuity (in the pack, through Sinytra Connector: dev.md) joins textures for resource packs built on
+  OptiFine's connected and repeating textures (Patrix: without it blocks read "enable connect texture"). Patrix 32x (in `run/resourcepacks`) has
   normal maps but no heights, so no parallax.

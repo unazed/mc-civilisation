@@ -121,26 +121,30 @@ public final class OverviewPage implements Page {
         if (events.isEmpty() || y > a.bottom() - 2 * ROW) return;
         g.drawString(font, Component.translatable("concord.screen.admin.recent"), left, y, WHITE);
         y += ROW;
+        // The dates' column is as wide as the widest of them ("12 Early Autumn y1").
+        int dateW = DATE_W;
+        for (AdminSnapshotPayload.EventView e : events) dateW = Math.max(dateW, font.width(date(e.time(), false)) + 8);
         for (int i = events.size() - 1; i >= 0 && y <= a.bottom() - ROW + 2; i--) {
             AdminSnapshotPayload.EventView e = events.get(i);
             g.drawString(font, date(e.time(), false), left + 10, y, DIM);
-            Page.text(g, font, text(e).getString(), left + 10 + DATE_W, y, a.w() - 10 - DATE_W, GREY);
+            Page.text(g, font, text(e).getString(), left + 10 + dateW, y, a.w() - 10 - dateW, GREY);
             y += ROW;
         }
     }
 
     private static final int COVER_W = 50, COVER_DAYS = 7, DATE_W = 58;
 
-    /** "Monday 9 March, year 1", or short: "9 Mar y1". */
+    /** "Monday 9 March, year 1", or short: "9 Mar y1" (a season's name whole: "9 Early Spring y1"). */
     static Component date(long dayTime, boolean full) {
         net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
-        dev.concord.sim.Calendar.Date d = level == null ? dev.concord.sim.Calendar.of(dayTime) : dev.concord.compat.Seasons.date(level);
+        dev.concord.sim.Calendar.Date d = level == null ? dev.concord.sim.Calendar.of(dayTime) : dev.concord.compat.Seasons.date(level, dayTime);
         if (full) {
             return Component.translatable("concord.screen.admin.date", Component.translatable("concord.day." + d.weekday()), d.day(),
                     Component.translatable(dev.concord.compat.Seasons.monthKey(d.month())), d.year());
         }
         String month = Component.translatable(dev.concord.compat.Seasons.monthKey(d.month())).getString();
-        return Component.translatable("concord.screen.admin.date_short", d.day(), month.substring(0, Math.min(3, month.length())), d.year());
+        return Component.translatable("concord.screen.admin.date_short", d.day(),
+                dev.concord.compat.Seasons.present() ? month : month.substring(0, Math.min(3, month.length())), d.year());
     }
 
     /** An event in words: a tech's id becomes its name, the rest are names as they were. */

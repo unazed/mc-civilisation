@@ -172,7 +172,7 @@ which loads only with it; without the mod nothing changes.
 
 - **The calendar** is its year: `Seasons.date(level)` (`Calendar.seasonal`), month names from
   `concord.season.0..11`. The year number is how many of its years have gone by, so it turns when
-  its year does, even after `/season set`.
+  its year does, even after `/season set`. `Seasons.date(level, dayTime)` dates something past, counted back from today.
 - **Nothing's sown out of season.** `Planting.inSeason` drops from what can be sown the seeds and
   saplings the mod says aren't fertile now at that place (its biome, its tropical seasons, the sky,
   its greenhouse glass within 16 blocks above); `Planting.canPlant`, `wanted`, `plant` and the

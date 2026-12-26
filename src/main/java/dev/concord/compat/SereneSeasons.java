@@ -42,12 +42,13 @@ final class SereneSeasons {
         }
     }
 
-    /** The date by the seasons' year, or null where they don't say (a dimension without them). */
-    static Calendar.Date date(Level level) {
+    /** The date at a day time by the seasons' year, or null where they don't say (a dimension without them). */
+    static Calendar.Date date(Level level, long dayTime) {
         ISeasonState st = SeasonHelper.getSeasonState(level);
         if (st == null || st.getDayDuration() <= 0 || st.getSubSeasonDuration() <= 0 || st.getCycleDuration() <= 0) return null;
-        long dayTime = level.getDayTime();
-        return Calendar.seasonal(Calendar.days(dayTime), Timetables.day(dayTime), st.getSeasonCycleTicks() / st.getDayDuration(),
+        // The seasons only say what today is: another day is that many days off it.
+        long day = Calendar.days(dayTime), off = day - Calendar.days(level.getDayTime());
+        return Calendar.seasonal(day, Timetables.day(dayTime), (int) (st.getSeasonCycleTicks() / st.getDayDuration() + off),
                 Math.max(1, st.getSubSeasonDuration() / st.getDayDuration()), Calendar.MONTHS);
     }
 
