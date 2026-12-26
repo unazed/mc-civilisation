@@ -1,6 +1,5 @@
 package dev.concord.settlement;
 
-import dev.concord.sim.Husbandry;
 import dev.concord.sim.Professions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -11,8 +10,8 @@ import java.util.List;
 /**
  * A herder's part of the work (WorkPlan has the rest), at a pen (Pens). From beside the pen's block:
  * once its trough is under a day of what its animals eat they fill it from the stockpiles the pen
- * draws from, an armful at a time, up to two days. Inside it, through its gate: they milk the cows
- * that are due (a bucket from the stockpiles each), shear the sheep, and gather the eggs lying
+ * draws from, an armful at a time, up to two days. Inside it, through its gate: they milk what's
+ * due (a bucket from the stockpiles each), shear what has a fleece, and gather the eggs lying
  * about, slaughter what's over the number the pen keeps of a kind and pair off two of a kind
  * that's under it, then carry it all in. The rest of their shift they tend the herd.
  */
@@ -34,14 +33,14 @@ public final class HerderWork extends WorkPlan {
                     })),
             duty("milking", t -> full(t) || t.level().getGameTime() < noBucket
                             || Economy.stock(t.level(), t.data(), t.s()).getOrDefault(Pens.BUCKET, 0L) <= 0 ? null
-                            : to(t, Pens.ready(t.level(), t.data(), t.here(), Husbandry.COW)),
+                            : to(t, Pens.toMilk(t.level(), t.data(), t.here())),
                     after(t -> Pens.MILK_TICKS / skill(t), t -> {
                         List<ItemStack> milk = Pens.milk(t.level(), t.data(), t.s(), t.here(), t.at());
                         if (milk != null && milk.isEmpty()) noBucket = t.level().getGameTime() + SKIP_TICKS;
                         take(t, milk);
                     })),
             // A shearing is up to three wool: only with room for all of it.
-            duty("shearing", t -> !t.hands().fits(3) ? null : to(t, Pens.ready(t.level(), t.data(), t.here(), Husbandry.SHEEP)),
+            duty("shearing", t -> !t.hands().fits(3) ? null : to(t, Pens.toShear(t.level(), t.data(), t.here())),
                     after(t -> Pens.SHEAR_TICKS / skill(t), t -> take(t, Pens.shear(t.level(), t.data(), t.s(), t.here(), t.at())))),
             duty("gathering", t -> {
                 if (full(t)) return null;

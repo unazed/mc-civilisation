@@ -1,0 +1,10 @@
+{
+  "values": [
+    { "id": "naturalist:capybara", "required": false },
+    { "id": "naturalist:deer", "required": false },
+    { "id": "naturalist:elephant", "required": false },
+    { "id": "naturalist:hippo", "required": false },
+    { "id": "naturalist:mammoth", "required": false },
+    { "id": "naturalist:moose", "required": false }
+  ]
+}

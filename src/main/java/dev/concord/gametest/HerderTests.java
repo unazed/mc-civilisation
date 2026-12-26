@@ -126,4 +126,35 @@ public final class HerderTests {
     public static void aHerderFeedsMilksAndShearsWithoutABody(GameTestHelper helper) {
         round(helper, false, "pen, unseen");
     }
+
+    /** Two goats and three rabbits told to be none: the goats are milked, the rabbits slaughtered, and it all comes in. */
+    @GameTest(template = Yard.TEMPLATE, batch = "herder_others", timeoutTicks = 7000)
+    public static void aHerderMilksGoatsAndSlaughtersRabbits(GameTestHelper helper) {
+        Yard y = Yard.found(helper, true, "pen others");
+        if (y == null) return;
+        for (int x = 4; x <= 8; x++) for (int z = 8; z <= 12; z++) {
+            helper.setBlock(new BlockPos(x, -1, z), Blocks.GRASS_BLOCK);
+            if (x == 4 || x == 8 || z == 8 || z == 12) helper.setBlock(new BlockPos(x, 0, z), Blocks.OAK_FENCE);
+        }
+        helper.setBlock(new BlockPos(6, 0, 8), Blocks.OAK_FENCE_GATE);
+        y.place(PEN, ConcordRegistry.PEN.get());
+        helper.setBlock(PEN, ConcordRegistry.PEN.get().defaultBlockState().setValue(PenBlock.FACING, Direction.EAST));
+        Pens.forget(y.level, y.abs(PEN));
+        for (int i = 0; i < 2; i++) helper.spawnWithNoFreeWill(EntityType.GOAT, new BlockPos(5 + 2 * i, 0, 9)).setBaby(false);
+        for (int i = 0; i < 3; i++) helper.spawnWithNoFreeWill(EntityType.RABBIT, new BlockPos(5 + i, 0, 11)).setBaby(false);
+        y.stock(Items.BUCKET, 2);
+        y.stock(Items.WHEAT, WHEAT);
+        y.stock(Items.CARROT, CARROTS);
+        y.clock(9, 0);
+        VillagerRecord v = y.worker();
+        java.util.function.IntSupplier rabbits = () -> Pens.herd(y.level, y.abs(PEN)).entrySet().stream()
+                .filter(e -> e.getKey().id().equals("minecraft:rabbit")).mapToInt(e -> e.getValue().size()).sum();
+        y.run(until("the herd's in the pen", 100, () -> Pens.herd(y.level, y.abs(PEN)).size() == 2 ? null : state(y, v))
+                        .then(() -> {
+                            y.staff(PEN, v);
+                            y.data.pen(y.dim, y.abs(PEN)).keep.put("minecraft:rabbit", 0);
+                        }),
+                until("both goats milked, the rabbits slaughtered", 4000, () -> y.stocked(Items.MILK_BUCKET) == 2 && rabbits.getAsInt() == 0 ? null
+                        : y.stocked(Items.MILK_BUCKET) + " milk, " + rabbits.getAsInt() + " rabbits, " + state(y, v)));
+    }
 }

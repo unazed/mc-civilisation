@@ -44,7 +44,20 @@ public final class Husbandry {
             PIG = new Kind("pig", "minecraft:pig", 2, false, List.of("minecraft:carrot", "minecraft:potato", "minecraft:beetroot")),
             CHICKEN = new Kind("chicken", "minecraft:chicken", 1, false,
                     List.of("minecraft:wheat_seeds", "minecraft:beetroot_seeds", "minecraft:melon_seeds", "minecraft:pumpkin_seeds"));
+    /** The four whose numbers are set here. Any other animal a pen keeps is worked out from the animal (settlement/Livestock), its entity its id. */
     public static final List<Kind> KINDS = List.of(COW, SHEEP, PIG, CHICKEN);
+
+    /** The order kinds are gone through and shown in: the four, then the rest by id. */
+    public static final java.util.Comparator<Kind> ORDER = java.util.Comparator.<Kind>comparingInt(k -> KINDS.contains(k) ? KINDS.indexOf(k) : KINDS.size())
+            .thenComparing(Kind::id);
+
+    /**
+     * What a grown animal of a size (blocks) eats in a day, from a cow's 4 by how much bigger or
+     * smaller it is: appetite goes as mass to the three quarters (Kleiber's law), here its bulk's.
+     */
+    public static double appetite(double width, double height) {
+        return Math.max(1, Math.round(COW.appetite() * Math.pow(width * width * height / (0.9 * 0.9 * 1.4), 0.75)));
+    }
 
     /** A young one eats this share of a grown one's feed. */
     public static final double YOUNG = 0.5;
@@ -151,20 +164,27 @@ public final class Husbandry {
     /** A herd ({grown, young} by kind) and what its trough holds (by item), as the trough's shares, in the kinds' order. */
     public static List<Trough> troughs(Map<Kind, int[]> herd, Map<String, Double> held) {
         Map<List<String>, Double> daily = new java.util.LinkedHashMap<>();
-        for (Kind k : KINDS) {
+        herd.keySet().stream().sorted(ORDER).forEach(k -> {
             int[] n = herd.get(k);
-            if (n != null && n[0] + n[1] > 0) daily.merge(k.fodder(), daily(k, n[0], n[1]), Double::sum);
-        }
+            if (n[0] + n[1] > 0) daily.merge(k.fodder(), daily(k, n[0], n[1]), Double::sum);
+        });
+        // Shares can have a fodder in common (pigs and rabbits, carrots): what's kept for one isn't counted for the next too.
+        Map<String, Double> left = new HashMap<>(held);
         List<Trough> out = new ArrayList<>();
         daily.forEach((fodder, d) -> {
-            double has = 0;
-            for (String f : fodder) has += held.getOrDefault(f, 0.0);
+            double has = 0, own = TROUGH_DAYS * d;
+            for (String f : fodder) {
+                double n = left.getOrDefault(f, 0.0), take = Math.min(n, own);
+                has += n;
+                own -= take;
+                left.put(f, n - take);
+            }
             out.add(new Trough(fodder, d, has));
         });
         return out;
     }
 
-    /** The kind an entity is, or null: not livestock. */
+    /** Which of the four an entity is, or null. */
     public static Kind byEntity(String entity) {
         for (Kind k : KINDS) if (k.entity().equals(entity)) return k;
         return null;

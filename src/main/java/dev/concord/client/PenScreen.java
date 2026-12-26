@@ -26,7 +26,7 @@ public class PenScreen extends WorkedScreen {
             .unselectable()
             .empty(Component.translatable("concord.screen.pen.no_animals"))
             .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.animal"), 0,
-                    r -> Component.translatable("concord.animal." + r.kind()).getString()))
+                    r -> animal(r.kind()).getString()))
             .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.have"), 50, r -> String.valueOf(r.have())).right())
             .column(new Table.Column<Row>(Component.translatable("concord.screen.pen.col.young"), 50, r -> String.valueOf(r.young()))
                     .colour(r -> r.young() > 0 ? WHITE : GREY).right())
@@ -48,6 +48,13 @@ public class PenScreen extends WorkedScreen {
                     .tip(r -> r.gives().what().isEmpty() || Husbandry.fedness(r.fed()).equals("well") ? List.of()
                             : List.of(Component.translatable("concord.screen.pen.tip.underfed"))).right());
 
+    /** A kind's name: one of the four's, or its entity's own. */
+    private static Component animal(String kind) {
+        net.minecraft.resources.ResourceLocation at = Husbandry.byId(kind) != null ? null : net.minecraft.resources.ResourceLocation.tryParse(kind);
+        return at == null ? Component.translatable("concord.animal." + kind)
+                : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(at).getDescription();
+    }
+
     /** "Milk 3 a day", or a dash: nothing (a pig, the young, or they're not well fed). */
     private static String gives(Row r) {
         if (r.gives().what().isEmpty() || !Husbandry.fedness(r.fed()).equals("well")) return "\u2014";
@@ -58,15 +65,14 @@ public class PenScreen extends WorkedScreen {
 
     /** What a kind eats and how much of it it's getting. */
     private static List<Component> eats(Row r) {
-        Husbandry.Kind kind = Husbandry.byId(r.kind());
-        if (kind == null) return List.of();
         net.minecraft.network.chat.MutableComponent fodder = Component.empty();
-        for (int i = 0; i < kind.fodder().size(); i++) {
+        for (int i = 0; i < r.diet().fodder().size(); i++) {
             if (i > 0) fodder.append(", ");
-            fodder.append(ClientState.goodName(kind.fodder().get(i)));
+            fodder.append(ClientState.goodName(r.diet().fodder().get(i)));
         }
-        String daily = r.daily() == Math.rint(r.daily()) ? String.valueOf((long) r.daily()) : String.format(java.util.Locale.ROOT, "%.1f", r.daily());
-        return List.of(Component.translatable(kind.grazes() ? "concord.screen.pen.tip.grazes" : "concord.screen.pen.tip.eats", daily, fodder),
+        String daily = r.diet().daily() == Math.rint(r.diet().daily()) ? String.valueOf((long) r.diet().daily())
+                : String.format(java.util.Locale.ROOT, "%.1f", r.diet().daily());
+        return List.of(Component.translatable(r.diet().grazes() ? "concord.screen.pen.tip.grazes" : "concord.screen.pen.tip.eats", daily, fodder),
                 Component.translatable("concord.screen.pen.tip.getting", Math.round(r.fed() * 100)).withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 

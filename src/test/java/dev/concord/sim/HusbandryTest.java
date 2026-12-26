@@ -162,6 +162,28 @@ class HusbandryTest {
     }
 
     @Test
+    void appetiteGoesByBulk() {
+        assertEquals(4, Husbandry.appetite(0.9, 1.4), 1e-9); // a cow's own
+        assertEquals(1, Husbandry.appetite(0.4, 0.5), 1e-9); // a rabbit: never under one
+        assertTrue(Husbandry.appetite(2, 3) > 20);
+    }
+
+    @Test
+    void whatOneShareOfTheTroughKeepsIsntCountedForAnotherThatEatsTheSame() {
+        Husbandry.Kind rabbit = new Husbandry.Kind("minecraft:rabbit", "minecraft:rabbit", 1, false, java.util.List.of("minecraft:carrot"));
+        java.util.Map<Husbandry.Kind, int[]> herd = new java.util.HashMap<>();
+        herd.put(rabbit, new int[]{2, 0});
+        herd.put(Husbandry.PIG, new int[]{1, 0});
+        // Five carrots: the pig's two days are four of them, and one's left for the rabbits, who eat two a day.
+        java.util.List<Husbandry.Trough> ts = Husbandry.troughs(herd, java.util.Map.of("minecraft:carrot", 5.0));
+        assertEquals(Husbandry.PIG.fodder(), ts.get(0).fodder());
+        assertEquals(0, ts.get(0).room(), 1e-9);
+        assertEquals(1, ts.get(1).held(), 1e-9);
+        assertTrue(ts.get(1).low());
+        assertEquals(3, ts.get(1).room(), 1e-9);
+    }
+
+    @Test
     void anAnimalIsKnownByItsEntity() {
         assertEquals(Husbandry.SHEEP, Husbandry.byEntity("minecraft:sheep"));
         assertNull(Husbandry.byEntity("minecraft:wolf"));

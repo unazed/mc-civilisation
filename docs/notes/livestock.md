@@ -1,10 +1,24 @@
 # Livestock
 
 `sim/Husbandry` (pure: the kinds kept, the pen's ground and its gaps, what they eat, the trough),
-`settlement/Pens` (a pen in the world), `settlement/HerderWork`, `block/PenBlock`, `client/PenScreen`,
+`settlement/Livestock` (which animals are kept), `settlement/Pens` (a pen in the world), `settlement/HerderWork`, `block/PenBlock`, `client/PenScreen`,
 `network/PenViewPayload`; `gametest/PenTests`, `HerderTests`. The owner's design,
-2026-12-16: real animals (vanilla cows, sheep, pigs and chickens, any mix in one pen), lured in by
-hand; the pen adopts what's inside.
+2026-12-16: real animals, any mix in one pen, lured in by hand; the pen adopts what's inside.
+
+## Which animals (the owner's rule, 2026-12-26)
+
+- **Any animal whose own loot has something to eat in it, and any that's milked or shorn**, any mod's
+  (`Livestock.of`, asked of each entity type once until the data packs load again). The loot is read from
+  its table, whatever the odds. Tigers, lions and bears (Naturalist) drop no food, so they aren't kept.
+- Not kept: what isn't an `Animal` (it can't be bred or be young: zombies, spiders, fish), monsters
+  (hoglins), the undead (zombie horses) and what the game breeds with nothing (polar bears: nothing to feed them).
+- Cows, sheep, pigs and chickens keep their own numbers (`Husbandry.KINDS`). Any other: **fodder** is what
+  it's bred with, the four's fodder first, six at most, no golden carrots or apples; it **grazes** if it's bred with wheat or
+  is in `concord:grazers`; **appetite** goes by its bulk from a cow's 4 (`Husbandry.appetite`, to the
+  three quarters: a goat 4, a deer 8, an elephant 37). Its id, in saves too, is its entity's.
+- **Milk** from what's in `concord:milked` (entity types: cows, mooshrooms, goats), as nothing in the game says it.
+  **Shearing** of anything that can be shorn (`IShearable`) but a mooshroom, which shears turn into a cow.
+  Both as often as a cow and a sheep. **Eggs** of any kind lying (`c:eggs`) are gathered, but only a hen's are held back when she's short.
 
 ## The pen
 
@@ -56,7 +70,7 @@ hand; the pen adopts what's inside.
 - The trough is in the pen's block (`ConcordData.Kept.pen`: fodder by item, saved in "pens"; it drops
   when the block's broken). Animals with the same fodder share one share of it (`Husbandry.Trough`:
   cows and sheep, the wheat); a share is kept at two days of what they eat, grazers too (it's what
-  they fall back on), and is low under one.
+  they fall back on), and is low under one. Fodder two shares have in common counts for the first only, up to its two days.
 
 ## The herder
 

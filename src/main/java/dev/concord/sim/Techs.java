@@ -150,7 +150,7 @@ public final class Techs {
             List.of(new Sample("minecraft:oak_sapling", 4), new Sample("minecraft:oak_log", 8)),
             List.of("concord:forester_lodge"));
 
-    /** Husbandry: the Pen, a fenced field of cows, sheep, pigs and chickens (as old as farming, and beside it). */
+    /** Husbandry: the Pen, a fenced field of animals (as old as farming, and beside it). */
     public static final Tech HUSBANDRY = new Tech("husbandry", List.of("agriculture"), 150,
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:leather", 2)),
             List.of("concord:pen"));
