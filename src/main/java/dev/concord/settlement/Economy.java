@@ -208,6 +208,7 @@ public final class Economy {
     /** A herder's hours at a pen, weighted as a collier's are. */
     public static void penWork(MinecraftServer server, Settlement s, VillagerRecord v, BlockPos pen, long ticks) {
         FarmDay f = EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(pen.asLong(), k -> new FarmDay());
+        f.keeps = true;
         f.ticks += ticks;
         f.weight.merge(v.id(), ticks * Techs.skill(v.worked(Professions.HERDER.work().id())).multiplier * Productivity.multiplier(v), Double::sum);
     }
@@ -236,6 +237,39 @@ public final class Economy {
         c[0] += work;
         c[1] += units;
     }
+
+    /** The same, with what went into them all (item to how many). */
+    public static void made(MinecraftServer server, Settlement s, BlockPos workshop, String item, double units, double work, Map<String, Double> inputs) {
+        if (units <= 0) return;
+        made(server, s, workshop, item, units, work);
+        Map<String, Double> in = EconomyData.get(server).colony(s.colonyId()).farms.get(workshop.asLong()).inputs.computeIfAbsent(item, k -> new HashMap<>());
+        inputs.forEach((id, n) -> in.merge(id, n, Double::sum));
+    }
+
+    /** A place used up so many of something for whatever it makes: it's shared over the day's products as the hours are. */
+    public static void used(MinecraftServer server, Settlement s, BlockPos at, String item, double n) {
+        if (n <= 0) return;
+        EconomyData.get(server).colony(s.colonyId()).farms.computeIfAbsent(at.asLong(), k -> new FarmDay()).used.merge(item, n, Double::sum);
+    }
+
+    /** Fuel and logs as they're booked when which kind it was isn't known: valued as what's burnt and felled here (RecipeBook). */
+    public static final String FUEL = "concord:any_fuel", LOG = "concord:any_log";
+
+    /** What a unit of a recipe's first product takes: its items, and the fuel for its heat (by the loaf's, joule for joule). */
+    public static Map<String, Double> inputs(dev.concord.sim.process.Recipe r) {
+        Map<String, Double> out = new HashMap<>();
+        double makes = r.outputs().isEmpty() ? 0 : r.outputs().get(0).count();
+        if (makes <= 0) return out;
+        for (dev.concord.sim.process.Recipe.Stack in : r.inputs()) out.merge(in.item(), in.count() / makes, Double::sum);
+        if (r.effort().kind() == dev.concord.sim.process.Recipe.Kind.HEAT) {
+            double loaf = dev.concord.settlement.Processes.baking().burnPerLoaf() / (double) Math.max(1, Fuels.burn(net.minecraft.world.item.Items.CHARCOAL));
+            out.merge(FUEL, loaf * r.effort().amount() / LOAF_HEAT / makes, Double::sum);
+        }
+        return out;
+    }
+
+    /** The heat a loaf takes (J: baking.json), which a loaf's fuel is for. */
+    private static final double LOAF_HEAT = 200_000;
 
     /** A liquid as a good in the labour books (kg): "fluid:" and its id. */
     public static String fluid(String id) {
@@ -828,7 +862,7 @@ public final class Economy {
 
     /** Labour-hours per unit: from villagers' work, else what a recipe's inputs took, else a base value. */
     public static double labour(ServerLevel level, ColonyEcon ce, String item) {
-        return LabourValue.of(ce.labour, ce.cache, new RecipeBook(level), item);
+        return LabourValue.of(ce.labour, ce.cache, new RecipeBook(level, ce), item);
     }
 
     /** Whether villagers' work is anywhere behind an item's labour value (directly or in its recipe's inputs). */
@@ -839,16 +873,29 @@ public final class Economy {
     private static final String FLOUR = "concord:flour", DOUGH = "concord:dough", BREAD = "minecraft:bread";
 
     /** Items as labour values see them: recipes (crafting and cooking), what workshops process, whether villagers eat them, base values. */
-    public record RecipeBook(ServerLevel level) implements LabourValue.Book {
+    public record RecipeBook(ServerLevel level, ColonyEcon ce) implements LabourValue.Book {
+        @Override
+        public Map<String, Double> inputs(String id) {
+            double[] l = ce.labour.get(id);
+            Map<String, Double> used = ce.inputs.get(id);
+            if (used == null || l == null || l[1] <= 1e-3) return Map.of();
+            Map<String, Double> each = new HashMap<>();
+            used.forEach((in, n) -> each.put(in, n / l[1]));
+            return each;
+        }
+
         @Override
         public List<LabourValue.Recipe> recipes(String id) {
             List<LabourValue.Recipe> out = new ArrayList<>();
+            ItemStack left = new ItemStack(item(id)).getCraftingRemainingItem();
+            String kept = left.isEmpty() ? null : Economy.id(left);
             for (Recipe<?> r : recipesFor(level).getOrDefault(item(id), List.of())) {
                 List<List<String>> ins = new ArrayList<>();
                 for (Ingredient in : r.getIngredients()) {
                     if (in.isEmpty()) continue;
                     List<String> options = new ArrayList<>();
                     for (ItemStack opt : in.getItems()) options.add(Economy.id(opt));
+                    if (kept != null && options.contains(kept)) continue; // the bowl it's served in comes back
                     ins.add(options);
                 }
                 out.add(new LabourValue.Recipe(r.getResultItem(level.registryAccess()).getCount(), ins));
@@ -867,19 +914,29 @@ public final class Economy {
         @Override
         public LabourValue.Process process(String id) {
             dev.concord.sim.Baking.Rules r = dev.concord.settlement.Processes.baking();
-            // A barrel: its wood and hoops (made at the Workbench, no one's hours); a full one, its liquid by the kg and the barrel.
+            // A barrel: its wood and hoops (made at the Workbench, no one's hours); a full one, its liquid by the kg alone.
             if (id.equals(Barrels.EMPTY)) {
                 return new LabourValue.Process(0, List.of(new LabourValue.Input(List.of("minecraft:oak_planks", "minecraft:spruce_planks", "minecraft:birch_planks"), 6),
                         new LabourValue.Input(List.of("minecraft:iron_ingot"), 1)));
             }
             String full = Barrels.fluidOf(id);
             if (full != null) {
-                return new LabourValue.Process(0, List.of(new LabourValue.Input(List.of(fluid(full)), Barrels.kg(full)),
-                        new LabourValue.Input(List.of(Barrels.EMPTY), 1)));
+                return new LabourValue.Process(0, List.of(new LabourValue.Input(List.of(fluid(full)), Barrels.kg(full))));
             }
             // A still's cuts and pitch: the tar that went into them, kg for kg, and the stillmen's hours (none for one running itself).
             if (id.equals(dev.concord.settlement.TarStills.PITCH) || (id.startsWith("fluid:") && dev.concord.sim.TarStill.CUTS.contains(id.substring(6)))) {
                 return new LabourValue.Process(0, List.of(new LabourValue.Input(List.of(fluid(dev.concord.sim.flows.Fluid.TAR.name())), 1)));
+            }
+            if (id.equals(FUEL)) {
+                return new LabourValue.Process(0, List.of(new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.CHARCOAL), Economy.id(net.minecraft.world.item.Items.COAL)), 1)));
+            }
+            // A log of whichever kinds are felled here (a charred one no longer says what it was).
+            if (id.equals(LOG)) {
+                List<String> felled = new ArrayList<>();
+                for (String made : ce.labour.keySet()) {
+                    if (worked(ce, made) && new ItemStack(item(made)).is(net.minecraft.tags.ItemTags.LOGS)) felled.add(made);
+                }
+                return new LabourValue.Process(0, List.of(new LabourValue.Input(felled.isEmpty() ? List.of("minecraft:oak_log") : felled, 1)));
             }
             if (id.equals(FLOUR)) {
                 return new LabourValue.Process(r.millTicks() / 1000.0, List.of(new LabourValue.Input(List.of(Economy.id(net.minecraft.world.item.Items.WHEAT)), 1)));
@@ -969,6 +1026,14 @@ public final class Economy {
             return ce.farms;
         }
 
+        public Map<String, Map<String, Double>> inputs() {
+            return ce.inputs;
+        }
+
+        public Map<Long, dev.concord.sim.econ.ColonyLabour.Waiting> waiting() {
+            return ce.waiting;
+        }
+
         public Map<String, Double> mixShares(long farm) {
             for (Settlement s : data.settlementsOf(c)) {
                 Map<String, Integer> mix = data.cropMix(s.dimension(), BlockPos.of(farm));
@@ -987,7 +1052,7 @@ public final class Economy {
         }
 
         public double addedOf(String item) {
-            return LabourValue.added(ce.labour, ce.cache, new RecipeBook(level), item);
+            return LabourValue.added(ce.labour, ce.cache, new RecipeBook(level, ce), item);
         }
 
         public void labourChanged() {

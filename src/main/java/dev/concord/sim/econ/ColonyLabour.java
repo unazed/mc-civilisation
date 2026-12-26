@@ -17,6 +17,20 @@ public interface ColonyLabour {
     /** Today's hours and units per item (research points come in here as they're made). */
     Map<String, double[]> today();
 
+    /** Rolling amounts a day of what was used to make each item: over its units, what one takes. */
+    default Map<String, Map<String, Double>> inputs() {
+        return new java.util.HashMap<>();
+    }
+
+    /** What's gone into places that have made nothing since ({@link FarmLog#keeps}), by position. */
+    default Map<Long, Waiting> waiting() {
+        return new java.util.HashMap<>();
+    }
+
+    /** Worker ticks and things used with nothing yet to show for them. */
+    record Waiting(double ticks, Map<String, Double> used) {
+    }
+
     /** Today's farms by position. */
     Map<Long, ? extends FarmLog> farms();
 

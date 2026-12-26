@@ -56,6 +56,8 @@ final class FarmersDelight {
     private static final int TO_FRY = 16;
     /** Cutting one thing up: hours of standard work. */
     private static final double CUT_HOURS = 0.01;
+    /** Seeing one thing cooked (hours): what a cook's day is shared over their dishes by. */
+    private static final double COOK_HOURS = 0.02;
     /** What a board is stocked with to cut. */
     private static final int TO_CUT = 32;
     /** Work done on what each board is cutting now (forgotten when the server stops: a cut begun is begun again). */
@@ -270,6 +272,19 @@ final class FarmersDelight {
         return null;
     }
 
+    /** What a pot or skillet's made, taken out of it: booked to its workshop, with what its recipe takes. */
+    private static void cooked(Level level, BlockPos pos, Recipe r, ItemStack out) {
+        if (r == null || out.isEmpty() || !(level instanceof net.minecraft.server.level.ServerLevel sl) || !r.outputs().get(0).item().equals(id(out))) return;
+        BlockPos shop = dev.concord.settlement.Workshops.stationOf(sl, pos);
+        if (shop == null) return;
+        // The bowl it's served in is no part of what it's worth: it comes back.
+        Map<String, Double> in = new HashMap<>(dev.concord.settlement.Economy.inputs(r));
+        String container = CONTAINERS.get(r.id());
+        if (container != null) in.remove(container);
+        in.replaceAll((item, n) -> n * out.getCount());
+        dev.concord.settlement.Workshops.made(sl, shop, out.getItem(), out.getCount(), COOK_HOURS * Recipe.WORK_PER_HOUR, in);
+    }
+
     private static int kept(ItemStackHandler larder, String item) {
         int n = 0;
         for (int i = 0; i < larder.getSlots(); i++) if (!larder.getStackInSlot(i).isEmpty() && id(larder.getStackInSlot(i)).equals(item)) n += larder.getStackInSlot(i).getCount();
@@ -418,7 +433,8 @@ final class FarmersDelight {
                 if (got.isEmpty()) continue;
                 // The work of a cut is credited to the first thing it gives.
                 if (first && shop != null) {
-                    dev.concord.settlement.Workshops.made(level, shop, got.getItem(), got.getCount(), r.effort().amount() * Recipe.WORK_PER_HOUR / got.getCount());
+                    dev.concord.settlement.Workshops.made(level, shop, got.getItem(), got.getCount(), r.effort().amount() * Recipe.WORK_PER_HOUR / got.getCount(),
+                            Map.of(in, 1.0));
                 }
                 first = false;
                 ItemStack left = ItemHandlerHelper.insertItemStacked(larder, got, false);
@@ -510,6 +526,7 @@ final class FarmersDelight {
             if (n <= 0 || r != null && r.takes(item) > 0) return ItemStack.EMPTY;
             ItemStack out = draw(larder, item, n);
             if (!out.isEmpty()) skillet.setChanged();
+            cooked(skillet.getLevel(), at.pos(), r, out);
             return out;
         }
 
@@ -658,7 +675,10 @@ final class FarmersDelight {
             if (n <= 0) return ItemStack.EMPTY;
             ItemStack made = inv.getStackInSlot(OUTPUT);
             ItemStack out = ItemStack.EMPTY;
-            if (!made.isEmpty() && id(made).equals(item)) out = inv.extractItem(OUTPUT, n, false);
+            if (!made.isEmpty() && id(made).equals(item)) {
+                out = inv.extractItem(OUTPUT, n, false);
+                cooked(pot.getLevel(), at.pos(), recipe(), out);
+            }
             else {
                 Recipe r = recipe();
                 if (r == null || r.takes(item) <= 0) out = draw(item, n);

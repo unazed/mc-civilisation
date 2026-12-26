@@ -127,6 +127,12 @@ The problem line also says when its herder can't get in, or there's no bucket in
   (`Pens.cull`), into the herder's hands (room for five wanted) and hauled; the pen's goods list
   the meat of a kind once it has a number.
 
+## What it costs
+
+- What a pen gives is worth its herder's hours and the feed put in the trough (`Pens.fill` → `Economy.used`),
+  shared over the day's products by the work of taking each; days with nothing given wait for the next that has
+  something (economy.md). The bucket milk goes in is not counted: it is only what carries it. Grazed grass costs nothing.
+
 ## The journal
 
 - "The Pen" (Food, after Irrigation; Husbandry): its task is a sound pen within 8 blocks (`Journals.formed`:

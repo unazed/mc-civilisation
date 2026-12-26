@@ -480,6 +480,22 @@ final class Replay {
         final Map<UUID, Double> weight = new LinkedHashMap<>();
         final Map<String, double[]> crops = new LinkedHashMap<>();
 
+        final Map<String, Map<String, Double>> inputs = new LinkedHashMap<>();
+        final Map<String, Double> used = new LinkedHashMap<>();
+        boolean keeps;
+
+        public Map<String, Map<String, Double>> inputs() {
+            return inputs;
+        }
+
+        public Map<String, Double> used() {
+            return used;
+        }
+
+        public boolean keeps() {
+            return keeps;
+        }
+
         Farm(double ticks) {
             this.ticks = ticks;
         }

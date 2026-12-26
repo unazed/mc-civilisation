@@ -555,6 +555,20 @@ public final class Workshops {
                 .ifPresent(s -> Economy.made(level.getServer(), s, workshop, Economy.id(item), units, units * workEach));
     }
 
+    /** The same, by a recipe: what it takes went into them. */
+    public static void made(ServerLevel level, BlockPos workshop, net.minecraft.world.item.Item item, int units, double workEach, dev.concord.sim.process.Recipe r) {
+        Map<String, Double> in = new java.util.HashMap<>();
+        Economy.inputs(r).forEach((id, n) -> in.put(id, n * units));
+        made(level, workshop, item, units, workEach, in);
+    }
+
+    /** The same, with what went into them all. */
+    public static void made(ServerLevel level, BlockPos workshop, net.minecraft.world.item.Item item, int units, double workEach, Map<String, Double> in) {
+        if (units <= 0) return;
+        ConcordData.get(level.getServer()).claimOwner(SettlementService.dimensionId(level), net.minecraft.world.level.ChunkPos.asLong(workshop))
+                .ifPresent(s -> Economy.made(level.getServer(), s, workshop, Economy.id(item), units, units * workEach, in));
+    }
+
     /** What a settlement's workshops hold in their machines, by item id. */
     public static Map<String, Long> inside(ServerLevel level, ConcordData data, dev.concord.data.Settlement s) {
         Map<String, Long> out = new java.util.HashMap<>();

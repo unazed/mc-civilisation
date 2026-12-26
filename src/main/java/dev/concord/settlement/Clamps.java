@@ -237,6 +237,7 @@ public final class Clamps {
         BlockState st = level.getBlockState(at);
         if (!(st.getBlock() instanceof CharredStackBlock)) return null;
         level.removeBlock(at, false);
+        Economy.used(level.getServer(), s, stake, Economy.LOG, 1);
         if (!st.getValue(CharredStackBlock.YIELDS)) return List.of();
         Economy.made(level.getServer(), s, stake, CHARCOAL, 1, ticks);
         return List.of(new ItemStack(Items.CHARCOAL));

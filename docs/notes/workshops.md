@@ -251,7 +251,8 @@ unconfirmed). Machines placed in its working space define it. Machines always ne
   that goes through a villager's works goes through `VillagerRecord.worked()`, not `Works.ALL`.
 - People → Work lists only the works a villager has any time in (`AdminSnapshotPayload.Skill`).
 - A processed good's labour value is its inputs plus the work (`LabourValue.Process`;
-  `Economy.RecipeBook.process`). What a workshop's machines make is `Economy.made`, with the
+  `Economy.RecipeBook.process`; everything else by what the books say went into it: economy.md, so a new machine
+  hands its recipe to `Workshops.made`). A pot or skillet's dishes are booked as they're taken out of it. What a workshop's machines make is `Economy.made`, with the
   standard work a unit (0 off a shaft, so labour per unit falls as shafts take over); its workers'
   hours are `Economy.workshopWork`. A trace with a workshop in it won't replay exactly yet.
 

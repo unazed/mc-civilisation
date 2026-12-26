@@ -399,6 +399,9 @@ public final class Smelters {
         ShaftFurnaceBlockEntity k = entity(level, top);
         if (k == null || k.burn().phase != Smelting.Phase.DONE) return out;
         ShaftFurnaceBlockEntity.Tapped got = k.tap();
+        k.spent().forEach((item, n) -> {
+            if (s != null) Economy.used(level.getServer(), s, top, item, n);
+        });
         // The smelter's hours go on the metal: slag is what's left over.
         got.ingots().forEach((ingot, n) -> {
             if (s != null) Economy.made(level.getServer(), s, top, ingot, n, n * Smelting.INGOT_KG);

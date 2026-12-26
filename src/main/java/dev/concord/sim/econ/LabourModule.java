@@ -67,15 +67,38 @@ public final class LabourModule {
             if (tracing) probe.emit(new Trace.ColonyClose(time, colony, day, true, w, List.of(), List.of(), 0, List.of(), List.of()));
             return;
         }
+        Map<String, Map<String, Double>> todayIn = new HashMap<>();
+        Map<Long, Double> farmTicks = new HashMap<>();
         Map<Long, Map<String, Double>> farmShares = tracing ? new HashMap<>() : null;
         for (Map.Entry<Long, ? extends FarmLog> e : c.farms().entrySet()) {
             FarmLog f = e.getValue();
-            double hours = f.ticks() / 1000.0;
+            double ticks = f.ticks();
+            Map<String, Double> used = f.used();
             Map<String, Double> shares = new LinkedHashMap<>(c.mixShares(e.getKey()));
             if (shares.isEmpty()) f.crops().forEach((item, cr) -> shares.put(item, cr[0]));
             if (tracing) farmShares.put(e.getKey(), new LinkedHashMap<>(shares));
             double total = shares.values().stream().mapToDouble(Double::doubleValue).sum();
-            if (total > 0) shares.forEach((item, s) -> today.computeIfAbsent(item, k -> new double[2])[0] += hours * s / total);
+            if (f.keeps()) {
+                ColonyLabour.Waiting before = c.waiting().remove(e.getKey());
+                if (before != null) {
+                    ticks += before.ticks();
+                    used = new HashMap<>(used);
+                    for (Map.Entry<String, Double> u : before.used().entrySet()) used.merge(u.getKey(), u.getValue(), Double::sum);
+                }
+                if (total <= 0 && (ticks > 0 || !used.isEmpty())) {
+                    c.waiting().put(e.getKey(), new ColonyLabour.Waiting(ticks, Map.copyOf(used)));
+                    ticks = 0;
+                }
+            }
+            farmTicks.put(e.getKey(), ticks);
+            double hours = ticks / 1000.0;
+            if (total > 0) {
+                shares.forEach((item, s) -> today.computeIfAbsent(item, k -> new double[2])[0] += hours * s / total);
+                used.forEach((in, n) -> shares.forEach((item, s) -> {
+                    if (s > 0) todayIn.computeIfAbsent(item, k -> new HashMap<>()).merge(in, n * s / total, Double::sum);
+                }));
+            }
+            f.inputs().forEach((item, ins) -> ins.forEach((in, n) -> todayIn.computeIfAbsent(item, k -> new HashMap<>()).merge(in, n, Double::sum)));
             f.crops().forEach((item, cr) -> today.computeIfAbsent(item, k -> new double[2])[1] += cr[1]);
         }
 
@@ -91,6 +114,9 @@ public final class LabourModule {
             boolean drop = next[0] < 1e-4 && next[1] < 1e-4;
             if (drop) labour.remove(k);
             else labour.put(k, next);
+            Map<String, Double> in = drop ? Map.of() : inputs(c.inputs().get(k), todayIn.get(k), t[1], next[1], weight);
+            if (in.isEmpty()) c.inputs().remove(k);
+            else c.inputs().put(k, in);
             if (tracing) {
                 double[] td = today.get(k);
                 labourRows.add(new Trace.LabourRow(k, avg == null ? null : avg.clone(), td == null ? null : td.clone(),
@@ -113,7 +139,7 @@ public final class LabourModule {
             if (tracing) {
                 List<Trace.Weighted> workers = new ArrayList<>();
                 f.weight().forEach((id, wt) -> workers.add(new Trace.Weighted(id.toString(), wt)));
-                farmRows.add(new Trace.FarmDay(fe.getKey(), f.ticks(), weighted(farmShares.getOrDefault(fe.getKey(), Map.of())),
+                farmRows.add(new Trace.FarmDay(fe.getKey(), farmTicks.get(fe.getKey()), weighted(farmShares.getOrDefault(fe.getKey(), Map.of())),
                         cropRows, workers, value));
             }
             double weights = f.weight().values().stream().mapToDouble(Double::doubleValue).sum();
@@ -139,6 +165,23 @@ public final class LabourModule {
                 keys.stream().filter(c::crop).sorted().toList()));
         today.clear();
         c.farms().clear();
+    }
+
+    /**
+     * What was used on an item, rolled on as its units are (units: made today; rolled: its new average),
+     * so the one over the other is what a unit takes. The first time any's known, all its units are
+     * taken to have been made the same way: an old save's would come in at a fraction otherwise.
+     */
+    private static Map<String, Double> inputs(Map<String, Double> avg, Map<String, Double> today, double units, double rolled, double w) {
+        Map<String, Double> out = new HashMap<>();
+        if (avg == null) {
+            if (today != null && units > 1e-9) today.forEach((in, n) -> out.put(in, n * rolled / units));
+            return out;
+        }
+        avg.forEach((in, n) -> out.put(in, n * (1 - w)));
+        if (today != null) today.forEach((in, n) -> out.merge(in, n * w, Double::sum));
+        out.values().removeIf(n -> n < 1e-6);
+        return out;
     }
 
     private static List<Trace.Weighted> weighted(Map<String, Double> m) {

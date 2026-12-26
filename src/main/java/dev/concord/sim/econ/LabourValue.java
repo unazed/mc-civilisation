@@ -40,6 +40,11 @@ public final class LabourValue {
             return null;
         }
 
+        /** What the colony used on a unit of the item, on average (empty: nothing's recorded). */
+        default Map<String, Double> inputs(String item) {
+            return Map.of();
+        }
+
         /** Recipes that make the item (crafting and cooking). */
         List<Recipe> recipes(String item);
 
@@ -61,9 +66,15 @@ public final class LabourValue {
      */
     public static double added(Map<String, double[]> labour, Map<String, Double> cache, Book book, String item) {
         Process p = book.process(item);
-        if (p == null) return of(labour, cache, book, item);
         double[] l = labour.get(item);
+        if (p == null && made(l) && !book.inputs(item).isEmpty()) return l[0] / l[1];
+        if (p == null) return of(labour, cache, book, item);
         return LabourModule.worked(l) ? l[0] / l[1] : Math.max(0, p.hours());
+    }
+
+    /** Whether enough of it was made here to go by, whoever or whatever did the work. */
+    private static boolean made(double[] l) {
+        return l != null && l[1] > 1e-3;
     }
 
     /** Whether villagers' work is anywhere behind an item's value (directly, or in the recipe it was valued by). */
@@ -100,6 +111,21 @@ public final class LabourValue {
             }
             seen.remove(id);
             cache.put(id + "#worked", 1.0);
+            return sum;
+        }
+        Map<String, Double> used = made(l) ? book.inputs(id) : Map.of();
+        if (!used.isEmpty()) {
+            // What was used on it at its own value (its makers' work, theirs in turn), and the work done on it here.
+            seen.add(id);
+            double sum = l[0] / l[1];
+            boolean worked = LabourModule.worked(l);
+            for (Map.Entry<String, Double> in : used.entrySet()) {
+                double each = of(labour, cache, book, in.getKey(), seen, depth + 1);
+                sum += in.getValue() * (each < 0 ? book.base(in.getKey()) : each); // a loop: its base value
+                worked |= workedChain(labour, cache, in.getKey());
+            }
+            seen.remove(id);
+            if (worked) cache.put(id + "#worked", 1.0);
             return sum;
         }
         if (LabourModule.worked(l)) return l[0] / l[1];

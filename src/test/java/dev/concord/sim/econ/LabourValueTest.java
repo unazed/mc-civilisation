@@ -16,7 +16,12 @@ class LabourValueTest {
     static final class Items implements LabourValue.Book {
         final Map<String, List<LabourValue.Recipe>> recipes = new HashMap<>();
         final Map<String, Double> food = new HashMap<>();
+        final Map<String, Map<String, Double>> used = new HashMap<>();
         int asked;
+
+        public Map<String, Double> inputs(String item) {
+            return used.getOrDefault(item, Map.of());
+        }
 
         Items recipe(String item, int count, List<List<String>> ingredients) {
             recipes.computeIfAbsent(item, k -> new java.util.ArrayList<>()).add(new LabourValue.Recipe(count, ingredients));
@@ -169,5 +174,40 @@ class LabourValueTest {
         Items book = new Items();
         book.processes.put("a", new LabourValue.Process(0.5, List.of(new LabourValue.Input(List.of("a"), 2))));
         assertEquals(0.5 + 2 * 0.1, of(Map.of(), new HashMap<>(), book, "a"), 1e-9);
+    }
+
+    @Test
+    void whatWasUsedOnItIsPartOfItsValueThroughEveryStep() {
+        Items book = new Items();
+        book.used.put("beef", Map.of("wheat", 4.0));
+        book.used.put("steak", Map.of("beef", 1.0, "charcoal", 0.1));
+        Map<String, double[]> labour = new HashMap<>();
+        labour.put("wheat", new double[]{1, 10}); // 0.1
+        labour.put("beef", new double[]{2, 10}); // 0.2 of the herder's, and 0.4 of feed
+        labour.put("steak", new double[]{1, 20}); // 0.05 of the cook's
+        Map<String, Double> cache = new HashMap<>();
+        assertEquals(0.6, of(labour, cache, book, "beef"), 1e-9);
+        assertEquals(0.6 + 0.01 + 0.05, of(labour, cache, book, "steak"), 1e-9);
+        assertTrue(LabourValue.workedChain(labour, cache, "steak"));
+        // Its makers are credited with their own work alone.
+        assertEquals(0.05, LabourValue.added(labour, cache, book, "steak"), 1e-9);
+    }
+
+    @Test
+    void aMachinesGoodIsWorthWhatWentIntoItWithNoHoursOfItsOwn() {
+        Items book = new Items();
+        book.used.put("billet", Map.of("ingot", 1.0));
+        Map<String, double[]> labour = Map.of("ingot", new double[]{3, 10}, "billet", new double[]{0, 5});
+        assertEquals(0.3, of(labour, new HashMap<>(), book, "billet"), 1e-9);
+        assertEquals(0, LabourValue.added(labour, new HashMap<>(), book, "billet"), 1e-9);
+    }
+
+    @Test
+    void whatsMadeFromItselfEndsAtTheBaseValue() {
+        Items book = new Items();
+        book.used.put("a", Map.of("b", 1.0));
+        book.used.put("b", Map.of("a", 1.0));
+        Map<String, double[]> labour = Map.of("a", new double[]{1, 10}, "b", new double[]{1, 10});
+        assertEquals(0.1 + 0.1 + 0.1, of(labour, new HashMap<>(), book, "a"), 1e-9);
     }
 }

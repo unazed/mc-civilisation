@@ -233,7 +233,9 @@ public class WashingTableBlockEntity extends MachineBlockEntity implements dev.c
             hold(OUT + i, Planting.item(outId), now.out()[i]);
             // The batch's work goes on its product; the by-product comes free with it. Off a shaft nobody's hours go in.
             if (shop != null && made > 0 && level instanceof ServerLevel sl) {
-                dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, byHand && i == 0 ? spec.time() / Math.max(1e-9, spec.out()[0]) : 0);
+                double each = byHand && i == 0 ? spec.time() / Math.max(1e-9, spec.out()[0]) : 0;
+                if (i == 0) dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, each, r);
+                else dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, each);
             }
         }
         progress = now.progress();

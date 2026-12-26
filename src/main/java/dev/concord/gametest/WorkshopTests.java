@@ -201,7 +201,13 @@ public final class WorkshopTests {
             String e = y.embodied(w.v());
             if (e != null) return e;
             boolean done = broth.getAsInt() == 4 && y.stocked(bone) == 0 && y.stocked(Items.BROWN_MUSHROOM) == 0 && y.hands(w.v()).carriedCount() == 0;
-            return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d bones %d bowls %d broth, pot %s, fire lit %s, %s holds %s, status %s",
+            if (done) {
+                // What's in the broth is in the day's books with it, but not the bowls it's served in.
+                var day = dev.concord.data.EconomyData.get(y.level.getServer()).colony(y.settlement.colonyId()).farms.get(y.abs(SHOP).asLong());
+                var in = day == null ? java.util.Map.<String, Double>of() : day.inputs.getOrDefault("farmersdelight:bone_broth", java.util.Map.of());
+                return in.getOrDefault("minecraft:bone", 0.0) == 4 && !in.containsKey("minecraft:bowl") ? null : "booked as made of " + in;
+            }
+            return String.format(java.util.Locale.ROOT, "stockpile %d bones %d bowls %d broth, pot %s, fire lit %s, %s holds %s, status %s",
                     y.stocked(bone), y.stocked(Items.BOWL), broth.getAsInt(), dev.concord.structure.Machine.at(y.level, y.abs(QUERN.above())).holds(),
                     fire.getBlockState().getValue(dev.concord.block.FireboxBlock.LIT), w.v().name(), y.hands(w.v()).carried(), Workshops.status(w.v().id()));
         }).then(() -> y.log("cooked: %d broth, %d bowls left", broth.getAsInt(), y.stocked(Items.BOWL))));
@@ -231,7 +237,13 @@ public final class WorkshopTests {
             String e = y.embodied(w.v());
             if (e != null) return e;
             boolean done = y.stocked(Items.COOKED_BEEF) == 4 && y.stocked(Items.BEEF) == 0 && y.hands(w.v()).carriedCount() == 0;
-            return done ? null : String.format(java.util.Locale.ROOT, "stockpile %d beef %d steak, skillet %s, fire lit %s, %s holds %s, status %s",
+            if (done) {
+                // What went into them is in the day's books with them: the beef, and the fire's fuel.
+                var day = dev.concord.data.EconomyData.get(y.level.getServer()).colony(y.settlement.colonyId()).farms.get(y.abs(SHOP).asLong());
+                var in = day == null ? java.util.Map.<String, Double>of() : day.inputs.getOrDefault("minecraft:cooked_beef", java.util.Map.of());
+                return in.getOrDefault("minecraft:beef", 0.0) == 4 && in.getOrDefault(dev.concord.settlement.Economy.FUEL, 0.0) > 0 ? null : "booked as made of " + in;
+            }
+            return String.format(java.util.Locale.ROOT, "stockpile %d beef %d steak, skillet %s, fire lit %s, %s holds %s, status %s",
                     y.stocked(Items.BEEF), y.stocked(Items.COOKED_BEEF), dev.concord.structure.Machine.at(y.level, y.abs(QUERN.above())).holds(),
                     fire.getBlockState().getValue(dev.concord.block.FireboxBlock.LIT), w.v().name(), y.hands(w.v()).carried(), Workshops.status(w.v().id()));
         }).then(() -> y.log("fried: %d steak", y.stocked(Items.COOKED_BEEF))));

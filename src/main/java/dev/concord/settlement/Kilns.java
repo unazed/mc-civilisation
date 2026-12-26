@@ -305,6 +305,7 @@ public final class Kilns {
         int give = k == null ? 0 : share(level, crown, k);
         level.removeBlock(at, false);
         forget(level, crown);
+        Economy.used(level.getServer(), s, crown, Economy.LOG, 1);
         if (give <= 0) return List.of();
         Economy.made(level.getServer(), s, crown, CHARCOAL, give, ticks);
         List<ItemStack> out = new ArrayList<>();

@@ -13,6 +13,19 @@
 - A crop's labour is averaged over about ten days (`LabourModule.CROP_WEIGHT`; everything else goes by `dailyWeight`):
   hours go in daily, harvests come days apart, and at 0.3 a tomato came to five hours' work between two. What a seed is
   grown for is `EconomyData.mainCrops`, saved; hours booked to a seed before that was known move over (`settleSeeds`).
+- **What went into a thing is part of its value** (the owner's ask, 2026-12-26), through however many
+  structures: the books keep what was used on each item beside its units (`ColonyEcon.inputs`, rolled on by
+  `LabourModule`), and `LabourValue` adds that at its own value to the hours a unit. It's what was really used,
+  never read off a recipe that could make it (a saddle can be cut into leather; that says nothing of a cow's).
+  A machine books its recipe's inputs with what it made (`Workshops.made` with the recipe, `Economy.inputs`: heat is
+  counted as fuel by the loaf's), a structure what it used for everything it makes (`Economy.used`, shared out as its
+  hours are: a pen's feed, a furnace's charge, a clamp's or kiln's logs, an oven's coal). Fuel or logs of a kind no longer known are
+  `Economy.FUEL` and `LOG`. Flour, dough, bread, barrels and the tar goods keep their own `Process`, which comes first.
+  Makers are still credited with their own work alone (`LabourValue.added`). Never made here: a recipe or base value, as before.
+- **Containers never count** (the owner's rule, 2026-12-26: "same way u dont price food off the quality of the
+  butchering knife"): not milk's bucket, a meal's bowl or a liquid's barrel. They come back.
+- A pen's days with nothing given (`FarmLog.keeps`) wait in `ColonyEcon.waiting`, saved, and go on what it gives next.
+- A forecast has no workshops in it, so what they make is exported at its whole value (`ForecastExport`).
 - Joint products share their structure's hours by mass (the owner's rule, 2026-12-10): a coke oven's
   collier's hours over its coke and what its offtakes piped off (tar, liquor, coal gas, counted as it
   goes and logged when the oven's drawn: `BeehiveOvenBlockEntity.takePiped`); a still's stillmen's
@@ -24,7 +37,7 @@
 - Barrels (`settlement/Barrels`): 150 L; an empty barrel (`concord:barrel`, two from the Workbench,
   no one's hours) and one item a liquid that goes in barrels (`concord:creosote_barrel`, generated
   from `Barrels.LIQUIDS` at registration, so a data-pack liquid gets none). A full barrel's value is
-  its liquid by the kg and the empty barrel. Filled and emptied at a barrel stand (liquids.md),
+  its liquid by the kg. Filled and emptied at a barrel stand (liquids.md),
   which counts as running itself.
 - Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
 - Loyalty = 30·food + 25·housing + 25·pay + 10·work + 4·water + 6 (pending amenities). A score is

@@ -154,7 +154,7 @@ public class ShaftMachineBlockEntity extends MachineBlockEntity implements dev.c
         setChanged();
         BlockPos shop = workshop();
         // Off a shaft nobody's hours go into it: what it makes carries no work of its own.
-        if (shop != null && made > 0 && level instanceof ServerLevel sl) dev.concord.settlement.Workshops.made(sl, shop, outItem, made, 0);
+        if (shop != null && made > 0 && level instanceof ServerLevel sl) dev.concord.settlement.Workshops.made(sl, shop, outItem, made, 0, r);
     }
 
     // ---- as a workshop machine ----

@@ -134,6 +134,8 @@ feature's finished, name its test for the owner to run there.
   made bigger for 24, with random ticks on and no births or old age. A line a day in the log ("baseline ..."), limits
   checked over the last 8. `-PbaselineDays` runs them longer, `-PbaselineSizes=28,48` a run for each of those many plots
   (neither checks anything).
+  Known touchy (2026-12-26): crops grow by chance, and with both running one in a few fails on food against wages, on code
+  that passes the next time. After a red, run it again beside the commit before it, set up the same way, before blaming a change.
 - Load tests (`StressTests`), only with `-PstressTest` (`-PstressDays`, 3; `-PstressBudget`, 10 ms):
   a thousand villagers as one settlement, and as ten of a hundred (founded as the game does: a
   capital, then each with settlers from it, a chunk apart), nothing else built, each its own batch.

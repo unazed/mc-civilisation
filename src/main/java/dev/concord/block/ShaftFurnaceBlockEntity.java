@@ -45,6 +45,13 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
     /** Part of an ingot (by ingot's item id) and of a slag left over from the last tapping (kg): in the next. */
     private final Map<String, Double> left = new LinkedHashMap<>();
     private double slagLeft;
+    /** What it was last lit with (items), and once it's tapped what of that it used up. */
+    private final Map<String, Integer> lit = new LinkedHashMap<>();
+
+    /** What the charge last tapped used up, by item id: its ore, and the fuel that burnt. */
+    public Map<String, Integer> spent() {
+        return Map.copyOf(lit);
+    }
 
     /** What a tapping gives: whole ingots by item id (those there are any of), and slag (items). */
     public record Tapped(Map<String, Integer> ingots, int slag) {
@@ -184,6 +191,9 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
                 if (o != null) metals.merge(o.metal(), e.getValue() * Smelting.ORE_KG * o.copper(), Double::sum);
             }
             burn.light(kg, metals, parts());
+            lit.clear();
+            lit.putAll(ores);
+            fuels.forEach((id, n) -> lit.merge(id, n, Integer::sum));
             ores.clear();
             fuels.clear();
         } else {
@@ -223,6 +233,7 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         slagLeft = burn.slagKg() + burn.ore0 * (1 - burn.reduced) + slagLeft - out.slag() * Smelting.SLAG_KG;
         burn.fuels.forEach((id, p) -> {
             if (p.items() > 0) fuels.merge(id, p.items(), Integer::sum);
+            lit.computeIfPresent(id, (k, n) -> n > p.items() ? n - p.items() : null);
         });
         burn.emptied();
         setChanged();
@@ -430,6 +441,9 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         CompoundTag held = new CompoundTag();
         ores.forEach(held::putInt);
         tag.put("ores", held);
+        CompoundTag was = new CompoundTag();
+        lit.forEach(was::putInt);
+        tag.put("lit", was);
     }
 
     @Override
@@ -459,6 +473,9 @@ public class ShaftFurnaceBlockEntity extends BlockEntity implements FlueFire {
         CompoundTag fuelled = tag.getCompound("fuels");
         for (String id : fuelled.getAllKeys()) if (fuelled.getInt(id) > 0) fuels.put(id, fuelled.getInt(id));
         if (tag.getInt("charcoal") > 0) fuels.merge(Smelters.CHARCOAL, tag.getInt("charcoal"), Integer::sum);
+        lit.clear();
+        CompoundTag was = tag.getCompound("lit");
+        for (String id : was.getAllKeys()) lit.put(id, was.getInt(id));
         left.clear();
         CompoundTag parts = tag.getCompound("left");
         for (String id : parts.getAllKeys()) left.put(id, parts.getDouble(id));

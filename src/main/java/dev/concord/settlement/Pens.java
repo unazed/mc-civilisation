@@ -355,6 +355,7 @@ public final class Pens {
                     ItemStack taken = sp.extract(new ItemStack(item), want);
                     if (taken.isEmpty()) continue;
                     Economy.drew(level.getServer(), s, taken, taken.getCount(), EconomyData.USE);
+                    Economy.used(level.getServer(), s, pen, f, taken.getCount());
                     data.pen(SettlementService.dimensionId(level), pen).fodder.merge(f, (double) taken.getCount(), Double::sum);
                     data.penChanged();
                     return true;

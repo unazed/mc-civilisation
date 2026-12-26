@@ -153,7 +153,7 @@ public class CoiningBenchBlockEntity extends MachineBlockEntity implements dev.c
             if (level instanceof ServerLevel sl) {
                 Mint.struck(sl, worldPosition, made);
                 BlockPos shop = workshop();
-                if (shop != null) dev.concord.settlement.Workshops.made(sl, shop, coin.getItem(), made, r.spec().time() / r.outputs().get(0).count());
+                if (shop != null) dev.concord.settlement.Workshops.made(sl, shop, coin.getItem(), made, r.spec().time() / r.outputs().get(0).count(), r);
             }
         }
         setChanged();

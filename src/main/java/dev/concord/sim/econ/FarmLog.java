@@ -11,4 +11,19 @@ public interface FarmLog {
 
     /** Item to {load, units}, in the order first harvested. */
     Map<String, double[]> crops();
+
+    /** What went into each thing made: item to what was used on it (items, for all the units made). */
+    default Map<String, Map<String, Double>> inputs() {
+        return Map.of();
+    }
+
+    /** What the place used up for everything it made (a pen's feed, a furnace's charge): shared out as its hours are. */
+    default Map<String, Double> used() {
+        return Map.of();
+    }
+
+    /** Whether a day it makes nothing goes on what it makes next (a pen: its animals are fed for days before they give anything). */
+    default boolean keeps() {
+        return false;
+    }
 }

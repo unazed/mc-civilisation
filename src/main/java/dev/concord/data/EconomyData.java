@@ -232,6 +232,10 @@ public final class EconomyData extends SavedData {
     public static final class ColonyEcon {
         /** Labour per item (rolling average a day): hours, units. Research points are "concord:research". */
         public final Map<String, double[]> labour = new HashMap<>();
+        /** What was used to make each item (rolling average a day, beside its units in labour). */
+        public final Map<String, Map<String, Double>> inputs = new HashMap<>();
+        /** What's gone into pens that have given nothing since, by position. */
+        public final Map<Long, dev.concord.sim.econ.ColonyLabour.Waiting> waiting = new HashMap<>();
         public long day = -1;
         /** Not saved: today's hours and units per item, and per farm its worker ticks and harvests. */
         public final Map<String, double[]> today = new HashMap<>();
@@ -246,6 +250,24 @@ public final class EconomyData extends SavedData {
         public final Map<UUID, Double> weight = new HashMap<>();
         /** Per main item: the load of its harvests and units made. */
         public final Map<String, double[]> crops = new LinkedHashMap<>();
+        public final Map<String, Map<String, Double>> inputs = new HashMap<>();
+        public final Map<String, Double> used = new HashMap<>();
+        public boolean keeps;
+
+        @Override
+        public Map<String, Map<String, Double>> inputs() {
+            return inputs;
+        }
+
+        @Override
+        public Map<String, Double> used() {
+            return used;
+        }
+
+        @Override
+        public boolean keeps() {
+            return keeps;
+        }
 
         @Override
         public double ticks() {
@@ -308,6 +330,18 @@ public final class EconomyData extends SavedData {
 
     private static void stacks(ListTag l, HolderLookup.Provider registries, List<ItemStack> into) {
         for (Tag t : l) ItemStack.parse(registries, t).ifPresent(into::add);
+    }
+
+    private static CompoundTag amounts(Map<String, Double> map) {
+        CompoundTag t = new CompoundTag();
+        map.forEach(t::putDouble);
+        return t;
+    }
+
+    private static Map<String, Double> amounts(CompoundTag t) {
+        Map<String, Double> out = new HashMap<>();
+        for (String k : t.getAllKeys()) out.put(k, t.getDouble(k));
+        return out;
     }
 
     private static CompoundTag doubles(Map<String, double[]> map) {
@@ -444,6 +478,17 @@ public final class EconomyData extends SavedData {
         colonies.forEach((id, c) -> {
             CompoundTag t = new CompoundTag();
             t.put("labour", doubles(c.labour));
+            CompoundTag in = new CompoundTag();
+            c.inputs.forEach((item, used) -> in.put(item, amounts(used)));
+            t.put("inputs", in);
+            CompoundTag waiting = new CompoundTag();
+            c.waiting.forEach((pos, w) -> {
+                CompoundTag e = new CompoundTag();
+                e.putDouble("ticks", w.ticks());
+                e.put("used", amounts(w.used()));
+                waiting.put(String.valueOf(pos), e);
+            });
+            t.put("waiting", waiting);
             t.putLong("day", c.day);
             ct.put(id.toString(), t);
         });
@@ -586,6 +631,13 @@ public final class EconomyData extends SavedData {
             CompoundTag t = ct.getCompound(k);
             ColonyEcon c = new ColonyEcon();
             doubles(t.getCompound("labour"), c.labour);
+            CompoundTag in = t.getCompound("inputs");
+            for (String item : in.getAllKeys()) c.inputs.put(item, amounts(in.getCompound(item)));
+            CompoundTag waiting = t.getCompound("waiting");
+            for (String pos : waiting.getAllKeys()) {
+                CompoundTag e = waiting.getCompound(pos);
+                c.waiting.put(Long.parseLong(pos), new dev.concord.sim.econ.ColonyLabour.Waiting(e.getDouble("ticks"), amounts(e.getCompound("used"))));
+            }
             c.day = t.contains("day") ? t.getLong("day") : -1;
             d.colonies.put(UUID.fromString(k), c);
         }

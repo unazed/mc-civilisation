@@ -301,7 +301,7 @@ public class SmithsAnvilBlockEntity extends MachineBlockEntity implements dev.co
         if (made > 0 && r.outputs().size() > 1) beaten(r.outputs().get(1), made, shop);
         setChanged();
         if (shop != null && made > 0 && level instanceof ServerLevel sl) {
-            dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, r.spec().time());
+            dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, r.spec().time(), r);
         }
     }
 

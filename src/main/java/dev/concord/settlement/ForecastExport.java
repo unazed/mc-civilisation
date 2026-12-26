@@ -51,7 +51,7 @@ public final class ForecastExport {
     public static Scenario of(ServerLevel level, ConcordData data, Colony c, String name) {
         EconomyData eco = EconomyData.get(level.getServer());
         ColonyEcon ce = eco.colony(c.id());
-        Economy.RecipeBook book = new Economy.RecipeBook(level);
+        Economy.RecipeBook book = new Economy.RecipeBook(level, ce);
         Set<String> roots = new LinkedHashSet<>();
         Map<String, Scenario.Crop> crops = new LinkedHashMap<>();
         List<Scenario.Settlement> settlements = new ArrayList<>();
@@ -75,7 +75,12 @@ public final class ForecastExport {
             f.crops.forEach((item, cr) -> cropDays.put(item, cr.clone()));
             farms.put(String.valueOf(pos), new Scenario.FarmDay(f.ticks, weight, cropDays));
         });
-        Scenario.Colony colony = new Scenario.Colony(c.id().toString(), ce.day, copy(ce.labour), copy(ce.today), farms,
+        // The forecast runs farms and desks, not workshops: what those make goes in at its whole value, with what went into it.
+        Map<String, double[]> labour = copy(ce.labour);
+        labour.forEach((item, l) -> {
+            if (l[1] > 1e-3 && (ce.inputs.containsKey(item) || book.process(item) != null)) l[0] = l[1] * Economy.labour(level, ce, item);
+        });
+        Scenario.Colony colony = new Scenario.Colony(c.id().toString(), ce.day, labour, copy(ce.today), farms,
                 c.research().pool(), settlements);
         Scenario.Rules rules = new Scenario.Rules(ConcordConfig.fatigue(), ConcordConfig.loyaltyEffects(), ConcordConfig.RESEARCH_BASE.get(),
                 ConcordConfig.RESEARCH_DESK.get(), ConcordConfig.FARM_TENDING.get(), ConcordConfig.FARM_PLOTS_PER_WORKER.get());

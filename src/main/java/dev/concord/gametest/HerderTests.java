@@ -113,8 +113,15 @@ public final class HerderTests {
                     return cows.get().equals("2 grown 1 young") ? null : cows.get() + ", " + state(y, v);
                 }).then(() -> y.data.pen(y.dim, y.abs(PEN)).keep.put("cow", 0)),
                 until("both grown cows slaughtered and their beef in the stockpile", 3000,
-                        () -> cows.get().equals("0 grown 1 young") && y.stocked(Items.BEEF) >= 2 ? null
+                        () -> cows.get().equals("0 grown 1 young") && y.stocked(Items.BEEF) >= 2 ? fed(y)
                                 : cows.get() + ", " + y.stocked(Items.BEEF) + " beef, " + state(y, v)));
+    }
+
+    /** Whether the wheat its herder put in the trough is in the pen's books, for what the pen gives. */
+    private static String fed(Yard y) {
+        var day = dev.concord.data.EconomyData.get(y.level.getServer()).colony(y.settlement.colonyId()).farms.get(y.abs(PEN).asLong());
+        return day != null && day.keeps && day.used.getOrDefault("minecraft:wheat", 0.0) > 0 && day.crops.containsKey("minecraft:beef") ? null
+                : "the pen's books: " + (day == null ? "none" : day.used + ", " + day.crops.keySet());
     }
 
     @GameTest(template = Yard.TEMPLATE, batch = "herder_body", timeoutTicks = 7000)

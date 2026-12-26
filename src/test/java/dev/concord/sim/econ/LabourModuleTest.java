@@ -60,6 +60,17 @@ class LabourModuleTest {
             return farms;
         }
 
+        final Map<String, Map<String, Double>> inputs = new HashMap<>();
+        final Map<Long, Waiting> waiting = new HashMap<>();
+
+        public Map<String, Map<String, Double>> inputs() {
+            return inputs;
+        }
+
+        public Map<Long, Waiting> waiting() {
+            return waiting;
+        }
+
         public boolean crop(String item) {
             return crops.contains(item);
         }
@@ -268,5 +279,42 @@ class LabourModuleTest {
         assertArrayEquals(new double[]{0.5, 4}, c.labour.get("bread"), 1e-9);
         // and the baker's value is the work added, not the wheat's
         assertEquals(30 * 0.05 + 4 * 0.125, c.values.get(baker).made, 1e-9);
+    }
+
+    @Test
+    void aPensDaysWithNothingMadeGoOnWhatItMakesNext() {
+        Colony c = new Colony();
+        for (int day = 0; day < 3; day++) {
+            Replay.Farm f = c.farm(1, 1000);
+            f.keeps = true;
+            f.used.put("wheat", 4.0);
+            if (day < 2) {
+                close(c);
+                assertTrue(c.labour.isEmpty());
+                assertEquals(day + 1, c.waiting.get(1L).ticks() / 1000, 1e-9);
+            }
+        }
+        c.farms.get(1L).crops.put("beef", new double[]{75, 3});
+        c.farms.get(1L).crops.put("leather", new double[]{25, 1});
+        close(c);
+        assertTrue(c.waiting.isEmpty());
+        assertEquals(3 * 0.75, c.labour.get("beef")[0], 1e-9);
+        assertEquals(12 * 0.75, c.inputs.get("beef").get("wheat"), 1e-9);
+        assertEquals(12 * 0.25, c.inputs.get("leather").get("wheat"), 1e-9);
+    }
+
+    @Test
+    void whatsUsedRollsOnWithTheUnitsMade() {
+        Colony c = new Colony();
+        c.labour.put("steak", new double[]{1, 10}); // an old save's: nothing recorded
+        for (int day = 0; day < 4; day++) {
+            Replay.Farm f = c.farm(1, 1000);
+            f.crops.put("steak", new double[]{1, 5 + day});
+            f.inputs.put("steak", new HashMap<>(Map.of("beef", 5.0 + day)));
+            close(c);
+            assertEquals(1, c.inputs.get("steak").get("beef") / c.labour.get("steak")[1], 1e-9);
+        }
+        for (int day = 0; day < 60; day++) close(c);
+        assertTrue(c.inputs.isEmpty());
     }
 }

@@ -529,6 +529,7 @@ public final class Beehives {
         if (give <= 0) return List.of();
         // The collier's hours shared over all the oven made, by mass: its coke, and what its offtakes piped off.
         Economy.made(level.getServer(), s, top, COKE, give, give * Coking.COKE_KG);
+        Economy.used(level.getServer(), s, top, "minecraft:coal", give * Coking.COKE_KG / Coking.yields(1, false)[0] / Coking.COAL_KG);
         if (k != null) {
             double[] p = k.takePiped();
             String[] what = {Economy.fluid(dev.concord.sim.flows.Fluid.TAR.name()), Economy.fluid("liquor"), Economy.fluid(dev.concord.sim.flows.Fluid.COAL_GAS.name())};

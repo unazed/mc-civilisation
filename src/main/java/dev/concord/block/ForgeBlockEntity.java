@@ -202,7 +202,7 @@ public class ForgeBlockEntity extends MachineBlockEntity implements HeatBody, de
             BlockPos shop = workshop();
             // The fire does it: nobody's hours go into a heated piece.
             if (shop != null && made > 0 && level instanceof net.minecraft.server.level.ServerLevel sl) {
-                dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, 0);
+                dev.concord.settlement.Workshops.made(sl, shop, Planting.item(outId), made, 0, r);
             }
         }
         showLit(on);
