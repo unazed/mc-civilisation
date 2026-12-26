@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "immersive_aircraft"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CAC",
+    "CHC",
+    " D "
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:chest"
+    },
+    "A": {
+      "item": "immersive_aircraft:airship"
+    },
+    "H": {
+      "item": "immersive_aircraft:hull"
+    },
+    "D": {
+      "item": "concord:condenser"
+    }
+  },
+  "result": {
+    "id": "immersive_aircraft:cargo_airship"
+  }
+}

@@ -85,6 +85,7 @@ public final class ConcordClient {
             e.register(WindmillRenderer.SAIL);
         });
         modBus.addListener(CoinModel::bake);
+        WornGround.register(modBus);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(WorldOverlay::onRenderLevel);

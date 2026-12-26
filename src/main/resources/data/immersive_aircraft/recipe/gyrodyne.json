@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "immersive_aircraft"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "HPH",
+    " G "
+  ],
+  "key": {
+    "S": {
+      "item": "immersive_aircraft:sail"
+    },
+    "H": {
+      "item": "immersive_aircraft:hull"
+    },
+    "P": {
+      "item": "immersive_aircraft:propeller"
+    },
+    "G": {
+      "item": "concord:joinery_gearbox"
+    }
+  },
+  "result": {
+    "id": "immersive_aircraft:gyrodyne"
+  }
+}

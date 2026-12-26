@@ -317,7 +317,7 @@ checkout the game was launched from). Assets: `processResources` then F3+T; data
 ## Other mods in the game tests
 
 The test server (`runGameTestServer`) has its own mods folder, `run/gametest/mods`, filled from build.gradle's
-`testMods`: mods Concord has a compat layer for that run headless (Farmer's Delight, for `PaddyTests`). A test
+`testMods`: mods Concord has a compat layer for that run headless (Farmer's Delight, for `PaddyTests`; Immersive Aircraft only with `-Paircraft -Ptests=aircraft`, as it breaks tests with a mock player). A test
 that needs one passes having done nothing when it's absent.
 
 ## The pack in the dev client
@@ -329,7 +329,7 @@ Distant Horizons and their libraries, beside Sodium and Iris. `-Ppack=false` lea
 Controlling, Chat Heads, Better Third Person), movement in it and in the camera (Smooth Gui, Smooth Swapping, Chat
 Animation, Immersive Hotbar, Camera Overhaul, First-person Model, Just Zoom), performance (FerriteCore, ModernFix, Entity Culling,
 ImmediatelyFast, and Lithium: `-Plithium=false` leaves that out, the first thing to try if villagers
-or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations, Subtle Effects, Particle Rain), building blocks (Conquest Reforged, and what it draws with), exploring (Structory, Structory: Towers, YUNG's Bridges, Naturalist, Wakes Reforged, Small Ships, Traveler's Titles) and food (Farmer's Delight). The game test server has none of them (`run/gametest`).
+or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations, Subtle Effects, Particle Rain), building blocks (Conquest Reforged, and what it draws with), exploring (Structory, Structory: Towers, YUNG's Bridges, Naturalist, Wakes Reforged, Small Ships, Traveler's Titles, Immersive Aircraft (aircraft.md), The Roads More Travelled: only players, their mounts and what they lead wear the ground, and a pen's worn grass isn't grazed till it's grown back; its worn grass and dirt are drawn from the resource pack's own textures by Concord's models, `tools/textures/worn.py`) and food (Farmer's Delight). The game test server has none of them (`run/gametest`).
 
 - `tools/pack/config` holds the pack's settings as the owner has them (Distant Horizons: grass
   sides green, a 64-chunk radius, 4 threads, no fog); `packConfig` copies a file into `run/config`

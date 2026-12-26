@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "immersive_aircraft"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "SYS",
+    "HHE"
+  ],
+  "key": {
+    "S": {
+      "item": "immersive_aircraft:sail"
+    },
+    "Y": {
+      "item": "concord:small_cylinder"
+    },
+    "H": {
+      "item": "immersive_aircraft:hull"
+    },
+    "E": {
+      "item": "immersive_aircraft:engine"
+    }
+  },
+  "result": {
+    "id": "immersive_aircraft:airship"
+  }
+}

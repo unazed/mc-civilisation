@@ -92,6 +92,22 @@ config="${mod_id}.mixins.json"
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
 
+# The Roads More Travelled, if it's there: after it, so its worn ground takes Concord's models (tools/textures/worn.py).
+[[dependencies.${mod_id}]]
+    modId="trmt"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Immersive Aircraft, if it's there: after it, so its aircraft take Concord's recipes (parts the techs unlock).
+[[dependencies.${mod_id}]]
+    modId="immersive_aircraft"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
 # Farmer's Delight, if it's there: after it, so Concord's data (what heats a pot, no stove) is laid over its own.
 [[dependencies.${mod_id}]]
     modId="farmersdelight"
