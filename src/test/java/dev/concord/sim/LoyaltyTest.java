@@ -15,12 +15,12 @@ class LoyaltyTest {
 
     @Test
     void eachFactorCountsByItsWeight() {
-        double[] weights = {Loyalty.FOOD, Loyalty.HOUSING, Loyalty.PAY, Loyalty.WORK, Loyalty.WATER};
+        double[] weights = {Loyalty.FOOD, Loyalty.HOUSING, Loyalty.FINANCES, Loyalty.WORK, Loyalty.WATER};
         for (int i = 0; i < weights.length; i++) {
             assertEquals(100 - weights[i], with(i, 0).score(), 1e-9);
             assertEquals(100 - weights[i] / 2, with(i, 0.5).score(), 1e-9);
         }
-        assertEquals(100, Loyalty.FOOD + Loyalty.HOUSING + Loyalty.PAY + Loyalty.WORK + Loyalty.AMENITIES, 1e-9);
+        assertEquals(100, Loyalty.FOOD + Loyalty.HOUSING + Loyalty.FINANCES + Loyalty.WORK + Loyalty.AMENITIES, 1e-9);
     }
 
     @Test

@@ -87,6 +87,7 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   one slot in, one out (`MachineMenu.picks`: the kinds with that panel). No thread: villagers have no way of making string.
   The leather and the hours are both in a garment's price (economy.md). Game tests: `WorkshopTests.aWorkshopSewsATunic`,
   `aLoneTailorsBenchSewsWhatsPicked`.
+- A cook's day is shared over their dishes by what goes in each (`FarmersDelight.COOK_HOURS` a thing, bowls aside): a stew counts for more than a steak.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
   things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.

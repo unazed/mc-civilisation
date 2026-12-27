@@ -29,7 +29,7 @@ public final class Births {
         List<BirthModule.Adult> eligible = new ArrayList<>();
         for (VillagerRecord v : villagers) {
             if (v.expecting()) continue;
-            double loyalty = Productivity.loyalty(level.getServer(), data, v, homes.housing(v.id())).score();
+            double loyalty = Productivity.loyalty(level, data, v, homes.housing(v.id())).score();
             eligible.add(new Adult(data, v, loyalty));
         }
         BirthModule.Streak streak = new BirthModule.Streak() {

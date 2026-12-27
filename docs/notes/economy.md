@@ -40,7 +40,17 @@
   its liquid by the kg. Filled and emptied at a barrel stand (liquids.md),
   which counts as running itself.
 - Daily payday: going wage = max(fed, 0.3 × value made); pay = (food × fed + basket) ÷ going.
-- Loyalty = 30·food + 25·housing + 25·pay + 10·work + 4·water + 6 (pending amenities). A score is
+- **Finances** (`sim/Finances`, the owner's call, 2026-12-27: not pay alone): recent pay (`Economy.payFactor`), and savings, the
+  days of food their purse would buy at the cheapest meal sold here (`Economy.savings`; 0 where no market sells food), 10 days
+  counting as full. Savings make up missed pay (a dry treasury with full purses doesn't sour anyone till they're spent) and add up to
+  0.15, to 1.25 at most. Nothing put by: exactly their pay. It's loyalty's factor, and past 0.9 how freely they spend
+  (`Finances.ease`, a straight line to 1.25). The Wages page still shows pay alone; forecasts know no coin, so use pay.
+- **Eating well** (`sim/Fare`): a food's quality is its nutrition and saturation (6 together is plain, 20 the best; raw meat is
+  plain), and four kinds over the sittings remembered is as varied as counts. Remembered in `VillagerEcon.fare` and `dishes`, at home or
+  at the Hall (its food's one pot). Up to 0.1 on loyalty's food factor, less for the underfed. It isn't in the food part of pay.
+- **What food they buy** (`Basket.food`): by price for what it feeds, leaning by their ease toward quality and what they haven't had
+  lately (`Fare.pull`). Never so dear that what's left won't fill them. Ease also adds up to a quarter to what they spend on the rest.
+- Loyalty = 30·food + 25·housing + 25·finances + 10·work + 4·water + 6 (pending amenities). A score is
   only made from `Loyalty.Factors` (pure, `LoyaltyTest`), and the game gathers a villager's factors
   in one place, `Productivity.loyalty` (the pass, births, the status line, the debug screen and the
   admin snapshot all ask it; the client scores the snapshot's own factors the same way). Forecasts

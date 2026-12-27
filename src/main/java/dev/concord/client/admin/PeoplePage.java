@@ -228,13 +228,19 @@ public final class PeoplePage implements Page {
         y = factor(g, ui, x, y, "food", v.food(), Loyalty.FOOD);
         y = factor(g, ui, x, y, "housing", v.housing(), Loyalty.HOUSING);
         int payY = y;
-        y = factor(g, ui, x, y, "pay", v.pay(), Loyalty.PAY);
+        y = factor(g, ui, x, y, "finances", v.finances(), Loyalty.FINANCES);
         var pay = v.factors().pay();
-        ui.tooltipIf(new Rect(x, payY - 1, 160, 10), pay.going() <= 0 && pay.meals() <= 0 && pay.basket() <= 0
-                ? List.of(Component.translatable("concord.screen.admin.tip.pay_none"))
-                : List.of(Component.translatable("concord.screen.admin.tip.pay_going", fmt2(pay.going())),
-                        Component.translatable("concord.screen.admin.tip.pay_got", fmt2(pay.meals() + pay.basket()),
-                                fmt2(pay.meals()), fmt2(pay.basket())).withColor(GREY)));
+        List<Component> payTip = new java.util.ArrayList<>();
+        boolean unpaid = pay.going() <= 0 && pay.meals() <= 0 && pay.basket() <= 0;
+        payTip.add(unpaid ? Component.translatable("concord.screen.admin.tip.pay_none")
+                : Component.translatable("concord.screen.admin.tip.pay_recent", Math.round(pay.recent() * 100)));
+        payTip.add(Component.translatable("concord.screen.admin.tip.savings", fmt(pay.holdings().savings())));
+        if (!unpaid) {
+            payTip.add(Component.translatable("concord.screen.admin.tip.pay_going", fmt2(pay.going())).withColor(GREY));
+            payTip.add(Component.translatable("concord.screen.admin.tip.pay_got", fmt2(pay.meals() + pay.basket()),
+                    fmt2(pay.meals()), fmt2(pay.basket())).withColor(GREY));
+        }
+        ui.tooltipIf(new Rect(x, payY - 1, 160, 10), payTip);
         int workY = y;
         y = factor(g, ui, x, y, "work", v.output().work(), Loyalty.WORK);
         List<Component> workTip = new java.util.ArrayList<>();

@@ -79,11 +79,16 @@ public final class Markets {
     private static final Map<String, Seen> SEEN = new HashMap<>();
     private static final Map<String, Held> HELD = new HashMap<>();
     private static final Map<UUID, Open> OPEN = new HashMap<>();
+    private static final Map<UUID, MealPrice> MEAL = new HashMap<>();
+
+    private record MealPrice(double coins, long at) {
+    }
 
     public static void clear() {
         SEEN.clear();
         HELD.clear();
         OPEN.clear();
+        MEAL.clear();
     }
 
     private static String key(Level level, BlockPos market) {
@@ -286,6 +291,14 @@ public final class Markets {
         return there >= 0 ? there : listed;
     }
 
+    /** The same, up to ten seconds old: asked for every villager. */
+    static double mealPrice(ServerLevel level, ConcordData data, Settlement s) {
+        long now = level.getGameTime();
+        MealPrice k = MEAL.get(s.id());
+        if (k == null || !fresh(now, k.at(), 200)) MEAL.put(s.id(), k = new MealPrice(mealCoins(level, data, s), now));
+        return k.coins();
+    }
+
     /** Whether some food can be bought in the settlement. */
     static boolean sellsFood(ServerLevel level, ConcordData data, Settlement s) {
         for (BlockPos m : of(level, data, s)) {
@@ -306,6 +319,7 @@ public final class Markets {
         EconomyData eco = EconomyData.get(level.getServer());
         ColonyEcon ce = eco.colony(s.colonyId());
         double worth = worth(level, ce, eco.settlement(s.id()));
+        java.util.Set<String> had = eco.villager(v.id()).had();
         Map<String, Long> on = shelved(level, data, s, market);
         List<Basket.Good> out = new ArrayList<>();
         goods(level, data, market).forEach((item, sale) -> {
@@ -323,7 +337,8 @@ public final class Markets {
                 if (kind != null && owns.getOrDefault(kind, 0L) <= now && there >= price.units() && kinds.add(kind)) like = 0.4;
                 most = 1;
             }
-            out.add(new Basket.Good(item, like, hours, price, there, meals, most));
+            out.add(new Basket.Good(item, like, hours, price, there, meals, most,
+                    meals > 0 ? dev.concord.sim.Fare.pull(Meals.quality(level, st), !had.contains(item)) : 0));
         });
         return out;
     }

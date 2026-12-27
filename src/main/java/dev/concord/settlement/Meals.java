@@ -45,6 +45,12 @@ public final class Meals {
         return pts;
     }
 
+    /** How good a food is, 0 to 1 (Fare.quality): what's in it, and whether it's been cooked. */
+    public static double quality(ServerLevel level, ItemStack stack) {
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        return food == null ? 0 : dev.concord.sim.Fare.quality(food.nutrition(), food.saturation(), uncooked(level, stack));
+    }
+
     private static boolean uncooked(ServerLevel level, ItemStack stack) {
         return UNCOOKED.computeIfAbsent(stack.getItem(), item -> level.getRecipeManager()
                 .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(stack.copyWithCount(1)), level)

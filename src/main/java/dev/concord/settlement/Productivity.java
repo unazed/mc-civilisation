@@ -44,8 +44,8 @@ public final class Productivity {
      * A villager's loyalty factors as they stand: the one place they're gathered (Loyalty.Factors
      * makes the score). housing comes from the caller's Homes, which is dear to work out.
      */
-    public static Loyalty.Factors loyalty(net.minecraft.server.MinecraftServer server, ConcordData data, VillagerRecord v, double housing) {
-        return new Loyalty.Factors(Loyalty.foodFactor(v.meals()), housing, Economy.payFactor(server, v), work(data, v), Water.factor(v));
+    public static Loyalty.Factors loyalty(ServerLevel level, ConcordData data, VillagerRecord v, double housing) {
+        return new Loyalty.Factors(Economy.foodFactor(level.getServer(), v), housing, Economy.finances(level, data, v), work(data, v), Water.factor(v));
     }
 
     /** Loyalty's work factor: 0 without work, else 1 less what sustained overwork (strain) and night work cost. */
@@ -97,7 +97,7 @@ public final class Productivity {
         Loyalty.Effects effects = ConcordConfig.loyaltyEffects();
         for (VillagerRecord v : data.villagersOf(s)) {
             data.rollWorkDay(v, day, p);
-            double score = loyalty(level.getServer(), data, v, homes.housing(v.id())).score();
+            double score = loyalty(level, data, v, homes.housing(v.id())).score();
             OF.put(v.id(), new Factors(Loyalty.productivity(score, effects), Fatigue.efficiency(v.fatigue(), p)));
         }
     }

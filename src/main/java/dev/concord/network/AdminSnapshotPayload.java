@@ -164,15 +164,32 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
         }
     }
 
-    /** Pay: the factor (recent paydays against the going wage), and the last payday in labour-hours: going wage, meals' share, basket; and the coins in their purse. */
-    public record PayView(double factor, double going, double meals, double basket, int purse, double pantry) {
+    /** What's theirs: the coins in their purse, the days of food those would buy, and the days of food they have at home. */
+    public record Holdings(int purse, double savings, double pantry) {
+        public static final StreamCodec<ByteBuf, Holdings> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Holdings::purse,
+                ByteBufCodecs.DOUBLE, Holdings::savings,
+                ByteBufCodecs.DOUBLE, Holdings::pantry,
+                Holdings::new);
+    }
+
+    /** Finances: the factor, recent paydays against the going wage, and the last payday in labour-hours (going wage, meals' share, basket); and what's theirs. */
+    public record PayView(double factor, double recent, double going, double meals, double basket, Holdings holdings) {
+        public int purse() {
+            return holdings.purse();
+        }
+
+        public double pantry() {
+            return holdings.pantry();
+        }
+
         public static final StreamCodec<ByteBuf, PayView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, PayView::factor,
+                ByteBufCodecs.DOUBLE, PayView::recent,
                 ByteBufCodecs.DOUBLE, PayView::going,
                 ByteBufCodecs.DOUBLE, PayView::meals,
                 ByteBufCodecs.DOUBLE, PayView::basket,
-                ByteBufCodecs.VAR_INT, PayView::purse,
-                ByteBufCodecs.DOUBLE, PayView::pantry,
+                Holdings.STREAM_CODEC, PayView::holdings,
                 PayView::new);
     }
 
@@ -378,7 +395,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
             return factors.tenureTicks();
         }
 
-        public double pay() {
+        public double finances() {
             return factors.pay().factor();
         }
 
@@ -387,7 +404,7 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
         }
 
         public Loyalty.Factors loyaltyFactors() {
-            return new Loyalty.Factors(food(), housing(), pay(), output.work(), water());
+            return new Loyalty.Factors(food(), housing(), finances(), output.work(), water());
         }
 
         public double loyalty() {
@@ -1049,14 +1066,14 @@ public record AdminSnapshotPayload(boolean hasColony, ColonyView colony, List<Se
                 Kin kin = new Kin(v.aged() ? Math.max(0, now - v.birthday()) : 0, v.lifespan(), parents,
                         children.getOrDefault(v.id(), List.of()), dev.concord.settlement.Births.maturing(v, now));
                 var part = dev.concord.settlement.Productivity.of(v);
-                Loyalty.Factors loyal = dev.concord.settlement.Productivity.loyalty(player.server, data, v, homes == null ? 0 : homes.housing(v.id()));
+                Loyalty.Factors loyal = dev.concord.settlement.Productivity.loyalty(level, data, v, homes == null ? 0 : homes.housing(v.id()));
                 Output output = new Output(loyal.work(), part.loyalty(), part.fatigue(),
                         v.fatigue(), new Strain(v.strainDays(), dev.concord.settlement.Productivity.employedNightShare(data, v)),
                         v.workToday() / 1000.0);
                 var slip = dev.concord.settlement.Economy.slip(player.server, v);
-                PayView pay = new PayView(loyal.pay(), slip.going(), slip.meals(), slip.basket(),
-                        dev.concord.settlement.Purses.count(dev.concord.data.EconomyData.get(player.server).villager(v.id())),
-                        dev.concord.settlement.Economy.larderDays(level, data, v));
+                PayView pay = new PayView(loyal.finances(), dev.concord.settlement.Economy.payFactor(player.server, v), slip.going(), slip.meals(), slip.basket(),
+                        new Holdings(dev.concord.settlement.Purses.count(dev.concord.data.EconomyData.get(player.server).villager(v.id())),
+                                dev.concord.settlement.Economy.savings(level, data, v), dev.concord.settlement.Economy.larderDays(level, data, v)));
                 Who who = new Who(v.name(), v.foresight(), v.optimism(), dev.concord.settlement.Births.dueIn(v, now),
                         dev.concord.settlement.Births.restIn(v, now), kin);
                 villagers.add(new VillagerView(v.id(), who, new Factors(new Needs(loyal.food(), loyal.housing(), loyal.water()), Math.max(0, now - v.arrivedGameTime()), pay, meals, home),

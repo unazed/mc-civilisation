@@ -60,6 +60,25 @@ class BasketTest {
         assertEquals(new Basket.Line("bread", 6, 2, 8), bare.get(0));
     }
 
+    private static double steaks(double ease, long purse) {
+        Basket.Good carrot = new Basket.Good("carrot", 1, 0.1, new Prices.Tag(1, 1), 90, 0.5, Basket.MOST, 0.2), steak = new Basket.Good("steak", 1, 0.5, new Prices.Tag(8, 1), 90, 1, Basket.MOST, 1.5);
+        double meals = 0, steaks = 0;
+        for (Basket.Line l : Basket.shop(List.of(steak, carrot), 6, purse, 0, ease, () -> 0.5)) {
+            meals += l.got() * (l.id().equals("steak") ? 1 : 0.5);
+            if (l.id().equals("steak")) steaks = l.got();
+        }
+        assertTrue(meals >= 6, "ease " + ease + ", purse " + purse + ": " + meals + " meals");
+        return steaks;
+    }
+
+    /** The better off buy more of the good food, dear as it is; but never so much they can't fill up. */
+    @Test
+    void thoseWithMoneyToSparePickWhatsGood() {
+        assertTrue(steaks(0, 1000) <= steaks(0.5, 1000) && steaks(0.5, 1000) < steaks(1, 1000) && steaks(1, 1000) >= 4, steaks(0, 1000) + " " + steaks(0.5, 1000) + " " + steaks(1, 1000));
+        assertEquals(0, steaks(1, 12), "just the price of six meals of carrots");
+        assertTrue(steaks(1, 20) >= 1);
+    }
+
     /** The near market if it's not much dearer, the far one if it is; neither if the walk's the bigger cost. */
     @Test
     void theyCountTheWalk() {

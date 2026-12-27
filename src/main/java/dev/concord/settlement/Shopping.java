@@ -25,6 +25,8 @@ public final class Shopping {
     private static final double LOW = 1.5, FULL = 3;
     /** The share of their purse spent on a trip, food aside: the far-sighted hold more back. */
     private static final double THRIFTY = 0.3, SPENDING = 0.4;
+    /** What the best off spend of it on top (Finances.ease). */
+    private static final double EASY = 0.25;
 
     private Shopping() {
     }
@@ -74,7 +76,7 @@ public final class Shopping {
         VillagerEcon ve = eco.villager(v.id());
         double hour = ve.slip.going() > 0 ? ve.slip.going() / Math.max(1, ConcordConfig.FATIGUE_BASELINE.get()) : 0.15;
         double worth = Markets.worth(level, eco.colony(s.colonyId()), eco.settlement(s.id()));
-        double need = need(level, data, v), most = 0;
+        double need = need(level, data, v), ease = ease(level, data, v), most = 0;
         int purse = Purses.count(ve);
         List<Errands.Trip> trips = new ArrayList<>();
         List<Basket.Stall> stalls = new ArrayList<>();
@@ -87,7 +89,7 @@ public final class Shopping {
                 if (ticks < 0) continue;
                 trips.add(new Errands.Trip(ERRAND, to, m));
                 stalls.add(new Basket.Stall(goods, ticks / 1000 * hour / worth));
-                most = Math.max(most, Basket.outlay(goods, need, purse, spend(v)));
+                most = Math.max(most, Basket.outlay(goods, need, purse, spend(v, ease)));
                 break;
             }
         }
@@ -101,8 +103,13 @@ public final class Shopping {
         return days >= LOW ? 0 : (FULL - days) * Economy.mealsPerDay(level, data, v);
     }
 
-    private static double spend(VillagerRecord v) {
-        return THRIFTY + SPENDING * (1 - v.foresight());
+    /** How freely they spend, 0 to 1, by their finances. */
+    private static double ease(ServerLevel level, ConcordData data, VillagerRecord v) {
+        return dev.concord.sim.Finances.ease(Economy.finances(level, data, v));
+    }
+
+    private static double spend(VillagerRecord v, double ease) {
+        return THRIFTY + SPENDING * (1 - v.foresight()) + EASY * ease;
     }
 
     /** A shopkeeper at their own counter: once a day, if there's something there they want. */
@@ -125,8 +132,9 @@ public final class Shopping {
         }
         EconomyData eco = EconomyData.get(level.getServer());
         VillagerEcon ve = eco.villager(v.id());
+        double ease = ease(level, data, v);
         List<Basket.Line> lines = Basket.shop(Markets.stall(level, data, s, market, v, need(level, data, v)), need(level, data, v),
-                Purses.count(ve), spend(v), level.random::nextDouble);
+                Purses.count(ve), spend(v, ease), ease, level.random::nextDouble);
         ve.shopped = day(level);
         Errands.over(ERRAND, v);
         if (!lines.isEmpty()) {

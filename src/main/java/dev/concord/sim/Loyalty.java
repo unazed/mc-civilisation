@@ -1,7 +1,7 @@
 package dev.concord.sim;
 
 /**
- * Loyalty from its factors. Weights follow the design doc: food 30, housing 25, pay 25,
+ * Loyalty from its factors. Weights follow the design doc: food 30, housing 25, finances 25,
  * work 10, amenities 10, capped at 110. The first amenity is drinking water (Thirst), 4 of the
  * 10; the rest don't exist yet and count as fully met, so a fed, housed, paid, employed, watered
  * villager sits at 100 and one with no water at all at 96. Plain Java, unit tested.
@@ -11,7 +11,7 @@ package dev.concord.sim;
  * there.
  */
 public final class Loyalty {
-    public static final double FOOD = 30, HOUSING = 25, PAY = 25, WORK = 10, AMENITIES = 10, CAP = 110;
+    public static final double FOOD = 30, HOUSING = 25, FINANCES = 25, WORK = 10, AMENITIES = 10, CAP = 110;
     /** Drinking water's part of the amenities. */
     public static final double WATER = 4;
     /** Amenities not built yet, counted as met. */
@@ -23,15 +23,15 @@ public final class Loyalty {
     }
 
     /**
-     * What a villager's loyalty is made of. food: recent meals (foodFactor); housing: 1 in a bed of
-     * their own in a House, more or less by how it is to live in (Housing.quality), less makeshift; pay: against the going wage (up to 1.25 when overpaid); work: 1
+     * What a villager's loyalty is made of. food: recent meals (foodFactor), a little more for eating well (Fare.lift); housing: 1 in a bed of
+     * their own in a House, more or less by how it is to live in (Housing.quality), less makeshift; finances: pay against the going wage and what they've put by (Finances.factor, up to 1.25); work: 1
      * with a job (less for strain and night work); water: how well they've been watered at their
      * sittings, 0 to 1 (Thirst.factor).
      */
-    public record Factors(double food, double housing, double pay, double work, double water) {
+    public record Factors(double food, double housing, double finances, double work, double water) {
         /** Where amenities aren't counted (forecasts, old traces): every one as met. */
-        public static Factors amenitiesMet(double food, double housing, double pay, double work) {
-            return new Factors(food, housing, pay, work, 1);
+        public static Factors amenitiesMet(double food, double housing, double finances, double work) {
+            return new Factors(food, housing, finances, work, 1);
         }
 
         /** The amenities' points: water by how well watered, the ones not built yet as met. */
@@ -40,7 +40,7 @@ public final class Loyalty {
         }
 
         public double score() {
-            return Math.min(CAP, FOOD * food + HOUSING * housing + PAY * pay + WORK * work + amenities());
+            return Math.min(CAP, FOOD * food + HOUSING * housing + FINANCES * finances + WORK * work + amenities());
         }
     }
 

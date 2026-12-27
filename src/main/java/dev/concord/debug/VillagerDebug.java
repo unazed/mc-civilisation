@@ -81,7 +81,7 @@ public final class VillagerDebug {
             ServerLevel level = Villagers.levelOf(player.server, s.get().dimension());
             if (level != null && level.isLoaded(s.get().townHall())) housing = Homes.compute(level, data, s.get()).housing(v.id());
         }
-        Loyalty.Factors factors = Productivity.loyalty(player.server, data, v, housing);
+        Loyalty.Factors factors = Productivity.loyalty(s.map(x -> Villagers.levelOf(player.server, x.dimension())).orElse(player.serverLevel()), data, v, housing);
         double food = factors.food(), loyalty = factors.score();
         boolean keeping = c.map(Shifts::timekeeping).orElse(false);
         List<String> timetables = new ArrayList<>();

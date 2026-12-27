@@ -583,6 +583,8 @@ public final class Economy {
         private Map<String, Long> stock;
         private ColonyEcon ce;
         final StringBuilder ate = new StringBuilder();
+        /** Standard meals of each food taken. */
+        final Map<String, Double> eaten = new HashMap<>();
 
         Pantry(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se) {
             this.level = level;
@@ -644,6 +646,7 @@ public final class Economy {
             double each = value(level, data, ce, s, stock, id(lot.item()));
             se.mealValue += k * each;
             se.mealMeals += k * lot.points() / mealPoints();
+            eaten.merge(id(lot.item()), k * lot.points() / mealPoints(), Double::sum);
             if (ate.length() > 0) ate.append(", ");
             ate.append(k).append(" ").append(got.getHoverName().getString());
             return new Taken(k, each);
@@ -719,16 +722,19 @@ public final class Economy {
             }
             double had = 0;
             Map<String, Integer> plate = Larder.eat(foods, want);
+            Map<String, Double> eatenOf = new HashMap<>();
             for (Larder.Food f : foods) {
                 int n = plate.getOrDefault(f.id(), 0);
                 if (n <= 0) continue;
                 had += n * f.meals();
+                eatenOf.merge(f.id(), n * f.meals(), Double::sum);
                 ve.larder.merge(f.id(), -n, (a, b) -> a + b > 0 ? a + b : null);
                 se.mealValue += n * value(level, data, eco.colony(s.colonyId()), s, stock(level, data, s), f.id());
                 se.mealMeals += n * f.meals();
                 ItemStack left = Meals.leaves(new ItemStack(item(f.id())));
                 if (!left.isEmpty()) Purses.keep(se, left.copyWithCount(left.getCount() * n)); // the bowl's the settlement's again
             }
+            dined(level, ve, eatenOf);
             ve.setLastSitting(level.getGameTime());
             ve.accrued = Math.max(-0.5, ve.accrued - Math.max(want, had));
             ve.hunger = Math.max(p.floor(), ve.hunger - had);
@@ -741,6 +747,25 @@ public final class Economy {
         return new Home(others, wanted, eaten, shortOf);
     }
 
+    /** Remembers what a sitting's food was like: how good, and each kind there was a tenth or more of. */
+    private static void dined(ServerLevel level, VillagerEcon ve, Map<String, Double> meals) {
+        double total = 0, good = 0;
+        for (double n : meals.values()) total += n;
+        if (total <= 0) return;
+        java.util.Set<String> kinds = new java.util.HashSet<>();
+        for (Map.Entry<String, Double> e : meals.entrySet()) {
+            good += e.getValue() * Meals.quality(level, new ItemStack(item(e.getKey())));
+            if (e.getValue() >= total / 10) kinds.add(e.getKey());
+        }
+        ve.dined(good / total, kinds, ConcordConfig.MEAL_HISTORY.get());
+    }
+
+    /** Loyalty's food factor: how fed they've been, a little more for eating well. */
+    public static double foodFactor(MinecraftServer server, VillagerRecord v) {
+        VillagerEcon ve = EconomyData.get(server).villager(v.id());
+        return dev.concord.sim.Fare.lift(dev.concord.sim.Loyalty.foodFactor(v.meals()), dev.concord.sim.Fare.eaten(ve.fare, ve.dishes));
+    }
+
     private static void sitting(ServerLevel level, ConcordData data, EconomyData eco, Settlement s, SettlementEcon se,
                                 List<VillagerRecord> due) {
         Home home = home(level, data, eco, s, se, due);
@@ -748,7 +773,11 @@ public final class Economy {
         Trace.Sitting t = Sittings.sit(new MealsOf(data, eco, s, se),
                 new Sittings.Rules(level.getGameTime(), ConcordConfig.hunger(), mealPoints(), ConcordConfig.MEAL_HISTORY.get()),
                 home.others(), new Records(data, eco), pantry, Traces.probe(), s.id().toString());
-        for (int i = 0; i < home.others().size(); i++) eco.villager(home.others().get(i).id()).hallMeals += t.diners().get(i).meals();
+        for (int i = 0; i < home.others().size(); i++) {
+            VillagerEcon ve = eco.villager(home.others().get(i).id());
+            ve.hallMeals += t.diners().get(i).meals();
+            if (t.diners().get(i).meals() > 0) dined(level, ve, pantry.eaten); // out of the one pot: the same for everyone
+        }
         // And they drink, from the Hall's tanks (loyalty's first amenity; the sitting's own sums don't know of it).
         Water.drink(level, data, s, due, ConcordConfig.MEAL_HISTORY.get());
         eco.setDirty();
@@ -1335,9 +1364,22 @@ public final class Economy {
         return Markets.made(level, eco.colony(s.colonyId())) * (least + (1 - least) * got);
     }
 
-    /** Pay loyalty factor: the average of recent paydays (1 before the first). */
+    /** Recent pay against the going wage: the average of recent paydays (1 before the first). */
     public static double payFactor(MinecraftServer server, VillagerRecord v) {
         return Market.payFactor(EconomyData.get(server).villager(v.id()).pay);
+    }
+
+    /** Finances (loyalty's factor, and how freely they spend): recent pay, and the days of food their purse would buy. */
+    public static double finances(ServerLevel level, ConcordData data, VillagerRecord v) {
+        return dev.concord.sim.Finances.factor(payFactor(level.getServer(), v), savings(level, data, v));
+    }
+
+    /** Days of food the coins in a villager's purse would buy, by the cheapest meal sold here (0 where no market sells any). */
+    public static double savings(ServerLevel level, ConcordData data, VillagerRecord v) {
+        int coins = Purses.count(EconomyData.get(level.getServer()).villager(v.id()));
+        if (coins <= 0) return 0;
+        double meal = data.settlement(v.settlementId()).map(s -> Markets.mealPrice(level, data, s)).orElse(-1.0);
+        return meal <= 0 ? 0 : coins / meal / Math.max(0.1, mealsPerDay(level, data, v));
     }
 
     public static EconomyData.Payslip slip(MinecraftServer server, VillagerRecord v) {

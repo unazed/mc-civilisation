@@ -158,6 +158,42 @@ public final class MarketTests {
                         : "ate " + buyer.ownMeals + " of their own, " + buyer.hallMeals + " of the Hall's, at " + y.level.getDayTime() % 24000 + ", has " + buyer.larder));
     }
 
+    /** Steak and carrots for sale: someone with a full purse is well off by their savings, takes steak home though carrots are cheaper, and what they ate is remembered. */
+    @GameTest(template = Yard.TEMPLATE, batch = "market_fine_food", timeoutTicks = 5000)
+    public static void aWellOffVillagerBuysTheBetterFood(GameTestHelper helper) {
+        Yard y = Yard.found(helper, false, "market, better food");
+        if (y == null) return;
+        Yard.house(helper, 11, 0);
+        helper.setBlock(SHELF, Blocks.BARREL);
+        helper.setBlock(COUNTER, ConcordRegistry.MARKET_COUNTER.get().defaultBlockState().setValue(MarketCounterBlock.FACING, Direction.SOUTH));
+        y.place(MARKET, ConcordRegistry.MARKET.get());
+        var s = y.data.claimOwner(y.dim, ChunkPos.asLong(y.abs(MARKET))).orElseThrow();
+        EconomyData eco = EconomyData.get(y.level.getServer());
+        eco.settlement(s.id()).hallShut = true;
+        for (var food : List.of(Items.CARROT, Items.COOKED_BEEF)) {
+            y.stock(food, 40);
+            ConcordData.Sale sale = new ConcordData.Sale();
+            sale.keep = 32;
+            y.data.shop(y.dim, y.abs(MARKET)).goods.put(Economy.id(food), sale);
+        }
+        y.clock(18, 0);
+        VillagerRecord keeper = y.worker(), customer = y.data.villagersOf(s).get(1);
+        y.staff(MARKET, keeper);
+        var buyer = eco.villager(customer.id());
+        double poor = Economy.finances(y.level, y.data, customer);
+        for (int i = 0; i < 9; i++) buyer.purse.add(Mint.stamp(y.level, y.abs(MARKET), new ItemStack(ConcordRegistry.COPPER_COIN.get(), 64)));
+        y.run(until("they've bought steak", 3000, () -> buyer.larder.getOrDefault("minecraft:cooked_beef", 0) > 0 ? null
+                : "has " + buyer.larder + ", purse " + Purses.count(buyer) + ", savings " + Economy.savings(y.level, y.data, customer) + ", keeper " + WorkPlan.status(keeper.id())).then(() -> {
+                    double now = Economy.finances(y.level, y.data, customer);
+                    y.log("bought %s, finances %.2f from %.2f, savings %.1f days", buyer.larder, now, poor, Economy.savings(y.level, y.data, customer));
+                    helper.assertTrue(now > poor, "their savings don't count: " + now + " from " + poor);
+                    buyer.accrued = 1;
+                    y.clock(5, 59);
+                }), until("eaten and remembered", 1500, () -> buyer.fare.length > 0 && buyer.dishes.size() == buyer.fare.length && buyer.fare[0] > 0
+                        && Economy.foodFactor(y.level.getServer(), customer) > dev.concord.sim.Loyalty.foodFactor(customer.meals()) ? null
+                        : "remembers " + java.util.Arrays.toString(buyer.fare) + " " + buyer.dishes));
+    }
+
     @GameTest(template = Yard.TEMPLATE, batch = "market_body", timeoutTicks = 5000)
     public static void aMarketSellsToAVillagerPaidInCoinWithABody(GameTestHelper helper) {
         trades(helper, true, "market, body");

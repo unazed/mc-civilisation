@@ -56,7 +56,7 @@ final class FarmersDelight {
     private static final int TO_FRY = 16;
     /** Cutting one thing up: hours of standard work. */
     private static final double CUT_HOURS = 0.01;
-    /** Seeing one thing cooked (hours): what a cook's day is shared over their dishes by. */
+    /** Seeing one thing cooked (hours), for each thing that goes in it: what a cook's day is shared over their dishes by, so a stew takes more of it than a steak. */
     private static final double COOK_HOURS = 0.02;
     /** What a board is stocked with to cut. */
     private static final int TO_CUT = 32;
@@ -281,8 +281,10 @@ final class FarmersDelight {
         Map<String, Double> in = new HashMap<>(dev.concord.settlement.Economy.inputs(r));
         String container = CONTAINERS.get(r.id());
         if (container != null) in.remove(container);
+        double parts = 0;
+        for (Map.Entry<String, Double> e : in.entrySet()) if (!e.getKey().equals(dev.concord.settlement.Economy.FUEL)) parts += e.getValue();
         in.replaceAll((item, n) -> n * out.getCount());
-        dev.concord.settlement.Workshops.made(sl, shop, out.getItem(), out.getCount(), COOK_HOURS * Recipe.WORK_PER_HOUR, in);
+        dev.concord.settlement.Workshops.made(sl, shop, out.getItem(), out.getCount(), COOK_HOURS * Math.max(1, parts) * Recipe.WORK_PER_HOUR, in);
     }
 
     private static int kept(ItemStackHandler larder, String item) {

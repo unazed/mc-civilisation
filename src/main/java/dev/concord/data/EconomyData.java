@@ -59,6 +59,24 @@ public final class EconomyData extends SavedData {
         /** Food they've bought and not yet eaten, by item id; and the household things they own, by kind: when each wears out (game time). */
         public final Map<String, Integer> larder = new java.util.TreeMap<>();
         public final Map<String, Long> owns = new java.util.TreeMap<>();
+        /** Their last few sittings, oldest first: how good the food was (Fare.quality), and the kinds of it. */
+        public double[] fare = new double[0];
+        public final List<java.util.Set<String>> dishes = new ArrayList<>();
+
+        /** Every kind of food they've had at those. */
+        public java.util.Set<String> had() {
+            java.util.Set<String> out = new java.util.HashSet<>();
+            dishes.forEach(out::addAll);
+            return out;
+        }
+
+        /** A sitting's food goes into them, keeping so many. */
+        public void dined(double quality, java.util.Set<String> kinds, int keep) {
+            fare = dev.concord.sim.Loyalty.remember(fare, quality, keep);
+            dishes.add(java.util.Set.copyOf(kinds));
+            while (dishes.size() > keep) dishes.remove(0);
+        }
+
         /** Standard meals eaten since payday, the Town Hall's and their own; and the Hall's part of them the last day they ate. */
         public double hallMeals, ownMeals, given = 1;
 
@@ -415,6 +433,12 @@ public final class EconomyData extends SavedData {
             v.owns.forEach(owns::putLong);
             t.put("larder", larder);
             t.put("owns", owns);
+            if (v.fare.length > 0) {
+                ListTag dishes = new ListTag();
+                v.dishes.forEach(kinds -> dishes.add(net.minecraft.nbt.StringTag.valueOf(String.join(" ", kinds))));
+                t.put("fare", doublesList(v.fare));
+                t.put("dishes", dishes);
+            }
             t.putDouble("hallMeals", v.hallMeals);
             t.putDouble("ownMeals", v.ownMeals);
             t.putDouble("given", v.given);
@@ -578,6 +602,10 @@ public final class EconomyData extends SavedData {
             CompoundTag larder = t.getCompound("larder"), owns = t.getCompound("owns");
             for (String item : larder.getAllKeys()) v.larder.put(item, larder.getInt(item));
             for (String kind : owns.getAllKeys()) v.owns.put(kind, owns.getLong(kind));
+            ListTag fare = t.getList("fare", Tag.TAG_COMPOUND), dishes = t.getList("dishes", Tag.TAG_STRING);
+            v.fare = new double[fare.size()];
+            for (int i = 0; i < v.fare.length; i++) v.fare[i] = fare.getCompound(i).getDouble("v");
+            for (int i = 0; i < dishes.size(); i++) v.dishes.add(java.util.Set.of(dishes.getString(i).split(" ")));
             v.hallMeals = t.getDouble("hallMeals");
             v.ownMeals = t.getDouble("ownMeals");
             v.given = t.contains("given") ? t.getDouble("given") : 1;

@@ -321,7 +321,7 @@ public final class Villagers {
         if (s.isEmpty()) return Component.literal(v.name());
         Homes.Bed bed = Homes.compute(level, data, s.get()).homes().get(v.id());
         double housing = bed == null ? 0 : bed.quality();
-        Loyalty.Factors f = Productivity.loyalty(level.getServer(), data, v, housing);
+        Loyalty.Factors f = Productivity.loyalty(level, data, v, housing);
         double food = f.food(), score = f.score();
         return Component.translatable("concord.villager.status", v.name(), s.get().name(), Math.round(score),
                 Component.translatable("concord.loyalty." + Loyalty.band(score).name().toLowerCase()),
