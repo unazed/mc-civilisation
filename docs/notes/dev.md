@@ -366,6 +366,8 @@ or networks act oddly) atmosphere (Falling Leaves, Not Enough Animations, Subtle
 - Naturalist's animals are kept in pens if there's food in their loot (livestock.md). Some hunt a pen's: tigers pigs,
   alligators pigs, cows and sheep, snakes and komodo dragons chickens. Villagers are on none of its hunting lists. It also
   stops farm animals spawning in savannas and swamps, and pigs in forests.
+- Only Beta's music plays (the owner's ask, 2026-12-27): `tools/pack/resourcepacks/beta_music` points every music event, menu, Nether and
+  End and Biomes O' Plenty's too, at the twelve tracks Beta had, all still in the game. `packResources` copies it to `run/resourcepacks` and turns it on once. Music discs are left alone.
 - No dynamic lights mod: Complementary lights what's held itself.
 - Subtle Effects' easter eggs are off (`subtle_effects/general.toml`): in a dev run they put its author's heads in
   party hats round the player, all year.

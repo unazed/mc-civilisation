@@ -330,6 +330,31 @@ tasks.register('packConfig') {
 }
 tasks.matching { it.name == 'runClient' }.configureEach { dependsOn 'packConfig' }
 
+// The pack's own resource packs (tools/pack/resourcepacks: beta_music), copied to run/resourcepacks. One that's new
+// there is also turned on; after that it's the player's to turn off in the game's Resource Packs screen.
+tasks.register('packResources') {
+    def from = layout.projectDirectory.dir('tools/pack/resourcepacks').asFile
+    def into = layout.projectDirectory.dir('run/resourcepacks').asFile
+    def options = layout.projectDirectory.file('run/options.txt').asFile
+    doLast {
+        // Before the game has ever run there are no options to turn it on in: the next launch does it.
+        if (!from.exists() || !options.exists()) return
+        from.eachDir { File pack ->
+            boolean fresh = !new File(into, pack.name).exists()
+            pack.eachFileRecurse(groovy.io.FileType.FILES) { File f ->
+                File to = new File(into, from.toPath().relativize(f.toPath()).toString())
+                to.parentFile.mkdirs()
+                to.bytes = f.bytes
+            }
+            String text = options.getText('UTF-8'), id = '"file/' + pack.name + '"'
+            if (!fresh || text.contains(id)) return
+            // Last in the list is on top.
+            options.setText(text.replaceFirst(/(?m)^(resourcePacks:\[.*)\](\r?)$/) { all, list, cr -> list + (list.endsWith('[') ? '' : ',') + id + ']' + cr }, 'UTF-8')
+        }
+    }
+}
+tasks.matching { it.name == 'runClient' || it.name == 'runTestClient' }.configureEach { dependsOn 'packResources' }
+
 
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
