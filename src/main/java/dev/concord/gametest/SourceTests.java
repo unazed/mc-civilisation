@@ -89,4 +89,53 @@ public final class SourceTests {
             helper.succeed();
         });
     }
+
+    /** A 5 × 5 × 3 room of planks with a heat source in it; a place in its air. */
+    private static BlockPos heated(GameTestHelper helper, boolean thermostat, double watts, double celsius) {
+        for (BlockPos p : BlockPos.betweenClosed(0, 0, 0, 6, 4, 6)) {
+            boolean edge = p.getX() % 6 == 0 || p.getY() % 4 == 0 || p.getZ() % 6 == 0;
+            helper.setBlock(p.immutable(), edge ? net.minecraft.world.level.block.Blocks.OAK_PLANKS : net.minecraft.world.level.block.Blocks.AIR);
+        }
+        BlockPos at = new BlockPos(3, 1, 3);
+        helper.setBlock(at, ConcordRegistry.HEAT_SOURCE.get());
+        helper.<HeatSourceBlockEntity>getBlockEntity(at).set(thermostat, watts, celsius);
+        return helper.absolutePos(new BlockPos(1, 2, 1));
+    }
+
+    private static double air(GameTestHelper helper, BlockPos at) {
+        return dev.concord.heat.Heat.roomTemperature(helper.getLevel(), at) - 273.15;
+    }
+
+    /** 10 kW warms a room's air within a minute or two, and it cools again once that's gone: the walls have hardly warmed. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 4200)
+    public static void aHeatedRoomIsFeltSoon(GameTestHelper helper) {
+        BlockPos at = heated(helper, false, 10_000, 0);
+        double before = air(helper, at);
+        helper.runAfterDelay(2000, () -> {
+            double warm = air(helper, at);
+            Yard.LOG.info("room test: {} C, {} C after 100 s of 10 kW", before, warm);
+            Build.between(helper, "warmed by (K)", warm - before, 4, 12);
+            helper.setBlock(new BlockPos(3, 1, 3), net.minecraft.world.level.block.Blocks.AIR);
+            helper.runAfterDelay(2000, () -> {
+                double after = air(helper, at);
+                Yard.LOG.info("room test: {} C 100 s after", after);
+                Build.between(helper, "still warmer by (K)", after - before, 0.05, (warm - before) * 0.6);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Indoors the thermostat's the room's. */
+    @GameTest(template = Build.ROOM, timeoutTicks = 1300)
+    public static void aThermostatHoldsItsRoom(GameTestHelper helper) {
+        BlockPos at = heated(helper, true, 0, 25);
+        helper.runAfterDelay(400, () -> {
+            Build.between(helper, "the room (°C) after 20 s", air(helper, at), 24.5, 25.5);
+            helper.runAfterDelay(800, () -> {
+                Yard.LOG.info("room test: held at {} C with {} W", air(helper, at), helper.<HeatSourceBlockEntity>getBlockEntity(new BlockPos(3, 1, 3)).giving());
+                Build.between(helper, "the room (°C) after a minute", air(helper, at), 24.8, 25.2);
+                helper.succeed();
+            });
+        });
+    }
 }

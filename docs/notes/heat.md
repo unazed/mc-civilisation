@@ -48,6 +48,10 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
 - Once a second a `ThermalNetwork` is built from every loaded `HeatBody`, the rooms they stand in
   (capacity from cells and lining, walls from the lining's U values) and the outside air (by biome,
   25 × its temperature − 5 °C). Touching bodies exchange 150 W/K.
+- A room is two bodies (`Heat.roomNodes`; the owner's yes, 2026-12-27): its air, which a fire warms in minutes, and its walls'
+  inner skin (100 kJ/K a block), which the air warms over hours (8 W/K a block) and which keeps it warm after. The walls' U values
+  are from air to outside, so where a room settles is what it was. As one body, 100 kW for a minute warmed a small room 0.06 °C.
+  Measured in 5 × 5 × 3: 10 kW is 6 °C in 100 s (planks); a firebox of planks takes stone to about 50 °C under a flue, 130 without one. Nothing minds a hot room yet.
 - A room's temperature is kept by its key. A warm room nothing heats any more (no body, nothing from
   a flue) still cools through its walls, and is dropped within 0.05 K of outside, or at once if
   it's been opened up; unloaded, it waits. Rooms, their smoke and their warmth belong to one level:
@@ -170,7 +174,8 @@ and bodies capacitors, pumps and fires sources. Liquids are in liquids.md. Numbe
   flue networks (`Flues.addFeed`), and their networks step with no heat body about.
 - The heat source (`HeatSourceBlockEntity`, creative): a heat body (5 kJ/K, 20 W/K to its room)
   putting in a set power (±100 kW; negative cools), or as a thermostat what brings it to a set
-  temperature in a second and holds it. It warms its room and any body it touches as every body does.
+  temperature in a second and holds it: its room's air (`Heat.toWarm`), or outdoors itself. In a room a fan moves its heat
+  (1000 W/K, not 20). It warms its room and any body it touches as every body does.
 - The blower (`BlowerBlock`, a kinetic load) faces a firebox's mouth and pushes air through its
   grate: by hand a crank's push (80 Pa) fading over 4 s, off a shaft 120 Pa at 60 rpm growing as
   rpm², no cap. A workshop worker cranks it while what its firebox heats is short of its

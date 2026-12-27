@@ -47,7 +47,7 @@ public final class HouseTests {
             helper.setBlock(new BlockPos(14, 0, 3), Blocks.LANTERN);
             BlockPos fire = new BlockPos(14, 0, 2);
             helper.setBlock(fire, ConcordRegistry.HEAT_SOURCE.get());
-            helper.<HeatSourceBlockEntity>getBlockEntity(fire).set(true, 0, 2000); // the walls take most of a day of a fire to warm
+            helper.<HeatSourceBlockEntity>getBlockEntity(fire).set(true, 0, 20);
             helper.runAfterDelay(1600, () -> {
                 Homes.House lit = house(y, at);
                 double after = best(y);

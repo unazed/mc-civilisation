@@ -35,7 +35,7 @@ public final class TestSources {
                     now == null ? 0 : (float) now[0], now == null ? 0 : (float) now[1], carried));
         } else if (be instanceof HeatSourceBlockEntity h) {
             PacketDistributor.sendToPlayer(player, new SourceViewPayload(pos, SourceViewPayload.HEAT, "", List.of(), h.thermostat(),
-                    h.watts(), 0, h.celsius(), (float) h.giving(), (float) (h.temperature() - 273.15), List.of()));
+                    h.watts(), 0, h.celsius(), (float) h.giving(), (float) ((h.thermostat() && dev.concord.heat.Heat.indoors(level, pos) ? dev.concord.heat.Heat.roomTemperature(level, pos) : h.temperature()) - 273.15), List.of()));
         }
     }
 

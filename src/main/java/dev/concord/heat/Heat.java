@@ -42,9 +42,34 @@ public final class Heat {
     /** Air in a room (J/K a cell: 1.2 kg/m³ × 1005 J/kgK), and the inner skin of its walls (J/K a lining block). */
     private static final double AIR_CELL = 1206, WALL_SKIN = 1e5;
 
-    /** W/K a room loses to the outside: through its walls, and with the air it changes (AIR_CHANGES an hour, as its smoke clears). */
-    private static double roomLoss(Room r) {
-        return r.walls + r.cells * AIR_CELL * AIR_CHANGES / 3600;
+    /** W/K between a room's air and each lining block's inner face: still air's convection and the walls' radiation to one another. */
+    private static final double INNER_FACE = 8;
+
+    /** W/K a room loses straight to the outside, with the air it changes (AIR_CHANGES an hour, as its smoke clears). */
+    private static double airLoss(Room r) {
+        return r.cells * AIR_CELL * AIR_CHANGES / 3600;
+    }
+
+    /**
+     * A room in the network: its air, which a fire warms in minutes, and its walls' inner skin, which the air warms over
+     * hours and which keeps it warm after (they were one body once, and no fire could be felt). The air's node, the walls'.
+     */
+    private static int[] roomNodes(ThermalNetwork net, Map<Long, Integer> outside, Room r) {
+        int out = outside.computeIfAbsent(Math.round(r.ambient * 10), k -> net.fixed(r.ambient));
+        double air = ROOM_T.getOrDefault(r.key, r.ambient);
+        int a = net.body(r.cells * AIR_CELL, air), w = net.body(r.lining * WALL_SKIN, WALLS_T.getOrDefault(r.key, r.ambient));
+        net.link(a, w, r.lining * INNER_FACE);
+        net.link(w, out, r.walls);
+        net.link(a, out, airLoss(r));
+        return new int[]{a, w};
+    }
+
+    /** What brings the air of the room at a place to a temperature within a second and holds it there (W; NaN outdoors). */
+    public static double toWarm(ServerLevel level, BlockPos pos, double kelvin) {
+        Room r = room(level, pos);
+        if (r.key == Long.MIN_VALUE) return Double.NaN;
+        double air = ROOM_T.getOrDefault(r.key, r.ambient), walls = WALLS_T.getOrDefault(r.key, r.ambient);
+        return (kelvin - air) * r.cells * AIR_CELL + (kelvin - walls) * r.lining * INNER_FACE + (kelvin - r.ambient) * airLoss(r);
     }
     /**
      * How long an answer about a place's room stands (ticks): a room 5 s; outdoors 30 s and up to 10 s
@@ -57,10 +82,11 @@ public final class Heat {
     private static final double ROOM_SETTLED = 0.05;
 
     private static final Map<ResourceKey<Level>, Set<BlockPos>> BODIES = new HashMap<>();
-    private static final Map<Long, Double> ROOM_T = new HashMap<>();
+    /** By room: its air (K), and its walls' inner skin. They come and go together. */
+    private static final Map<Long, Double> ROOM_T = new HashMap<>(), WALLS_T = new HashMap<>();
 
     /** A room as last scanned (key Long.MIN_VALUE: outdoors): open holds its open cells, so a place among them needn't be scanned again. */
-    private record Room(long key, double capacity, double walls, double ambient, long at, int cells, long[] sample,
+    private record Room(long key, int lining, double walls, double ambient, long at, int cells, long[] sample,
                         ResourceKey<Level> dimension, Set<Long> open) {
         boolean fresh(long place, long now) {
             long keep = key != Long.MIN_VALUE ? ROOM_FRESH : OUTDOORS_FRESH + Math.floorMod(Long.hashCode(place * 0x9E3779B97F4A7C15L), (int) OUTDOORS_SPREAD);
@@ -97,6 +123,7 @@ public final class Heat {
             BODIES.clear();
             FLOWS.clear();
             ROOM_T.clear();
+            WALLS_T.clear();
             ROOMS.clear();
             SWEPT.clear();
             ROOM_SMOKE.clear();
@@ -193,7 +220,7 @@ public final class Heat {
         if (r != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, r);
     }
 
-    /** W/K through one lining block (a 1 m² face): glass leaks most, wool least. */
+    /** W/K through one lining block (a 1 m² face), from the room's air to outside: glass leaks most, wool least. */
     private static double wall(BlockState s) {
         if (s.is(BlockTags.WOOL)) return 0.5;
         if (s.is(BlockTags.PLANKS) || s.is(BlockTags.LOGS)) return 1.5;
@@ -226,13 +253,14 @@ public final class Heat {
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
             for (long c : lining) {
                 p.set(RoomScanner.unpackX(c), RoomScanner.unpackY(c), RoomScanner.unpackZ(c));
-                walls += wall(level.getBlockState(p));
+                double through = wall(level.getBlockState(p));
+                walls += 1 / (1 / through - 1 / INNER_FACE); // from the inner face on
             }
             long key = java.util.Collections.min(found.cells());
             java.util.List<Long> all = new java.util.ArrayList<>(found.cells());
             java.util.Collections.shuffle(all, new java.util.Random(key));
             long[] sample = all.stream().limit(64).mapToLong(Long::longValue).toArray();
-            r = new Room(key, found.cells().size() * AIR_CELL + lining.size() * WALL_SKIN, walls, ambient, now, found.cells().size(), sample,
+            r = new Room(key, lining.size(), walls, ambient, now, found.cells().size(), sample,
                     level.dimension(), found.cells());
             BY_KEY.put(key, r);
         }
@@ -287,7 +315,7 @@ public final class Heat {
             if (cs == null) owner.putIfAbsent(e.getKey(), e.getKey());
             else for (BlockPos c : cs) owner.putIfAbsent(c.immutable(), e.getKey());
         }
-        Map<Long, Integer> rooms = new HashMap<>();
+        Map<Long, int[]> rooms = new HashMap<>(); // a room's air node, its walls'
         Map<Long, Integer> outside = new HashMap<>();
         Map<BlockPos, Integer> lossLink = new HashMap<>();
         Map<BlockPos, int[]> shells = new HashMap<>(); // shell node, lining link, shell's loss link
@@ -307,11 +335,7 @@ public final class Heat {
             if (r.key == Long.MIN_VALUE) {
                 air = outside.computeIfAbsent(Math.round(r.ambient * 10), k -> net.fixed(r.ambient));
             } else {
-                air = rooms.computeIfAbsent(r.key, k -> {
-                    int a = net.body(r.capacity, ROOM_T.getOrDefault(r.key, r.ambient));
-                    net.link(a, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), roomLoss(r));
-                    return a;
-                });
+                air = rooms.computeIfAbsent(r.key, k -> roomNodes(net, outside, r))[0];
             }
             lossLink.put(p, net.link(n, air, b.loss()));
             HeatBody.Shell sh = b.shell();
@@ -340,16 +364,12 @@ public final class Heat {
         for (var e : intoRoom(level).entrySet()) {
             Room r = BY_KEY.get(e.getKey());
             if (r == null || e.getValue()[1] == 0) continue;
-            int a = rooms.computeIfAbsent(r.key, k -> {
-                int x = net.body(r.capacity, ROOM_T.getOrDefault(r.key, r.ambient));
-                net.link(x, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), roomLoss(r));
-                return x;
-            });
+            int a = rooms.computeIfAbsent(r.key, k -> roomNodes(net, outside, r))[0];
             net.heat(a, e.getValue()[1]);
         }
         // A room nothing heats this second still loses through its walls, as it would with a body in it:
         // else it kept the temperature its last fire left it at for good.
-        Map<Long, Integer> idle = new HashMap<>();
+        Map<Long, int[]> idle = new HashMap<>();
         for (var it = ROOM_T.entrySet().iterator(); it.hasNext(); ) {
             long key = it.next().getKey();
             if (rooms.containsKey(key)) continue;
@@ -357,18 +377,18 @@ public final class Heat {
             BlockPos in = was == null ? null : was.first();
             if (in == null) {
                 it.remove();
+                WALLS_T.remove(key);
                 continue;
             }
             if (was.dimension != level.dimension() || !level.isLoaded(in)) continue; // another level's, or unloaded: it waits
             // Opened up or rebuilt, its warmth is gone with its air.
             if (room(level, in).key != key) {
                 it.remove();
+                WALLS_T.remove(key);
                 continue;
             }
             Room r = BY_KEY.get(key);
-            int a = net.body(r.capacity, ROOM_T.get(key));
-            net.link(a, outside.computeIfAbsent(Math.round(r.ambient * 10), j -> net.fixed(r.ambient)), roomLoss(r));
-            idle.put(key, a);
+            idle.put(key, roomNodes(net, outside, r));
         }
         if (node.isEmpty() && rooms.isEmpty() && idle.isEmpty()) {
             smoke(level);
@@ -377,10 +397,19 @@ public final class Heat {
         net.step(1);
         for (var e : bodies.entrySet()) e.getValue().temperature(net.temperature(node.get(e.getKey())));
         shells.forEach((p, sh) -> bodies.get(p).shell().temperature(net.temperature(sh[0])));
-        rooms.forEach((key, n) -> ROOM_T.put(key, net.temperature(n)));
+        rooms.forEach((key, n) -> {
+            ROOM_T.put(key, net.temperature(n[0]));
+            WALLS_T.put(key, net.temperature(n[1]));
+        });
         idle.forEach((key, n) -> {
-            if (Math.abs(net.temperature(n) - BY_KEY.get(key).ambient) < ROOM_SETTLED) ROOM_T.remove(key);
-            else ROOM_T.put(key, net.temperature(n));
+            double ambient = BY_KEY.get(key).ambient;
+            if (Math.abs(net.temperature(n[0]) - ambient) < ROOM_SETTLED && Math.abs(net.temperature(n[1]) - ambient) < ROOM_SETTLED) {
+                ROOM_T.remove(key);
+                WALLS_T.remove(key);
+            } else {
+                ROOM_T.put(key, net.temperature(n[0]));
+                WALLS_T.put(key, net.temperature(n[1]));
+            }
         });
         Map<Long, double[]> flows = new HashMap<>();
         Map<Integer, Double> into = new HashMap<>();

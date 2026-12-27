@@ -14,12 +14,13 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * The creative heat source: a heat body (an element in a small casing) putting a set power into
  * itself (W; negative cools), which it gives to its room and to any body it touches (an oven, a
- * firebox) as every body does. As a thermostat it works out the power that brings it to a set
- * temperature (°C) over the next second, within ±{@link #MOST} W.
+ * firebox) as every body does. In a room a fan blows the room's air over it. As a thermostat it works out the
+ * power that brings its room's air to a set temperature (°C) over the next second and holds it there, within
+ * ±{@link #MOST} W; outdoors, with no room to warm, itself.
  */
 public class HeatSourceBlockEntity extends BlockEntity implements HeatBody {
-    /** J/K, W/K to its room's air (a small casing), and the most it gives or takes (W). */
-    public static final double CAPACITY = 5000, LOSS = 20, MOST = 100_000;
+    /** J/K, W/K to the air about it (a small casing; in a room, with its fan), and the most it gives or takes (W). */
+    public static final double CAPACITY = 5000, LOSS = 20, FAN = 1000, MOST = 100_000;
 
     private boolean thermostat;
     private double watts = 1000, celsius = 60;
@@ -72,13 +73,21 @@ public class HeatSourceBlockEntity extends BlockEntity implements HeatBody {
 
     @Override
     public double loss() {
-        return LOSS;
+        return level instanceof ServerLevel sl && Heat.indoors(sl, worldPosition) ? FAN : LOSS;
     }
 
     @Override
     public double heatIn() {
         if (!thermostat) {
             giving = Math.max(-MOST, Math.min(MOST, watts));
+            return giving;
+        }
+        double wanted = level instanceof ServerLevel in ? Heat.toWarm(in, worldPosition, celsius + 273.15) : Double.NaN;
+        if (!Double.isNaN(wanted)) {
+            // What the room wants, and what brings it hot enough itself to blow that much in.
+            double into = Math.max(-MOST, Math.min(MOST, wanted)), air = Heat.roomTemperature((ServerLevel) level, worldPosition);
+            double soon = wanted == 0 ? air : air + (celsius + 273.15 - air) * into / wanted;
+            giving = Math.max(-MOST, Math.min(MOST, into + (soon + into / FAN - temperature()) * CAPACITY));
             return giving;
         }
         double t = temperature(), room = level instanceof ServerLevel sl ? Heat.roomTemperature(sl, worldPosition) : t;
