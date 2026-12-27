@@ -1,5 +1,6 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.Glyphs;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.FlatButton;
@@ -125,18 +126,15 @@ public final class ResearchPage implements Page {
     /** Where the day's research points come from. */
     static List<Component> rateTip(ResearchView r) {
         List<Component> out = new ArrayList<>();
-        out.add(Component.translatable("concord.screen.research.tip.base", fmt(r.base())));
+        out.add(Rows.row("research_base", fmt(r.base())));
         for (String sc : r.scholars()) {
             String[] p = sc.split("\\|");
             double prod = p.length > 3 ? Double.parseDouble(p[3]) : 1;
-            out.add(Math.abs(prod - 1) < 0.005
-                    ? Component.translatable("concord.screen.research.tip.scholar", p[0], Component.translatable("concord.skill." + p[1]), p[2])
-                    : Component.translatable("concord.screen.research.tip.scholar_productivity", p[0],
-                    Component.translatable("concord.skill." + p[1]), p[2], String.format(java.util.Locale.ROOT, "%.2f", prod)));
+            Component skill = Component.translatable("concord.skill." + p[1]);
+            out.add(Rows.named(p[0], Math.abs(prod - 1) < 0.005 ? Rows.value("scholar", p[2], skill)
+                    : Rows.value("scholar_productivity", p[2], skill, Rows.times(prod))));
         }
-        if (r.desks() > r.scholars().size()) {
-            out.add(Component.translatable("concord.screen.research.tip.empty_desks", r.desks() - r.scholars().size()).withColor(GREY));
-        }
+        if (r.desks() > r.scholars().size()) out.add(Rows.row("empty_desks", r.desks() - r.scholars().size()));
         return out;
     }
 
@@ -144,8 +142,9 @@ public final class ResearchPage implements Page {
         Progress p = t.progress();
         List<Component> out = new ArrayList<>();
         out.add(Component.literal(techName(t.id())).withColor(GOLD));
-        out.add(Component.translatable("concord.screen.research.tip.points", fmt(p.done()), fmt(p.cost())));
-        out.add(Component.translatable("concord.screen.research.tip.daily", fmt(p.perDay()), p.share()));
+        out.add(Rows.row("points", fmt(p.done()), fmt(p.cost())));
+        out.add(Rows.row("points_daily", fmt(p.perDay())));
+        out.add(Rows.row("points_share", p.share()));
         if (t.samples().taken()) out.add(Component.translatable("concord.screen.research.tip.boosted").withColor(GREEN));
         return out;
     }

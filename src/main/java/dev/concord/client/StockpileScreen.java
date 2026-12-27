@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Picker;
 import dev.concord.menu.StockpileMenu;
 import dev.concord.network.StockpileActionPayload;
@@ -336,7 +337,8 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
                 int hx = leftPos + GRID_X + c * 18 + 1, hy = topPos + GRID_Y + r * 18 + 1;
                 g.fill(hx, hy, hx + 16, hy + 16, 0x80FFFFFF);
                 if (menu.getCarried().isEmpty()) {
-                    g.renderComponentTooltip(font, tooltip(cells.get(i)), mouseX, mouseY);
+                    // With its item, so its card shows as in any inventory.
+                    g.renderComponentTooltip(font, tooltip(cells.get(i)), mouseX, mouseY, cells.get(i).item());
                 }
             }
         }
@@ -345,8 +347,8 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
 
     private List<Component> tooltip(StockpileViewPayload.Entry e) {
         List<Component> lines = new ArrayList<>(getTooltipFromContainerItem(e.item()));
-        lines.add(Component.translatable("concord.screen.stockpile.stored",
-                EXACT.format(e.count()), EXACT.format(e.capacity())).withStyle(ChatFormatting.AQUA));
+        lines.add(Rows.row("stock", EXACT.format(e.count())).withStyle(ChatFormatting.AQUA));
+        lines.add(Rows.row("stock_room", EXACT.format(e.capacity())).withStyle(ChatFormatting.AQUA));
         if (e.count() > 0) {
             lines.add(Component.translatable("concord.screen.stockpile.hint_take").withStyle(ChatFormatting.GRAY));
             lines.add(Component.translatable("concord.screen.stockpile.hint_shift").withStyle(ChatFormatting.GRAY));
@@ -367,7 +369,7 @@ public class StockpileScreen extends AbstractContainerScreen<StockpileMenu> {
                 lines.add(Component.translatable("concord.screen.stockpile.more", c.contents().size() - MOST_LINES).withStyle(ChatFormatting.GRAY));
                 break;
             }
-            lines.add(Component.translatable("concord.screen.stockpile.holds_line", EXACT.format(in.count()), in.item().getHoverName()).withStyle(ChatFormatting.GRAY));
+            lines.add(Rows.named(in.item().getHoverName(), Component.literal(EXACT.format(in.count()))));
         }
         lines.add(Component.translatable("concord.screen.stockpile.hint_locate").withStyle(ChatFormatting.GRAY));
         return lines;

@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.block.QuernBlockEntity;
 import dev.concord.menu.MachineMenu;
 import net.minecraft.client.gui.GuiGraphics;
@@ -221,7 +222,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         int ml = menu.reading(1), per = menu.reading(2), holds = Math.max(1, menu.reading(3));
         java.util.List<Component> tip = new java.util.ArrayList<>();
         if (ml > 0) tip.add(dev.concord.client.ui.FluidTray.temperature(menu.reading(menu.kind() == MachineMenu.Kind.WASHING ? 6 : 4) / 10.0));
-        if (per > 0) tip.add(Component.translatable("concord.trough.batches", ml / per, dev.concord.client.ui.FluidTray.litres(per / 1000.0)));
+        if (per > 0) tip.add(Rows.row("batches", ml / per, dev.concord.client.ui.FluidTray.litres(per / 1000.0)));
         var water = new dev.concord.client.ui.FluidTray.Entry(Component.translatable("concord.fluid.water"),
                 dev.concord.client.ui.FluidTray.colour("water"), ml / 1000.0, holds / 1000.0, per / 1000.0,
                 dev.concord.client.ui.FluidTray.formula("water", java.util.List.of(), tip));
@@ -375,8 +376,8 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         if (lines != null && menu.getCarried().isEmpty()) g.renderComponentTooltip(font, lines, mouseX, mouseY);
         if (heated() && menu.getCarried().isEmpty()
                 && isHovering(flameX, flameY, 12, FLAME_H, mouseX, mouseY)) {
-            g.renderTooltip(font, Component.translatable(menu.kind() == MachineMenu.Kind.FORGE ? "concord.forge.heat" : "concord.oven.heat",
-                    menu.reading(1), menu.reading(2)), mouseX, mouseY);
+            g.renderComponentTooltip(font, java.util.List.of(Rows.row("heat", menu.reading(1)),
+                    Rows.row(menu.kind() == MachineMenu.Kind.FORGE ? "works_at" : "bakes_at", menu.reading(2))), mouseX, mouseY);
         }
     }
 }

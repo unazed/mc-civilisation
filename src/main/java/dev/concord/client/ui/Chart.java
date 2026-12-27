@@ -270,7 +270,7 @@ public final class Chart {
             if (hover) {
                 for (Series s : pane.series()) {
                     double v = nearest(s, hoverT, Math.max(span / p.w() * 6, 1.01));
-                    tip.add(Component.literal(s.name() + ": " + (Double.isNaN(v) ? "—" : s.format().apply(v))).withColor(s.colour()));
+                    tip.add(Rows.named(s.name(), Component.literal(Double.isNaN(v) ? "—" : s.format().apply(v))).withColor(s.colour()));
                 }
             }
         }

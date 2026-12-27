@@ -1,5 +1,6 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Page;
 import dev.concord.client.ui.Rect;
@@ -170,10 +171,10 @@ public final class WagesPage implements Page {
     private static List<Component> lineTip(Row r) {
         LineView l = r.basket();
         if (l == null) return null;
-        if (l.auto()) return List.of(Component.translatable("concord.screen.admin.tip.line_value", fmt2(l.value()), fmt2(l.value() * l.count())),
+        if (l.auto()) return List.of(Rows.row("each", fmt2(l.value())), Rows.row("daily", fmt2(l.value() * l.count())),
                 Component.translatable("concord.screen.admin.tip.coin_auto").withColor(GREY),
                 Component.translatable("concord.screen.admin.tip.coin_pay").withColor(GREY));
-        return List.of(Component.translatable("concord.screen.admin.tip.line_value", fmt2(l.value()), fmt2(l.value() * l.count())),
+        return List.of(Rows.row("each", fmt2(l.value())), Rows.row("daily", fmt2(l.value() * l.count())),
                 Component.translatable(l.item().equals(COIN) ? "concord.screen.admin.tip.coin_pay" : l.wanted() ? "concord.screen.admin.tip.wanted" : "concord.screen.admin.tip.unwanted").withColor(GREY));
     }
 

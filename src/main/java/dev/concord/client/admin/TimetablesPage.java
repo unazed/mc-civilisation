@@ -1,5 +1,6 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Page;
 import dev.concord.client.ui.Table;
@@ -395,9 +396,9 @@ public final class TimetablesPage implements Page {
         if (b.kind().equals(Timetables.JOB)) {
             out.add(Component.translatable("concord.screen.timetables.tip.job"));
         } else {
-            out.add(Component.translatable("concord.screen.timetables.tip.window." + b.kind(), span(v.window(b.kind()))));
+            out.add(Rows.row("workable", span(v.window(b.kind()))));
         }
-        if (counted < all) out.add(Component.translatable("concord.screen.timetables.tip.counted", counted, all).withColor(AMBER));
+        if (counted < all) out.add(Rows.row("counted", counted, all).withColor(AMBER));
         return out;
     }
 

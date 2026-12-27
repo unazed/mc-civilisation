@@ -119,12 +119,11 @@ public class TankScreen extends KitScreen {
         String[] parts = r.name().split("\\|", -1);
         boolean any = held > 1e-4;
         java.util.List<Component> tip = new java.util.ArrayList<>();
-        tip.add(Component.translatable("concord.tank.temperature", String.format(Locale.ROOT, "%.0f", r.num(7))));
+        tip.add(dev.concord.client.ui.FluidTray.temperature(r.num(7)));
         java.util.List<String> carrying = new java.util.ArrayList<>();
         if (any) for (var c : carried(r)) {
             carrying.add(c.getKey());
-            tip.add(Component.translatable("concord.tank.tray.carrying", String.format(Locale.ROOT, "%.1f", c.getValue()),
-                    Component.translatable("concord.carried." + c.getKey())));
+            tip.add(dev.concord.client.ui.FluidTray.carrying(c.getKey(), c.getValue()));
         }
         var entry = new dev.concord.client.ui.FluidTray.Entry(any ? Component.translatable("concord.fluid." + parts[0]) : Component.translatable("concord.tank.nothing"),
                 dev.concord.client.ui.FluidTray.colour(parts[0]), held * 1000, volume * 1000, 0, any ? dev.concord.client.ui.FluidTray.formula(parts[0], carrying, tip) : java.util.List.of());

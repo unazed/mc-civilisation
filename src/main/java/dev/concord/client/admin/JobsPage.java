@@ -1,5 +1,6 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ClientState;
 import dev.concord.client.ui.Page;
 import dev.concord.client.ui.Cell;
@@ -93,10 +94,10 @@ public final class JobsPage implements Page {
         Component line = Component.translatable("concord.screen.admin.unemployed_short", free.size(), s.shortBy());
         g.drawString(font, line, list.x() + 2, fy, free.isEmpty() && s.shortBy() == 0 ? GREY : AMBER);
         List<Component> tip = new ArrayList<>();
-        for (VillagerView v : free) tip.add(Component.translatable("concord.screen.admin.tip.free", v.name()));
+        for (VillagerView v : free) tip.add(Rows.named(v.name(), Rows.value("free")));
         for (WorkplaceView w : s.jobs()) {
             int missing = w.missing();
-            if (missing > 0) tip.add(Component.translatable("concord.screen.admin.tip.missing", workplace(w), missing).withColor(RED));
+            if (missing > 0) tip.add(Rows.named(workplace(w), Rows.value("missing", missing)).withColor(RED));
         }
         ui.tooltipIf(new Rect(list.x(), fy - 1, font.width(line) + 2, 10), tip);
 
@@ -161,7 +162,7 @@ public final class JobsPage implements Page {
         List<Component> out = new ArrayList<>();
         for (int i = 0; i < w.workers().size(); i++) {
             double d = i < w.staffed().days().size() ? w.staffed().days().get(i) : 0;
-            out.add(Component.translatable("concord.screen.admin.tip.staff", w.workers().get(i), days(d)));
+            out.add(Rows.named(w.workers().get(i), Rows.value("staff", days(d))));
         }
         return out.isEmpty() ? null : out;
     }

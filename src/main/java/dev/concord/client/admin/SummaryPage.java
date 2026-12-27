@@ -1,5 +1,6 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.DisbandScreen;
 import dev.concord.client.ui.Page;
 import dev.concord.client.ui.Rect;
@@ -62,7 +63,7 @@ public final class SummaryPage implements Page {
         if (!expecting.isEmpty()) {
             Component value = Component.translatable("concord.screen.admin.expecting", expecting.size(), dueDays(expecting.get(0)));
             List<Component> tip = new ArrayList<>();
-            for (VillagerView v : expecting) tip.add(Component.translatable("concord.screen.admin.tip.expecting", v.name(), dueDays(v)));
+            for (VillagerView v : expecting) tip.add(Rows.named(v.name(), Rows.value("due", dueDays(v))));
             ui.tooltipIf(new Rect(vx, y - 1, font.width(value), 10), tip);
             y = row(g, ui, left, vx, y, "expecting", value, WHITE);
         }
@@ -88,8 +89,8 @@ public final class SummaryPage implements Page {
                 .append(Component.translatable("concord.screen.admin.expected", expecting.size()));
         List<Component> bedTip = new ArrayList<>();
         for (VillagerView v : s.villagers()) {
-            if (v.housing() <= 0) bedTip.add(Component.translatable("concord.screen.admin.tip.no_bed", v.name()).withColor(RED));
-            else if (!v.factors().home().house()) bedTip.add(Component.translatable("concord.screen.admin.tip.makeshift", v.name()).withColor(AMBER));
+            if (v.housing() <= 0) bedTip.add(Rows.named(v.name(), Rows.value("no_bed")).withColor(RED));
+            else if (!v.factors().home().house()) bedTip.add(Rows.named(v.name(), Rows.value("makeshift")).withColor(AMBER));
         }
         ui.tooltipIf(new Rect(vx, y - 1, font.width(bedsValue), 10), bedTip);
         y = row(g, ui, left, vx, y, "beds_needed", bedsValue, beds < n ? RED : beds < n + expecting.size() ? AMBER : GREEN);
@@ -117,9 +118,8 @@ public final class SummaryPage implements Page {
             ok = true;
         }
         if (!Double.isInfinite(cover)) {
-            ui.tooltipIf(new Rect(vx, y - 1, ui.font().width(value), 10), List.of(Component.translatable(
-                    b.streak() == 1 ? "concord.screen.admin.tip.births_one" : "concord.screen.admin.tip.births",
-                    fmt(cover), b.streak(), fmt(b.coverDays()), b.streakDays())));
+            ui.tooltipIf(new Rect(vx, y - 1, ui.font().width(value), 10), List.of(
+                    Rows.row("births_food", fmt(cover), fmt(b.coverDays())), Rows.row("births_held", b.streak(), b.streakDays())));
         }
         return row(g, ui, x, vx, y, "births", value, ok ? GREEN : AMBER);
     }

@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Table;
 import dev.concord.network.FarmViewPayload;
 import dev.concord.network.HouseViewPayload;
@@ -157,13 +158,13 @@ public class HouseScreen extends WorkedScreen {
         return List.of(
                 row("floor", t("m2", view.floorArea()), WHITE, null),
                 row("capacity", Component.literal(String.valueOf(view.capacity())), view.capacity() > 0 ? WHITE : RED,
-                        List.of(t("rule_tip", fmt(first), fmt(extra)), t("next_tip", (int) Math.ceil(next - 1e-9)))),
+                        List.of(Rows.row("floor_first", fmt(first)), Rows.row("floor_each", fmt(extra)), Rows.row("floor_next", (int) Math.ceil(next - 1e-9)))),
                 row("quality", Component.literal(Math.round(q.factor() * 100) + "%"), q.factor() >= 1 ? GREEN : AMBER, null),
                 new Row("light", t("light." + (lit <= Housing.DARK ? "dark" : lit < 7 ? "dim" : lit < Housing.BRIGHT ? "lit" : "bright")), WHITE, q.light(),
-                        List.of(t("light_tip", fmt1(lit), fmt(Housing.BRIGHT)))),
-                new Row("warmth", t("celsius", Math.round(warm)), WHITE, q.warmth(), List.of(t("warmth_tip", fmt(Housing.WARM)))),
+                        List.of(Rows.row("light", fmt1(lit)), Rows.row("best_light", fmt(Housing.BRIGHT)))),
+                new Row("warmth", t("celsius", Math.round(warm)), WHITE, q.warmth(), List.of(Rows.row("best_warmth", fmt(Housing.WARM)))),
                 new Row("space", t("each", fmt1(view.floorArea() / (double) people)), WHITE, q.space(),
-                        List.of(t("space_tip", people, (int) Math.ceil(Housing.ROOMY * Housing.least(people, first, extra) - 1e-9)))));
+                        List.of(Rows.row("best_space", (int) Math.ceil(Housing.ROOMY * Housing.least(people, first, extra) - 1e-9), people))));
     }
 
     private static String fmt1(double v) {

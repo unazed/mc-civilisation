@@ -259,6 +259,9 @@ feature's finished, name its test for the owner to run there.
 - Words: `concord.card.<item>` (what it is), `.fact.`, `.button.`, `.value.` and `.does.`; makes of a thing share them (`cardKey`,
   and "joinery_" and "large_" by name). `concord.card.<item>.more` is what a card's too small for, shown in the journal's index: items as links and figures by name, as in an entry. Only where there's something the card doesn't say
   (the owner, 2026-12-27: no filler; an obvious part of a larger group is fine as its constraints alone).
+- Hovers inside the screens say their figures the same way (the owner's yes, 2026-12-27): `client/ui/Rows`, `Rows.row("savings", days)`, with the words
+  `concord.row.<key>` (the label) and `.value`. A row is a line in the tooltip's ordinary list and is lined up as any tooltip is
+  drawn, so a screen does nothing else. A hover that's one plain sentence ("Click to rename") stays one. `RowsTest` finds missing and leftover words.
 - Raw minerals and what's crushed of them say nothing: a colony may not have read them yet.
 - The journal's index (`sim/Index`, `client/IndexPage`; the owner's layout, 2026-12-27): everything with a card under a few headings,
   searched by name and by all that's said of it, and what goes with what (`Index.together`). Things not researched are grey with

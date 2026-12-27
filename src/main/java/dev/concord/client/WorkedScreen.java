@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.KitScreen;
 import dev.concord.client.ui.Rect;
 import dev.concord.client.ui.Table;
@@ -343,8 +344,8 @@ public abstract class WorkedScreen extends KitScreen {
     }
 
     public static List<Component> toolTip(StaffView.Tool tool) {
-        return List.of((tool.none() ? Component.translatable("concord.screen.tip.tool.none")
-                : Component.translatable("concord.screen.tip.tool", String.format(java.util.Locale.ROOT, "%.2f", tool.speed()))).withColor(GREY));
+        return List.of(tool.none() ? Component.translatable("concord.screen.tip.tool.none").withColor(GREY)
+                : Rows.row("speed", Rows.times(tool.speed())));
     }
 
     private static Table<StaffView.Worker> staffRows() {

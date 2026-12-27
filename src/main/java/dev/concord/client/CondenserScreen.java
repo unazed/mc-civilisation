@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Chart;
 import dev.concord.client.ui.KitScreen;
 import dev.concord.client.ui.Rect;
@@ -118,7 +119,7 @@ public class CondenserScreen extends KitScreen {
         }
         chart.render(g, this, plot(), HeatChart.panes(r.series(), Float.NaN), HeatChart.CLOCK);
         if (heldTip) {
-            tooltip(List.of(Component.translatable("concord.condenser.held", Math.round(r.num(8)), Math.round(r.num(9)))));
+            tooltip(List.of(Rows.row("hotwell", Math.round(r.num(8))), Rows.row("hotwell_full", Math.round(r.num(9)))));
         }
     }
 
@@ -129,10 +130,12 @@ public class CondenserScreen extends KitScreen {
         boolean clean = r.num(21) < 0.1f;
         cell(g, x, right, y, "gas_out", Component.literal(f("%.1f g/s", r.num(15)) + " · " + f("%.0f °C", r.num(16)) + " · ")
                 .append(Component.translatable(clean ? "concord.condenser.clean" : "concord.condenser.tarry")), clean ? WHITE : AMBER);
-        if (over(x, y, right)) tooltip(List.of(Component.translatable("concord.condenser.carries", f("%.2f", r.num(21)), f("%.2f", r.num(22)), f("%.1f", r.num(23)))));
+        if (over(x, y, right)) tooltip(List.of(Rows.title(Component.translatable("concord.condenser.carries")),
+                Rows.row("gas_tar", f("%.2f", r.num(21))), Rows.row("gas_ammonia", f("%.2f", r.num(22))), Rows.row("gas_water", f("%.1f", r.num(23)))));
         y += 12;
         cell(g, x, right, y, "decanter", Component.translatable("concord.condenser.decanter", f("%.1f", r.num(17)), f("%.1f", r.num(18))), WHITE);
-        if (over(x, y, right)) tooltip(List.of(Component.translatable("concord.condenser.fallen", f("%.1f", r.num(19)), f("%.1f", r.num(20)))));
+        if (over(x, y, right)) tooltip(List.of(Rows.title(Component.translatable("concord.condenser.fallen")),
+                Rows.row("fallen_tar", f("%.1f", r.num(19))), Rows.row("fallen_water", f("%.1f", r.num(20)))));
         y += 12;
         float water = r.num(7);
         cell(g, x, right, y, "cooling", Component.literal(f("%.0f °C", r.num(5)) + " → " + f("%.0f °C", r.num(6)) + " · " + f("%.2f kg/s", water)),

@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.Glyphs;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Folds;
@@ -195,11 +196,10 @@ public class MineScreen extends WorkedScreen {
         MineViewPayload.Target t = view.plan().target();
         List<Component> out = new ArrayList<>();
         if (surveyed()) {
-            out.add(Component.translatable("concord.screen.mine.target.tip.one", units(t.one())).withColor(GREY));
+            out.add(Rows.row("novice", units(t.one())));
             for (Row r : view.body().rows()) {
                 if (r.ofTarget() < 0.05) continue;
-                // Built from empty: appended to the name itself, the number would take on its signs' font.
-                out.add(Component.empty().append(name(r)).append(Component.literal("  " + units(r.ofTarget())).withColor(WHITE)));
+                out.add(Rows.named(name(r), Component.literal(units(r.ofTarget()))));
             }
         }
         out.add(Component.translatable(t.set() ? "concord.screen.mine.target.tip.reset" : "concord.screen.mine.target.tip.default").withColor(DIM));

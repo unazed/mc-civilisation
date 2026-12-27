@@ -1,5 +1,6 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ClientState;
 import dev.concord.client.FarmScreen;
 import dev.concord.client.ui.Cell;
@@ -231,23 +232,26 @@ public final class PeoplePage implements Page {
         y = factor(g, ui, x, y, "finances", v.finances(), Loyalty.FINANCES);
         var pay = v.factors().pay();
         List<Component> payTip = new java.util.ArrayList<>();
+        payTip.add(Rows.title(Component.translatable("concord.screen.admin.factor.finances")));
         boolean unpaid = pay.going() <= 0 && pay.meals() <= 0 && pay.basket() <= 0;
-        payTip.add(unpaid ? Component.translatable("concord.screen.admin.tip.pay_none")
-                : Component.translatable("concord.screen.admin.tip.pay_recent", Math.round(pay.recent() * 100)));
-        payTip.add(Component.translatable("concord.screen.admin.tip.savings", fmt(pay.holdings().savings())));
-        if (!unpaid) {
-            payTip.add(Component.translatable("concord.screen.admin.tip.pay_going", fmt2(pay.going())).withColor(GREY));
-            payTip.add(Component.translatable("concord.screen.admin.tip.pay_got", fmt2(pay.meals() + pay.basket()),
-                    fmt2(pay.meals()), fmt2(pay.basket())).withColor(GREY));
+        if (!unpaid) payTip.add(Rows.row("pay", Math.round(pay.recent() * 100)));
+        payTip.add(Rows.row("savings", fmt(pay.holdings().savings())));
+        if (unpaid) {
+            payTip.add(Component.translatable("concord.screen.admin.tip.pay_none").withColor(GREY));
+        } else {
+            payTip.add(Rows.row("going", fmt2(pay.going())));
+            payTip.add(Rows.row("payday", fmt2(pay.meals() + pay.basket())));
+            payTip.add(Rows.row("meals", fmt2(pay.meals())));
+            payTip.add(Rows.row("basket", fmt2(pay.basket())));
         }
         ui.tooltipIf(new Rect(x, payY - 1, 160, 10), payTip);
         int workY = y;
         y = factor(g, ui, x, y, "work", v.output().work(), Loyalty.WORK);
         List<Component> workTip = new java.util.ArrayList<>();
         var strain = v.output().strain();
-        if (strain.days() > 0) workTip.add(Component.translatable("concord.screen.admin.tip.strain", strain.days()).withColor(AMBER));
-        if (strain.night() > 0) workTip.add(Component.translatable("concord.screen.admin.tip.night_work",
-                Math.round(strain.night() * 100)).withColor(AMBER));
+        if (strain.days() > 0) workTip.add(Rows.row("strain", strain.days()).withColor(AMBER));
+        if (strain.night() > 0) workTip.add(Rows.row("night", Math.round(strain.night() * 100)).withColor(AMBER));
+        if (!workTip.isEmpty()) workTip.add(0, Rows.title(Component.translatable("concord.screen.admin.factor.work")));
         ui.tooltipIf(new Rect(x, workY - 1, 160, 10), workTip);
         y = factor(g, ui, x, y, "water", v.water(), Loyalty.WATER);
         y += 4;
@@ -313,7 +317,7 @@ public final class PeoplePage implements Page {
             y += ROW;
             Component load = Component.translatable("concord.screen.admin.load", Math.round(w.load()), Math.round(w.capacity()));
             g.drawString(font, load, x, y, w.load() > w.capacity() + 0.5 ? AMBER : GREY);
-            ui.tooltipIf(new Rect(x, y - 1, font.width(load), 10), List.of(FarmScreen.carryTip(w.carry())));
+            ui.tooltipIf(new Rect(x, y - 1, font.width(load), 10), FarmScreen.loadTip(w));
             y += ROW;
             List<Component> carrying = FarmScreen.carryingTip(w);
             if (carrying != null) {
@@ -369,20 +373,22 @@ public final class PeoplePage implements Page {
         links.act(g, ui, value, x + 70, y, heavy ? AMBER : LINK,
                 () -> ClientState.showWalk(java.util.Optional.of(villager), BlockPos.ZERO, BlockPos.ZERO));
         List<Component> tip = new ArrayList<>();
-        tip.add(Component.translatable("concord.screen.admin.tip.walk_split", fmt(w.inWork() / 1000.0), fmt(w.outside() / 1000.0)).withColor(GOLD));
-        String[] keys = {"home_hall", "hall_work"};
+        tip.add(Rows.title(Component.translatable("concord.screen.admin.walking")));
+        tip.add(Rows.row("walk_work", fmt(w.inWork() / 1000.0)));
+        tip.add(Rows.row("walk_outside", fmt(w.outside() / 1000.0)));
+        String[] keys = {"walk_home_hall", "walk_hall_work"};
         for (int i = 0; i < 2; i++) {
             double b = w.legs().get(i);
-            if (b > 0) tip.add(Component.translatable("concord.screen.admin.tip.walk_" + keys[i], Math.round(b)));
+            if (b > 0) tip.add(Rows.row(keys[i], Math.round(b)));
         }
         double toHall = w.legs().get(2);
         if (toHall > 0) {
-            tip.add(Component.translatable("concord.screen.admin.tip.walk_meal", Math.round(2 * toHall)).withColor(w.overrun() > 0 ? AMBER : WHITE));
+            tip.add(Rows.row("walk_meal", Math.round(2 * toHall)).withColor(w.overrun() > 0 ? AMBER : WHITE));
         }
         double stock = w.legs().get(3);
-        if (stock > 0) tip.add(Component.translatable("concord.screen.admin.tip.walk_haul", Math.round(stock)));
-        tip.add(Component.translatable("concord.screen.admin.tip.walk_noise", String.format(java.util.Locale.ROOT, "%.2f", w.multiplier()),
-                String.format(java.util.Locale.ROOT, "%.2f", w.mean()), String.format(java.util.Locale.ROOT, "%.2f", w.sd())).withColor(GREY));
+        if (stock > 0) tip.add(Rows.row("walk_haul", Math.round(stock)));
+        tip.add(Rows.row("walk_today", Rows.times(w.multiplier())));
+        tip.add(Rows.row("walk_usual", Rows.times(w.mean()), Rows.times(w.sd())));
         ui.tooltipIf(new Rect(x + 70, y - 1, font.width(value), 10), tip);
         return y + ROW;
     }
@@ -522,12 +528,11 @@ public final class PeoplePage implements Page {
         g.drawString(ui.font(), label, x, y, WHITE);
         g.drawString(ui.font(), value, x + 70, y, p >= 1 ? GREEN : p >= 0.8 ? AMBER : RED);
         List<Component> tip = new java.util.ArrayList<>();
-        tip.add(Component.translatable("concord.screen.admin.tip.productivity_loyalty", band(v.loyalty()),
-                String.format(java.util.Locale.ROOT, "%.2f", o.loyaltyPart())));
-        tip.add(Component.translatable("concord.screen.admin.tip.productivity_fatigue",
-                String.format(java.util.Locale.ROOT, "%.2f", o.fatiguePart()), fmt(o.fatigue())));
-        if (o.strainDays() > 0) tip.add(Component.translatable("concord.screen.admin.tip.strain", o.strainDays()).withColor(AMBER));
-        tip.add(Component.translatable("concord.screen.admin.tip.hours_today", fmt(o.hoursToday())).withColor(GREY));
+        tip.add(Rows.title(label));
+        tip.add(Rows.row("loyalty", Rows.times(o.loyaltyPart()), band(v.loyalty())));
+        tip.add(Rows.row("fatigue", Rows.times(o.fatiguePart()), fmt(o.fatigue())));
+        if (o.strainDays() > 0) tip.add(Rows.row("strain", o.strainDays()).withColor(AMBER));
+        tip.add(Rows.row("worked_today", fmt(o.hoursToday())));
         ui.tooltipIf(new Rect(x, y - 1, 70 + ui.font().width(value), 10), tip);
         return y + ROW + 4;
     }

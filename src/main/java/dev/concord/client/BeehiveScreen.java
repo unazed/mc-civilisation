@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Chart;
 import dev.concord.client.ui.Folds;
@@ -104,8 +105,8 @@ public class BeehiveScreen extends WorkedScreen {
                 } else if (new Rect(r.x(), r.y() + 2 * ROW, r.w(), ROW).contains(mouseX(), mouseY())) {
                     BeehiveViewPayload.Heating h = view.body().gas().heating();
                     if (view.body().gas().byProduct()) {
-                        tooltip(List.of(Component.translatable("concord.screen.beehive.tip.heating", h.heaters(), f1(h.burntGs()),
-                                        String.format(Locale.ROOT, "%.0f", h.kW())).withColor(WHITE),
+                        tooltip(List.of(Rows.row("heaters", h.heaters()), Rows.row("gas_burnt", f1(h.burntGs())),
+                                Rows.row("wall_heat", String.format(Locale.ROOT, "%.0f", h.kW())),
                                 Component.translatable("concord.screen.beehive.tip.walls").withColor(GREY)));
                     } else {
                         tooltip(List.of(Component.translatable("concord.screen.beehive.tip.walls").withColor(GREY)));

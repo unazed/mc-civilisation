@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Folds;
 import dev.concord.client.ui.KitScreen;
@@ -45,7 +46,7 @@ public class FarmScreen extends WorkedScreen {
             .column(new Table.Column<FarmViewPayload.CropRow>(Component.translatable("concord.screen.farm.col.seeds"), 50,
                     c -> String.valueOf(c.seeds() + c.carried()))
                     .colour(c -> c.seeds() + c.carried() == 0 && c.target() > 0 ? RED : GREY).right()
-                    .tip(c -> c.carried() == 0 ? null : List.of(Component.translatable("concord.stock.split", c.seeds(), c.carried()))));
+                    .tip(c -> c.carried() == 0 ? null : List.of(Rows.row("stored", c.seeds()), Rows.row("carried", c.carried()))));
 
     private final Table<dev.concord.network.StaffView.Choice> tools = toolTable();
 
@@ -59,8 +60,7 @@ public class FarmScreen extends WorkedScreen {
                     .colour(w -> w.patch().fields().isEmpty() ? YELLOW : WHITE).tip(FarmScreen::patchTip))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.load"), 60,
                     w -> Math.round(w.load()) + " / " + Math.round(w.capacity())).colour(w -> GREY).right()
-                    .tip(w -> w.carry().tool().none() ? List.of(carryTip(w.carry()))
-                            : List.of(carryTip(w.carry()), Component.literal(WorkedScreen.toolText(w.carry().tool())).withColor(GREY)))
+                    .tip(FarmScreen::loadTip)
                     .headerTip(List.of(Component.translatable("concord.screen.farm.tip.col_load"),
                             Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY))))
             .column(new Table.Column<FarmViewPayload.Worker>(Component.translatable("concord.screen.farm.col.doing"), 70,
@@ -79,7 +79,7 @@ public class FarmScreen extends WorkedScreen {
             .headerless()
             .empty(Component.translatable("concord.screen.farm.no_fields"))
             .column(Table.Column.<Tree.Row<Integer, Crop>>cells(Component.empty(), 0, this::nameCell)
-                    .tip(r -> r.isGroup() || r.child().yield().isEmpty() ? null : List.of(Component.translatable("concord.screen.farm.yield", r.child().yield()))))
+                    .tip(r -> r.isGroup() || r.child().yield().isEmpty() ? null : List.of(Rows.row("harvest", r.child().yield()))))
             .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::info).right()
                     .colour(r -> r.isGroup() && problems(field(r)) ? RED : GREY).tip(r -> r.isGroup() ? fieldTip(field(r)) : null))
             .column(new Table.Column<Tree.Row<Integer, Crop>>(Component.empty(), 0, this::ripe).right()
@@ -160,8 +160,8 @@ public class FarmScreen extends WorkedScreen {
                     Component load = Component.translatable("concord.screen.farm.load", Math.round(staff.load()), Math.round(staff.capacity()));
                     g.drawString(font, load, r.x(), r.y() + 1, staff.load() > staff.capacity() + 0.5 ? RED : GREY);
                     tooltipIf(new Rect(r.x(), r.y(), font.width(load), 10), List.of(
-                            Component.translatable("concord.screen.farm.tip.load", Math.round(staff.load()), Math.round(staff.capacity())),
-                            Component.translatable("concord.screen.farm.tip.col_load_how").withColor(GREY)));
+                            Rows.row("load_work", Math.round(staff.load())),
+                            Rows.row("load_capacity", Math.round(staff.capacity()))));
                 }),
                 table(workers), table(tools));
     }
@@ -218,9 +218,8 @@ public class FarmScreen extends WorkedScreen {
         List<Component> out = new ArrayList<>();
         out.add(Component.translatable("concord.screen.farm.tip.col_skill"));
         for (dev.concord.sim.Techs.Skill s : dev.concord.sim.Techs.Skill.values()) {
-            out.add(Component.translatable("concord.screen.farm.tip.skill_level",
-                    Component.translatable("concord.skill." + s.name().toLowerCase(Locale.ROOT)),
-                    String.format(Locale.ROOT, "%.2f", s.multiplier)).withColor(GREY));
+            out.add(Rows.named(Rows.label(Component.translatable("concord.skill." + s.name().toLowerCase(Locale.ROOT))),
+                    Rows.value("times", Rows.times(s.multiplier))));
         }
         out.add(Component.translatable("concord.screen.farm.tip.skill_how", dev.concord.sim.Techs.APPRENTICE_TICKS / 24000).withColor(GREY));
         return out;
@@ -235,7 +234,7 @@ public class FarmScreen extends WorkedScreen {
         if (hands.held().isEmpty()) return null;
         List<Component> out = new ArrayList<>();
         out.add(Component.translatable("concord.screen.admin.carrying", hands.count(), hands.limit()).withColor(GOLD));
-        for (FarmViewPayload.Held h : hands.held()) out.add(Component.literal(h.count() + " ").append(DistributionList.goodName(h.item())));
+        for (FarmViewPayload.Held h : hands.held()) out.add(Rows.named(DistributionList.goodName(h.item()), Component.literal(String.valueOf(h.count()))));
         return out;
     }
 
@@ -244,20 +243,15 @@ public class FarmScreen extends WorkedScreen {
         return s.equals("waiting") || s.equals("tending") ? GREY : s.equals("off_duty") || s.equals("away") ? DIM : GREEN;
     }
 
-    /** "32 × 1.25 skill × 1.10 productivity = 44", leaving out parts that are 1. */
-    public static Component carryTip(FarmViewPayload.Capacity c) {
-        StringBuilder b = new StringBuilder(String.valueOf(Math.round(c.base())));
-        part(b, c.skill(), "concord.screen.farm.tip.skill");
-        part(b, c.dayShare(), "concord.screen.farm.tip.hours");
-        part(b, c.productivity(), "concord.screen.farm.tip.productivity");
-        part(b, c.tool().speed(), "concord.screen.farm.tip.tool");
-        b.append(" = ").append(Math.round(c.total()));
-        return Component.literal(b.toString()).withColor(GREY);
-    }
-
-    private static void part(StringBuilder b, double v, String key) {
-        if (Math.abs(v - 1) < 0.005) return;
-        b.append(" × ").append(String.format(Locale.ROOT, "%.2f", v)).append(' ').append(Component.translatable(key).getString());
+    /** A farmer's work a day against what they can tend, and what that comes from. */
+    public static List<Component> loadTip(FarmViewPayload.Worker w) {
+        FarmViewPayload.Capacity c = w.carry();
+        List<Component> out = new ArrayList<>(List.of(Rows.title(Component.translatable("concord.screen.farm.col.load")),
+                Rows.row("load_work", Math.round(w.load())), Rows.row("load_capacity", Math.round(c.total())),
+                Rows.row("load_standard", Math.round(c.base())), Rows.row("load_skill", Rows.times(c.skill())),
+                Rows.row("load_hours", Rows.times(c.dayShare())), Rows.row("load_productivity", Rows.times(c.productivity()))));
+        if (!c.tool().none()) out.add(Rows.row("load_tool", Rows.times(c.tool().speed()), WorkedScreen.toolText(c.tool())));
+        return out;
     }
 
     // ---- fields ----
@@ -308,16 +302,14 @@ public class FarmScreen extends WorkedScreen {
     /** How its plots split, the water in reach, and what it would take to keep it moist. */
     private static List<Component> soilTip(FarmViewPayload.Soil s) {
         List<Component> out = new ArrayList<>();
-        List<String> split = new ArrayList<>();
         for (int b = 0; b < SOIL_LEVELS.length; b++) {
             int n = s.plots(SOIL_LEVELS[b][0], SOIL_LEVELS[b][1]);
-            if (n > 0) split.add(n + " " + Component.translatable("concord.screen.farm.soil." + SOIL_BAND[b]).getString());
+            if (n > 0) out.add(Rows.named(Rows.label(Component.translatable("concord.screen.farm.soil." + SOIL_BAND[b])), Rows.value("plots", n)));
         }
-        if (split.isEmpty()) return null;
-        out.add(Component.literal(String.join(" · ", split)));
-        out.add(s.reached() > 0 ? Component.translatable("concord.screen.farm.tip.water_reach", s.reached())
+        if (out.isEmpty()) return null;
+        out.add(s.reached() > 0 ? Rows.row("water_reach", s.reached())
                 : Component.translatable("concord.screen.farm.tip.no_water").withColor(YELLOW));
-        out.add(Component.translatable("concord.screen.farm.tip.water_needs", s.litres()).withColor(GREY));
+        out.add(Rows.row("water_needs", s.litres()));
         return out;
     }
 
@@ -332,9 +324,9 @@ public class FarmScreen extends WorkedScreen {
         List<Component> out = new ArrayList<>();
         if (!f.unreachable().isEmpty()) out.add(Component.translatable("concord.screen.farm.unreachable", f.unreachable().size()).withColor(RED));
         if (f.noSeeds()) out.add(Component.translatable("concord.screen.farm.no_seeds").withColor(RED));
-        if (f.empty() > 0) out.add(Component.translatable("concord.screen.farm.empty", f.empty()));
+        if (f.empty() > 0) out.add(Rows.row("empty", f.empty()));
         out.add(f.tenders().isEmpty() ? Component.translatable("concord.screen.farm.tip.untended").withColor(YELLOW)
-                : Component.translatable("concord.screen.farm.tip.tenders", String.join(", ", f.tenders())));
+                : Rows.row("tenders", String.join(", ", f.tenders())));
         return out;
     }
 
@@ -392,7 +384,7 @@ public class FarmScreen extends WorkedScreen {
         if (ticks <= 0 || minecraft == null || minecraft.level == null) return null;
         int s = ticks / 20;
         String real = s >= 60 ? (s / 60) + " min " + (s % 60) + " s" : s + " s";
-        return List.of(Component.translatable("concord.screen.farm.tip.eta", real, Timetables.clock(minecraft.level.getDayTime() + ticks)));
+        return List.of(Rows.row("ripe_in", real), Rows.row("ripe_at", Timetables.clock(minecraft.level.getDayTime() + ticks)));
     }
 
     /** Plots at each growth stage, ripe last. */
@@ -401,9 +393,9 @@ public class FarmScreen extends WorkedScreen {
         List<Component> out = new ArrayList<>();
         int max = st.size() - 1;
         for (int i = 0; i < max; i++) {
-            if (st.get(i) > 0) out.add(Component.translatable("concord.screen.farm.tip.stage", i, max, st.get(i)));
+            if (st.get(i) > 0) out.add(Rows.named(Component.translatable("concord.row.stage", i, max), Component.literal(String.valueOf(st.get(i)))));
         }
-        out.add(Component.translatable("concord.screen.farm.tip.ripe", c.ripe()).withColor(GREEN));
+        out.add(Rows.row("ripe", c.ripe()).withColor(GREEN));
         return out;
     }
 }

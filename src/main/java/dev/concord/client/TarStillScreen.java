@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Chart;
 import dev.concord.client.ui.FluidTray;
@@ -272,7 +273,7 @@ public class TarStillScreen extends WorkedScreen {
         out.add(new FluidTray.Entry(Component.translatable("concord.screen.still.tray.pot"), FluidTray.colour("tar"), Math.max(0, tarL),
                 TarStill.POT * 1000 / dev.concord.sim.flows.Fluid.TAR.density(), 0,
                 FluidTray.formula("tar", List.of(), List.of(FluidTray.temperature(view.num(3)),
-                        Component.literal(t("tray.pot.tip", Math.round(view.num(1)), Math.round(view.num(2)))).withColor(GREY)))));
+                        Rows.row("charged", Math.round(view.num(1))), Rows.row("come_over", Math.round(view.num(2)))))));
         for (int i = 0; i < TarStill.CUTS.size(); i++) {
             String f = TarStill.CUTS.get(i);
             dev.concord.sim.flows.Fluid fl = dev.concord.liquid.Fluids.get(f);
@@ -281,7 +282,7 @@ public class TarStillScreen extends WorkedScreen {
             double cap = n * dev.concord.block.StillReceiverBlockEntity.HOLDS * 1000 / density;
             List<Component> tip = new ArrayList<>();
             if (view.num(19 + i) > 0) tip.add(FluidTray.temperature(view.num(32 + i)));
-            tip.add(Component.literal(t("tray.cut", Math.round(i == 0 ? TarStill.LOWEST : view.num(14 + i)), Math.round(view.num(15 + i)))).withColor(GREY));
+            tip.add(Rows.row("comes_over", Math.round(i == 0 ? TarStill.LOWEST : view.num(14 + i)), Math.round(view.num(15 + i))));
             if (n == 0) tip.add(Component.literal(t("tray.no_receiver")).withColor(RED));
             out.add(new FluidTray.Entry(Component.translatable("concord.fluid." + f), FluidTray.colour(f), view.num(19 + i) * 1000 / density, cap, 0, FluidTray.formula(f, List.of(), tip)));
         }

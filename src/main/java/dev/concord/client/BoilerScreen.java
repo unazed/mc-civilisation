@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Chart;
 import dev.concord.client.ui.FluidTray;
 import dev.concord.client.ui.KitScreen;
@@ -136,14 +137,14 @@ public class BoilerScreen extends KitScreen {
         for (int i = 0; i < carries.size() && 13 + i < r.nums().size(); i++) {
             if (r.num(13 + i) < 0.05f) continue;
             carrying.add(carries.get(i));
-            water.add(Component.translatable("concord.tray.carrying", f("%.1f", r.num(13 + i)), Component.translatable("concord.carried." + carries.get(i))));
+            water.add(FluidTray.carrying(carries.get(i), r.num(13 + i)));
         }
-        water.add(Component.translatable("concord.boiler.tray.crown", FluidTray.litres(r.num(1))));
+        water.add(Rows.row("crown", FluidTray.litres(r.num(1))));
         List<FluidTray.Entry> entries = List.of(
                 new FluidTray.Entry(Component.translatable("concord.fluid.water"), FluidTray.colour("water"), r.num(0), r.num(2), r.num(1),
                         FluidTray.formula("water", carrying, water)),
                 new FluidTray.Entry(Component.translatable("concord.fluid.steam"), FluidTray.colour("steam"), kPa, ceiling, 0,
-                        FluidTray.formula("steam", List.of(), List.of(FluidTray.temperature(r.num(4)), setting > 0 ? Component.translatable("concord.boiler.tray.valve", f("%.0f", kPa), f("%.0f", setting))
+                        FluidTray.formula("steam", List.of(), List.of(FluidTray.temperature(r.num(4)), setting > 0 ? Rows.row("valve_lifts", f("%.0f", setting))
                                 : Component.translatable("concord.boiler.tray.no_valve", f("%.0f", ceiling)))), f("%.0f kPa", kPa)));
         List<Component> tip = FluidTray.render(g, font, tray(), entries, mouseX(), mouseY());
         if (tip != null) tooltip(tip);

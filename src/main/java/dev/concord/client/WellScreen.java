@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Chart;
 import dev.concord.client.ui.KitScreen;
 import dev.concord.client.ui.Rect;
@@ -96,8 +97,8 @@ public class WellScreen extends KitScreen {
                 List<Component> tip = new ArrayList<>();
                 for (int i = 0; i < chunks; i++) {
                     int at = 9 + 5 * i;
-                    tip.add(Component.translatable("concord.well.heading_chunk", signed(r.num(at)), signed(r.num(at + 1)),
-                            Math.round(r.num(at + 2)), f("%.2f", r.num(at + 4)), f("%.2f", r.num(at + 3))));
+                    tip.add(Rows.named(Component.translatable("concord.well.heading_chunk", signed(r.num(at)), signed(r.num(at + 1))), Rows.value("heading",
+                            Math.round(r.num(at + 2)), f("%.2f", r.num(at + 4)), f("%.2f", r.num(at + 3)))));
                 }
                 tooltip(tip);
             }

@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Graph;
 import dev.concord.client.ui.KitScreen;
 import dev.concord.client.ui.Rect;
@@ -356,7 +357,7 @@ public class WorkshopScreen extends WorkedScreen {
             List<Component> tip = new ArrayList<>();
             for (String b : h.bearings()) {
                 String[] p = b.split("\\|");
-                tip.add(Component.literal(p[0] + ": " + String.format(Locale.ROOT, "%.2f kW", Double.parseDouble(p[1]) / 1000)));
+                tip.add(Rows.named(p[0], Component.literal(String.format(Locale.ROOT, "%.2f kW", Double.parseDouble(p[1]) / 1000))));
             }
             tooltipIf(new Rect(px, y - 1, font.width(power), 10), tip);
         }
@@ -487,7 +488,7 @@ public class WorkshopScreen extends WorkedScreen {
         for (Good x : goods(id, in)) {
             boolean off = x.places().contains(in ? Good.IMPORTS : Good.EXPORT) || x.item().startsWith(Good.FLUID);
             if (x.state() == Good.NOWHERE) {
-                tip.add(Component.empty().append(itemName(x.item())).append(": ").append(Component.translatable("concord.screen.workshop." + (in ? "nothing" : "stays")))
+                tip.add(Rows.named(itemName(x.item()), Component.translatable("concord.screen.workshop." + (in ? "nothing" : "stays")))
                         .withStyle(net.minecraft.ChatFormatting.GOLD));
             } else if (off) {
                 tip.add(Component.empty().append(itemName(x.item())).withStyle(x.state() == Good.NONE ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.WHITE));

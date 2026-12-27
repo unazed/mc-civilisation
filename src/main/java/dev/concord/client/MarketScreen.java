@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.Chart;
 import dev.concord.client.ui.Picker;
@@ -106,9 +107,10 @@ public class MarketScreen extends WorkedScreen {
         if (l.row() == null) return List.of();
         ShopViewPayload.Price p = l.row().price();
         List<Component> out = new ArrayList<>();
-        out.add(Component.translatable("concord.screen.market_shop.tip.hours", num(p.hours())));
-        out.add(Component.translatable("concord.screen.market_shop.tip.scarcity", num(p.scarcity()), num(p.wanted())).withStyle(net.minecraft.ChatFormatting.GRAY));
-        out.add(Component.translatable("concord.screen.market_shop.tip.worth", num(view.goods().worth())).withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.add(Rows.row("labour", num(p.hours())));
+        out.add(Rows.row("scarcity", num(p.scarcity())));
+        out.add(Rows.row("wanted", num(p.wanted())));
+        out.add(Rows.row("coin", num(view.goods().worth())));
         return out;
     }
 

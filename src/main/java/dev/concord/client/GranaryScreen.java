@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Cell;
 import dev.concord.client.ui.KitScreen;
 import dev.concord.client.ui.Rect;
@@ -137,14 +138,15 @@ public class GranaryScreen extends KitScreen {
         List<Component> out = new ArrayList<>();
         String[] kinds = {"meals", "wages", "other"};
         for (int i = 0; i < kinds.length && i < d.size(); i++) {
-            if (d.get(i) > 0) out.add(Component.translatable("concord.screen.granary.tip.demand." + kinds[i], fmt(d.get(i))));
+            if (d.get(i) > 0) out.add(Rows.row("demand_" + kinds[i], fmt(d.get(i))));
         }
         return out;
     }
 
     private static List<Component> valueTip(Row r) {
         List<Component> out = new ArrayList<>();
-        out.add(Component.translatable("concord.screen.granary.tip.value", fmt(r.market().labour()), fmt(r.market().scarcity())));
+        out.add(Rows.row("labour", fmt(r.market().labour())));
+        out.add(Rows.row("scarcity", fmt(r.market().scarcity())));
         if (!r.market().worked()) out.add(Component.translatable("concord.screen.granary.tip.unworked").withColor(GREY));
         return out;
     }

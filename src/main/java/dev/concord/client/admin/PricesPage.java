@@ -1,5 +1,6 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ClientState;
 import dev.concord.client.ui.Chart;
 import dev.concord.client.ui.Page;
@@ -206,7 +207,7 @@ public final class PricesPage implements Page {
             int w = BOX + 3 + font.width(nm);
             toggles.add(new Rect(tx, y - 1, w, 10));
             if (st.index() == History.STOCK && m.now().carried() > 0) {
-                ui.tooltipIf(new Rect(tx, y - 1, w, 10), List.of(Component.translatable("concord.stock.split", m.now().stored(), m.now().carried())));
+                ui.tooltipIf(new Rect(tx, y - 1, w, 10), List.of(Rows.row("stored", m.now().stored()), Rows.row("carried", m.now().carried())));
             }
             tx += w + 10;
         }

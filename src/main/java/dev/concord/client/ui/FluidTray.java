@@ -49,7 +49,12 @@ public final class FluidTray {
 
     /** A tray tooltip's line for how warm a fluid is: every tray says it (a parcel has a temperature wherever it is). */
     public static Component temperature(double celsius) {
-        return Component.translatable("concord.tank.temperature", String.format(java.util.Locale.ROOT, "%.0f", celsius));
+        return Rows.row("temperature", String.format(java.util.Locale.ROOT, "%.0f", celsius));
+    }
+
+    /** A tray tooltip's line for something a fluid carries, by its id. */
+    public static Component carrying(String what, double percent) {
+        return Rows.named(Rows.label(Component.translatable("concord.carried." + what)), Rows.value("percent", String.format(java.util.Locale.ROOT, "%.1f", percent)));
     }
 
     /** A fluid's colour by its id. */
@@ -112,7 +117,7 @@ public final class FluidTray {
             if (mx >= cx && mx < cx + COLUMN && my >= r.y() && my < r.bottom()) {
                 tip = new ArrayList<>();
                 tip.add(e.name());
-                if (e.amount() == null) tip.add(Component.translatable("concord.tray.held", litres(e.held()), litres(e.capacity())));
+                if (e.amount() == null) tip.add(Rows.row("held", litres(e.held()), litres(e.capacity())));
                 tip.addAll(e.tip());
             }
         }

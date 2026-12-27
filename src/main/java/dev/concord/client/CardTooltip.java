@@ -67,6 +67,7 @@ public final class CardTooltip implements ClientTooltipComponent {
     }
 
     static void register(IEventBus modBus) {
+        dev.concord.client.ui.Rows.register(modBus);
         modBus.addListener(RegisterClientTooltipComponentFactoriesEvent.class, e -> e.register(Card.class, c -> new CardTooltip(c, WIDTH)));
         NeoForge.EVENT_BUS.addListener(RenderTooltipEvent.GatherComponents.class, CardTooltip::gather);
     }

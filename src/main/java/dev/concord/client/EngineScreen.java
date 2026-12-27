@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Chart;
 import dev.concord.client.ui.KitScreen;
 import dev.concord.client.ui.Rect;
@@ -100,9 +101,9 @@ public class EngineScreen extends KitScreen {
         List<Component> shares = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             int at = 11 + 4 * i;
-            shares.add(Component.translatable("concord.engine.cylinder", i + 1,
-                    Component.translatable(r.num(at) > 0.5f ? "concord.engine.large" : "concord.engine.small"),
-                    f("%.0f", r.num(at + 1)), f("%.1f", r.num(at + 2)), CylinderBlock.fraction(r.num(at + 3))));
+            shares.add(Rows.named(Component.translatable("concord.engine.cylinder", i + 1,
+                    Component.translatable(r.num(at) > 0.5f ? "concord.engine.large" : "concord.engine.small")),
+                    Rows.value("cylinder", f("%.0f", r.num(at + 1)), f("%.1f", r.num(at + 2)), CylinderBlock.fraction(r.num(at + 3)))));
         }
         boolean shareTip = !shares.isEmpty() && over(mid + 4, y, right);
         y += 12;

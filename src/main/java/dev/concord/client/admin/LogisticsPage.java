@@ -1,5 +1,6 @@
 package dev.concord.client.admin;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ClientState;
 import dev.concord.client.ui.Graph;
 import dev.concord.client.ui.Page;
@@ -595,10 +596,10 @@ public final class LogisticsPage implements Page {
         for (AdminSnapshotPayload.LinkLine line : l.lines()) {
             Component good = goodName(line.good());
             out.add(switch (line.kind()) {
-                case "HELD" -> line.count() > 0 ? Component.translatable("concord.screen.logistics.tip.held", good, line.count())
-                        : Component.translatable("concord.screen.logistics.tip.none", good);
-                case "PART" -> Component.translatable("concord.screen.logistics.tip.part", good, line.count());
-                default -> Component.translatable("concord.screen.logistics.tip.sent", good, rule(line), line.count());
+                case "HELD" -> line.count() > 0 ? Rows.named(good, Rows.value("held_here", line.count()))
+                        : Rows.named(good, Rows.value("none_here"));
+                case "PART" -> Rows.named(Component.literal("  ").append(good), Component.literal(String.valueOf(line.count())));
+                default -> Rows.named(good, Rows.value("sent", rule(line), line.count()));
             });
         }
         if (out.isEmpty() && l.carried()) out.add(Component.translatable("concord.screen.logistics.tip.nothing"));

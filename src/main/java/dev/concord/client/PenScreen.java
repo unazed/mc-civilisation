@@ -1,5 +1,6 @@
 package dev.concord.client;
 
+import dev.concord.client.ui.Rows;
 import dev.concord.client.ui.Table;
 import dev.concord.network.FarmViewPayload;
 import dev.concord.network.PenViewPayload;
@@ -72,8 +73,8 @@ public class PenScreen extends WorkedScreen {
         }
         String daily = r.diet().daily() == Math.rint(r.diet().daily()) ? String.valueOf((long) r.diet().daily())
                 : String.format(java.util.Locale.ROOT, "%.1f", r.diet().daily());
-        return List.of(Component.translatable(r.diet().grazes() ? "concord.screen.pen.tip.grazes" : "concord.screen.pen.tip.eats", daily, fodder),
-                Component.translatable("concord.screen.pen.tip.getting", Math.round(r.fed() * 100)).withStyle(net.minecraft.ChatFormatting.GRAY));
+        return List.of(Rows.row("eats", daily), Rows.row(r.diet().grazes() ? "grazes" : "trough", fodder),
+                Rows.row("getting", Math.round(r.fed() * 100)));
     }
 
     private Component pasture() {
