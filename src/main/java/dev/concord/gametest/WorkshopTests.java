@@ -317,6 +317,56 @@ public final class WorkshopTests {
     }
 
     /**
+     * A tailor's bench in the workshop told to make tunics, a tunic's leather stocked: it's fetched, sewn by hand
+     * over two hours and carried back, and the leather and the hours are in the day's books with it.
+     */
+    @GameTest(template = Yard.TEMPLATE, batch = "shop_tailor", timeoutTicks = 5200)
+    public static void aWorkshopSewsATunic(GameTestHelper helper) {
+        Shop w = shop(helper, true, "shop tailor, body", 0, false);
+        if (w == null) return;
+        Yard y = w.y();
+        helper.setBlock(QUERN, ConcordRegistry.TAILORS_BENCH.get());
+        Workshops.changed();
+        y.data.setRecipe(y.dim, y.abs(SHOP), y.abs(QUERN), "concord:sewing_leather_chestplate");
+        y.stock(Items.LEATHER, 8);
+        long began = y.level.getGameTime();
+        y.run(until("sewn and stocked", 5000, () -> {
+            String e = y.embodied(w.v());
+            if (e != null) return e;
+            if (y.stocked(Items.LEATHER_CHESTPLATE) == 1 && y.stocked(Items.LEATHER) == 0 && y.hands(w.v()).carriedCount() == 0) {
+                var day = dev.concord.data.EconomyData.get(y.level.getServer()).colony(y.settlement.colonyId()).farms.get(y.abs(SHOP).asLong());
+                var in = day == null ? java.util.Map.<String, Double>of() : day.inputs.getOrDefault("minecraft:leather_chestplate", java.util.Map.of());
+                double[] made = day == null ? null : day.crops.get("minecraft:leather_chestplate");
+                return in.getOrDefault("minecraft:leather", 0.0) == 8 && made != null && made[1] == 1 && Math.abs(made[0] - 2000) < 1 ? null
+                        : "booked as made of " + in + " " + java.util.Arrays.toString(made);
+            }
+            return "stockpile " + y.stocked(Items.LEATHER) + " leather " + y.stocked(Items.LEATHER_CHESTPLATE) + " tunics, bench "
+                    + dev.concord.structure.Machine.at(y.level, y.abs(QUERN)).holds() + ", holds " + y.hands(w.v()).carried() + ", status " + Workshops.status(w.v().id());
+        }).then(() -> y.log("sewn: a tunic after %d ticks", y.level.getGameTime() - began)));
+    }
+
+    /** A tailor's bench on its own: offered head to foot, boots picked and sewn from their four leather, and changing the pick starts afresh. */
+    @GameTest(template = Build.ROOM)
+    public static void aLoneTailorsBenchSewsWhatsPicked(GameTestHelper helper) {
+        BlockPos at = new BlockPos(3, 1, 3);
+        helper.setBlock(at, ConcordRegistry.TAILORS_BENCH.get());
+        dev.concord.block.TailorsBenchBlockEntity bench = helper.getBlockEntity(at);
+        var makes = dev.concord.block.TailorsBenchBlockEntity.listed().stream().filter(t -> t.startsWith("r>")).map(t -> t.substring(t.indexOf('|') + 1)).toList();
+        helper.assertTrue(makes.equals(java.util.List.of("minecraft:leather_helmet", "minecraft:leather_chestplate", "minecraft:leather_leggings", "minecraft:leather_boots")), "offers " + makes);
+        bench.put(new net.minecraft.world.item.ItemStack(Items.LEATHER, 9));
+        bench.pick(1);
+        bench.work(900, "");
+        helper.assertTrue(bench.data().get(0) == 450 && bench.data().get(1) == 1, "a tunic " + bench.data().get(0) + " along, on " + bench.data().get(1));
+        bench.pick(3);
+        helper.assertTrue(bench.data().get(0) == 0, "the tunic's work went to the boots");
+        bench.work(1000, "");
+        helper.assertTrue(bench.holds().equals(java.util.Map.of("minecraft:leather", 5, "minecraft:leather_boots", 1)), "holds " + bench.holds());
+        bench.work(1000, "");
+        helper.assertTrue(bench.count(dev.concord.block.TailorsBenchBlockEntity.IN) == 5, "sewed on with a pair still on it");
+        helper.succeed();
+    }
+
+    /**
      * Two anvils on one recipe, the lines the chief's: one picked another recipe leaves the first as it
      * was, in a group of its own with the line it still takes, and rejoins when it's picked back.
      */

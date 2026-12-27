@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "concord:block/tailors_bench"
+    },
+    "facing=east": {
+      "model": "concord:block/tailors_bench",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "concord:block/tailors_bench",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "concord:block/tailors_bench",
+      "y": 270
+    }
+  }
+}

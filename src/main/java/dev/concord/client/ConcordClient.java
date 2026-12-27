@@ -118,6 +118,7 @@ public final class ConcordClient {
         event.register(ConcordRegistry.FORGE_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.ANVIL_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.COINING_MENU.get(), MachineScreen::new);
+        event.register(ConcordRegistry.TAILOR_MENU.get(), MachineScreen::new);
         event.register(ConcordRegistry.FIREBOX_MENU.get(), MachineScreen::new);
     }
 

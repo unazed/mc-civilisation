@@ -132,6 +132,7 @@ The problem line also says when its herder can't get in, or there's no bucket in
 - What a pen gives is worth its herder's hours and the feed put in the trough (`Pens.fill` → `Economy.used`),
   shared over the day's products by the work of taking each; days with nothing given wait for the next that has
   something (economy.md). The bucket milk goes in is not counted: it is only what carries it. Grazed grass costs nothing.
+- Its leather is sewn into clothes at a tailor's bench, which comes with Husbandry too (workshops.md).
 
 ## The journal
 

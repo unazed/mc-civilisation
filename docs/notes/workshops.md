@@ -80,6 +80,13 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   to 20 copper coins in 0.2 h (`striking_copper_coin.json`), each stamped with the settlement's design (economy.md,
   Currency). Its output slot holds one issue: with coins of an older design on it, it waits for them to be taken. Kind
   `COINING` of `MachineScreen`. Game test: `WorkshopTests.aWorkshopStrikesItsSettlementsCoin`.
+- The tailor's bench (`TailorsBenchBlockEntity`, 2026-12-27, with Husbandry): a hand machine (trains tailoring, a work of
+  its own, light), leather to clothes (`sewing_leather_*.json`: boots 4, cap 5, trousers 7, tunic 8, as crafted; a quarter
+  hour a leather). All take leather, so as with an anvil the workshop's pick tells it which, and it makes one and waits for
+  it to be taken. On its own the garment's picked in the anvil's side panel, head to foot. Kind `TAILOR` of `MachineScreen`:
+  one slot in, one out (`MachineMenu.picks`: the kinds with that panel). No thread: villagers have no way of making string.
+  The leather and the hours are both in a garment's price (economy.md). Game tests: `WorkshopTests.aWorkshopSewsATunic`,
+  `aLoneTailorsBenchSewsWhatsPicked`.
 - The oven: bakes dough to bread on a firebox's heat (heat.md). On a workshop's map each
   liquid its recipes take is a node beside the imports ("piped", from tanks: litres a game hour as
   things run, what the workshop's tanks hold), its lines in L/h; logistics never fetches it.

@@ -150,10 +150,10 @@ public final class Techs {
             List.of(new Sample("minecraft:oak_sapling", 4), new Sample("minecraft:oak_log", 8)),
             List.of("concord:forester_lodge"));
 
-    /** Husbandry: the Pen, a fenced field of animals (as old as farming, and beside it). */
+    /** Husbandry: the Pen, a fenced field of animals (as old as farming, and beside it), and the tailor's bench their leather goes to. */
     public static final Tech HUSBANDRY = new Tech("husbandry", List.of("agriculture"), 150,
             List.of(new Sample("minecraft:wheat", 8), new Sample("minecraft:leather", 2)),
-            List.of("concord:pen"));
+            List.of("concord:pen", "concord:tailors_bench"));
 
     /** Charcoal burning: the clamp, logs smouldered under earth for two or three days (after Forestry and Fire). */
     public static final Tech CHARCOAL = new Tech("charcoal_burning", List.of("forestry", "fire"), 150,

@@ -463,7 +463,7 @@ public final class WorkshopWork extends WorkPlan {
         return NEXT;
     }
 
-    /** The work a machine's hand batch trains: milling for a quern, baking for a kneading trough, smithing for an anvil or a coining bench; one with no work named for it, its own (Works.kept). */
+    /** The work a machine's hand batch trains: milling for a quern, baking for a kneading trough, smithing for an anvil or a coining bench, tailoring for a tailor's; one with no work named for it, its own (Works.kept). */
     private static Works.Work workOf(ServerLevel level, String machineId) {
         String type = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos(machineId)).getBlock()).getPath();
         return switch (type) {
@@ -471,6 +471,7 @@ public final class WorkshopWork extends WorkPlan {
             case "kneading_trough" -> Works.BAKING;
             case "washing_table" -> Works.WASHING;
             case "smiths_anvil", "coining_bench" -> Works.SMITHING;
+            case "tailors_bench" -> Works.TAILORING;
             default -> Works.kept(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos(machineId)).getBlock()).toString());
         };
     }

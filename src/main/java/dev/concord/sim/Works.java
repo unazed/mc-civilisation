@@ -38,9 +38,11 @@ public final class Works {
     public static final Work SMELTING = new Work("smelting", true);
     /** Smithing: hammering hot metal into tools at an anvil. */
     public static final Work SMITHING = new Work("smithing", true);
+    /** Tailoring: cutting and sewing leather into clothes at a tailor's bench. */
+    public static final Work TAILORING = new Work("tailoring", false);
     /** Shopkeeping: filling a market's shelves and serving at its counter. */
     public static final Work SHOPKEEPING = new Work("shopkeeping", false);
-    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING, HERDING, SMELTING, SMITHING, SHOPKEEPING);
+    public static final List<Work> ALL = List.of(FARMING, MILLING, BAKING, STUDYING, MINING, CARRYING, FORESTRY, CHARRING, DISTILLING, WASHING, HERDING, SMELTING, SMITHING, TAILORING, SHOPKEEPING);
 
     public static Work of(String id) {
         for (Work w : ALL) if (w.id().equals(id)) return w;

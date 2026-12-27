@@ -54,14 +54,14 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     }
 
     /**
-     * An anvil's kinds of tool (the owner's layout, 2026-12-22): a slim panel hung on the right of the
+     * An anvil's kinds of tool, or a tailor's bench's clothes (the owner's layout, 2026-12-22): a slim panel hung on the right of the
      * frame, a square a kind with something of it drawn in, the one it's on sunk. Only on its own: in a
      * workshop the flow page says what it makes, and the panel isn't there.
      */
     private static final int KIND = 20, KIND_PAD = 4, KIND_RIGHT = 3;
 
     private boolean picks() {
-        return menu.kind() == MachineMenu.Kind.ANVIL && menu.reading(1) >= 0 && !menu.makes().isEmpty();
+        return MachineMenu.picks(menu.kind()) && menu.reading(1) >= 0 && !menu.makes().isEmpty();
     }
 
     private dev.concord.client.ui.Rect kindsPanel() {

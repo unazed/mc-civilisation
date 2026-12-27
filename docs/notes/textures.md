@@ -744,6 +744,8 @@ vanilla's own texture tinted (farming.md).
 - `coin.py`: the copper coin at its three levels (flat, raised, cut), which `client/CoinModel` puts a design together from;
   another metal is a line in its `METALS`. `coining.py`: the coining bench, three looks; C (the guide frame) is the one in
   the game.
+- `tailoring.py`: the tailor's bench, a cutting table with a hide, shears, a reel of thread and a pincushion on it and folded
+  hides on its shelf; built with coining.py's `Look`.
 - `market.py`: the market (`market_side`, `_top`, `_bottom`; `cube_bottom_top`, no facing) and its counter. The market is the
   controllers' signature, its emblem a pair of scales, on oak boards in vanilla's tones under a red and linen awning (the top
   is the awning from above). The counter (`market_counter_front`, `_back`, `_side`, `_top`, `_bottom`; faces north, to the

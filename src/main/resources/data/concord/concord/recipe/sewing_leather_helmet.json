@@ -1,0 +1,19 @@
+{
+  "machine": "concord:tailors_bench",
+  "inputs": [
+    {
+      "item": "minecraft:leather",
+      "count": 5
+    }
+  ],
+  "outputs": [
+    {
+      "item": "minecraft:leather_helmet",
+      "count": 1
+    }
+  ],
+  "effort": {
+    "kind": "worker",
+    "amount": 1.25
+  }
+}

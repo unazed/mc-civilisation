@@ -583,6 +583,14 @@ public final class ConcordRegistry {
                     .sound(SoundType.WOOD)
                     .noOcclusion()));
 
+    /** A tailor's bench: leather sewn into clothes by hand. */
+    public static final DeferredBlock<dev.concord.block.TailorsBenchBlock> TAILORS_BENCH = BLOCKS.register("tailors_bench",
+            () -> new dev.concord.block.TailorsBenchBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f, 6.0f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()));
+
     public static final DeferredBlock<dev.concord.block.OvenBlock> OVEN = BLOCKS.register("oven",
             () -> new dev.concord.block.OvenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
@@ -671,6 +679,7 @@ public final class ConcordRegistry {
     public static final DeferredItem<BlockItem> FORGE_ITEM = ITEMS.registerSimpleBlockItem("forge", FORGE);
     public static final DeferredItem<BlockItem> SMITHS_ANVIL_ITEM = ITEMS.registerSimpleBlockItem("smiths_anvil", SMITHS_ANVIL);
     public static final DeferredItem<BlockItem> COINING_BENCH_ITEM = ITEMS.registerSimpleBlockItem("coining_bench", COINING_BENCH);
+    public static final DeferredItem<BlockItem> TAILORS_BENCH_ITEM = ITEMS.registerSimpleBlockItem("tailors_bench", TAILORS_BENCH);
     public static final DeferredItem<dev.concord.item.CoinItem> COPPER_COIN = ITEMS.register("copper_coin", () -> new dev.concord.item.CoinItem(new Item.Properties()));
     /** Copper brought to a working heat on a forge, for the anvil. */
     public static final DeferredItem<Item> COPPER_BILLET = ITEMS.register("copper_billet", () -> new Item(new Item.Properties()));
@@ -882,6 +891,7 @@ public final class ConcordRegistry {
                         out.accept(FORGE_ITEM);
                         out.accept(SMITHS_ANVIL_ITEM);
                         out.accept(COINING_BENCH_ITEM);
+                        out.accept(TAILORS_BENCH_ITEM);
                         out.accept(COPPER_COIN);
                         out.accept(COPPER_BILLET);
                         out.accept(TIN_INGOT);
@@ -1044,6 +1054,8 @@ public final class ConcordRegistry {
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.ANVIL, id, inv, extra)));
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> COINING_MENU = MENUS.register("coining_bench",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.COINING, id, inv, extra)));
+    public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> TAILOR_MENU = MENUS.register("tailors_bench",
+            () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.TAILOR, id, inv, extra)));
 
     public static final DeferredHolder<MenuType<?>, MenuType<dev.concord.menu.MachineMenu>> WASHING_MENU = MENUS.register("washing_table",
             () -> IMenuTypeExtension.create((id, inv, extra) -> new dev.concord.menu.MachineMenu(dev.concord.menu.MachineMenu.Kind.WASHING, id, inv, extra)));
@@ -1137,6 +1149,10 @@ public final class ConcordRegistry {
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.CoiningBenchBlockEntity>> COINING_BENCH_ENTITY =
             BLOCK_ENTITIES.register("coining_bench", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(dev.concord.block.CoiningBenchBlockEntity::new, COINING_BENCH.get()).build(null));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.TailorsBenchBlockEntity>> TAILORS_BENCH_ENTITY =
+            BLOCK_ENTITIES.register("tailors_bench", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(dev.concord.block.TailorsBenchBlockEntity::new, TAILORS_BENCH.get()).build(null));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<dev.concord.block.KneadingTroughBlockEntity>> KNEADING_TROUGH_ENTITY =
