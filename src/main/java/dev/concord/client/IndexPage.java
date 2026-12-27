@@ -62,13 +62,13 @@ final class IndexPage implements Page {
     private int cardWidth;
     private int listScroll, listMost, scroll, most;
     private boolean reveal;
+    /** The picked one's button is there. */
+    private boolean makes;
 
     IndexPage(Supplier<Set<String>> researched) {
         this.researched = researched;
-        var player = Minecraft.getInstance().player;
-        boolean creative = player != null && player.isCreative();
         for (var e : Index.SECTIONS.entrySet()) {
-            if (e.getKey().equals(Index.CREATIVE) && !creative) continue;
+            if (!shown(e.getKey())) continue;
             for (String key : e.getValue()) {
                 for (Item item : BuiltInRegistries.ITEM) {
                     Card c = Card.of(new ItemStack(item));
@@ -79,16 +79,29 @@ final class IndexPage implements Page {
         if (!things.isEmpty()) pick(things.get(0));
     }
 
-    /** Whether an item has a page. */
+    /** Whether this player's shown a heading: the creative things are only for operators. */
+    private static boolean shown(String section) {
+        var player = Minecraft.getInstance().player;
+        return !section.equals(Index.CREATIVE) || player != null && player.hasPermissions(2);
+    }
+
+    /** Whether an item has a page, for this player. */
     static boolean has(Item item) {
         Card c = Card.of(new ItemStack(item));
-        return c != null && Index.section(Index.key(c.key())) != null;
+        String section = c == null ? null : Index.section(Index.key(c.key()));
+        return section != null && shown(section);
+    }
+
+    /** Whether there's any way to make the one picked, for the button under it. */
+    private boolean made() {
+        return picked != null && !picked.section().equals(Index.CREATIVE) && RichText.made(picked.stack());
     }
 
     private static Thing thing(Item item, Card c, String section) {
         ItemStack stack = new ItemStack(item);
         String name = stack.getHoverName().getString(), id = BuiltInRegistries.ITEM.getKey(item).toString();
-        StringBuilder words = new StringBuilder(name).append('\n').append(RichText.lang(c.what()));
+        StringBuilder words = new StringBuilder(name);
+        if (I18n.exists(c.what())) words.append('\n').append(RichText.lang(c.what()));
         for (Card.Row r : c.rows()) words.append('\n').append(RichText.lang(r.fact().key())).append(' ').append(r.value().getString());
         for (Card.Control k : c.controls()) words.append('\n').append(k.does().getString());
         if (I18n.exists(c.what() + ".more")) words.append('\n').append(RichText.plain(RichText.raw(c.what() + ".more")));
@@ -164,7 +177,8 @@ final class IndexPage implements Page {
             query = s;
             listScroll = 0;
         });
-        if (picked == null || !RichText.jei()) return;
+        makes = made();
+        if (!makes) return;
         Rect b = button(split.right(area));
         ui.add(FlatButton.of(Component.translatable("concord.journal.index.made"), x -> RichText.recipe(picked.stack())).bounds(b.x(), b.y(), b.w(), b.h()).build());
     }
@@ -209,7 +223,7 @@ final class IndexPage implements Page {
     private void detail(GuiGraphics g, UiContext ui, Rect r) {
         var font = ui.font();
         Thing t = picked;
-        int x = r.x(), w = r.w() - 6, top = r.y() + 20, bottom = RichText.jei() ? r.bottom() - 26 : r.bottom();
+        int x = r.x(), w = r.w() - 6, top = r.y() + 20, bottom = makes ? r.bottom() - 26 : r.bottom();
         g.renderItem(t.stack(), x, r.y());
         ui.text(g, t.stack().getHoverName(), x + 20, r.y() + 4, w - 20, GOLD);
         if (card == null || cardWidth != w) {
@@ -296,6 +310,7 @@ final class IndexPage implements Page {
             if (query.isBlank()) folds.toggle(row.section());
         } else {
             pick(row.thing());
+            ui.rebuild(); // its button, if it has one
         }
         return true;
     }

@@ -262,10 +262,11 @@ feature's finished, name its test for the owner to run there.
 - Hovers inside the screens say their figures the same way (the owner's yes, 2026-12-27): `client/ui/Rows`, `Rows.row("savings", days)`, with the words
   `concord.row.<key>` (the label) and `.value`. A row is a line in the tooltip's ordinary list and is lined up as any tooltip is
   drawn, so a screen does nothing else. A hover that's one plain sentence ("Click to rename") stays one. `RowsTest` finds missing and leftover words.
+- Tools have no line saying what they are, only figures from their material and attributes (`Card.tool`). Their tooltip leaves out attack damage and speed, which the game prints itself; the index has them.
 - Raw minerals and what's crushed of them say nothing: a colony may not have read them yet.
 - The journal's index (`sim/Index`, `client/IndexPage`; the owner's layout, 2026-12-27): everything with a card under a few headings,
   searched by name and by all that's said of it, and what goes with what (`Index.together`). Things not researched are grey with
-  their tech, but read the same. The journal's key over an item (any inventory, JEI's list) opens its page.
+  their tech, but read the same. The creative tools are only there for operators, and "How it's made" only where JEI has something that makes it (the owner, 2026-12-27). The journal's key over an item (any inventory, JEI's list) opens its page.
 - `CardTests` builds every item's card and fails on a block with no line, a word missing or something the index hasn't got (`-Ptests=everycard`; each card is in the debug log).
 
 ## The journal (`sim/Journal`, `settlement/Journals`, `client/JournalScreen`)

@@ -93,6 +93,11 @@ final class RichText {
         return null;
     }
 
+    /** Whether JEI has anything that makes an item. */
+    static boolean made(net.minecraft.world.item.ItemStack stack) {
+        return jei() && dev.concord.compat.jei.JeiLinks.made(stack);
+    }
+
     /** Opens JEI on how an item's made. */
     static void recipe(net.minecraft.world.item.ItemStack stack) {
         if (jei()) dev.concord.compat.jei.JeiLinks.recipe(stack);

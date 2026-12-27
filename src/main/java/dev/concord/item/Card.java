@@ -2,8 +2,14 @@ package dev.concord.item;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.Tier;
+import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -28,6 +34,8 @@ public final class Card implements TooltipComponent {
         MAKES, WORKING("N·m"), TENSION("N"), SPEED("rpm"), STALL("N·m"), PRESSURE("kPa"),
         // What it stands.
         LIFTS_AT("kPa"), RELIEF("kPa"), BURSTS("kPa"), FAILS("°C"), HOTTEST("°C"), MELTS("°C"), SHEARS("N·m"), SLIPS("N·m"), ROPE_WEARS("N"),
+        // A tool.
+        DIGS_AS, DIG_SPEED, USES, WORK_RATE, ATTACK, ATTACK_SPEED,
         // Its body.
         MASS("kg"), INERTIA("kg·m²"), FRICTION("N·m"), DRAG("N·m per rpm"),
         // This one's own.
@@ -84,9 +92,37 @@ public final class Card implements TooltipComponent {
         String own = carded == null ? null : carded.cardKey();
         Card card = new Card(own == null ? key(id.getPath()) : own);
         if (carded != null) carded.card(card, stack);
+        else if (item instanceof TieredItem t) card.tool(t, stack);
         card.rows.sort(Comparator.comparing(Row::fact));
         card.controls.sort(Comparator.comparing(Control::button));
         return card;
+    }
+
+    /** A pickaxe, an axe, a hoe: all of it from its material and its own attributes. */
+    private void tool(TieredItem item, ItemStack stack) {
+        Tier tier = item.getTier();
+        if (item instanceof PickaxeItem) {
+            var not = tier.getIncorrectBlocksForDrops();
+            if (not.equals(BlockTags.INCORRECT_FOR_STONE_TOOL)) words(Fact.DIGS_AS, "stone_pickaxe");
+            else if (not.equals(BlockTags.INCORRECT_FOR_IRON_TOOL)) words(Fact.DIGS_AS, "iron_pickaxe");
+        }
+        num(Fact.DIG_SPEED, tier.getSpeed()).num(Fact.USES, stack.getMaxDamage());
+        text(Fact.WORK_RATE, Component.literal("× " + String.format(java.util.Locale.ROOT, "%.2f", dev.concord.sim.Tools.speed(tier.getSpeed()))));
+        // On top of what a bare hand has.
+        double[] hand = {1, 4};
+        stack.getAttributeModifiers().forEach(EquipmentSlot.MAINHAND, (attribute, m) -> {
+            if (attribute.is(Attributes.ATTACK_DAMAGE)) hand[0] += m.amount();
+            if (attribute.is(Attributes.ATTACK_SPEED)) hand[1] += m.amount();
+        });
+        num(Fact.ATTACK, hand[0]).num(Fact.ATTACK_SPEED, hand[1]);
+    }
+
+    /** The card for the item's own tooltip, where the game says how it hits already. */
+    public Card inTooltip() {
+        Card out = new Card(key);
+        for (Row r : rows) if (r.fact() != Fact.ATTACK && r.fact() != Fact.ATTACK_SPEED) out.rows.add(r);
+        out.controls.addAll(controls);
+        return out;
     }
 
     /** What an item's words are kept under, by its name: a joinery or a large one's are the plain one's. */

@@ -38,7 +38,7 @@ public final class CardTests {
             if (card == null) continue;
             cards++;
             boolean says = Language.getInstance().has(card.what());
-            if (!says && (item instanceof BlockItem || !card.rows().isEmpty() || !card.controls().isEmpty())) missing.add(card.what());
+            if (!says && (item instanceof BlockItem || !(item instanceof net.minecraft.world.item.TieredItem) && (!card.rows().isEmpty() || !card.controls().isEmpty()))) missing.add(card.what());
             for (Card.Row r : card.rows()) {
                 if (!Language.getInstance().has(r.fact().key())) missing.add(r.fact().key());
                 words(r.value(), missing);
@@ -52,7 +52,7 @@ public final class CardTests {
             if (problem != null) missing.add(card.what() + ".more: " + problem);
             // Whatever has a card's in the journal's index (more words only where the card leaves something out).
             String section = dev.concord.sim.Index.section(dev.concord.sim.Index.key(card.key()));
-            if (says && section == null) missing.add(card.key() + " is under no heading of the index");
+            if ((says || !card.rows().isEmpty()) && section == null) missing.add(card.key() + " is under no heading of the index");
             if (section != null) found.add(dev.concord.sim.Index.key(card.key()));
             StringBuilder line = new StringBuilder(new ItemStack(item).getHoverName().getString()).append(" | ").append(says ? Language.getInstance().getOrDefault(card.what()) : "-");
             card.rows().forEach(r -> line.append(" | ").append(Language.getInstance().getOrDefault(r.fact().key())).append(": ").append(r.value().getString()));
@@ -66,6 +66,10 @@ public final class CardTests {
                 for (String o : dev.concord.sim.Index.alongside(key)) if (dev.concord.sim.Index.section(o) == null) missing.add(key + " goes with " + o + ", which isn't in the index");
             }
         }
+        // A tool hits as the game's own tooltip says it does.
+        String pick = Card.of(new ItemStack(dev.concord.ConcordRegistry.COPPER_PICK.get())).rows().stream()
+                .filter(r -> r.fact() == Card.Fact.ATTACK || r.fact() == Card.Fact.ATTACK_SPEED).map(r -> r.value().getString()).toList().toString();
+        helper.assertTrue(pick.equals("[3.5, 1.2]"), "a copper pickaxe's attack: " + pick);
         helper.assertTrue(cards > 100, "only " + cards + " cards");
         helper.assertTrue(missing.isEmpty(), "without words: " + missing);
         helper.succeed();

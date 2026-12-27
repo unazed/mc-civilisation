@@ -77,7 +77,7 @@ public final class CardTooltip implements ClientTooltipComponent {
         Card card = event.getItemStack().isEmpty() ? null : Card.of(event.getItemStack());
         if (card == null || card.rows().isEmpty() && card.controls().isEmpty() && !I18n.exists(card.what())) return;
         int at = 1 + (ConcordClient.formula(event.getItemStack()) == null ? 0 : 1);
-        event.getTooltipElements().add(Math.min(at, event.getTooltipElements().size()), Either.right(card));
+        event.getTooltipElements().add(Math.min(at, event.getTooltipElements().size()), Either.right(card.inTooltip()));
     }
 
     @Override

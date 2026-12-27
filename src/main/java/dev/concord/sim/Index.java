@@ -11,7 +11,7 @@ import java.util.Map;
  * numbers (JournalFigures). CardTests fails on a card that's under no heading. Pure.
  */
 public final class Index {
-    /** Only shown to a creative player: things there's no way to make. */
+    /** Only shown to operators: things there's no way to make. */
     public static final String CREATIVE = "creative";
     /** Headings, in order, and what's under each. */
     public static final Map<String, List<String>> SECTIONS = new LinkedHashMap<>();
