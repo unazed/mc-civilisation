@@ -67,7 +67,7 @@ Logistics node. Code asks the kind instead of checking block classes (`Accessori
   a bare firebox lit cold is four to five minutes bringing it to 400 °C, a billet then about twenty
   seconds. The anvil (`SmithsAnvilBlockEntity`) is a hand machine (trains smithing): up to two
   things in, each in its own slot in the recipe's order, one out (`forging_copper_*.json`: a billet
-  and 2 sticks to a pickaxe, an axe or a hoe, 0.15 h: one piece of metal a head, the owner's call). Its recipes share their inputs, so
+  and 2 sticks to a pickaxe, an axe or a hoe, an hour (the owner's call, 2026-12-27; 0.15 h before): one piece of metal a head, the owner's call). Its recipes share their inputs, so
   the workshop's pick tells it which (`Machine.recipe`); it's always on one of them, and makes one tool and waits for it to be
   taken (a tool doesn't stack). In a workshop the flow page says what it makes. On its own
   (the owner's layout, 2026-12-22) the kind of tool is picked in its screen (`pick`, kept: a kind is
